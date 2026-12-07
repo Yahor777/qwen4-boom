@@ -17,6 +17,8 @@ import sys
 import time
 from pathlib import Path
 
+import ctypes
+
 import numpy as np
 from tokenizers import Tokenizer
 
@@ -26,6 +28,8 @@ sys.path.insert(0, str(ROOT / "experiments"))
 sys.path.insert(0, "/home/ubuntu/repos/llama.cpp/gguf-py")
 
 from gguf import GGUFReader  # noqa: E402
+from gguf.constants import GGMLQuantizationType  # noqa: E402
+from gguf.quants import dequantize  # noqa: E402
 from ngram_trace_analysis import ple_rows_for_tokens  # noqa: E402
 from ngram_quantization_screen import quantize_scalar  # noqa: E402
 
@@ -65,14 +69,22 @@ def main() -> None:
     ap.add_argument("--no-run", action="store_true")
     args = ap.parse_args()
 
-    screen = json.loads(Path(args.screen).read_text())
-    item = next(x for x in screen["results"] if x["method"] == args.method)
-    bits = int(args.method.split("_")[2].replace("bit", ""))
-    scale_mode = args.method.rsplit("_", 1)[1]
-    centers = np.array(item["codebook"], dtype=np.float32)
+    gguf_methods = {
+        "gguf_q2_0": (42, GGMLQuantizationType.Q2_0, 36),
+        "gguf_q1_0": (41, GGMLQuantizationType.Q1_0, 18),
+    }
+    is_gguf_method = args.method in gguf_methods
+    centers = None
+    scale_mode = None
+    if not is_gguf_method:
+        screen = json.loads(Path(args.screen).read_text())
+        item = next(x for x in screen["results"] if x["method"] == args.method)
+        scale_mode = args.method.rsplit("_", 1)[1]
+        centers = np.array(item["codebook"], dtype=np.float32)
 
     tokenizer = Tokenizer.from_file(args.tokenizer)
-    text = Path(args.text).read_text(encoding="utf-8")
+    text_path = Path(args.text).resolve()
+    text = text_path.read_text(encoding="utf-8")
     tokens = tokenizer.encode(text, add_special_tokens=False).ids
     token_rows, _ = ple_rows_for_tokens(tokens)
     row_ids = np.array(sorted(set(int(x) for x in token_rows.reshape(-1))), dtype=np.int64)
@@ -87,13 +99,27 @@ def main() -> None:
     np.savez_compressed(backup, row_ids=row_ids, raw=raw, data_offset=np.array([data_offset], dtype=np.int64))
 
     rows = float32_from_bf16_uint16(raw.view(np.uint16).reshape(len(row_ids), 128)).copy()
-    _, _, recon = quantize_scalar(rows, centers, scale_mode)
+    if is_gguf_method:
+        type_id, gguf_type, row_bytes = gguf_methods[args.method]
+        lib = ctypes.CDLL("/home/ubuntu/repos/llama.cpp/build-cuda/bin/libggml-base.so.1")
+        lib.ggml_quantize_init.argtypes = [ctypes.c_int]
+        lib.ggml_quantize_chunk.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int64, ctypes.c_int64, ctypes.c_int64, ctypes.c_void_p]
+        lib.ggml_quantize_chunk.restype = ctypes.c_size_t
+        lib.ggml_quantize_init(type_id)
+        src = np.ascontiguousarray(rows, dtype=np.float32)
+        packed = np.zeros((len(rows), row_bytes), dtype=np.uint8)
+        written = lib.ggml_quantize_chunk(type_id, src.ctypes.data, packed.ctypes.data, 0, len(rows), 128, None)
+        if written != packed.size:
+            raise RuntimeError(f"ggml quantization wrote {written}, expected {packed.size}")
+        recon = dequantize(packed, gguf_type).reshape(rows.shape).astype(np.float32)
+    else:
+        _, _, recon = quantize_scalar(rows, centers, scale_mode)
     recon_u16 = bf16_bytes_from_float32(recon)
     baseline_weight_mse = float(np.mean((recon - rows) ** 2))
 
     result: dict[str, object] = {
         "method": args.method,
-        "text": args.text,
+        "text": str(text_path),
         "tokens": len(tokens),
         "unique_rows_replaced": int(len(row_ids)),
         "backup": str(backup),
@@ -111,7 +137,7 @@ def main() -> None:
                 "-m", args.core,
                 "--ple", str(gguf),
                 "-ngl", "99", "-cmoe", "-c", "512", "-t", "4", "-tb", "4",
-                "--seed", "20261207", "-f", args.text, "--chunks", str(args.chunks),
+                "--seed", "20261207", "-f", str(text_path), "--chunks", str(args.chunks),
             ]
             t0 = time.perf_counter()
             proc = subprocess.run(cmd, cwd="/home/ubuntu/repos/llama.cpp", text=True, capture_output=True, timeout=600)
