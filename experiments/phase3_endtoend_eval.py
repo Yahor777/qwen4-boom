@@ -312,6 +312,8 @@ def main() -> None:
     tag = f"{args.tag}_{args.method}"
     if args.method == "bf16_exact" or args.write_base:
         rec = run_llama(text_path, out_dir / f"{tag}.json", Path(args.base_file) if args.base_file else None, False)
+        if rec.get("returncode") != 0:
+            raise RuntimeError(f"llama-perplexity failed with returncode {rec.get('returncode')}")
         rec.update({"method": "bf16_exact", "text": str(text_path), "tokens": len(tokens), "unique_rows": len(row_ids)})
         (out_dir / f"{tag}.json").write_text(json.dumps(rec, indent=2) + "\n")
         print(json.dumps({k: rec.get(k) for k in ["ppl", "returncode", "wall_time_s"]}, indent=2))
@@ -335,6 +337,10 @@ def main() -> None:
             restored = bool(np.array_equal(np.asarray(tensor.data[row_ids]).copy(), raw))
     if patched and not restored:
         raise RuntimeError("failed to restore original PLE rows byte-exactly")
+    if rec.get("returncode") != 0:
+        raise RuntimeError(f"llama-perplexity failed with returncode {rec.get('returncode')}")
+    if args.kl and rec.get("mean_kld") is None:
+        raise RuntimeError("llama-perplexity did not report mean KLD")
     rec.update({
         "method": args.method,
         "text": str(text_path),
