@@ -843,8 +843,11 @@ def main() -> None:
     parser.add_argument("--cache-dir", default="/tmp/qwen4_agent3_cache")
     parser.add_argument("--timeout", type=int, default=60)
     parser.add_argument("--skip-real", action="store_true")
-    parser.add_argument("--out", default=str(Path(__file__).with_name("agent3_measurements.json")))
+    parser.add_argument("--out")
     args = parser.parse_args()
+    if args.out is None:
+        name = "agent3_synthetic_only.json" if args.skip_real else "agent3_measurements.json"
+        args.out = str(Path(__file__).with_name(name))
 
     output: dict[str, Any] = {
         "seed": SEED,
