@@ -135,7 +135,7 @@ Nominal minimal low-bit assembly:
 B_{experts}=10-B_{PLE}-B_{nonexpert}.
 \]
 
-| PLE representation | expert budget GB | effective bits/param for 32.212B expert params |
+| PLE representation | expert budget GB | effective bits/param for 32,212,254,720 expert params |
 |---|---:|---:|
 | VQ4D 2.560 GB | 4.508783 | **1.120 bits/param** |
 | scalar1 2.880 GB | 4.188776 | **1.040 bits/param** |
@@ -145,10 +145,10 @@ B_{experts}=10-B_{PLE}-B_{nonexpert}.
 
 ### 3.3 Expert count/width reduction storage table
 
-Baseline expert parameter count for 256 experts across 40 layers: 32.212B parameters. Idealized storage без metadata:
+Baseline expert parameter count for 256 experts across 40 layers: exactly 32,212,254,720 parameters from tensor shapes. Idealized storage без metadata:
 
 \[
-B(E,w,b)=32.212\cdot10^9\cdot\frac{E}{256}\cdot w\cdot\frac{b}{8},
+B(E,w,b)=32{,}212{,}254{,}720\cdot\frac{E}{256}\cdot w\cdot\frac{b}{8},
 \]
 
 где \(E\) — число experts, \(w\) — width fraction, \(b\) — bits/param.

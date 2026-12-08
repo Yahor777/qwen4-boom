@@ -11,7 +11,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 GIB = 2**30
 ROWS = 160_003_584
-EXPERT_PARAMS = 32.212e9
+# Exact routed-expert element count from checkpoint tensor shapes:
+# 40 layers * 256 experts * (gate_up 1024x2048 + down 2048x512).
+EXPERT_PARAMS = 40 * 256 * (1024 * 2048 + 2048 * 512)
 
 
 def gb(x: float) -> float:
