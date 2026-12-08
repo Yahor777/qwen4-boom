@@ -379,7 +379,8 @@ def main() -> None:
             "combination", "allocation_objective", "budget_name", "experts_per_layer", "allocation_counts",
             "avg_effective_bits", "expert_storage_gb", "total_storage_vq4d_gb",
             "total_storage_scalar2_gb", "fits_budget", "total_sqerr_surrogate",
-            "total_rms_surrogate", "mean_layer_rms_surrogate", "status",
+            "total_rms_surrogate", "mean_layer_sqerr_surrogate", "mean_layer_rms_surrogate",
+            "max_layer_sqerr_surrogate", "status",
         ]}
 
     best = {}
@@ -393,7 +394,8 @@ def main() -> None:
                 and r["fits_budget"] is True
             ]
             if candidates:
-                best[f"{budget_name}|{objective}"] = compact(min(candidates, key=lambda r: float(r["total_sqerr_surrogate"])))
+                metric = "total_sqerr_surrogate" if objective == "global_energy" else "mean_layer_sqerr_surrogate"
+                best[f"{budget_name}|{objective}"] = compact(min(candidates, key=lambda r: float(r[metric])))
     canonical = [compact(r) for r in mp if r["combination"].startswith(("A_only", "D_pruning"))]
     importance_diag = []
     for layer in range(40):
