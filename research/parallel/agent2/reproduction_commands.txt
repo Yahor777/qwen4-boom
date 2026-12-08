@@ -1,0 +1,45 @@
+# Agent 2 forensic audit reproduction commands
+# Run from repository root on branch devin/parallel-agent2-forensic.
+# CPU-only; no full checkpoint download; no GPU; no training.
+
+git status --short --branch
+git log --all --oneline --graph --decorate --max-count=20
+git ls-tree -r --name-only origin/devin/phase2c-sensitivity-codec | head
+
+# Independent metadata/accounting recheck. Downloads only config/index/safetensors headers
+# into research/parallel/agent2/hf_cache if executed; the cache can be deleted afterward.
+PYTHONPATH=src python3 research/parallel/agent2/forensic_recheck.py
+
+# Show the machine-generated compact evidence used in the audit.
+cat research/parallel/agent2/forensic_metrics.json
+cat research/parallel/agent2/forensic_recheck_stdout.txt
+
+# Verify inventory arithmetic and duplicate-offset claims independently.
+python3 - <<'PY'
+import csv
+rows=list(csv.DictReader(open('results/tensor_inventory.csv')))
+print('tensors', len(rows))
+print('parameters', sum(int(r['numel']) for r in rows))
+print('payload_bytes', sum(int(r['bytes']) for r in rows))
+print('ngram_embedding_exact_bytes', 160003584*128*2)
+PY
+
+# Inspect the MTP/layer40 scope mismatch in the compressed GGUF tensor inventory.
+python3 - <<'PY'
+import json
+x=json.load(open('results/phase2/core_gguf_tensor_sizes.json'))
+exp=[i for i in x if 'exps' in i['name']]
+main=sum(i['n_bytes'] for i in exp if int(i['name'].split('.')[1])<40)
+mtp=sum(i['n_bytes'] for i in exp if int(i['name'].split('.')[1])==40)
+print('main_expert_bytes', main)
+print('mtp_expert_bytes', mtp)
+print('all_expert_bytes', main+mtp)
+print('reported_mixed_bits', (main+mtp)*8/(40*256*3*2048*512))
+print('consistent_main_plus_mtp_bits', (main+mtp)*8/(41*256*3*2048*512))
+PY
+
+# Existing Phase 2C commands for context; they require large local artifacts and are not
+# part of this cheap audit reproduction.
+# python3 experiments/phase2c_bandwidth_scalable.py
+# PYTHONPATH=src python3 experiments/phase2c_codec_tournament.py
+# PYTHONPATH=src python3 experiments/phase2c_sensitivity_codec.py
