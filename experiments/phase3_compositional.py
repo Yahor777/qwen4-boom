@@ -357,11 +357,16 @@ def main() -> None:
     state_path = outdir / "ple_compositional_state.pkl"
     with state_path.open("wb") as f:
         pickle.dump(state, f, protocol=pickle.HIGHEST_PROTOCOL)
+    runtime_row_contexts = {}
+    for h, ctx, row, _domain in runtime_records:
+        runtime_row_contexts.setdefault(row, set()).add((h, ctx))
     result = {
         "metrics": metrics,
         "serialized": serialized,
         "zdim": ZDIM,
         "hidden": HIDDEN,
+        "runtime_probe_unique_rows": len(runtime_row_contexts),
+        "runtime_probe_collision_rows": sum(1 for contexts in runtime_row_contexts.values() if len(contexts) > 1),
         "note": "rows are predicted from existing token embeddings and n-gram context; heldout pairs mostly unseen, so this tests compositional generalization",
     }
     (outdir / "compositional_metrics.json").write_text(json.dumps(result, indent=2) + "\n")
