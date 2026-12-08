@@ -589,7 +589,7 @@ def main() -> None:
     parser.add_argument("--cache-dir", type=Path, default=Path("data/phase2d_hf_cache"))
     parser.add_argument("--routing-summary", type=Path, default=Path("results/phase2/imatrix_routing_summary.json"))
     parser.add_argument("--output", type=Path, default=Path("results/phase2d/permutation_redundancy.json"))
-    parser.add_argument("--matches-csv", type=Path, default=Path("results/phase2d/permutation_candidate_matches.csv"))
+    parser.add_argument("--matches-csv", type=Path, default=None)
     args = parser.parse_args()
 
     started = time.perf_counter()
@@ -665,14 +665,21 @@ def main() -> None:
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(output, indent=2, sort_keys=True))
-    write_matches_csv(args.matches_csv, analysis["candidate_records"])
-    pair_path = args.output.with_name("permutation_pair_stats.json")
+    if args.output.name == "permutation_redundancy.json":
+        default_matches_csv = args.output.with_name("permutation_candidate_matches.csv")
+        pair_path = args.output.with_name("permutation_pair_stats.json")
+        matches_json_path = args.output.with_name("permutation_candidate_matches.json")
+    else:
+        default_matches_csv = args.output.with_name(f"{args.output.stem}_candidate_matches.csv")
+        pair_path = args.output.with_name(f"{args.output.stem}_pair_stats.json")
+        matches_json_path = args.output.with_name(f"{args.output.stem}_candidate_matches.json")
+    matches_csv_path = args.matches_csv if args.matches_csv is not None else default_matches_csv
+    write_matches_csv(matches_csv_path, analysis["candidate_records"])
     pair_path.write_text(json.dumps(analysis["pair_stats"], indent=2, sort_keys=True))
-    matches_json_path = args.output.with_name("permutation_candidate_matches.json")
     matches_json_path.write_text(json.dumps(analysis["candidate_records"], indent=2, sort_keys=True))
     print(json.dumps({
         "output": str(args.output),
-        "matches_csv": str(args.matches_csv),
+        "matches_csv": str(matches_csv_path),
         "matches_json": str(matches_json_path),
         "pair_stats": str(pair_path),
         "sampled_experts": len(weights),
