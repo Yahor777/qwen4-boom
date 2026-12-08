@@ -74,7 +74,7 @@ def main() -> None:
     out = outdir / "ple_compression_scalar_clipped.csv"
     fieldnames = sorted({k for r in records for k in r})
     with out.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=fieldnames)
+        w = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
         w.writeheader()
         w.writerows(records)
     print(json.dumps({"records": len(records), "wall_time_s": time.time() - t0, "out": str(out)}, indent=2))

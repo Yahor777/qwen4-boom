@@ -53,7 +53,7 @@ def main() -> None:
         records.append(rec)
     out = outdir / "ple_random_retention_results.csv"
     with out.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=sorted({k for r in records for k in r}))
+        w = csv.DictWriter(f, fieldnames=sorted({k for r in records for k in r}), lineterminator="\n")
         w.writeheader()
         w.writerows(records)
     print(json.dumps({"records": len(records), "wall_time_s": time.time() - t0, "out": str(out)}, indent=2))

@@ -609,7 +609,7 @@ def main() -> None:
     # Serialize results.
     fieldnames = sorted({k for r in records for k in r})
     with (outdir / "ple_compression_results.csv").open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=fieldnames)
+        w = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
         w.writeheader()
         w.writerows(records)
 

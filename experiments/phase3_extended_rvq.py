@@ -115,7 +115,7 @@ def main() -> None:
     out = outdir / "ple_compression_extended.csv"
     fieldnames = sorted({k for r in records for k in r})
     with out.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=fieldnames)
+        w = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
         w.writeheader()
         w.writerows(records)
     state_path = outdir / "ple_extended_codec_state.pkl"

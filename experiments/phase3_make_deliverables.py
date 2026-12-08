@@ -137,7 +137,7 @@ def main() -> None:
                 r[f"e2e_{domain}_{dst}"] = x.get(src, "")
         merged.append(r)
     with (OUT / "PLE_RESULTS.csv").open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=result_fields, extrasaction="ignore")
+        w = csv.DictWriter(f, fieldnames=result_fields, extrasaction="ignore", lineterminator="\n")
         w.writeheader()
         w.writerows(merged)
 
@@ -202,7 +202,7 @@ def main() -> None:
                     bench("endtoend_cpu", f"{method}/{domain}", metric, x[metric], unit, "llama.cpp CPU AVX2, ISTA IQ3_XXS core + patched BF16 PLE; 512 heldout tokens", "constant core; только PLE rows изменены")
 
     with (OUT / "PLE_BENCHMARKS.csv").open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["benchmark", "scope", "metric", "value", "unit", "environment", "notes"])
+        w = csv.DictWriter(f, fieldnames=["benchmark", "scope", "metric", "value", "unit", "environment", "notes"], lineterminator="\n")
         w.writeheader()
         w.writerows(bench_rows)
 

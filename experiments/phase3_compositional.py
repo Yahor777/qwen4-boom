@@ -249,7 +249,7 @@ def main() -> None:
     out = outdir / "ple_compositional_results.csv"
     fieldnames = sorted({k for r in csv_records for k in r})
     with out.open("w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()
         writer.writerows(csv_records)
     # Precompute linear-ridge predictions for every distinct row touched by the full
