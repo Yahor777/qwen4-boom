@@ -11,6 +11,7 @@ import argparse
 import json
 import math
 import time
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -738,16 +739,25 @@ def synthetic_tests() -> dict[str, Any]:
     return out
 
 
+def fetch_current_sha(repo_id: str, timeout: int) -> str:
+    """Read the current default-branch SHA without using a reusable metadata cache."""
+    url = f"https://huggingface.co/api/models/{repo_id}"
+    with urllib.request.urlopen(url, timeout=timeout) as response:
+        return str(json.loads(response.read().decode())["sha"])
+
+
 def real_weight_tests(args: argparse.Namespace) -> dict[str, Any]:
     repo_root = Path(__file__).resolve().parents[3]
     counts = load_routing_counts(repo_root / "results/phase2/imatrix_routing_summary.json")
+    repo = "Qwen/Qwen4-35B-A3B"
+    api_sha = fetch_current_sha(repo, args.timeout)
+    revision_cache = Path(args.cache_dir) / "revisions" / api_sha
     ckpt = HfStreamingCheckpoint(
-        "Qwen/Qwen4-35B-A3B",
-        revision=REVISION,
-        cache_dir=args.cache_dir,
+        repo,
+        revision=api_sha,
+        cache_dir=revision_cache,
         timeout=args.timeout,
     )
-    api_sha = ckpt.api_info().get("sha")
     tensors = ckpt.tensors()
     shape_info = {}
     for layer in [0, 10, 39]:
@@ -780,9 +790,11 @@ def real_weight_tests(args: argparse.Namespace) -> dict[str, Any]:
     download_seconds = time.perf_counter() - started
 
     results: dict[str, Any] = {
-        "repository": "Qwen/Qwen4-35B-A3B",
-        "requested_revision": REVISION,
+        "repository": repo,
+        "requested_revision": "main",
         "api_sha_at_runtime": api_sha,
+        "reference_revision_when_first_measured": REVISION,
+        "cache_layout": "revision-specific cache directory prevents stale shard headers or index metadata reuse",
         "checkpoint_index_total_size_bytes": 113646523896,
         "expert_ids": EXPERT_IDS,
         "sample_selection": "frequency-stratified global aggregate ranks 0,1,16,32,48,64,80,96,112,128,144,160,176,191,207,223; not a random unbiased layer sample",
