@@ -62,6 +62,23 @@ def build_records(split: str, wanted: set[int], domains: dict[str, str] | None =
     return records
 
 
+def runtime_probe_records(chunk_tokens: int = 256) -> list[tuple[int, tuple[int, int, int], int, str]]:
+    tokenizer = Tokenizer.from_file(str(p3.CACHE / "small" / "tokenizer-compat" / "tokenizer.json"))
+    records = []
+    probe_dir = ROOT / "data" / "phase3" / "cpu2"
+    for path in sorted(probe_dir.glob("*_heldout512.txt")):
+        tokens = tokenizer.encode(path.read_text(encoding="utf-8"), add_special_tokens=False).ids
+        domain = path.name.removesuffix("_heldout512.txt")
+        for chunk in range(len(tokens) // chunk_tokens):
+            part = tokens[chunk * chunk_tokens : (chunk + 1) * chunk_tokens]
+            rows, _ = ple_rows_for_tokens(part)
+            contexts = contexts_for_tokens(part)
+            for i, ctx in enumerate(contexts):
+                for h in range(16):
+                    records.append((h, ctx, int(rows[i, h]), domain))
+    return records
+
+
 def load_token_embedding_rows(token_ids: np.ndarray) -> np.ndarray:
     cache = p3.CACHE / "token_embd_rows.npz"
     if cache.exists():
@@ -138,6 +155,7 @@ def main() -> None:
 
     train_records = build_records("calibration", fit_set)
     eval_records = build_records("heldout", eval_set)
+    runtime_records = runtime_probe_records()
     # One row can theoretically have colliding contexts; keep all training pairs, but use first eval mapping.
     tokenizer = Tokenizer.from_file(str(p3.CACHE / "small" / "tokenizer-compat" / "tokenizer.json"))
     token_id_set = {PLE_EOS_TOKEN_ID}
@@ -147,7 +165,7 @@ def main() -> None:
         token_domains["english"] = "data/phase2b/english_2048.txt"
     for rel in token_domains.values():
         token_id_set.update(tokenizer.encode((ROOT / rel).read_text(encoding="utf-8"), add_special_tokens=False).ids)
-    token_id_set.update(x for _, ctx, _, _ in train_records + eval_records for x in ctx)
+    token_id_set.update(x for _, ctx, _, _ in train_records + eval_records + runtime_records for x in ctx)
     all_token_ids = np.array(sorted(token_id_set), dtype=np.int32)
     emb_rows, emb_ids = load_token_embedding_rows(all_token_ids)
     emb_pos = {int(t): i for i, t in enumerate(emb_ids.tolist())}
@@ -248,6 +266,31 @@ def main() -> None:
             for r, yhat in zip(evr, pred):
                 predictions_for_eval.setdefault(name, {})[r[2]] = p3.bf16_round(yhat.astype(np.float32))
 
+        rt = []
+        seen_rt = set()
+        for r in runtime_records:
+            if (r[0] < 8) != (ngram == 2):
+                continue
+            key = (r[0], r[1])
+            if key not in seen_rt:
+                seen_rt.add(key)
+                rt.append(r)
+        if rt:
+            rt_base = [features(r[1], ngram) for r in rt]
+            xrt = np.stack(rt_base)
+            xrt_h = np.stack([head_features(base, r[0]) for base, r in zip(rt_base, rt)])
+            xrt_i = np.stack([head_interaction_features(base, r[0]) for base, r in zip(rt_base, rt)])
+            runtime_preds = {
+                "linear_ridge": ridge_predict(xrt, *fitted_models[(ngram, "linear_ridge")]),
+                "head_linear_ridge": ridge_predict(xrt_i, *fitted_models[(ngram, "head_linear_ridge")]),
+                "elm512_ridge": elm_predict(xrt, fitted_models[(ngram, "elm512_ridge")]),
+                "head_elm512_ridge": elm_predict(xrt_h, fitted_models[(ngram, "head_elm512_ridge")]),
+            }
+            for name, pred in runtime_preds.items():
+                byrow = predictions_for_eval.setdefault(name, {})
+                for r, yhat in zip(rt, pred):
+                    byrow.setdefault(r[2], p3.bf16_round(yhat.astype(np.float32)))
+
     # Evaluate replacement quality on the same heldout row sample used by all compression methods.
     projm, hs, _, _ = p3.load_projections()
     counts_lookup = meta["counts"]
@@ -280,9 +323,9 @@ def main() -> None:
         writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()
         writer.writerows(csv_records)
-    # Precompute linear-ridge predictions for every distinct row touched by the full
-    # heldout traces.  This is only a patch-evaluation convenience: in a real runtime
-    # the same values would be computed directly from token context, not stored per row.
+    # Precompute linear-ridge predictions for distinct rows touched by heldout traces
+    # and by the chunked end-to-end probes. This is only a patch-evaluation convenience:
+    # in a real runtime the same values would be computed directly from token context, not stored per row.
     heldout_row_set = {int(r) for d in traces.values() for r in d["heldout"]["row_ids"].tolist()}
     prediction_domains = dict(p3.DOMAINS)
     if english_path.exists():
@@ -291,7 +334,7 @@ def main() -> None:
         english_tokens = tokenizer.encode(english_text[len(english_text) // 2:], add_special_tokens=False).ids
         english_rows, _ = ple_rows_for_tokens(english_tokens)
         heldout_row_set.update(int(x) for x in np.unique(english_rows.reshape(-1)).tolist())
-    all_heldout_records = build_records("heldout", heldout_row_set, domains=prediction_domains)
+    all_heldout_records = build_records("heldout", heldout_row_set, domains=prediction_domains) + runtime_records
     linear_all = {"linear_ridge": {}, "head_linear_ridge": {}}
     for ngram in (2, 3):
         sel = [r for r in all_heldout_records if (r[0] < 8) == (ngram == 2)]
