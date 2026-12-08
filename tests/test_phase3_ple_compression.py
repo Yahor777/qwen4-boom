@@ -129,3 +129,13 @@ def test_phase3_endtoend_evaluates_both_probe_chunks(monkeypatch, tmp_path):
     monkeypatch.setattr(endtoend.subprocess, "run", fake_run)
     endtoend.run_llama(tmp_path / "probe.txt", tmp_path / "out.json", None, False)
     assert captured["cmd"][captured["cmd"].index("--chunks") + 1] == "2"
+
+
+def test_phase3_retention_english_trace_is_reproducible():
+    from pathlib import Path
+
+    from experiments.phase3_retention import trace_rows
+
+    path = Path("data/phase2b/english_2048.txt")
+    if path.exists():
+        assert len(trace_rows(path)) == 10128
