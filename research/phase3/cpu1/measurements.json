@@ -692,9 +692,19 @@
   },
   "sparse_thresholds": {
     "coo_bf16_value_u32_index_max_density_vs_bf16_dense": 0.3333333333333333,
-    "bitmap_index_bf16_value_bits_per_weight": 17,
-    "bitmap_index_int4_value_bits_per_weight": 5,
-    "note": "bitmap formula is bits per original weight including bitmap plus value bits for nonzero values; pointers/scales/alignment excluded"
+    "bitmap_index_bf16_value_bits_per_original_weight_formula": "1 + 16*density",
+    "bitmap_index_int4_value_bits_per_original_weight_formula": "1 + 4*density",
+    "bitmap_index_bf16_examples": {
+      "density_1p0": 17,
+      "density_0p1": 2.6,
+      "density_0p01": 1.16
+    },
+    "bitmap_index_int4_examples": {
+      "density_1p0": 5,
+      "density_0p1": 1.4,
+      "density_0p01": 1.04
+    },
+    "note": "bitmap formula is bits per original weight including bitmap plus value bits only at nonzero positions; pointers/scales/alignment excluded"
   },
   "embedding_lm_head_tying": {
     "rows": 128,

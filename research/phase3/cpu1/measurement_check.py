@@ -134,9 +134,11 @@ out['embedding_lm_head_tying']={'rows':count,'start_row':start,'mean_same_token_
 # For q-bit dense base payload plus sparse correction, report representative thresholds.
 out['sparse_thresholds']={
  'coo_bf16_value_u32_index_max_density_vs_bf16_dense':2/6,
- 'bitmap_index_bf16_value_bits_per_weight':1+16,
- 'bitmap_index_int4_value_bits_per_weight':1+4,
- 'note':'bitmap formula is bits per original weight including bitmap plus value bits for nonzero values; pointers/scales/alignment excluded'
+ 'bitmap_index_bf16_value_bits_per_original_weight_formula':'1 + 16*density',
+ 'bitmap_index_int4_value_bits_per_original_weight_formula':'1 + 4*density',
+ 'bitmap_index_bf16_examples':{'density_1p0':1+16,'density_0p1':1+1.6,'density_0p01':1+0.16},
+ 'bitmap_index_int4_examples':{'density_1p0':1+4,'density_0p1':1+0.4,'density_0p01':1+0.04},
+ 'note':'bitmap formula is bits per original weight including bitmap plus value bits only at nonzero positions; pointers/scales/alignment excluded'
 }
 outpath=Path(__file__).with_name('measurements.json')
 json.dump(out,open(outpath,'w'),indent=2)
