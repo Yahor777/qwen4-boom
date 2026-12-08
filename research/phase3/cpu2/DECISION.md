@@ -1,0 +1,129 @@
+# Phase 3 CPU2 DECISION
+
+## Verdict
+
+**Нюансированный verdict: для codec-only вопроса — conditional YES; для исходного RAM <= 2 GiB target — NO-GO.**
+
+- Если «сохранить качество» означает statistically indistinguishable или почти нулевой KL, ответ **нет**: даже лучший measured codec сохраняет хвосты distribution change.
+- Если допустим инженерный уровень изменения около mean KLD 0.03–0.05 nats/token и RMS token-probability change несколько процентов, ответ **да**: scalar affine row4 уменьшает PLE в 3.76x с direct fixed-offset random access, а lossless bounded-block zstd variant — примерно в 4.01x с тем же decoded output.
+- Для исходного бюджета RAM <= 2 GiB ответ всё равно **нет**: quality-preserving область начинается около 64–68 bytes/row, а бюджет допускает только 12.8 bytes/row на всю PLE table.
+
+## Zero-PLE, deletion/retention и compositional replacement
+
+Полный Pareto frontier вынесен в `PLE_PARETO.md`. Ключевой результат новых controlled end-to-end experiments: удаление rows не является конкурентоспособным способом уменьшения PLE. Даже exact BF16 retention 50% таблицы занимает около 19.09 GiB и даёт mean KLD 0.262 nats/token на math, 0.231 на Russian и 0.061 на English. Uniform scalar4 занимает почти вдвое меньше — 10.13 GiB fixed-layout или 9.51 GiB bounded zstd projection — и одновременно даёт намного меньший KLD: 0.032/0.032/0.017 на тех же доменах. Поэтому retention-dominated точки лежат строго хуже Pareto frontier.
+
+Frequency/domain sparse retention ещё хуже: calibration union exact retention примерно 17.9 MiB физического sparse storage разрушает math (KLD около 1.88), Russian (около 3.60) и English (около 1.38 для english-plus union), потому что большинство heldout n-gram rows не встречались в calibration. Frequency-tiered `exact recurrent + scalar4 singleton + zero unseen` даёт math KLD около 1.856, Russian 3.598 и English 2.361. Это NO-GO для general-purpose quality. Structured JSON является исключением только потому, что PLE для этого узкого домена слабо влияет на logits: даже zero-PLE там имеет KLD около 0.084, а retention/tiered variants — около 0.003.
+
+Domain-aware same-domain retention не решает проблему даже при exact BF16 rows:
+
+| retained calibration domain | same-domain heldout KLD | interpretation |
+|---|---:|---|
+| math | 1.878 | rare math n-grams не покрыты |
+| Python | 0.834 | degradation остаётся большим |
+| JavaScript | 0.346 | лучше других natural domains, но намного хуже scalar4 0.020 |
+| Polish | 3.693 | catastrophic |
+| Russian | 3.560 | catastrophic |
+| English WikiText-2 | 1.385 | catastrophic |
+| structured JSON | 0.003 | узкий repetitive domain; не generalizes |
+
+Причина структурная: только 13.45% heldout unique rows встречаются в calibration, а 84.17% heldout unique rows — singleton. Domain identity сама по себе не задаёт reusable cluster rows: русский/польский/математический heldout почти полностью состоит из новых n-gram contexts. Поэтому нельзя удалять «холодные» rows без потери редких языковых, математических и программных паттернов.
+
+Compositional replacement редких rows через compressed token embeddings + ridge/ELM не проходит quality gate. Heldout unseen-pair relative L2 больше 1.0, то есть хуже simple mean predictor; end-to-end `compositional_linear_ridge` имеет math KLD 0.524, Russian KLD 1.632 и English KLD 0.543 против 0.032/0.032/0.017 у scalar4. Он выглядит приемлемым только на structured JSON (KLD 0.008), где baseline sensitivity к PLE низкая. Следовательно, compositional replacement в проверенном виде — NO-GO.
+
+Прямые ответы на deletion fractions:
+
+| удалено PLE | retained exact storage | math KLD | Russian KLD | English KLD | verdict |
+|---:|---:|---:|---:|---:|---|
+| 50% | 19.09 GiB | 0.262 | 0.231 | 0.061 | NO-GO для strict quality; хуже и дороже scalar4 |
+| 75% | 9.56 GiB | 0.381 | 1.516 | 0.208 | NO-GO |
+| 90% | 3.83 GiB | 0.960 | 2.205 | 0.980 | NO-GO |
+| 99% | 0.39 GiB | 1.711 | 3.495 | 2.100 | NO-GO, почти zero ablation |
+
+Эти значения относятся к combined importance-aware retention (projection sensitivity + calibration frequency + domain breadth). Random uniform retention хуже или сопоставим; sparse frequency/domain-only retention не спасает редкие языковые/математические паттерны.
+
+## Лучший measured random-access кандидат
+
+`scalar_affine_row4`: row-wise affine zero/scale, uniform 4 bits/component, contiguous 68-byte record на строку. Hash semantics и addressing не меняются.
+
+| metric | value |
+|---|---:|
+| bytes/row | 68.00 |
+| compression vs BF16 | 3.76x |
+| PLE-only logical size | 10.133 GiB |
+| relative L2 | 0.0993 |
+| frequency-weighted projection error | 0.0903 |
+| math mean KLD | 0.032148 |
+| Python mean KLD | 0.007185 |
+| JavaScript mean KLD | 0.02021 |
+| Polish mean KLD | 0.045408 |
+| Russian mean KLD | 0.031709 |
+| structured JSON mean KLD | 0.00152 |
+| math median / p90 / max KLD | 0.002996 / 0.067001 / 0.717047 |
+| math RMS token-probability change | 7.341% |
+| Russian same-top-p | 89.764% |
+
+PPL почти не меняется и иногда улучшается: math BF16 2.2190 -> scalar4 2.2077, Python 1.7271 -> 1.6968, Russian 15.6335 -> 14.7316. Это **не доказательство улучшения модели**: KL и RMS delta p показывают, что next-token distribution изменилась. Поэтому PPL здесь использован только как NLL measurement, а не как самостоятельный quality proof.
+
+## Самый компактный quality-equivalent вариант
+
+`zstd64_scalar_affine_row4` — lossless bounded-block entropy coding тех же scalar4 indices:
+
+1. rows хранятся независимыми zstd blocks по 64 rows;
+2. uint64 block offset table учтён в byte accounting;
+3. lookup decompresses только один bounded block, а не всю таблицу;
+4. decoded output bit-exactly совпадает с `scalar_affine_row4`, поэтому NLL/KL идентичны.
+
+Projected size: 63.85 bytes/row, 4.01x, 9.514 GiB PLE-only. Это measured zstd ratio на heldout sample, не готовая llama.cpp implementation.
+
+Adaptive exact-hot hybrid `zstd64_adaptive_scalar4_recurrent_exact` занимает почти столько же — 63.86 bytes/row — но не даёт выигрыша качества, поэтому не является recommended candidate.
+
+Более агрессивный `scalar_affine_row3` занимает 52 bytes/row fixed-layout или measured zstd64 projection около 51.24 bytes/row (7.63–7.75 GiB). На English/Russian/Polish/JSON его mean KLD остаётся в диапазоне 0.0015–0.052, но math mean KLD вырастает до 0.1175 против 0.0321 у scalar4. Поэтому минимальный measured размер зависит от quality gate: около **9.51 GiB** для строгого engineering gate 0.03–0.05 nats/token и около **7.63 GiB** только если math degradation около 0.1 nats/token признаётся приемлемой. Ниже этого measured general-purpose candidates либо удаляют слишком много rows, либо разрушают rare/domain tails.
+
+Важно: adaptive exact-hot сам по себе почти не улучшает end-to-end KL. Frequency-weighted projection error падает с 0.0903 до 0.0452, но math mean KLD для `adaptive_scalar4_recurrent_exact` равен 0.036353 против 0.032148 у uniform scalar4; Russian — 0.033691 против 0.031709. Причина видна в token-level coverage: recurrent exact rows составляют в среднем только 0.0501 из 16 rows/token на math и 0.0125 на Russian, поэтому большинство parallel head rows всё равно остаются quantized cold rows. Это показывает, что observed KL масса в основном приходит от cold/rare rows и tails, а не только от самых частых rows.
+
+## Почему более сильное сжатие разрушает качество
+
+### 1. Exact/entropy coding BF16 не даёт several-fold
+
+Measured zstd BF16 block compression: 200.60 bytes/row вместо 256, то есть только 1.28x. Order-0 entropy estimate — 169.60 bytes/row. Нижний мантиссный байт BF16 почти случаен: 7.9707 bits/component из 8. Lossless compression не является путём к 3–4x.
+
+### 2. Duplicate/similar-row redundancy отсутствует
+
+В 21,783 реальных traced rows exact duplicates: 0. PCA energy: top-32 только 0.3092, top-64 только 0.5575. Mean nearest-neighbor relative distance 1.0480. Поэтому full-row sharing и row-level VQ дают relative error около 0.96.
+
+### 3. PQ/RVQ/multi-stage/rotation уступают scalar quantization
+
+`scaled_pq4_k4096` при 50 bytes/row имеет relative error 0.1770; `scaled_pq4_k1024` при 42 bytes/row — 0.2333. Это лучше старых small-codebook methods, но хуже scalar affine row3/4. Sparse correction улучшает row error, но при одинаковых ~66–68 bytes/row `scaled_pq4_k1024_sparse8` имеет math mean KLD 0.070054, а uniform scalar4 — 0.032148. RVQ остаётся catastrophic в компактном диапазоне: `scaled_rvq4_k1024` при 7 bytes/row имеет relative error 0.8821. Rotation и PCA-balanced permutation не помогают: `scaled_rotpq4_k1024` — 0.2331, `scaled_pcabalpq4_k1024` — 0.2333.
+
+### 4. Non-uniform scalar codebooks улучшают L2, но не end-to-end KL
+
+`scalar_cb_affine_row4` снижает relative L2 с 0.0993 до 0.0888, но math mean KLD ухудшается до 0.052089 против 0.032148 у uniform scalar4. Это прямое подтверждение, что row reconstruction error или cosine-like proxy нельзя использовать как единственный критерий качества.
+
+### 5. RAM <= 2 GiB находится в catastrophic rate region
+
+Для RAM <= 2 GiB только на PLE нужно максимум `2 GiB / 160,003,584 rows = 12.8 bytes/row`. Все measured methods в этом диапазоне имеют catastrophic reconstruction/projection errors: например `sensitivity_pq8_k256` при 16 bytes/row уже имеет relative error 0.6300, а adaptive low-bit variants около 11.25 bytes/row — около 0.88. Quality-preserving scalar4 область — 64–68 bytes/row, то есть 9.5–10.1 GiB только для PLE, до core/runtime/KV.
+
+## Математическое ограничение
+
+Gaussian reverse-waterfilling surrogate по measured covariance требует примерно 52.99 bytes/row уже для relative L2 = 0.1. Это не universal proof для не-Gaussian rows, но measured scalar4 находится рядом с этой областью: 68 bytes/row fixed, relative L2 = 0.0993; zstd64 снижает storage до 63.85 bytes/row без изменения output. Следовательно, practical codec уже близок к информационному rate-distortion massif: дальнейшее several-fold уменьшение ниже ~50 bytes/row должно увеличивать distortion выше уровня, который уже даёт measurable KL tails. Measured scalar3 подтверждает это: 52 bytes/row, relative error 0.2129, math mean KLD 0.117485 вместо 0.032148.
+
+Отдельное exact-coding ограничение жёстче: почти случайный low mantissa byte требует порядка 128 bytes/row даже при идеально предсказуемом high byte. Универсальной математической теоремы невозможности approximate compression нет, но measured covariance + entropy + отсутствие duplicates объясняют, почему post-hoc codecs упираются в 60–70 bytes/row.
+
+## Random access и latency
+
+Direct fixed-layout scalar4 decode — 749117.3 tokens/s на AVX2 VM microbenchmark; scalar codebook variant — 512787.9 tokens/s. Это намного выше 100 tokens/s, поэтому decode compute не bottleneck. Для zstd64 measured Python-wrapper decode bounded 64-row block занял около 8.66 us; даже pessimistic 16 independent blocks/token остаются выше 100 tokens/s, хотя production C implementation не писалась.
+
+Storage latency отдельно: случайные reads на VM около 85–91 us почти не зависят от 32/256/4096 bytes из-за page/IO granularity. Compressed bytes помогают RAM residency и bandwidth, но не устраняют random-page access pattern.
+
+## Что остаётся непроверенным
+
+1. Training-aware или fine-tuned PLE compression, где downstream weights адаптируются к quantization noise.
+2. Намного большие offline codebooks, обученные на миллионах строк, включая non-greedy residual optimization.
+3. Structured sparsity или learned transform coding с downstream Jacobian, а не projection surrogate.
+4. Полная compressed-storage implementation в llama.cpp не писалась: random access проверен fixed-layout accounting и AVX2 decode microbenchmark, а end-to-end patch использовал BF16 GGUF как controlled substrate.
+5. End-to-end probes ограничены exact 512 heldout tokens на домен; этого достаточно для controlled comparison и обнаружения KL/RMS changes, но это не long-context benchmark.
+6. Zstd+adaptive hybrid — byte-accounted composition measured components, не отдельно реализованный storage engine.
+
+## Итоговый ответ
+
+**PLE можно сократить примерно в 3.76x fixed-layout или около 4.01x bounded-block entropy hybrid с быстрым random access и умеренным, но clearly measurable distribution change.** Это не является строгим сохранением качества: mean KLD доходит до 0.045 nats/token на Polish, RMS probability change — несколько процентов, а rare-token tails остаются. В serialized checkpoint это экономит примерно 28.01 GiB для fixed scalar4 или 28.63 GiB для measured zstd64 scalar4 projection — около 27.05% полного checkpoint payload. Relaxed scalar3 frontier экономит около 30.51 GiB, но с math KLD 0.1175. Для исходного RAM <= 2 GiB target такой путь недостаточен; поэтому практический verdict для исходных constraints — **NO-GO**, несмотря на то что codec-only результат существенно лучше прежних 1/2-bit выводов.
