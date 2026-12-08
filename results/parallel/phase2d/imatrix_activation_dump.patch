@@ -1,0 +1,77 @@
+diff --git a/tools/imatrix/imatrix.cpp b/tools/imatrix/imatrix.cpp
+index 7abd83e..cbae974 100644
+--- a/tools/imatrix/imatrix.cpp
++++ b/tools/imatrix/imatrix.cpp
+@@ -13,6 +13,7 @@
+ #include <cmath>
+ #include <cstring>
+ #include <fstream>
++#include <filesystem>
+ #include <mutex>
+ #include <set>
+ #include <thread>
+@@ -86,6 +87,7 @@ private:
+     int32_t                                 m_n_layer_nextn = 0;
+     std::vector<char>                       m_src1_data;
+     std::vector<char>                       m_ids; // the expert ids from ggml_mul_mat_id
++    std::unordered_map<std::string, int32_t>      m_dump_counts;
+     int32_t e_chunk_size() const {
+         return m_chunk_size > 0 ? m_chunk_size : m_params.n_ctx / m_params.n_parallel;
+     }
+@@ -618,6 +620,24 @@ bool IMatrixCollector::collect_imatrix(struct ggml_tensor * t, bool ask, void *
+         m_ids.resize(ggml_nbytes(ids));
+         ggml_backend_tensor_get(ids, m_ids.data(), 0, ggml_nbytes(ids));
+ 
++        static const char * dump_dir_env_ids = getenv("QWEN_ACT_DUMP_DIR");
++        static const char * dump_name_filter_ids = getenv("QWEN_ACT_NAME_FILTER");
++        const bool dump_name_ok_ids = dump_name_filter_ids == nullptr || wname.find(dump_name_filter_ids) != std::string::npos;
++        if (dump_dir_env_ids != nullptr && dump_name_ok_ids) {
++            int32_t & ids_dump_count = m_dump_counts[wname + ".ids"];
++            if (ids_dump_count < 64) {
++                std::filesystem::create_directories(dump_dir_env_ids);
++                std::string safe = wname;
++                for (char & c : safe) { if (c == '.') { c = '_'; } }
++                const std::string base = std::string(dump_dir_env_ids) + "/" + safe + "_ids_chunk" + std::to_string(ids_dump_count);
++                std::ofstream bin(base + ".bin", std::ios::binary);
++                bin.write(m_ids.data(), (std::streamsize) m_ids.size());
++                std::ofstream meta(base + ".csv");
++                meta << "ne0,ne1,nb0,nb1\n" << ids->ne[0] << "," << ids->ne[1] << "," << ids->nb[0] << "," << ids->nb[1] << "\n";
++                ids_dump_count++;
++            }
++        }
++
+         auto & e = m_stats[wname];
+ 
+         if (e.counts.size() == 1 && n_as > 1) {
+@@ -654,6 +674,31 @@ bool IMatrixCollector::collect_imatrix(struct ggml_tensor * t, bool ask, void *
+                 float * acc = e.values.data() + ex * ne0;
+                 float * act = has_act ? e.activations.data() + ex * ne0 : nullptr; // legacy imatrix tensors do not have activation sums
+ 
++                // Research hook: optionally dump a bounded number of routed input vectors.
++                // Enabled only by environment variables; disabled by default.
++                static const char * dump_dir_env = getenv("QWEN_ACT_DUMP_DIR");
++                static const int32_t dump_max = []() {
++                    const char * v = getenv("QWEN_ACT_MAX_PER_TENSOR");
++                    return v ? atoi(v) : 0;
++                }();
++                static const char * dump_name_filter = getenv("QWEN_ACT_NAME_FILTER");
++                const bool dump_name_ok = dump_name_filter == nullptr || wname.find(dump_name_filter) != std::string::npos;
++                if (dump_dir_env != nullptr && dump_max > 0 && idx == 0 && dump_name_ok) {
++                    int32_t & dump_count = m_dump_counts[wname];
++                    if (dump_count < dump_max) {
++                        std::filesystem::create_directories(dump_dir_env);
++                        std::string safe = wname;
++                        for (char & c : safe) { if (c == '.') { c = '_'; } }
++                        const std::string base = std::string(dump_dir_env) + "/" + safe;
++                        std::ofstream bin(base + ".bin", std::ios::binary | std::ios::app);
++                        bin.write((const char *) x, ne0 * sizeof(float));
++                        std::ofstream meta(base + ".csv", std::ios::app);
++                        if (dump_count == 0) { meta << "sample,expert,slot,row\n"; }
++                        meta << dump_count << "," << ex << "," << idx << "," << row << "\n";
++                        dump_count++;
++                    }
++                }
++
+                 e.counts[ex]++;
+                 touched[ex] = 1;
+                 for (int64_t j = 0; j < ne0; ++j) { acc[j] += x[j] * x[j]; }
