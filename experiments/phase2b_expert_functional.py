@@ -60,15 +60,18 @@ def rel_err(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.mean(num / den))
 
 
-def fit_weighted_ridge(h: np.ndarray, target: np.ndarray, weights: np.ndarray, ridge_rel: float = 1e-3) -> np.ndarray:
-    """Fit D.T in H @ D.T ~= target with per-row weight `weights` outside the expert."""
+def fit_weighted_ridge(h: np.ndarray, target: np.ndarray, weights: np.ndarray, prior: np.ndarray | None = None, ridge_rel: float = 1e-1) -> np.ndarray:
+    """Fit D.T in H @ D.T ~= target with optional penalty toward prior D."""
     w2 = (weights.astype(np.float64) ** 2)[:, None]
     hw = h.astype(np.float64) * np.sqrt(w2)
     tw = target.astype(np.float64) * np.sqrt(w2)
     a = hw.T @ hw
     scale = float(np.trace(a) / max(1, a.shape[0]))
-    a += np.eye(a.shape[0], dtype=np.float64) * max(scale * ridge_rel, 1e-10)
+    lam = max(scale * ridge_rel, 1e-10)
+    a += np.eye(a.shape[0], dtype=np.float64) * lam
     b = hw.T @ tw
+    if prior is not None:
+        b = b + lam * prior.astype(np.float64).T
     dt = np.linalg.solve(a, b)
     return dt.T.astype(np.float32)  # [out, width]
 
@@ -77,12 +80,13 @@ def tensor_map(reader: GGUFReader) -> dict[str, object]:
     return {t.name: t for t in reader.tensors}
 
 
-def analyze_layer(reader: GGUFReader, layer: int, split: int, seed: int, joint_passes: int, max_tokens: int) -> dict:
+def analyze_layer(reader: GGUFReader, layer: int, split: int, seed: int, joint_passes: int, max_tokens: int, dump_dir: str) -> dict:
     t0 = time.time()
     tm = tensor_map(reader)
     pre = f"blk.{layer}."
-    x = load_x(layer)[:max_tokens]
-    ids = load_ids(DUMP / f"blk_{layer}_ffn_gate_exps_weight_ids")[:max_tokens]
+    dump = Path(dump_dir)
+    x = np.array(np.memmap(dump / f"blk_{layer}_ffn_gate_exps_weight.bin", dtype=np.float32, mode="r").reshape(-1, 2048))[:max_tokens]
+    ids = load_ids(dump / f"blk_{layer}_ffn_gate_exps_weight_ids")[:max_tokens]
     router = np.array(tm[pre + "ffn_gate_inp.weight"].data)
     probs = router_probs(x, router, ids)
     n = x.shape[0]
@@ -155,12 +159,14 @@ def analyze_layer(reader: GGUFReader, layer: int, split: int, seed: int, joint_p
             raise ValueError(sel_method)
         return np.sort(np.argsort(s)[-width:].astype(np.int32))
 
-    def fit_cached(e: int, sel: np.ndarray, ridge_rel: float = 1e-3) -> np.ndarray:
+    def fit_cached(e: int, sel: np.ndarray, ridge_rel: float = 1e-1) -> np.ndarray:
         d = data[e]
         a = d["aw"][np.ix_(sel, sel)].copy()
         b = d["bw"][sel, :]
         scale = float(np.trace(a) / max(1, a.shape[0]))
-        a += np.eye(a.shape[0], dtype=np.float64) * max(scale * ridge_rel, 1e-10)
+        lam = max(scale * ridge_rel, 1e-10)
+        a += np.eye(a.shape[0], dtype=np.float64) * lam
+        b = b + lam * d["down"][:, sel].astype(np.float64).T
         return np.linalg.solve(a, b).T.astype(np.float32)
 
     def eval_predictions(params: dict[int, np.ndarray], selections: dict[int, np.ndarray], rows_mask: np.ndarray) -> tuple[np.ndarray, dict[int, np.ndarray]]:
@@ -233,7 +239,7 @@ def analyze_layer(reader: GGUFReader, layer: int, split: int, seed: int, joint_p
                         base = yref_train - pcal
                         target = base[rows] + oldcon
                         sel = selections[e]
-                        newd = fit_weighted_ridge(d["h"][tridx][:, sel], target, d["p"][tridx])
+                        newd = fit_weighted_ridge(d["h"][tridx][:, sel], target, d["p"][tridx], prior=d["down"][:, sel])
                         yh = d["h"][tridx][:, sel] @ newd.T
                         newcon = d["p"][tridx, None] * yh
                         delta = newcon - oldcon
@@ -301,6 +307,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=20261208)
     ap.add_argument("--joint-passes", type=int, default=1)
     ap.add_argument("--max-tokens", type=int, default=256)
+    ap.add_argument("--dump", default=str(DUMP))
     ap.add_argument("--out", default="results/phase2b/expert_functional_screen.json")
     args = ap.parse_args()
     out = Path(args.out)
@@ -325,7 +332,7 @@ def main() -> None:
     for layer in layers:
         print(f"layer {layer}", flush=True)
         split = min(args.split, args.max_tokens // 2)
-        result["results"].append(analyze_layer(reader, layer, split, args.seed, args.joint_passes, args.max_tokens))
+        result["results"].append(analyze_layer(reader, layer, split, args.seed, args.joint_passes, args.max_tokens, args.dump))
         out.write_text(json.dumps(result, indent=2) + "\n")
     out.write_text(json.dumps(result, indent=2) + "\n")
     print(out)
