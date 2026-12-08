@@ -44,6 +44,12 @@ def main():
     inv_params = sum(int(r["numel"]) for r in rows)
     rows_by_name = {r["name"]: r for r in rows}
     inventory_mismatches = []
+    row_name_counts = Counter(r["name"] for r in rows)
+    for name, count in sorted(row_name_counts.items()):
+        if count != 1:
+            inventory_mismatches.append({"name": name, "field": "csv_row_count", "csv": str(count), "fresh": "1"})
+        if name not in tensors:
+            inventory_mismatches.append({"name": name, "field": "presence", "csv": "present", "fresh": None})
     for name, info in tensors.items():
         row = rows_by_name.get(name)
         if row is None:
