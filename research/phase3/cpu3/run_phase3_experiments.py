@@ -223,11 +223,27 @@ def stream_weight_metrics(args: argparse.Namespace, imatrix_layers: dict[int, di
     done: set[int] = set()
     rows: list[dict[str, Any]] = []
     if out_path.exists() and args.resume:
+        by_key: dict[tuple[int, int], dict[str, Any]] = {}
+        truncated = False
         with out_path.open() as f:
             for line in f:
-                row = json.loads(line)
-                rows.append(row)
-                done.add(int(row["layer"]))
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    truncated = True
+                    break
+                by_key[(int(row["layer"]), int(row["expert"]))] = row
+        layer_counts: dict[int, int] = {}
+        for layer, _expert in by_key:
+            layer_counts[layer] = layer_counts.get(layer, 0) + 1
+        complete = {layer for layer, count in layer_counts.items() if count == 256}
+        rows = [by_key[k] for k in sorted(by_key) if k[0] in complete]
+        done = complete
+        incomplete_or_duplicated = len(rows) != len(by_key)
+        if truncated or incomplete_or_duplicated:
+            with out_path.open("w") as f:
+                for row in rows:
+                    f.write(json.dumps(row, sort_keys=True) + "\n")
     elif out_path.exists() and not args.resume:
         out_path.unlink()
 
