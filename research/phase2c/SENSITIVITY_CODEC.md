@@ -77,3 +77,20 @@ Cheap sensitivity-aware scaling improves the surrogate weighted reconstruction e
 3. Row importance for unseen calibration rows may be impossible to predict from row id alone.
 4. Exact weighted integer assignment is a coupled combinatorial problem when H has off-diagonal terms.
 5. TASA warning applies: perplexity-aligned sensitivity may not predict reasoning sensitivity.
+
+## Low-rank sensitivity approximation
+
+Дополнительно проверены rank-4/8/16/32 truncations projection-energy \(H\). Они хуже full block-diagonal surrogate в том же weighted scaling setup:
+
+| bits | rank | mean ratio vs full block-diagonal |
+|---:|---:|---:|
+| 1 | 4 | 1.208 |
+| 1 | 8 | 1.098 |
+| 1 | 16 | 1.048 |
+| 1 | 32 | 1.018 |
+| 2 | 4 | 1.203 |
+| 2 | 8 | 1.095 |
+| 2 | 16 | 1.055 |
+| 2 | 32 | 1.024 |
+
+Это ожидаемо для truncated PSD metric и дополнительно показывает, что cheap sensitivity structure не создаёт скрытого большого выигрыша. Full block-diagonal сам даёт только около 1%.

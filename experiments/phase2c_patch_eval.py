@@ -35,6 +35,11 @@ def collect_rows() -> tuple[np.ndarray, dict[str, int]]:
     ids = tokenizer.encode(corpus, add_special_tokens=True).ids
     rows, _ = ple_rows_for_tokens(ids)
     all_rows = set(int(x) for x in rows.reshape(-1))
+    aligned_path = ROOT / "data" / "phase2c" / "math_answer_aligned.txt"
+    if aligned_path.exists():
+        aids = tokenizer.encode(aligned_path.read_text(encoding="utf-8"), add_special_tokens=True).ids
+        arows, _ = ple_rows_for_tokens(aids)
+        all_rows.update(int(x) for x in arows.reshape(-1))
     meta = json.loads((ROOT / "data" / "phase2c" / "math_probe_metadata.json").read_text())
     n_mc_tokens = 0
     for t in meta["tasks"]:
