@@ -112,6 +112,17 @@ def test_phase3_compositional_context_eos_cutoff():
     assert contexts[3] == (12, PLE_EOS_TOKEN_ID, PLE_EOS_TOKEN_ID)
 
 
+def test_phase3_endtoend_rows_reset_at_probe_chunk_boundary():
+    import experiments.phase3_endtoend_eval as endtoend
+    from experiments.ngram_trace_analysis import ple_rows_for_tokens
+
+    tokens = list(range(1, 513))
+    continuous = np.unique(ple_rows_for_tokens(tokens)[0].reshape(-1))
+    chunked = np.unique(endtoend.ple_rows_for_chunked_probe(tokens).reshape(-1))
+    assert len(np.setdiff1d(chunked, continuous)) == 24
+    assert len(np.setdiff1d(continuous, chunked)) == 24
+
+
 def test_phase3_endtoend_evaluates_both_probe_chunks(monkeypatch, tmp_path):
     import experiments.phase3_endtoend_eval as endtoend
 

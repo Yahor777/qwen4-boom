@@ -30,6 +30,8 @@ from phase3_ple_compression import PQ, bf16_round, rms_scale
 from phase3_scalar_highbit import affine_quantize, symmetric_quantize
 
 ROW_BYTES = 256
+LLAMA_CTX_TOKENS = 256
+LLAMA_CHUNKS = 2
 CORE = "/home/ubuntu/models/qwen4-ista/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"
 PLE = "/home/ubuntu/models/qwen4-ista/ngram/Qwen4-35B-A3B-ngram-BF16.gguf"
 LLAMA_PPL = "/home/ubuntu/repos/llama.cpp/build-cpu/bin/llama-perplexity"
@@ -60,6 +62,17 @@ def write_rows(path: Path, data_offset: int, row_ids: np.ndarray, rows_u16: np.n
         os.fsync(fd)
     finally:
         os.close(fd)
+
+
+def ple_rows_for_chunked_probe(tokens: list[int], chunk_tokens: int = LLAMA_CTX_TOKENS, chunks: int = LLAMA_CHUNKS) -> np.ndarray:
+    n_chunks = min(chunks, len(tokens) // chunk_tokens)
+    parts = []
+    for chunk in range(n_chunks):
+        rows, _ = ple_rows_for_tokens(tokens[chunk * chunk_tokens : (chunk + 1) * chunk_tokens])
+        parts.append(rows)
+    if not parts:
+        return np.empty((0, 16), dtype=np.int64)
+    return np.concatenate(parts, axis=0)
 
 
 def scaled_pq_reconstruct(rows: np.ndarray, pq: PQ) -> np.ndarray:
@@ -229,7 +242,7 @@ def run_llama(text: Path, out_json: Path, base_file: Path | None, kl: bool, time
         "-tb", "32",
         "--seed", "20261208",
         "-f", str(text),
-        "--chunks", "2",
+        "--chunks", str(LLAMA_CHUNKS),
     ]
     if base_file is not None:
         cmd += ["--kl-divergence-base", str(base_file)]
@@ -298,7 +311,7 @@ def main() -> None:
     text_path = Path(args.text).resolve()
     tokenizer = Tokenizer.from_file(str(TOKENIZER))
     tokens = tokenizer.encode(text_path.read_text(encoding="utf-8"), add_special_tokens=False).ids
-    token_rows, _ = ple_rows_for_tokens(tokens)
+    token_rows = ple_rows_for_chunked_probe(tokens)
     row_ids = np.array(sorted(set(int(x) for x in token_rows.reshape(-1))), dtype=np.int64)
 
     gguf = Path(PLE)
