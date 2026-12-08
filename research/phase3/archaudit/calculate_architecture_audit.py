@@ -5,11 +5,16 @@ CPU-only arithmetic using repository artifacts. No checkpoint download and no GP
 Logical byte payloads are exact for the stated assumptions; physical GGUF totals use
 the measured GGUF overhead proxy from the Phase 3 CPU1 audit because no replacement
 serializer exists yet.
+
+EXPERT_QUANT_SURROGATE.csv is the committed compact extraction of the Phase 3
+CPU3 expert_weight_metrics run. Keeping that extracted input in the repository
+makes these calculations deterministic without redownloading expert tensor slices.
 """
 
 from __future__ import annotations
 
 import csv
+import heapq
 import json
 import math
 from collections import Counter, defaultdict
@@ -23,8 +28,11 @@ LAYERS = 40
 BASE_EXPERTS = 256
 HIDDEN = 2048
 TOP_K = 8
-PARAMS_PER_EXPERT = 1024 * 2048 + 2048 * 512  # fused gate_up + down MACs/elements
+GATEUP_PARAMS_PER_EXPERT = 1024 * 2048
+DOWN_PARAMS_PER_EXPERT = 2048 * 512
+PARAMS_PER_EXPERT = GATEUP_PARAMS_PER_EXPERT + DOWN_PARAMS_PER_EXPERT  # fused gate_up + down MACs/elements
 MACS_PER_EXPERT_EVAL = PARAMS_PER_EXPERT
+TERNARY_PACKED5_WEIGHT_BYTES_PER_EXPERT = math.ceil(GATEUP_PARAMS_PER_EXPERT / 5) + math.ceil(DOWN_PARAMS_PER_EXPERT / 5)
 BASE_TOTAL_EXPERT_PARAMS = LAYERS * BASE_EXPERTS * PARAMS_PER_EXPERT
 BASE_ROUTER_PARAMS = LAYERS * BASE_EXPERTS * HIDDEN
 
@@ -47,6 +55,14 @@ EFF_BITS = {
     "iq2like_nonuniform_g128": 2.0 + 16.0 / 128.0,
     "q3_affine_g128": 3.0 + 32.0 / 128.0,
     "q4_affine_g128": 4.0 + 32.0 / 128.0,
+}
+
+PRECISION_ORDER = ["ternary_twn_g128", "iq2like_nonuniform_g128", "q3_affine_g128", "q4_affine_g128"]
+HIGHER_PRECISIONS = {
+    "ternary_twn_g128": ["iq2like_nonuniform_g128", "q3_affine_g128", "q4_affine_g128"],
+    "iq2like_nonuniform_g128": ["q3_affine_g128", "q4_affine_g128"],
+    "q3_affine_g128": ["q4_affine_g128"],
+    "q4_affine_g128": [],
 }
 
 
@@ -118,7 +134,7 @@ def variant_row(
     rb = router_bytes(router_rows, router_dtype)
     logical = NONEXPERT_EXCL_ROUTERS_BYTES + rb + PLE_VQ4D4_BYTES + expert_payload
     physical = logical + GGUF_OVERHEAD_PROXY_BYTES
-    packed5_weight_bytes_per_expert = math.ceil(PARAMS_PER_EXPERT / 5)
+    packed5_weight_bytes_per_expert = TERNARY_PACKED5_WEIGHT_BYTES_PER_EXPERT
     log2_weight_bytes_per_expert = PARAMS_PER_EXPERT * math.log2(3) / 8.0
     ternary_extra = round(ternary_experts * (packed5_weight_bytes_per_expert - log2_weight_bytes_per_expert))
     packed_physical = physical + ternary_extra
@@ -337,8 +353,8 @@ def topk_rows() -> list[dict[str, object]]:
 def payload_bytes_per_expert(precision: str, effective_bits: float) -> float:
     groups = PARAMS_PER_EXPERT // 128
     if precision == "ternary_twn_g128":
-        # Five trits per byte plus one BF16 scale per group of 128.
-        return math.ceil(PARAMS_PER_EXPERT / 5) + groups * 2
+        # Five trits per byte in separate gate_up/down bitstreams plus one BF16 scale per group of 128.
+        return TERNARY_PACKED5_WEIGHT_BYTES_PER_EXPERT + groups * 2
     if precision == "iq2like_nonuniform_g128":
         return PARAMS_PER_EXPERT * 2.0 / 8.0 + groups * 2
     if precision == "q3_affine_g128":
@@ -388,6 +404,37 @@ def precision_traffic(best: dict[str, list[dict[str, object]]], importance: list
     return out
 
 
+def corrected_precision_traffic(
+    corrected_allocations: list[dict[str, object]],
+    importance: list[dict[str, object]],
+) -> list[dict[str, object]]:
+    """Traffic for corrected rows using the same proportional-rerouting surrogate."""
+    denom: dict[int, float] = defaultdict(float)
+    for r in importance:
+        denom[int(r["layer"])] += float(r["count"])
+    by_scenario: dict[str, list[dict[str, object]]] = defaultdict(list)
+    for r in corrected_allocations:
+        by_scenario[str(r["scenario"])].append(r)
+    out = []
+    for scenario, rows in by_scenario.items():
+        counts_by_layer: dict[int, list[dict[str, object]]] = defaultdict(list)
+        for r in rows:
+            counts_by_layer[int(r["layer"])].append(r)
+        total_bytes = 0.0
+        for layer, lrows in counts_by_layer.items():
+            selected_mass = sum(float(r["count"]) / denom[layer] for r in lrows)
+            weighted_cost = sum((float(r["count"]) / denom[layer]) * float(r["practical_payload_cost_bytes"]) for r in lrows)
+            total_bytes += TOP_K * weighted_cost / selected_mass
+        out.append({
+            "candidate": scenario,
+            "expected_routed_expert_bytes_per_token_proportional_reroute_surrogate": total_bytes,
+            "expected_routed_expert_mb_per_token": total_bytes / 1e6,
+            "gbps_required_for_100toks": total_bytes * 100 / 1e9,
+            "evidence_status": "corrected practical packing; proportional rerouting surrogate using aggregate counts; true masked-router distribution unavailable",
+        })
+    return out
+
+
 def merging_rows() -> list[dict[str, object]]:
     rows = []
     residual_params_per_expert = lambda r: r * (1024 + 2048) + r * (2048 + 512)
@@ -413,36 +460,243 @@ def merging_rows() -> list[dict[str, object]]:
     return rows
 
 
+def practical_payload_cost(precision: str) -> int:
+    return round(payload_bytes_per_expert(precision, EFF_BITS[precision]))
+
+
+def load_quant_surrogate() -> list[dict[str, object]]:
+    rows = []
+    with (OUT / "EXPERT_QUANT_SURROGATE.csv").open(newline="") as f:
+        for r in csv.DictReader(f):
+            rows.append({
+                "layer": int(r["layer"]),
+                "expert": int(r["expert"]),
+                "count": float(r["count"]),
+                "down_ref_energy": float(r["down_ref_energy"]),
+                "qerr": {
+                    "ternary_twn_g128": float(r["qerr_ternary_twn_g128"]),
+                    "iq2like_nonuniform_g128": float(r["qerr_iq2like_nonuniform_g128"]),
+                    "q3_affine_g128": float(r["qerr_q3_affine_g128"]),
+                    "q4_affine_g128": float(r["qerr_q4_affine_g128"]),
+                },
+            })
+    return rows
+
+
+def select_top_by_energy(rows: list[dict[str, object]], counts: dict[int, int]) -> list[dict[str, object]]:
+    selected = []
+    by_layer: dict[int, list[dict[str, object]]] = defaultdict(list)
+    for r in rows:
+        by_layer[int(r["layer"])].append(r)
+    for layer, lrows in by_layer.items():
+        lrows.sort(key=lambda x: float(x["down_ref_energy"]), reverse=True)
+        selected.extend(lrows[: counts[layer]])
+    return selected
+
+
+def corrected_expert_budget_bytes(total_experts: int, router_dtype: str = "bf16") -> int:
+    width = {"fp32": 4, "bf16": 2}[router_dtype]
+    rb = total_experts * HIDDEN * width
+    return STRICT_TARGET_BYTES - GGUF_OVERHEAD_PROXY_BYTES - NONEXPERT_EXCL_ROUTERS_BYTES - rb - PLE_VQ4D4_BYTES
+
+
+def allocate_practical_mixed(
+    selected: list[dict[str, object]],
+    budget_bytes: int,
+    objective: str,
+    layer_refs: dict[int, float],
+) -> dict[tuple[int, int], str]:
+    """Greedy marginal-byte allocation using exact practical payload costs.
+
+    This is the same first-order surrogate objective as Phase 3 CPU3, but with
+    packed-5 ternary and exact scale/packing costs rather than the entropy-only
+    log2(3) rate. It remains a surrogate objective, not an end-to-end quality proof.
+    """
+    base = "ternary_twn_g128"
+    allocation = {(int(r["layer"]), int(r["expert"])): base for r in selected}
+    base_cost = practical_payload_cost(base)
+    spent = base_cost * len(selected)
+    if spent > budget_bytes:
+        raise ValueError(f"ternary floor exceeds budget: {spent} > {budget_bytes}")
+    by_key = {(int(r["layer"]), int(r["expert"])): r for r in selected}
+    heap: list[tuple[float, float, tuple[int, int], str, str]] = []
+
+    def push(row: dict[str, object], src: str) -> None:
+        scale = 1.0
+        if objective == "layer_relative":
+            scale = 1.0 / max(layer_refs[int(row["layer"])], 1e-30)
+        elif objective != "global_energy":
+            raise ValueError(objective)
+        qerr = row["qerr"]
+        for dst in HIGHER_PRECISIONS[src]:
+            gain = scale * (float(qerr[src]) - float(qerr[dst]))
+            dcost = practical_payload_cost(dst) - practical_payload_cost(src)
+            if dcost > 0:
+                heapq.heappush(heap, (-gain / dcost, -gain, (int(row["layer"]), int(row["expert"])), src, dst))
+
+    for row in selected:
+        push(row, base)
+    while heap:
+        negratio, neggain, k, src, dst = heapq.heappop(heap)
+        if allocation[k] != src:
+            continue
+        dcost = practical_payload_cost(dst) - practical_payload_cost(src)
+        if spent + dcost > budget_bytes:
+            continue
+        if neggain >= 0.0:
+            break
+        allocation[k] = dst
+        spent += dcost
+        push(by_key[k], dst)
+    return allocation
+
+
+def surrogate_error_summary(
+    all_rows: list[dict[str, object]],
+    allocation: dict[tuple[int, int], str],
+) -> dict[str, float]:
+    selected = set(allocation)
+    total_ref = sum(float(r["down_ref_energy"]) for r in all_rows)
+    removal = sum(float(r["down_ref_energy"]) for r in all_rows if (int(r["layer"]), int(r["expert"])) not in selected)
+    quant = 0.0
+    layer_stats = []
+    for layer in range(LAYERS):
+        lr = [r for r in all_rows if int(r["layer"]) == layer]
+        ref = sum(float(r["down_ref_energy"]) for r in lr)
+        rem = 0.0
+        qsum = 0.0
+        for r in lr:
+            k = (int(r["layer"]), int(r["expert"]))
+            if k in selected:
+                qsum += float(r["qerr"][allocation[k]])
+            else:
+                rem += float(r["down_ref_energy"])
+        layer_stats.append((rem + qsum) / max(ref, 1e-30))
+    by_key = {(int(r["layer"]), int(r["expert"])): r for r in all_rows}
+    for k, precision in allocation.items():
+        quant += float(by_key[k]["qerr"][precision])
+    return {
+        "total_rms_surrogate": math.sqrt((removal + quant) / max(total_ref, 1e-30)),
+        "mean_layer_rms_surrogate": sum(math.sqrt(x) for x in layer_stats) / len(layer_stats),
+        "max_layer_sqerr_surrogate": max(layer_stats),
+        "removal_sqerr_energy": removal,
+        "quant_sqerr_energy_surrogate": quant,
+    }
+
+
+def corrected_mixed_outputs(
+    quant_rows: list[dict[str, object]],
+    importance: list[dict[str, object]],
+) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    layer_refs = {
+        layer: sum(float(r["down_ref_energy"]) for r in quant_rows if int(r["layer"]) == layer)
+        for layer in range(LAYERS)
+    }
+    scenarios: list[tuple[str, int, dict[int, int], str, int]] = []
+    for avg, objective in [(128, "global_energy"), (128, "layer_relative"), (160, "layer_relative")]:
+        counts = {layer: avg for layer in range(LAYERS)}
+        scenarios.append((f"corrected_uniform_e{avg}_{objective}_nativebf16", avg * LAYERS, counts, objective, 0))
+    for avg in [128, 160]:
+        total_slots = avg * LAYERS
+        counts = allocate_per_layer(importance, total_slots, 64, "layer_relative")
+        scenarios.append((f"corrected_perlayer_total{total_slots}_min64_layer_relative_nativebf16", total_slots, counts, "layer_relative", 0))
+
+    base_scenarios = list(scenarios)
+    for scenario, total_slots, counts, objective, reserve in base_scenarios:
+        if (
+            scenario == "corrected_uniform_e128_global_energy_nativebf16"
+            or scenario == "corrected_uniform_e160_layer_relative_nativebf16"
+            or scenario == "corrected_perlayer_total6400_min64_layer_relative_nativebf16"
+        ):
+            scenarios.append((scenario.replace("corrected_", "reserve32mb_", 1), total_slots, dict(counts), objective, 32_000_000))
+
+    summary = []
+    allocation_rows = []
+    for scenario, total_slots, counts, objective, reserve_bytes in scenarios:
+        selected = select_top_by_energy(quant_rows, counts)
+        budget = corrected_expert_budget_bytes(total_slots, "bf16") - reserve_bytes
+        alloc = allocate_practical_mixed(selected, budget, objective, layer_refs)
+        precision_counts = Counter(alloc.values())
+        payload = sum(practical_payload_cost(p) for p in alloc.values())
+        rb = router_bytes(total_slots, "bf16")
+        logical = NONEXPERT_EXCL_ROUTERS_BYTES + rb + PLE_VQ4D4_BYTES + payload
+        physical = logical + GGUF_OVERHEAD_PROXY_BYTES
+        err = surrogate_error_summary(quant_rows, alloc)
+        cov = coverage_stats(importance, counts)
+        selected_keys = set(alloc)
+        for r in selected:
+            k = (int(r["layer"]), int(r["expert"]))
+            precision = alloc[k]
+            allocation_rows.append({
+                "scenario": scenario,
+                "layer": k[0],
+                "expert": k[1],
+                "precision": precision,
+                "practical_payload_cost_bytes": practical_payload_cost(precision),
+                "count": r["count"],
+                "down_ref_energy": r["down_ref_energy"],
+            })
+        summary.append({
+            "scenario": scenario,
+            "total_slots": total_slots,
+            "min_experts_per_layer": min(counts.values()),
+            "max_experts_per_layer": max(counts.values()),
+            "allocation_objective": objective,
+            "dtype_compatibility_reserve_bytes": reserve_bytes,
+            "router_mode": "native_reduced",
+            "router_dtype": "bf16",
+            "expert_budget_bytes": budget,
+            "expert_payload_bytes_practical": payload,
+            "unused_expert_budget_bytes": budget - payload,
+            "precision_counts": json.dumps(dict(sorted(precision_counts.items())), sort_keys=True),
+            "avg_practical_bits_per_weight": sum(practical_payload_cost(p) * 8.0 / PARAMS_PER_EXPERT for p in alloc.values()) / len(alloc),
+            "logical_total_gb_excl_mtp_vision": gb(logical),
+            "gguf_proxy_total_gb_excl_mtp_vision": gb(physical),
+            "strict_margin_bytes": STRICT_TARGET_BYTES - physical,
+            "strict_margin_bytes_if_router_fp32": STRICT_TARGET_BYTES - physical - total_slots * HIDDEN * 2,
+            "strict_margin_bytes_if_masked_original_bf16_router": STRICT_TARGET_BYTES - physical - (BASE_EXPERTS * LAYERS - total_slots) * HIDDEN * 2,
+            **cov,
+            **err,
+            "evidence_status": "activation-weighted first-order surrogate with practical packing costs; no end-to-end quality measurement",
+        })
+    return summary, allocation_rows
+
+
 def feasibility_rows() -> list[dict[str, object]]:
     rows = []
     for router_mode in ["native_reduced", "masked_original_e256"]:
-      for router_dtype in ["fp32", "bf16"]:
-        router_width = 4 if router_dtype == "fp32" else 2
-        fixed_router = (BASE_ROUTER_PARAMS * router_width) if router_mode == "masked_original_e256" else 0
-        for pname, bits in [
-            ("bf16", 16.0),
-            ("ternary_twn_g128_log2_logical", EFF_BITS["ternary_twn_g128"]),
-            ("ternary_twn_packed5_practical", 1.6 + 16.0 / 128.0),
-            ("iq2like_nonuniform_g128", EFF_BITS["iq2like_nonuniform_g128"]),
-            ("q3_affine_g128", EFF_BITS["q3_affine_g128"]),
-            ("q4_affine_g128", EFF_BITS["q4_affine_g128"]),
-        ]:
-            per_expert = PARAMS_PER_EXPERT * bits / 8.0
-            per_router_row_expert = HIDDEN * router_width if router_mode == "native_reduced" else 0.0
-            available = STRICT_TARGET_BYTES - GGUF_OVERHEAD_PROXY_BYTES - NONEXPERT_EXCL_ROUTERS_BYTES - fixed_router - PLE_VQ4D4_BYTES
-            nmax = math.floor(available / (per_expert + per_router_row_expert))
-            rows.append({
-                "router_mode": router_mode,
-                "router_dtype": router_dtype,
-                "precision": pname,
-                "effective_bits": bits,
-                "expert_payload_budget_bytes_after_fixed_components": available,
-                "max_total_experts": nmax,
-                "max_avg_experts_per_layer": nmax / LAYERS,
-                "max_uniform_experts_per_layer_integer": nmax // LAYERS,
-                "max_uniform_total_experts_integer": (nmax // LAYERS) * LAYERS,
-                "evidence_status": "pure arithmetic frontier under logical payload + GGUF-overhead proxy; says nothing about quality",
-            })
+        for router_dtype in ["fp32", "bf16"]:
+            router_width = 4 if router_dtype == "fp32" else 2
+            fixed_router = (BASE_ROUTER_PARAMS * router_width) if router_mode == "masked_original_e256" else 0
+            for pname, bits in [
+                ("bf16", 16.0),
+                ("ternary_twn_g128_log2_logical", EFF_BITS["ternary_twn_g128"]),
+                ("ternary_twn_packed5_practical", 1.6 + 16.0 / 128.0),
+                ("iq2like_nonuniform_g128", EFF_BITS["iq2like_nonuniform_g128"]),
+                ("q3_affine_g128", EFF_BITS["q3_affine_g128"]),
+                ("q4_affine_g128", EFF_BITS["q4_affine_g128"]),
+            ]:
+                if pname == "ternary_twn_packed5_practical":
+                    per_expert = float(practical_payload_cost("ternary_twn_g128"))
+                elif pname in {"iq2like_nonuniform_g128", "q3_affine_g128", "q4_affine_g128"}:
+                    per_expert = float(practical_payload_cost(pname))
+                else:
+                    per_expert = PARAMS_PER_EXPERT * bits / 8.0
+                per_router_row_expert = HIDDEN * router_width if router_mode == "native_reduced" else 0.0
+                available = STRICT_TARGET_BYTES - GGUF_OVERHEAD_PROXY_BYTES - NONEXPERT_EXCL_ROUTERS_BYTES - fixed_router - PLE_VQ4D4_BYTES
+                nmax = math.floor(available / (per_expert + per_router_row_expert))
+                rows.append({
+                    "router_mode": router_mode,
+                    "router_dtype": router_dtype,
+                    "precision": pname,
+                    "effective_bits": bits,
+                    "expert_payload_budget_bytes_after_fixed_components": available,
+                    "max_total_experts": nmax,
+                    "max_avg_experts_per_layer": nmax / LAYERS,
+                    "max_uniform_experts_per_layer_integer": nmax // LAYERS,
+                    "max_uniform_total_experts_integer": (nmax // LAYERS) * LAYERS,
+                    "evidence_status": "pure arithmetic frontier under logical payload + GGUF-overhead proxy; says nothing about quality",
+                })
     return rows
 
 
@@ -465,6 +719,8 @@ def main() -> None:
     traffic = precision_traffic(best, importance)
     merging = merging_rows()
     feasibility = feasibility_rows()
+    corrected_summary, corrected_allocations = corrected_mixed_outputs(load_quant_surrogate(), importance)
+    corrected_traffic = corrected_precision_traffic(corrected_allocations, importance)
 
     write_csv(OUT / "ARCHITECTURE_VARIANTS.csv", variants)
     write_csv(OUT / "PER_LAYER_ALLOCATION_SUMMARY.csv", scenarios)
@@ -473,6 +729,9 @@ def main() -> None:
     write_csv(OUT / "MIXED_PRECISION_TRAFFIC.csv", traffic)
     write_csv(OUT / "MERGING_STORAGE.csv", merging)
     write_csv(OUT / "FEASIBILITY_FRONTIER.csv", feasibility)
+    write_csv(OUT / "CORRECTED_MIXED_SUMMARY.csv", corrected_summary)
+    write_csv(OUT / "CORRECTED_MIXED_ALLOCATIONS.csv", corrected_allocations)
+    write_csv(OUT / "CORRECTED_MIXED_TRAFFIC.csv", corrected_traffic)
 
     summary = {
         "constants": {
@@ -495,6 +754,8 @@ def main() -> None:
         "per_layer_summary": scenarios,
         "traffic": traffic,
         "feasibility_frontier": feasibility,
+        "corrected_mixed_summary": corrected_summary,
+        "corrected_traffic": corrected_traffic,
     }
     (OUT / "architecture_calculations.json").write_text(json.dumps(summary, indent=2, sort_keys=True))
     print(OUT / "architecture_calculations.json")

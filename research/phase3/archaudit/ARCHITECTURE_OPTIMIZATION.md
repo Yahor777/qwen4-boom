@@ -6,26 +6,31 @@
 
 **Подтверждённой архитектуры экспертов, которая уменьшает Qwen4-35B-A3B до ≤10 GB без существенной потери качества, нет.**
 
-Есть только два arithmetic candidates, а не validated architectures:
+Есть arithmetic candidates, а не validated architectures. Нужно различать два уровня расчёта:
 
-1. **Uniform E128 + per-expert mixed precision, native reduced router stored in original BF16 precision**:
-   - entropy/log2 ternary lower-bound + GGUF proxy: **9.948028886 GB**;
-   - practical packed-5-trits/byte proxy: **9.965786782 GB**;
-   - запас до 10 GB в practical packed proxy: **34.213218 MB**;
-   - но first-order surrogate RMS уже **0.399410**, а layer-balanced mean-layer RMS **0.531753**; allocation патологически неравномерен: ранние слои почти полностью ternary, а layer39 полностью Q4.
-2. **Uniform E160 + per-expert mixed precision, native reduced router stored in original BF16 precision**:
-   - entropy/log2 ternary lower-bound + GGUF proxy: **9.953223661 GB**;
-   - practical packed-5-trits/byte proxy: **9.984753832 GB**;
-   - запас в practical packed proxy: **15.246168 MB**;
-   - surrogate RMS **0.444908**, mean-layer RMS **0.499196**; распределение точности ровнее, но качество всё равно не доказано.
+1. **Inherited Phase 3 allocations** были оптимизированы под entropy/log2 ternary cost и старый rough byte budget. Их practical packed-5 totals выглядят безопаснее: uniform E128 **9.965789785 GB** (margin **34.210215 MB**), uniform E160 **9.984759164 GB** (margin **15.240836 MB**). Но они не были построены с учётом practical packing cost.
+2. **Corrected practical-packed allocations** в этом audit используют exact packed-5/scale byte costs и corrected native-BF16-router budget. Они почти полностью заполняют 10 GB: uniform E128 **9.999950362 GB** (margin только **49,638 bytes**), uniform/per-layer E160-total **9.999858524 GB** (margin **141,476 bytes**). Это arithmetic upper-quality frontier, а не безопасный production target: любой неучтённый metadata/alignment byte может разрушить fit.
+3. **Reserve-32MB variants** жертвуют только примерно 0.001–0.0024 total RMS surrogate relative to upper frontier, но дают реальный metadata/alignment reserve. Они занимают **9.967893457 GB** для E128 и **9.967968936 GB** для E160/per-layer6400. Более того, они остаются ниже 10 GB даже если router хранить FP32: margin **11.135023 MB** для E128 и **5.816664 MB** для E160/per-layer6400. Это самый честный arithmetic candidate class в отчёте, но quality всё равно не доказана.
 
-Router precision и ternary packing меняют вывод на десятки MB. В текущем GGUF routers effective FP32; в original safetensors они BF16. Ternary logical `log2(3)` является entropy lower bound, а simple random-access-friendly packing 5 trits/byte стоит 1.6 bit/weight и добавляет **17.757896 MB** для E128 allocation или **31.530171 MB** для E160 allocation. Если сохранить original 256-row router и только маскировать удалённых experts, practical packed BF16-router totals: E128 **9.986758302 GB** (margin 13.241698 MB), E160 **10.000482472 GB** (уже не fit на 0.482472 MB). При FP32 current-GGUF router storage masked variants хуже. Поэтому physical fit зависит от router shape, serializer и ternary coding. Это не drop-in готовый формат.
+Corrected surrogate metrics остаются большими:
+
+| candidate | total RMS surrogate | mean-layer RMS | worst-layer RMS |
+|---|---:|---:|---:|
+| uniform E128 global-energy | **0.398286** | 0.530580 | 0.647068 |
+| uniform E128 layer-relative | 0.445862 | 0.507746 | 0.584802 |
+| uniform E160 layer-relative | 0.443783 | 0.497731 | 0.571181 |
+| per-layer total6400 min64 layer-relative | 0.475701 | **0.494554** | **0.519362** |
+| reserve32MB uniform E128 global-energy | 0.399338 | 0.531512 | 0.647068 |
+| reserve32MB uniform E160 layer-relative | 0.446199 | 0.500856 | 0.572277 |
+| reserve32MB per-layer total6400 layer-relative | 0.477956 | **0.497710** | **0.522234** |
+
+Router precision и ternary packing меняют вывод на десятки MB. Upper-frontier candidates рассчитаны для **native reduced router в original BF16 storage**. Если хранить router как current-GGUF FP32, upper-frontier E128 превышает 10 GB примерно на **20.918–20.968 MB**, E160 — на **26.073 MB**; masked original router тоже не fit. Reserve-32MB variants специально построены так, чтобы оставаться ниже 10 GB при native FP32 router и оставить 5.817–11.135 MB на metadata/alignment. Даже они не являются drop-in форматом: нужен custom serializer, exact bitstream и measured container overhead.
 
 Вывод:
 
 - **production / без retraining / “доказано работает”: NO-GO**;
 - **GPU validation единственного arithmetic candidate: conditional GO**;
-- наиболее разумный следующий candidate — не слепой uniform E128, а **per-layer expert allocation с layer-relative objective + mixed precision + measured masked-routing validation**;
+- наиболее разумный следующий candidate — не слепой uniform E128, а **reserve32MB per-layer expert allocation с layer-relative objective + mixed precision + measured masked-routing validation**;
 - strict target 100+ tok/s остаётся невозможным независимо от storage из-за compute и memory bandwidth.
 
 ## 1. Evidence discipline
@@ -48,6 +53,9 @@ GB — decimal gigabytes. Все totals ниже относятся к **text ge
 - `TOPK_COMPUTE_QUALITY.csv` — measured fixed-top-k compute/error tradeoff;
 - `MIXED_PRECISION_TRAFFIC.csv` — routed expert bytes/token surrogate;
 - `MERGING_STORAGE.csv` — storage arithmetic merging + residuals;
+- `EXPERT_QUANT_SURROGATE.csv` — compact tensor-derived per-expert quantization-error input extracted from the Phase 3 metrics run;
+- `CORRECTED_MIXED_SUMMARY.csv` и `CORRECTED_MIXED_ALLOCATIONS.csv` — corrected practical-packed mixed-precision allocations;
+- `CORRECTED_MIXED_TRAFFIC.csv` — routed bytes/token для corrected allocations;
 - `architecture_calculations.json` — machine-readable summary.
 
 Для ternary в CSV одновременно приведены entropy/log2 lower bound и practical packed-5-trits/byte total. Packed-5 не является оптимальным entropy coding, но это простой random-access-friendly формат; оптимальный entropy coding может приблизиться к `log2(3)` ценой более сложного decode/random access. Поскольку serializer не построен, оба числа являются bounds/scenarios, а не measured file size.
@@ -219,20 +227,22 @@ Router quantization могла бы освободить ещё десятки M
 
 ### 6.2 Mixed precision active bytes/token
 
-`MIXED_PRECISION_TRAFFIC.csv` использует practical bit packing, включая packed-5 ternary, и proportional-rerouting plug-in surrogate: удалённая routing mass redistribute пропорционально retained experts. Это не measured masked-router trace.
+`CORRECTED_MIXED_TRAFFIC.csv` использует corrected practical bit packing, включая packed-5 ternary, и proportional-rerouting plug-in surrogate: удалённая routing mass redistribute пропорционально retained experts. Это не measured masked-router trace; `MIXED_PRECISION_TRAFFIC.csv` сохраняет inherited Phase 3 comparison.
 
-| candidate | routed expert bytes/token | routed traffic at 100 tok/s |
+| reserve32MB candidate | routed expert bytes/token | routed traffic at 100 tok/s |
 |---|---:|---:|
 | uniform Q3, any stored E | 408.945 MB | 40.894 GB/s |
-| E128 mixed | 293.312 MB | 29.331 GB/s |
-| E160 mixed | 236.061 MB | 23.606 GB/s |
+| uniform E128 global-energy | 293.470 MB | 29.347 GB/s |
+| uniform E160 layer-relative | 234.637 MB | 23.464 GB/s |
+| per-layer total6400 layer-relative | 235.075 MB | 23.508 GB/s |
 
-Dense non-router layer weights плюс lm_head в current compressed core дают **1.830154752 GB/token**. Router добавляет отдельно 20.971–83.886 MB/token в зависимости от expert count и runtime dtype. Поэтому для reduced candidates правильнее считать диапазон, а не просто переносить original FP32 router traffic:
+Dense non-router layer weights плюс lm_head в current compressed core дают **1.830154752 GB/token**. Router добавляет отдельно 20.971–52.429 MB/token для reduced candidates в зависимости от expert count и runtime dtype. Поэтому правильнее считать диапазон, а не просто переносить original FP32 router traffic:
 
-| candidate | total если router runtime FP32 | total если router runtime BF16 | DDR4-3200 ceiling | RX570 ceiling |
+| reserve32MB candidate | total если router runtime FP32 | total если router runtime BF16 | DDR4-3200 ceiling | RX570 ceiling |
 |---|---:|---:|---:|---:|
-| E128 mixed | 2.165 GB/token | 2.144 GB/token | 23.6–23.9 tok/s | **103.4–104.5 tok/s** |
-| E160 mixed | 2.119 GB/token | 2.092 GB/token | 24.2–24.5 tok/s | **105.7–107.1 tok/s** |
+| uniform E128 global-energy | 2.166 GB/token | 2.145 GB/token | 23.6–23.9 tok/s | **103.4–104.4 tok/s** |
+| uniform E160 layer-relative | 2.117 GB/token | 2.091 GB/token | 24.2–24.5 tok/s | **105.8–107.1 tok/s** |
+| per-layer total6400 layer-relative | 2.118 GB/token | 2.091 GB/token | 24.2–24.5 tok/s | **105.8–107.1 tok/s** |
 
 Для сравнения current compressed baseline — около **2.292 GB/token**, то есть theoretical ceilings 22.3 tok/s DDR4 и 97.7 tok/s RX570. Это weight-only upper bounds без dequantization, attention cache, activations, PCIe/runtime overhead и без доказанного post-pruning routing distribution. Они не являются measured speed. Для strict 2-core/DDR4 envelope 100 tok/s невозможны. Для RX570 optimistic upper bound превышает 100, но запас слишком мал после overheads, поэтому practical 100+ не следует ожидать.
 
@@ -242,8 +252,10 @@ Dense non-router layer weights плюс lm_head в current compressed core да�
 
 | scenario | weights proxy | +q4 KV/indexer 128K + constant state | +q4 KV/indexer 1M + constant state |
 |---|---:|---:|---:|
-| E128 mixed, native BF16 router, packed-5 ternary | 9.281 GiB | **10.045 GiB** | **14.967 GiB** |
-| E160 mixed, native BF16 router, packed-5 ternary | 9.299 GiB | **10.063 GiB** | **14.985 GiB** |
+| reserve32MB E128 mixed | 9.283 GiB | **10.047 GiB** | **14.969 GiB** |
+| reserve32MB E160/per-layer6400 mixed | 9.283 GiB | **10.047 GiB** | **14.969 GiB** |
+| inherited E128 mixed with unused safety margin | 9.281 GiB | **10.045 GiB** | **14.967 GiB** |
+| inherited E160 mixed with unused safety margin | 9.299 GiB | **10.063 GiB** | **14.985 GiB** |
 
 Здесь использованы q4 KV + BF16 indexer estimates из Phase2D: 0.703 GiB при128K и 5.625 GiB при1M, плюс около62 MiB constant linear/PLE state. Это optimistic lower bound без runtime allocator, activations, dequantization workspaces, OS, KV scales и fragmentation.
 
@@ -256,48 +268,85 @@ Dense non-router layer weights плюс lm_head в current compressed core да�
 
 ## 7. Проверка номинального кандидата E128 + mixed precision
 
-### 7.1 Storage verdict
+### 7.1 Inherited Phase 3 storage verdict
 
 | router mode / storage dtype | entropy/log2 total +GGUF proxy | packed-5 ternary total +GGUF proxy | practical strict margin |
 |---|---:|---:|---:|
-| native reduced router, BF16 | 9.948028886 GB | 9.965786782 GB | **+34.213218 MB** |
+| native reduced router, BF16 | 9.948028886 GB | 9.965789785 GB | **+34.210215 MB** |
 | native reduced router, FP32 | 9.969000406 GB | 9.986758302 GB | **+13.241698 MB** |
 | masked original E256 router, BF16 | 9.969000406 GB | 9.986758302 GB | **+13.241698 MB** |
 | masked original E256 router, FP32 | 10.010943446 GB | 10.028701342 GB | **-28.701342 MB** |
 
-Это текст-only, без MTP/vision. Даже для самого лёгкого native-BF16 packed-5 case добавление compressed MTP даёт примерно **10.453 GB**; с MTP+BF16 vision — **11.346 GB**. Поэтому кандидат не является full-checkpoint solution.
+Это text-only, без MTP/vision. Даже для самого лёгкого native-BF16 packed-5 case добавление compressed MTP даёт примерно **10.453 GB**; с MTP+BF16 vision — **11.346 GB**. Поэтому кандидат не является full-checkpoint solution.
 
-### 7.2 Почему allocation выглядит подозрительно архитектурно
+### 7.2 Corrected practical-packed allocation
 
-Global-energy E128 allocation:
+Phase 3 allocation была построена по entropy/log2 ternary cost и старому rough budget. В этом audit добавлена более точная conservative арифметика: packed-5 bitstream padding считается отдельно для `gate_up_proj` и `down_proj` (это на 1 byte/expert дороже, чем hypothetical concatenated per-expert stream):
+
+| precision | practical bytes/expert, включая scale metadata |
+|---|---:|
+| ternary packed-5 + BF16 scale/g128 | 678,299 |
+| IQ2-like + BF16 scale/g128 | 835,584 |
+| Q3 affine + BF16 scale+min/g128 | 1,277,952 |
+| Q4 affine + BF16 scale+min/g128 | 1,671,168 |
+
+Corrected native-BF16-router expert budgets после nonexpert, VQ4D PLE и GGUF-overhead proxy:
+
+- total5120/E128: **4,560,690,912 bytes**;
+- total6400/E160: **4,555,448,032 bytes**.
+
+Greedy marginal-byte allocation повторён с этими practical costs. Результаты в `CORRECTED_MIXED_SUMMARY.csv` и per-expert assignments в `CORRECTED_MIXED_ALLOCATIONS.csv`:
+
+| corrected candidate | precision counts T/IQ2/Q3/Q4 | packed total +proxy | BF16 strict margin | FP32-router margin | total RMS | mean-layer RMS | worst-layer RMS |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| uniform E128 global-energy | 2958/1038/487/637 | **9.999950362 GB** | +49,638 B | -20.921882 MB | **0.398286** | 0.530580 | 0.647068 |
+| uniform E128 layer-relative | 548/3887/518/167 | **9.999996140 GB** | +3,860 B | -20.967660 MB | 0.445862 | 0.507746 | 0.584802 |
+| uniform E160 layer-relative | 5236/1107/42/15 | **9.999858524 GB** | +141,476 B | -26.072924 MB | 0.443783 | 0.497731 | 0.571181 |
+| per-layer total5120 min64 layer-relative | 488/3964/506/162 | **9.999946904 GB** | +53,096 B | -20.918424 MB | 0.491522 | 0.504635 | 0.529126 |
+| per-layer total6400 min64 layer-relative | 5236/1107/42/15 | **9.999858524 GB** | +141,476 B | -26.072924 MB | 0.475701 | **0.494554** | **0.519362** |
+
+### 7.3 Reserve-32MB variants — более честный arithmetic candidate
+
+Upper frontier полезен как quality ceiling, но почти не оставляет metadata reserve. Поэтому добавлены variants с искусственным reserve **32,000,000 bytes**. 32 MB — design reserve, не measured serializer overhead: он покрывает максимальную разницу native BF16→FP32 router (26.214400 MB для E160) и оставляет ещё минимум 5.8 MB на alignment/index/type metadata. Surrogate degradation при этом мала:
+
+| reserve32MB candidate | precision counts T/IQ2/Q3/Q4 | packed total +proxy | BF16 margin | FP32-router margin | total RMS | mean-layer RMS | worst-layer RMS |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| uniform E128 global-energy | 2979/1058/473/610 | **9.967893457 GB** | +32.106543 MB | **+11.135023 MB** | **0.399338** | 0.531512 | 0.647068 |
+| uniform E160 layer-relative | 5400/955/32/13 | **9.967968936 GB** | +32.031064 MB | **+5.816664 MB** | 0.446199 | 0.500856 | 0.572277 |
+| per-layer total6400 layer-relative | 5400/955/32/13 | **9.967968936 GB** | +32.031064 MB | **+5.816664 MB** | 0.477956 | **0.497710** | **0.522234** |
+
+Это сильнее, чем zero-margin fit: разница total RMS против upper frontier только **0.001051** для E128, **0.002416** для uniform E160 и **0.002255** для per-layer6400. Поэтому для validation/production planning следует использовать reserve32MB assignments, а upper frontier рассматривать только как sensitivity ceiling.
+
+Декомпозиция surrogate error показывает настоящий architectural tradeoff: у reserve E128 примерно **77.9%** squared-error surrogate приходится на removal и только **22.1%** на quantization; у reserve uniform E160 уже **65.5%** приходится на quantization и только **34.5%** на removal, потому что больше retained experts приходится хранить в более низкой precision. У reserve per-layer6400 quantization share **53.9%**. Поэтому E128 может выглядеть лучше по aggregate surrogate не потому, что pruning безопасен, а потому что меньше весов подвергается destructive low-bit quantization. Это не end-to-end доказательство, но важный warning против наивного выбора E160.
+
+Интерпретация:
+
+- corrected allocations — это **upper-quality arithmetic frontier**: они почти полностью используют byte budget;
+- margins 4–141 KB не являются безопасным production margin, потому что replacement serializer, alignment, per-expert type/index metadata и container details ещё не построены; concatenated ternary streams могли бы вернуть только 5,120–6,400 bytes, что не меняет вывод;
+- BF16 router — original safetensors precision, поэтому это legitimate storage assumption для custom serializer; upper frontier не fit при native FP32 router, а reserve32MB rows fit с margin 5.817–11.135 MB;
+- masked original BF16 router не fit для upper frontier, но fit для reserve32MB rows: margin 11.135 MB для E128 и 16.302 MB для E160/per-layer6400; masked FP32 router остаётся невозможным без большего reserve;
+- old Phase 3 allocations оставляют 15–34 MB, но являются suboptimal под practical costs; reserve32MB corrected allocations дают похожий safety margin при surrogate quality близком к upper-frontier greedy allocation и потому предпочтительнее как validation candidates.
+
+### 7.4 Почему global-energy allocation выглядит подозрительно архитектурно
+
+Inherited global-energy E128 allocation:
 
 - всего 5120 retained experts;
 - precision counts: ternary 3003, IQ2-like 1032, Q3 473, Q4 612;
-- средняя effective precision: **2.239505 bit/param**;
+- средняя entropy-effective precision: **2.239505 bit/param**;
 - layer0 и layer10: все 128 retained experts — ternary;
-- layer39: все 128 retained experts — Q4;
-- layer26: все 128 retained experts — Q4;
+- layer39 и layer26: все 128 retained experts — Q4;
 - Q4 полностью отсутствует в layers 0–21.
 
-Это логично для global activation-energy objective, потому что поздние layers имеют большую energy scale. Но архитектурно это опасно: ошибка ранних layers propagates downstream и может быть важнее локальной energy share. Поэтому global-energy winner нельзя считать лучшей архитектурой без end-to-end validation.
+Corrected global-energy row немного лучше по total surrogate (**0.398286**), но worst-layer RMS **0.647068**. Это логично для global activation-energy objective, потому что поздние layers имеют большую energy scale. Архитектурно это опасно: ошибка ранних layers propagates downstream и может быть важнее локальной energy share. Поэтому low total RMS не означает лучшую реальную архитектуру.
 
-### 7.3 Quality evidence
+Layer-relative objective перераспределяет точность ровнее, но повышает global-energy surrogate. Какой criterion ближе к end-to-end quality, из доступных CPU artifacts неизвестно. Это ключевой open question для GPU validation.
 
-| metric | E128 mixed global | E160 mixed layer-relative |
-|---|---:|---:|
-| total squared-error surrogate | 0.159528 | 0.197943 |
-| total RMS surrogate | **0.399410** | **0.444908** |
-| mean-layer squared surrogate | 0.291415 | 0.250854 |
-| mean-layer RMS surrogate | **0.531753** | **0.499196** |
-| max-layer squared surrogate | 0.418697 | 0.326863 |
-
-Эти числа — не logits/PPL/task quality. Но даже как first-order weight/output proxy они велики. Нет основания утверждать «без существенной потери качества».
-
-### 7.4 Вердикт по E128+mixed
+### 7.5 Вердикт по E128+mixed
 
 **NO-GO как доказанная рабочая архитектура.**
 
-**Conditional GO как validation candidate**, потому что это лучший найденный nominal storage/quality tradeoff в surrogate среди tested pruning+mixed rows. Validation должна начинаться с exact masked routing и end-to-end logits/probes, а не с production implementation.
+**Conditional GO как validation candidate**, но не как “готовый ≤10 GB файл”. Reserve32MB variant делает storage arithmetic менее хрупким, но surrogate errors велики и serializer всё ещё не построен. Validation должна начинаться с exact masked routing и end-to-end logits/probes, а не с production implementation.
 
 ## 8. Индивидуальное количество экспертов для каждого слоя
 
@@ -344,6 +393,17 @@ Global-energy E128 allocation:
 - layer36 получает только 64 experts, layer14 — 196; полное распределение в CSV.
 
 Это наиболее разумный architecture candidate для validation, потому что он не концентрирует всё в поздних layers и сохраняет floor в каждом layer. Но он требует variable-shaped expert tensors/router rows и, вероятно, router calibration.
+
+Corrected practical mixed-precision allocation добавляет важную проверку при том же total slots/storage:
+
+| comparison при same total slots | total RMS | mean-layer RMS | worst-layer RMS | interpretation |
+|---|---:|---:|---:|---|
+| uniform E160 layer-relative | **0.443783** | 0.497731 | 0.571181 | лучше global-energy aggregate |
+| per-layer total6400 layer-relative | 0.475701 | **0.494554** | **0.519362** | лучше layer balance и worst layer |
+| uniform E128 layer-relative | **0.445862** | **0.507746** | 0.584802 | лучше aggregate/mean, хуже tail |
+| per-layer total5120 layer-relative | 0.491522 | 0.504635 | **0.529126** | лучше worst layer, но не mean |
+
+Для total6400 per-layer и uniform rows имеют одинаковые precision counts и одинаковый practical payload, но 341 retained expert из 6400 различается; выигрыш происходит именно от redistribution slots по layers, а не от большего бюджета. В более реалистичных reserve32MB rows картина сохраняется: uniform E160 имеет total RMS **0.446199**, mean-layer **0.500856**, worst-layer RMS **0.572277**; per-layer total6400 — total RMS **0.477956**, mean-layer **0.497710**, worst-layer RMS **0.522234**. Это всё ещё surrogate: переменная архитектура улучшает tail metrics, но не доказано, что она улучшает logits/PPL/task quality.
 
 **Verdict: INCONCLUSIVE/conditional GO для GPU validation; NO-GO как proven architecture.**
 
@@ -440,12 +500,22 @@ P_{res}(r)=r(1024+2048)+r(2048+512)=5632r\ \text{params/expert}.
 
 Quantization diagnostics surrogate:
 
-| precision | effective bits/param | mean relative RMS tensor surrogate |
+| precision | entropy/logical bits/param | practical packed bits/param | mean relative RMS tensor surrogate |
+|---|---:|---:|---:|
+| ternary | 1.710 | **1.725** | 0.446215 |
+| IQ2-like nonuniform | 2.125 | 2.125 | 0.347979 |
+| Q3 | 3.250 | 3.250 | 0.222982 |
+| Q4 | 4.250 | 4.250 | 0.104134 |
+
+Corrected reserve32MB allocations показывают, какой precision mix реально требует strict budget:
+
+| candidate | T/IQ2/Q3/Q4 counts | avg practical bits/weight |
 |---|---:|---:|
-| ternary | 1.710 | 0.446215 |
-| IQ2-like nonuniform | 2.125 | 0.347979 |
-| Q3 | 3.250 | 0.222982 |
-| Q4 | 4.250 | 0.104134 |
+| uniform E128 global-energy | 2979/1058/473/610 | **2.249372** |
+| uniform E160 layer-relative | 5400/955/32/13 | **1.797444** |
+| per-layer total6400 layer-relative | 5400/955/32/13 | **1.797444** |
+
+Это важная архитектурная развилка: E128 может позволить заметно больше bits/weight, но удаляет больше функций; E160 сохраняет больше функций, но почти 84% retained experts остаются ternary. В surrogate error это видно прямо: у reserve E128 removal share 77.9%, у reserve E160 quantization share 65.5%. Ни один horn этого tradeoff не доказан как безопасный.
 
 Greedy marginal-bit allocation улучшает surrogate relative to uniform при одинаковом strict budget, но не превращает результат в quality measurement. Router/attention/shared experts/GDN не квантованы.
 
@@ -491,7 +561,7 @@ Reduced router rows экономят 21–42 MB storage против original E2
 | C pruning + mixed precision | E128/E160 nominally fit при VQ PLE/native router; лучший arithmetic direction |
 | D pruning + PLE compression | уже включено как VQ PLE conditional assumption; scalar2 PLE делает все viable candidates не-fit |
 
-Если заменить VQ4D PLE на scalar2 PLE, даже E128 mixed logical total становится около **12.88 GB**. Поэтому архитектура экспертов не может быть оценена независимо от PLE: **10 GB fit требует одновременно aggressive expert compression и unvalidated aggressive PLE compression.**
+Если заменить VQ4D PLE на scalar2 PLE, даже E128 mixed logical total становится около **12.88 GB**. Более того, VQ4D 16 bytes/row — только logical payload: learned codebooks, transformations, indexes и alignment не включены. Reserve32MB частично оставляет место для таких overheads, но не доказывает их достаточность. Поэтому архитектура экспертов не может быть оценена независимо от PLE: **10 GB fit требует одновременно aggressive expert compression и unvalidated aggressive PLE compression.**
 
 ## 15. Архитектуры с переменным количеством активных экспертов
 
@@ -519,14 +589,14 @@ k(x)=\min\left\{k:\sum_{j=1}^{k}p_j(x)\ge \tau\right\}
 
 | направление | exact params / structure | storage consequence | router overhead | compute change | quality evidence | retraining | compatibility |
 |---|---|---|---|---|---|---|---|
-| uniform E160 | 20,132,659,200 expert params | BF16 experts 40.265 GB; mixed experts 4.508672 GB; packed-5 mixed total proxy **9.984754 GB** | native router 13.107M params / 26.214 MB BF16 | active expert FLOPs unchanged; total MoE -0.682% | removal surrogate: mean layer influence loss 10.323%; mixed RMS surrogate 0.445 | likely at least router calibration; full compensation unproven | native shape change; masked BF16 possible with smaller margin |
-| uniform E128 | 16,106,127,360 expert params | BF16 experts 32.212 GB; mixed experts 4.508720 GB; packed-5 mixed total proxy **9.965787 GB** | native router 10.486M params / 20.972 MB BF16 | active expert FLOPs unchanged; total MoE -0.909% | removal surrogate: mean layer influence loss 17.993%; mixed RMS surrogate 0.399 but mean-layer RMS 0.532 | likely router calibration + possibly QAT | native shape change; masked BF16 fits only with 13.242 MB packed-5 margin |
-| per-layer total6400 | same total expert params as E160, nonuniformly distributed | same total slots/storage before precision reallocation; exact distribution in CSV | same total router params as E160, but variable rows/layer | active top8 FLOPs unchanged | layer-relative surrogate improves mean/min retained influence vs uniform E160 | requires variable router config; calibration likely | low: variable shapes/custom runtime |
+| uniform E160 | 20,132,659,200 expert params | BF16 experts 40.265 GB; inherited mixed total proxy **9.984759 GB**; reserve32MB practical allocation **9.967969 GB**; upper frontier **9.999859 GB** has only 141,476 B margin | native router 13.107M params / 26.214 MB BF16 | active expert FLOPs unchanged; total MoE -0.682% | removal surrogate: mean layer influence loss 10.323%; reserve32MB mixed RMS 0.446199, mean-layer 0.500856, worst-layer RMS 0.572277 | likely at least router calibration; full compensation unproven | native shape change; reserve rows fit native FP32 and masked BF16 router, but custom format required |
+| uniform E128 | 16,106,127,360 expert params | BF16 experts 32.212 GB; inherited mixed total proxy **9.965790 GB**; reserve32MB practical allocation **9.967893 GB**; upper frontier **9.999950 GB** has only 49,638 B margin | native router 10.486M params / 20.972 MB BF16 | active expert FLOPs unchanged; total MoE -0.909% | removal surrogate: mean layer influence loss 17.993%; reserve32MB global mixed RMS 0.399338 but mean-layer 0.531512, worst-layer RMS 0.647068 | likely router calibration + possibly QAT | native shape change; reserve rows fit native FP32 and masked BF16 router, but custom format required |
+| per-layer total6400 | same total expert params as E160, nonuniformly distributed | same total slots/storage as E160 after reserve32MB practical reallocation: **9.967969 GB** proxy | same total router params as E160, but variable rows/layer | active top8 FLOPs unchanged | reserve32MB mixed RMS 0.477956, mean-layer **0.497710**, worst-layer RMS **0.522234**; better tail surrogate than uniform E160 | requires variable router config; calibration likely | low: variable shapes/custom runtime |
 | expert clustering C160/C128 | C merged functions per layer; exact params same as pruning to C if no residual | C128 Q3 base payload 6.543 GB experts; residual rank16 adds 1.845 GB BF16 | cluster router can shrink to C rows, or original router + mapping retained | unchanged if top8 cluster evaluations; possible reduction only if duplicate collapsed routes are merged | weight-space clustering falsified; function-space quality blocked | yes for any output-preserving variant | low/custom |
 | expert merging C128+r16 | base 16,106,127,360 params + 922,746,880 residual params | Q3 base + BF16 residual expert payload **8.388608 GB**, before nonexpert/PLE | mapping/router metadata additional but small vs residual | unchanged or worse if residuals evaluated; possible reduction only with route collapse | no validated output-preserving merge; prior simple merging negative | yes | low/custom |
 | domain-aware allocation | depends on selected total budget; no intrinsic param change | same as chosen E/mixed budget | may need domain classifier overhead; router itself unchanged | negligible storage/compute change unless allocation changes | blocked: no domain-labelled per-token traces | likely yes for robust worst-domain performance | unknown |
 | precision redistribution E256 | 32,212,254,720 expert params | even all-ternary logical experts 6.885 GB; total does not fit 10 GB | original router dominates only tens of MB | arithmetic same; memory traffic lower, dequant overhead unknown | low-bit tensor surrogate errors large; exact quality untested | calibration/QAT likely required | high shape compatibility, but format custom |
-| pruning+mixed E128/E160 | as above | only combination nominally below 10 GB | native reduced router needed for max margin | no meaningful compute reduction | best arithmetic candidate, but surrogate error large and no end-to-end validation | probably yes for quality recovery | custom serializer/runtime required |
+| pruning+mixed E128/E160 | as above | only combination nominally below 10 GB; reserve rows leave 32 MB BF16 margin, upper-frontier rows only 4–141 KB | reserve rows fit native FP32 and masked BF16 router; masked FP32 does not fit | no meaningful compute reduction | best arithmetic candidate, but surrogate error large and no end-to-end validation | probably yes for quality recovery | custom serializer/runtime required |
 | fixed/variable top-k | expert params/storage unchanged | zero storage reduction | router cost unchanged; active expert traffic drops ~linearly with k | top6 MoE compute 78.2%, top4 56.4%; measured full-model reduction estimates 8.4–16.8% | measured layer errors: top6 18–33%, top4 42–66% | yes for any aggressive reduction | fixed-k easy mechanically, but semantics incompatible quality-wise |
 | variable active experts | expert params/storage unchanged | zero storage reduction | router unchanged; scheduling overhead unknown | token-dependent; cannot calculate honestly without per-token probabilities | no direct evidence; fixed-k bounds negative | yes/calibration required | custom runtime/policy |
 
@@ -534,15 +604,15 @@ k(x)=\min\left\{k:\sum_{j=1}^{k}p_j(x)\ge \tau\right\}
 
 | # | направление | verdict | причина |
 |---:|---|---|---|
-| 1 | E256→E160 | **INCONCLUSIVE / conditional validation GO** | arithmetic fit только с mixed precision/native router/VQ PLE; quality surrogate велик |
-| 2 | E256→E128 | **INCONCLUSIVE / conditional validation GO; production NO-GO** | лучший nominal storage candidate, но global allocation pathological и surrogate RMS 0.399–0.532 |
-| 3 | per-layer expert count | **conditional GO как лучший research candidate** | layer-relative allocation улучшает surrogate balance при same storage; требует variable router/config и validation |
+| 1 | E256→E160 | **INCONCLUSIVE / conditional validation GO** | arithmetic fit только с mixed precision/VQ PLE; reserve32MB margin 32.031 MB BF16 / 5.817 MB FP32; surrogate RMS 0.446/0.501 |
+| 2 | E256→E128 | **INCONCLUSIVE / conditional validation GO; production NO-GO** | лучший global surrogate candidate, при reserve32MB margin 32.107 MB BF16 / 11.135 MB FP32; mean-layer RMS 0.532 и worst-layer RMS 0.647 |
+| 3 | per-layer expert count | **conditional GO как лучший research candidate** | при total6400 улучшает mean/worst-layer surrogate при same storage; требует variable router/config и validation |
 | 4 | expert clustering | **NO-GO weight-space; BLOCKED function-space** | weight-space sharing уже falsified; pairwise functional data отсутствуют |
 | 5 | expert merging | **NO-GO simple/post-hoc; low-priority INCONCLUSIVE advanced** | residuals дороги; нет output-preserving positive evidence |
 | 6 | domain-aware allocation | **BLOCKED** | нет domain-labelled per-token routing/activation data |
 | 7 | precision redistribution | **GO как component; NO-GO standalone** | лучший post-hoc lever, но quality не доказана и E256 не fit |
 | 8 | router/top-k optimization | **NO-GO fixed-k without retraining; router shape change required but risky** | top6 уже 18–33% layer error; storage не уменьшается |
-| 9 | pruning + mixed precision | **conditional GO как единственный arithmetic path; production NO-GO** | единственная комбинация, nominally fitting 10 GB |
+| 9 | pruning + mixed precision | **conditional GO как единственный arithmetic path; production NO-GO** | единственная комбинация, nominally fitting 10 GB даже с 32MB reserve, но serializer не построен и quality не доказана |
 | 10 | variable active experts | **INCONCLUSIVE; не storage solution** | compute/traffic potential есть, evidence нет, quality risk high |
 
 ## 18. GPU validation plan
@@ -562,10 +632,12 @@ Acceptance artifact: reproducible trace dataset и baseline metric table. Без
 
 Candidates:
 
-- uniform E128 global-energy;
-- uniform E160 layer-relative;
-- per-layer total6400 min64 layer-relative;
-- optionally per-layer total5120 min64 layer-relative.
+- reserve32MB uniform E128 global-energy;
+- reserve32MB uniform E160 layer-relative;
+- reserve32MB per-layer total6400 min64 layer-relative;
+- optional sensitivity controls: upper-frontier corrected uniform/per-layer rows и corrected per-layer total5120.
+
+Assignments должны браться из `CORRECTED_MIXED_ALLOCATIONS.csv`; inherited Phase 3 rows остаются control, потому что используют entropy-cost allocation. Reserve32MB rows — primary validation candidates, потому что upper frontier не оставляет реального metadata/alignment margin.
 
 Для каждого:
 
@@ -589,9 +661,9 @@ Suggested strict gates для continuation: mean validation PPL degradation ≤1
 1. Реализовать exact bitstream/dequantization для ternary/IQ2-like/Q3/Q4 assignments, а не surrogate.
 2. Проверить per-expert tensor error, routed output error и downstream quality.
 3. Сравнить equal-storage alternatives:
-   - uniform E128 mixed;
-   - uniform E160 mixed;
-   - per-layer total6400 mixed;
+   - reserve32MB uniform E128 mixed;
+   - reserve32MB uniform E160 mixed;
+   - reserve32MB per-layer total6400 mixed;
    - no-pruning baseline на том же calibration budget.
 4. Включить physical metadata/index/alignment overhead и построить actual file size, не logical lower bound.
 
@@ -633,10 +705,12 @@ GO дальше только если одновременно:
 1. **Не implement production compression сейчас.** Ни один architecture variant не доказан.
 2. **Не повторять weight-space clustering/merging/shared-basis experiments.** Они уже закрыты.
 3. Первый validation candidate:
-   - **per-layer total6400 min64 layer-relative + mixed precision**;
-   - parallel control: **uniform E128 global-energy + mixed precision**, потому что это nominal winner Phase 3.
-4. Перед quantization проверить exact masked rerouting/full model. Если masked no-training quality уже catastrophic, quantization и merging бессмысленны.
-5. Параллельно highest information gain остаётся PLE ablation: без unvalidated VQ PLE expert architecture не помещается в 10 GB.
-6. Если цель — действительно работающая strong local model, наиболее правдоподобный путь — **training-aware restructuring/distillation**, а не post-hoc architectural surgery. Expert pruning/mixed precision может быть частью такого training pipeline, но не доказанным self-contained solution.
+   - **reserve32MB per-layer total6400 min64 layer-relative + mixed precision** — лучший mean/worst-layer surrogate profile среди realistic arithmetic candidates;
+   - parallel control: **reserve32MB uniform E128 global-energy + mixed precision** — лучший global-energy surrogate, но худший tail profile;
+   - дополнительный control: reserve32MB uniform E160 layer-relative, чтобы отделить effect per-layer counts от effect uniform E160.
+4. Не трактовать upper-frontier 4–141 KB margins как production fit. Reserve32MB candidates предпочтительнее: они оставляют 32 MB BF16 margin и 5.817–11.135 MB даже при native FP32 router, причём surrogate degradation составляет только около 0.001–0.0024 total RMS.
+5. Перед quantization проверить exact masked rerouting/full model. Если masked no-training quality уже catastrophic, quantization и merging бессмысленны.
+6. Параллельно highest information gain остаётся PLE ablation: без unvalidated VQ PLE expert architecture не помещается в 10 GB.
+7. Если цель — действительно работающая strong local model, наиболее правдоподобный путь — **training-aware restructuring/distillation**, а не post-hoc architectural surgery. Expert pruning/mixed precision может быть частью такого training pipeline, но не доказанным self-contained solution.
 
 **Итоговый gate: NO-GO для любой текущей архитектуры как доказанной рабочей модели; conditional GO только для staged GPU validation per-layer/pruning+mixed candidate.**
