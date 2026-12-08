@@ -126,7 +126,7 @@ def reconstruct(method: str, rows: np.ndarray, state: dict, row_ids: np.ndarray 
         epct = np.searchsorted(ref, energy, side="right") / len(ref)
         counts = np.array([meta["cal_counts"].get(int(r), 0) for r in row_ids.tolist()], dtype=np.float32)
         freq = np.log1p(counts) / np.log1p(float(meta["max_count"]))
-        breadth = np.array([meta["breadth_cal"].get(int(r), 0) for r in row_ids.tolist()], dtype=np.float32) / 6.0
+        breadth = np.array([meta["breadth_cal"].get(int(r), 0) for r in row_ids.tolist()], dtype=np.float32) / float(meta.get("breadth_domains", 6))
         if method.endswith("_structural_exact"):
             score = epct
         else:

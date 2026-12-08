@@ -16,9 +16,19 @@ sys.path.insert(0, str(ROOT / "experiments"))
 sys.path.insert(0, str(ROOT / "src"))
 
 import phase3_ple_compression as p3
+from ngram_trace_analysis import ple_rows_for_tokens
 from phase3_scalar_highbit import affine_quantize
+from tokenizers import Tokenizer
 
 HEADER_BYTES = 64
+
+
+def trace_rows(path: Path) -> np.ndarray:
+    tokenizer = Tokenizer.from_file(str(p3.CACHE / "small" / "tokenizer-compat" / "tokenizer.json"))
+    text = path.read_text(encoding="utf-8")
+    ids = tokenizer.encode(text[: len(text) // 2], add_special_tokens=False).ids
+    rows, _ = ple_rows_for_tokens(ids)
+    return np.array(sorted(set(int(r) for r in rows.reshape(-1))), dtype=np.uint32)
 
 
 def sparse_exact_bytes(nrows: int) -> int:
@@ -49,6 +59,12 @@ def main() -> None:
         domain: np.array(sorted(int(r) for r in d["calibration"]["row_ids"].tolist()), dtype=np.uint32)
         for domain, d in traces.items()
     }
+    english_path = ROOT / "data" / "phase2b" / "english_2048.txt"
+    if english_path.exists():
+        domain_rows["english"] = trace_rows(english_path)
+        englishplus = np.array(sorted(set(union.tolist()) | set(domain_rows["english"].tolist())), dtype=np.uint32)
+    else:
+        englishplus = union
 
     state = {
         "retain_calib_union_exact": {"hot_rows": union},
@@ -57,6 +73,8 @@ def main() -> None:
     }
     for domain, rows in domain_rows.items():
         state[f"retain_{domain}_calib_exact"] = {"hot_rows": rows}
+    if "english" in domain_rows:
+        state["retain_englishplus_union_exact"] = {"hot_rows": englishplus}
 
     records = []
 
@@ -89,6 +107,12 @@ def main() -> None:
         recon[mask] = ev[mask]
         total = sparse_exact_bytes(len(rows))
         add(f"retain_{domain}_calib_exact", "domain-aware retention", recon, total, "sparse_sorted_exact_rows_else_zero", f"{len(rows)} exact BF16 rows from {domain} calibration; all others zero")
+    if "english" in domain_rows:
+        hotset = {int(x) for x in englishplus.tolist()}
+        mask = np.array([int(r) in hotset for r in eval_ids.tolist()], dtype=bool)
+        recon = np.zeros_like(ev)
+        recon[mask] = ev[mask]
+        add("retain_englishplus_union_exact", "domain-aware retention", recon, sparse_exact_bytes(len(englishplus)), "sparse_sorted_exact_rows_else_zero", f"{len(englishplus)} exact BF16 rows from six-domain union plus English calibration; all others zero")
 
     # Frequency-plus-precision tier: exact recurrent rows, scalar4 calibration singleton rows, zero unseen.
     rec4, _, _ = affine_quantize(ev, 4)
@@ -127,6 +151,8 @@ def main() -> None:
         "table_rows": p3.TOTAL_ROWS,
         "retained_row_fraction_union": len(union) / p3.TOTAL_ROWS,
         "retained_row_fraction_recurrent": len(recurrent) / p3.TOTAL_ROWS,
+        "english_calibration_rows": int(len(domain_rows.get("english", []))),
+        "englishplus_union_rows": int(len(englishplus)),
     }
     (outdir / "retention_metadata.json").write_text(json.dumps(meta_out, indent=2) + "\n")
     print(json.dumps({"records": len(records), "wall_time_s": time.time() - t0, "out": str(out), "state": str(state_path)}, indent=2))

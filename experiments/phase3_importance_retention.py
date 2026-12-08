@@ -18,10 +18,25 @@ sys.path.insert(0, "/home/ubuntu/repos/llama.cpp/gguf-py")
 
 import phase3_ple_compression as p3
 from gguf import GGUFReader
+from ngram_trace_analysis import ple_rows_for_tokens
+from tokenizers import Tokenizer
 
 PLE = "/home/ubuntu/models/qwen4-ista/ngram/Qwen4-35B-A3B-ngram-BF16.gguf"
 HEADER_BYTES = 64
 FRACTIONS = (0.50, 0.25, 0.10, 0.01)
+
+
+def trace_domain(path: Path) -> dict:
+    tokenizer = Tokenizer.from_file(str(p3.CACHE / "small" / "tokenizer-compat" / "tokenizer.json"))
+    text = path.read_text(encoding="utf-8")
+    out = {}
+    for split, part in (("calibration", text[: len(text) // 2]), ("heldout", text[len(text) // 2 :])):
+        ids = tokenizer.encode(part, add_special_tokens=False).ids
+        rows, _ = ple_rows_for_tokens(ids)
+        flat = rows.reshape(-1).astype(np.int64)
+        uniq, counts = np.unique(flat, return_counts=True)
+        out[split] = {"row_ids": uniq, "counts": counts.astype(np.int32)}
+    return out
 
 
 def f32_from_u16(x: np.ndarray) -> np.ndarray:
@@ -57,8 +72,12 @@ def retained_exact_bytes(nrows: int) -> tuple[int, str]:
 def main() -> None:
     t0 = time.time()
     outdir = ROOT / "results" / "phase3" / "cpu2"
-    traces = p3.trace_domains()
-    fit_ids, eval_ids, meta = p3.choose_rows(traces, 12288, 1536)
+    base_traces = p3.trace_domains()
+    fit_ids, eval_ids, meta = p3.choose_rows(base_traces, 12288, 1536)
+    traces = dict(base_traces)
+    english_path = ROOT / "data" / "phase2b" / "english_2048.txt"
+    if english_path.exists():
+        traces["english"] = trace_domain(english_path)
     all_ids = np.sort(np.unique(np.concatenate([fit_ids, eval_ids])))
     u16 = p3.fetch_rows(all_ids, workers=8)
     pos = {int(r): i for i, r in enumerate(all_ids.tolist())}
@@ -67,7 +86,9 @@ def main() -> None:
     proj, hs, _, _ = p3.load_projections()
     counts_lookup = meta["counts"]
     domain_counts = counts_lookup["domains"]
-    cal_counts = counts_lookup["calibration"]
+    cal_counts = {}
+    for d in traces.values():
+        p3.add_counts(cal_counts, d["calibration"]["row_ids"], d["calibration"]["counts"])
 
     rng = np.random.default_rng(p3.SEED + 91)
     random_ids = np.sort(rng.choice(p3.TOTAL_ROWS, size=4096, replace=False).astype(np.int64))
@@ -84,7 +105,7 @@ def main() -> None:
     max_count = max(cal_counts.values()) if cal_counts else 1
     breadth_cal = {}
     for d in traces.values():
-        for row in d["calibration"]["row_ids"].tolist():
+        for row in np.unique(d["calibration"]["row_ids"]).tolist():
             breadth_cal[int(row)] = breadth_cal.get(int(row), 0) + 1
 
     def features(ids: np.ndarray, energy: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -111,6 +132,7 @@ def main() -> None:
             "max_count": int(max_count),
             "energy_reference": energies["random"].astype(np.float32),
             "weights": {"energy": 0.50, "frequency": 0.35, "domain_breadth": 0.15},
+            "breadth_domains": int(len(traces)),
         }
     }
     records = []
@@ -162,6 +184,8 @@ def main() -> None:
         "formula": "combined=0.50*energy_percentile+0.35*log_frequency_scaled+0.15*domain_breadth; structural=energy_percentile",
         "fit_rows": int(len(fit_ids)),
         "eval_rows": int(len(eval_ids)),
+        "breadth_domains": int(len(traces)),
+        "breadth_definition": "number of calibration domains containing the row at least once",
     }
     (outdir / "importance_retention_metadata.json").write_text(json.dumps(meta_out, indent=2) + "\n")
     print(json.dumps({"records": len(records), "wall_time_s": time.time() - t0, "out": str(out), "state": str(state_path)}, indent=2))
