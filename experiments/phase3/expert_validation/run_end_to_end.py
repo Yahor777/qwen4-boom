@@ -131,7 +131,7 @@ def run_baseline_logits(domain: str, path: Path) -> dict:
     logit = LOGIT_DIR / f"baseline_{domain}.kld"
     logit.parent.mkdir(parents=True, exist_ok=True)
     name = f"logits_baseline_{domain}"
-    cmd = common_ppl_cmd(path, 1, 1024) + ["--kl-divergence-base", str(logit)]
+    cmd = common_ppl_cmd(path, 2, 512) + ["--kl-divergence-base", str(logit)]
     mon = monitored(name, cmd)
     text = read_log(name)
     row = parse_ppl(text)
@@ -142,7 +142,7 @@ def run_baseline_logits(domain: str, path: Path) -> dict:
 def run_kl(config: str, domain: str, path: Path) -> dict:
     logit = LOGIT_DIR / f"baseline_{domain}.kld"
     name = f"kl_{config}_{domain}"
-    cmd = common_ppl_cmd(path, 1, 1024) + ["--kl-divergence-base", str(logit), "--kl-divergence"]
+    cmd = common_ppl_cmd(path, 2, 512) + ["--kl-divergence-base", str(logit), "--kl-divergence"]
     mon = monitored(name, cmd)
     text = read_log(name)
     row = parse_kl(text)
@@ -152,15 +152,15 @@ def run_kl(config: str, domain: str, path: Path) -> dict:
 
 def run_bench(config: str) -> dict:
     name = f"bench_{config}"
-    cmd = [str(BIN / "llama-bench"), "-m", CORE, "--ple", PLE, "-ngl", "99", "-cmoe", "-t", "4", "-p", "32", "-n", "32"]
+    cmd = [str(BIN / "llama-bench"), "-m", CORE, "-ngl", "99", "-ncmoe", "40", "-t", "4", "-p", "32", "-n", "32"]
     mon = monitored(name, cmd, timeout=600)
     text = read_log(name)
     vals = {}
     for line in text.splitlines():
         if "| qwen4exp" in line and ("pp32" in line or "tg32" in line):
             parts = [x.strip() for x in line.split("|")]
-            test = parts[-2]
-            speed = parts[-1].split("±")[0].strip()
+            test = parts[-3]
+            speed = parts[-2].split("±")[0].strip()
             vals[test + "_tokens_per_s"] = float(speed)
     vals.update({"wall_time_s": mon["wall_time_s"], "gpu_memory_max_bytes": mon["gpu_memory_max_bytes"], "process_rss_max_bytes": mon["process_rss_max_bytes"], "read_bytes_delta": mon["process_read_bytes_delta"]})
     return vals
@@ -216,7 +216,7 @@ def main() -> None:
             mask_action("restore")
             for domain, path in sorted(DOMAINS.items()):
                 row = {"config": "baseline", "domain": domain, **run_baseline_logits(domain, path)}
-                state["kl"].append({"config": "baseline", "domain": domain, "reference_logit_bytes": row["logit_bytes"], "ppl_reference_ctx1024": row["ppl"], "wall_time_s": row["wall_time_s"], "gpu_memory_max_bytes": row["gpu_memory_max_bytes"]})
+                state["kl"].append({"config": "baseline", "domain": domain, "reference_logit_bytes": row["logit_bytes"], "ppl_reference_ctx512x2": row["ppl"], "wall_time_s": row["wall_time_s"], "gpu_memory_max_bytes": row["gpu_memory_max_bytes"]})
                 (OUT / "progress.json").write_text(json.dumps(state, indent=2) + "\n")
 
         for config in CONFIGS:

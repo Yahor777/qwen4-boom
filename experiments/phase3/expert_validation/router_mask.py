@@ -38,9 +38,23 @@ def reader_tensors():
     return {t.name: t for t in reader.tensors}
 
 
+def _add_frequency_selections(out: dict[str, dict[str, list[int]]]) -> dict[str, dict[str, list[int]]]:
+    freq_path = SELECTIONS.with_name("expert_selections_frequency.json")
+    if freq_path.exists():
+        freq = json.loads(freq_path.read_text())
+        for key in ("e128", "e160"):
+            out[key + "_freq"] = freq["selections"][key]
+    layer_path = SELECTIONS.with_name("expert_selections_layerwise_frequency.json")
+    if layer_path.exists():
+        layerwise = json.loads(layer_path.read_text())
+        for key in ("e128_layerwise_freq", "e160_layerwise_freq"):
+            out[key] = layerwise["selections"][key]
+    return out
+
+
 def load_selections() -> dict[str, dict[str, list[int]]]:
     if SELECTIONS.exists():
-        return json.loads(SELECTIONS.read_text())
+        return _add_frequency_selections(json.loads(SELECTIONS.read_text()))
     out: dict[str, dict[str, list[int]]] = {}
     with ALLOC.open(newline="") as f:
         for row in csv.DictReader(f):
@@ -60,7 +74,7 @@ def load_selections() -> dict[str, dict[str, list[int]]]:
                 raise ValueError(f"{key} layer {layer}: expected {expected} unique experts")
     SELECTIONS.parent.mkdir(parents=True, exist_ok=True)
     SELECTIONS.write_text(json.dumps(out, indent=2, sort_keys=True) + "\n")
-    return out
+    return _add_frequency_selections(out)
 
 
 def backup() -> None:
@@ -159,7 +173,7 @@ def verify() -> dict[str, object]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("action", choices=["backup", "patch", "restore", "verify", "selections"])
-    ap.add_argument("--mode", choices=["baseline", "e160", "e128"], default="baseline")
+    ap.add_argument("--mode", choices=["baseline", "e160", "e128", "e160_freq", "e128_freq", "e160_layerwise_freq", "e128_layerwise_freq"], default="baseline")
     args = ap.parse_args()
     if args.action == "backup":
         backup()
