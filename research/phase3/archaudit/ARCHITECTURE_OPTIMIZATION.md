@@ -11,6 +11,7 @@
 1. **Inherited Phase 3 allocations** были оптимизированы под entropy/log2 ternary cost и старый rough byte budget. Их practical packed-5 totals выглядят безопаснее: uniform E128 **9.965789785 GB** (margin **34.210215 MB**), uniform E160 **9.984759164 GB** (margin **15.240836 MB**). Но они не были построены с учётом practical packing cost.
 2. **Corrected practical-packed allocations** в этом audit используют exact packed-5/scale byte costs и corrected native-BF16-router budget. Они почти полностью заполняют 10 GB: uniform E128 **9.999950362 GB** (margin только **49,638 bytes**), uniform/per-layer E160-total **9.999858524 GB** (margin **141,476 bytes**). Это arithmetic upper-quality frontier, а не безопасный production target: любой неучтённый metadata/alignment byte может разрушить fit.
 3. **Reserve-32MB variants** жертвуют только примерно 0.001–0.0024 total RMS surrogate relative to upper frontier, но дают реальный metadata/alignment reserve. Они занимают **9.967893457 GB** для E128 и **9.967968936 GB** для E160/per-layer6400. Более того, они остаются ниже 10 GB даже если router хранить FP32: margin **11.135023 MB** для E128 и **5.816664 MB** для E160/per-layer6400. Это самый честный arithmetic candidate class в отчёте, но quality всё равно не доказана.
+4. **Equal-storage sweep нашёл промежуточные кандидаты лучше endpoint E128/E160 по layer-balanced surrogate.** При одинаковом reserve32MB budget per-layer total5760 (average E144) даёт mean-layer RMS **0.493155** и worst-layer RMS **0.516560**; per-layer total6080 (average E152) — mean **0.492495**, worst **0.521384**. Оба лучше per-layer6400 (mean **0.497710**, worst **0.522234**) и намного лучше E128 по tail. Это не proof, но это главный новый architecture signal audit.
 
 Corrected surrogate metrics остаются большими:
 
@@ -22,7 +23,9 @@ Corrected surrogate metrics остаются большими:
 | per-layer total6400 min64 layer-relative | 0.475701 | **0.494554** | **0.519362** |
 | reserve32MB uniform E128 global-energy | 0.399338 | 0.531512 | 0.647068 |
 | reserve32MB uniform E160 layer-relative | 0.446199 | 0.500856 | 0.572277 |
-| reserve32MB per-layer total6400 layer-relative | 0.477956 | **0.497710** | **0.522234** |
+| reserve32MB per-layer total6400 layer-relative | 0.477956 | 0.497710 | 0.522234 |
+| reserve32MB per-layer total5760 layer-relative | 0.475259 | **0.493155** | **0.516560** |
+| reserve32MB per-layer total6080 layer-relative | **0.474269** | **0.492495** | 0.521384 |
 
 Router precision и ternary packing меняют вывод на десятки MB. Upper-frontier candidates рассчитаны для **native reduced router в original BF16 storage**. Если хранить router как current-GGUF FP32, upper-frontier E128 превышает 10 GB примерно на **20.918–20.968 MB**, E160 — на **26.073 MB**; masked original router тоже не fit. Reserve-32MB variants специально построены так, чтобы оставаться ниже 10 GB при native FP32 router и оставить 5.817–11.135 MB на metadata/alignment. Даже они не являются drop-in форматом: нужен custom serializer, exact bitstream и measured container overhead.
 
@@ -30,7 +33,7 @@ Router precision и ternary packing меняют вывод на десятки 
 
 - **production / без retraining / “доказано работает”: NO-GO**;
 - **GPU validation единственного arithmetic candidate: conditional GO**;
-- наиболее разумный следующий candidate — не слепой uniform E128, а **reserve32MB per-layer expert allocation с layer-relative objective + mixed precision + measured masked-routing validation**;
+- наиболее разумный следующий candidate — не слепой uniform E128, а **reserve32MB intermediate per-layer expert allocation (total5760/6080) с layer-relative objective + mixed precision + measured masked-routing validation**;
 - strict target 100+ tok/s остаётся невозможным независимо от storage из-за compute и memory bandwidth.
 
 ## 1. Evidence discipline
@@ -39,7 +42,7 @@ Router precision и ternary packing меняют вывод на десятки 
 
 - **PROVEN/MEASURED** — измерено или точно посчитано из checkpoint metadata, GGUF tensor inventory, real activation aggregates или layer-level artifacts репозитория;
 - **MATH ESTIMATE** — точная арифметика при явно stated assumptions, но без end-to-end quality proof;
-- **SURROGATE** — activation-weighted first-order proxy из Phase 3 CPU3, не quality measurement;
+- **SURROGATE** — activation-weighted first-order proxy из Phase 3 CPU3, не quality measurement; он суммирует tensor-level squared errors и не моделирует correlations/cancellation, nonlinear downstream propagation или exact successor routing;
 - **HYPOTHESIS** — правдоподобная идея без измерения на Qwen4;
 - **BLOCKED** — невозможно честно оценить из доступных CPU artifacts.
 
@@ -56,6 +59,7 @@ GB — decimal gigabytes. Все totals ниже относятся к **text ge
 - `EXPERT_QUANT_SURROGATE.csv` — compact tensor-derived per-expert quantization-error input extracted from the Phase 3 metrics run;
 - `CORRECTED_MIXED_SUMMARY.csv` и `CORRECTED_MIXED_ALLOCATIONS.csv` — corrected practical-packed mixed-precision allocations;
 - `CORRECTED_MIXED_TRAFFIC.csv` — routed bytes/token для corrected allocations;
+- `EXPERT_COUNT_SWEEP.csv` — equal-storage sweep total5120–6400 с шагом 8 experts/layer;
 - `architecture_calculations.json` — machine-readable summary.
 
 Для ternary в CSV одновременно приведены entropy/log2 lower bound и practical packed-5-trits/byte total. Packed-5 не является оптимальным entropy coding, но это простой random-access-friendly формат; оптимальный entropy coding может приблизиться к `log2(3)` ценой более сложного decode/random access. Поскольку serializer не построен, оба числа являются bounds/scenarios, а не measured file size.
@@ -234,7 +238,9 @@ Router quantization могла бы освободить ещё десятки M
 | uniform Q3, any stored E | 408.945 MB | 40.894 GB/s |
 | uniform E128 global-energy | 293.470 MB | 29.347 GB/s |
 | uniform E160 layer-relative | 234.637 MB | 23.464 GB/s |
-| per-layer total6400 layer-relative | 235.075 MB | 23.508 GB/s |
+| per-layer total5760 layer-relative | 268.072 MB | 26.807 GB/s |
+| per-layer total6080 layer-relative | 251.187 MB | 25.119 GB/s |
+| per-layer total6400 layer-relative control | 235.075 MB | 23.508 GB/s |
 
 Dense non-router layer weights плюс lm_head в current compressed core дают **1.830154752 GB/token**. Router добавляет отдельно 20.971–52.429 MB/token для reduced candidates в зависимости от expert count и runtime dtype. Поэтому правильнее считать диапазон, а не просто переносить original FP32 router traffic:
 
@@ -242,7 +248,9 @@ Dense non-router layer weights плюс lm_head в current compressed core да�
 |---|---:|---:|---:|---:|
 | uniform E128 global-energy | 2.166 GB/token | 2.145 GB/token | 23.6–23.9 tok/s | **103.4–104.4 tok/s** |
 | uniform E160 layer-relative | 2.117 GB/token | 2.091 GB/token | 24.2–24.5 tok/s | **105.8–107.1 tok/s** |
-| per-layer total6400 layer-relative | 2.118 GB/token | 2.091 GB/token | 24.2–24.5 tok/s | **105.8–107.1 tok/s** |
+| per-layer total5760 layer-relative | 2.145 GB/token | 2.122 GB/token | 23.9–24.1 tok/s | **104.4–105.6 tok/s** |
+| per-layer total6080 layer-relative | 2.131 GB/token | 2.106 GB/token | 24.0–24.3 tok/s | **105.1–106.4 tok/s** |
+| per-layer total6400 layer-relative control | 2.118 GB/token | 2.091 GB/token | 24.2–24.5 tok/s | **105.8–107.1 tok/s** |
 
 Для сравнения current compressed baseline — около **2.292 GB/token**, то есть theoretical ceilings 22.3 tok/s DDR4 и 97.7 tok/s RX570. Это weight-only upper bounds без dequantization, attention cache, activations, PCIe/runtime overhead и без доказанного post-pruning routing distribution. Они не являются measured speed. Для strict 2-core/DDR4 envelope 100 tok/s невозможны. Для RX570 optimistic upper bound превышает 100, но запас слишком мал после overheads, поэтому practical 100+ не следует ожидать.
 
@@ -313,11 +321,13 @@ Upper frontier полезен как quality ceiling, но почти не ос�
 |---|---:|---:|---:|---:|---:|---:|---:|
 | uniform E128 global-energy | 2979/1058/473/610 | **9.967893457 GB** | +32.106543 MB | **+11.135023 MB** | **0.399338** | 0.531512 | 0.647068 |
 | uniform E160 layer-relative | 5400/955/32/13 | **9.967968936 GB** | +32.031064 MB | **+5.816664 MB** | 0.446199 | 0.500856 | 0.572277 |
-| per-layer total6400 layer-relative | 5400/955/32/13 | **9.967968936 GB** | +32.031064 MB | **+5.816664 MB** | 0.477956 | **0.497710** | **0.522234** |
+| per-layer total5760 layer-relative | 2624/2906/169/61 | **9.967909344 GB** | +32.090656 MB | **+8.497696 MB** | 0.475259 | **0.493155** | **0.516560** |
+| per-layer total6080 layer-relative | 3948/2013/87/32 | **9.967855492 GB** | +32.144508 MB | **+7.240828 MB** | **0.474269** | **0.492495** | 0.521384 |
+| per-layer total6400 layer-relative control | 5400/955/32/13 | **9.967968936 GB** | +32.031064 MB | **+5.816664 MB** | 0.477956 | 0.497710 | 0.522234 |
 
 Это сильнее, чем zero-margin fit: разница total RMS против upper frontier только **0.001051** для E128, **0.002416** для uniform E160 и **0.002255** для per-layer6400. Поэтому для validation/production planning следует использовать reserve32MB assignments, а upper frontier рассматривать только как sensitivity ceiling.
 
-Декомпозиция surrogate error показывает настоящий architectural tradeoff: у reserve E128 примерно **77.9%** squared-error surrogate приходится на removal и только **22.1%** на quantization; у reserve uniform E160 уже **65.5%** приходится на quantization и только **34.5%** на removal, потому что больше retained experts приходится хранить в более низкой precision. У reserve per-layer6400 quantization share **53.9%**. Поэтому E128 может выглядеть лучше по aggregate surrogate не потому, что pruning безопасен, а потому что меньше весов подвергается destructive low-bit quantization. Это не end-to-end доказательство, но важный warning против наивного выбора E160.
+Декомпозиция surrogate error показывает настоящий architectural tradeoff: у reserve E128 примерно **77.9%** squared-error surrogate приходится на removal и только **22.1%** на quantization; у reserve per-layer5760 distribution уже **60.0% removal / 40.0% quantization**, у per-layer6080 — **53.8% / 46.2%**, а у per-layer6400 quantization share становится **53.9%**. У reserve uniform E160 quantization share ещё выше — **65.5%**. Поэтому E128 может выглядеть лучше по aggregate surrogate не потому, что pruning безопасен, а потому что меньше весов подвергается destructive low-bit quantization; E160 наоборот сохраняет слишком много весов ценой ternary. Intermediate total5760/6080 — единственная найденная зона, где этот tradeoff становится примерно сбалансированным. Это не end-to-end доказательство, но важный warning против наивного выбора endpoint E128 или E160.
 
 Интерпретация:
 
@@ -372,7 +382,7 @@ Layer-relative objective перераспределяет точность ро�
 | per-layer total5120 min64 layer-relative | 0.822598 | **0.826121** | **0.786890** | немного лучше uniform по layer balance при том же storage |
 | per-layer total5120 min32 layer-relative | 0.817161 | **0.826675** | **0.792530** | ещё лучше min-layer surrogate, но layer36 падает до 32 |
 | uniform E160 | 0.931388 | 0.896769 | 0.836852 | baseline |
-| per-layer total6400 min64 layer-relative | 0.894702 | **0.902444** | **0.863122** | лучший conservative balanced candidate |
+| per-layer total6400 min64 layer-relative | 0.894702 | **0.902444** | **0.863122** | initial conservative balanced control |
 | per-layer total6400 min32 layer-relative | 0.893859 | **0.902461** | **0.848052** | чуть лучше mean, хуже min из-за layer36=56 |
 | per-layer global-energy variants | до 0.983330 global | 0.728–0.802 mean | 0.301–0.488 min | путь к pathological concentration в late layers |
 
@@ -382,7 +392,7 @@ Layer-relative objective перераспределяет точность ро�
 - **layer-relative objective выглядит более разумно**: при том же total storage он немного улучшает mean/min retained influence relative to uniform;
 - improvement небольшое. Это surrogate evidence, а не доказательство качества.
 
-### 8.3 Конкретный conservative candidate
+### 8.3 Initial conservative candidate и его ограничение
 
 `perlayer_total6400_min64_layer_relative`:
 
@@ -392,20 +402,37 @@ Layer-relative objective перераспределяет точность ро�
 - min layer retained **0.863122** против **0.836852**;
 - layer36 получает только 64 experts, layer14 — 196; полное распределение в CSV.
 
-Это наиболее разумный architecture candidate для validation, потому что он не концентрирует всё в поздних layers и сохраняет floor в каждом layer. Но он требует variable-shaped expert tensors/router rows и, вероятно, router calibration.
+Однако последующий equal-storage sweep показывает, что total6400 не является лучшим balanced candidate: у него слишком много retained experts для fixed byte budget, поэтому precision становится слишком низкой. Его следует считать conservative control, а не primary candidate.
 
-Corrected practical mixed-precision allocation добавляет важную проверку при том же total slots/storage:
+### 8.4 Equal-storage expert-count sweep — главный новый architecture signal
 
-| comparison при same total slots | total RMS | mean-layer RMS | worst-layer RMS | interpretation |
-|---|---:|---:|---:|---|
-| uniform E160 layer-relative | **0.443783** | 0.497731 | 0.571181 | лучше global-energy aggregate |
-| per-layer total6400 layer-relative | 0.475701 | **0.494554** | **0.519362** | лучше layer balance и worst layer |
-| uniform E128 layer-relative | **0.445862** | **0.507746** | 0.584802 | лучше aggregate/mean, хуже tail |
-| per-layer total5120 layer-relative | 0.491522 | 0.504635 | **0.529126** | лучше worst layer, но не mean |
+`EXPERT_COUNT_SWEEP.csv` проверяет total slots 5120–6400 с шагом 320 slots (8 experts/layer average) при reserve32MB, practical packing и layer-relative precision allocation. Все rows имеют total около **9.9679 GB**, BF16 margin около **32 MB** и positive native-FP32-router margin; точные bytes в CSV.
 
-Для total6400 per-layer и uniform rows имеют одинаковые precision counts и одинаковый practical payload, но 341 retained expert из 6400 различается; выигрыш происходит именно от redistribution slots по layers, а не от большего бюджета. В более реалистичных reserve32MB rows картина сохраняется: uniform E160 имеет total RMS **0.446199**, mean-layer **0.500856**, worst-layer RMS **0.572277**; per-layer total6400 — total RMS **0.477956**, mean-layer **0.497710**, worst-layer RMS **0.522234**. Это всё ещё surrogate: переменная архитектура улучшает tail metrics, но не доказано, что она улучшает logits/PPL/task quality.
+| total slots / avg per layer | shape | avg practical bits/weight | total RMS | mean-layer RMS | worst-layer RMS |
+|---|---|---:|---:|---:|---:|
+| 5120 / 128 | uniform | 2.249371 | **0.446926** | 0.508993 | 0.584802 |
+| 5120 / 128 | per-layer min64 | 2.249424 | 0.492225 | 0.505884 | 0.530523 |
+| 5440 / 136 | uniform | 2.116467 | **0.441298** | 0.501292 | 0.577125 |
+| 5440 / 136 | per-layer min64 | 2.116467 | 0.482311 | 0.497967 | 0.524621 |
+| 5760 / 144 | uniform | 1.998292 | **0.438320** | 0.496556 | 0.573570 |
+| 5760 / 144 | per-layer min64 | 1.998292 | 0.475259 | 0.493155 | **0.516560** |
+| 6080 / 152 | uniform | 1.892548 | **0.438616** | 0.495733 | 0.569915 |
+| 6080 / 152 | per-layer min64 | 1.892548 | **0.474269** | **0.492495** | 0.521384 |
+| 6400 / 160 | uniform | 1.797444 | 0.446199 | 0.500856 | 0.572277 |
+| 6400 / 160 | per-layer min64 | 1.797444 | 0.477956 | 0.497710 | 0.522234 |
 
-**Verdict: INCONCLUSIVE/conditional GO для GPU validation; NO-GO как proven architecture.**
+Интерпретация:
+
+- **E128 слишком много удаляет**: даже с high precision retained experts worst-layer RMS остаётся 0.530–0.585;
+- **E160 слишком много сохраняет для fixed storage**: 84% retained experts становятся ternary, поэтому quantization error растёт;
+- intermediate **average E144–E152** выглядит лучше по layer-balanced surrogate;
+- per-layer redistribution не улучшает global-energy total RMS, но стабильно улучшает worst-layer surrogate; это именно тот tradeoff, который нужно проверять end-to-end;
+- часть этого improvement ожидаема по построению, потому что allocation objective и evaluation metric оба layer-relative; это не независимое quality evidence;
+- лучший worst-layer candidate — **per-layer total5760**; лучший mean-layer per-layer candidate — **total6080**. Разница mean между ними мала (0.000660), поэтому total5760 выглядит более robust primary candidate, а total6080 — близким control.
+
+Corrected practical mixed-precision allocation при fixed total6400 дополнительно показывает, что выигрыш происходит именно от redistribution slots по layers: uniform и per-layer rows имеют одинаковые precision counts/payload, но 341 retained expert из 6400 различается. Это всё ещё surrogate, а не доказательство logits/PPL/task quality.
+
+**Verdict: INCONCLUSIVE/conditional GO для GPU validation; NO-GO как proven architecture. Primary validation candidates — reserve32MB per-layer total5760 и total6080, с total6400 и uniform E128 как controls.**
 
 ## 9. Expert clustering
 
@@ -513,6 +540,8 @@ Corrected reserve32MB allocations показывают, какой precision mix
 |---|---:|---:|
 | uniform E128 global-energy | 2979/1058/473/610 | **2.249372** |
 | uniform E160 layer-relative | 5400/955/32/13 | **1.797444** |
+| per-layer total5760 layer-relative | 2624/2906/169/61 | **1.998292** |
+| per-layer total6080 layer-relative | 3948/2013/87/32 | **1.892548** |
 | per-layer total6400 layer-relative | 5400/955/32/13 | **1.797444** |
 
 Это важная архитектурная развилка: E128 может позволить заметно больше bits/weight, но удаляет больше функций; E160 сохраняет больше функций, но почти 84% retained experts остаются ternary. В surrogate error это видно прямо: у reserve E128 removal share 77.9%, у reserve E160 quantization share 65.5%. Ни один horn этого tradeoff не доказан как безопасный.
@@ -592,6 +621,7 @@ k(x)=\min\left\{k:\sum_{j=1}^{k}p_j(x)\ge \tau\right\}
 | uniform E160 | 20,132,659,200 expert params | BF16 experts 40.265 GB; inherited mixed total proxy **9.984759 GB**; reserve32MB practical allocation **9.967969 GB**; upper frontier **9.999859 GB** has only 141,476 B margin | native router 13.107M params / 26.214 MB BF16 | active expert FLOPs unchanged; total MoE -0.682% | removal surrogate: mean layer influence loss 10.323%; reserve32MB mixed RMS 0.446199, mean-layer 0.500856, worst-layer RMS 0.572277 | likely at least router calibration; full compensation unproven | native shape change; reserve rows fit native FP32 and masked BF16 router, but custom format required |
 | uniform E128 | 16,106,127,360 expert params | BF16 experts 32.212 GB; inherited mixed total proxy **9.965790 GB**; reserve32MB practical allocation **9.967893 GB**; upper frontier **9.999950 GB** has only 49,638 B margin | native router 10.486M params / 20.972 MB BF16 | active expert FLOPs unchanged; total MoE -0.909% | removal surrogate: mean layer influence loss 17.993%; reserve32MB global mixed RMS 0.399338 but mean-layer 0.531512, worst-layer RMS 0.647068 | likely router calibration + possibly QAT | native shape change; reserve rows fit native FP32 and masked BF16 router, but custom format required |
 | per-layer total6400 | same total expert params as E160, nonuniformly distributed | same total slots/storage as E160 after reserve32MB practical reallocation: **9.967969 GB** proxy | same total router params as E160, but variable rows/layer | active top8 FLOPs unchanged | reserve32MB mixed RMS 0.477956, mean-layer **0.497710**, worst-layer RMS **0.522234**; better tail surrogate than uniform E160 | requires variable router config; calibration likely | low: variable shapes/custom runtime |
+| per-layer total5760/6080 | 18,119,393,280 / 19,126,026,240 expert params, nonuniformly distributed | reserve32MB totals **9.967909 GB** / **9.967855 GB** proxy | 11.796M / 12.452M router params; 23.593 / 24.904 MB BF16 | active top8 expert FLOPs unchanged; total MoE -0.795% / -0.739% | best balanced surrogate rows: total5760 mean-layer 0.493155/worst 0.516560; total6080 mean-layer 0.492495/worst 0.521384 | requires variable router config; calibration likely | low: variable shapes/custom runtime |
 | expert clustering C160/C128 | C merged functions per layer; exact params same as pruning to C if no residual | C128 Q3 base payload 6.543 GB experts; residual rank16 adds 1.845 GB BF16 | cluster router can shrink to C rows, or original router + mapping retained | unchanged if top8 cluster evaluations; possible reduction only if duplicate collapsed routes are merged | weight-space clustering falsified; function-space quality blocked | yes for any output-preserving variant | low/custom |
 | expert merging C128+r16 | base 16,106,127,360 params + 922,746,880 residual params | Q3 base + BF16 residual expert payload **8.388608 GB**, before nonexpert/PLE | mapping/router metadata additional but small vs residual | unchanged or worse if residuals evaluated; possible reduction only with route collapse | no validated output-preserving merge; prior simple merging negative | yes | low/custom |
 | domain-aware allocation | depends on selected total budget; no intrinsic param change | same as chosen E/mixed budget | may need domain classifier overhead; router itself unchanged | negligible storage/compute change unless allocation changes | blocked: no domain-labelled per-token traces | likely yes for robust worst-domain performance | unknown |
@@ -606,7 +636,7 @@ k(x)=\min\left\{k:\sum_{j=1}^{k}p_j(x)\ge \tau\right\}
 |---:|---|---|---|
 | 1 | E256→E160 | **INCONCLUSIVE / conditional validation GO** | arithmetic fit только с mixed precision/VQ PLE; reserve32MB margin 32.031 MB BF16 / 5.817 MB FP32; surrogate RMS 0.446/0.501 |
 | 2 | E256→E128 | **INCONCLUSIVE / conditional validation GO; production NO-GO** | лучший global surrogate candidate, при reserve32MB margin 32.107 MB BF16 / 11.135 MB FP32; mean-layer RMS 0.532 и worst-layer RMS 0.647 |
-| 3 | per-layer expert count | **conditional GO как лучший research candidate** | при total6400 улучшает mean/worst-layer surrogate при same storage; требует variable router/config и validation |
+| 3 | per-layer expert count | **conditional GO как лучший research candidate** | intermediate total5760/6080 улучшает mean/worst-layer surrogate vs endpoints при same storage; требует variable router/config и validation |
 | 4 | expert clustering | **NO-GO weight-space; BLOCKED function-space** | weight-space sharing уже falsified; pairwise functional data отсутствуют |
 | 5 | expert merging | **NO-GO simple/post-hoc; low-priority INCONCLUSIVE advanced** | residuals дороги; нет output-preserving positive evidence |
 | 6 | domain-aware allocation | **BLOCKED** | нет domain-labelled per-token routing/activation data |
@@ -632,10 +662,11 @@ Acceptance artifact: reproducible trace dataset и baseline metric table. Без
 
 Candidates:
 
-- reserve32MB uniform E128 global-energy;
-- reserve32MB uniform E160 layer-relative;
-- reserve32MB per-layer total6400 min64 layer-relative;
-- optional sensitivity controls: upper-frontier corrected uniform/per-layer rows и corrected per-layer total5120.
+- reserve32MB per-layer total5760 min64 layer-relative;
+- reserve32MB per-layer total6080 min64 layer-relative;
+- reserve32MB uniform E128 global-energy control;
+- reserve32MB uniform E160 layer-relative control;
+- optional sensitivity controls: reserve32MB per-layer total6400, upper-frontier corrected rows и corrected per-layer total5120.
 
 Assignments должны браться из `CORRECTED_MIXED_ALLOCATIONS.csv`; inherited Phase 3 rows остаются control, потому что используют entropy-cost allocation. Reserve32MB rows — primary validation candidates, потому что upper frontier не оставляет реального metadata/alignment margin.
 
@@ -663,7 +694,8 @@ Suggested strict gates для continuation: mean validation PPL degradation ≤1
 3. Сравнить equal-storage alternatives:
    - reserve32MB uniform E128 mixed;
    - reserve32MB uniform E160 mixed;
-   - reserve32MB per-layer total6400 mixed;
+   - reserve32MB per-layer total5760 mixed;
+   - reserve32MB per-layer total6080 mixed;
    - no-pruning baseline на том же calibration budget.
 4. Включить physical metadata/index/alignment overhead и построить actual file size, не logical lower bound.
 
@@ -705,9 +737,9 @@ GO дальше только если одновременно:
 1. **Не implement production compression сейчас.** Ни один architecture variant не доказан.
 2. **Не повторять weight-space clustering/merging/shared-basis experiments.** Они уже закрыты.
 3. Первый validation candidate:
-   - **reserve32MB per-layer total6400 min64 layer-relative + mixed precision** — лучший mean/worst-layer surrogate profile среди realistic arithmetic candidates;
-   - parallel control: **reserve32MB uniform E128 global-energy + mixed precision** — лучший global-energy surrogate, но худший tail profile;
-   - дополнительный control: reserve32MB uniform E160 layer-relative, чтобы отделить effect per-layer counts от effect uniform E160.
+   - **reserve32MB per-layer total5760 min64 layer-relative + mixed precision** — лучший worst-layer surrogate profile среди realistic arithmetic candidates;
+   - близкий control: **reserve32MB per-layer total6080** — чуть лучше mean-layer, чуть хуже worst-layer;
+   - parallel controls: reserve32MB uniform E128 global-energy и reserve32MB uniform E160 layer-relative, чтобы отделить effect expert count/objective/redistribution.
 4. Не трактовать upper-frontier 4–141 KB margins как production fit. Reserve32MB candidates предпочтительнее: они оставляют 32 MB BF16 margin и 5.817–11.135 MB даже при native FP32 router, причём surrogate degradation составляет только около 0.001–0.0024 total RMS.
 5. Перед quantization проверить exact masked rerouting/full model. Если masked no-training quality уже catastrophic, quantization и merging бессмысленны.
 6. Параллельно highest information gain остаётся PLE ablation: без unvalidated VQ PLE expert architecture не помещается в 10 GB.

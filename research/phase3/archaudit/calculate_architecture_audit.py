@@ -316,6 +316,25 @@ def per_layer_outputs(importance: list[dict[str, object]]) -> tuple[list[dict[st
                         "influence_retained_share": sum(float(x["influence"]) for x in rows[:k]) / total,
                         "count_retained_share": sum(float(x["count"]) for x in rows[:k]) / ctotal,
                     })
+    for total_slots in [5440, 5760, 6080]:
+        counts = allocate_per_layer(importance, total_slots, 64, "layer_relative")
+        name = f"perlayer_total{total_slots}_min64_layer_relative"
+        scenarios.append({
+            "scenario": name, "total_slots": total_slots, "minimum_per_layer": 64,
+            "objective": "layer_relative", **coverage_stats(importance, counts),
+        })
+        for layer in sorted(counts):
+            rows = sorted(by_layer[layer], key=lambda x: float(x["influence"]), reverse=True)
+            total = sum(float(x["influence"]) for x in rows)
+            ctotal = sum(float(x["count"]) for x in rows)
+            k = counts[layer]
+            detail.append({
+                "scenario": name,
+                "layer": layer,
+                "experts_kept": k,
+                "influence_retained_share": sum(float(x["influence"]) for x in rows[:k]) / total,
+                "count_retained_share": sum(float(x["count"]) for x in rows[:k]) / ctotal,
+            })
     return scenarios, detail
 
 
@@ -433,6 +452,79 @@ def corrected_precision_traffic(
             "evidence_status": "corrected practical packing; proportional rerouting surrogate using aggregate counts; true masked-router distribution unavailable",
         })
     return out
+
+
+def allocation_traffic_bytes(
+    selected: list[dict[str, object]],
+    allocation: dict[tuple[int, int], str],
+    importance: list[dict[str, object]],
+) -> float:
+    denom: dict[int, float] = defaultdict(float)
+    for r in importance:
+        denom[int(r["layer"])] += float(r["count"])
+    by_layer: dict[int, list[dict[str, object]]] = defaultdict(list)
+    for r in selected:
+        by_layer[int(r["layer"])].append(r)
+    total = 0.0
+    for layer, rows in by_layer.items():
+        selected_mass = sum(float(r["count"]) / denom[layer] for r in rows)
+        weighted_cost = 0.0
+        for r in rows:
+            precision = allocation[(int(r["layer"]), int(r["expert"]))]
+            weighted_cost += (float(r["count"]) / denom[layer]) * practical_payload_cost(precision)
+        total += TOP_K * weighted_cost / selected_mass
+    return total
+
+
+def expert_count_sweep(
+    quant_rows: list[dict[str, object]],
+    importance: list[dict[str, object]],
+    reserve_bytes: int = 32_000_000,
+) -> list[dict[str, object]]:
+    """Equal-total-storage sweep between E128 and E160 under the reserve budget."""
+    layer_refs = {
+        layer: sum(float(r["down_ref_energy"]) for r in quant_rows if int(r["layer"]) == layer)
+        for layer in range(LAYERS)
+    }
+    rows = []
+    for total_slots in range(5120, 6401, 320):
+        avg = total_slots // LAYERS
+        budget = corrected_expert_budget_bytes(total_slots, "bf16") - reserve_bytes
+        count_variants = {
+            "uniform": {layer: avg for layer in range(LAYERS)},
+            "perlayer_min64": allocate_per_layer(importance, total_slots, 64, "layer_relative"),
+        }
+        for shape, counts in count_variants.items():
+            selected = select_top_by_energy(quant_rows, counts)
+            alloc = allocate_practical_mixed(selected, budget, "layer_relative", layer_refs)
+            precision_counts = Counter(alloc.values())
+            payload = sum(practical_payload_cost(p) for p in alloc.values())
+            rb = router_bytes(total_slots, "bf16")
+            physical = NONEXPERT_EXCL_ROUTERS_BYTES + rb + PLE_VQ4D4_BYTES + payload + GGUF_OVERHEAD_PROXY_BYTES
+            err = surrogate_error_summary(quant_rows, alloc)
+            cov = coverage_stats(importance, counts)
+            traffic_bytes = allocation_traffic_bytes(selected, alloc, importance)
+            rows.append({
+                "total_slots": total_slots,
+                "avg_experts_per_layer": total_slots / LAYERS,
+                "allocation_shape": shape,
+                "min_experts_per_layer": min(counts.values()),
+                "max_experts_per_layer": max(counts.values()),
+                "reserve_bytes": reserve_bytes,
+                "expert_payload_bytes_practical": payload,
+                "unused_budget_bytes": budget - payload,
+                "precision_counts": json.dumps(dict(sorted(precision_counts.items())), sort_keys=True),
+                "avg_practical_bits_per_weight": sum(practical_payload_cost(p) * 8.0 / PARAMS_PER_EXPERT for p in alloc.values()) / len(alloc),
+                "gguf_proxy_total_gb_excl_mtp_vision": gb(physical),
+                "strict_margin_bytes_native_bf16_router": STRICT_TARGET_BYTES - physical,
+                "strict_margin_bytes_native_fp32_router": STRICT_TARGET_BYTES - physical - total_slots * HIDDEN * 2,
+                "expected_routed_expert_bytes_per_token_proportional_reroute_surrogate": traffic_bytes,
+                "expected_routed_expert_mb_per_token": traffic_bytes / 1e6,
+                **cov,
+                **err,
+                "evidence_status": "reserve32mb practical-packed first-order surrogate sweep; not end-to-end quality",
+            })
+    return rows
 
 
 def merging_rows() -> list[dict[str, object]]:
@@ -601,6 +693,10 @@ def corrected_mixed_outputs(
         counts = allocate_per_layer(importance, total_slots, 64, "layer_relative")
         scenarios.append((f"corrected_perlayer_total{total_slots}_min64_layer_relative_nativebf16", total_slots, counts, "layer_relative", 0))
 
+    for total_slots in [5760, 6080]:
+        counts = allocate_per_layer(importance, total_slots, 64, "layer_relative")
+        scenarios.append((f"reserve32mb_perlayer_total{total_slots}_min64_layer_relative_nativebf16", total_slots, counts, "layer_relative", 32_000_000))
+
     base_scenarios = list(scenarios)
     for scenario, total_slots, counts, objective, reserve in base_scenarios:
         if (
@@ -721,6 +817,7 @@ def main() -> None:
     feasibility = feasibility_rows()
     corrected_summary, corrected_allocations = corrected_mixed_outputs(load_quant_surrogate(), importance)
     corrected_traffic = corrected_precision_traffic(corrected_allocations, importance)
+    sweep = expert_count_sweep(load_quant_surrogate(), importance)
 
     write_csv(OUT / "ARCHITECTURE_VARIANTS.csv", variants)
     write_csv(OUT / "PER_LAYER_ALLOCATION_SUMMARY.csv", scenarios)
@@ -732,6 +829,7 @@ def main() -> None:
     write_csv(OUT / "CORRECTED_MIXED_SUMMARY.csv", corrected_summary)
     write_csv(OUT / "CORRECTED_MIXED_ALLOCATIONS.csv", corrected_allocations)
     write_csv(OUT / "CORRECTED_MIXED_TRAFFIC.csv", corrected_traffic)
+    write_csv(OUT / "EXPERT_COUNT_SWEEP.csv", sweep)
 
     summary = {
         "constants": {
@@ -756,6 +854,7 @@ def main() -> None:
         "feasibility_frontier": feasibility,
         "corrected_mixed_summary": corrected_summary,
         "corrected_traffic": corrected_traffic,
+        "expert_count_sweep": sweep,
     }
     (OUT / "architecture_calculations.json").write_text(json.dumps(summary, indent=2, sort_keys=True))
     print(OUT / "architecture_calculations.json")
