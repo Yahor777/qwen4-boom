@@ -625,13 +625,42 @@ def main() -> None:
     )
 
     best_real = max(threshold_results, key=lambda x: x["compression_ratio_vs_original"])
+    pair_count = len(analysis["pair_stats"])
+    sampled_experts = len(weights)
+    sampled_neurons = len(weights) * WIDTH
+    positive_recalls = {
+        "synthetic_positive": syn_pos_metrics["recall"],
+        "real_weight_transplant_positive": real_control_metrics["recall"],
+    }
+    aggregate_error = best_real["heldout_function_space"]["aggregate_relative_output_error_unrounded_reconstruction"]
+    if pair_count == 0:
+        sampled_verdict = "INCONCLUSIVE"
+        reason = (
+            f"no expert pairs were compared because the run sampled {sampled_experts} expert(s); "
+            f"synthetic positive recall={positive_recalls['synthetic_positive']:.6f}, "
+            f"real transplant positive recall={positive_recalls['real_weight_transplant_positive']:.6f}"
+        )
+    else:
+        meets_compression = best_real["compression_ratio_vs_original"] >= 2.0
+        meets_error = aggregate_error <= 0.05
+        sampled_verdict = "GO" if meets_compression and meets_error else "NO-GO"
+        valid_edges = max(x["greedy_one_to_one_match_edges"] for x in threshold_results)
+        reason = (
+            f"{valid_edges} valid permutation+reciprocal-scaling matches in {sampled_neurons} sampled BF16 neurons "
+            f"across {sampled_experts} experts and {pair_count} compared expert pairs; "
+            f"synthetic positive recall={positive_recalls['synthetic_positive']:.6f}, "
+            f"real transplant positive recall={positive_recalls['real_weight_transplant_positive']:.6f}; "
+            "full-checkpoint coverage remains incomplete"
+        )
     verdict = {
-        "sampled_permutation_reciprocal_scaling_hypothesis": "NO-GO",
+        "sampled_permutation_reciprocal_scaling_hypothesis": sampled_verdict,
         "full_checkpoint_impossibility": "INCONCLUSIVE",
-        "reason": "0 valid permutation+reciprocal-scaling matches in 12,288 sampled BF16 neurons; positive controls recall=1.0, so the tested mechanism would have been detected in this sample, but only 24 of 10,240 main-layer experts were sampled",
+        "reason": reason,
         "best_sampled_compression_ratio_vs_original": best_real["compression_ratio_vs_original"],
         "required_duplicate_slot_fraction_for_2x_physical_layout": 0.5014629388816645,
         "observed_duplicate_slot_fraction": best_real["duplicate_slot_fraction"],
+        "compared_expert_pairs": pair_count,
+        "positive_control_recall": positive_recalls,
     }
     output = {
         "experiment": "Phase 2D permutation-aware expert redundancy",
