@@ -110,3 +110,22 @@ def test_phase3_compositional_context_eos_cutoff():
     assert contexts[0] == (10, PLE_EOS_TOKEN_ID, PLE_EOS_TOKEN_ID)
     assert contexts[1] == (11, 10, PLE_EOS_TOKEN_ID)
     assert contexts[3] == (12, PLE_EOS_TOKEN_ID, PLE_EOS_TOKEN_ID)
+
+
+def test_phase3_endtoend_evaluates_both_probe_chunks(monkeypatch, tmp_path):
+    import experiments.phase3_endtoend_eval as endtoend
+
+    captured = {}
+
+    class Proc:
+        returncode = 0
+        stdout = ""
+        stderr = ""
+
+    def fake_run(cmd, **kwargs):
+        captured["cmd"] = cmd
+        return Proc()
+
+    monkeypatch.setattr(endtoend.subprocess, "run", fake_run)
+    endtoend.run_llama(tmp_path / "probe.txt", tmp_path / "out.json", None, False)
+    assert captured["cmd"][captured["cmd"].index("--chunks") + 1] == "2"

@@ -323,6 +323,7 @@ def main() -> None:
     weight_rel = float(np.linalg.norm(recon - rows, axis=1).mean() / (np.linalg.norm(rows, axis=1).mean() + 1e-20))
     recon_u16 = bf16_u16(recon)
     patched = False
+    restored = False
     rec = {}
     try:
         patched = True
@@ -331,13 +332,16 @@ def main() -> None:
     finally:
         if patched:
             write_rows(gguf, data_offset, row_ids, raw.view(np.uint16).reshape(len(row_ids), 128))
+            restored = bool(np.array_equal(np.asarray(tensor.data[row_ids]).copy(), raw))
+    if patched and not restored:
+        raise RuntimeError("failed to restore original PLE rows byte-exactly")
     rec.update({
         "method": args.method,
         "text": str(text_path),
         "tokens": len(tokens),
         "unique_rows_replaced": len(row_ids),
         "weight_relative_mean_replaced_rows": weight_rel,
-        "restored_exact_original_rows": patched,
+        "restored_exact_original_rows": restored,
     })
     (out_dir / f"{tag}.json").write_text(json.dumps(rec, indent=2) + "\n")
     print(json.dumps({k: rec.get(k) for k in ["method", "ppl", "mean_kld", "returncode", "wall_time_s", "restored_exact_original_rows"]}, indent=2))
