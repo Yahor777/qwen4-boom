@@ -159,6 +159,7 @@ def main() -> None:
             unit = "bits/component" if key.endswith("_bits") else "bytes/row"
             bench("bf16_entropy", "sampled_real_rows", key, entropy[key], unit, "21,783 traced BF16 rows", "")
     structure = load_json(RAW / "row_structure_stats.json")
+    comp_metrics = load_json(RAW / "compositional_metrics.json").get("metrics", {})
     for key, val in structure.get("pca_energy", {}).items():
         bench("row_structure", "PCA", f"energy_top_{key}", val, "fraction", "21,783 traced BF16 rows", "")
     for key in ("exact_duplicates", "nearest_neighbor_relative_distance_mean", "nearest_neighbor_relative_distance_p10"):
@@ -199,7 +200,7 @@ def main() -> None:
             for metric in ("ppl", "delta_nll_mean", "mean_kld", "median_kld", "p90_kld", "max_kld", "rms_delta_p_pct", "same_top_p_pct", "wall_time_s"):
                 if metric in x:
                     unit = {"ppl": "perplexity", "delta_nll_mean": "nats/token", "mean_kld": "nats/token", "wall_time_s": "s"}.get(metric, "value")
-                    bench("endtoend_cpu", f"{method}/{domain}", metric, x[metric], unit, "llama.cpp CPU AVX2, ISTA IQ3_XXS core + patched BF16 PLE; 512 heldout tokens", "constant core; только PLE rows изменены")
+                    bench("endtoend_cpu", f"{method}/{domain}", metric, x[metric], unit, "llama.cpp CPU AVX2, ISTA IQ3_XXS core + patched BF16 PLE; 512-token probe, 2x256 chunks", "constant core; только PLE rows изменены; llama.cpp оценивает вторую половину каждого chunk, всего 256 scored positions")
 
     with (OUT / "PLE_BENCHMARKS.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["benchmark", "scope", "metric", "value", "unit", "environment", "notes"], lineterminator="\n")
@@ -295,15 +296,21 @@ End-to-end runtime — CPU-only llama.cpp commit `8b8662c3707ca0b23bfb8ff69096d3
 
 1. **Zero-PLE ablation**: все rows заменены нулями только внутри rows, реально используемых exact 512-token probe; original bytes restored byte-exactly. Это измеряет sensitivity logits/NLL к PLE, а не является compressed candidate.
 2. **Uniform random retention**: deterministic mixed-row-id retention для 50/25/10/1% таблицы; storage считает exact BF16 payload плюс sparse sorted row ids или bitmap+blocked-rank metadata, выбирая более дешёвый random-access representation.
-3. **Importance-aware retention**: score = projection-energy percentile + calibration frequency + domain breadth. Frequency не используется как единственная метрика. Thresholds калибруются на 4,096 uniform random table rows, прочитанных из локального BF16 PLE GGUF; heldout quality не участвует в выборе threshold.
+3. **Importance-aware retention**: score = projection-energy percentile + calibration frequency + domain breadth, где breadth — число calibration domains, содержащих row хотя бы раз; English включён в scoring calibration. Frequency не используется как единственная метрика. Thresholds калибруются на 4,096 uniform random table rows, прочитанных из локального BF16 PLE GGUF; heldout quality не участвует в выборе threshold.
 4. **Frequency-tiered retention**: recurrent calibration rows exact, singleton calibration rows scalar4, unseen rows zero; sparse partition ids учтены.
 5. **Domain-aware retention**: calibration rows каждого домена сохраняются exact, остальные rows zero. Помимо шести исходных доменов добавлен маленький WikiText-2 English probe (`english_2048.txt`, exact 512 heldout tokens), потому что в исходных artifacts не было generic English text.
-6. **Compositional replacement**: редкие n-gram rows предсказываются из existing token embeddings. Token embedding сжимается seeded random projection до 32 dims; bigram feature `[z0,z1,z0*z1]`, trigram feature `[z0,z1,z2,z0*z1,z0*z2,z1*z2]`; ridge linear и 512-hidden ELM обучаются только на calibration contexts. Serialized BF16 decoder weights учтены; random projection regenerates from seed и не хранится как table payload.
-7. **End-to-end teacher comparison**: BF16 baseline logits/NLL собраны на тех же exact probes; compressed/retention/compositional variants сравниваются через mean/median/p90/max KL, delta NLL/PPL, RMS token-probability change и same-top-p percentage.
+6. **Compositional replacement**: редкие n-gram rows предсказываются из existing token embeddings. Token embedding сжимается seeded random projection до 32 dims; bigram feature `[z0,z1,z0*z1]`, trigram feature `[z0,z1,z2,z0*z1,z0*z2,z1*z2]`; ridge linear и 512-hidden ELM обучаются только на calibration contexts. Дополнительно проверены head-aware variants: one-hot head input для ELM и one-hot×context interactions для linear ridge, потому что один n-gram context адресует 8 разных heads. Serialized BF16 decoder weights учтены; random projection regenerates from seed и не хранится как table payload.
+7. **End-to-end teacher comparison**: BF16 baseline logits/NLL собраны на тех же exact probes; compressed/retention/compositional variants сравниваются через mean/median/p90/max KL, delta NLL/PPL, RMS token-probability change и same-top-p percentage. Каждый probe исполняется как two 256-token chunks; llama.cpp агрегирует вторую половину каждого chunk.
 
 Новые reproducible scripts: `phase3_prepare_english_probe.py`, `phase3_retention.py`, `phase3_importance_retention.py`, `phase3_random_retention.py`, `phase3_compositional.py`; patch runner остаётся `phase3_endtoend_eval.py`.
 """
     (OUT / "PLE_METHODS.md").write_text(methods_md, encoding="utf-8")
+
+    def em(method: str, domain: str, metric: str = "mean_kld", digits: int = 3) -> str:
+        return fnum(e2e.get(method, {}).get(domain, {}).get(metric, ""), digits)
+
+    def cm(ngram: str, method: str, key: str = "unseen_relative_l2_mean", digits: int = 3) -> str:
+        return fnum(comp_metrics.get(ngram, {}).get(method, {}).get(key, ""), digits)
 
     decision_md = f"""# Phase 3 CPU2 DECISION
 
@@ -317,34 +324,34 @@ End-to-end runtime — CPU-only llama.cpp commit `8b8662c3707ca0b23bfb8ff69096d3
 
 ## Zero-PLE, deletion/retention и compositional replacement
 
-Полный Pareto frontier вынесен в `PLE_PARETO.md`. Ключевой результат новых controlled end-to-end experiments: удаление rows не является конкурентоспособным способом уменьшения PLE. Даже exact BF16 retention 50% таблицы занимает около 19.09 GiB и даёт mean KLD 0.262 nats/token на math, 0.231 на Russian и 0.061 на English. Uniform scalar4 занимает почти вдвое меньше — 10.13 GiB fixed-layout или 9.51 GiB bounded zstd projection — и одновременно даёт намного меньший KLD: 0.032/0.032/0.017 на тех же доменах. Поэтому retention-dominated точки лежат строго хуже Pareto frontier.
+Полный Pareto frontier вынесен в `PLE_PARETO.md`. Ключевой результат новых controlled end-to-end experiments: удаление rows не является конкурентоспособным способом уменьшения PLE. Даже exact BF16 retention 50% таблицы занимает около 19.09 GiB и даёт mean KLD {em('retain50pct_combined_exact','math')} nats/token на math, {em('retain50pct_combined_exact','multilingual_russian')} на Russian и {em('retain50pct_combined_exact','english')} на English. Uniform scalar4 занимает почти вдвое меньше — 10.13 GiB fixed-layout или 9.51 GiB bounded zstd projection — и одновременно даёт намного меньший KLD: {em('scalar_affine_row4','math')}/{em('scalar_affine_row4','multilingual_russian')}/{em('scalar_affine_row4','english')} на тех же доменах. Поэтому retention-dominated точки лежат строго хуже Pareto frontier.
 
-Frequency/domain sparse retention ещё хуже: calibration union exact retention примерно 17.9 MiB физического sparse storage разрушает math (KLD около 1.88), Russian (около 3.60) и English (около 1.38 для english-plus union), потому что большинство heldout n-gram rows не встречались в calibration. Frequency-tiered `exact recurrent + scalar4 singleton + zero unseen` даёт math KLD около 1.856, Russian 3.598 и English 2.361. Это NO-GO для general-purpose quality. Structured JSON является исключением только потому, что PLE для этого узкого домена слабо влияет на logits: даже zero-PLE там имеет KLD около 0.084, а retention/tiered variants — около 0.003.
+Frequency/domain sparse retention ещё хуже: calibration union exact retention примерно 17.9 MiB физического sparse storage разрушает math (KLD около {em('retain_calib_union_exact','math')}), Russian (около {em('retain_calib_union_exact','multilingual_russian')}) и English (около {em('retain_englishplus_union_exact','english')} для english-plus union), потому что большинство heldout n-gram rows не встречались в calibration. Frequency-tiered `exact recurrent + scalar4 singleton + zero unseen` даёт math KLD около {em('tier_recurrent_exact_calibsingle_scalar4_zero_unseen','math')}, Russian {em('tier_recurrent_exact_calibsingle_scalar4_zero_unseen','multilingual_russian')} и English {em('tier_recurrent_exact_calibsingle_scalar4_zero_unseen','english')}. Это NO-GO для general-purpose quality. Structured JSON является исключением только потому, что PLE для этого узкого домена слабо влияет на logits: даже zero-PLE там имеет KLD около 0.084, а retention/tiered variants — около 0.003.
 
 Domain-aware same-domain retention не решает проблему даже при exact BF16 rows:
 
 | retained calibration domain | same-domain heldout KLD | interpretation |
 |---|---:|---|
-| math | 1.878 | rare math n-grams не покрыты |
-| Python | 0.834 | degradation остаётся большим |
-| JavaScript | 0.346 | лучше других natural domains, но намного хуже scalar4 0.020 |
-| Polish | 3.693 | catastrophic |
-| Russian | 3.560 | catastrophic |
-| English WikiText-2 | 1.385 | catastrophic |
-| structured JSON | 0.003 | узкий repetitive domain; не generalizes |
+| math | {em('retain_math_calib_exact','math')} | rare math n-grams не покрыты |
+| Python | {em('retain_code_python_calib_exact','code_python')} | degradation остаётся большим |
+| JavaScript | {em('retain_code_javascript_calib_exact','code_javascript')} | лучше других natural domains, но намного хуже scalar4 {em('scalar_affine_row4','code_javascript')} |
+| Polish | {em('retain_multilingual_polish_calib_exact','multilingual_polish')} | catastrophic |
+| Russian | {em('retain_multilingual_russian_calib_exact','multilingual_russian')} | catastrophic |
+| English WikiText-2 | {em('retain_english_calib_exact','english')} | catastrophic |
+| structured JSON | {em('retain_structured_json_calib_exact','structured_json')} | узкий repetitive domain; не generalizes |
 
 Причина структурная: только 13.45% heldout unique rows встречаются в calibration, а 84.17% heldout unique rows — singleton. Domain identity сама по себе не задаёт reusable cluster rows: русский/польский/математический heldout почти полностью состоит из новых n-gram contexts. Поэтому нельзя удалять «холодные» rows без потери редких языковых, математических и программных паттернов.
 
-Compositional replacement редких rows через compressed token embeddings + ridge/ELM не проходит quality gate. Heldout unseen-pair relative L2 больше 1.0, то есть хуже simple mean predictor; end-to-end `compositional_linear_ridge` имеет math KLD 0.524, Russian KLD 1.632 и English KLD 0.543 против 0.032/0.032/0.017 у scalar4. Он выглядит приемлемым только на structured JSON (KLD 0.008), где baseline sensitivity к PLE низкая. Следовательно, compositional replacement в проверенном виде — NO-GO.
+Compositional replacement редких rows через compressed token embeddings + ridge/ELM не проходит quality gate. У head-aware linear ridge unseen-context relative L2 равен {cm('2','head_linear_ridge')} для bigram и {cm('3','head_linear_ridge')} для trigram, то есть хуже simple mean predictor, хотя seen-context error снижается до {cm('2','head_linear_ridge','seen_relative_l2_mean')}/{cm('3','head_linear_ridge','seen_relative_l2_mean')}. Это указывает на memorization calibration pairs без compositional generalization. End-to-end baseline `compositional_linear_ridge` имеет math KLD {em('compositional_linear_ridge','math')}, Russian KLD {em('compositional_linear_ridge','multilingual_russian')} и English KLD {em('compositional_linear_ridge','english')} против {em('scalar_affine_row4','math')}/{em('scalar_affine_row4','multilingual_russian')}/{em('scalar_affine_row4','english')} у scalar4. Он выглядит приемлемым только на structured JSON (KLD {em('compositional_linear_ridge','structured_json')}), где baseline sensitivity к PLE низкая. Следовательно, compositional replacement в проверенном виде — NO-GO.
 
 Прямые ответы на deletion fractions:
 
 | удалено PLE | retained exact storage | math KLD | Russian KLD | English KLD | verdict |
 |---:|---:|---:|---:|---:|---|
-| 50% | 19.09 GiB | 0.262 | 0.231 | 0.061 | NO-GO для strict quality; хуже и дороже scalar4 |
-| 75% | 9.56 GiB | 0.381 | 1.516 | 0.208 | NO-GO |
-| 90% | 3.83 GiB | 0.960 | 2.205 | 0.980 | NO-GO |
-| 99% | 0.39 GiB | 1.711 | 3.495 | 2.100 | NO-GO, почти zero ablation |
+| 50% | 19.09 GiB | {em('retain50pct_combined_exact','math')} | {em('retain50pct_combined_exact','multilingual_russian')} | {em('retain50pct_combined_exact','english')} | NO-GO для strict quality; хуже и дороже scalar4 |
+| 75% | 9.56 GiB | {em('retain25pct_combined_exact','math')} | {em('retain25pct_combined_exact','multilingual_russian')} | {em('retain25pct_combined_exact','english')} | NO-GO |
+| 90% | 3.83 GiB | {em('retain10pct_combined_exact','math')} | {em('retain10pct_combined_exact','multilingual_russian')} | {em('retain10pct_combined_exact','english')} | NO-GO |
+| 99% | 0.39 GiB | {em('retain1pct_combined_exact','math')} | {em('retain1pct_combined_exact','multilingual_russian')} | {em('retain1pct_combined_exact','english')} | NO-GO, почти zero ablation |
 
 Эти значения относятся к combined importance-aware retention (projection sensitivity + calibration frequency + domain breadth). Random uniform retention хуже или сопоставим; sparse frequency/domain-only retention не спасает редкие языковые/математические паттерны.
 
@@ -369,7 +376,7 @@ Compositional replacement редких rows через compressed token embeddin
 | math RMS token-probability change | {e2e.get('scalar_affine_row4',{}).get('math',{}).get('rms_delta_p_pct','')}% |
 | Russian same-top-p | {e2e.get('scalar_affine_row4',{}).get('multilingual_russian',{}).get('same_top_p_pct','')}% |
 
-PPL почти не меняется и иногда улучшается: math BF16 2.2190 -> scalar4 2.2077, Python 1.7271 -> 1.6968, Russian 15.6335 -> 14.7316. Это **не доказательство улучшения модели**: KL и RMS delta p показывают, что next-token distribution изменилась. Поэтому PPL здесь использован только как NLL measurement, а не как самостоятельный quality proof.
+PPL почти не меняется и иногда улучшается: math BF16 {em('bf16_exact','math','ppl',4)} -> scalar4 {em('scalar_affine_row4','math','ppl',4)}, Python {em('bf16_exact','code_python','ppl',4)} -> {em('scalar_affine_row4','code_python','ppl',4)}, Russian {em('bf16_exact','multilingual_russian','ppl',4)} -> {em('scalar_affine_row4','multilingual_russian','ppl',4)}. Это **не доказательство улучшения модели**: KL и RMS delta p показывают, что next-token distribution изменилась. Поэтому PPL здесь использован только как NLL measurement, а не как самостоятельный quality proof.
 
 ## Самый компактный quality-equivalent вариант
 
@@ -384,7 +391,7 @@ Projected size: {mval('zstd64_scalar_affine_row4','bytes_per_row',2)} bytes/row,
 
 Adaptive exact-hot hybrid `zstd64_adaptive_scalar4_recurrent_exact` занимает почти столько же — {mval('zstd64_adaptive_scalar4_recurrent_exact','bytes_per_row',2)} bytes/row — но не даёт выигрыша качества, поэтому не является recommended candidate.
 
-Более агрессивный `scalar_affine_row3` занимает 52 bytes/row fixed-layout или measured zstd64 projection около 51.24 bytes/row (7.63–7.75 GiB). На English/Russian/Polish/JSON его mean KLD остаётся в диапазоне 0.0015–0.052, но math mean KLD вырастает до 0.1175 против 0.0321 у scalar4. Поэтому минимальный measured размер зависит от quality gate: около **9.51 GiB** для строгого engineering gate 0.03–0.05 nats/token и около **7.63 GiB** только если math degradation около 0.1 nats/token признаётся приемлемой. Ниже этого measured general-purpose candidates либо удаляют слишком много rows, либо разрушают rare/domain tails.
+Более агрессивный `scalar_affine_row3` занимает 52 bytes/row fixed-layout или measured zstd64 projection около 51.24 bytes/row (7.63–7.75 GiB). На English/Russian/Polish/JSON его mean KLD остаётся в диапазоне 0.0015–0.052, но math mean KLD вырастает до {em('scalar_affine_row3','math')} против {em('scalar_affine_row4','math')} у scalar4. Поэтому минимальный measured размер зависит от quality gate: около **9.51 GiB** для строгого engineering gate 0.03–0.05 nats/token и около **7.63 GiB** только если math degradation около 0.1 nats/token признаётся приемлемой. Ниже этого measured general-purpose candidates либо удаляют слишком много rows, либо разрушают rare/domain tails.
 
 Важно: adaptive exact-hot сам по себе почти не улучшает end-to-end KL. Frequency-weighted projection error падает с {mval('scalar_affine_row4','frequency_weighted_projection',4)} до {mval('adaptive_scalar4_recurrent_exact','frequency_weighted_projection',4)}, но math mean KLD для `adaptive_scalar4_recurrent_exact` равен {e2e.get('adaptive_scalar4_recurrent_exact',{}).get('math',{}).get('mean_kld','')} против {e2e.get('scalar_affine_row4',{}).get('math',{}).get('mean_kld','')} у uniform scalar4; Russian — {e2e.get('adaptive_scalar4_recurrent_exact',{}).get('multilingual_russian',{}).get('mean_kld','')} против {e2e.get('scalar_affine_row4',{}).get('multilingual_russian',{}).get('mean_kld','')}. Причина видна в token-level coverage: recurrent exact rows составляют в среднем только {adaptive_meta.get('heldout_token_hot_coverage',{}).get('math',{}).get('mean_hot_fraction_among_16_rows',0):.4f} из 16 rows/token на math и {adaptive_meta.get('heldout_token_hot_coverage',{}).get('multilingual_russian',{}).get('mean_hot_fraction_among_16_rows',0):.4f} на Russian, поэтому большинство parallel head rows всё равно остаются quantized cold rows. Это показывает, что observed KL масса в основном приходит от cold/rare rows и tails, а не только от самых частых rows.
 
@@ -428,12 +435,12 @@ Storage latency отдельно: случайные reads на VM около 85
 2. Намного большие offline codebooks, обученные на миллионах строк, включая non-greedy residual optimization.
 3. Structured sparsity или learned transform coding с downstream Jacobian, а не projection surrogate.
 4. Полная compressed-storage implementation в llama.cpp не писалась: random access проверен fixed-layout accounting и AVX2 decode microbenchmark, а end-to-end patch использовал BF16 GGUF как controlled substrate.
-5. End-to-end probes ограничены exact 512 heldout tokens на домен; этого достаточно для controlled comparison и обнаружения KL/RMS changes, но это не long-context benchmark.
+5. End-to-end probes ограничены exact 512 heldout tokens на домен и двумя 256-token chunks; llama.cpp оценивает вторую половину каждого chunk, то есть 256 scored positions per probe. Этого достаточно для controlled comparison и обнаружения KL/RMS changes, но это не long-context benchmark и не full-probe scoring of every position.
 6. Zstd+adaptive hybrid — byte-accounted composition measured components, не отдельно реализованный storage engine.
 
 ## Итоговый ответ
 
-**PLE можно сократить примерно в 3.76x fixed-layout или около 4.01x bounded-block entropy hybrid с быстрым random access и умеренным, но clearly measurable distribution change.** Это не является строгим сохранением качества: mean KLD доходит до 0.045 nats/token на Polish, RMS probability change — несколько процентов, а rare-token tails остаются. В serialized checkpoint это экономит примерно 28.01 GiB для fixed scalar4 или 28.63 GiB для measured zstd64 scalar4 projection — около 27.05% полного checkpoint payload. Relaxed scalar3 frontier экономит около 30.51 GiB, но с math KLD 0.1175. Для исходного RAM <= 2 GiB target такой путь недостаточен; поэтому практический verdict для исходных constraints — **NO-GO**, несмотря на то что codec-only результат существенно лучше прежних 1/2-bit выводов.
+**PLE можно сократить примерно в 3.76x fixed-layout или около 4.01x bounded-block entropy hybrid с быстрым random access и умеренным, но clearly measurable distribution change.** Это не является строгим сохранением качества: mean KLD доходит до 0.045 nats/token на Polish, RMS probability change — несколько процентов, а rare-token tails остаются. В serialized checkpoint это экономит примерно 28.01 GiB для fixed scalar4 или 28.63 GiB для measured zstd64 scalar4 projection — около 27.05% полного checkpoint payload. Relaxed scalar3 frontier экономит около 30.51 GiB, но с math KLD {em('scalar_affine_row3','math')}. Для исходного RAM <= 2 GiB target такой путь недостаточен; поэтому практический verdict для исходных constraints — **NO-GO**, несмотря на то что codec-only результат существенно лучше прежних 1/2-bit выводов.
 """
     (OUT / "DECISION.md").write_text(decision_md, encoding="utf-8")
 
@@ -446,6 +453,7 @@ Storage latency отдельно: случайные reads на VM около 85
     pareto_methods = [
         "zero_ple",
         "compositional_linear_ridge",
+        "compositional_head_linear_ridge",
         "retain1pct_combined_exact",
         "random_retain1_exact",
         "retain10pct_combined_exact",
@@ -456,6 +464,8 @@ Storage latency отдельно: случайные reads на VM около 85
         "scalar_affine_row3",
         "zstd64_scalar_affine_row4",
         "scalar_affine_row4",
+        "scalar_affine_row5",
+        "scalar_affine_row6",
         "retain50pct_combined_exact",
         "random_retain50_exact",
     ]
@@ -496,7 +506,7 @@ Storage latency отдельно: случайные reads на VM около 85
     lines = [
         "# PLE storage-quality Pareto frontier",
         "",
-        "Качество здесь — teacher mean KLD на exact 512-token heldout probes при неизменном core. `max KLD` — максимум среди четырёх controlled domains: math, Russian, English, structured JSON. Это conservative scalar, а не claim единственной acceptable threshold.",
+        "Качество здесь — teacher mean KLD на exact 512-token heldout probes при неизменном core; агрегируется вторая половина каждого 256-token chunk. `max KLD` — максимум среди четырёх controlled domains: math, Russian, English, structured JSON. Это conservative scalar, а не claim единственной acceptable threshold.",
         "",
         "| method | PLE GiB | saved GiB vs BF16 PLE | math KLD | Russian KLD | English KLD | JSON KLD | max KLD | Pareto? |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---|",

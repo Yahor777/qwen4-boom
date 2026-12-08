@@ -168,11 +168,23 @@ def main() -> None:
             return np.concatenate([z[0], z[1], z[0] * z[1]]).astype(np.float32)
         return np.concatenate([z[0], z[1], z[2], z[0] * z[1], z[0] * z[2], z[1] * z[2]]).astype(np.float32)
 
+    def head_features(base: np.ndarray, head: int) -> np.ndarray:
+        onehot = np.zeros(8, dtype=np.float32)
+        onehot[head % 8] = 1.0
+        return np.concatenate([base, onehot]).astype(np.float32)
+
+    def head_interaction_features(base: np.ndarray, head: int) -> np.ndarray:
+        onehot = np.zeros(8, dtype=np.float32)
+        onehot[head % 8] = 1.0
+        return np.concatenate([base, onehot, np.kron(onehot, base)]).astype(np.float32)
+
     def xy(records: list[tuple[int, tuple[int, int, int], int, str]], ngram: int):
         sel = [r for r in records if (r[0] < 8) == (ngram == 2)]
         X = np.stack([features(r[1], ngram) for r in sel])
+        Xh = np.stack([head_features(features(r[1], ngram), r[0]) for r in sel])
+        Xi = np.stack([head_interaction_features(features(r[1], ngram), r[0]) for r in sel])
         Y = np.stack([targets_all[pos[r[2]]] for r in sel])
-        return sel, X, Y
+        return sel, X, Xh, Xi, Y
 
     train_pairs = {(h, ctx[:2 if h < 8 else 3]) for h, ctx, _, _ in train_records}
     output_rows = {}
@@ -183,18 +195,26 @@ def main() -> None:
     fitted_models = {}
 
     for ngram in (2, 3):
-        tr, xtr, ytr = xy(train_records, ngram)
-        evr, xev, yev = xy(eval_records, ngram)
+        tr, xtr, xtrh, xtri, ytr = xy(train_records, ngram)
+        evr, xev, xevh, xevi, yev = xy(eval_records, ngram)
         mean_pred = np.repeat(ytr.mean(axis=0, keepdims=True), len(yev), axis=0)
         methods = {"mean": mean_pred}
         w, fm, fs = ridge_fit(xtr, ytr, alpha=10.0)
         w = p3.bf16_round(w)
         methods["linear_ridge"] = ridge_predict(xev, w, fm, fs)
         fitted_models[(ngram, "linear_ridge")] = (w, fm, fs)
+        wi, fmi, fsi = ridge_fit(xtri, ytr, alpha=10.0)
+        wi = p3.bf16_round(wi)
+        methods["head_linear_ridge"] = ridge_predict(xevi, wi, fmi, fsi)
+        fitted_models[(ngram, "head_linear_ridge")] = (wi, fmi, fsi)
         elm = elm_fit(xtr, ytr, HIDDEN, SEED + ngram, alpha=10.0)
         elm["w2"] = p3.bf16_round(elm["w2"])
         methods["elm512_ridge"] = elm_predict(xev, elm)
         fitted_models[(ngram, "elm512_ridge")] = elm
+        hel = elm_fit(xtrh, ytr, HIDDEN, SEED + 100 + ngram, alpha=10.0)
+        hel["w2"] = p3.bf16_round(hel["w2"])
+        methods["head_elm512_ridge"] = elm_predict(xevh, hel)
+        fitted_models[(ngram, "head_elm512_ridge")] = hel
         seen = np.array([(r[0], r[1][:ngram]) in train_pairs for r in evr], dtype=bool)
         metrics[str(ngram)] = {"train_records": len(tr), "eval_records": len(evr), "eval_seen_pair_fraction": float(seen.mean())}
         for name, pred in methods.items():
@@ -206,12 +226,20 @@ def main() -> None:
                 "unseen_relative_l2_mean": float(er[~seen].mean()) if np.any(~seen) else None,
             }
         input_dim = xtr.shape[1]
+        head_input_dim = xtrh.shape[1]
+        interaction_input_dim = xtri.shape[1]
         linear_params = (input_dim + 1) * 128 + 2 * input_dim + 2 * 128
+        head_linear_params = (interaction_input_dim + 1) * 128 + 2 * interaction_input_dim + 2 * 128
         elm_params = (HIDDEN + 1) * 128 + 2 * input_dim + 2 * 128
+        head_elm_params = (HIDDEN + 1) * 128 + 2 * head_input_dim + 2 * 128
         serialized[str(ngram)] = {
             "input_dim": input_dim,
+            "head_input_dim": head_input_dim,
+            "interaction_input_dim": interaction_input_dim,
             "linear_ridge_bf16_bytes": int(linear_params * 2),
+            "head_linear_ridge_bf16_bytes": int(head_linear_params * 2),
             "elm512_ridge_bf16_bytes": int(elm_params * 2),
+            "head_elm512_ridge_bf16_bytes": int(head_elm_params * 2),
             "random_projection": "seed-regenerated 2048x32 Gaussian projection; no table payload, decoder compute overhead",
         }
         for name, pred in methods.items():
@@ -235,7 +263,7 @@ def main() -> None:
                 recon[i] = byrow[int(row)]
             else:
                 missing += 1
-        total_bytes = sum(serialized[str(n)]["elm512_ridge_bf16_bytes" if name == "elm512_ridge" else "linear_ridge_bf16_bytes"] for n in (2, 3)) + 64
+        total_bytes = sum(serialized[str(n)][f"{name}_bf16_bytes"] for n in (2, 3)) + 64
         rec = p3.evaluate_method(
             f"compositional_{name}", "compositional replacement", ev_target, recon, eval_ids,
             counts_lookup, domain_counts, projm, hs, total_bytes / p3.TOTAL_ROWS, 0, 0.0,
@@ -264,18 +292,25 @@ def main() -> None:
         english_rows, _ = ple_rows_for_tokens(english_tokens)
         heldout_row_set.update(int(x) for x in np.unique(english_rows.reshape(-1)).tolist())
     all_heldout_records = build_records("heldout", heldout_row_set, domains=prediction_domains)
-    linear_all = {}
+    linear_all = {"linear_ridge": {}, "head_linear_ridge": {}}
     for ngram in (2, 3):
         sel = [r for r in all_heldout_records if (r[0] < 8) == (ngram == 2)]
         if not sel:
             continue
-        xall = np.stack([features(r[1], ngram) for r in sel])
+        base_all = [features(r[1], ngram) for r in sel]
+        xall = np.stack(base_all)
+        xalli = np.stack([head_interaction_features(base, r[0]) for base, r in zip(base_all, sel)])
         w, fm, fs = fitted_models[(ngram, "linear_ridge")]
         pall = ridge_predict(xall, w, fm, fs)
-        for r, yhat in zip(sel, pall):
-            linear_all[r[2]] = p3.bf16_round(yhat.astype(np.float32))
-    state = {f"compositional_{name}": {"row_predictions": byrow} for name, byrow in predictions_for_eval.items()}
-    state["compositional_linear_ridge"]["row_predictions"] = linear_all
+        wi, fmi, fsi = fitted_models[(ngram, "head_linear_ridge")]
+        palli = ridge_predict(xalli, wi, fmi, fsi)
+        for r, yhat, yhati in zip(sel, pall, palli):
+            linear_all["linear_ridge"][r[2]] = p3.bf16_round(yhat.astype(np.float32))
+            linear_all["head_linear_ridge"][r[2]] = p3.bf16_round(yhati.astype(np.float32))
+    state = {
+        "compositional_linear_ridge": {"row_predictions": linear_all["linear_ridge"]},
+        "compositional_head_linear_ridge": {"row_predictions": linear_all["head_linear_ridge"]},
+    }
     state_path = outdir / "ple_compositional_state.pkl"
     with state_path.open("wb") as f:
         pickle.dump(state, f, protocol=pickle.HIGHEST_PROTOCOL)
