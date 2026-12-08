@@ -232,7 +232,7 @@ Matched rows 256–287 `in_proj_qkv` в layers 0/1/2:
 Matched 128 token rows начиная с row 4096:
 
 - mean same-token cosine embedding vs lm_head: **0.0117**;
-- mean direct replacement relative error: **2.148**;
+- mean direct replacement relative error of output-head rows by embedding rows: **1.150**;
 - mean error после optimal per-row scalar scaling: **0.9996**;
 - BF16 lossless lzma ratio только около **1.38×**.
 
