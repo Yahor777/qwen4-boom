@@ -13,7 +13,7 @@
 - sample: 16 frequency-stratified experts `[111,164,143,170,178,2,57,63,203,191,183,134,107,239,59,22]`;
 - tensors: `down_proj` в layers 0/10/39 и `gate_up_proj` в layer 0;
 - raw artifact: `research/parallel/agent3/agent3_measurements.json`;
-- воспроизводимый скрипт: `research/parallel/agent3/run_agent3_experiments.py`.
+- воспроизводимый скрипт: `research/parallel/agent3/run_agent3_experiments.py`; точный replay зафиксированного checkpoint: `python3 research/parallel/agent3/run_agent3_experiments.py --revision c93e56b88723044caa5fb44d752795e41f7a0cc8`.
 
 Точные формы routed expert tensors:
 

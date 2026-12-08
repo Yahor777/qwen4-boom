@@ -752,11 +752,13 @@ def real_weight_tests(args: argparse.Namespace) -> dict[str, Any]:
     repo_root = Path(__file__).resolve().parents[3]
     counts = load_routing_counts(repo_root / "results/phase2/imatrix_routing_summary.json")
     repo = "Qwen/Qwen4-35B-A3B"
-    api_sha = fetch_current_sha(repo, args.timeout)
-    revision_cache = Path(args.cache_dir) / "revisions" / api_sha
+    requested_revision = args.revision
+    current_sha = fetch_current_sha(repo, args.timeout)
+    resolved_revision = current_sha if requested_revision == "main" else requested_revision
+    revision_cache = Path(args.cache_dir) / "revisions" / resolved_revision
     ckpt = HfStreamingCheckpoint(
         repo,
-        revision=api_sha,
+        revision=resolved_revision,
         cache_dir=revision_cache,
         timeout=args.timeout,
     )
@@ -793,8 +795,9 @@ def real_weight_tests(args: argparse.Namespace) -> dict[str, Any]:
 
     results: dict[str, Any] = {
         "repository": repo,
-        "requested_revision": "main",
-        "api_sha_at_runtime": api_sha,
+        "requested_revision": requested_revision,
+        "resolved_revision": resolved_revision,
+        "api_sha_at_runtime": current_sha,
         "reference_revision_when_first_measured": REVISION,
         "cache_layout": "revision-specific cache directory prevents stale shard headers or index metadata reuse",
         "checkpoint_index_total_size_bytes": 113646523896,
@@ -855,6 +858,7 @@ def real_weight_tests(args: argparse.Namespace) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cache-dir", default="/tmp/qwen4_agent3_cache")
+    parser.add_argument("--revision", default="main", help="HF revision to read; use main for the live default branch or an exact SHA for replay")
     parser.add_argument("--timeout", type=int, default=60)
     parser.add_argument("--skip-real", action="store_true")
     parser.add_argument("--out")
