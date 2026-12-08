@@ -1,0 +1,169 @@
+{
+  "agent": "agent3-new-representations",
+  "branch": "devin/parallel-agent3-new-representations",
+  "seed": 20261208,
+  "decision": "INCONCLUSIVE",
+  "summary_ru": "Weight-space cross-expert representations численно не подтверждены: shared basis, dictionary и delta clustering не generalize или оставляют catastrophic tensor/centroid-only errors. Product/residual quantization возможен как generic compression, но shared codebooks не дают существенного cross-expert storage advantage. Единственный оставшийся кандидат — activation-aware shared input projection plus quantized coefficients; он blocked locally из-за отсутствия raw activation samples и требует GPU experiment.",
+  "checkpoint": {
+    "repository": "Qwen/Qwen4-35B-A3B",
+    "api_sha_at_runtime": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+    "index_total_size_bytes": 113646523896,
+    "full_checkpoint_downloaded": false,
+    "exact_tensors": {
+      "gate_up_proj": {
+        "shape": [256, 1024, 2048],
+        "bytes_per_layer_bf16": 1073741824
+      },
+      "down_proj": {
+        "shape": [256, 2048, 512],
+        "bytes_per_layer_bf16": 536870912
+      }
+    },
+    "routed_experts_40_layers_bytes_decimal": 64424509440
+  },
+  "measurement_scope": {
+    "sampled_experts_per_tensor": 16,
+    "expert_ids": [111, 164, 143, 170, 178, 2, 57, 63, 203, 191, 183, 134, 107, 239, 59, 22],
+    "layers": {
+      "down_proj": [0, 10, 39],
+      "gate_up_proj": [0]
+    },
+    "limitations": [
+      "tensor-level measurements only",
+      "raw activation samples absent in this VM",
+      "no end-to-end Qwen4 quality measurement",
+      "frequency-stratified sample is not an unbiased random sample of all 256 experts",
+      "full-layer storage ratios are extrapolations assuming train-fitted objects generalize to all experts"
+    ]
+  },
+  "key_measured_results": {
+    "pairwise_weight_cosine_mean_abs_offdiag_range": [0.0006453048554249108, 0.0008801509975455701],
+    "shared_input_basis_heldout": {
+      "down_layer0": [
+        {
+          "rank": 102,
+          "size_ratio_if_generalized": 0.1994,
+          "captured_energy": 0.1991,
+          "relative_frobenius_error": 0.8949
+        },
+        {
+          "rank": 170,
+          "size_ratio_if_generalized": 0.3324,
+          "captured_energy": 0.332,
+          "relative_frobenius_error": 0.8173
+        },
+        {
+          "rank": 256,
+          "size_ratio_if_generalized": 0.5005,
+          "captured_energy": 0.5002,
+          "relative_frobenius_error": 0.707
+        }
+      ],
+      "gate_up_layer0": [
+        {
+          "rank": 406,
+          "size_ratio_if_generalized": 0.1998,
+          "captured_energy": 0.2602,
+          "relative_frobenius_error": 0.8601
+        },
+        {
+          "rank": 677,
+          "size_ratio_if_generalized": 0.3332,
+          "captured_energy": 0.4013,
+          "relative_frobenius_error": 0.7738
+        },
+        {
+          "rank": 1016,
+          "size_ratio_if_generalized": 0.5,
+          "captured_energy": 0.5639,
+          "relative_frobenius_error": 0.6604
+        }
+      ],
+      "interpretation": "down captured energy matches random-subspace r/n; gate_up is slightly above random level but remains catastrophic as a tensor approximation"
+    },
+    "matrix_dictionary_heldout": {
+      "relative_error_q0_to_q3_approx": 1.06,
+      "interpretation": "atoms fitted on train half do not measurably generalize to heldout experts"
+    },
+    "delta_clustering": {
+      "residual_norm_over_original_range_clusters4": [0.8501, 0.8626],
+      "interpretation": "centroid-only error has the same scale; residual retains almost all weight norm"
+    },
+    "product_quantization_down_layer0": {
+      "block_dim": 4,
+      "clusters": 64,
+      "shared_cross_expert_error_at_1p5_bits_per_weight": 0.4506,
+      "shared_cross_layer_error_at_1p5_bits_per_weight": 0.4513,
+      "per_expert_error_at_1p5_bits_per_weight": 0.4537,
+      "two_stage_error_at_3p0_bits_per_weight": 0.2137,
+      "interpretation": "sharing costs almost nothing in this small tensor screen but also saves almost no physical bytes because indices dominate"
+    },
+    "synthetic_controls": {
+      "shared_basis_positive_error": 0.0034743219148367643,
+      "shared_basis_negative_error": 0.9114006757736206,
+      "dictionary_positive_q2_error": 0.00298272049985826,
+      "dictionary_negative_q2_error": 0.8597726821899414,
+      "pq_positive_error": 0.010828989557921886,
+      "pq_negative_error": 0.6745720505714417,
+      "function_space_weight_cosine": 0.33052849769592285,
+      "function_space_relative_output_difference": 5.529744271370873e-07
+    }
+  },
+  "method_verdicts": {
+    "A_shared_cross_expert_weight_basis": {
+      "verdict": "NO-GO",
+      "reason": "no meaningful heldout generalization; routing weighting does not create structure"
+    },
+    "B_shared_dictionary_sparse_residual": {
+      "verdict": "NO-GO",
+      "reason": "matrix atoms do not transfer across heldout experts; sparse indices have high physical overhead"
+    },
+    "C_cross_expert_product_residual_quantization": {
+      "verdict": "INCONCLUSIVE_AS_GENERIC_CODEC_NO-GO_AS_CROSS_EXPERT_ADVANTAGE",
+      "reason": "shared codebooks are not worse than per-expert in small screen, but physical bytes are index-dominated and tensor error remains high"
+    },
+    "D_expert_delta_clustering": {
+      "verdict": "NO-GO",
+      "reason": "experts are nearly orthogonal in weight space and residual remains almost full-norm"
+    },
+    "E_function_space_activation_projection": {
+      "verdict": "BLOCKED_LOCALLY_MOST_PROMISING_FOR_GPU",
+      "reason": "raw activation samples absent; prior covariance summaries motivate but do not prove low-rank functional compressibility"
+    }
+  },
+  "selected_gpu_candidate": {
+    "name": "ASIP-Q activation-aware shared input projection plus quantized coefficients",
+    "spec_file": "research/parallel/agent3/GPU_EXPERIMENT_SPEC.md",
+    "why_selected": "weight-space sharing is falsified, but gate/up inputs are common across experts and previous covariance summaries admit a low-dimensional functional subspace; projection plus 4-bit coefficients is the only arithmetic path close to the required 14.4-15.5x expert storage factor"
+  },
+  "evidence_separation": {
+    "measured_here": [
+      "small real-weight tensor slices",
+      "synthetic positive and negative controls",
+      "heldout cross-expert generalization screens",
+      "small product/residual quantization screen"
+    ],
+    "measured_previously_in_repository": [
+      "activation covariance rank summaries",
+      "expert pruning functional errors",
+      "compressed-size and bandwidth feasibility accounting"
+    ],
+    "publication_claims_not_reproduced": [
+      "AGC/TENP/Fisher-MoE structural pruning",
+      "REAP/HOPE/RAZOR expert replaceability criteria",
+      "GSQ/RCO and other advanced low-bit quantization methods",
+      "BitNet/BitDistill training-aware low-bit models"
+    ],
+    "hypotheses_only": [
+      "activation-aware shared projection may have much lower functional error than weight-space error",
+      "projection coefficients may be more quantization-friendly",
+      "rare experts may need mixed-rank or mixed-precision exceptions"
+    ]
+  },
+  "go_no_go": {
+    "overall": "INCONCLUSIVE",
+    "weight_space_cross_expert_compression": "NO-GO",
+    "function_space_candidate": "BLOCKED_LOCALLY_GPU_REQUIRED",
+    "production_phase3": "NO-GO"
+  }
+}
