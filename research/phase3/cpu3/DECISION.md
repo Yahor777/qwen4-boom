@@ -120,6 +120,7 @@ Mean activation-weighted relative error по всем 10,240 experts:
 | B. только mixed precision, 256 experts | невозможно: даже all-ternary E256 требует **6.885 GB experts** | >12.37 GB | — | **infeasible under strict10** |
 | C. pruning + mixed precision | **E128 global-energy** или **E160 layer-relative** | 9.9999 GB | **0.15953 / 0.19794** | best surrogate direction, but unvalidated |
 | D. pruning + PLE compression, uniform Q3 | **88 experts/layer** при VQ4D PLE | 9.990 GB | **0.27159** | хуже C при том же strict budget |
+| A при scalar2 PLE | minimum top8-compatible BF16 arm — **8 experts/layer** | уже **2.013 GB experts > 1.629 GB budget** | — | **infeasible under strict10** |
 | D при scalar2 PLE | **31 experts/layer** uniform Q3 | 9.956 GB scalar2 accounting | **0.52155** | scalar2 PLE съедает слишком много budget |
 | C при scalar2 PLE | **48 experts/layer** mixed | 9.99995 GB scalar2 accounting | **0.42250** | возможно по размеру, но намного хуже VQ4D-budget frontier |
 

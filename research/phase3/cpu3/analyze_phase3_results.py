@@ -285,7 +285,11 @@ def mixed_table(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             ("D_pruning_plus_ple_compression_uniform_q3", "q3_affine_g128"),
         ]:
             cost_per_layer_index = 40 * expert_cost_bytes(precision)
-            keep = max(1, int(budget // cost_per_layer_index))
+            # Never emit a canonical arm that cannot preserve the required top-8 routing.
+            # If the byte budget fits fewer than eight experts, use eight anyway so the
+            # row is correctly reported as over-budget/infeasible instead of silently
+            # changing the routing constraint.
+            keep = max(8, int(budget // cost_per_layer_index))
             selected = select_top(rows, keep)
             alloc = {key(r): precision for r in selected}
             append_result(
