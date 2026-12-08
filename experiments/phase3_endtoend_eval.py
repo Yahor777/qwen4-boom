@@ -229,7 +229,7 @@ def run_llama(text: Path, out_json: Path, base_file: Path | None, kl: bool, time
         "-tb", "32",
         "--seed", "20261208",
         "-f", str(text),
-        "--chunks", "1",
+        "--chunks", "2",
     ]
     if base_file is not None:
         cmd += ["--kl-divergence-base", str(base_file)]
