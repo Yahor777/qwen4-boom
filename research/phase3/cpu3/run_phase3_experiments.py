@@ -328,9 +328,9 @@ def write_importance_csv(rows: list[dict[str, Any]], out_dir: Path) -> None:
                 "activation_slot_share": r["activation_slot_share"],
                 "router_probability_sum": "unavailable",
                 "router_probability_mean": "unavailable",
-                "output_influence_proxy": r["down_ref_energy"],
-                "output_influence_per_use_proxy": float(r["down_ref_energy"]) / max(float(r["count"]), 1.0),
-                "exclusion_error_proxy_layer_share": r["exclusion_error_proxy_layer_share"],
+                "output_influence_proxy": r["down_ref_energy"] if r["down_ref_energy"] is not None else "unavailable_importance_only_no_weights",
+                "output_influence_per_use_proxy": float(r["down_ref_energy"]) / max(float(r["count"]), 1.0) if r["down_ref_energy"] is not None else "unavailable_importance_only_no_weights",
+                "exclusion_error_proxy_layer_share": r["exclusion_error_proxy_layer_share"] if r["exclusion_error_proxy_layer_share"] is not None else "unavailable_importance_only_no_weights",
                 "domain_specialization": "unavailable_no_domain_labels",
                 "input_channel_entropy": r["input_channel_entropy"],
                 "hidden_sum2_total": r["hidden_sum2_total"],
@@ -362,12 +362,14 @@ def main() -> None:
             for expert in range(256):
                 hs = st["hidden_sum2"][expert]
                 ds = st["down_sum2"][expert]
+                prob = hs / max(float(hs.sum()), 1e-30)
+                entropy = float(-np.sum(prob * np.log(prob + 1e-30)) / math.log(hs.shape[0]))
                 rows.append({
                     "layer": layer, "expert": expert, "count": float(st["counts"][expert]),
                     "frequency_per_token": float(st["counts"][expert] / tokens),
                     "activation_slot_share": float(st["counts"][expert] / st["counts"].sum()),
-                    "down_ref_energy": float(ds.sum()), "exclusion_error_proxy_layer_share": 0.0,
-                    "input_channel_entropy": 0.0, "hidden_sum2_total": float(hs.sum()), "down_sum2_total": float(ds.sum()),
+                    "down_ref_energy": None, "exclusion_error_proxy_layer_share": None,
+                    "input_channel_entropy": entropy, "hidden_sum2_total": float(hs.sum()), "down_sum2_total": float(ds.sum()),
                 })
     else:
         rows = stream_weight_metrics(args, imatrix_layers)
