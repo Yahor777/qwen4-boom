@@ -43,7 +43,7 @@ def qmetrics(data,shape,bits_list=(1,2,3,4,8)):
         ent=entropy_symbols(q)
         uv,uc=np.unique(q,return_counts=True); modev=uv[np.argmax(uc)]
         n=x.size
-        fixed_bits=bits+16/x.shape[-1] # bf16 min + bf16 max per row / columns
+        fixed_bits=bits+32/x.shape[-1] # BF16 min plus BF16 max per row, amortized over columns
         res[str(bits)]={'entropy_bits_per_weight':ent,'fixed_payload_plus_minmax_bits_per_weight':fixed_bits,'relative_frobenius_error':err,'most_common_fraction':float((q==modev).mean())}
     return res
 
