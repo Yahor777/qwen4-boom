@@ -139,8 +139,14 @@ def run(tokens: int, capacities_gib: list[float], out_path: Path):
 
 
 def main():
-    out = run(tokens=32, capacities_gib=[0.5, 1.0, 2.0, 4.0], out_path=ROOT / "results" / "phase2b" / "cache_lp_32tokens.json")
-    print(json.dumps({"out": "results/phase2b/cache_lp_32tokens.json", "one_gib": out["capacities"]["1.0GiB"]["fractional_lp"]}, indent=2))
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tokens", type=int, default=32)
+    parser.add_argument("--out", type=Path, default=ROOT / "results" / "phase2b" / "cache_lp_32tokens.json")
+    args = parser.parse_args()
+    out = run(tokens=args.tokens, capacities_gib=[0.5, 1.0, 2.0, 4.0], out_path=args.out)
+    print(json.dumps({"out": str(args.out), "one_gib": out["capacities"]["1.0GiB"]["fractional_lp"]}, indent=2))
 
 
 if __name__ == "__main__":

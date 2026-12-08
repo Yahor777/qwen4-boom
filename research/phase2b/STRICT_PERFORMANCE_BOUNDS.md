@@ -33,6 +33,19 @@ The flattening after 1–2 GiB is caused by cold misses and the small bounded tr
 
 Small synthetic validation confirms implementation consistency. A separate counterexample has LP optimum 8 vs exhaustive integer offline optimum 6, proving that fractional LP can strictly overestimate integral caching. It must be treated as optimistic relaxation.
 
+## 64-token stability check
+
+The fractional LP was also solved for the first 64 tokens. This is still a very short teacher-forced trace, but it tests whether the 32-token result is only a cold-start artifact.
+
+| capacity | online LRU hit bytes | fractional LP upper bound | miss MB/token at LP | bandwidth-only max tokens/s |
+|---|---:|---:|---:|---:|
+| 0.5 GiB | 0.556 | 0.723 | 104.7 | 0.955 |
+| 1.0 GiB | 0.699 | 0.811 | 71.40 | 1.401 |
+| 2.0 GiB | 0.819 | 0.842 | 59.78 | 1.673 |
+| 4.0 GiB | 0.842 | 0.842 | 59.78 | 1.673 |
+
+The longer trace improves cache reuse, as expected. Nevertheless the optimistic 4 GiB bound remains only 1.673 bandwidth-only tokens/s, far below 100. The required traffic is still about 60x too high before all ignored system costs.
+
 ## Does speculation fix bandwidth?
 
 `experiments/phase2b_speculation_traffic.py` measures unique expert objects in non-overlapping windows of consecutive teacher-forced routing rows. It is not a real speculative decoder: there is no draft model, acceptance distribution, rollback, latency or KV cost. Even the most favorable interpretation is therefore optimistic for traffic reuse but pessimistic/agnostic in other dimensions.
@@ -65,3 +78,16 @@ At 100 accepted tokens/s and 100 MB/s SSD, average miss traffic must be below 1 
 - 92.9 MB/accepted token even with perfect 32-token oracle batching without cross-window cache.
 
 Required improvement over these optimistic numbers is still roughly two orders of magnitude. This is a necessary condition that current compression/cache/speculation evidence does not satisfy.
+
+## Formal constrained optimization view
+
+Let a candidate representation be parameterized by serialized bytes \(B\), held-out degradation \(Q\), RAM/VRAM residency \(M\), compute per accepted token \(C\), and expert miss bytes per accepted token \(T\). The original target requires simultaneously approximately:
+
+\[
+B \le 10^{10}\text{ bytes},\quad Q \le 0.01,\quad M_{RAM} \le 2\text{ GiB},\quad M_{VRAM} \le 3\text{ GiB},
+\quad T < 10^6\text{ bytes/token},
+\]
+
+plus compute compatible with roughly 1 TFLOPS at 100 accepted tokens/s. These are necessary conditions, not sufficient conditions.
+
+Measured optimistic traffic \(T\) remains about \(5.98\times10^7\) bytes/token at the 64-token fractional-LP 4 GiB point. This violates the traffic constraint by about 60x even before compute and latency. Meanwhile candidates that nominally satisfy \(B\) have routed-output errors of 55% or more and low-bit PLE hidden domain degradation of 15-31% on the small math probe. Thus no measured point is close to the constraint intersection. This is stronger evidence than comparing size or speed in isolation, but it is still not a universal impossibility proof.
