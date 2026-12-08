@@ -110,7 +110,7 @@ Compressed text-core accounting из CPU1 audit:
 | compressed MTP if included | 486,792,192 |
 | BF16 vision if included | 893,142,496 |
 
-Важно: PLE VQ4D — не validated lossless component. Поэтому все 10 GB budgets с VQ4D являются **conditional arithmetic**, даже если байты сходятся.
+Важно: PLE VQ4D — не validated lossless component. Compressed non-expert GGUF baseline также не является доказанным quality-preserving replacement полного BF16 checkpoint. Поэтому все 10 GB budgets являются **conditional arithmetic**, даже если байты сходятся.
 
 ### 3.2 Почему architecture reduction experts не равна compute reduction
 
@@ -227,16 +227,14 @@ Router quantization могла бы освободить ещё десятки M
 | E128 mixed | 293.312 MB | 29.331 GB/s |
 | E160 mixed | 236.061 MB | 23.606 GB/s |
 
-Но dense non-expert weights и lm_head в current compressed core добавляют примерно **1.914 GB/token**. Поэтому total active weight traffic first-order:
+Dense non-router layer weights плюс lm_head в current compressed core дают **1.830154752 GB/token**. Router добавляет отдельно 20.971–83.886 MB/token в зависимости от expert count и runtime dtype. Поэтому для reduced candidates правильнее считать диапазон, а не просто переносить original FP32 router traffic:
 
-| candidate | total active weight bytes/token | DDR4-3200 theoretical ceiling | RX570 theoretical ceiling |
-|---|---:|---:|---:|
-| current compressed | 2.292 GB | 22.3 tok/s | 97.7 tok/s |
-| uniform Q3 experts | 2.323 GB | 22.0 tok/s | 96.4 tok/s |
-| E128 mixed | 2.207 GB | 23.2 tok/s | **101.5 tok/s** |
-| E160 mixed | 2.150 GB | 23.8 tok/s | **104.2 tok/s** |
+| candidate | total если router runtime FP32 | total если router runtime BF16 | DDR4-3200 ceiling | RX570 ceiling |
+|---|---:|---:|---:|---:|
+| E128 mixed | 2.165 GB/token | 2.144 GB/token | 23.6–23.9 tok/s | **103.4–104.5 tok/s** |
+| E160 mixed | 2.119 GB/token | 2.092 GB/token | 24.2–24.5 tok/s | **105.7–107.1 tok/s** |
 
-Это theoretical weight-only upper bounds без dequantization, attention cache, activations, PCIe/runtime overhead. Они не являются measured speed. Для strict 2-core/DDR4 envelope 100 tok/s невозможны. Для RX570 даже optimistic upper bound едва превышает 100, то есть practical 100+ не следует ожидать.
+Для сравнения current compressed baseline — около **2.292 GB/token**, то есть theoretical ceilings 22.3 tok/s DDR4 и 97.7 tok/s RX570. Это weight-only upper bounds без dequantization, attention cache, activations, PCIe/runtime overhead и без доказанного post-pruning routing distribution. Они не являются measured speed. Для strict 2-core/DDR4 envelope 100 tok/s невозможны. Для RX570 optimistic upper bound превышает 100, но запас слишком мал после overheads, поэтому practical 100+ не следует ожидать.
 
 ### 6.3 Memory residency
 
@@ -279,7 +277,7 @@ Global-energy E128 allocation:
 - layer0 и layer10: все 128 retained experts — ternary;
 - layer39: все 128 retained experts — Q4;
 - layer26: все 128 retained experts — Q4;
-- Q4 отсутствует в layers 0–21 почти полностью.
+- Q4 полностью отсутствует в layers 0–21.
 
 Это логично для global activation-energy objective, потому что поздние layers имеют большую energy scale. Но архитектурно это опасно: ошибка ранних layers propagates downstream и может быть важнее локальной energy share. Поэтому global-energy winner нельзя считать лучшей архитектурой без end-to-end validation.
 
