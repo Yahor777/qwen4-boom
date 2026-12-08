@@ -124,7 +124,8 @@ for matrix_name in ['model.language_model.embed_tokens.weight','lm_head.weight']
     arrays.append(tensor_bytes_to_float32(data,'BF16').reshape(count,2048))
 e,h=arrays
 cos_rows=(e*h).sum(1)/(np.linalg.norm(e,axis=1)*np.linalg.norm(h,axis=1)+1e-20)
-rel=np.linalg.norm(e-h,axis=1)/(np.linalg.norm(e,axis=1)+1e-20)
+# Measure replacing the output head row h by the embedding row e, before and after optimal scalar rescaling.
+rel=np.linalg.norm(h-e,axis=1)/(np.linalg.norm(h,axis=1)+1e-20)
 scale=(e*h).sum(1)/(e*e).sum(1)
 rel_scaled=np.linalg.norm(h-scale[:,None]*e,axis=1)/(np.linalg.norm(h,axis=1)+1e-20)
 out['embedding_lm_head_tying']={'rows':count,'start_row':start,'mean_same_token_cosine':float(cos_rows.mean()),'p10_cosine':float(np.quantile(cos_rows,.1)),'p90_cosine':float(np.quantile(cos_rows,.9)),'mean_direct_replacement_relerr':float(rel.mean()),'mean_best_scalar_replacement_relerr':float(rel_scaled.mean())}
