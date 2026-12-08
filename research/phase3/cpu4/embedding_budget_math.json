@@ -1,0 +1,184 @@
+{
+  "constants": {
+    "bf16_row_bytes": 256,
+    "bf16_total_bytes": 40960917504,
+    "current_compressed_experts_bytes": 12108955648,
+    "current_experts_plus_nonexpert_bytes": 15040115200,
+    "dim": 128,
+    "n_rows": 160003584,
+    "nonexpert_excl_mtp_bytes": 2931159552,
+    "perfect_1bit_experts_bytes": 4026531840,
+    "strict_ple_budget_bits_per_dim": 1.1883751803959592,
+    "strict_ple_budget_row_bytes": 19.014002886335348,
+    "strict_ple_budget_with_perfect_1bit_experts_bytes": 3042308608,
+    "target_bytes": 10000000000
+  },
+  "leaf_2_5gb_shared_table_projection": {
+    "collision_ratio": 16.3843670016,
+    "fixed_hash_index_bytes_per_row": 30.0,
+    "row_bytes_for_tables": 15.624650007839824,
+    "shared_rows": 9765625.0
+  },
+  "scenarios": {
+    "bf16_exact": {
+      "bits_per_dim": 16.0,
+      "compression_vs_bf16": 1.0,
+      "evidence": "exact baseline",
+      "fits_19_014B_per_row": false,
+      "row_bytes": 256.0,
+      "total_bytes": 40960917504.0
+    },
+    "carvq1_group_rvq_no_ca_projection": {
+      "bits_per_dim": 0.75,
+      "compression_vs_bf16": 21.333333333333332,
+      "evidence": "formula-only projection; no quality measurement",
+      "fits_19_014B_per_row": true,
+      "row_bytes": 12.0,
+      "total_bytes": 1920043008.0
+    },
+    "carvq2_llm_measured_geometry_projection": {
+      "bits_per_dim": 1.655,
+      "compression_vs_bf16": 9.667673716012084,
+      "evidence": "measured on LLM embeddings, but not d=128 PLE",
+      "fits_19_014B_per_row": false,
+      "row_bytes": 26.48,
+      "total_bytes": 4236894904.32
+    },
+    "carvq_corrective_adaptor_m16_d128_projection": {
+      "bits_per_dim": 2.0002103952871457,
+      "compression_vs_bf16": 7.999158507374458,
+      "evidence": "exact parameter-count arithmetic; CA alone exceeds target",
+      "fits_19_014B_per_row": false,
+      "row_bytes": 32.00336632459433,
+      "total_bytes": 5120653312.0
+    },
+    "carvq_corrective_adaptor_m2_d128_projection": {
+      "bits_per_dim": 0.25020619538122346,
+      "compression_vs_bf16": 63.947257483460014,
+      "evidence": "untested reduced-width arithmetic projection",
+      "fits_19_014B_per_row": true,
+      "row_bytes": 4.003299126099575,
+      "total_bytes": 640542208.0
+    },
+    "carvq_corrective_adaptor_m4_d128_projection": {
+      "bits_per_dim": 0.5002067953677838,
+      "compression_vs_bf16": 31.986770568032338,
+      "evidence": "untested reduced-width arithmetic projection",
+      "fits_19_014B_per_row": true,
+      "row_bytes": 8.00330872588454,
+      "total_bytes": 1280558080.0
+    },
+    "dccl_m16_k1024_projection": {
+      "bits_per_dim": 1.251638363300662,
+      "compression_vs_bf16": 12.783245120265272,
+      "evidence": "literature validates compositional coding on other embeddings; this exact PLE geometry is untested",
+      "fits_19_014B_per_row": false,
+      "row_bytes": 20.026213812810592,
+      "total_bytes": 3204265984.0
+    },
+    "dccl_m16_k512_projection": {
+      "bits_per_dim": 1.1258191816503311,
+      "compression_vs_bf16": 14.21187368343263,
+      "evidence": "literature validates compositional coding on other embeddings; this exact PLE geometry is untested",
+      "fits_19_014B_per_row": true,
+      "row_bytes": 18.013106906405298,
+      "total_bytes": 2882161664.0
+    },
+    "dccl_m8_k1024_projection": {
+      "bits_per_dim": 0.625819181650331,
+      "compression_vs_bf16": 25.566490240530545,
+      "evidence": "literature validates compositional coding on other embeddings; this exact PLE geometry is untested",
+      "fits_19_014B_per_row": true,
+      "row_bytes": 10.013106906405296,
+      "total_bytes": 1602132992.0
+    },
+    "dccl_m8_k256_projection": {
+      "bits_per_dim": 0.5002047954125828,
+      "compression_vs_bf16": 31.986898459865337,
+      "evidence": "literature validates compositional coding on other embeddings; this exact PLE geometry is untested",
+      "fits_19_014B_per_row": true,
+      "row_bytes": 8.003276726601324,
+      "total_bytes": 1280552960.0
+    },
+    "fpsce_exact0.1pct_k2_projection": {
+      "bits_per_dim": 0.55453125,
+      "compression_vs_bf16": 28.853198083967314,
+      "evidence": "aggressive extrapolation beyond published DistilBERT settings",
+      "fits_19_014B_per_row": true,
+      "row_bytes": 8.8725,
+      "total_bytes": 1419631799.04
+    },
+    "fpsce_exact1.0pct_k1_projection": {
+      "bits_per_dim": 0.453984375,
+      "compression_vs_bf16": 35.24350369987954,
+      "evidence": "aggressive extrapolation beyond published DistilBERT settings",
+      "fits_19_014B_per_row": true,
+      "row_bytes": 7.26375,
+      "total_bytes": 1162226033.28
+    },
+    "fpsce_exact1.0pct_k2_projection": {
+      "bits_per_dim": 0.7401562500000001,
+      "compression_vs_bf16": 21.617057209204134,
+      "evidence": "aggressive extrapolation beyond published DistilBERT settings",
+      "fits_19_014B_per_row": true,
+      "row_bytes": 11.842500000000001,
+      "total_bytes": 1894842443.5200002
+    },
+    "fpsce_exact1.0pct_k3_projection": {
+      "bits_per_dim": 1.026328125,
+      "compression_vs_bf16": 15.589556215269848,
+      "evidence": "aggressive extrapolation beyond published DistilBERT settings",
+      "fits_19_014B_per_row": true,
+      "row_bytes": 16.42125,
+      "total_bytes": 2627458853.76
+    },
+    "generic_1.125bit_per_dim_reference": {
+      "bits_per_dim": 1.125,
+      "compression_vs_bf16": 14.222222222222221,
+      "evidence": "reference bitrate only; no method-specific quality claim",
+      "fits_19_014B_per_row": true,
+      "row_bytes": 18.0,
+      "total_bytes": 2880064512.0
+    },
+    "generic_1.28bit_per_dim_reference": {
+      "bits_per_dim": 1.28,
+      "compression_vs_bf16": 12.5,
+      "evidence": "reference bitrate only; no method-specific quality claim",
+      "fits_19_014B_per_row": false,
+      "row_bytes": 20.48,
+      "total_bytes": 3276873400.32
+    },
+    "generic_1bit_per_dim_reference": {
+      "bits_per_dim": 1.0,
+      "compression_vs_bf16": 16.0,
+      "evidence": "reference bitrate only; no method-specific quality claim",
+      "fits_19_014B_per_row": true,
+      "row_bytes": 16.0,
+      "total_bytes": 2560057344.0
+    },
+    "scalar1_lloyd_measured": {
+      "bits_per_dim": 1.125,
+      "compression_vs_bf16": 14.222222222222221,
+      "evidence": "measured Qwen4 PPL +3.64%",
+      "fits_19_014B_per_row": true,
+      "row_bytes": 18.0,
+      "total_bytes": 2880064512.0
+    },
+    "scalar2_lloyd_measured": {
+      "bits_per_dim": 2.125,
+      "compression_vs_bf16": 7.529411764705882,
+      "evidence": "measured Qwen4 PPL +1.21%",
+      "fits_19_014B_per_row": false,
+      "row_bytes": 34.0,
+      "total_bytes": 5440121856.0
+    },
+    "vq4d4_project_screen": {
+      "bits_per_dim": 1.0,
+      "compression_vs_bf16": 16.0,
+      "evidence": "project screen only; no end-to-end validation",
+      "fits_19_014B_per_row": true,
+      "row_bytes": 16.0,
+      "total_bytes": 2560057344.0
+    }
+  }
+}
