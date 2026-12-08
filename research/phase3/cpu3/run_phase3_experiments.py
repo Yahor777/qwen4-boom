@@ -247,7 +247,8 @@ def stream_weight_metrics(args: argparse.Namespace, imatrix_layers: dict[int, di
     elif out_path.exists() and not args.resume:
         out_path.unlink()
 
-    wanted_layers = list(range(args.layer_start, args.layer_end + 1)) if args.layer_end is not None else list(range(40))
+    layer_end = args.layer_end if args.layer_end is not None else 39
+    wanted_layers = list(range(args.layer_start, layer_end + 1))
     missing = [x for x in wanted_layers if x not in done]
     if not missing:
         return rows
