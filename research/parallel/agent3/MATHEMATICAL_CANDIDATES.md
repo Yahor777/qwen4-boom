@@ -269,21 +269,21 @@ Physical bytes indices не зависят от empirical entropy. Снижен�
 
 ### Измеренный CPU screen
 
-`down_proj`, layer 0, block dim 4, K=64, small-subsample MiniBatchKMeans:
+`down_proj`, layer 0, block dim 4, K=64, small-subsample MiniBatchKMeans. Во всех трёх строках one-stage сравнения ошибка посчитана на одной и той же четвёрке sampled experts, чтобы не смешивать качество codebook с различиями экспертов:
 
 | codebook | bits/weight | mean tensor relative error | size ratio incl. codebooks |
 |---|---:|---:|---:|
-| shared cross-expert same layer | 1.5 | 0.451 | 0.0938 |
-| shared cross-layer | 1.5 | 0.451 | 0.0938 |
+| shared cross-expert same layer | 1.5 | 0.454 | 0.0938 |
+| shared cross-layer | 1.5 | 0.454 | 0.0938 |
 | per-expert | 1.5 | 0.454 | 0.0940 |
-| two-stage shared residual quantization | 3.0 | 0.214 | 0.1875 |
+| two-stage shared residual quantization | 3.0 | 0.218 | 0.1876 |
 
 Интерпретация тонкая:
 
 - shared codebook почти не хуже per-expert, потому что weight distributions похожи;
 - но sharing codebook почти не уменьшает storage: codebook ~512 bytes против megabytes indices;
 - основная экономия уже определяется fixed-rate indices и не является cross-expert advantage;
-- tensor error 0.21 при 3 bits/weight всё ещё очень велик и не проверен функционально.
+- tensor error 0.22 при 3 bits/weight всё ещё очень велик и не проверен функционально.
 
 Simple row-wise scalar control на тех же real slices:
 

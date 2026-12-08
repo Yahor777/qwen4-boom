@@ -542,8 +542,8 @@ def pq_evaluate_blocks(
             "residual_blocks_sample": np.concatenate([sample_rows(r, 30_000, SEED) for r in residuals], axis=0),
         }
 
-    shared = eval_codebook("shared_cross_expert_same_layer", lambda i: shared_km)
-    cross = eval_codebook("shared_cross_layer", lambda i: cross_km)
+    shared = eval_codebook("shared_cross_expert_same_layer", lambda i: shared_km, limit_e=len(per_expert))
+    cross = eval_codebook("shared_cross_layer", lambda i: cross_km, limit_e=len(per_expert))
     per = eval_codebook("per_expert", lambda i: per_expert[i], limit_e=len(per_expert))
 
     # Residual quantization: second 64-entry codebook on residuals of the shared first stage.
@@ -557,7 +557,8 @@ def pq_evaluate_blocks(
     ).fit(rq_train)
     rq_errs = []
     total_blocks = 0
-    for i in range(e):
+    rq_experts = len(per_expert)
+    for i in range(rq_experts):
         x = blocks[i].reshape(-1, block_dim)
         labels1, rec1 = assign_chunked(shared_km, x)
         residual = x - rec1
@@ -569,12 +570,13 @@ def pq_evaluate_blocks(
     rq_payload = 2 * bits_bytes(total_blocks, index_bits)
     rq_codebooks = 2 * clusters * block_dim * 2
     rq = {
+        "experts_evaluated": int(rq_experts),
         "mean_relative_frobenius_error": float(np.mean(rq_errs)),
         "max_relative_frobenius_error": float(np.max(rq_errs)),
         "bits_per_weight": 2 * index_bits / block_dim,
         "physical_bytes_indices": int(rq_payload),
         "physical_bytes_codebooks_bf16": int(rq_codebooks),
-        "size_ratio_including_codebooks": float((rq_payload + rq_codebooks) / (e * m * n * 2)),
+        "size_ratio_including_codebooks": float((rq_payload + rq_codebooks) / (rq_experts * m * n * 2)),
     }
 
     for item in [shared, cross, per]:
