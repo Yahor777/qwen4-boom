@@ -269,6 +269,9 @@ int main(void) {
     for (size_t i = 0; i < (size_t)ROWS * 16; i++) pq_table[i] = (uint8_t)splitmix64(&rng);
     for (size_t i = 0; i < (size_t)ROWS * 40; i++) pq10_table[i] = (uint8_t)splitmix64(&rng);
     for (size_t i = 0; i < (size_t)ROWS * 66; i++) interleaved_table[i] = (uint8_t)splitmix64(&rng);
+    for (size_t row = 0; row < ROWS; row++) {
+        for (int k = 0; k < 8; k++) interleaved_table[row * 66 + 42 + k] %= WIDTH;
+    }
     for (size_t i = 0; i < (size_t)ROWS * 68; i++) scalar68_table[i] = (uint8_t)splitmix64(&rng);
     for (size_t i = 0; i < (size_t)ROWS * 80; i++) scalar80_table[i] = (uint8_t)splitmix64(&rng);
     for (size_t i = 0; i < (size_t)ROWS * 68; i++) adapt_cold_table[i] = (uint8_t)splitmix64(&rng);
