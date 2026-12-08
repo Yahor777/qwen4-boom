@@ -139,3 +139,20 @@ def test_phase3_retention_english_trace_is_reproducible():
     path = Path("data/phase2b/english_2048.txt")
     if path.exists():
         assert len(trace_rows(path)) == 10128
+
+
+def test_phase3_endtoend_artifacts_use_two_chunks_and_restore_rows():
+    import json
+    from pathlib import Path
+
+    files = sorted(Path("results/phase3/cpu2/endtoend").glob("*.json"))
+    assert len(files) >= 100
+    for path in files:
+        rec = json.loads(path.read_text())
+        cmd = rec.get("cmd", [])
+        assert "--chunks" in cmd, path
+        assert cmd[cmd.index("--chunks") + 1] == "2", path
+        assert rec.get("returncode") == 0, path
+        if rec.get("method") != "bf16_exact":
+            assert rec.get("mean_kld") is not None, path
+            assert rec.get("restored_exact_original_rows") is True, path
