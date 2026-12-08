@@ -244,6 +244,7 @@ def mixed_table(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "quant_sqerr_energy_surrogate": err["quant_sqerr_energy_surrogate"],
             "total_sqerr_surrogate": err["total_sqerr_surrogate"],
             "total_rms_surrogate": err["total_rms_surrogate"],
+            "mean_layer_sqerr_surrogate": err["mean_layer_sqerr_surrogate"],
             "mean_layer_rms_surrogate": err["mean_layer_rms_surrogate"],
             "max_layer_sqerr_surrogate": err["max_layer_sqerr_surrogate"],
             "total_storage_vq4d_gb": expert_gb + NONEXPERT_EXCL_MTP_GB + PLE_GB["vq4d4_logical"],
