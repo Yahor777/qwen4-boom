@@ -42,7 +42,31 @@ def main():
     rows = list(csv.DictReader((ROOT / "results" / "tensor_inventory.csv").open()))
     inv_total = sum(int(r["bytes"]) for r in rows)
     inv_params = sum(int(r["numel"]) for r in rows)
-    inv_offsets_ok = inv_total == payload and inv_params == params
+    rows_by_name = {r["name"]: r for r in rows}
+    inventory_mismatches = []
+    for name, info in tensors.items():
+        row = rows_by_name.get(name)
+        if row is None:
+            inventory_mismatches.append({"name": name, "field": "presence", "csv": None, "fresh": "present"})
+            continue
+        fresh = {
+            "file": info.file,
+            "dtype": info.dtype,
+            "shape": "x".join(map(str, info.shape)),
+            "numel": str(info.numel),
+            "bytes": str(info.nbytes),
+            "data_offset_start": str(info.data_offsets[0]),
+            "data_offset_end": str(info.data_offsets[1]),
+        }
+        for field, fresh_value in fresh.items():
+            if row[field] != fresh_value:
+                inventory_mismatches.append({"name": name, "field": field, "csv": row[field], "fresh": fresh_value})
+    inv_offsets_ok = (
+        inv_total == payload
+        and inv_params == params
+        and len(rows_by_name) == len(rows) == len(tensors)
+        and not inventory_mismatches
+    )
 
     core = json.loads((ROOT / "results" / "phase2" / "core_gguf_tensor_sizes.json").read_text())
     exp = [i for i in core if "exps" in i["name"]]
@@ -83,6 +107,8 @@ def main():
             "safetensors_header_bytes_unique_files": sum(per_file_header.values()),
             "serialized_size_lower_bound_bytes": payload + sum(per_file_header.values()),
             "inventory_matches_fresh_headers": inv_offsets_ok,
+            "inventory_mismatch_count": len(inventory_mismatches),
+            "inventory_mismatches_preview": inventory_mismatches[:10],
             "overlapping_tensor_ranges": overlaps,
             "weight_map_duplicate_names_possible": len(tensors) != len(rows),
         },
