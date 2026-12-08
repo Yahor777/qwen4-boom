@@ -325,8 +325,8 @@ def main() -> None:
     patched = False
     rec = {}
     try:
-        write_rows(gguf, data_offset, row_ids, recon_u16)
         patched = True
+        write_rows(gguf, data_offset, row_ids, recon_u16)
         rec = run_llama(text_path, out_dir / f"{tag}.json", Path(args.base_file) if args.base_file else None, args.kl)
     finally:
         if patched:
