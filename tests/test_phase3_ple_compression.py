@@ -167,3 +167,25 @@ def test_phase3_endtoend_artifacts_use_two_chunks_and_restore_rows():
         if rec.get("method") != "bf16_exact":
             assert rec.get("mean_kld") is not None, path
             assert rec.get("restored_exact_original_rows") is True, path
+
+
+def test_phase3_endtoend_artifacts_cover_chunked_runtime_rows():
+    import json
+    from pathlib import Path
+
+    from tokenizers import Tokenizer
+
+    import experiments.phase3_endtoend_eval as endtoend
+
+    tokenizer_path = Path("data/phase3_hf_cache/small/tokenizer-compat/tokenizer.json")
+    if not tokenizer_path.exists():
+        return
+    tokenizer = Tokenizer.from_file(str(tokenizer_path))
+    for path in sorted(Path("results/phase3/cpu2/endtoend").glob("*.json")):
+        rec = json.loads(path.read_text())
+        text = Path(rec.get("text", ""))
+        if rec.get("method") == "bf16_exact" or not text.exists():
+            continue
+        tokens = tokenizer.encode(text.read_text(encoding="utf-8"), add_special_tokens=False).ids
+        expected = len(set(int(x) for x in endtoend.ple_rows_for_chunked_probe(tokens).reshape(-1)))
+        assert rec.get("unique_rows_replaced") == expected, path

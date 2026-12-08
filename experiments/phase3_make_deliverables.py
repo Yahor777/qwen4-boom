@@ -159,7 +159,8 @@ def main() -> None:
             unit = "bits/component" if key.endswith("_bits") else "bytes/row"
             bench("bf16_entropy", "sampled_real_rows", key, entropy[key], unit, "21,783 traced BF16 rows", "")
     structure = load_json(RAW / "row_structure_stats.json")
-    comp_metrics = load_json(RAW / "compositional_metrics.json").get("metrics", {})
+    comp_meta = load_json(RAW / "compositional_metrics.json")
+    comp_metrics = comp_meta.get("metrics", {})
     for key, val in structure.get("pca_energy", {}).items():
         bench("row_structure", "PCA", f"energy_top_{key}", val, "fraction", "21,783 traced BF16 rows", "")
     for key in ("exact_duplicates", "nearest_neighbor_relative_distance_mean", "nearest_neighbor_relative_distance_p10"):
@@ -300,7 +301,7 @@ End-to-end runtime — CPU-only llama.cpp commit `8b8662c3707ca0b23bfb8ff69096d3
 4. **Frequency-tiered retention**: recurrent calibration rows exact, singleton calibration rows scalar4, unseen rows zero; sparse partition ids учтены.
 5. **Domain-aware retention**: calibration rows каждого домена сохраняются exact, остальные rows zero. Помимо шести исходных доменов добавлен маленький WikiText-2 English probe (`english_2048.txt`, exact 512 heldout tokens), потому что в исходных artifacts не было generic English text.
 6. **Compositional replacement**: редкие n-gram rows предсказываются из existing token embeddings. Token embedding сжимается seeded random projection до 32 dims; bigram feature `[z0,z1,z0*z1]`, trigram feature `[z0,z1,z2,z0*z1,z0*z2,z1*z2]`; ridge linear и 512-hidden ELM обучаются только на calibration contexts. Дополнительно проверены head-aware variants: one-hot head input для ELM и one-hot×context interactions для linear ridge, потому что один n-gram context адресует 8 разных heads. Serialized BF16 decoder weights учтены; random projection regenerates from seed и не хранится как table payload.
-7. **End-to-end teacher comparison**: BF16 baseline logits/NLL собраны на тех же exact probes; compressed/retention/compositional variants сравниваются через mean/median/p90/max KL, delta NLL/PPL, RMS token-probability change и same-top-p percentage. Каждый probe исполняется как two 256-token chunks; llama.cpp агрегирует вторую половину каждого chunk.
+7. **End-to-end teacher comparison**: BF16 baseline logits/NLL собраны на тех же exact probes; compressed/retention/compositional variants сравниваются через mean/median/p90/max KL, delta NLL/PPL, RMS token-probability change и same-top-p percentage. Каждый probe исполняется как two 256-token chunks; llama.cpp оценивает каждый chunk как independent sequence с нулевой начальной position, поэтому row selection для patching независимо сбрасывает n-gram history на каждом chunk boundary. Scored positions — вторая половина каждого chunk.
 
 Новые reproducible scripts: `phase3_prepare_english_probe.py`, `phase3_retention.py`, `phase3_importance_retention.py`, `phase3_random_retention.py`, `phase3_compositional.py`; patch runner остаётся `phase3_endtoend_eval.py`.
 """
@@ -320,7 +321,7 @@ End-to-end runtime — CPU-only llama.cpp commit `8b8662c3707ca0b23bfb8ff69096d3
 
 - Если «сохранить качество» означает statistically indistinguishable или почти нулевой KL, ответ **нет**: даже лучший measured codec сохраняет хвосты distribution change.
 - Если допустим инженерный уровень изменения около mean KLD 0.03–0.05 nats/token и RMS token-probability change несколько процентов, ответ **да**: scalar affine row4 уменьшает PLE в 3.76x с direct fixed-offset random access, а lossless bounded-block zstd variant — примерно в 4.01x с тем же decoded output.
-- Для исходного бюджета RAM <= 2 GiB ответ всё равно **нет**: quality-preserving область начинается около 64–68 bytes/row, а бюджет допускает только 12.8 bytes/row на всю PLE table.
+- Для исходного бюджета RAM <= 2 GiB ответ всё равно **нет**: quality-preserving область начинается около 64–68 bytes/row, а бюджет допускает только 13.4 bytes/row на всю PLE table.
 
 ## Zero-PLE, deletion/retention и compositional replacement
 
@@ -342,7 +343,7 @@ Domain-aware same-domain retention не решает проблему даже �
 
 Причина структурная: только {coverage.get('heldout_rows_seen_in_calibration_fraction', 0) * 100:.2f}% heldout unique rows встречаются в calibration, а {coverage.get('heldout_singleton_fraction', 0) * 100:.2f}% heldout unique rows — singleton. Domain identity сама по себе не задаёт reusable cluster rows: русский/польский/математический heldout почти полностью состоит из новых n-gram contexts. Поэтому нельзя удалять «холодные» rows без потери редких языковых, математических и программных паттернов.
 
-Compositional replacement редких rows через compressed token embeddings + ridge/ELM не проходит quality gate. У head-aware linear ridge unseen-context relative L2 равен {cm('2','head_linear_ridge')} для bigram и {cm('3','head_linear_ridge')} для trigram, то есть хуже simple mean predictor, хотя seen-context error снижается до {cm('2','head_linear_ridge','seen_relative_l2_mean')}/{cm('3','head_linear_ridge','seen_relative_l2_mean')}. Это указывает на memorization calibration pairs без compositional generalization. Head-aware end-to-end variant немного лучше head-blind baseline, но всё равно разрушен: math KLD {em('compositional_head_linear_ridge','math')} вместо {em('compositional_linear_ridge','math')}, Russian {em('compositional_head_linear_ridge','multilingual_russian')} вместо {em('compositional_linear_ridge','multilingual_russian')}, English {em('compositional_head_linear_ridge','english')} вместо {em('compositional_linear_ridge','english')}; для сравнения scalar4 даёт {em('scalar_affine_row4','math')}/{em('scalar_affine_row4','multilingual_russian')}/{em('scalar_affine_row4','english')}. Он выглядит приемлемым только на structured JSON (head-aware KLD {em('compositional_head_linear_ridge','structured_json')}), где baseline sensitivity к PLE низкая. Следовательно, compositional replacement в проверенном виде — NO-GO.
+Compositional replacement редких rows через compressed token embeddings + ridge/ELM не проходит quality gate. У head-aware linear ridge unseen-context relative L2 равен {cm('2','head_linear_ridge')} для bigram и {cm('3','head_linear_ridge')} для trigram, то есть хуже simple mean predictor, хотя seen-context error снижается до {cm('2','head_linear_ridge','seen_relative_l2_mean')}/{cm('3','head_linear_ridge','seen_relative_l2_mean')}. Это указывает на memorization calibration pairs без compositional generalization. Head-aware end-to-end variant немного лучше head-blind baseline, но всё равно разрушен: math KLD {em('compositional_head_linear_ridge','math')} вместо {em('compositional_linear_ridge','math')}, Russian {em('compositional_head_linear_ridge','multilingual_russian')} вместо {em('compositional_linear_ridge','multilingual_russian')}, English {em('compositional_head_linear_ridge','english')} вместо {em('compositional_linear_ridge','english')}; для сравнения scalar4 даёт {em('scalar_affine_row4','math')}/{em('scalar_affine_row4','multilingual_russian')}/{em('scalar_affine_row4','english')}. Он выглядит приемлемым только на structured JSON (head-aware KLD {em('compositional_head_linear_ridge','structured_json')}), где baseline sensitivity к PLE низкая. Дополнительное structural ограничение: {comp_meta.get('runtime_probe_collision_rows', 0)} из {comp_meta.get('runtime_probe_unique_rows', 0)} runtime-probe rows адресуются более чем одним distinct head/context, а row-patch может хранить только одно context-dependent prediction на row; следовательно, end-to-end compositional measurement является approximation даже до вопроса о hash-collision semantics. Поэтому compositional replacement в проверенном виде — NO-GO.
 
 Прямые ответы на deletion fractions:
 
@@ -413,7 +414,7 @@ Measured zstd BF16 block compression: {mval('zstd_bf16_exact_block64','bytes_per
 
 ### 5. RAM <= 2 GiB находится в catastrophic rate region
 
-Для RAM <= 2 GiB только на PLE нужно максимум `2 GiB / 160,003,584 rows = 12.8 bytes/row`. Все measured methods в этом диапазоне имеют catastrophic reconstruction/projection errors: например `sensitivity_pq8_k256` при 16 bytes/row уже имеет relative error {mval('sensitivity_pq8_k256','relative_l2_mean',4)}, а adaptive low-bit variants около 11.25 bytes/row — около 0.88. Quality-preserving scalar4 область — 64–68 bytes/row, то есть 9.5–10.1 GiB только для PLE, до core/runtime/KV.
+Для RAM <= 2 GiB только на PLE нужно максимум `2 GiB / 160,003,584 rows = 13.4 bytes/row`. Все measured methods в этом диапазоне имеют catastrophic reconstruction/projection errors: например `sensitivity_pq8_k256` при 16 bytes/row уже имеет relative error {mval('sensitivity_pq8_k256','relative_l2_mean',4)}, а adaptive low-bit variants около 11.25 bytes/row — около 0.88. Quality-preserving scalar4 область — 64–68 bytes/row, то есть 9.5–10.1 GiB только для PLE, до core/runtime/KV.
 
 ## Математическое ограничение
 

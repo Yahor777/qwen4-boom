@@ -2,8 +2,10 @@
 """CPU-only end-to-end PLE patch evaluation for selected Phase 3 codecs.
 
 The BF16 PLE GGUF is patched only in rows used by a bounded heldout probe, then
-restored byte-exactly in the same process.  Baseline runs can write KL base
-logits; codec runs compare against those logits with llama-perplexity.
+restored byte-exactly in the same process.  Row selection follows llama.cpp
+perplexity chunking: every 256-token chunk is evaluated as an independent
+sequence, so n-gram history restarts at each chunk boundary.  Baseline runs can
+write KL base logits; codec runs compare against those logits with llama-perplexity.
 """
 from __future__ import annotations
 
