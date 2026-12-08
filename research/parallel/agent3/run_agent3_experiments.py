@@ -753,7 +753,7 @@ def real_weight_tests(args: argparse.Namespace) -> dict[str, Any]:
     counts = load_routing_counts(repo_root / "results/phase2/imatrix_routing_summary.json")
     repo = "Qwen/Qwen4-35B-A3B"
     requested_revision = args.revision
-    current_sha = fetch_current_sha(repo, args.timeout)
+    current_sha = fetch_current_sha(repo, args.timeout) if requested_revision == "main" else None
     resolved_revision = current_sha if requested_revision == "main" else requested_revision
     revision_cache = Path(args.cache_dir) / "revisions" / resolved_revision
     ckpt = HfStreamingCheckpoint(
