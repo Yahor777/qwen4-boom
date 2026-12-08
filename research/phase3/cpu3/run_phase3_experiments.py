@@ -225,6 +225,7 @@ def stream_weight_metrics(args: argparse.Namespace, imatrix_layers: dict[int, di
     if out_path.exists() and args.resume:
         by_key: dict[tuple[int, int], dict[str, Any]] = {}
         truncated = False
+        raw_count = 0
         with out_path.open() as f:
             for line in f:
                 try:
@@ -232,6 +233,7 @@ def stream_weight_metrics(args: argparse.Namespace, imatrix_layers: dict[int, di
                 except json.JSONDecodeError:
                     truncated = True
                     break
+                raw_count += 1
                 by_key[(int(row["layer"]), int(row["expert"]))] = row
         layer_counts: dict[int, int] = {}
         for layer, _expert in by_key:
@@ -239,7 +241,7 @@ def stream_weight_metrics(args: argparse.Namespace, imatrix_layers: dict[int, di
         complete = {layer for layer, count in layer_counts.items() if count == 256}
         rows = [by_key[k] for k in sorted(by_key) if k[0] in complete]
         done = complete
-        incomplete_or_duplicated = len(rows) != len(by_key)
+        incomplete_or_duplicated = len(rows) != len(by_key) or raw_count != len(by_key)
         if truncated or incomplete_or_duplicated:
             with out_path.open("w") as f:
                 for row in rows:
