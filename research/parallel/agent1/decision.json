@@ -1,0 +1,190 @@
+{
+  "schema_version": "agent1-prior-art-v1",
+  "date": "2026-12-08",
+  "language": "ru",
+  "repository": "Yahor777/qwen4-boom",
+  "branch": "devin/parallel-agent1-prior-art",
+  "base_branch_analyzed": "origin/devin/phase2c-sensitivity-codec",
+  "base_commit_analyzed": "eb63b08",
+  "decision": "NO-GO",
+  "decision_scope": "исходная одновременная цель: полная автономная модель <=10 GB, RAM <=2 GiB, VRAM <=3 GiB, CPU <=2 физических ядра, SSD <=100 MB/s, >=100 accepted output tokens/s, контекст 128K-1M",
+  "research_exception": {
+    "status": "INCONCLUSIVE",
+    "direction": "QMoE-style activation-aware ternary compression plus entropy/dictionary coding",
+    "reason": "sub-1-bit MoE storage доказан на SwitchTransformer-c2048, а независимый малый screening Qwen4 показывает достаточную compressibility; функциональное качество на Qwen4 не измерено"
+  },
+  "key_constraints": {
+    "target_total_decimal_gb": 10,
+    "target_total_gib": 9.313225746154785,
+    "target_ram_gib": 2,
+    "target_vram_gib": 3,
+    "target_ssd_bytes_per_second": 100000000,
+    "target_accepted_tokens_per_second": 100,
+    "required_ssd_bytes_per_accepted_token_at_target": 1000000,
+    "routed_experts_bf16_gib": 60.0,
+    "routed_experts_parameters_billion": 32.212,
+    "active_routed_parameters_per_token_billion_estimate": 1.0066,
+    "current_iq3xxs_core_gib": 14.460559368133545,
+    "current_routed_main_layers_gib": 11.27734375,
+    "current_nonexpert_core_estimate_gib": 3.183215618133545,
+    "ple_1bit_gib": 2.6822690963745117,
+    "ple_2bit_gib": 5.0665082931518555,
+    "expert_bits_budget_with_1bit_ple_and_current_nonexpert_core": 0.919,
+    "expert_bits_budget_if_0p3gib_metadata_reserved": 0.839
+  },
+  "independent_measurements": {
+    "method": "small safetensors HTTP range slices; row-wise ternary RTN grid {row_min,0,row_max}; entropy calculation and QMoE-like fixed-to-variable dictionary coding; no full checkpoint download; no GPU",
+    "samples": [
+      {
+        "tensor": "layer0 gate_up_proj expert0",
+        "zero_fraction": 0.940330982208252,
+        "entropy_bits_per_weight": 0.3857985084867721,
+        "qmoe_like_bits_per_weight_including_row_metadata": 0.649200439453125,
+        "relative_frobenius_error": 0.8952222955921441
+      },
+      {
+        "tensor": "layer0 down_proj expert0",
+        "zero_fraction": 0.8834123611450195,
+        "entropy_bits_per_weight": 0.6360569352966599,
+        "qmoe_like_bits_per_weight_including_row_metadata": 0.8972625732421875,
+        "relative_frobenius_error": 0.8210759298184941
+      },
+      {
+        "tensor": "layer20 gate_up_proj expert127",
+        "zero_fraction": 0.9255886077880859,
+        "entropy_bits_per_weight": 0.4565758460016096,
+        "qmoe_like_bits_per_weight_including_row_metadata": 0.6706771850585938,
+        "relative_frobenius_error": 0.8823882867454151
+      },
+      {
+        "tensor": "layer39 down_proj expert127",
+        "zero_fraction": 0.8771333694458008,
+        "entropy_bits_per_weight": 0.6604115772528129,
+        "qmoe_like_bits_per_weight_including_row_metadata": 0.9164276123046875,
+        "relative_frobenius_error": 0.8163691073667282
+      }
+    ],
+    "weighted_approximate_bits_per_weight": 0.7422409057617188,
+    "rough_qwen4_expert_storage_at_that_rate_gib": 2.7834033966064453,
+    "rough_total_with_current_nonexpert_core_and_1bit_ple_gib": 8.648888111114502,
+    "limitations": [
+      "только четыре tensor slices, не representative full-model measurement",
+      "RTN weight error огромен; функциональное качество не измерялось",
+      "GPTQ/activation-aware компенсация не применялась",
+      "decode speed и resident memory не измерялись",
+      "1-bit PLE acceptable quality не доказана"
+    ]
+  },
+  "primary_source_confirmed": [
+    {
+      "method": "QMoE",
+      "source": "https://arxiv.org/abs/2310.16795",
+      "facts": [
+        "SwitchTransformer-c2048 compressed from 3142 GB to 158.6 GB, 19.81x overall, 0.807 bit/param",
+        "C4 validation loss BF16 1.18 vs QMoE ternary 1.26",
+        "custom CUDA dictionary decoding fused with matvec; no full BF16 unpack",
+        "compression required calibration and substantial offline compute"
+      ]
+    },
+    {
+      "method": "SLBF",
+      "source": "https://aclanthology.org/2026.findings-emnlp.1853/",
+      "facts": [
+        "Qwen3-30B-A3B 24% total parameter reduction average 84.3 vs original 84.9",
+        "36% total reduction average 82.4",
+        "data-free weight reconstruction but optimized with AdamW; no post-compression fine-tuning"
+      ]
+    },
+    {
+      "method": "PuzzleMoE",
+      "source": "https://arxiv.org/abs/2511.04805",
+      "facts": [
+        "Qwen3-30B 50% sparsity average 71.2 vs original 72.6",
+        "Mixtral 50% average 72.6 vs original 74.1",
+        "combined with quantization reported 4.8x compression with 1.0%-1.7% accuracy drop on Mixtral/DeepSeek",
+        "custom Triton decode-GEMM; up to 1.80x end-to-end throughput"
+      ]
+    },
+    {
+      "method": "TileQ",
+      "source": "https://arxiv.org/abs/2605.09281",
+      "facts": [
+        "Qwen3-30B 3-bit near baseline: Wiki 8.58 vs 8.07 and MMLU 77.9 vs 79.6",
+        "Qwen3-30B 2-bit degraded: TILEQv Wiki 10.1 and MMLU 71.3",
+        "efficiency results measured on GPU A800"
+      ]
+    },
+    {
+      "method": "RESCODE",
+      "source": "https://aclanthology.org/2026.emnlp-main.2691/",
+      "facts": [
+        "Mixtral 50% expert-memory reduction average 0.6096 vs original 0.6772",
+        "Qwen1.5 50% average 0.5466 vs original 0.6008",
+        "deployment memory 46.7 GB vs 87.0 GB on B200; decode 149.9 vs 158.5 tok/s"
+      ]
+    },
+    {
+      "method": "AQLM",
+      "source": "https://arxiv.org/abs/2401.06118",
+      "facts": [
+        "Mixtral 1.98-bit Wiki 4.61 vs FP16 3.46 and average accuracy 67.68 vs 72.33"
+      ]
+    },
+    {
+      "method": "MC/PMQ",
+      "source": "ICLR 2025 Mixture Compressor for Mixture-of-Experts LLMs Gains More",
+      "facts": [
+        "average accuracy degradation 3.8% at 2.54 bits, 8.0% at 2.05 bits, 16.8% at 1.57 bits"
+      ]
+    }
+  ],
+  "negative_results": [
+    "Phase 1: pairwise expert cosine similarity near zero; mean-expert prediction relative error about 0.935; independent rank-128 SVD errors about 0.739-0.786",
+    "Phase 2B: exact-object fractional LP cache traffic remained 59.78 MB/token even in a 4 GiB 64-token stability check; bandwidth-only upper bound 1.673 tok/s",
+    "Phase 2C: sensitivity-weighted scalar scaling best mean improvement only 1.317%; no positive routed-expert compression evidence",
+    "Tensor decomposition evidence conflicts: TD-MoE positive in its own paper, but independent EMNLP 2026 replication reports TD-MoE substantially worse than MoBE on Qwen3-30B-A3B",
+    "Published quality-preserving structural compression mostly stops at 20%-60%, far from the roughly 20x expert compression needed",
+    "No verified CPU/RX570 fused sub-1-bit decode implementation exists"
+  ],
+  "hypotheses_not_proven": [
+    "activation-aware GPTQ-style ternary compensation can preserve Qwen4 expert function despite large direct weight error",
+    "SLBF/RESCODE/PuzzleMoE structural compression can be multiplicatively combined with sub-1-bit quantization without compounding quality loss",
+    "embedding/output/non-expert core can be compressed enough to fit hot weights into 2 GiB RAM plus 3 GiB VRAM",
+    "Qwen4 sparse attention/state representation can keep 128K-1M context within memory limits"
+  ],
+  "shortlist": [
+    {
+      "rank": 1,
+      "direction": "QMoE-style activation-aware ternary plus entropy/dictionary coding",
+      "status": "INCONCLUSIVE",
+      "break_even": "quality preserved on representative layers; <=0.84-0.92 effective bits/original routed parameter including metadata; fused low-memory decode; compressed hot path fits RAM/VRAM"
+    },
+    {
+      "rank": 2,
+      "direction": "SLBF/RESCODE-style shared-basis reconstruction as pre-compression",
+      "status": "INCONCLUSIVE",
+      "break_even": "at least 2x-4x structural reduction with negligible output degradation and factors still compressible below 1 bit per original parameter"
+    },
+    {
+      "rank": 3,
+      "direction": "PuzzleMoE/TileQ-style hardware-aware merging plus low-bit execution",
+      "status": "WEAK_INCONCLUSIVE",
+      "break_even": "roughly 4x structural reduction plus accurate <=4-bit quantization and target-hardware fused kernels; currently published evidence reaches only about 4.8x total"
+    }
+  ],
+  "blocking_issues": [
+    "quality of sub-1-bit Qwen4 experts unknown",
+    "combined RAM+VRAM hot memory estimate exceeds 5 GiB even under optimistic storage arithmetic",
+    "SSD streaming requires >98.9% cache hit rate at sub-1-bit weights; measured cache behavior is far lower",
+    "no target-hardware decode kernel",
+    "long-context KV/state memory not solved by weight compression",
+    "1-bit PLE quality is not proven acceptable across domains"
+  ],
+  "summary_for_gpu_agent": "Не начинать полную компрессию. Сначала измерить activation-aware QMoE-style ternary на 1-2 representative MoE layers и нескольких experts с реальными activation Hessians: output MSE/cosine, routed mixture KL, achieved entropy-coded bits with metadata. Если GPTQ-ternary не восстанавливает output лучше RTN, sub-1-bit путь закрыт. Если восстанавливает, следующая проверка — fused decode memory/speed на target-like hardware, а затем structural multipliers SLBF/PuzzleMoE.",
+  "deliverables": [
+    "research/parallel/agent1/PRIOR_ART.md",
+    "research/parallel/agent1/METHOD_COMPARISON.csv",
+    "research/parallel/agent1/SHORTLIST.md",
+    "research/parallel/agent1/decision.json"
+  ]
+}
