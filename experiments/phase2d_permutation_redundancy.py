@@ -223,6 +223,7 @@ def analyze_units(
                 for ib in part[ia]:
                     if float(screen[ia, ib]) >= screen_threshold:
                         candidates.add((int(ia), int(ib)))
+            threshold_candidate_count = len(candidates)
             candidates.add((int(max_ia), int(max_ib)))
 
             exact_candidates = []
@@ -256,7 +257,7 @@ def analyze_units(
                 "same_layer": bool(key_a[0] == key_b[0]),
                 "same_expert_id": bool(key_a[1] == key_b[1]),
                 "max_screen_score": max_screen,
-                "candidate_count_at_screen_threshold": len(candidates) - 1,
+                "candidate_count_at_screen_threshold": threshold_candidate_count,
                 "best_exact_train_min_score": best["train_min_score"],
                 "best_exact_heldout_min_score": best["heldout_min_score"],
                 "best_exact_cosines_heldout": best["heldout_cosines"],
