@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "experiments" / "phase6" / "ple_sensitive_coding"))
 sys.path.insert(0, str(ROOT / "experiments"))
 
-from ngram_trace_analysis import PLE_HEAD_OFFSETS, PLE_HEAD_VOCAB_SIZES, PLE_MULTIPLIERS, PLE_EOS_TOKEN_ID  # noqa: E402
+from ngram_trace_analysis import PLE_HEAD_OFFSETS, PLE_HEAD_VOCAB_SIZES, PLE_MULTIPLIERS, PLE_EOS_TOKEN_ID, ple_rows_for_tokens  # noqa: E402
 from runtime_reference import (  # noqa: E402
     HEADS,
     TOTAL_ROWS,
@@ -158,6 +158,9 @@ def main() -> None:
                 token_assign[fi, si, t] = bits
                 token_quant[fi, si, t] = bf16_u16(quantize_mixed_rows(rr, bits))
 
+    edge_tokens = np.array([11, 97, PLE_EOS_TOKEN_ID, 523, 998, PLE_EOS_TOKEN_ID, PLE_EOS_TOKEN_ID, 42, 271, 867, 5309, 211388, 12, 6069, PLE_EOS_TOKEN_ID, 77], dtype=np.int64)
+    edge_rows, _edge_mixed = ple_rows_for_tokens(edge_tokens.tolist())
+
     vec_path = OUT / "MIXED_RATE_TEST_VECTORS.npz"
     savez_deterministic(
         vec_path,
@@ -180,6 +183,8 @@ def main() -> None:
         padding_row_bf16_u16=padding_u16,
         lookup_tokens=token_ids,
         lookup_expected_rows=token_rows,
+        lookup_edge_tokens=edge_tokens,
+        lookup_edge_expected_rows=edge_rows.astype(np.int64),
         token_row_ids=token_row_ids,
         token_input_bf16_u16=bf16_u16(token_emb),
         token_assignment_bits=token_assign,
@@ -224,7 +229,7 @@ def main() -> None:
         "runtime_gram_blocks": {"path": "results/phase8/ple_deployment/RUNTIME_GRAM_BLOCKS.npz", "sha256": sha256_file(OUT / "RUNTIME_GRAM_BLOCKS.npz")},
         "calibration_counts_flat_binary": {"path": "results/phase8/ple_deployment/CALIBRATION_COUNTS.bin", "sha256": sha256_file(OUT / "CALIBRATION_COUNTS.bin"), "format": "magic PLECNT1\0, uint64 count, row_id_u32/count_u32 pairs little-endian"},
         "runtime_gram_flat_f32": {"path": "results/phase8/ple_deployment/RUNTIME_GRAM_BLOCKS.f32", "sha256": sha256_file(OUT / "RUNTIME_GRAM_BLOCKS.f32"), "format": "row-major float32[16][128][128] little-endian"},
-        "mixed_rate_test_vectors": {"path": "results/phase8/ple_deployment/MIXED_RATE_TEST_VECTORS.npz", "sha256": sha256_file(vec_path), "rows": int(len(ids)), "lookup_positions": int(len(token_ids))},
+        "mixed_rate_test_vectors": {"path": "results/phase8/ple_deployment/MIXED_RATE_TEST_VECTORS.npz", "sha256": sha256_file(vec_path), "rows": int(len(ids)), "lookup_positions": int(len(token_ids)), "lookup_edge_positions": int(len(edge_tokens))},
     }
     cfg_path.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
     print(json.dumps({"event": "phase8_runtime_handoff", "rows": len(ids), "counts": len(count_ids32), "wall_time_s": time.time() - t0, "test_vectors_sha256": sha256_file(vec_path), "config_sha256": sha256_file(cfg_path)}))

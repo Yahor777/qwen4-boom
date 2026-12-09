@@ -170,7 +170,7 @@ Offline exact quota encoder вместо fixed threshold обязан sort all v
 
 Перед любым KLD/PPL запуском GPU-agent должен загрузить `MIXED_RATE_TEST_VECTORS.npz` и проверить без model inference:
 
-1. recompute row ids from `lookup_tokens` == `lookup_expected_rows` for all 64 positions;
+1. recompute row ids from `lookup_tokens` == `lookup_expected_rows` for all 64 positions, plus `lookup_edge_tokens` == `lookup_edge_expected_rows` for 16 EOS-boundary positions;
 2. Scalar1/Scalar2 quantized BF16 bits exact for all vector rows;
 3. sensitivity, combined score, splitmix64 raw hashes exact under the frozen strict-IEEE pairwise/lookup semantics;
 4. assignment bits exact for 7%,10%,20%,42% combined/random;

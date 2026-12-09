@@ -6,15 +6,15 @@
 
 | artifact | bytes | SHA256 |
 |---|---:|---|
-| `FROZEN_SELECTOR_CONFIG.json` | 4539 | `2c8822168784e78d436a3d573d1d4eba200ae48e1df54ea56a120419d4190f14` |
+| `FROZEN_SELECTOR_CONFIG.json` | 4574 | `870150eef592c3b6d41bc6e01c2f66975eb644e36e86f41e14da5b007f96f5dd` |
 | `CALIBRATION_COUNTS.npz` | 84760 | `147efacb000848963fc98538cff7bf05fc6d6aca013021366bbbeb9133ef6b23` |
 | `RUNTIME_GRAM_BLOCKS.npz` | 851155 | `079f81dad3d9886a9f5d8ff67a9c19fd7ba4c330e3abff0b1d82f34b74dffdb2` |
 | `CALIBRATION_COUNTS.bin` | 180928 | `c0a2abb2525a9abe27463e575fdfdc48d84ea3ca9e2ab639b720c59c920904f2` |
 | `RUNTIME_GRAM_BLOCKS.f32` | 1048576 | `108f94b7df8edcbe370bbe2d94b133e80af0582aaac56c7dd9451ca4568c414d` |
 | `BOUNDARY_ROWS.npz` | 1084 | `fecac061d23b32a519996a197f0e9b4cb0844fd8227655d8e63a568b7458da9c` |
 | `HANDOFF_SOURCE_ROWS.npz` | 99530 | `ce6befa5bb9a7e05961a4c0e8ab75a22c8a2c968d3dd542bd4dd8a9dc4f2bb01` |
-| `MIXED_RATE_TEST_VECTORS.npz` | 324320 | `9575d88fb3ff6dfabdd9f35892aad0515fa679781c9ab709c37e63403bbd8181` |
-| `PHYSICAL_LAYOUT.json` | 2873 | `7e939078ee8ccfc0ba474dd8a36da31b2ecfd0797fd2d591788d22f7ef421ed9` |
+| `MIXED_RATE_TEST_VECTORS.npz` | 325899 | `aa9e721e57a7a5bc0c227e007ff2affb9c5a6133a50a7e0ad085459e4bbb0b9d` |
+| `PHYSICAL_LAYOUT.json` | 2873 | `87d0b6f9e60683e16f9c2a0123bf4bc14ecdcf4126156c145a3759718dbcef3f` |
 
 Дополнительно используются committed CPU reference `experiments/phase8/ple_deployment/runtime_reference.py` и exact vector validator `validate_phase8_results.py`. `HANDOFF_SOURCE_ROWS.npz` — compact committed extraction (~100 KiB), поэтому regeneration runtime vectors не требует 393 MiB teacher cache. Полная materialization 160,003,584-row table не требуется: runtime вычисляет score только для rows, реально встреченных в evaluation batch.
 
@@ -96,7 +96,7 @@ Offline exact quota encoder вместо fixed threshold обязан sort all v
 
 Перед любым KLD/PPL запуском GPU-agent должен загрузить `MIXED_RATE_TEST_VECTORS.npz` и проверить без model inference:
 
-1. recompute row ids from `lookup_tokens` == `lookup_expected_rows` for all 64 positions;
+1. recompute row ids from `lookup_tokens` == `lookup_expected_rows` for all 64 positions, plus `lookup_edge_tokens` == `lookup_edge_expected_rows` for 16 EOS-boundary positions;
 2. Scalar1/Scalar2 quantized BF16 bits exact for all vector rows;
 3. sensitivity, combined score, splitmix64 raw hashes exact under the frozen strict-IEEE pairwise/lookup semantics;
 4. assignment bits exact for 7%,10%,20%,42% combined/random;

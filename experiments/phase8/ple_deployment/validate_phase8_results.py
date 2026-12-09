@@ -59,7 +59,9 @@ def main() -> int:
     check("scalar2_exact", np.array_equal(q2, bf16_from_u16(z["scalar2_bf16_u16"])), "", checks)
 
     pred_rows, _mixed = ple_rows_for_tokens(z["lookup_tokens"].astype(int).tolist())
-    check("ngram_lookup_exact", np.array_equal(pred_rows, z["lookup_expected_rows"]), f"positions={len(pred_rows)}", checks)
+    pred_edge, _mixed_edge = ple_rows_for_tokens(z["lookup_edge_tokens"].astype(int).tolist())
+    lookup_ok = np.array_equal(pred_rows, z["lookup_expected_rows"]) and np.array_equal(pred_edge, z["lookup_edge_expected_rows"])
+    check("ngram_lookup_exact", lookup_ok, f"positions={len(pred_rows)}+{len(pred_edge)} edge", checks)
 
     # Canonical quantization/sensitivity must reproduce the frozen Phase7 row statistics
     # across the complete 16,384-row stratified reference sample when that optional local
