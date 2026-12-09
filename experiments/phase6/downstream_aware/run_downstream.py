@@ -43,6 +43,8 @@ def run_one(name, layer, kind, eps, seed, chunks, compare=True, probe_mode="comp
     token_dump = run_dir / "tokens.csv"
     perturb_stats = run_dir / "perturb_stats.csv"
     probe_stats = run_dir / "probe_stats.csv"
+    for output in (token_dump, perturb_stats, probe_stats):
+        output.unlink(missing_ok=True)
     env = os.environ.copy()
     env.update({
         "QWEN_PERTURB_LAYER": str(layer),
@@ -52,7 +54,7 @@ def run_one(name, layer, kind, eps, seed, chunks, compare=True, probe_mode="comp
         "QWEN_PERTURB_CTX": "512",
         "QWEN_PERTURB_NSEQ": "4",
         "QWEN_PERTURB_STATS_PATH": str(perturb_stats),
-        "QWEN_PROBE_DIR": str(DATA / f"probe_refs_l{layer}"),
+        "QWEN_PROBE_DIR": str(DATA / f"probe_refs_l{layer}_c{chunks}"),
         "QWEN_PROBE_LAYERS": "11,20,30" if layer == 10 else "",
         "QWEN_PROBE_MODE": probe_mode,
         "QWEN_PROBE_STATS_PATH": str(probe_stats),
@@ -68,9 +70,9 @@ def run_one(name, layer, kind, eps, seed, chunks, compare=True, probe_mode="comp
     ]
     if compare:
         env["KLD_TOKEN_DUMP_PATH"] = str(token_dump)
-        cmd += ["--kl-divergence", "--kl-divergence-base", str(DATA / f"ref_l{layer}.kld")]
+        cmd += ["--kl-divergence", "--kl-divergence-base", str(DATA / f"ref_l{layer}_c{chunks}.kld")]
     else:
-        cmd += ["--kl-divergence-base", str(DATA / f"ref_l{layer}.kld")]
+        cmd += ["--kl-divergence-base", str(DATA / f"ref_l{layer}_c{chunks}.kld")]
     peak = vram_used_mib()
     stop = threading.Event()
     def poll():
@@ -125,7 +127,7 @@ def summarize_token_file(path, manifest):
         return "other"
     groups = {"ALL": rows}
     for row in rows:
-        groups.setdefault(domain_for(row["global_pos"]), []).append(row)
+        groups.setdefault(domain_for(row["global_pos"] + 1), []).append(row)
     out = []
     for domain, vals in sorted(groups.items()):
         if domain == "other" or not vals:
@@ -150,7 +152,14 @@ def summarize_token_file(path, manifest):
     return out
 
 
-def summarize_probe_file(path):
+def probe_domain(pos, manifest):
+    for r in manifest["token_ranges"]:
+        if r["content_start"] <= pos < r["content_end"]:
+            return r["domain"]
+    return "other"
+
+
+def summarize_probe_file(path, manifest):
     if not path.exists() or path.stat().st_size == 0:
         return {}
     dedup = {}
@@ -159,14 +168,19 @@ def summarize_probe_file(path):
             key = (int(row["probe_layer"]), int(row["global_pos"]))
             dedup[key] = float(row["hidden_relative_l2"])
     vals = {}
-    for (layer, _pos), value in dedup.items():
-        vals.setdefault(layer, []).append(value)
-    out = {}
-    for layer, xs in vals.items():
-        out[f"hidden_l{layer}_mean_rel_l2"] = sum(xs) / len(xs)
-        out[f"hidden_l{layer}_p90_rel_l2"] = percentile(xs, 90)
-        out[f"hidden_l{layer}_max_rel_l2"] = max(xs)
-    return out
+    for (layer, pos), value in dedup.items():
+        vals.setdefault((layer, "ALL"), []).append(value)
+        domain = probe_domain(pos, manifest)
+        if domain != "other":
+            vals.setdefault((layer, domain), []).append(value)
+    grouped = {}
+    for (layer, domain), xs in vals.items():
+        grouped.setdefault(domain, {}).update({
+            f"hidden_l{layer}_mean_rel_l2": sum(xs) / len(xs),
+            f"hidden_l{layer}_p90_rel_l2": percentile(xs, 90),
+            f"hidden_l{layer}_max_rel_l2": max(xs),
+        })
+    return grouped
 
 
 def intervention_rel_stats(path):
@@ -197,12 +211,12 @@ def main():
     runs = []
     wall_total = 0.0
 
-    ref = DATA / f"ref_l{args.layer}.kld"
-    probe_dir = DATA / f"probe_refs_l{args.layer}"
+    ref = DATA / f"ref_l{args.layer}_c{args.chunks}.kld"
+    probe_dir = DATA / f"probe_refs_l{args.layer}_c{args.chunks}"
     if not ref.exists():
         probe_dir.mkdir(parents=True, exist_ok=True)
-        r = run_one(f"reference_l{args.layer}", args.layer, "zero", 0, 20261209, args.chunks,
-                    compare=False, probe_mode="capture")
+        r = run_one(f"reference_l{args.layer}_c{args.chunks}", args.layer, "zero", 0, 20261209, args.chunks,
+                    compare=False, probe_mode="capture", timeout=max(1, args.budget_s - wall_total))
         runs.append(r); wall_total += r["wall_s"]
         if r["rc"] != 0:
             raise RuntimeError(f"reference failed: {r['log']}")
@@ -229,10 +243,14 @@ def main():
         if wall_total >= args.budget_s:
             break
         rname = f"l{args.layer}_{name}"
-        r = run_one(rname, args.layer, kind, eps, seed, args.chunks, compare=True, probe_mode="compare")
+        remaining = max(1, args.budget_s - wall_total)
+        r = run_one(rname, args.layer, kind, eps, seed, args.chunks, compare=True, probe_mode="compare", timeout=min(420, remaining))
         runs.append(r); wall_total += r["wall_s"]
         if r["rc"] == 0:
             completed.append(r)
+
+    csv_path = OUT / f"DOWNSTREAM_SENSITIVITY_L{args.layer}.csv"
+    csv_path.unlink(missing_ok=True)
 
     rows = []
     quality = {"runs": runs, "wall_total_s": wall_total, "layer": args.layer, "chunks": args.chunks}
@@ -243,14 +261,13 @@ def main():
             "wall_s": r["wall_s"], "peak_vram_mib": r["peak_vram_mib"],
         }
         base.update(intervention_rel_stats(Path(r["perturb_stats"])))
-        hidden = summarize_probe_file(Path(r["probe_stats"]))
+        hidden_by_domain = summarize_probe_file(Path(r["probe_stats"]), manifest)
         for dom in summarize_token_file(Path(r["token_dump"]), manifest):
             row = dict(base)
             row.update(dom)
-            row.update(hidden)
+            row.update(hidden_by_domain.get(dom["domain"], {}))
             rows.append(row)
 
-    csv_path = OUT / f"DOWNSTREAM_SENSITIVITY_L{args.layer}.csv"
     if rows:
         fields = sorted({k for row in rows for k in row})
         with csv_path.open("w", newline="") as f:
