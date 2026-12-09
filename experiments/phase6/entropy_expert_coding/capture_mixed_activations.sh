@@ -60,7 +60,7 @@ DOMAIN_LABELS=$(abspath "$DOMAIN_LABELS")
 
 sha256sum "$CORPUS" "$DOMAIN_LABELS"
 BIN="$LLAMA_CPP_ROOT/build-cpu/bin/llama-imatrix"
-for required in "$BIN" "$MODEL_FIRST" "$NGRAM_BF16" "$CORPUS" "$DOMAIN_LABELS"; do
+for required in "$BIN" "$MODEL_FIRST" "$CORPUS" "$DOMAIN_LABELS"; do
   if [[ ! -e "$required" ]]; then
     echo "missing capture input: $required" >&2
     exit 1
@@ -72,6 +72,10 @@ if [[ ! -x "$BIN" ]]; then
 fi
 SECOND_SHARD="$(dirname "$MODEL_FIRST")/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf"
 if [[ ! -e "$SECOND_SHARD" && ! -L "$SECOND_SHARD" ]]; then
+  if [[ ! -e "$NGRAM_BF16" ]]; then
+    echo "missing fallback second shard: $NGRAM_BF16" >&2
+    exit 1
+  fi
   ln -s "$NGRAM_BF16" "$SECOND_SHARD"
 else
   echo "using existing second shard: $SECOND_SHARD"
