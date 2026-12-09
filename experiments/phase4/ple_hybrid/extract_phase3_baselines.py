@@ -75,6 +75,13 @@ def main() -> None:
         })
 
     fieldnames = ["source_branch", "method", "domain", "bytes_per_row", "evidence_type", "teacher_scope", "ppl", "ppl_base", "delta_nll_mean", "same_top_p_pct", "mean_kld", "median_kld", "p90_kld", "max_kld", "wall_time_s"]
+    expected_rows = 21  # 7 BF16 + 7 scalar4 + 5 available adaptive scalar4 + 2 Phase2C controls
+    if len(rows) != expected_rows:
+        raise RuntimeError(
+            f"incomplete baseline extraction: expected {expected_rows} rows, got {len(rows)}; "
+            f"check that read-only branch {BRANCH} is available"
+        )
+
     with (OUT / "PHASE3_E2E_BASELINE_COMPARISON.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
         w.writeheader()
