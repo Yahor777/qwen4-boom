@@ -276,6 +276,10 @@ def main():
             for vname, (svec, pvec) in variants.items():
                 gg, uu, dd = apply_scale(gate[oe], up[oe], down[oe], svec, pvec)
                 gb, ub, db = map(bf16_np, (gg, uu, dd))
+                hh_variant = hh * np.outer(svec.astype(np.float64), svec.astype(np.float64))
+                if pvec is not None:
+                    hh_variant = hh_variant[np.ix_(pvec, pvec)]
+                hcov_variant = np.diag(hh_variant).astype(np.float32)
                 # Exact algebra and BF16-rounding drift before quantization.
                 for meth, mats, nominal_bpw in (("exact_fp32", (gg, uu, dd), 48.0), ("bf16rounded", (gb, ub, db), 16.0)):
                     for sp, ref in refs.items():
@@ -294,7 +298,7 @@ def main():
                     methods += ["trellis1_upstream_ldlq"]
                 for meth in methods:
                     if meth.startswith("scalar"):
-                        q = quantize_scalar(gb, ub, db, xcov, hcov, meth)
+                        q = quantize_scalar(gb, ub, db, xcov, hcov_variant, meth)
                         qg, qu, qd, bytesd = q["gate"], q["up"], q["down"], q["bytes"]
                         totalb = int(sum(bytesd.values()))
                     elif meth == "qmoe1":
@@ -305,7 +309,7 @@ def main():
                         bytesd = {"gate": totalb / 3, "up": totalb / 3, "down": totalb / 3}
                     else:
                         k = 1 if meth.startswith("trellis1") else 2
-                        qm, bytesd = upstream_trellis(gb, ub, db, hx, hh, k)
+                        qm, bytesd = upstream_trellis(gb, ub, db, hx, hh_variant, k)
                         qg, qu, qd = qm["gate"], qm["up"], qm["down"]
                         totalb = int(sum(bytesd[p] for p in ("gate", "up", "down")))
                     for proj, arr in (("gate", qg), ("up", qu), ("down", qd)):
