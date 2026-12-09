@@ -299,7 +299,7 @@ Fixed frozen threshold на stratified sample дает estimated full-table frac
 
 Интервал — только sampling uncertainty fixed threshold. Cross-split diagnostic показывает дополнительную rate instability порядка 0.0045–0.0193 fraction, поэтому для production byte budget нужен offline exact quota selection. Для GPU diagnostic fixed threshold допустим, но random и combined arms имеют одинаковый nominal, не гарантированно identical exact bytes.
 
-Head-level allocation highly nonuniform: at 42% target, head fractions range approximately {fmt(comb['0.42']['head_fraction_min'],4)}–{fmt(comb['0.42']['head_fraction_max'],4)}. Это measured property score distribution, не validation tuning.
+Head-level allocation highly nonuniform: at 42% target, head fractions range approximately {fmt(comb['0.42']['head_fraction_min'],4)}–{fmt(comb['0.42']['head_fraction_max'],4)}. Это measured property score distribution, не validation tuning. `sensitivity_only` — allocation decomposition diagnostic; его validation-quality columns intentionally blank, потому что Phase7 не измерял этот selector функционально.
 
 ## Quality/rate curves: domains and rare/unseen strata
 

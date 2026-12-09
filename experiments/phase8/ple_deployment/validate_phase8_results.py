@@ -2,6 +2,7 @@
 """Structural and exact-vector validation for Phase 8 deployment artifacts."""
 from __future__ import annotations
 
+import csv
 import json
 import subprocess
 import sys
@@ -95,6 +96,9 @@ def main() -> int:
 
     physical = json.loads((OUT / "PHYSICAL_LAYOUT.json").read_text())
     check("physical_layout_accounting", physical["binary_index"]["index_overhead_bytes"] == 21250480 and physical["trailing_unreachable_padding_rows"] == 498, "", checks)
+    global_rows = list(csv.DictReader(open(OUT / "PLE_GLOBAL_RATE.csv")))
+    sens_blank = all(not r.get("validation_output_mean") for r in global_rows if r.get("selector") == "sensitivity_only")
+    check("sensitivity_quality_not_misattributed", sens_blank, f"sensitivity_rows={sum(1 for r in global_rows if r.get('selector') == 'sensitivity_only')}", checks)
     multi_rows = sum(1 for _ in open(OUT / "MULTIRATE_CONSTRAINED.csv")) - 1
     check("multirate_constrained_rows", multi_rows == 36, f"rows={multi_rows}", checks)
 

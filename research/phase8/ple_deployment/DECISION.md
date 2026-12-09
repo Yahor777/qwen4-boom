@@ -15,7 +15,7 @@
 - exact CPU reference и compact artifacts для combined frequency+sensitivity at 7%,10%,20%,42% plus equal-byte random controls;
 - exact n-gram row lookup, BF16 scalar semantics, allocation scoring, thresholds и token/row test vectors;
 - runtime handoff не требует full materialization 160M-row table;
-- structural/exact validation: **14/14 passed** (`results/phase8/ple_deployment/PHASE8_AUDIT.json`); external format Python ports bit-exact против committed C harness на 128 deterministic rows.
+- structural/exact validation: **15/15 passed** (`results/phase8/ple_deployment/PHASE8_AUDIT.json`); external format Python ports bit-exact против committed C harness на 128 deterministic rows.
 
 ## PR27 measured context and semantics
 
@@ -37,7 +37,7 @@ Fixed frozen threshold на stratified sample дает estimated full-table frac
 
 Интервал — только sampling uncertainty fixed threshold. Cross-split diagnostic показывает дополнительную rate instability порядка 0.0045–0.0193 fraction, поэтому для production byte budget нужен offline exact quota selection. Для GPU diagnostic fixed threshold допустим, но random и combined arms имеют одинаковый nominal, не гарантированно identical exact bytes.
 
-Head-level allocation highly nonuniform: at 42% target, head fractions range approximately 0.2109–0.6240. Это measured property score distribution, не validation tuning.
+Head-level allocation highly nonuniform: at 42% target, head fractions range approximately 0.2109–0.6240. Это measured property score distribution, не validation tuning. `sensitivity_only` — allocation decomposition diagnostic; его validation-quality columns intentionally blank, потому что Phase7 не измерял этот selector функционально.
 
 ## Quality/rate curves: domains and rare/unseen strata
 

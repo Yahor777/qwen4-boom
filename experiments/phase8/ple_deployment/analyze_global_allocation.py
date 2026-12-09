@@ -144,12 +144,12 @@ def main() -> None:
                 "offline_exact_quota": "sort all row scores descending; select exactly nominal_scalar2_rows; break score ties by smaller row_id; trailing unaddressed rows ineligible",
                 "nominal_scalar2_rows": nominal_rows,
             }
-            q = quality.get((sel if sel in ("random", "calibration_frequency", "combined_frequency_sensitivity") else {
-                "sensitivity_only": "combined_frequency_sensitivity",
+            # Sensitivity-only is an allocation decomposition diagnostic and was not
+            # functionally evaluated in Phase 7; do not borrow combined-selector quality.
+            quality_selector = {
                 "row_quantization_distortion": "row_distortion",
-                "projected_benefit": "projected_benefit",
-                "oracle_encoding_projection": "oracle_encoding_projection",
-            }[sel], frac))
+            }.get(sel, sel)
+            q = quality.get((quality_selector, frac))
             if q:
                 rec.update({
                     "validation_output_mean": float(q["validation_output_mean"]),
