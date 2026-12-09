@@ -69,15 +69,21 @@ def load_bf16_subset(ck: HfStreamingCheckpoint, layer: int, selected: list[int])
     return gate, up, down, byte_hashes
 
 
-def domain_map(rows: int, corpus_path: Path, tokenizer_path: Path) -> list[str]:
+def domain_map(rows: int, corpus_path: Path, tokenizer_path: Path, domain_labels_path: Path) -> list[str]:
     from tokenizers import Tokenizer
     tok = Tokenizer.from_file(str(tokenizer_path))
-    text = corpus_path.read_text(errors="ignore")
-    labels = ["english", "russian", "polish", "math", "python", "javascript", "json_tool"]
+    lines = corpus_path.read_text(errors="ignore").splitlines()
+    line_labels = domain_labels_path.read_text().splitlines()
+    valid = {"english", "russian", "polish", "math", "python", "javascript", "json_tool"}
+    if len(line_labels) != len(lines):
+        raise RuntimeError(f"domain label count {len(line_labels)} does not match corpus line count {len(lines)}")
+    bad = sorted(set(line_labels) - valid)
+    if bad:
+        raise RuntimeError(f"unsupported domain labels in {domain_labels_path}: {bad}")
     out = []
-    for i, line in enumerate(text.splitlines()):
+    for line, label in zip(lines, line_labels):
         n = len(tok.encode(line, add_special_tokens=False).ids)
-        out.extend([labels[i % 7]] * (n + 1))  # plus approximate newline token
+        out.extend([label] * (n + 1))  # plus approximate newline token
     if len(out) < rows:
         out.extend(["unknown"] * (rows - len(out)))
     return out[:rows]
@@ -222,6 +228,7 @@ def main():
     ap.add_argument("--experts", type=int, default=16)
     ap.add_argument("--activation-dump", type=Path, default=ROOT / "data/phase5_activation_dump_test")
     ap.add_argument("--corpus", type=Path)
+    ap.add_argument("--domain-labels", type=Path)
     ap.add_argument("--tokenizer", type=Path)
     ap.add_argument("--skip-vq2", action="store_true")
     args = ap.parse_args()
@@ -258,7 +265,24 @@ def main():
             f"corpus hash mismatch for {dump}: capture used sha256 {expected_corpus_sha256}, "
             f"but {corpus_path} has sha256 {corpus_sha256}"
         )
-    row_domain = domain_map(rows, corpus_path, tokenizer_path)
+    if args.domain_labels is not None:
+        domain_labels_path = args.domain_labels.expanduser()
+    elif manifest.get("domain_labels_path"):
+        domain_labels_path = Path(manifest["domain_labels_path"]).expanduser()
+    elif Path(str(corpus_path) + ".domains").exists():
+        domain_labels_path = Path(str(corpus_path) + ".domains")
+    elif corpus_sha256 == "2787edf528c0db8647bb5967a74ae70fa31a36689508052125b76212c8cfa4eb":
+        domain_labels_path = ROOT / "experiments/phase6/entropy_expert_coding/mixed_activation_corpus.txt.domains"
+    else:
+        raise RuntimeError(f"no domain labels found for {corpus_path}; provide --domain-labels")
+    domain_labels_sha256 = sha(domain_labels_path.read_bytes())
+    expected_labels_sha256 = manifest.get("domain_labels_sha256")
+    if expected_labels_sha256 and domain_labels_sha256 != expected_labels_sha256:
+        raise RuntimeError(
+            f"domain label hash mismatch for {dump}: capture used sha256 {expected_labels_sha256}, "
+            f"but {domain_labels_path} has sha256 {domain_labels_sha256}"
+        )
+    row_domain = domain_map(rows, corpus_path, tokenizer_path, domain_labels_path)
     splits = stratified_splits(row_domain)
 
     router_bytes = ck.cached_first_dim("model.language_model.layers.0.mlp.gate.weight", 0, 256, namespace="phase5_router")
@@ -485,6 +509,7 @@ def main():
         "weight_hashes": weight_hashes, "router_sha256": sha(router_bytes), "x_sha256": sha(x.numpy().astype(np.float32).tobytes()),
         "ids_sha256": sha(ids.numpy().astype(np.int32).tobytes()), "coverage": coverage,
         "activation_dump_path": str(dump), "corpus_path": str(corpus_path), "corpus_sha256": corpus_sha256,
+        "domain_labels_path": str(domain_labels_path), "domain_labels_sha256": domain_labels_sha256,
         "tokenizer_path": str(tokenizer_path), "capture_manifest": manifest,
         "oracle": oracle, "results": results, "wall_time_s": time.time() - t0,
         "validation_use": "validation/test not used for sensitivity, quantization training, bit allocation, residual selection, or tuning",

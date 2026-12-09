@@ -11,6 +11,7 @@ MODEL_FIRST=${MODEL_FIRST:-/home/ubuntu/models/qwen4-ista/Qwen4-35B-A3B-GSQ-RCO-
 NGRAM_BF16=${NGRAM_BF16:-/home/ubuntu/models/qwen4-ista/ngram/Qwen4-35B-A3B-ngram-BF16.gguf}
 OUT_DIR=${OUT_DIR:-$QWEN4BOOM_ROOT/data/phase5_activation_dump_test}
 CORPUS=${CORPUS:-$SCRIPT_DIR/mixed_activation_corpus.txt}
+DOMAIN_LABELS=${DOMAIN_LABELS:-}
 THREADS=${THREADS:-8}
 
 abspath() {
@@ -36,20 +37,30 @@ files = ['english_2048.txt','russian_2048.txt','polish_2048.txt','math_2048.txt'
 arr = []
 for f in files:
     arr.append([x for x in (base / f).read_text(errors='ignore').splitlines() if x.strip()])
+labels = ['english','russian','polish','math','python','javascript','json_tool']
 lines = []
+line_labels = []
 for i in range(400):
-    for ls in arr:
+    for label, ls in zip(labels, arr):
         if i < len(ls):
             lines.append(ls[i])
+            line_labels.append(label)
 out = Path(os.environ['CORPUS_OUT'])
 out.write_text('\n'.join(lines) + '\n')
-print(f'wrote {out} lines={len(lines)} bytes={out.stat().st_size}')
+labels_out = Path(str(out) + '.domains')
+labels_out.write_text('\n'.join(line_labels) + '\n')
+print(f'wrote {out} lines={len(lines)} bytes={out.stat().st_size}; labels={labels_out}')
 PY
 fi
 
-sha256sum "$CORPUS"
+if [[ -z "$DOMAIN_LABELS" ]]; then
+  DOMAIN_LABELS="$CORPUS.domains"
+fi
+DOMAIN_LABELS=$(abspath "$DOMAIN_LABELS")
+
+sha256sum "$CORPUS" "$DOMAIN_LABELS"
 BIN="$LLAMA_CPP_ROOT/build-cpu/bin/llama-imatrix"
-for required in "$BIN" "$MODEL_FIRST" "$NGRAM_BF16" "$CORPUS"; do
+for required in "$BIN" "$MODEL_FIRST" "$NGRAM_BF16" "$CORPUS" "$DOMAIN_LABELS"; do
   if [[ ! -e "$required" ]]; then
     echo "missing capture input: $required" >&2
     exit 1
@@ -79,17 +90,23 @@ QWEN_ACT_DUMP_DIR="$STAGE_DIR" QWEN_ACT_MAX_PER_TENSOR=1024 \
   ./llama-imatrix -m "$MODEL_FIRST" -f "$CORPUS" -c 512 --chunks 2 --no-ppl --fit off \
   -o "$STAGE_DIR/imatrix_capture_sideeffect.gguf" -t "$THREADS"
 
-OUT_DIR="$STAGE_DIR" FINAL_OUT_DIR="$OUT_DIR" CORPUS_PATH="$CORPUS" python3 - <<'PYMANIFEST'
+cp "$CORPUS" "$STAGE_DIR/capture_corpus.txt"
+cp "$DOMAIN_LABELS" "$STAGE_DIR/capture_corpus.txt.domains"
+
+OUT_DIR="$STAGE_DIR" FINAL_OUT_DIR="$OUT_DIR" CORPUS_PATH="$STAGE_DIR/capture_corpus.txt" DOMAIN_LABELS_PATH="$STAGE_DIR/capture_corpus.txt.domains" python3 - <<'PYMANIFEST'
 import hashlib
 import json
 import os
 from pathlib import Path
 out_dir = Path(os.environ['OUT_DIR'])
 corpus = Path(os.environ['CORPUS_PATH'])
+labels = Path(os.environ['DOMAIN_LABELS_PATH'])
 manifest = {
-    'corpus_path': str(corpus),
+    'corpus_path': os.path.join(os.environ['FINAL_OUT_DIR'], 'capture_corpus.txt'),
     'corpus_sha256': hashlib.sha256(corpus.read_bytes()).hexdigest(),
+    'domain_labels_sha256': hashlib.sha256(labels.read_bytes()).hexdigest(),
     'activation_dump_dir': os.environ['FINAL_OUT_DIR'],
+    'domain_labels_path': os.path.join(os.environ['FINAL_OUT_DIR'], 'capture_corpus.txt.domains'),
     'capture_command': 'llama-imatrix -c 512 --chunks 2 --no-ppl --fit off',
 }
 (out_dir / 'capture_manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
