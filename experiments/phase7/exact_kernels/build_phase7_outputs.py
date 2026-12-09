@@ -238,7 +238,7 @@ def runtime_components():
                 "bandwidth_assumptions": "random unique expert model inherited from PR20; real routing correlation may reduce count",
             },
             {
-                "component": "mtp_draft_and_catchup_routed_expert_projections",
+                "component": "pessimistic_cpu_placement_mtp_draft_and_catchup_routed_expert_projections",
                 "dependencies": ["target verification output rows", "draft cache catch-up", "sequential draft proposals"],
                 "projection_count": draft_projection_count + catchup_projection_count,
                 "measured_projection_time_s": qmoe_b1,
@@ -254,7 +254,9 @@ def runtime_components():
         ],
         "derived_accepted_token_upper_views": {
             "normal_batch1_expert_kernel_only_tok_per_s": 1.0 / normal_expert_s,
-            "mtp_batch3_expert_kernel_only_accepted_tok_per_s_at_1.35": 1.35 / (mtp_expert_s + mtp_extra_expert_s),
+            "mtp_batch3_main_unique_expert_kernel_only_accepted_tok_per_s_at_1.35": 1.35 / mtp_expert_s,
+            "mtp_batch3_if_draft_catchup_experts_also_cpu_accepted_tok_per_s_at_1.35": 1.35 / (mtp_expert_s + mtp_extra_expert_s),
+            "mtp_expert_placement_note": "The first MTP view matches the PR20 capacity layout in which the single MTP layer is GPU-resident; the second is a pessimistic CPU-placement sensitivity, not the substituted PR20 schedule.",
             "interpretation": "These are expert-kernel-only lower/upper views before dense GPU, attention, KV, GDN state, synchronization, PCIe and lm_head; they are not full-model predictions.",
         },
         "pr20_schedule_with_measured_main_expert_cpu": {

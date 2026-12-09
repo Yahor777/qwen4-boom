@@ -52,9 +52,10 @@ Using the warm 6-thread batch-1 median `0.000184876 s` per representative projec
 | projection screen | projected expert-kernel time | kernel-only token view |
 |---|---:|---:|
 | normal batch1 main routed experts | 0.177481 s/token | **5.63 tok/s** |
-| MTP batch3 unique main experts + draft/catch-up | 0.538030 s/step | **2.51 accepted tok/s** at assumed 1.35 accepted |
+| MTP batch3 unique main experts, PR20 GPU-resident MTP layer | 0.515977 s/step | **2.62 accepted tok/s** at assumed 1.35 accepted |
+| MTP batch3 pessimistic CPU placement for draft/catch-up experts | 0.537751 s/step | **2.51 accepted tok/s** at assumed 1.35 accepted |
 
-These first numbers are **kernel-only bottleneck screens**, not full-model predictions. `RUNTIME_COMPONENTS.json` also substitutes the measured CPU kernel into the full PR20 schedule while leaving dense GPU execution, KV/indexer traffic, GDN state, MTP draft/catch-up weights, PCIe and acceptance assumptions analytical:
+These first numbers are **kernel-only bottleneck screens**, not full-model predictions. The PR20 substitution uses the GPU-resident MTP-layer layout; the CPU-placement row is only a sensitivity. `RUNTIME_COMPONENTS.json` also substitutes the measured CPU kernel into the full PR20 schedule while leaving dense GPU execution, KV/indexer traffic, GDN state, MTP draft/catch-up weights, PCIe and acceptance assumptions analytical:
 
 | PR20 scenario after CPU substitution | serialized accepted tok/s | ideal-overlap envelope |
 |---|---:|---:|
@@ -154,4 +155,4 @@ Strict profile remains impossible without lossy cache compression, reduced conte
 
 ## Final answer
 
-The exact ternary algebra is valid and implementable. The best new compressed CPU kernel (`qmoe_rowdecode_avx2`) is measurably faster than dense dequant, but the projected expert-kernel-only throughput is only about **5.63 tok/s** normal or **2.51 accepted tok/s** in the MTP screen on this VM before all other model components. Therefore the current exact QMoE execution path is **NO-GO** for 100 accepted tok/s. A fundamentally better bit-parallel AVX2 kernel and real routing-aware batching evidence are required before the question can be reconsidered.
+The exact ternary algebra is valid and implementable. The best new compressed CPU kernel (`qmoe_rowdecode_avx2`) is measurably faster than dense dequant, but the projected expert-kernel-only throughput is only about **5.63 tok/s** normal or **2.62 accepted tok/s** in the PR20 MTP screen on this VM before all other model components. Therefore the current exact QMoE execution path is **NO-GO** for 100 accepted tok/s. A fundamentally better bit-parallel AVX2 kernel and real routing-aware batching evidence are required before the question can be reconsidered.
