@@ -119,7 +119,17 @@ int main(int argc,char**argv){
       times.push_back(std::chrono::duration<double,std::nano>(t1-t0).count());
     }
     VK_CHECK(vkResetCommandBuffer(cmd,0));VK_CHECK(vkBeginCommandBuffer(cmd,&bi));
+    VkBufferMemoryBarrier shader_done{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
+    shader_done.srcAccessMask=VK_ACCESS_SHADER_WRITE_BIT;shader_done.dstAccessMask=VK_ACCESS_TRANSFER_READ_BIT;
+    shader_done.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;shader_done.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;
+    shader_done.buffer=bufs[3].b;shader_done.offset=0;shader_done.size=sizes[3];
+    vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,nullptr,1,&shader_done,0,nullptr);
     VkBufferCopy outcopy{0,0,sizes[3]};vkCmdCopyBuffer(cmd,bufs[3].b,stage[3].b,1,&outcopy);
+    VkBufferMemoryBarrier copy_done{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
+    copy_done.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;copy_done.dstAccessMask=VK_ACCESS_HOST_READ_BIT;
+    copy_done.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;copy_done.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;
+    copy_done.buffer=stage[3].b;copy_done.offset=0;copy_done.size=sizes[3];
+    vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_HOST_BIT,0,0,nullptr,1,&copy_done,0,nullptr);
     VK_CHECK(vkEndCommandBuffer(cmd));VK_CHECK(vkQueueSubmit(queue,1,&sub,VK_NULL_HANDLE));VK_CHECK(vkQueueWaitIdle(queue));
     void* outmap=nullptr;VK_CHECK(vkMapMemory(dev,stage[3].m,0,sizes[3],0,&outmap));
     float* outf=(float*)outmap;bool any_nonzero=false;for(uint64_t i=0;i<sizes[3]/4;i++){if(!std::isfinite(outf[i]))throw std::runtime_error("non-finite shader output");any_nonzero=any_nonzero||outf[i]!=0.0f;}
