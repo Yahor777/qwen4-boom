@@ -10,6 +10,7 @@ import argparse
 import csv
 import hashlib
 import json
+import struct
 import sys
 from pathlib import Path
 
@@ -50,6 +51,35 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+KIND_TO_ID = {"affine": 0, "nonuniform": 1}
+
+
+def allocation_table_size(num_experts: int) -> int:
+    raw = 64 + 8 * num_experts
+    return raw + ((-raw) % 64)
+
+
+def write_allocation_table(path: Path, assignments: list[dict]) -> int:
+    payload = bytearray(64)
+    payload[:8] = b"QTALOC1\0"
+    struct.pack_into("<II", payload, 8, 1, len(assignments))
+    for row in assignments:
+        payload.extend(struct.pack(
+            "<HHBBH",
+            int(row["layer"]),
+            int(row["expert"]),
+            KIND_TO_ID[row["kind"]],
+            int(row["bits"]),
+            int(row["group"]),
+        ))
+    payload.extend(b"\0" * ((-len(payload)) % 64))
+    path.write_bytes(bytes(payload))
+    expected = allocation_table_size(len(assignments))
+    if len(payload) != expected:
+        raise AssertionError((len(payload), expected))
+    return len(payload)
+
+
 def load_importance(path: Path) -> list[dict]:
     rows = []
     with path.open(newline="") as f:
@@ -80,6 +110,8 @@ def allocate(rows: list[dict], budget_bytes: int, formats: list[dict], layer_rel
     assignments = [base.copy() for _ in rows]
     base_cost = expert_bytes(base["kind"], base["bits"], base["group"])
     total = base_cost * len(rows)
+    table_bytes = allocation_table_size(len(rows))
+    weight_budget = budget_bytes - table_bytes
     # Greedy independent upgrades by surrogate error reduction per added byte.
     # A heap avoids the quadratic scan over 10k experts for every accepted upgrade.
     import heapq
@@ -112,7 +144,7 @@ def allocate(rows: list[dict], budget_bytes: int, formats: list[dict], layer_rel
         if opt is None:
             continue
         _ratio, _i, _cur_idx, nxt, dc = opt
-        if total + dc > budget_bytes:
+        if total + dc > weight_budget:
             break
         assignments[i] = nxt.copy()
         total += dc
@@ -127,10 +159,16 @@ def allocate(rows: list[dict], budget_bytes: int, formats: list[dict], layer_rel
         counts[key] = counts.get(key, 0) + 1
     err = sum(weights[i] * anchored[assignments[i]["kind"]].get(assignments[i]["bits"], 1.0) for i in range(len(rows)))
     norm = sum(weights) or 1.0
+    total_with_table = total + table_bytes
     return {
-        "fits_budget": total <= budget_bytes,
+        "fits_budget": total_with_table <= budget_bytes,
+        "fits_budget_weights_only": total <= budget_bytes,
+        "fits_budget_including_allocation_table": total_with_table <= budget_bytes,
         "total_bytes": total,
+        "allocation_table_bytes": table_bytes,
+        "total_bytes_including_allocation_table": total_with_table,
         "total_gb_decimal": total / 1e9,
+        "total_gb_decimal_including_allocation_table": total_with_table / 1e9,
         "budget_bytes": budget_bytes,
         "allocation_counts": counts,
         "weighted_surrogate_error_mean": err / norm,
@@ -223,8 +261,13 @@ def main() -> None:
                     wr.writeheader()
                     for row in assignments:
                         wr.writerow({k: row[k] for k in fields})
+                bin_path = outdir / f"allocation_{name}_{objective}.bin"
+                written = write_allocation_table(bin_path, assignments)
+                if written != result["allocation_table_bytes"]:
+                    raise AssertionError((written, result["allocation_table_bytes"]))
         payload["allocation_scenarios"] = scenarios
-        payload["allocation_evidence_type"] = "SURROGATE_PROJECTED_ALLOCATION; greedy scalar error model; not end-to-end quality evidence"
+        payload["allocation_evidence_type"] = "SURROGATE"
+        payload["allocation_evidence_note"] = "greedy scalar error model; not end-to-end quality evidence"
 
     out = outdir / "storage_allocation_analysis.json"
     out.write_text(json.dumps(payload, indent=2) + "\n")
