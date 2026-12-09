@@ -25,6 +25,49 @@ TARGET_RAM = 24 * 1024**3
 STRICT_VRAM = 3 * 1024**3
 STRICT_RAM = 2 * 1024**3
 
+COMPONENT_DEPENDENCIES = {
+    "cpu_expert_weight_or_compute_s": {
+        "dependencies": ["router decisions", "activation vector", "expert weights resident in host memory"],
+        "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+        "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement",
+    },
+    "gdn_recurrent_state_rw_s": {
+        "dependencies": ["GDN recurrent state residency", "host/device memory placement"],
+        "evidence": "ANALYTICAL PR20 sensitivity",
+        "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth",
+    },
+    "gpu_dense_weight_or_compute_s": {
+        "dependencies": ["dense weights resident in VRAM", "RX570-compatible quantized dense kernels"],
+        "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+        "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger",
+    },
+    "mtp_catchup_attention_s": {
+        "dependencies": ["target verification output rows", "MTP cache catch-up", "KV/indexer cache placement"],
+        "evidence": "ANALYTICAL PR20 sensitivity",
+        "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded",
+    },
+    "mtp_catchup_weight_s": {
+        "dependencies": ["accepted verification rows", "MTP nonexpert weights", "dense weight residency"],
+        "evidence": "ANALYTICAL PR20 sensitivity",
+        "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse",
+    },
+    "mtp_draft_attention_s": {
+        "dependencies": ["sequential draft proposals", "draft KV/indexer cache"],
+        "evidence": "ANALYTICAL PR20 sensitivity",
+        "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth",
+    },
+    "mtp_draft_weight_s": {
+        "dependencies": ["sequential draft proposals", "MTP draft weights", "dense weight residency"],
+        "evidence": "ANALYTICAL PR20 sensitivity",
+        "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20",
+    },
+    "qsa_indexer_and_selected_kv_s": {
+        "dependencies": ["pooled indexer keys", "top-k selected KV", "context length", "cache placement"],
+        "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+        "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios",
+    },
+}
+
 
 def load_measurement_metadata():
     path = OUT / "KERNEL_BENCHMARK.csv.meta.json"
@@ -148,6 +191,13 @@ def runtime_components():
                 "cache_assumed_offloaded_over_pcie": scen["cache_assumed_offloaded_over_pcie"],
                 "traffic_bytes_per_verification_step": scen["traffic_bytes_per_verification_step"],
                 "optimistic_component_seconds_after_substitution": parts,
+                "component_dependencies": {
+                    key: COMPONENT_DEPENDENCIES.get(key, {
+                        "dependencies": ["unspecified PR20 component"],
+                        "evidence": "ANALYTICAL PR20 sensitivity",
+                        "bandwidth_assumptions": "inherited from PR20",
+                    }) for key in parts
+                },
                 "pr20_cpu_expert_weight_or_compute_s": old_cpu,
                 "measured_main_routed_expert_cpu_s": measured_cpu,
                 "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
