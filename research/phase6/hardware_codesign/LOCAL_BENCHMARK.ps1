@@ -274,6 +274,7 @@ function Invoke-Completion {
     stream = $false
     cache_prompt = $true
     timings_per_token = $false
+    return_tokens = $true
   } | ConvertTo-Json -Compress
   $responseFile = Join-Path $OutDir ("{0}_{1}_ctx{2}_draft{3}_run{4}_response_{5}.json" -f $Label,$CacheMode,$FillContext,$DraftMax,$RepeatIndex,$runId)
   $watch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -323,7 +324,7 @@ function Compare-TokenOutputs($BaselineResponse, $MtpResponse) {
   if ($null -eq $a -or $null -eq $b) {
     $ca = [string](Get-ObjectPropertyValue $BaselineResponse 'content')
     $cb = [string](Get-ObjectPropertyValue $MtpResponse 'content')
-    return [ordered]@{ comparison='content'; exact_match=($ca -eq $cb); baseline_length=$ca.Length; mtp_length=$cb.Length }
+    return [ordered]@{ comparison='content'; exact_match=($ca -ceq $cb); baseline_length=$ca.Length; mtp_length=$cb.Length }
   }
   $n = [Math]::Min($a.Count,$b.Count)
   $divergence = -1
