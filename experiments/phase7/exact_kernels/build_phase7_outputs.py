@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Build Phase 7 cache/runtime deliverables from measured kernel CSV."""
+import csv, json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+OUT = ROOT / "results/phase7/exact_kernels"
+RESEARCH = ROOT / "research/phase7/exact_kernels"
+
+# Phase 6 architecture constants
+N_MAIN_LAYERS = 40
+N_FULL_ATTN_MAIN = 10
+TOP_K = 8
+N_EXPERTS = 256
+ATTN_KV_HEADS = 2
+ATTN_HEAD_DIM = 256
+INDEXER_HEAD_DIM = 128
+INDEXER_KPOOL_ROW = 2
+CACHE_BYTES_PER_ATTN_LAYER_TOKEN_F16 = 2 * ATTN_KV_HEADS * ATTN_HEAD_DIM * 2 + INDEXER_KPOOL_ROW * INDEXER_HEAD_DIM * 2
+GDN_STATE_RESIDENT_BYTES = 30 * 128 * 128 * 32 * 4
+DENSE_WEIGHT_BYTES = 1_569_460_736
+MODEL_RESIDENT_BYTES = 8_887_313_360  # Phase 6 projected MTP text-only artifact; quality not established
+RX570_VRAM = 8 * 1024**3
+TARGET_RAM = 24 * 1024**3
+STRICT_VRAM = 3 * 1024**3
+STRICT_RAM = 2 * 1024**3
+
+
+def load_rows():
+    with (OUT / "KERNEL_BENCHMARK.csv").open() as f:
+        return list(csv.DictReader(f))
+
+
+def find(rows, kernel, threads, batch):
+    return next(r for r in rows if r["kernel_id"] == kernel and int(r["threads"]) == threads and int(r["batch_size"]) == batch)
+
+
+def unique_experts_random(batch):
+    return N_EXPERTS * (1.0 - (1.0 - TOP_K / N_EXPERTS) ** batch)
+
+
+def cache_budget():
+    rows = []
+    contexts = [8192, 131072, 1048576]
+    types = [("f16", 1.0, "exact_storage_baseline"), ("q8_0_approx", 0.5, "approximate_not_lossless"), ("q4_0_approx", 0.25, "approximate_not_lossless")]
+    for ctx in contexts:
+        for typ, scale, label in types:
+            main = round(ctx * N_FULL_ATTN_MAIN * CACHE_BYTES_PER_ATTN_LAYER_TOKEN_F16 * scale)
+            mtp = round(ctx * CACHE_BYTES_PER_ATTN_LAYER_TOKEN_F16 * scale)
+            state = GDN_STATE_RESIDENT_BYTES
+            metadata = 4096
+            total = main + mtp + state + metadata
+            for profile, vram, ram in [("target", RX570_VRAM, TARGET_RAM), ("strict", STRICT_VRAM, STRICT_RAM)]:
+                # Complete projected text+MTP model residency is included in placement to make the constraint visible.
+                resident = total + MODEL_RESIDENT_BYTES
+                if resident <= vram:
+                    gpu, host, disk = resident, 0, 0
+                elif resident <= vram + ram:
+                    gpu = min(resident, vram)
+                    host = resident - gpu
+                    disk = 0
+                else:
+                    gpu = vram
+                    host = ram
+                    disk = resident - gpu - host
+                rows.append({
+                    "context": ctx,
+                    "cache_type": f"{typ}_{profile}",
+                    "main_bytes": main,
+                    "mtp_bytes": mtp,
+                    "state_bytes": state,
+                    "metadata_bytes": metadata,
+                    "host_bytes": host,
+                    "gpu_bytes": gpu,
+                    "disk_bytes": disk,
+                })
+    with (OUT / "CACHE_BUDGET.csv").open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader(); w.writerows(rows)
+
+
+def runtime_components():
+    rows = load_rows()
+    def ns(kernel, threads, batch):
+        return int(find(rows, kernel, threads, batch)["median_ns"])
+
+    measured = {
+        "hardware": "VM Intel Xeon Processor, 8 vCPU, AVX2+FMA, no AVX-512, no GPU; not Ryzen 5 5600 and not RX570 evidence",
+        "matrix_shape": "512x2048 representative projection, synthetic QMoE zero fraction 0.8752225575347742",
+        "kernels": {},
+    }
+    for kid in sorted({r["kernel_id"] for r in rows if r["kernel_id"].endswith("warm")}):
+        measured["kernels"][kid] = {
+            str(b): {str(t): ns(kid, t, b) for t in [1,2,4,6]} for b in [1,2,4,8]
+        }
+
+    # Use warm 6-thread measurements as the least noisy VM configuration. Batch-1 expert use is
+    # the random-routing approximation because batch-3 verification has mean multiplicity near 1.
+    qmoe_b1 = ns("qmoe_rowdecode_avx2_warm", 6, 1) / 1e9
+    qmoe_b8 = ns("qmoe_rowdecode_avx2_warm", 6, 8) / 1e9
+    dense_gpu_s = DENSE_WEIGHT_BYTES / 145.6e9
+
+    u1 = unique_experts_random(1)
+    u3 = unique_experts_random(3)
+    normal_expert_projections = N_MAIN_LAYERS * TOP_K * 3
+    mtp_unique_projections = N_MAIN_LAYERS * u3 * 3
+    normal_expert_s = normal_expert_projections * qmoe_b1
+    mtp_expert_s = mtp_unique_projections * qmoe_b1
+    draft_projection_count = 2 * TOP_K * 3
+    catchup_projection_count = u3 * 3
+    mtp_extra_expert_s = (draft_projection_count + catchup_projection_count) * qmoe_b1
+
+    components = {
+        "evidence_labels": {
+            "kernel_times": "MEASURED on VM with synthetic QMoE-distribution controls; not target-hardware measurement",
+            "expert_projection_scaling": "PROJECTED by multiplying one representative projection time by projection count",
+            "gpu_dense_and_cache": "ANALYTICAL sensitivity assumptions inherited from PR20",
+            "target_rx570": "BLOCKED: no Vulkan/GPU device on this VM",
+        },
+        "hardware": measured["hardware"],
+        "measurement_scope": measured["matrix_shape"],
+        "selected_kernel_medians_seconds": {
+            "qmoe_rowdecode_avx2_b1_t6_warm": qmoe_b1,
+            "qmoe_rowdecode_avx2_b8_t6_warm": qmoe_b8,
+        },
+        "execution_components": [
+            {
+                "component": "normal_batch1_main_routed_experts_qmoe_rowdecode_avx2",
+                "dependencies": ["router output", "x activation", "expert weights resident"],
+                "projection_count": normal_expert_projections,
+                "measured_projection_time_s": qmoe_b1,
+                "projected_component_s": normal_expert_s,
+                "bandwidth_assumptions": "compressed weights mostly cache/DRAM resident; exact placement not measured",
+            },
+            {
+                "component": "mtp_batch3_unique_main_routed_experts_qmoe_rowdecode_avx2",
+                "dependencies": ["router output for verification batch", "CPU expert execution", "GPU dense verification"],
+                "projection_count": mtp_unique_projections,
+                "measured_projection_time_s": qmoe_b1,
+                "projected_component_s": mtp_expert_s,
+                "bandwidth_assumptions": "random unique expert model inherited from PR20; real routing correlation may reduce count",
+            },
+            {
+                "component": "mtp_draft_and_catchup_routed_expert_projections",
+                "dependencies": ["target verification output rows", "draft cache catch-up", "sequential draft proposals"],
+                "projection_count": draft_projection_count + catchup_projection_count,
+                "measured_projection_time_s": qmoe_b1,
+                "projected_component_s": mtp_extra_expert_s,
+                "bandwidth_assumptions": "lm_head and nonexpert MTP weights charged separately in PR20",
+            },
+            {
+                "component": "gpu_dense_weight_read_pr20_sensitivity",
+                "dependencies": ["dense weights resident in VRAM", "RX570 memory bandwidth"],
+                "projected_component_s": dense_gpu_s,
+                "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth, not measured here",
+            },
+        ],
+        "derived_accepted_token_upper_views": {
+            "normal_batch1_expert_kernel_only_tok_per_s": 1.0 / normal_expert_s,
+            "mtp_batch3_expert_kernel_only_accepted_tok_per_s_at_1.35": 1.35 / (mtp_expert_s + mtp_extra_expert_s),
+            "interpretation": "These are expert-kernel-only lower/upper views before dense GPU, attention, KV, GDN state, synchronization, PCIe and lm_head; they are not full-model predictions.",
+        },
+        "measured_kernel_matrix": measured["kernels"],
+    }
+    (OUT / "RUNTIME_COMPONENTS.json").write_text(json.dumps(components, indent=2))
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    RESEARCH.mkdir(parents=True, exist_ok=True)
+    cache_budget()
+    runtime_components()
+    print("wrote", OUT / "CACHE_BUDGET.csv", OUT / "RUNTIME_COMPONENTS.json")
+
+if __name__ == "__main__":
+    main()

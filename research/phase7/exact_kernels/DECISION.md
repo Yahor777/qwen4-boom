@@ -1,0 +1,147 @@
+# Phase 7 decision: exact quantized execution and hardware measurement
+
+## Verdict
+
+**NO-GO for the current exact QMoE CPU execution path as a route to 100 accepted tok/s.**
+
+**INCONCLUSIVE but technically promising for further exact kernel research:** the asymmetric ternary transformation is real, the fused compressed implementation is numerically consistent, and AVX2 gives a large kernel-level speedup, but the measured VM implementation remains orders of magnitude away from the required full-model expert throughput.
+
+**BLOCKED for RX570/Vulkan execution:** this VM has no GPU/Vulkan device. No RX570 measurement is claimed.
+
+## What was newly implemented and measured
+
+Implemented in `experiments/phase7/exact_kernels/qmoe_kernel_benchmark.cpp`:
+
+1. `qmoe_dense_dequant_matvec` — decode QMoE dictionary payload to a dense row and run FP32 matvec.
+2. `qmoe_dict_fused_scalar` — variable-length dictionary decode plus direct asymmetric ternary accumulation without materializing the matrix.
+3. `ternary_direct_scalar` — fixed 2-bit ternary control format plus direct accumulation.
+4. `ternary_direct_avx2` — AVX2 fixed 2-bit control kernel.
+5. `qmoe_rowdecode_avx2` — QMoE dictionary row decode into one cache-resident row plus AVX2 accumulation; never materializes the full matrix.
+
+Measured matrix: `512x2048`, synthetic control with PR #17 zero fraction `0.8752225575347742`, not real extracted Qwen weights. Full data: `KERNEL_BENCHMARK.csv`.
+
+Warm 6-thread medians on the VM:
+
+| kernel | batch 1 | batch 8 | input physical bytes |
+|---|---:|---:|---:|
+| QMoE dense dequant + matvec | 0.964 ms | 0.906 ms | 108,526 |
+| QMoE dictionary fused scalar | 0.657 ms | 0.609 ms | 108,526 |
+| fixed2 direct scalar | 0.478 ms | 0.412 ms | 266,240 |
+| fixed2 direct AVX2 | 0.167 ms | 0.425 ms | 266,240 |
+| QMoE rowdecode AVX2 | 0.216 ms | 0.500 ms | 108,526 |
+
+Interpretation:
+
+- Against dense dequant + matvec, QMoE scalar fusion is only about **1.47x** faster at batch 1 and **1.49x** at batch 8.
+- QMoE rowdecode AVX2 is about **4.46x** faster than dense dequant at batch 1, but only **1.81x** at batch 8.
+- Fixed2 AVX2 is faster than QMoE rowdecode AVX2 at batch 1 (**0.167 vs 0.216 ms**), showing that dictionary decode still costs performance even though it reduces physical bytes from **266,240 to 108,526**.
+- These are kernel medians on a shared VM; cold-cache rows are noisy and must not be treated as target-hardware truth.
+
+Numerical results:
+
+- maximum reported relative L2 in the benchmark is below **5e-7** against an FP64 reference.
+- QMoE dictionary and fixed2 direct variants produce the same quantized mathematical values.
+- FP32 accumulation order still causes normal floating-point roundoff; the exactness claim is algebraic, not bitwise FP32 identity.
+
+## Measured kernel scaling consequences
+
+`RUNTIME_COMPONENTS.json` substitutes the measured `qmoe_rowdecode_avx2` time into the PR20 expert-count model.
+
+Using the warm 6-thread batch-1 median `0.000216276 s` per representative projection:
+
+| projection screen | projected expert-kernel time | kernel-only token view |
+|---|---:|---:|
+| normal batch1 main routed experts | 0.207625 s/token | **4.82 tok/s** |
+| MTP batch3 unique main experts + draft/catch-up | 0.629084 s/step | **2.15 accepted tok/s** at assumed 1.35 accepted |
+
+These are **not full-model predictions**. They exclude dense GPU execution, attention, KV/indexer traffic, GDN state, lm_head, PCIe, synchronization and all other components. They are also VM measurements scaled analytically. Nevertheless they show that the current exact QMoE kernel implementation is not close to the required throughput: even perfect overlap cannot turn this kernel-only bottleneck into 100 tok/s.
+
+The key reason is arithmetic volume: normal decoding touches 8 experts x 40 layers x 3 projections = **960 expert projections/token**. Sparse random routing means batch-3 verification has little expert reuse: mean multiplicity is near one under the PR20 random-control model. A compressed format alone does not remove instruction/decoding cost.
+
+## Exactness of the user's asymmetric ternary transformation
+
+The transformation
+
+```text
+dot(w,x) = a*sum(x[j] where w[j]=a) + b*sum(x[j] where w[j]=b)
+```
+
+is algebraically correct for a row containing only `{a,0,b}`. The benchmark confirms that direct accumulation and dense dequant represent the same quantized values within FP32 roundoff. This transformation eliminates multiplies, but does **not** automatically eliminate:
+
+- compressed-symbol decode work;
+- weight stream scanning;
+- activation loads;
+- horizontal reductions;
+- thread synchronization;
+- memory bandwidth.
+
+Therefore it is a necessary exact kernel direction, not proof of a 100 tok/s execution path.
+
+## llama-modchip review
+
+Repository inspected: `synchopate/llama-modchip` at shallow HEAD in this session.
+
+Relevant findings:
+
+1. **AVX2 is present, not only AVX-512.** The project explicitly ships AVX2 portable binaries and documents AVX2 batched `1x2/1x3/1x4/1x8` quantized dot kernels with claimed `1.19x-4.23x` single-load speedups across several formats. This is relevant to Ryzen 5600. However the strongest published end-to-end numbers are measured on much stronger systems, especially Ryzen 9 9955HX/Zen 5, not Ryzen 5 5600.
+2. **RouteCrack 2.0** is a predictive/speculative system. It can be output-exact only insofar as target verification remains authoritative and complete. Its heuristics, tables, arbiter and draft length control affect speed/acceptance, not correctness under exact verification. They do not prove exactness by themselves.
+3. **SealKV** is explicitly low-bit KV cache compression (`k4v4/k4v2/k2v2`). Even when NIAH/PPL results are good, it is **lossy approximation**, not mathematically lossless execution. It cannot be counted as exact acceleration.
+4. **`--sf1bit-lmhead mtp`** can be strict for target logits because the approximation is confined to the draft side. **`both`** is explicitly a top-256 shortlist approximation and is not full-vocabulary lossless.
+5. **Upstream QSA bypass** is claimed bit-exact in modchip documentation across a threshold and is potentially relevant, but requires independent source-level and target-hardware validation.
+6. **`--mtp-vocab-trim`** restricts draft vocabulary and is not exact for unrestricted model behavior; it may be safe only if confined to proposals and full target verification remains exact.
+7. AVX-512-only kernel results must not be transferred to Ryzen 5600. Ryzen 5600 supports AVX2/FMA, not AVX-512.
+
+## TernaryNet runtime review
+
+Repository inspected: `TernaryNet/llama.cpp`, docs `docs/inkling2.md`.
+
+Relevant findings:
+
+1. It adds dense low-bit formats `T3_0/T3_1`, `P5_0/P5_1`, `U9_0/U9_1` plus CPU, CUDA and Metal kernels.
+2. The measured speed table is GPU/Metal-centric: RTX PRO 6000, H100, L40S and Apple M2 Pro. It does not provide Ryzen 5600 AVX2 evidence.
+3. In the inspected x86 CPU source, `ggml_vec_dot_t3_0_q8_0` and `ggml_vec_dot_t3_1_q8_0_generic` are scalar decode/multiply-add loops; no specialized x86 AVX2 T3 kernel was found. Thus TernaryNet does not currently provide a transferable AVX2 exact acceleration proof for Ryzen 5600.
+4. Draft-head verification can change outputs near ties because batching changes floating-point operation order, as its own documentation warns. This is not bitwise exact execution even when the real-valued mathematical function is intended to be the same.
+5. T3 quantization is itself lossy relative to the original BF16 model. Even perfect ternary kernels do not solve Qwen4 quality preservation.
+
+## Fused F16 indexer correctness
+
+Reference tests in `FUSED_INDEXER_TESTS.json` pass:
+
+- exhaustive finite-value `F16 -> F32 -> F16` bitwise roundtrip: PASS;
+- deterministic reference top-k identity for random baseline, exact ties, near-equal half-ulp inputs, `-inf` masks and boundary sizes: PASS;
+- 7 cases total.
+
+This supports the exactness of removing the F32 gather **only if** the direct implementation preserves layout, finite values, mask semantics, deterministic tie behavior and F16 arithmetic. It is not Vulkan execution evidence.
+
+The user's traffic correction is correct: `1280 -> 256 bytes/key` is a 5x reduction of that one traffic component, not a 5x model speedup. At the PR20 sensitive bandwidth `145.6 GB/s`, the saving is approximately 0.144 ms at 8K, 2.305 ms at 128K and 18.437 ms at 1M per indexer token tile across main attention layers.
+
+## Cache/memory budget
+
+`CACHE_BUDGET.csv` uses complete projected MTP text-only model residency `8,887,313,360` bytes plus cache/state.
+
+Important rows:
+
+| context/profile | host bytes | GPU bytes | disk spill bytes |
+|---|---:|---:|---:|
+| 8K target f16 | 590,984,144 | 8,589,934,592 | 0 |
+| 8K strict f16 | 2,147,483,648 | 3,221,225,472 | 3,812,209,616 |
+| 128K target f16 | 4,051,284,944 | 8,589,934,592 | 0 |
+| 128K strict f16 | 2,147,483,648 | 3,221,225,472 | 7,272,510,416 |
+| 1M target f16 | 25,769,803,776 | 8,589,934,592 | 4,118,393,808 |
+| 1M strict f16 | 2,147,483,648 | 3,221,225,472 | 33,109,423,056 |
+
+Strict profile remains impossible without lossy cache compression, reduced context, or disk streaming. Even target 1M exceeds usable residency once the complete model is included.
+
+`q8_0_approx` and `q4_0_approx` rows are included only as capacity sensitivities. They are not lossless and are not a quality-preserving solution.
+
+## Remaining hypotheses worth testing
+
+1. **Bit-parallel AVX2 ternary kernels:** process 32/64 packed trits per step using bitmask expansion and integer SIMD, without row decode. Required improvement is large; current AVX2 rowdecode is not enough.
+2. **Routing-aware expert batching:** real routed assignments may be correlated across verification positions. Measure actual expert multiplicity rather than random controls before concluding batching is useless.
+3. **Direct F16 indexer kernel:** exactness is plausible and now reference-tested, but RX570 implementation/measurement remains blocked.
+4. **AVX2 batched quantized dot products from llama-modchip:** relevant as implementation evidence, but must be independently benchmarked on Ryzen 5600 and integrated with the actual QMoE bitstream.
+5. **Draft-only vocabulary screening:** potentially exact for target outputs if used only for proposals and full target verification is unchanged. Target-side top-k logits pruning is not lossless.
+
+## Final answer
+
+The exact ternary algebra is valid and implementable. The best new compressed CPU kernel (`qmoe_rowdecode_avx2`) is measurably faster than dense dequant, but the projected expert-kernel-only throughput is only about **4.82 tok/s** normal or **2.15 accepted tok/s** in the MTP screen on this VM before all other model components. Therefore the current exact QMoE execution path is **NO-GO** for 100 accepted tok/s. A fundamentally better bit-parallel AVX2 kernel and real routing-aware batching evidence are required before the question can be reconsidered.

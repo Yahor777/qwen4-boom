@@ -1,0 +1,198 @@
+{
+  "evidence_labels": {
+    "kernel_times": "MEASURED on VM with synthetic QMoE-distribution controls; not target-hardware measurement",
+    "expert_projection_scaling": "PROJECTED by multiplying one representative projection time by projection count",
+    "gpu_dense_and_cache": "ANALYTICAL sensitivity assumptions inherited from PR20",
+    "target_rx570": "BLOCKED: no Vulkan/GPU device on this VM"
+  },
+  "hardware": "VM Intel Xeon Processor, 8 vCPU, AVX2+FMA, no AVX-512, no GPU; not Ryzen 5 5600 and not RX570 evidence",
+  "measurement_scope": "512x2048 representative projection, synthetic QMoE zero fraction 0.8752225575347742",
+  "selected_kernel_medians_seconds": {
+    "qmoe_rowdecode_avx2_b1_t6_warm": 0.000216276,
+    "qmoe_rowdecode_avx2_b8_t6_warm": 0.000499912
+  },
+  "execution_components": [
+    {
+      "component": "normal_batch1_main_routed_experts_qmoe_rowdecode_avx2",
+      "dependencies": [
+        "router output",
+        "x activation",
+        "expert weights resident"
+      ],
+      "projection_count": 960,
+      "measured_projection_time_s": 0.000216276,
+      "projected_component_s": 0.20762496,
+      "bandwidth_assumptions": "compressed weights mostly cache/DRAM resident; exact placement not measured"
+    },
+    {
+      "component": "mtp_batch3_unique_main_routed_experts_qmoe_rowdecode_avx2",
+      "dependencies": [
+        "router output for verification batch",
+        "CPU expert execution",
+        "GPU dense verification"
+      ],
+      "projection_count": 2790.9375,
+      "measured_projection_time_s": 0.000216276,
+      "projected_component_s": 0.60361279875,
+      "bandwidth_assumptions": "random unique expert model inherited from PR20; real routing correlation may reduce count"
+    },
+    {
+      "component": "mtp_draft_and_catchup_routed_expert_projections",
+      "dependencies": [
+        "target verification output rows",
+        "draft cache catch-up",
+        "sequential draft proposals"
+      ],
+      "projection_count": 117.7734375,
+      "measured_projection_time_s": 0.000216276,
+      "projected_component_s": 0.02547156796875,
+      "bandwidth_assumptions": "lm_head and nonexpert MTP weights charged separately in PR20"
+    },
+    {
+      "component": "gpu_dense_weight_read_pr20_sensitivity",
+      "dependencies": [
+        "dense weights resident in VRAM",
+        "RX570 memory bandwidth"
+      ],
+      "projected_component_s": 0.010779263296703296,
+      "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth, not measured here"
+    }
+  ],
+  "derived_accepted_token_upper_views": {
+    "normal_batch1_expert_kernel_only_tok_per_s": 4.816376605201995,
+    "mtp_batch3_expert_kernel_only_accepted_tok_per_s_at_1.35": 2.14597607478546,
+    "interpretation": "These are expert-kernel-only lower/upper views before dense GPU, attention, KV, GDN state, synchronization, PCIe and lm_head; they are not full-model predictions."
+  },
+  "measured_kernel_matrix": {
+    "qmoe_dense_dequant_matvec_warm": {
+      "1": {
+        "1": 4961458,
+        "2": 2652507,
+        "4": 1290033,
+        "6": 963981
+      },
+      "2": {
+        "1": 5035848,
+        "2": 2534251,
+        "4": 1275023,
+        "6": 823170
+      },
+      "4": {
+        "1": 5093799,
+        "2": 2555884,
+        "4": 1286481,
+        "6": 897169
+      },
+      "8": {
+        "1": 5510440,
+        "2": 2687092,
+        "4": 1337609,
+        "6": 905773
+      }
+    },
+    "qmoe_dict_fused_scalar_warm": {
+      "1": {
+        "1": 3785784,
+        "2": 2041788,
+        "4": 987441,
+        "6": 657105
+      },
+      "2": {
+        "1": 3850415,
+        "2": 1913947,
+        "4": 940246,
+        "6": 627354
+      },
+      "4": {
+        "1": 3768458,
+        "2": 1889663,
+        "4": 998245,
+        "6": 669260
+      },
+      "8": {
+        "1": 3628511,
+        "2": 1818405,
+        "4": 896453,
+        "6": 609100
+      }
+    },
+    "qmoe_rowdecode_avx2_warm": {
+      "1": {
+        "1": 1080537,
+        "2": 571348,
+        "4": 276074,
+        "6": 216276
+      },
+      "2": {
+        "1": 2840651,
+        "2": 1456005,
+        "4": 704235,
+        "6": 535047
+      },
+      "4": {
+        "1": 2783662,
+        "2": 1419567,
+        "4": 771682,
+        "6": 464827
+      },
+      "8": {
+        "1": 3097676,
+        "2": 1406597,
+        "4": 714122,
+        "6": 499912
+      }
+    },
+    "ternary_direct_avx2_warm": {
+      "1": {
+        "1": 776896,
+        "2": 415990,
+        "4": 246224,
+        "6": 166908
+      },
+      "2": {
+        "1": 2476278,
+        "2": 1349507,
+        "4": 640278,
+        "6": 427142
+      },
+      "4": {
+        "1": 2430656,
+        "2": 1287318,
+        "4": 685415,
+        "6": 455502
+      },
+      "8": {
+        "1": 2473382,
+        "2": 1214433,
+        "4": 636875,
+        "6": 424761
+      }
+    },
+    "ternary_direct_scalar_warm": {
+      "1": {
+        "1": 2525061,
+        "2": 1368020,
+        "4": 685550,
+        "6": 477893
+      },
+      "2": {
+        "1": 2657166,
+        "2": 1285822,
+        "4": 663085,
+        "6": 446408
+      },
+      "4": {
+        "1": 2585625,
+        "2": 1266831,
+        "4": 659835,
+        "6": 471999
+      },
+      "8": {
+        "1": 2471387,
+        "2": 1223214,
+        "4": 616166,
+        "6": 411771
+      }
+    }
+  }
+}
