@@ -110,7 +110,10 @@ def scenario(context: int, verify_batch: int, accepted_per_step: float, cache_on
     than both because of dependencies, synchronization and imperfect kernels.
     """
     n = verify_batch
-    scan_per_position_layer = ((context + INDEXER_COMPRESS_RATIO - 1) // INDEXER_COMPRESS_RATIO) * INDEXER_HEAD_DIM * 2
+    # ggml_get_rows materializes pooled F16 cache keys into an F32 buffer before
+    # lightning_indexer scans that buffer. Charge cache read + F32 gather write + F32 scan read.
+    indexer_pooled_key_bytes = INDEXER_HEAD_DIM * 2 + INDEXER_HEAD_DIM * 4 + INDEXER_HEAD_DIM * 4
+    scan_per_position_layer = ((context + INDEXER_COMPRESS_RATIO - 1) // INDEXER_COMPRESS_RATIO) * indexer_pooled_key_bytes
     selected = min(INDEXER_TOP_K + INDEXER_COMPRESS_RATIO - 1, context)
     selected_per_position_layer = selected * 2 * ATTN_KV_HEADS * ATTN_HEAD_DIM * 2
     # The pinned Vulkan lightning-indexer kernel stages each key tile once for up to
@@ -279,7 +282,7 @@ def main() -> None:
             "serialized_estimate": "sum of optimistic component times; useful bottleneck decomposition, not a prediction of achievable throughput",
             "ideal_overlap_envelope": "max of optimistic component times; an unattainable upper-envelope when dependencies serialize",
             "gdn_state_batch_model": "one external state read+write per sequence/layer verification step, following the pinned ggml graph; rollback/replay can add traffic",
-            "indexer_batch_model": "pooled indexer keys are charged once per eight verification positions per layer, following the pinned Vulkan lightning-indexer BT=8 tiling",
+            "indexer_batch_model": "pooled indexer keys are charged once per eight verification positions per layer, following the pinned Vulkan lightning-indexer BT=8 tiling; each pooled key is charged as F16 cache read + F32 gather write + F32 scan read because ggml_get_rows materializes F32",
             "random_unique_experts": "independence model only; correlated routing can reduce expert weight traffic, adversarial routing can increase it to min(256,8n)",
         },
     }
