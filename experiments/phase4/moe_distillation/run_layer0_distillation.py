@@ -127,7 +127,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cache-dir", default=str(ROOT / "data" / "hf_cache_phase4"))
     parser.add_argument("--out-dir", default=str(ROOT / "results" / "phase4" / "moe_distillation"))
-    parser.add_argument("--tokens-per-domain", type=int, default=64)
+    parser.add_argument("--tokens-per-domain", type=int, default=64, help="fixed pre-registered screen width; other values are smoke-only")
     parser.add_argument("--architectures", default="e128_pr8,e160_pr8,perlayer_total5760_layer0,perlayer_total6080_layer0")
     parser.add_argument("--modes", default="router,combined")
     parser.add_argument("--expert-train-mode", default="lora", choices=["lora", "full", "freeze"])
@@ -145,6 +145,8 @@ def main() -> None:
         args.epochs = 1
         args.steps_per_epoch = 1
         args.batch_tokens = 32
+    elif args.tokens_per_domain != 64:
+        raise ValueError("non-smoke screen evidence requires the pre-registered --tokens-per-domain 64")
 
     started = time.time()
     torch.set_num_threads(max(1, min(8, os.cpu_count() or 1)))
