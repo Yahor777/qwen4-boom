@@ -63,7 +63,10 @@ def bf16_row(raw):
 
 
 def scalar_quant(x, bits):
-    scale = np.float32(np.sqrt(np.mean(x * x)) + np.float32(1e-20))
+    ss = 0.0
+    for v in x:
+        ss += float(v) * float(v)
+    scale = np.float32(np.sqrt(ss / 128.0) + np.float32(1e-20))
     scale = bf16_round_np(np.array([scale], dtype=np.float32))[0]
     centers = CENTERS[bits]
     boundaries = (centers[:-1] + centers[1:]) / 2
