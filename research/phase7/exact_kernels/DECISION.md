@@ -143,7 +143,7 @@ Important rows:
 
 Strict profile remains impossible without lossy cache compression, reduced context, or disk streaming. Even target 1M exceeds usable residency once the complete model is included.
 
-Strict compute/storage upper views are independently impossible: the warm 2-thread VM kernel scales to only **1.73 tok/s** expert-kernel-only before all other components, and strict 100 MB/s SSD streaming of the top-8 expert bytes alone would cap normal decoding at **0.876 tok/s** even with zero compute and perfect streaming. These are not strict-hardware measurements, but they are upper/bottleneck screens, not proof of feasibility.
+Strict compute/storage upper views are independently impossible: the warm 2-thread VM kernel scales to only **1.73 tok/s** expert-kernel-only before all other components, and strict 100 MB/s SSD cold-streaming of the top-8 expert bytes alone would take **1.142 s/token** (**0.876 tok/s**) before compute; this is a no-reuse streaming sensitivity, not an absolute cached-system ceiling. These are not strict-hardware measurements, but they are bottleneck screens, not proof of feasibility.
 
 `q8_0_approx` and `q4_0_approx` rows are included only as capacity sensitivities. They are not lossless and are not a quality-preserving solution.
 
