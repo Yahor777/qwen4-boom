@@ -67,10 +67,8 @@ int main(int argc,char**argv){
       uint32_t next=0;VK_CHECK(vkEnumerateDeviceExtensionProperties(phys,nullptr,&next,nullptr));
       std::vector<VkExtensionProperties> eps(next);VK_CHECK(vkEnumerateDeviceExtensionProperties(phys,nullptr,&next,eps.data()));
       auto has_ext=[&](const char* name){for(const auto& e:eps)if(std::strcmp(e.extensionName,name)==0)return true;return false;};
-      if(props.apiVersion<VK_API_VERSION_1_2){
-        if(!has_ext(VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME)) throw std::runtime_error("VK_KHR_shader_float16_int8 unsupported");
-        enabled_exts.push_back(VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME);
-      }
+      if(has_ext(VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME)) enabled_exts.push_back(VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME);
+      else if(props.apiVersion<VK_API_VERSION_1_2) throw std::runtime_error("VK_KHR_shader_float16_int8 unsupported");
       if(props.apiVersion<VK_API_VERSION_1_1){
         if(!has_ext(VK_KHR_16BIT_STORAGE_EXTENSION_NAME)) throw std::runtime_error("VK_KHR_16bit_storage unsupported");
         enabled_exts.push_back(VK_KHR_16BIT_STORAGE_EXTENSION_NAME);
