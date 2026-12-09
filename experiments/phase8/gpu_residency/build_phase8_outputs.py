@@ -115,6 +115,11 @@ def complete_bytes(w, vision=True, ple=True):
     z=width_layout(w)
     return z["experts_total_bytes"] + CORE_NO_MTP + MTP_BYTES + METADATA_BYTES + (PLE_BYTES if ple else 0) + (VISION_BYTES if vision else 0)
 
+def gpu_expert_step_seconds(z, unique_per_layer, positions):
+    memory_s = unique_per_layer*LAYERS*z["bytes_per_expert_layer"]/RX570_BW
+    compute_s = positions*TOPK*LAYERS*(2*3*HIDDEN*z["width"])/RX570_FP32
+    return max(memory_s, compute_s), memory_s, compute_s
+
 def model():
     controls=measured_cpu_controls()
     widths=[]
@@ -164,7 +169,8 @@ def model():
             # Batch-3 verification random routing is used because it is the relevant speculative case.
             u=EXPERTS*(1-(1-TOPK/EXPERTS)**3)
             expert_units=u*LAYERS
-            gpu_s=expert_units*z["gpu_analytical_bound_s_per_expert_layer_3proj"]*frac
+            gpu_s_all,gpu_mem_all,gpu_compute_all=gpu_expert_step_seconds(z,u,3)
+            gpu_s=gpu_s_all*frac
             cpu_s=expert_units*z["cpu_measured_or_projected_s_per_expert_layer_3proj"]*(1-frac)
             # Fixed nonexpert components from PR20 8K MTP batch3, scaled by context attention/cache terms only approximately.
             dense_s=DENSE_ACTIVE_BYTES/RX570_BW
@@ -229,7 +235,7 @@ def model():
       random_u=EXPERTS*(1-(1-TOPK/EXPERTS)**n)
       for reuse_name,u in [("independent_random",random_u),("half_reuse_control",(random_u+TOPK)/2),("perfect_reuse_control",TOPK)]:
         for z in widths:
-          expert_gpu=u*LAYERS*z["gpu_analytical_bound_s_per_expert_layer_3proj"]
+          expert_gpu,expert_gpu_mem,expert_gpu_compute=gpu_expert_step_seconds(z,u,n)
           main_attn_b,draft_attn_b,catchup_attn_b=qsa_parts(8192,n)
           attn_s=(main_attn_b+draft_attn_b+catchup_attn_b)/RX570_BW
           draft_weight_per_step=(MTP_OTHER_BYTES + TOPK*z["bytes_per_expert_layer"] + LM_HEAD_BYTES)/RX570_BW
@@ -243,7 +249,7 @@ def model():
               rows.append({
                 "verification_batch_positions":n,"expert_reuse_model":reuse_name,"unique_experts_per_layer":u,
                 "width":z["width"],"draft_cost_multiplier":draft_mult,"gdn_rollback_catchup_multiplier":rollback_mult,
-                "analytical_step_s":step,"required_accepted_tokens_per_step_for_100toks":req,
+                "analytical_step_s":step,"gpu_expert_memory_step_s":expert_gpu_mem,"gpu_expert_compute_step_s":expert_gpu_compute,"required_accepted_tokens_per_step_for_100toks":req,
                 "max_possible_acceptance_ratio_needed":req/n,
                 "accepted_tok_s_at_assumed_1p0":(1.0/step if n>=1 else ""),"accepted_tok_s_at_assumed_1p35":(1.35/step if n>=1.35 else ""),"accepted_tok_s_at_assumed_1p5":(1.5/step if n>=1.5 else ""),"accepted_tok_s_at_assumed_2p0":(2.0/step if n>=2 else ""),
                 "feasible_at_100_if_required_acceptance_le_batch":req<=n,

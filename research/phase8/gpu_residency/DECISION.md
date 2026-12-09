@@ -56,7 +56,7 @@ These are synthetic randomized q4 controls on a shared Xeon VM, not Ryzen 5600 m
 
 ## GPU analytical bounds and speculative break-even
 
-At RX570's analytical 145.6 GB/s memory bandwidth, one width96 expert layer costs about 2.28 us for all three projections if bandwidth-perfect. That is small enough; the full model still fails because dense weights, MTP draft/catch-up, attention/indexer traffic, and expert multiplicity dominate the step.
+At RX570's analytical 145.6 GB/s memory bandwidth, one width96 expert layer costs about 2.28 us for all three projections if bandwidth-perfect. The model charges the maximum of unique-expert memory traffic and position-scaled FP32 compute; dequantization/integer overhead is not included, so this remains an upper-bound kernel model. That single expert cost is small enough, but the full model still fails because dense weights, MTP draft/catch-up, attention/indexer traffic, and expert multiplicity dominate the step.
 
 For width96 and random independent routing at 8K:
 
