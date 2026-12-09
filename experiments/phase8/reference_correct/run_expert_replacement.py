@@ -200,9 +200,10 @@ def main():
         if (run_dir / "tokens.csv").exists() and meta_matches(run_dir, path, args.chunks):
             runs.append({"name": name, "rc": 0, "wall_s": 0.0, "peak_vram_mib": 0, "tokens": str(run_dir / "tokens.csv"), "perturb_stats": str(run_dir / "perturb_stats.csv"), "probe_stats": str(run_dir / "probe_stats.csv"), "log": str(run_dir / "run.log"), "reused": True})
             continue
-        if wall_total >= args.budget_s:
-            break
-        r = run_arm(name, path, args.chunks, timeout=max(30, args.budget_s - wall_total))
+        remaining = args.budget_s - wall_total
+        if remaining <= 0:
+            raise RuntimeError(f"GPU budget exhausted before {name}: spent {wall_total:.3f}s of {args.budget_s:.3f}s")
+        r = run_arm(name, path, args.chunks, timeout=max(1.0, min(120.0, remaining)))
         runs.append(r)
         wall_total += r["wall_s"]
         if r["rc"] != 0:
