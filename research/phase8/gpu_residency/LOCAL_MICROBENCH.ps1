@@ -42,9 +42,13 @@ if (-not $vkExe) {
 
 $vkCsv = Join-Path $outDir "VULKAN_PHASE8_LOCAL.csv"
 "mode,width_or_nkv,rows_or_nkv,cols_or_ntokens,batch,iterations,median_ns,p95_ns,logical_weight_bytes,device" | Set-Content $vkCsv
+# Replicate 64 routed experts so even narrow widths expose enough parallel rows.
+# This is still a small synthetic benchmark: about 21 MB of expert weights at width96
+# and about 113 MB at width512, with no model download.
 foreach ($width in @(96,112,128,144,256,512)) {
   foreach ($shape in @(@($width,2048),@(2048,$width))) {
-    & $vkExe int4 (Join-Path $Root "$BuildDir/int4_routed_matvec.spv") $shape[0] $shape[1] 4 $Iterations | Add-Content $vkCsv
+    $replicatedRows = $shape[0] * 64
+    & $vkExe int4 (Join-Path $Root "$BuildDir/int4_routed_matvec.spv") $replicatedRows $shape[1] 4 $Iterations $width | Add-Content $vkCsv
   }
 }
 foreach ($nkv in @(2048,8192,32768)) {

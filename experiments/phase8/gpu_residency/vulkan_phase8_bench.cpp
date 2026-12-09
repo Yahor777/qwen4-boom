@@ -32,8 +32,9 @@ int main(int argc,char**argv){
     if(argc<5){std::cerr<<"usage: int4 shader rows cols batch iterations | qsa shader nkv ntok iterations\n";return 64;}
     std::string mode=argv[1],spvpath=argv[2];
     uint32_t rows=0,cols=0,batch=1,nkv=0,ntok=1,iters=10;
+    uint32_t width_label=0;
     if(mode=="int4"){
-      if(argc<7)return 64; rows=(uint32_t)std::stoul(argv[3]); cols=(uint32_t)std::stoul(argv[4]); batch=(uint32_t)std::stoul(argv[5]); iters=(uint32_t)std::stoul(argv[6]);
+      if(argc<7)return 64; rows=(uint32_t)std::stoul(argv[3]); cols=(uint32_t)std::stoul(argv[4]); batch=(uint32_t)std::stoul(argv[5]); iters=(uint32_t)std::stoul(argv[6]); width_label=argc>7?(uint32_t)std::stoul(argv[7]):rows;
     } else if(mode=="qsa"){
       if(argc<6)return 64; nkv=(uint32_t)std::stoul(argv[3]); ntok=(uint32_t)std::stoul(argv[4]); iters=(uint32_t)std::stoul(argv[5]);
     } else return 64;
@@ -106,13 +107,13 @@ int main(int argc,char**argv){
     vkUpdateDescriptorSets(dev,4,wr,0,nullptr);
 
     uint32_t push[4]={};
-    uint32_t groups=1;
-    if(mode=="int4"){push[0]=rows;push[1]=cols;push[2]=batch;push[3]=blocks;groups=(rows+127)/128;}
-    else{push[0]=nkv;push[1]=ntok;push[2]=64;push[3]=128;groups=(nkv*ntok+127)/128;}
+    uint32_t groups_x=1,groups_y=1;
+    if(mode=="int4"){push[0]=rows;push[1]=cols;push[2]=batch;push[3]=blocks;groups_x=(rows+127)/128;}
+    else{push[0]=nkv;push[1]=ntok;push[2]=64;push[3]=128;groups_x=(nkv+63)/64;groups_y=(ntok+7)/8;}
     std::vector<double> times;
     for(uint32_t r=0;r<iters;r++){
       VK_CHECK(vkResetCommandBuffer(cmd,0));VK_CHECK(vkBeginCommandBuffer(cmd,&bi));
-      vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipe);vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,playout,0,1,&ds,0,nullptr);vkCmdPushConstants(cmd,playout,VK_SHADER_STAGE_COMPUTE_BIT,0,16,push);vkCmdDispatch(cmd,groups,1,1);
+      vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipe);vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,playout,0,1,&ds,0,nullptr);vkCmdPushConstants(cmd,playout,VK_SHADER_STAGE_COMPUTE_BIT,0,16,push);vkCmdDispatch(cmd,groups_x,groups_y,1);
       VK_CHECK(vkEndCommandBuffer(cmd));
       auto t0=std::chrono::steady_clock::now();VK_CHECK(vkQueueSubmit(queue,1,&sub,VK_NULL_HANDLE));VK_CHECK(vkQueueWaitIdle(queue));auto t1=std::chrono::steady_clock::now();
       times.push_back(std::chrono::duration<double,std::nano>(t1-t0).count());
@@ -128,8 +129,8 @@ int main(int argc,char**argv){
     std::sort(times.begin(),times.end());
     double med=times[times.size()/2],p95=times[std::min(times.size()-1,(size_t)(times.size()*0.95))];
     uint64_t logical=(mode=="int4"?sizes[0]+sizes[1]:sizes[1]);
-    uint32_t a=mode=="int4"?rows:nkv,b=mode=="int4"?cols:ntok,c=mode=="int4"?batch:0;
-    std::cout<<mode<<","<<a<<","<<a<<","<<b<<","<<c<<","<<iters<<","<<(uint64_t)med<<","<<(uint64_t)p95<<","<<logical<<","<<props.deviceName<<"\n";
+    uint32_t a=mode=="int4"?width_label:nkv,b=mode=="int4"?cols:ntok,c=mode=="int4"?batch:0;
+    std::cout<<mode<<","<<a<<","<<rows<<","<<b<<","<<c<<","<<iters<<","<<(uint64_t)med<<","<<(uint64_t)p95<<","<<logical<<","<<props.deviceName<<"\n";
     return 0;
   }catch(const std::exception&e){std::cerr<<"VULKAN_BENCH_BLOCKED: "<<e.what()<<"\n";return 3;}
 }

@@ -101,8 +101,8 @@ Inspected upstream `llama.cpp` support is real but incomplete for this project:
 
 Prepared, without model download:
 
-- `vulkan/int4_routed_matvec.comp`: standalone q4_0-layout routed matvec control;
-- `vulkan/qsa_f16_indexer.comp`: direct F16 QSA indexer control;
+- `vulkan/int4_routed_matvec.comp`: standalone q4_0-layout routed matvec control, replicated over 64 experts in the local script for GPU parallelism;
+- `vulkan/qsa_f16_indexer.comp`: tiled direct-F16 QSA indexer control following the production BK64/BT8 shape, without mask traffic;
 - `vulkan_phase8_bench.cpp`: minimal Vulkan runner;
 - `int4_cpu_benchmark.cpp`: CPU control benchmark;
 - `LOCAL_MICROBENCH.ps1`: local build/run script;

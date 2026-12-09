@@ -81,6 +81,9 @@ The script downloads no model files and no external dependencies. It writes `loc
 
 If device creation, shader module creation, feature enablement, or dispatch fails on RX570/gfx803, preserve the stderr and report the result as **BLOCKED**. Do not substitute CPU or llvmpipe results for RX570 measurements.
 
+
+The int4 Vulkan mode replicates 64 routed expert matrices so narrow widths expose enough GPU parallelism. It measures synthetic weight streaming/compute, not a production llama.cpp `mul_mat_id` kernel. The QSA shader uses the production-like BK64/BT8 tiling shape but omits mask traffic; treat it as a focused F16 indexer control rather than a complete attention implementation.
+
 ## Target-machine interpretation rules
 
 1. Record GPU name, driver version, Vulkan version, CPU model, RAM, OS, and power mode.
