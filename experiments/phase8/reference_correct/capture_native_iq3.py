@@ -82,7 +82,12 @@ def main():
         proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, env=env)
         th = threading.Thread(target=poll, daemon=True)
         th.start()
-        rc = proc.wait(timeout=240)
+        try:
+            rc = proc.wait(timeout=240)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+            rc = -999
     stop.set()
     th.join(timeout=1)
     wall = time.time() - t0

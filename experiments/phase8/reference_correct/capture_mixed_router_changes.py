@@ -98,7 +98,12 @@ def run_capture(name, mode, alloc=None, timeout=180):
     with (dump / "run.log").open("w") as lf:
         proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, env=env)
         th = threading.Thread(target=poll, daemon=True); th.start()
-        rc = proc.wait(timeout=timeout)
+        try:
+            rc = proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+            rc = -999
     stop.set(); th.join(timeout=1)
     wall = time.time() - t0
     if rc != 0:
