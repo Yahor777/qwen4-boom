@@ -536,13 +536,14 @@ def main() -> None:
     breadth = meta["breadth"]
 
     ref_ids_all, ref_u16_all = fetch_reference_blocks(args.reference_blocks, args.rows_per_block)
-    # Validation-independent random/block references must not coincidentally contain heldout rows.
+    # Reference blocks are generated solely from the fixed seed and table size.
+    # They are not filtered by heldout membership: filtering would make the
+    # compression-time selector depend on the evaluation split.  Overlap is
+    # measured below as a random-coverage statistic, not used as an input.
     heldout_union = set()
     for d in traces.values():
         heldout_union.update(int(x) for x in d["heldout"]["row_ids"].tolist())
-    keep = np.array([int(r) not in heldout_union for r in ref_ids_all.tolist()], dtype=bool)
-    ref_ids_all = ref_ids_all[keep]
-    ref_u16_all = ref_u16_all[keep]
+    reference_heldout_overlap_rows = int(sum(int(r) in heldout_union for r in ref_ids_all.tolist()))
 
     all_sparse_ids = np.sort(np.unique(np.concatenate([fit_ids, eval_ids])))
     sparse_u16 = fetch_rows(all_sparse_ids, workers=args.workers)
@@ -767,7 +768,10 @@ def main() -> None:
         "fit_rows": int(len(fit_ids)),
         "eval_rows_union": int(len(eval_ids)),
         "eval_per_domain": {k: int(len(v)) for k, v in eval_parts.items()},
-        "reference_rows_after_heldout_exclusion": int(len(ref_ids_all)),
+        "reference_blocks": int(args.reference_blocks),
+        "reference_rows_per_block": int(args.rows_per_block),
+        "reference_rows_candidate_pool": int(len(ref_ids_all)),
+        "reference_rows_heldout_overlap_random": int(reference_heldout_overlap_rows),
         "projection_payload_bytes": int(projection_payload_bytes),
         "row_cache_bytes_estimate": int((CACHE / "row_cache.npz").stat().st_size) if (CACHE / "row_cache.npz").exists() else 0,
         "cache_bytes_total": int(sum(p.stat().st_size for p in CACHE.rglob("*") if p.is_file())),

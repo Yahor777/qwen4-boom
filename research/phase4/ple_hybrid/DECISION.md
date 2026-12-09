@@ -20,10 +20,10 @@
 | Метрика target `f=1%, k=3, R=65536, locally-linear` | Hybrid | Scalar1 | Hybrid/Scalar1 |
 |---|---:|---:|---:|
 | Physical size, bytes/row | **14.670832473** | 18.000000 | **0.815×** |
-| Frequency-weighted projection error¹ | **0.517702** | 0.565037 | **0.916× лучше** |
-| Unseen-calibration rows projection error | **0.839227** | 0.573556 | **1.463× хуже** |
-| Heldout singleton rows projection error | **0.814231** | 0.572976 | **1.421× хуже** |
-| Worst-domain projection error (Russian) | **0.839339** | 0.577918 | **1.452× хуже** |
+| Frequency-weighted projection error¹ | **0.517601** | 0.565037 | **0.916× лучше** |
+| Unseen-calibration rows projection error | **0.838929** | 0.573556 | **1.463× хуже** |
+| Heldout singleton rows projection error | **0.813896** | 0.572976 | **1.420× хуже** |
+| Worst-domain projection error (Russian) | **0.839220** | 0.577918 | **1.452× хуже** |
 
 ¹ В скрипте это usage-weighted mean с весом `max(heldout_count,1)`; поэтому unseen rows не имеют нулевой вес. Даже эта aggregate-метрика выглядит лучше только из-за exact hot rows и скрывает провал на редком хвосте.
 
@@ -33,10 +33,10 @@
 |---|---:|---:|---:|
 | Exact hit среди seen-in-calibration eval rows | **100.000%** | — | — |
 | Exact hit среди unseen-calibration eval rows | 1.976% | — | — |
-| Frequency-weighted projection error | **0.373127** | 0.565037 | **0.660× лучше** |
-| Unseen projection error | **0.840018** | 0.573556 | **1.465× хуже** |
-| Singleton projection error | **0.766304** | 0.572976 | **1.337× хуже** |
-| Worst-domain projection error | **0.817337** | 0.577918 | **1.414× хуже** |
+| Frequency-weighted projection error | **0.373026** | 0.565037 | **0.660× лучше** |
+| Unseen projection error | **0.839719** | 0.573556 | **1.464× хуже** |
+| Singleton projection error | **0.765969** | 0.572976 | **1.337× хуже** |
+| Worst-domain projection error | **0.817218** | 0.577918 | **1.414× хуже** |
 
 Следовательно, проблема не только в субоптимальном выборе exact rows. Основная проблема — сама sparse reconstruction unseen/rare rows.
 
@@ -115,16 +115,17 @@ Per-domain unique-row overlap:
 Независимый validator `experiments/phase4/ple_hybrid/validate_phase4_results.py` проверил:
 
 - повторное вычисление dataset hashes и split;
+- использование именно тех `reference_blocks/rows_per_block`, которые записаны в manifest;
+- непустой target reference dictionary (`65,536` rows);
+- overlap random references с heldout как statistic split-independent sample;
 - target physical bytes независимой формулой;
-- отсутствие heldout rows в selected random-block reference dictionaries;
-- корректность count после фильтрации;
 - допустимые evidence labels;
 - отсутствие end-to-end metrics, ошибочно помеченных как row screen;
 - непустые raw/aggregate outputs.
 
 Итог аудита: **10/10 checks passed**, `results/phase4/ple_hybrid/AUDIT.json`.
 
-Важная деталь: до фильтрации в raw downloaded random reference blocks действительно было 34 пересечения с heldout из 67,584 rows. Они были исключены перед выбором dictionaries; в selected block references пересечение **0/86,016**. Это зафиксировано в audit как контроль реальной фильтрации.
+Важная methodological correction после review: первоначальная фильтрация random references по heldout membership сама являлась использованием evaluation split и поэтому удалена. Теперь reference sample строго split-independent. В нём есть **34** случайных overlap rows из 67,584; ожидание для random sample — **34.745**, upper audit bound — **104.234**. Это не leakage: overlap не использовался для selection. В eval sample ровно **1** row входит в target reference dictionary. Sensitivity без этой row почти не меняет результат: target unseen error `0.839324` вместо `0.838929`, singleton `0.814285` вместо `0.813896`; verdict не меняется.
 
 ## 4. Exact physical byte accounting
 
@@ -182,10 +183,10 @@ Projection-relative error — **SURROGATE** метрика: норма ошиб�
 | Scalar2 Lloyd/RMS | 34.000000 | 0.317366 | 0.312037 | 0.319831 | 0.319134 | 0.323223 |
 | Scalar4 affine | 68.000000 | 0.091535 | 0.089460 | 0.092392 | 0.092215 | 0.093222 |
 | Exact-only `f=1%` | 2.685977 | 0.869695 | 0.601517 | 0.979304 | 0.948877 | 0.973958 |
-| Sparse-only LL `k=3`, no exact | 12.230832 | 0.849044 | 0.829249 | 0.855072 | 0.854215 | 0.859973 |
-| Hybrid nearest uniform `f=1%, k=3` | 8.730832 | 0.750907 | 0.521045 | 0.844133 | 0.818887 | 0.844075 |
-| Hybrid locally-linear target `f=1%, k=3` | **14.670832** | **0.746424** | **0.517702** | **0.839227** | **0.814231** | **0.839339** |
-| Hybrid calibration-coverage upper bound | **14.670832** | **0.664884** | **0.373127** | **0.840018** | **0.766304** | **0.817337** |
+| Sparse-only LL `k=3`, no exact | 12.230832 | 0.848807 | 0.829147 | 0.854773 | 0.853880 | 0.859855 |
+| Hybrid nearest uniform `f=1%, k=3` | 8.730832 | 0.750852 | 0.521045 | 0.844063 | 0.818887 | 0.843985 |
+| Hybrid locally-linear target `f=1%, k=3` | **14.670832** | **0.746188** | **0.517601** | **0.838929** | **0.813896** | **0.839220** |
+| Hybrid calibration-coverage upper bound | **14.670832** | **0.664648** | **0.373026** | **0.839719** | **0.765969** | **0.817218** |
 
 Интерпретация:
 
@@ -220,9 +221,9 @@ Calibration-coverage upper bound:
 
 | k | bytes/row | mean | freq-weighted | unseen | singleton | worst-domain |
 |---:|---:|---:|---:|---:|---:|---:|
-| 1 | 6.750832 | 0.820894 | 0.568768 | 0.923175 | 0.895935 | 0.921611 |
-| 2 | 10.710832 | 0.780894 | 0.541444 | 0.877883 | 0.851920 | 0.875214 |
-| 3 | 14.670832 | 0.746424 | 0.517702 | 0.839227 | 0.814231 | 0.839339 |
+| 1 | 6.750832 | 0.820613 | 0.568640 | 0.922820 | 0.895552 | 0.921611 |
+| 2 | 10.710832 | 0.780652 | 0.541341 | 0.877577 | 0.851570 | 0.875233 |
+| 3 | 14.670832 | 0.746188 | 0.517601 | 0.838929 | 0.813896 | 0.839220 |
 
 `k=1→3` улучшает ошибку, но недостаточно и с затуханием. Даже `k=3` в 1.46× хуже Scalar1 на unseen. Нет основания предполагать, что `k>3` даст нужный разрыв в разумном размере: дополнительные coefficients/index bytes быстро приближают формат к Scalar2/Scalar4.
 
@@ -232,8 +233,8 @@ Calibration-coverage upper bound:
 
 | Method | bytes/row | mean | unseen | worst-domain |
 |---|---:|---:|---:|---:|
-| Nearest-uniform | 8.730832 | 0.750907 | 0.844133 | 0.844075 |
-| Locally linear | 14.670832 | 0.746424 | 0.839227 | 0.839339 |
+| Nearest-uniform | 8.730832 | 0.750852 | 0.844063 | 0.843985 |
+| Locally linear | 14.670832 | 0.746188 | 0.838929 | 0.839220 |
 
 Locally linear лишь немного лучше, несмотря на +6 bytes/non-exact row для BF16 coefficients. Это опровергает гипотезу, что небольшие least-squares coefficients существенно решают reconstruction problem.
 
@@ -244,9 +245,9 @@ Locally linear лишь немного лучше, несмотря на +6 byte
 | Dictionary | unseen | worst-domain |
 |---|---:|---:|
 | calibration-fit 4096 | 0.890891 | 0.896830 |
-| random block score 4096 | 0.838905 | 0.839220 |
-| random block score 16384 | 0.827136 | 0.826117 |
-| random block score 65536 | 0.839227 | 0.839339 |
+| random block score 4096 | 0.838767 | 0.839279 |
+| random block score 16384 | 0.826994 | 0.826117 |
+| random block score 65536 | 0.838929 | 0.839220 |
 
 Увеличение reference dictionary с 4096 до 65536 не даёт монотонного или существенного улучшения. Это согласуется с высокой размерностью rows: nearest-neighbor geometry здесь слабая, и простое увеличение reference count не решает проблему.
 
@@ -256,10 +257,10 @@ Locally linear лишь немного лучше, несмотря на +6 byte
 
 | Exact fraction | bytes/row | mean | freq-weighted | unseen | singleton | worst-domain |
 |---:|---:|---:|---:|---:|---:|---:|
-| 0% | 12.230832 | 0.849044 | 0.829249 | 0.855072 | 0.854215 | 0.859973 |
-| 0.1% | 12.474833 | 0.772830 | 0.556327 | 0.852784 | 0.835544 | 0.847845 |
-| 1% | 14.670832 | 0.746424 | 0.517702 | 0.839227 | 0.814231 | 0.839339 |
-| 10% | 36.630832 | 0.652935 | 0.420125 | 0.749930 | 0.725033 | 0.763746 |
+| 0% | 12.230832 | 0.848807 | 0.829147 | 0.854773 | 0.853880 | 0.859855 |
+| 0.1% | 12.474833 | 0.772594 | 0.556226 | 0.852486 | 0.835209 | 0.847727 |
+| 1% | 14.670832 | 0.746188 | 0.517601 | 0.838929 | 0.813896 | 0.839220 |
+| 10% | 36.630832 | 0.652942 | 0.420141 | 0.749939 | 0.725010 | 0.763627 |
 
 Даже `10%` exact rows при 36.63 bytes/row остаётся намного хуже Scalar2 (34 bytes/row, unseen 0.319831) и Scalar1 на unseen. Exact retention не является экономичным способом покрытия длинного хвоста.
 
@@ -269,13 +270,13 @@ Locally linear лишь немного лучше, несмотря на +6 byte
 
 | Domain | Hybrid projection | Scalar1 projection | Hybrid/Scalar1 |
 |---|---:|---:|---:|
-| Structured JSON | **0.441403** | 0.558366 | **0.791× лучше** |
-| JavaScript | 0.783789 | 0.574745 | 1.364× хуже |
-| Python | 0.768625 | 0.566560 | 1.357× хуже |
-| English | 0.781779 | 0.576125 | 1.357× хуже |
-| Math | 0.795728 | 0.570978 | **1.394× хуже** |
+| Structured JSON | **0.441458** | 0.558366 | **0.791× лучше** |
+| JavaScript | 0.781938 | 0.574745 | 1.360× хуже |
+| Python | 0.768895 | 0.566560 | 1.357× хуже |
+| English | 0.781711 | 0.576125 | 1.357× хуже |
+| Math | 0.795789 | 0.570978 | **1.394× хуже** |
 | Polish | 0.812821 | 0.572871 | **1.419× хуже** |
-| Russian | 0.839339 | 0.577918 | **1.452× хуже** |
+| Russian | 0.839220 | 0.577918 | **1.452× хуже** |
 
 Единственное исключение — structured JSON, где 77.5% heldout unique rows пересекаются с calibration. Это не переносится на math/multilingual/code и не выполняет worst-domain gate.
 
@@ -341,7 +342,7 @@ Cache usage исследования: около 134,666,378 bytes (~0.125 GiB),
 
 1. **Exact hot rows достаточно для качества.** Опровергнуто: exact-only `f=1%` имеет unseen error `0.979304`, почти zero-fill.
 2. **Frequency/usage exact retention поможет редким heldout rows.** Опровергнуто: даже upper bound сохраняет exact только 1.976% unseen eval rows; большинство unseen заранее неизвестны.
-3. **k≤3 nearest/locally-linear reconstruction достаточно.** Опровергнуто: unseen error `0.839227` против `0.573556` у Scalar1.
+3. **k≤3 nearest/locally-linear reconstruction достаточно.** Опровергнуто: unseen error `0.838929` против `0.573556` у Scalar1.
 4. **Locally linear coefficients существенно лучше uniform nearest.** В основном опровергнуто: улучшение незначительное и не меняет verdict.
 5. **Увеличение shared reference rows решит проблему.** Не подтверждено: scaling 4096→65536 не даёт монотонного выигрыша.
 6. **Aggregate/frequency-weighted metric достаточна.** Опровергнуто: target frequency-weighted лучше Scalar1 на 8.4%, но unseen/singleton/worst-domain хуже на 42–45%.
@@ -373,10 +374,10 @@ Cache usage исследования: около 134,666,378 bytes (~0.125 GiB),
 | Criterion | Required | Observed | Pass? |
 |---|---:|---:|---|
 | Size | <18 bytes/row | 14.670832 | **YES** |
-| Frequency-weighted | ≤0.565037 | 0.517702 | **YES** |
-| Unseen | ≤0.573556 | 0.839227 | **NO** |
-| Singleton | ≤0.572976 | 0.814231 | **NO** |
-| Worst-domain | ≤0.577918 | 0.839339 | **NO** |
+| Frequency-weighted | ≤0.565037 | 0.517601 | **YES** |
+| Unseen | ≤0.573556 | 0.838929 | **NO** |
+| Singleton | ≤0.572976 | 0.813896 | **NO** |
+| Worst-domain | ≤0.577918 | 0.839220 | **NO** |
 
 Итог:
 

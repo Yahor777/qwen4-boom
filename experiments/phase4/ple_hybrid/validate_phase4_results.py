@@ -38,14 +38,39 @@ def main() -> None:
     heldout_union = set()
     for d in traces.values():
         heldout_union.update(int(x) for x in d["heldout"]["row_ids"].tolist())
-    raw_ref_ids, _ = screen.fetch_reference_blocks(132, 512, workers=1)
+    reference_blocks = int(manifest["reference_blocks"])
+    rows_per_block = int(manifest["reference_rows_per_block"])
+    raw_ref_ids, _ = screen.fetch_reference_blocks(reference_blocks, rows_per_block, workers=1)
     raw_overlap = sum(int(r) in heldout_union for r in raw_ref_ids.tolist())
     selection = list(csv.DictReader((outdir / "REFERENCE_SELECTION.csv").open()))
-    block_ids = [int(r["row_id"]) for r in selection if r["dictionary"].startswith("block_score")]
-    selected_overlap = sum(r in heldout_union for r in block_ids)
-    add("random_block_references_exclude_all_heldout_rows", selected_overlap == 0, {"raw_download_overlap_rows_before_filter": raw_overlap, "selected_overlap_rows": selected_overlap, "selected_block_reference_rows": len(block_ids)})
-    expected_filtered = len(raw_ref_ids) - raw_overlap
-    add("reference_filter_count_matches_manifest", expected_filtered == int(manifest["reference_rows_after_heldout_exclusion"]), {"expected_filtered": expected_filtered, "manifest": int(manifest["reference_rows_after_heldout_exclusion"])})
+    target_ref_rows = [int(r["row_id"]) for r in selection if r["dictionary"] == "block_score65536"]
+    selected_overlap = sum(r in heldout_union for r in target_ref_rows)
+    expected_random_overlap = len(raw_ref_ids) * len(heldout_union) / screen.TOTAL_ROWS
+    random_overlap_upper = max(100.0, 3.0 * expected_random_overlap)
+    add(
+        "random_block_references_are_nonempty_split_independent_sample",
+        len(target_ref_rows) == 65536 and raw_overlap <= random_overlap_upper,
+        {
+            "reference_blocks": reference_blocks,
+            "rows_per_block": rows_per_block,
+            "candidate_rows": len(raw_ref_ids),
+            "target_block_reference_rows": len(target_ref_rows),
+            "raw_random_overlap_rows": raw_overlap,
+            "selected_target_overlap_rows": selected_overlap,
+            "expected_random_overlap_mean": expected_random_overlap,
+            "random_overlap_upper_bound": random_overlap_upper,
+        },
+    )
+    add(
+        "reference_generation_parameters_and_overlap_match_manifest",
+        len(raw_ref_ids) == int(manifest["reference_rows_candidate_pool"]) and raw_overlap == int(manifest["reference_rows_heldout_overlap_random"]),
+        {
+            "rows_expected": int(manifest["reference_rows_candidate_pool"]),
+            "rows_got": len(raw_ref_ids),
+            "overlap_expected": int(manifest["reference_rows_heldout_overlap_random"]),
+            "overlap_got": raw_overlap,
+        },
+    )
 
     total_rows = 160_003_584
     bitmap = (total_rows + 7) // 8

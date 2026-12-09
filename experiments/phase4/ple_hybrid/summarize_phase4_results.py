@@ -74,6 +74,41 @@ def overlap_stats():
     }
 
 
+def reference_overlap_sensitivity(method_names):
+    refs = {
+        int(r["row_id"])
+        for r in csv.DictReader((OUT / "REFERENCE_SELECTION.csv").open())
+        if r["dictionary"] == "block_score65536"
+    }
+    raw = list(csv.DictReader((OUT / "HYBRID_ROW_MEASUREMENTS.csv").open()))
+    out = {}
+    for method in method_names:
+        sub = [r for r in raw if r["method"] == method]
+        overlap_rows = [r for r in sub if int(r["row_id"]) in refs]
+        clean = [r for r in sub if int(r["row_id"]) not in refs]
+
+        def mean(rows, pred=lambda r: True):
+            xs = [float(r["projection_relative"]) for r in rows if pred(r)]
+            return sum(xs) / len(xs) if xs else None
+
+        def weighted(rows):
+            vals = [(float(r["projection_relative"]), max(1, int(r["heldout_count"]))) for r in rows]
+            return sum(v * w for v, w in vals) / sum(w for _, w in vals) if vals else None
+
+        out[method] = {
+            "eval_rows": len(sub),
+            "rows_in_reference_dictionary": len(overlap_rows),
+            "unseen_rows_in_reference_dictionary": sum(int(r["seen_in_calibration"]) == 0 for r in overlap_rows),
+            "excluding_reference_rows": {
+                "projection_relative_mean": mean(clean),
+                "frequency_weighted_projection": weighted(clean),
+                "unseen_calibration_projection_mean": mean(clean, lambda r: int(r["seen_in_calibration"]) == 0),
+                "singleton_heldout_projection_mean": mean(clean, lambda r: int(r["heldout_singleton"]) == 1),
+            },
+        }
+    return out
+
+
 def main():
     methods = rows_by_method()
     target = methods["hybrid_locally_linear_k3_block_score65536_f0.01"]
@@ -146,6 +181,10 @@ def main():
         "k_scaling_block_score65536_f0.01": k_scaling,
         "exact_fraction_scaling_locally_linear_k3": fraction_scaling,
         "exact_hit_breakdown": exact_hit_breakdown(),
+        "reference_overlap_sensitivity": reference_overlap_sensitivity([
+            "hybrid_locally_linear_k3_block_score65536_f0.01",
+            "hybrid_locally_linear_k3_block_score65536_calib_coverage_upper_f0.01",
+        ]),
         "coverage_overlap": overlap_stats(),
     }
     (OUT / "KEY_RESULTS.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

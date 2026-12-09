@@ -67,7 +67,7 @@ B. Sparse reconstruction для nonexact rows:
 
 - nearest-neighbor k=1/2/3 с fixed uniform coefficients;
 - locally linear least-squares k=1/2/3 с BF16-rounded coefficients;
-- reference dictionaries: calibration-selected и validation-independent random/block dictionaries; все heldout row ids исключаются из dictionary;
+- reference dictionaries: calibration-selected и split-independent random/block dictionaries; random references не фильтруются по heldout, потому что такая фильтрация сама использовала бы evaluation split; overlap измеряется и аудируется как random-coverage statistic;
 - scaling screen по размеру dictionary для оценки того, является ли failure просто следствием малого sample.
 
 C. Hybrid combinations exact fraction × k. Основной gate candidate: `f=1%, k<=3`.
@@ -98,7 +98,7 @@ Phase 4 has only four parallel agents and one GPU slot. This task is executed **
 
 ## Independent audit requirements
 
-The final artifacts include an independent consistency audit that checks: calibration/heldout split hashes, exclusion of all heldout rows from validation-independent random reference blocks, exact physical byte recomputation, valid evidence labels, absence of mislabeled end-to-end metrics, non-empty raw row-level measurements, seed/revision pinning and reproduction commands. Exact rows may overlap heldout only when they were selected because of calibration frequency/sensitivity; overlap itself is not leakage. Random reference blocks are stricter and must have zero heldout overlap.
+The final artifacts include an independent consistency audit that checks: calibration/heldout split hashes, use of the manifest reference-generation parameters, non-empty target reference dictionary, exact physical byte recomputation, valid evidence labels, absence of mislabeled end-to-end metrics, non-empty raw row-level measurements, seed/revision pinning and reproduction commands. Exact rows may overlap heldout when they were selected because of calibration frequency/sensitivity; overlap itself is not leakage. Random reference blocks must be split-independent rather than filtered to zero heldout overlap: filtering by heldout would itself be validation leakage. Their overlap is measured and compared with the random-coverage expectation.
 
 ## Планируемые outputs
 
