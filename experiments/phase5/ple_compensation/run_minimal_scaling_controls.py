@@ -6,6 +6,7 @@ Fitting uses calibration positions only; validation is never used for fitting.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import sys
@@ -54,10 +55,21 @@ def bf16_scalar(x: float) -> float:
     return float(torch.tensor(x, dtype=torch.float32).to(torch.bfloat16).float())
 
 
+def resolve_activation_path(manifest: dict, explicit: str | None) -> Path:
+    if explicit:
+        return Path(explicit)
+    raw = manifest.get("output") or str(LOCAL / "teacher_activations_s256_all.npz")
+    path = Path(raw)
+    return path if path.is_absolute() else ROOT / path
+
+
 def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--activations", default=None, help="Optional explicit teacher archive; defaults to TEACHER_EXTRACTION_MANIFEST output.")
+    args = ap.parse_args()
     torch.set_grad_enabled(False)
-    z = np.load(LOCAL / "teacher_activations_s256_all.npz")
     manifest = json.loads((RESULTS / "TEACHER_EXTRACTION_MANIFEST.json").read_text())
+    z = np.load(resolve_activation_path(manifest, args.activations))
     ck = HfStreamingCheckpoint(REPO, revision=REVISION, cache_dir=CACHE, timeout=60)
     w = load_ple_weights(ck)
     domains = list(DOMAINS)
@@ -84,7 +96,7 @@ def main() -> None:
         }
 
     rows = []
-    fits = {"evidence": "MEASURED(bounded local functional control)", "validation_used_for_fitting": False, "methods": {}}
+    fits = {"evidence": "MEASURED(bounded local functional control)", "validation_used_for_fitting": False, "activation_archive": str(resolve_activation_path(manifest, args.activations)), "methods": {}}
     for bits in (1, 2):
         eq = {}
         outs0 = {}
