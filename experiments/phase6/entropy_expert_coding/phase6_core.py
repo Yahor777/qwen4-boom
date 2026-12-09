@@ -196,9 +196,9 @@ def huffman_blocks_accounting(symbol_payloads: list[bytes], block_symbols: int, 
     arrays = [p if isinstance(p, np.ndarray) else np.frombuffer(p, dtype=np.uint8).astype("<u2") for p in symbol_payloads]
     arrays = [a.astype("<u2", copy=False) for a in arrays]
     if arrays:
-        # Equal-size blocks must align with every stored matrix. Gate/up matrices
-        # are exactly twice the down matrices in this expert layout, so using the
-        # first matrix size would skip offsets for every second down matrix.
+        # Equal-size blocks must align with every stored matrix. Different matrix
+        # families can have different flattened lengths in other expert layouts,
+        # so using only the first length can skip offsets for later matrices.
         block_symbols = math.gcd(block_symbols, *(len(a) for a in arrays))
     with tempfile.TemporaryDirectory(prefix=tag) as td:
         inp = Path(td) / "symbols.u16"; outp = Path(td) / "symbols.qh6"
