@@ -13,6 +13,15 @@ OUT_DIR=${OUT_DIR:-$QWEN4BOOM_ROOT/data/phase5_activation_dump_test}
 CORPUS=${CORPUS:-$SCRIPT_DIR/mixed_activation_corpus.txt}
 THREADS=${THREADS:-8}
 
+abspath() {
+  python3 -c 'import os,sys; print(os.path.abspath(os.path.expanduser(sys.argv[1])))' "$1"
+}
+LLAMA_CPP_ROOT=$(abspath "$LLAMA_CPP_ROOT")
+MODEL_FIRST=$(abspath "$MODEL_FIRST")
+NGRAM_BF16=$(abspath "$NGRAM_BF16")
+OUT_DIR=$(abspath "$OUT_DIR")
+CORPUS=$(abspath "$CORPUS")
+
 # Optional regeneration of the mixed corpus from the small domain files. The exact
 # corpus used for the committed measurements is packaged beside this script because
 # english_2048.txt is not present in the base branch.
@@ -39,6 +48,17 @@ PY
 fi
 
 sha256sum "$CORPUS"
+BIN="$LLAMA_CPP_ROOT/build-cpu/bin/llama-imatrix"
+for required in "$BIN" "$MODEL_FIRST" "$NGRAM_BF16" "$CORPUS"; do
+  if [[ ! -e "$required" ]]; then
+    echo "missing capture input: $required" >&2
+    exit 1
+  fi
+done
+if [[ ! -x "$BIN" ]]; then
+  echo "llama-imatrix is not executable: $BIN" >&2
+  exit 1
+fi
 SECOND_SHARD="$(dirname "$MODEL_FIRST")/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf"
 if [[ ! -e "$SECOND_SHARD" && ! -L "$SECOND_SHARD" ]]; then
   ln -s "$NGRAM_BF16" "$SECOND_SHARD"
