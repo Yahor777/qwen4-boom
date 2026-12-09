@@ -54,7 +54,17 @@ Using the warm 6-thread batch-1 median `0.000205999 s` per representative projec
 | normal batch1 main routed experts | 0.197759 s/token | **5.06 tok/s** |
 | MTP batch3 unique main experts + draft/catch-up | 0.599299 s/step | **2.25 accepted tok/s** at assumed 1.35 accepted |
 
-These are **not full-model predictions**. They exclude dense GPU execution, attention, KV/indexer traffic, GDN state, lm_head, PCIe, synchronization and all other components. They are also VM measurements scaled analytically. Nevertheless they show that the current exact QMoE kernel implementation is not close to the required throughput: even perfect overlap cannot turn this kernel-only bottleneck into 100 tok/s.
+These first numbers are **kernel-only bottleneck screens**, not full-model predictions. `RUNTIME_COMPONENTS.json` also substitutes the measured CPU kernel into the full PR20 schedule while leaving dense GPU execution, KV/indexer traffic, GDN state, MTP draft/catch-up weights, PCIe and acceptance assumptions analytical:
+
+| PR20 scenario after CPU substitution | serialized accepted tok/s | ideal-overlap envelope |
+|---|---:|---:|
+| 8K normal batch1, no cache PCIe | 4.76 | 5.06 |
+| 8K MTP batch3, assumed 1.35 accepted, no cache PCIe | 2.28 | 2.35 |
+| 8K MTP batch3, cache over PCIe | 2.22 | 2.35 |
+| 1M normal batch1, cache over PCIe | 1.85 | 3.01 |
+| 1M MTP batch3, assumed 1.35 accepted, cache over PCIe | 1.31 | 2.35 |
+
+These are not RX570 measurements. They are VM-measured CPU kernels plus PR20 analytical bandwidth/cache terms. Nevertheless they show that the current exact QMoE kernel implementation is not close to the required throughput: even perfect overlap cannot turn this kernel bottleneck into 100 tok/s.
 
 The key reason is arithmetic volume: normal decoding touches 8 experts x 40 layers x 3 projections = **960 expert projections/token**. Sparse random routing means batch-3 verification has little expert reuse: mean multiplicity is near one under the PR20 random-control model. A compressed format alone does not remove instruction/decoding cost.
 

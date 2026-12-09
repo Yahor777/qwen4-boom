@@ -124,6 +124,39 @@ def runtime_components():
     catchup_projection_count = u3 * 3
     mtp_extra_expert_s = (draft_projection_count + catchup_projection_count) * qmoe_b1
 
+    # Substitute the measured main routed-expert kernel into every PR20 schedule scenario.
+    # Other components remain PR20 analytical sensitivity terms because this VM cannot measure RX570.
+    phase6_path = ROOT / "research/phase6/hardware_codesign/LATENCY_MODEL.json"
+    substituted_scenarios = []
+    if phase6_path.exists():
+        phase6 = json.loads(phase6_path.read_text())
+        for scen in phase6["scenarios"]:
+            n = int(scen["verify_batch_positions"])
+            u = unique_experts_random(n)
+            measured_cpu = N_MAIN_LAYERS * u * 3 * qmoe_b1
+            parts = dict(scen["optimistic_component_seconds"])
+            old_cpu = parts["cpu_expert_weight_or_compute_s"]
+            parts["cpu_expert_weight_or_compute_s"] = measured_cpu
+            serialized = sum(parts.values())
+            overlap = max(parts.values())
+            accepted = float(scen["accepted_tokens_per_verification_step_assumed"])
+            substituted_scenarios.append({
+                "name": scen["name"],
+                "context_tokens": scen["context_tokens"],
+                "verify_batch_positions": n,
+                "accepted_tokens_per_verification_step_assumed": accepted,
+                "cache_assumed_offloaded_over_pcie": scen["cache_assumed_offloaded_over_pcie"],
+                "traffic_bytes_per_verification_step": scen["traffic_bytes_per_verification_step"],
+                "optimistic_component_seconds_after_substitution": parts,
+                "pr20_cpu_expert_weight_or_compute_s": old_cpu,
+                "measured_main_routed_expert_cpu_s": measured_cpu,
+                "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+                "serialized_component_estimate_s_per_step": serialized,
+                "ideal_overlap_envelope_s_per_step": overlap,
+                "serialized_estimate_accepted_tok_per_s": accepted / serialized,
+                "ideal_overlap_envelope_accepted_tok_per_s": accepted / overlap,
+            })
+
     components = {
         "evidence_labels": {
             "kernel_times": "MEASURED on VM with synthetic QMoE-distribution controls; not target-hardware measurement",
@@ -173,6 +206,19 @@ def runtime_components():
             "normal_batch1_expert_kernel_only_tok_per_s": 1.0 / normal_expert_s,
             "mtp_batch3_expert_kernel_only_accepted_tok_per_s_at_1.35": 1.35 / (mtp_expert_s + mtp_extra_expert_s),
             "interpretation": "These are expert-kernel-only lower/upper views before dense GPU, attention, KV, GDN state, synchronization, PCIe and lm_head; they are not full-model predictions.",
+        },
+        "pr20_schedule_with_measured_main_expert_cpu": {
+            "method": "replace only cpu_expert_weight_or_compute_s in PR20 scenarios with measured QMoE rowdecode AVX2 projection scaling; all attention/KV/indexer/GDN/MTP/dense/PCIe terms remain PR20 analytical sensitivities",
+            "scenarios": substituted_scenarios,
+        },
+        "memory_residency": {
+            "source": "CACHE_BUDGET.csv",
+            "model_resident_bytes_multimodal_mtp_projected": MODEL_RESIDENT_BYTES,
+            "note": "host/gpu/disk placement is a byte-capacity budget, not a proven tensor placement schedule",
+        },
+        "speculative_acceptance": {
+            "values_are_assumptions_not_measurements": [1.0, 1.35, 1.5],
+            "bitwise_exactness": "batched verification can alter FP accumulation order at near ties; strict deterministic kernels are unproven",
         },
         "measured_kernel_matrix": measured["kernels"],
     }
