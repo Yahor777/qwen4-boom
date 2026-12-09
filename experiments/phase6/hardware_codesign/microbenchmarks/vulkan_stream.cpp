@@ -154,6 +154,15 @@ static int run(int argc, char ** argv) {
     VK_CHECK(vkBeginCommandBuffer(cmd, &bi));
     VkBufferCopy copy{0, 0, bytes};
     vkCmdCopyBuffer(cmd, staging.buffer, input.buffer, 1, &copy);
+    VkBufferMemoryBarrier input_barrier{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
+    input_barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    input_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    input_barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    input_barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    input_barrier.buffer = input.buffer;
+    input_barrier.offset = 0;
+    input_barrier.size = bytes;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 1, &input_barrier, 0, nullptr);
     VK_CHECK(vkEndCommandBuffer(cmd));
     VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
     submit.commandBufferCount = 1;
