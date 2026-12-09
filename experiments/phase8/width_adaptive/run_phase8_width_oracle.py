@@ -248,9 +248,9 @@ def int4_width_bytes(width: int) -> int:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--activation-dump", default=str(ROOT / "data/phase8_activation_dump_full"))
-    ap.add_argument("--corpus", default=str(ROOT / "experiments/phase6/entropy_expert_coding/mixed_activation_corpus.txt"))
-    ap.add_argument("--domain-labels", default=str(ROOT / "experiments/phase6/entropy_expert_coding/mixed_activation_corpus.txt.domains"))
-    ap.add_argument("--tokenizer", default=str(ROOT / "data/phase5_hf_cache/small/tokenizer-compat/tokenizer.json"))
+    ap.add_argument("--corpus", default=None)
+    ap.add_argument("--domain-labels", default=None)
+    ap.add_argument("--tokenizer", default=None)
     ap.add_argument("--hf-cache", default=str(ROOT / "data/phase5_hf_cache"))
     ap.add_argument("--output", default=str(ROOT / "results/phase8/width_adaptive"))
     args = ap.parse_args()
@@ -260,10 +260,45 @@ def main() -> None:
     outdir = Path(args.output)
     outdir.mkdir(parents=True, exist_ok=True)
 
-    corpus_path = Path(args.corpus)
-    labels_path = Path(args.domain_labels)
-    tokenizer_path = Path(args.tokenizer)
+    dump = Path(args.activation_dump).expanduser()
     ck = HfStreamingCheckpoint(REPO_ID, REVISION, args.hf_cache)
+    manifest = {}
+    manifest_path = dump / "capture_manifest.json"
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text())
+
+    if args.corpus is not None:
+        corpus_path = Path(args.corpus).expanduser()
+    elif (dump / "capture_corpus.txt").exists():
+        corpus_path = dump / "capture_corpus.txt"
+    elif manifest.get("corpus_path") and Path(manifest["corpus_path"]).expanduser().exists():
+        corpus_path = Path(manifest["corpus_path"]).expanduser()
+    else:
+        corpus_path = ROOT / "experiments/phase6/entropy_expert_coding/mixed_activation_corpus.txt"
+
+    if args.domain_labels is not None:
+        labels_path = Path(args.domain_labels).expanduser()
+    elif (dump / "capture_corpus.txt.domains").exists():
+        labels_path = dump / "capture_corpus.txt.domains"
+    elif manifest.get("domain_labels_path") and Path(manifest["domain_labels_path"]).expanduser().exists():
+        labels_path = Path(manifest["domain_labels_path"]).expanduser()
+    else:
+        labels_path = ROOT / "experiments/phase6/entropy_expert_coding/mixed_activation_corpus.txt.domains"
+
+    if args.tokenizer is not None:
+        tokenizer_path = Path(args.tokenizer).expanduser()
+    elif (dump / "capture_tokenizer.json").exists():
+        tokenizer_path = dump / "capture_tokenizer.json"
+    else:
+        ck.fetch_small_file("tokenizer-compat/tokenizer.json")
+        tokenizer_path = ck.cache_dir / "small/tokenizer-compat/tokenizer.json"
+
+    corpus_sha256 = sha(corpus_path.read_bytes())
+    labels_sha256 = sha(labels_path.read_bytes())
+    if manifest.get("corpus_sha256") and manifest["corpus_sha256"] != corpus_sha256:
+        raise RuntimeError(f"corpus hash mismatch for {dump}: capture used {manifest['corpus_sha256']}, selected {corpus_sha256}")
+    if manifest.get("domain_labels_sha256") and manifest["domain_labels_sha256"] != labels_sha256:
+        raise RuntimeError(f"domain label hash mismatch for {dump}: capture used {manifest['domain_labels_sha256']}, selected {labels_sha256}")
 
     rank_rows = []
     expert_summary_rows = []
@@ -284,7 +319,7 @@ def main() -> None:
 
     for layer in LAYERS:
         print(f"layer {layer}: loading activations", flush=True)
-        x, ids = load_layer_activation(args.activation_dump, layer)
+        x, ids = load_layer_activation(dump, layer)
         rows_total = len(x)
         doc_ids, row_domain, docs, hf_token_count, document_hash, labels_hash = exact_document_map(rows_total, corpus_path, tokenizer_path, labels_path)
         assignment, split_rows, domain_details, excluded_chunk_starts = document_splits(doc_ids, row_domain, rows_total)
