@@ -35,7 +35,7 @@ RX570 = {
 }
 RYZEN5600 = {
     "cores": 6,
-    "fp32_flops_per_core_cycle_avx2_fma": 16,
+    "fp32_flops_per_core_cycle_avx2_fma": 32,
     "clock_hz_assumed": 3.5e9,
     "dram_theoretical_bytes_per_s": 51.2e9,
     "dram_measured_approx_bytes_per_s": 42e9,
@@ -322,8 +322,8 @@ def main() -> None:
             },
         },
         "conclusions": {
-            "rx570_100tok_per_s": "NO-GO analytically: even the dense-path-only bandwidth ceiling is 142.7 tok/s at impossible 100% utilization and about 92.8 tok/s at 65%; CPU expert compute requires about 69% of idealized Ryzen 5600 peak before dequantization/overhead. External RX570 MoE measurement is only 24.6-27.9 tok/s.",
-            "strict_profile": "NO-GO: 2-core idealized expert-only ceiling is about 48.6 tok/s at 100% utilization before all other compute, and prior optimistic SSD/cache bound is about 1.67 tok/s.",
+            "rx570_100tok_per_s": "NO-GO analytically: even the dense-path-only bandwidth ceiling is 142.7 tok/s at impossible 100% utilization and about 92.8 tok/s at 65%; CPU expert compute requires about 34% of idealized Ryzen 5600 peak before dequantization/overhead. External RX570 MoE measurement is only 24.6-27.9 tok/s.",
+            "strict_profile": "NO-GO: 2-core idealized expert-only ceiling is about 97.1 tok/s at 100% utilization before all other compute, and prior optimistic SSD/cache bound is about 1.67 tok/s.",
             "storage": "A sub-10GB arithmetic rate point exists only with unvalidated Q1_0 experts plus the failed-quality 1GB PLE artifact; existing quality-measured complete artifacts are 21.27-37.30GB.",
         },
     }

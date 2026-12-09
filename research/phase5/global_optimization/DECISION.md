@@ -10,7 +10,7 @@
 2. **Самый маленький существующий complete artifact** — Unsloth `UD-IQ1_S` + shipped IQ4_NL engram — занимает **21,272,334,624 bytes** и уже имеет слабое vendor-measured quality: accuracy 89.6%, top-1 agreement 80.10%, mean KLD 0.3008.
 3. **Лучший quality-measured GSQ-RCO artifact** — `IQ3_XXS` + Q8_0 engram — занимает **37,298,401,760 bytes** при author-measured recovery 100.2%. Это quality reference, а не путь к 10GB.
 4. **100 tok/s на RX570 не подтверждается даже bandwidth/computation-first анализом.** Для самого агрессивного existing allocation dense-path-only ceiling — **142.7 tok/s при невозможных 100% utilization** и около **92.8 tok/s при sensitivity-case 65%**, ещё до routed experts, MTP, dequantization, KV, PCIe и runtime overhead. Независимое external measurement на RX570 8GB для похожего Qwen3.6-35B-A3B дало только **24.6–27.9 tok/s с MTP**.
-5. Strict profile **RAM ≤2GiB / VRAM ≤3GiB / CPU ≤2 cores / SSD ≤100MB/s** остаётся категорическим NO-GO: idealized 2-core expert-only compute ceiling около **48.6 tok/s при 100% utilization**, а ранний optimistic SSD/cache bound около **1.67 tok/s**.
+5. Strict profile **RAM ≤2GiB / VRAM ≤3GiB / CPU ≤2 cores / SSD ≤100MB/s** остаётся категорическим NO-GO: idealized 2-core expert-only compute ceiling около **97.1 tok/s даже при невозможных 100% utilization**, а ранний optimistic SSD/cache bound около **1.67 tok/s**.
 
 Это не universal impossibility proof для принципиально другой архитектуры или training-aware redevelopment. Это отрицательный ответ для post-hoc GGUF/quantization/runtime-комбинаций, исследованных в Phase 1–5.
 
@@ -232,7 +232,7 @@ Constants are upper-bound inputs, not measurements:
 - RX570 memory bandwidth: 224 GB/s;
 - Ryzen 5 5600 DDR4-3200 theoretical bandwidth: 51.2 GB/s;
 - approximate measured DRAM bandwidth from literature: about 42 GB/s;
-- assumed idealized Ryzen FP32 peak at 3.5GHz AVX2 FMA: 336 GFLOP/s.
+- assumed idealized Ryzen FP32 peak at 3.5GHz with two AVX2 FMA pipes: 672 GFLOP/s.
 
 Bounds for aggressive UD-IQ1_S-like split:
 
@@ -241,8 +241,8 @@ Bounds for aggressive UD-IQ1_S-like split:
 | RX570 dense weights only, 100% bandwidth utilization | 142.7 | impossible upper idealization |
 | same at sensitivity-case 65% utilization | 92.8 | already below 100 before experts/MTP/overhead |
 | all dense+active Q1 expert bytes on one 224GB/s memory system, 100% utilization | 127.8 | still unrealistic idealization |
-| Ryzen 5600 CPU expert-only compute at 100% utilization | 145.7 | before dequantization, cache misses, dense CPU work, OS, synchronization |
-| strict 2-core expert-only compute at 100% utilization | 48.6 | hard evidence against strict profile |
+| Ryzen 5600 CPU expert-only compute at 100% utilization | 291.3 | before dequantization, cache misses, dense CPU work, OS, synchronization |
+| strict 2-core expert-only compute at 100% utilization | 97.1 | already below 100 before dequantization, dense compute and all overhead |
 | strict SSD/cache prior optimistic Phase 2B bound | 1.67 | bandwidth-only, already optimistic |
 
 Это не measurement. Но он показывает отсутствие headroom: даже если storage fits, 100 tok/s требует почти идеального overlap GPU dense path, CPU experts, MTP verification, PCIe, memory and SSD.
