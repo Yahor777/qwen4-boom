@@ -1,6 +1,6 @@
 # Phase 4 expert_qat DECISION
 
-Дата: 2026-12-09. Ветка: `devin/phase4-expert-qat`. Измерительный commit: `b5e27c9cd576913ad6045f25c6a0e8492238d74d`.
+Дата: 2026-12-09. Ветка: `devin/phase4-expert-qat`. Измерительный commit: `b5e27c9cd576913ad6045f25c6a0e8492238d74d`; review fixes: `e27a0eb6db6805eb710f13165c73f7c4f0317f7f` и `c3afde47e7063cc5ebd496ca741b704ac969c3da`.
 
 ## Краткий verdict
 
@@ -129,6 +129,8 @@ BF16 reference для двух matrices одного expert: **6,291,456 bytes**
 - Uniform Q3/Q4 E256 не помещаются даже в expert-only 10 GB reference.
 - Uniform Q2 E256 помещается в expert-only 10 GB, но не в complete model и не в strict Phase 3 expert budget.
 - Отдельно обозначенный E160 projection тоже не решает strict budget для implemented Q2: minimum **5.192 GB** против **4.509 GB** budget. E160 не обучался и не валидировался; это только **PROJECTED** storage.
+
+Allocation table accounting также включён отдельно: compact runtime table использует 64-byte header и 8 bytes на expert (`layer`, `expert`, `kind`, `bits`, `group`), то есть **81,984 bytes** для 10,240 experts. В expert-only 10 GB reference allocation weights занимают **9,999,769,984 bytes**, а вместе с table — **9,999,851,968 bytes**. Этот scenario fits только как expert-only reference и не является complete-model feasibility.
 
 ### 3.2 Complete-model hard accounting
 
