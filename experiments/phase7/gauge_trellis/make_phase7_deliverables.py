@@ -15,11 +15,14 @@ OUT = ROOT / "results/phase7/gauge_trellis"
 
 
 
-def verified_upstream(rows):
+def verified_upstream(rows, audit):
     uses_trellis = any(r["method"].startswith("trellis") for r in rows)
     if not uses_trellis:
         return None
-    root = Path("/home/ubuntu/repos/lookatmyquant")
+    recorded = audit.get("lookatmyquant_path")
+    if not recorded:
+        raise RuntimeError("trellis results require DATA_AUDIT lookatmyquant_path from the measurement run")
+    root = Path(recorded)
     table = root / "cache/codes/trellis_L12_k1_T256_s0_ema.pt"
     if not (root / "opgraph/codes.py").exists() or not table.exists():
         raise RuntimeError("trellis results require the pinned LookAtMyQuant checkout and cached table")
@@ -30,6 +33,7 @@ def verified_upstream(rows):
     if commit != expected_commit or digest != expected_digest:
         raise RuntimeError(f"LookAtMyQuant provenance mismatch: commit {commit}, table sha256 {digest}")
     return {
+        "path": str(root),
         "commit": commit,
         "trellis_table": "cache/codes/trellis_L12_k1_T256_s0_ema.pt",
         "trellis_table_sha256": digest,
@@ -86,7 +90,7 @@ def main():
     if audit_path.exists():
         audit = json.loads(audit_path.read_text())
         corr = audit.get("channel_pearson_correlations", {})
-        provenance = verified_upstream(rows)
+        provenance = verified_upstream(rows, audit)
         if provenance is not None:
             audit["upstream_lookatmyquant"] = provenance
         else:

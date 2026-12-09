@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "experiments/phase7/gauge_trellis"))
 
 from run_phase7_screen import apply_scale, bf16_np, row_group_quant  # noqa: E402
+from make_phase7_deliverables import verified_upstream  # noqa: E402
 
 
 def swiglu(x, g, u, d):
@@ -70,3 +71,13 @@ def test_scalar_group_quantization_uses_priced_bf16_minima():
     expected_lo = bf16_np(np.array([0.1], dtype=np.float32))[0]
     assert dq[0, 0] == expected_lo
     assert dq.min() == expected_lo
+
+
+def test_trellis_provenance_requires_recorded_checkout_path():
+    rows = [{"method": "trellis1_upstream_ldlq_joint"}]
+    try:
+        verified_upstream(rows, {})
+    except RuntimeError as e:
+        assert "lookatmyquant_path" in str(e)
+    else:
+        raise AssertionError("missing provenance path was accepted")

@@ -18,6 +18,13 @@ Upstream trellis implementation:
 - trellis table `cache/codes/trellis_L12_k1_T256_s0_ema.pt`
 - table sha256 `cc851ed258c7a7a82ff28b00bacba0c93469608904ded3670815fa04ec08cde7`
 
+Clone/checkout example:
+
+```bash
+git clone https://github.com/ShinMegamiBoson/lookatmyquant /home/ubuntu/repos/lookatmyquant
+git -C /home/ubuntu/repos/lookatmyquant checkout 2d6dfc6528898fd09ed922d2edaad30aa6333cf4
+```
+
 The upstream package expects a SmolLM2 config at import time. For codec-only CPU reproduction, only the small `config.json` was placed in the Hugging Face cache; no SmolLM2 weights are needed.
 
 ## Exact command
@@ -35,7 +42,7 @@ python3 experiments/phase7/gauge_trellis/make_phase7_deliverables.py
 PYTHONPATH=src:. pytest -q tests/test_phase7_gauge_trellis.py
 ```
 
-Observed bounded runtime in this session: about 136 seconds for measurements. Observed test result: 5/5 passed for phase7 tests; 28/28 passed for the full test suite.
+Observed bounded runtime in this session: about 135 seconds for measurements. Observed test result: 6/6 passed for phase7 tests; 29/29 passed for the full test suite.
 
 ## Inputs
 

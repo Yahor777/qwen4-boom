@@ -262,6 +262,7 @@ def main():
     all_stats = {"layer_ids": [], "expert_ids": [], "up_norms": [], "down_norms": [], "down_max": [], "down_q10": [], "down_q50": [], "down_q90": [], "gate_norms": [], "contrib_norms": [], "activation_rms": [], "sensitivity": [], "scale_vectors": [], "slots": []}
     rd_rows = []; tok_rows = []; corr_rows = []; residuals = []
     audit = {"layers": {}, "splits": {k: len(v) for k, v in splits.items()}, "seed": SEED, "revision": REV,
+             "lookatmyquant_path": str(args.lookatmyquant.expanduser().resolve()),
              "corpus_path": str(corpus), "corpus_sha256": corpus_sha256, "domain_labels_path": str(domains_path), "domain_labels_sha256": labels_sha256, "capture_manifest": manifest,
              "tokenizer_path": str(tokenizer), "validation_use": "validation/test not used for expert selection, covariance, scale vectors, permutation, quantization allocation, or tuning"}
     from qwen4boom.hf_stream import tensor_bytes_to_float32  # noqa: PLC0415
