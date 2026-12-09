@@ -11,6 +11,20 @@
 - полный research diff сохранён как `experiments/phase8/reference_correct/llama_cpp_research.patch`, sha256 `382c7500d78d5f08cd3b56f22702331011abd3030610064ac041f471d0619807`;
 - CUDA build: `/home/ubuntu/repos/llama.cpp/build-cuda/bin/llama-perplexity` и `llama-imatrix`.
 
+Минимальное воспроизведение research-only llama.cpp instrumentation:
+
+```bash
+cd /home/ubuntu/repos/llama.cpp
+git checkout 8b8662c3707ca0b23bfb8ff69096d34e089e8b3d
+git apply /home/ubuntu/repos/qwen4-boom/experiments/phase8/reference_correct/llama_cpp_research.patch
+cmake -B build-cuda -DGGML_CUDA=ON
+cmake --build build-cuda --target llama-perplexity -j8
+cmake --build build-cuda --target llama-imatrix -j8
+cd /home/ubuntu/repos/qwen4-boom
+```
+
+Phase8 expert replacement также использует precomputed Phase6/7 controlled artifacts в `/home/ubuntu/data/phase6_downstream` и `/home/ubuntu/data/phase7_actual_residuals`: `ref_l10.kld`, probe references, layer10 activation/router dump, QMoE/direct residuals и BF16 weight/Hessian caches. При их отсутствии сначала воспроизведите соответствующие Phase6/Phase7 commands из `research/phase7/actual_residuals/REPRODUCE.md`; Phase8 scripts intentionally не пересоздают эти большие artifacts незаметно.
+
 Полный BF16 checkpoint не скачивался. Большие residual/debug/reference tensors не коммитятся; пути ниже относятся к локальному `/home/ubuntu/data/phase8_reference`.
 
 ## 1. Native IQ3 capture и reference-correct expert replacement
