@@ -1,4 +1,5 @@
 import csv
+import importlib.util
 import json
 from pathlib import Path
 
@@ -116,3 +117,34 @@ def test_no_large_tensors_committed():
     for path in (ROOT / "results/phase8").rglob("*"):
         if path.is_file():
             assert path.stat().st_size < 10 * 1024 * 1024, path
+
+
+def load_script(name):
+    path = ROOT / "experiments/phase8/reference_correct" / name
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_mixed_reference_meta_depends_on_corpus_hash(monkeypatch):
+    module = load_script("run_mixed_ple_validation.py")
+    state = {"digest": "a"}
+    monkeypatch.setattr(module, "file_sha256", lambda _path: state["digest"])
+    first = module.reference_meta(7)
+    state["digest"] = "b"
+    second = module.reference_meta(7)
+    assert first["corpus_sha256"] == "a"
+    assert second["corpus_sha256"] == "b"
+    assert first != second
+
+
+def test_consolidated_control_audit_includes_hidden_and_all_pass():
+    correctness = json.loads((OUT / "REFERENCE_CORRECTNESS.json").read_text())
+    controls = correctness["controls"]
+    assert "all_pass" in controls
+    assert controls["all_pass"] is True
+    data = rows("EXPERT_REPLACEMENT.csv")
+    for cand in ("zero_control", "native_iq3_replacement"):
+        row = all_row(data, cand)
+        assert all(float(row[f"hidden_l{layer}_mean_rel_l2"]) == 0.0 for layer in (11, 20, 30))
