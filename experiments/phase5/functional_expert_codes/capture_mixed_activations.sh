@@ -39,7 +39,12 @@ PY
 fi
 
 sha256sum "$CORPUS"
-ln -sf "$NGRAM_BF16" "$(dirname "$MODEL_FIRST")/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf"
+SECOND_SHARD="$(dirname "$MODEL_FIRST")/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf"
+if [[ ! -e "$SECOND_SHARD" && ! -L "$SECOND_SHARD" ]]; then
+  ln -s "$NGRAM_BF16" "$SECOND_SHARD"
+else
+  echo "using existing second shard: $SECOND_SHARD"
+fi
 mkdir -p "$OUT_DIR"
 rm -f "$OUT_DIR"/blk_*
 cd "$LLAMA_CPP_ROOT/build-cpu/bin"
