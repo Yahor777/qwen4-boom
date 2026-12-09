@@ -80,13 +80,13 @@ Validation/test не использовались для sensitivity estimation,
 | scalar_uniform1_resid_joint5pct | 1.508 | 13.170 | 19.656 | 10.669 | 12 | 13.236 |
 | scalar_uniform1_resid_diag5pct | 1.505 | 14.229 | 20.174 | 12.309 | 12 | 13.896 |
 | scalar_uniform1_resid_fullcov5pct | 1.505 | 14.205 | 20.045 | 12.243 | 12 | 13.853 |
-| scalar_uniform1_resid_random5pct | 1.504 | 14.071 | 19.894 | 12.089 | 12 | 13.831 |
+| scalar_uniform1_resid_random5pct | 1.513 | 16.073 | 23.378 | 13.838 | 12 | 15.622 |
 | vq_d8_k16_resid_joint5pct | 0.881 | 0.860 | 0.948 | 0.826 | 12 | 0.876 |
 | vq_d4_k16_resid_joint1pct | 1.034 | 0.782 | 0.862 | 0.770 | 12 | 0.789 |
 | vq_d4_k16_resid_joint2pct | 1.111 | 0.762 | 0.848 | 0.743 | 12 | 0.770 |
 | vq_d4_k16_resid_joint5pct | 1.341 | 0.719 | 0.831 | 0.681 | 12 | 0.732 |
 | vq_d4_k16_resid_diag5pct | 1.342 | 0.763 | 0.835 | 0.741 | 12 | 0.760 |
-| vq_d4_k16_resid_random5pct | 1.340 | 0.778 | 0.847 | 0.763 | 12 | 0.776 |
+| vq_d4_k16_resid_random5pct | 1.338 | 0.808 | 0.860 | 0.794 | 12 | 0.810 |
 
 ## Что показал sensitivity oracle
 
@@ -100,7 +100,7 @@ Measured selective-residual comparison при одинаковом base и по�
 
 - joint selector: partial mean `0.719` при `1.341` bits;
 - diagonal selector: `0.763` при `1.342` bits;
-- random selector: `0.778` при `1.340` bits.
+- random selector: `0.808` при `1.338` bits.
 
 Joint sensitivity действительно лучше random/diagonal diagnostic, но improvement мал и не приближает candidate к quality gate.
 

@@ -126,3 +126,11 @@ def test_column_scaled_vq_shapes_and_scale_accounting():
     assert centers.shape == (4, 4)
     assert acc["input_scale_bytes"] == 16
     assert acc["total_bytes"] >= acc["entropy_stream_bytes"] + acc["codebook_bytes"] + 16
+
+
+def test_huffman_blocks_align_to_every_matrix():
+    a = np.arange(6, dtype=np.uint16)
+    b = np.arange(4, dtype=np.uint16)
+    acc = huffman_blocks_accounting([a, b], 6, tag="testalign")
+    # gcd(6, 6, 4)=2, so both matrix boundaries are representable in the offset table.
+    assert acc["entropy_blocks"] == 5

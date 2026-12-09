@@ -29,7 +29,7 @@ Quality gate был mean ≤0.05 и p90 ≤0.10. Даже почти 2-bit VQ о
 
 ## Sensitivity oracle вывод
 
-Functional sensitivity действительно неuniform: top 5% weights содержат `0.723` joint sensitivity mass. Empirical perturbation validation diagnostic подтверждает ranking: joint top5 error `0.007` против random `0.003` и joint bottom5 `0.000`; diagonal/fullcov значения — `0.007`/`0.005`. Однако storage-feasible group selection видит только top 5% groups с `0.455` mass. Joint residual selector лучше random (`0.719` vs `0.778`), но эффект мал. Это означает, что sensitivity-aware selection полезна как diagnostic/second-order refinement, но сама по себе не решает sub-1.2-bit expert coding.
+Functional sensitivity действительно неuniform: top 5% weights содержат `0.723` joint sensitivity mass. Empirical perturbation validation diagnostic подтверждает ranking: joint top5 error `0.007` против random `0.003` и joint bottom5 `0.000`; diagonal/fullcov значения — `0.007`/`0.005`. Однако storage-feasible group selection видит только top 5% groups с `0.455` mass. Joint residual selector лучше random (`0.719` vs `0.808`), но эффект мал. Это означает, что sensitivity-aware selection полезна как diagnostic/second-order refinement, но сама по себе не решает sub-1.2-bit expert coding.
 
 ## Domain/frequency coverage
 
@@ -54,9 +54,15 @@ Frequency coverage insufficient для representative claim: validation median s
 ## Воспроизведение
 
 ```bash
+# Если data/phase5_activation_dump_test отсутствует, сначала подготовьте capture.
+# Скрипт требует локальный llama.cpp checkout с activation hook patch и external
+# model shards; веса не коммитятся. Пути переопределяются LLAMA_CPP_ROOT/MODEL_FIRST/NGRAM_BF16.
+experiments/phase6/entropy_expert_coding/capture_mixed_activations.sh
 PYTHONPATH=src:. python3 experiments/phase6/entropy_expert_coding/run_phase6_screen.py --experts 32
 python3 experiments/phase6/entropy_expert_coding/make_phase6_deliverables.py
 PYTHONPATH=src:. python3 -m pytest -q tests/test_phase6_entropy_expert_coding.py
 ```
+
+Packaged activation corpus sha256: `2787edf528c0db8647bb5967a74ae70fa31a36689508052125b76212c8cfa4eb`.
 
 Raw artifacts: `results/phase6/entropy_expert_coding/phase6_raw.json`, `RATE_DISTORTION.csv`, `SENSITIVITY_ORACLE.json`, `PHYSICAL_STORAGE.json`.

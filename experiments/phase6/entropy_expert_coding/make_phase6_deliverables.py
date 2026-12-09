@@ -275,10 +275,16 @@ Frequency coverage insufficient для representative claim: validation median s
 ## Воспроизведение
 
 ```bash
+# Если data/phase5_activation_dump_test отсутствует, сначала подготовьте capture.
+# Скрипт требует локальный llama.cpp checkout с activation hook patch и external
+# model shards; веса не коммитятся. Пути переопределяются LLAMA_CPP_ROOT/MODEL_FIRST/NGRAM_BF16.
+experiments/phase6/entropy_expert_coding/capture_mixed_activations.sh
 PYTHONPATH=src:. python3 experiments/phase6/entropy_expert_coding/run_phase6_screen.py --experts 32
 python3 experiments/phase6/entropy_expert_coding/make_phase6_deliverables.py
 PYTHONPATH=src:. python3 -m pytest -q tests/test_phase6_entropy_expert_coding.py
 ```
+
+Packaged activation corpus sha256: `2787edf528c0db8647bb5967a74ae70fa31a36689508052125b76212c8cfa4eb`.
 
 Raw artifacts: `results/phase6/entropy_expert_coding/phase6_raw.json`, `RATE_DISTORTION.csv`, `SENSITIVITY_ORACLE.json`, `PHYSICAL_STORAGE.json`.
 """

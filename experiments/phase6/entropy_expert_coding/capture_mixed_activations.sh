@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Reproduce the bounded mixed-domain routed activation capture used in the Phase 5 subset screen.
+# Requires a local llama.cpp checkout with experiments/llama_cpp_activation_dump.patch applied and built.
+# The hook writes slot-0 inputs because Qwen MoE expert slots share the same input hidden states.
+set -euo pipefail
+
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+QWEN4BOOM_ROOT=${QWEN4BOOM_ROOT:-$(cd "$SCRIPT_DIR/../../.." && pwd)}
+LLAMA_CPP_ROOT=${LLAMA_CPP_ROOT:-/home/ubuntu/repos/llama.cpp}
+MODEL_FIRST=${MODEL_FIRST:-/home/ubuntu/models/qwen4-ista/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf}
+NGRAM_BF16=${NGRAM_BF16:-/home/ubuntu/models/qwen4-ista/ngram/Qwen4-35B-A3B-ngram-BF16.gguf}
+OUT_DIR=${OUT_DIR:-$QWEN4BOOM_ROOT/data/phase5_activation_dump_test}
+CORPUS=${CORPUS:-$SCRIPT_DIR/mixed_activation_corpus.txt}
+THREADS=${THREADS:-8}
+
+# Optional regeneration of the mixed corpus from the small domain files. The exact
+# corpus used for the committed measurements is packaged beside this script because
+# english_2048.txt is not present in the base branch.
+if [[ "${REGENERATE_CORPUS:-0}" == "1" ]]; then
+  CORPUS=${CORPUS_REGENERATED:-$QWEN4BOOM_ROOT/data/phase5_mixed_activation_corpus.txt}
+  QWEN4BOOM_ROOT="$QWEN4BOOM_ROOT" python3 - <<'PY'
+import os
+from pathlib import Path
+root = Path(os.environ['QWEN4BOOM_ROOT'])
+base = root / 'data/phase2b'
+files = ['english_2048.txt','russian_2048.txt','polish_2048.txt','math_2048.txt','python_2048.txt','javascript_2048.txt','json_tool_2048.txt']
+arr = []
+for f in files:
+    arr.append([x for x in (base / f).read_text(errors='ignore').splitlines() if x.strip()])
+lines = []
+for i in range(400):
+    for ls in arr:
+        if i < len(ls):
+            lines.append(ls[i])
+out = root / 'data/phase5_mixed_activation_corpus.txt'
+out.write_text('\n'.join(lines) + '\n')
+print(f'wrote {out} lines={len(lines)} bytes={out.stat().st_size}')
+PY
+fi
+
+sha256sum "$CORPUS"
+SECOND_SHARD="$(dirname "$MODEL_FIRST")/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf"
+if [[ ! -e "$SECOND_SHARD" && ! -L "$SECOND_SHARD" ]]; then
+  ln -s "$NGRAM_BF16" "$SECOND_SHARD"
+else
+  echo "using existing second shard: $SECOND_SHARD"
+fi
+mkdir -p "$OUT_DIR"
+rm -f "$OUT_DIR"/blk_*
+cd "$LLAMA_CPP_ROOT/build-cpu/bin"
+QWEN_ACT_DUMP_DIR="$OUT_DIR" QWEN_ACT_MAX_PER_TENSOR=1024 \
+  ./llama-imatrix -m "$MODEL_FIRST" -f "$CORPUS" -c 512 --chunks 2 --no-ppl --fit off \
+  -o "$OUT_DIR/imatrix_capture_sideeffect.gguf" -t "$THREADS"

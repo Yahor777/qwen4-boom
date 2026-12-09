@@ -145,6 +145,8 @@ int main(int argc, char** argv) {
     }
     out.write((char*)bit_offsets.data(), bit_offsets.size() * sizeof(uint64_t));
     out.write((char*)payload.data(), payload.size());
+    out.flush();
+    if (!out.good()) throw runtime_error("failed to write complete Huffman stream");
     uint64_t table_bytes = sizeof(used_count) + (uint64_t)used_count * 3;
     uint64_t total = 8 + sizeof(header_vals) + table_bytes + bit_offsets.size() * sizeof(uint64_t) + payload.size();
     cout << total << " " << payload.size() << " " << nblocks << "\n";

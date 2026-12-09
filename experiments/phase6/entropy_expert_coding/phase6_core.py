@@ -26,7 +26,7 @@ def write_json(path: str | Path, obj) -> None:
 def load_layer_activation(dump_dir: str | Path, layer: int) -> tuple[torch.Tensor, torch.Tensor]:
     dump = Path(dump_dir)
     x = np.memmap(dump / f"blk_{layer}_ffn_gate_exps_weight.bin", dtype=np.float32, mode="r").reshape(-1, 2048).copy()
-    chunks = sorted(dump.glob(f"blk_{layer}_ffn_gate_exps_weight_ids_chunk*.csv"))
+    chunks = sorted(dump.glob(f"blk_{layer}_ffn_gate_exps_weight_ids_chunk*.csv"), key=lambda p: int(p.stem.rsplit("chunk", 1)[1]))
     all_ids = []
     for csv_path in chunks:
         lines = csv_path.read_text().splitlines()
@@ -195,6 +195,11 @@ def huffman_blocks_accounting(symbol_payloads: list[bytes], block_symbols: int, 
         subprocess.check_call(["g++", "-O3", "-o", str(codec), str(source)])
     arrays = [p if isinstance(p, np.ndarray) else np.frombuffer(p, dtype=np.uint8).astype("<u2") for p in symbol_payloads]
     arrays = [a.astype("<u2", copy=False) for a in arrays]
+    if arrays:
+        # Equal-size blocks must align with every stored matrix. Gate/up matrices
+        # are exactly twice the down matrices in this expert layout, so using the
+        # first matrix size would skip offsets for every second down matrix.
+        block_symbols = math.gcd(block_symbols, *(len(a) for a in arrays))
     with tempfile.TemporaryDirectory(prefix=tag) as td:
         inp = Path(td) / "symbols.u16"; outp = Path(td) / "symbols.qh6"
         with inp.open("wb") as f:
@@ -207,11 +212,11 @@ def huffman_blocks_accounting(symbol_payloads: list[bytes], block_symbols: int, 
         "entropy_payload_bytes": payload,
         "entropy_metadata_bytes": total - payload,
         "entropy_blocks": nblocks,
-        "entropy_codec": "compact canonical Huffman over uint16 symbols, exact bit offsets per matrix block",
+        "entropy_codec": "compact canonical Huffman over uint16 symbols, exact bit offsets per aligned matrix block",
     }
 
 
-def scalar_accounting(payloads: list[bytes], width_bytes: bytes, group_count: int, matrix_count: int, extra_bytes: int = 0) -> dict:
+def scalar_accounting(payloads: list[bytes], width_bytes: bytes, group_count: int, extra_bytes: int = 0) -> dict:
     # Scalar symbols are one uint16 value per weight; every matrix has the same number of symbols.
     symbol_arrays = [np.frombuffer(p, dtype=np.uint8).astype("<u2") for p in payloads]
     ent = huffman_blocks_accounting(symbol_arrays, len(payloads[0]))
@@ -249,7 +254,7 @@ def quantize_scalar_candidate(mats: list[np.ndarray], widths_flat_groups: np.nda
         sym = (q.astype(np.uint8) + lut[wflat]).astype(np.uint8)
         qs.append(q); dqs.append(dq); payloads.append(sym.astype(np.uint8).tobytes())
         total_groups += ng; pos += ng
-    acc = scalar_accounting(payloads, widths_flat_groups.astype(np.uint8).tobytes(), total_groups, len(mats))
+    acc = scalar_accounting(payloads, widths_flat_groups.astype(np.uint8).tobytes(), total_groups)
     return dqs, acc
 
 
@@ -367,17 +372,19 @@ def vq_quantize_mats(mats: list[np.ndarray], scales: list[np.ndarray], dim: int,
     return dqs, acc, centers_scaled.numpy()
 
 
-def apply_group_residual(mats: list[np.ndarray], dqs: list[np.ndarray], sens: list[np.ndarray], fraction: float, group: int = GROUP) -> tuple[list[np.ndarray], dict]:
+def apply_group_residual(mats: list[np.ndarray], dqs: list[np.ndarray], sens: list[np.ndarray], fraction: float, group: int = GROUP, random_selection: bool = False, seed: int = 0) -> tuple[list[np.ndarray], dict]:
     out = [x.copy() for x in dqs]
-    payload_bytes = 0; scale_bytes = 0; mask_bytes = 0; selected_groups = 0; payloads=[]
+    scale_bytes = 0; mask_bytes = 0; selected_groups = 0; payloads=[]
     for mi, (mat, dq, se) in enumerate(zip(mats, dqs, sens)):
         res = mat - dq
         gf = res.reshape(-1, group); sf = se.reshape(-1, group)
         cost = (sf * gf * gf).sum(axis=1)
         nsel = max(1, int(round(len(cost) * fraction)))
-        idx = np.argsort(cost)[-nsel:]
-        widths = np.full(len(cost), 8, dtype=np.uint8)
-        vals = gf[idx].reshape(-1)
+        if random_selection:
+            rng = np.random.default_rng(seed + mi)
+            idx = rng.choice(len(cost), size=nsel, replace=False)
+        else:
+            idx = np.argsort(cost)[-nsel:]
         # Affine q8 residuals within each selected group, with bf16 storage rounding.
         sub = gf[idx]
         mn = sub.min(axis=1); mx = sub.max(axis=1)

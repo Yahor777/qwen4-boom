@@ -21,7 +21,6 @@ from qwen4boom.hf_stream import HfStreamingCheckpoint, tensor_bytes_to_float32  
 from phase6_core import (  # noqa: E402
     GROUP,
     apply_group_residual,
-    compressed_len,
     error_summary,
     evaluate_candidate,
     exact_slot_outputs,
@@ -76,7 +75,7 @@ def domain_map(rows: int) -> list[str]:
         tok_path = ROOT / "data/phase3_hf_cache/small/tokenizer-compat/tokenizer.json"
         corpus = ROOT / "data/phase5_mixed_activation_corpus.txt"
         if not corpus.exists():
-            corpus = ROOT / "experiments/phase5/functional_expert_codes/mixed_activation_corpus.txt"
+            corpus = ROOT / "experiments/phase6/entropy_expert_coding/mixed_activation_corpus.txt"
         tok = Tokenizer.from_file(str(tok_path))
         text = corpus.read_text(errors="ignore")
         labels = ["english", "russian", "polish", "math", "python", "javascript", "json_tool"]
@@ -425,12 +424,11 @@ def main():
     finish_row("vq_d4_k16_noscale", all_dqs, combine_vq_accounts(accs), {"vector_dim": 4, "codebook_size": 16, "sensitivity_scaling": "none"})
 
     # Selective high-precision residual oracle/candidates on compact bases.
-    base_rows = {r["method"]: r for r in results}
     def add_residual(base_method, sens, sens_name, fraction):
         if base_method not in representations:
             raise ValueError(f"missing base representation {base_method}")
         bdqs, bacc = representations[base_method]
-        rdqs, racc = apply_group_residual(mats, [x.copy() for x in bdqs], sens, fraction)
+        rdqs, racc = apply_group_residual(mats, [x.copy() for x in bdqs], sens, fraction, random_selection=(sens_name == "random"), seed=SEED + 77)
         acc = dict(bacc)
         acc["residual"] = racc
         acc["total_bytes"] = bacc["total_bytes"] + racc["total_bytes"]
