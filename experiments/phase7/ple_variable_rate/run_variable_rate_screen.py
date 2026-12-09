@@ -420,6 +420,7 @@ def main() -> None:
         "evidence": "MEASURED(bounded validation local functional screen) + PROJECTED(full-table bytes)",
         "validation_used_for_selector_or_threshold": False,
         "oracle_note": "oracle_encoding_projection uses original row values and projection Gram only; validation-frequency oracle is disallowed and not used",
+        "random_row_overlap": {"random_validation_overlap_count": int(np.sum((stats["in_random"]) & (stats["in_validation"]))), "random_calibration_overlap_count": int(np.sum((stats["in_random"]) & (stats["counts"] > 0))), "overlap_policy": "random rows are selected independently; overlap is measured, not filtered"},
         "teacher_archive_sha256": sha256_file(LOCAL / "teacher_activations_s256_all.npz"),
         "random_rows_sha256": sha256_file(ROOT / "data" / "phase6_random_rows.npz"),
         "row_stats_sha256": sha256_file(stats["path"]),

@@ -37,6 +37,11 @@ def test_mixed_layout_roundtrip_boundary_rows() -> None:
         dec = deserialize_row(blob, row_id, n)
         ref = scalar_rms_quantize_rows(rows[row_id][None, :], 2 if is2[row_id] else 1)[0]
         assert np.array_equal(dec, ref)
+    try:
+        deserialize_row(blob, n, n)
+        raise AssertionError("out-of-range row accepted")
+    except IndexError:
+        pass
 
 
 def test_user_index_overhead_and_scenario_accounting() -> None:

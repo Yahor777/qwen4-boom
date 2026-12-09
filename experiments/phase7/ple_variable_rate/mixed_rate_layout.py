@@ -130,6 +130,10 @@ def serialize_rows(rows: list[np.ndarray], is2: np.ndarray) -> bytes:
 
 
 def deserialize_row(blob: bytes, row: int, nrows: int) -> np.ndarray:
+    if row < 0 or row >= nrows:
+        raise IndexError("row out of range")
+    if len(blob) < HEADER_BYTES or blob[:8] != b"Q4BPMR1\0":
+        raise ValueError("bad mixed-rate blob header")
     bitmap_len = (nrows + 7) // 8
     blocks = (nrows + RANK_BLOCK_ROWS - 1) // RANK_BLOCK_ROWS
     counters = np.frombuffer(blob[HEADER_BYTES + bitmap_len:HEADER_BYTES + bitmap_len + (blocks + 1) * 4], dtype="<u4")

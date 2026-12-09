@@ -133,7 +133,7 @@ Real per-head Gram + original PLE rows, BF16-rounded weighted scale:
 
 1. Это bounded local PLE functional screen, не complete model quality.
 2. `ROW_STATS.npz` покрывает 59,404 observed/random rows, а не все 160,003,584 rows; это measurement sample. Data-dependent thresholds калиброваны на 16,384 split-independent random rows; exact full-table selected fraction в deployment будет зависеть от offline scan, но bitmap format способен хранить любую exact allocation.
-3. Validation enrichment measured and disclosed; validation statistics не использовались для threshold/selector fitting.
+3. Validation enrichment measured and disclosed; validation statistics не использовались для threshold/selector fitting. Random sample overlap with validation/calibration is measured in `VARIABLE_RATE_AUDIT.json` and not filtered because sample selection is split-independent.
 4. Oracle является encoding/projection oracle без validation usage, не true deployment quality oracle.
 5. Agent4 должен измерить KLD/PPL/top-agreement/latency и подтвердить, что local gain сохраняется end-to-end.
 
@@ -143,4 +143,4 @@ Frozen adapter artifact: `results/phase6/ple_sensitive_coding/PHASE5_FROZEN_ADAP
 SHA256: `b09c38a5fd7d44cdd70e71d9175e22ee972ee932c7d51c39d8388888984211a0`
 Branch path: `https://github.com/Yahor777/qwen4-boom/blob/devin/phase7-ple-variable-rate/results/phase6/ple_sensitive_coding/PHASE5_FROZEN_ADAPTERS_BF16.npz`
 Existing specification: `research/phase6/ple_sensitive_coding/GPU_VALIDATION_SPEC.md`
-Recommended first candidate: `combined_frequency_sensitivity` at 7% для multimodal budget и 10% для VQ-text budget; additionally validate 42% для QMoE-text budget. Не применять frozen rank16 uniformly без отдельного ablation.
+Recommended first candidate: `combined_frequency_sensitivity` at 7% для multimodal budget и 10% для VQ-text budget; additionally validate 42% для QMoE-text budget. Include `oracle_encoding_projection` at the same fractions as a tail-robust encoding/projection control. Не применять frozen rank16 uniformly без отдельного ablation.
