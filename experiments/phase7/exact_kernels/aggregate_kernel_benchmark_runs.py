@@ -24,23 +24,26 @@ for rows in runs:
             order.append(key)
         grouped[key].append(row)
 
+output_rows = []
+for key in order:
+    rows = grouped[key]
+    if len(rows) != len(runs):
+        raise RuntimeError(f"missing repeated measurement for {key}")
+    base = dict(rows[0])
+    for col in ["physical_bytes", "nonzero_count", "iterations", "logical_bytes_read"]:
+        vals = {r[col] for r in rows}
+        if len(vals) != 1:
+            raise RuntimeError(f"inconsistent {col} for {key}: {sorted(vals)}")
+    base["median_ns"] = str(int(median(int(r["median_ns"]) for r in rows)))
+    base["p95_ns"] = str(max(int(r["p95_ns"]) for r in rows))
+    base["peak_rss_bytes"] = str(max(int(r["peak_rss_bytes"]) for r in rows))
+    base["numerical_error"] = format(max(float(r["numerical_error"]) for r in rows), ".6g")
+    output_rows.append(base)
+
 with out_path.open("w", newline="") as f:
     writer = csv.DictWriter(f, fieldnames=fieldnames)
     writer.writeheader()
-    for key in order:
-        rows = grouped[key]
-        if len(rows) != len(runs):
-            raise RuntimeError(f"missing repeated measurement for {key}")
-        base = dict(rows[0])
-        for col in ["physical_bytes", "nonzero_count", "iterations", "logical_bytes_read"]:
-            vals = {r[col] for r in rows}
-            if len(vals) != 1:
-                raise RuntimeError(f"inconsistent {col} for {key}: {sorted(vals)}")
-        base["median_ns"] = str(int(median(int(r["median_ns"]) for r in rows)))
-        base["p95_ns"] = str(max(int(r["p95_ns"]) for r in rows))
-        base["peak_rss_bytes"] = str(max(int(r["peak_rss_bytes"]) for r in rows))
-        base["numerical_error"] = format(max(float(r["numerical_error"]) for r in rows), ".6g")
-        writer.writerow(base)
+    writer.writerows(output_rows)
 
 meta_in = inputs[0].with_suffix(inputs[0].suffix + ".meta.json")
 if meta_in.exists():
