@@ -23,8 +23,10 @@ q4_0/iq4_nl-style block accounting uses 18 physical bytes per 32 quantized value
 
 - gate/up: input dimension remains 2048, so no width padding is needed for quantization blocks;
 - down: input dimension is the expert width, so widths not divisible by 32 require padding or zero-fill;
-- width112 therefore has physical down width128; width144 has physical down width160.
+- width112 therefore has physical down width128; width144 has physical down width160 in the custom minimal layout;
 - `WIDTH_RUNTIME.csv` reports both logical-width FLOPs and padded-execution FLOPs; padding raises width112 batch1 expert FLOPs from 440,401,920 to 461,373,440 per token and width144 from 566,231,040 to 587,202,560.
+
+The table below is the **custom minimal width-adaptive layout**, not stock GGUF. It keeps gate/up at logical width while padding only the down-projection input stride. Stock-compatible uniform zero-padding is also reported in `WIDTH_RUNTIME.csv`: width112 becomes physically identical to width128 (`442,368` bytes/expert-layer), and width144 becomes width160 (`552,960` bytes/expert-layer). Thus the width112/144 savings below require format, graph, metadata, and kernel changes; they are not available in unmodified llama.cpp/GGUF.
 
 | width | bytes/expert-layer | all expert bytes | text complete bytes | multimodal complete bytes |
 |---:|---:|---:|---:|---:|
@@ -71,9 +73,9 @@ Thus batch3 can cross 100 tok/s only if mean accepted tokens per verification st
 
 The placement optimizer treats core+MTP+cache as GPU-mandatory and compares expert CPU execution, capacity-limited partial GPU residency, and full GPU residency. PLE is host-resident. It reserves 0 or 512 MiB for runtime workspaces in separate rows.
 
-At 8K with a 512 MiB runtime reserve:
+At 8K with a 512 MiB runtime reserve, using the custom minimal expert layout:
 
-- width96-144 full expert GPU residency is capacity-feasible;
+- width96-144 full expert GPU residency is capacity-feasible, but width144 is marginal and becomes infeasible in the stock-uniform padded layout because that adds 377,487,360 expert bytes;
 - width256 full expert residency is not feasible; only about 59.8% of expert bytes fit;
 - width512 full expert residency is not feasible; only about 29.9% fit;
 - because the CPU expert path is slow, partial residency for width256/512 collapses to single-digit throughput.
@@ -92,10 +94,10 @@ The strict profile remains impossible even before latency details. The smallest 
 
 Inspected upstream `llama.cpp` support is real but incomplete for this project:
 
-1. `qwen4exp.cpp` reads `expert_feed_forward_length` into `n_ff_exp_arr` with scalar-or-array GGUF metadata.
-2. It constructs `ffn_down_exps` as `{n_ff_exp, n_embd, n_expert}` and gate/up expert tensors using the same `n_ff_exp`, so the model class is structurally width-aware.
-3. `llama-model-saver.cpp` writes the array metadata.
-4. q4_0/iq4_nl quantized input dimensions must be divisible by 32. Width112/144 therefore cannot be represented as unpadded q4 rows. They must be stored as width128/160 with zero-filled tail weights or use custom padded kernels.
+1. `qwen4exp.cpp` reads `expert_feed_forward_length` into `n_ff_exp_arr` with scalar-or-array GGUF metadata, and `llama-model-saver.cpp` writes that array.
+2. However the inspected loader calls `hparams.n_ff_exp()` without a layer index, so it uses layer0's value when constructing every block. Uniform reduced width is structurally representable; per-layer variable width is not actually honored until this becomes `hparams.n_ff_exp(il)`.
+3. It constructs `ffn_down_exps` as `{n_ff_exp, n_embd, n_expert}` and gate/up expert tensors with the same logical `n_ff_exp`. Stock GGUF therefore has no representation for asymmetric physical padding where gate/up remain width112/144 but down rows are padded to128/160.
+4. q4_0/iq4_nl quantized input dimensions must be divisible by 32. In unmodified GGUF the practical representation is uniform padded width128/160 with zero-filled gate/up/down tails, which erases the width112/144 storage advantage. The custom minimal layout needs explicit logical-vs-physical width/stride metadata, activation padding or tail masking in the graph, and Vulkan mul-mat-id kernels that honor those strides.
 5. Existing Vulkan shader generation includes iq4_nl and mul-mat/mul-mat-id paths, but this is not proof that nonstandard widths, batched routed execution, and gfx803 work correctly or fast. Production-shape validation remains **BLOCKED** without RX570.
 
 ## Vulkan and local microbenchmark status

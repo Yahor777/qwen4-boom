@@ -40,6 +40,7 @@ def width_layout(w):
     gate_up = 2 * (HIDDEN//BLOCK) * Q4_BLOCK_BYTES * w
     down = HIDDEN * (padded//BLOCK) * Q4_BLOCK_BYTES
     per = gate_up + down
+    stock_uniform = 2 * (HIDDEN//BLOCK) * Q4_BLOCK_BYTES * padded + down
     logical_params = 3*HIDDEN*w
     padded_params = 2*HIDDEN*w + HIDDEN*padded
     return {
@@ -48,6 +49,9 @@ def width_layout(w):
         "gate_up_bytes_per_expert_layer": gate_up,
         "down_bytes_per_expert_layer": down,
         "bytes_per_expert_layer": per,
+        "stock_uniform_padded_width": padded,
+        "stock_uniform_bytes_per_expert_layer": stock_uniform,
+        "stock_uniform_experts_total_bytes": stock_uniform*EXPERTS*LAYERS,
         "logical_params_per_expert_layer": logical_params,
         "padded_params_per_expert_layer": padded_params,
         "bits_per_logical_param": per*8/logical_params,
@@ -120,9 +124,12 @@ def model():
         cpu_batch1, cpu_batch1_label = cpu_expert_seconds(w, controls, batch=1)
         gpu_bw_per_expert = z["bytes_per_expert_layer"]/RX570_BW
         gpu_flop_per_expert = (2*3*HIDDEN*w)/RX570_FP32
+        stock_diff = z["stock_uniform_experts_total_bytes"] - z["experts_total_bytes"]
         z.update({
             "text_complete_bytes": complete_bytes(w, vision=False, ple=True),
             "multimodal_complete_bytes": complete_bytes(w, vision=True, ple=True),
+            "stock_uniform_text_complete_bytes": complete_bytes(w, vision=False, ple=True) + stock_diff,
+            "stock_uniform_multimodal_complete_bytes": complete_bytes(w, vision=True, ple=True) + stock_diff,
             "cpu_batch1_measured_or_projected_s_per_expert_layer_3proj": cpu_batch1,
             "cpu_batch1_evidence": cpu_batch1_label,
             "cpu_measured_or_projected_s_per_expert_layer_3proj": cpu_proj,
@@ -134,7 +141,7 @@ def model():
         widths.append(z)
 
     with (OUT/"WIDTH_RUNTIME.csv").open("w",newline="") as f:
-        fields=["width","down_padded_width","bytes_per_expert_layer","gate_up_bytes_per_expert_layer","down_bytes_per_expert_layer","logical_params_per_expert_layer","bits_per_logical_param","experts_total_bytes","active_expert_bytes_per_token_batch1","expert_flops_per_token_batch1","expert_flops_per_token_batch1_padded_execution","text_complete_bytes","multimodal_complete_bytes","cpu_batch1_measured_or_projected_s_per_expert_layer_3proj","cpu_batch1_evidence","cpu_measured_or_projected_s_per_expert_layer_3proj","cpu_evidence","gpu_analytical_bandwidth_s_per_expert_layer_3proj","gpu_analytical_fp32_s_per_expert_layer_3proj","gpu_analytical_bound_s_per_expert_layer_3proj"]
+        fields=["width","down_padded_width","bytes_per_expert_layer","stock_uniform_padded_width","stock_uniform_bytes_per_expert_layer","stock_uniform_experts_total_bytes","stock_uniform_text_complete_bytes","stock_uniform_multimodal_complete_bytes","gate_up_bytes_per_expert_layer","down_bytes_per_expert_layer","logical_params_per_expert_layer","bits_per_logical_param","experts_total_bytes","active_expert_bytes_per_token_batch1","expert_flops_per_token_batch1","expert_flops_per_token_batch1_padded_execution","text_complete_bytes","multimodal_complete_bytes","cpu_batch1_measured_or_projected_s_per_expert_layer_3proj","cpu_batch1_evidence","cpu_measured_or_projected_s_per_expert_layer_3proj","cpu_evidence","gpu_analytical_bandwidth_s_per_expert_layer_3proj","gpu_analytical_fp32_s_per_expert_layer_3proj","gpu_analytical_bound_s_per_expert_layer_3proj"]
         wr=csv.DictWriter(f,fieldnames=fields); wr.writeheader(); wr.writerows([{k:z[k] for k in fields} for z in widths])
 
     # Placement scenarios. GPU is analytically charged for dense/core+MTP+cache; experts may be CPU or GPU.
@@ -186,7 +193,7 @@ def model():
               "gpu_expert_step_s":gpu_s,"cpu_expert_step_s":cpu_s,"fixed_nonexpert_step_s":fixed,
               "serialized_step_s":serialized,"ideal_overlap_step_s":overlap,
               "accepted_tok_s_at_1p35_serialized":1.35/serialized,"accepted_tok_s_at_1p35_ideal_overlap":1.35/overlap,
-              "evidence":"ANALYTICAL_GPU_PLUS_MEASURED_VM_CPU_CONTROL; RX570 execution BLOCKED",
+              "evidence":"ANALYTICAL_GPU_PLUS_MEASURED_VM_CPU_CONTROL; CUSTOM_MINIMAL_WIDTH_LAYOUT; RX570 execution BLOCKED",
             })
     with (OUT/"PLACEMENT_PARETO.csv").open("w",newline="") as f:
         fields=list(placements[0]); wr=csv.DictWriter(f,fieldnames=fields); wr.writeheader(); wr.writerows(placements)
@@ -240,7 +247,7 @@ def model():
                 "max_possible_acceptance_ratio_needed":req/n,
                 "accepted_tok_s_at_assumed_1p0":(1.0/step if n>=1 else ""),"accepted_tok_s_at_assumed_1p35":(1.35/step if n>=1.35 else ""),"accepted_tok_s_at_assumed_1p5":(1.5/step if n>=1.5 else ""),"accepted_tok_s_at_assumed_2p0":(2.0/step if n>=2 else ""),
                 "feasible_at_100_if_required_acceptance_le_batch":req<=n,
-                "evidence":"ANALYTICAL_FULL_GPU_EXPERT_SENSITIVITY; acceptance/routing/draft cost not measured"
+                "evidence":"ANALYTICAL_FULL_GPU_EXPERT_SENSITIVITY; CUSTOM_MINIMAL_WIDTH_LAYOUT; acceptance/routing/draft cost not measured"
               })
     with (OUT/"SPECULATION_BREAK_EVEN.csv").open("w",newline="") as f:
         fields=list(rows[0]); wr=csv.DictWriter(f,fieldnames=fields); wr.writeheader(); wr.writerows(rows)
