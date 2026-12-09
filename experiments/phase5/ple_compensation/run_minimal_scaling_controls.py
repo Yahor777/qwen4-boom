@@ -50,6 +50,10 @@ def summarize(vals: np.ndarray) -> dict[str, float | int]:
     }
 
 
+def bf16_scalar(x: float) -> float:
+    return float(torch.tensor(x, dtype=torch.float32).to(torch.bfloat16).float())
+
+
 def main() -> None:
     torch.set_grad_enabled(False)
     z = np.load(LOCAL / "teacher_activations_s256_all.npz")
@@ -103,17 +107,24 @@ def main() -> None:
         opt = minimize_scalar(alpha_objective, bounds=(0.5, 1.5), method="bounded", options={"xatol": 1e-4})
         alpha_out = float(opt.x)
         beta_out = float((outs0["calibration"] * otc).sum() / (outs0["calibration"] * outs0["calibration"]).sum().clamp_min(1e-20))
+        alpha_row_deploy = bf16_scalar(alpha_row)
+        alpha_out_deploy = bf16_scalar(alpha_out)
+        beta_out_deploy = bf16_scalar(beta_out)
         methods = {
             "none": ("none", 1.0),
-            "embed_scale_rowfit": ("embedding_scale", alpha_row),
-            "embed_scale_outputfit": ("embedding_scale", alpha_out),
-            "output_scale_ls": ("output_scale", beta_out),
+            "embed_scale_rowfit": ("embedding_scale", alpha_row_deploy),
+            "embed_scale_outputfit": ("embedding_scale", alpha_out_deploy),
+            "output_scale_ls": ("output_scale", beta_out_deploy),
         }
         fits["methods"][f"scalar{bits}"] = {
-            "embed_scale_rowfit_alpha": alpha_row,
-            "embed_scale_outputfit_alpha": alpha_out,
-            "embed_scale_outputfit_calibration_loss": float(opt.fun),
-            "output_scale_ls_beta": beta_out,
+            "embed_scale_rowfit_alpha_unrounded": alpha_row,
+            "embed_scale_outputfit_alpha_unrounded": alpha_out,
+            "output_scale_ls_beta_unrounded": beta_out,
+            "embed_scale_rowfit_alpha_bf16_deployed": alpha_row_deploy,
+            "embed_scale_outputfit_alpha_bf16_deployed": alpha_out_deploy,
+            "output_scale_ls_beta_bf16_deployed": beta_out_deploy,
+            "embed_scale_outputfit_calibration_loss_unrounded_alpha": float(opt.fun),
+            "deployment_dtype": "BF16",
             "parameter_bytes_per_control": 2,
             "metadata_bytes_per_control": 16,
         }
