@@ -147,7 +147,7 @@ def model():
             if strategy=="cpu_experts": frac=0.0
             elif strategy=="partial_gpu_experts": frac=gpu_frac
             else: frac=1.0
-            feasible = strategy != "full_gpu_experts" or mandatory+reserve+z["experts_total_bytes"] <= VRAM
+            feasible = mandatory+reserve+z["experts_total_bytes"]*frac <= VRAM
             # Batch-3 verification random routing is used because it is the relevant speculative case.
             u=EXPERTS*(1-(1-TOPK/EXPERTS)**3)
             expert_units=u*LAYERS
