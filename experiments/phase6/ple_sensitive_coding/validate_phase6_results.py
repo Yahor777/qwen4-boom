@@ -84,6 +84,8 @@ def main() -> None:
     out = RESULTS / "AUDIT.json"
     out.write_text(json.dumps(results, indent=2, sort_keys=True) + "\n")
     print(json.dumps(results))
+    if results["failed"]:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
