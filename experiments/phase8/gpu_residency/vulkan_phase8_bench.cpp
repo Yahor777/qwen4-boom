@@ -54,12 +54,30 @@ int main(int argc,char**argv){
     if(qfam==UINT32_MAX) throw std::runtime_error("no compute queue");
     float prio=1;
     VkDeviceQueueCreateInfo qci{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO}; qci.queueFamilyIndex=qfam;qci.queueCount=1;qci.pQueuePriorities=&prio;
-    const char* exts[]={VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME,VK_KHR_16BIT_STORAGE_EXTENSION_NAME};
+    const bool needs_f16=(mode=="qsa");
     VkPhysicalDeviceShaderFloat16Int8Features f16{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES}; f16.shaderFloat16=VK_TRUE;
     VkPhysicalDevice16BitStorageFeatures s16{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES}; s16.storageBuffer16BitAccess=VK_TRUE; s16.pNext=&f16;
-    const bool needs_f16=(mode=="qsa");
+    std::vector<const char*> enabled_exts;
+    if(needs_f16){
+      VkPhysicalDeviceShaderFloat16Int8Features have_f16{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES};
+      VkPhysicalDevice16BitStorageFeatures have_s16{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES}; have_s16.pNext=&have_f16;
+      VkPhysicalDeviceFeatures2 have2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2}; have2.pNext=&have_s16;
+      vkGetPhysicalDeviceFeatures2(phys,&have2);
+      if(!have_f16.shaderFloat16 || !have_s16.storageBuffer16BitAccess) throw std::runtime_error("required fp16/16-bit-storage feature unsupported");
+      uint32_t next=0;VK_CHECK(vkEnumerateDeviceExtensionProperties(phys,nullptr,&next,nullptr));
+      std::vector<VkExtensionProperties> eps(next);VK_CHECK(vkEnumerateDeviceExtensionProperties(phys,nullptr,&next,eps.data()));
+      auto has_ext=[&](const char* name){for(const auto& e:eps)if(std::strcmp(e.extensionName,name)==0)return true;return false;};
+      if(props.apiVersion<VK_API_VERSION_1_2){
+        if(!has_ext(VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME)) throw std::runtime_error("VK_KHR_shader_float16_int8 unsupported");
+        enabled_exts.push_back(VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME);
+      }
+      if(props.apiVersion<VK_API_VERSION_1_1){
+        if(!has_ext(VK_KHR_16BIT_STORAGE_EXTENSION_NAME)) throw std::runtime_error("VK_KHR_16bit_storage unsupported");
+        enabled_exts.push_back(VK_KHR_16BIT_STORAGE_EXTENSION_NAME);
+      }
+    }
     VkDeviceCreateInfo dci{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO}; dci.queueCreateInfoCount=1;dci.pQueueCreateInfos=&qci;
-    if(needs_f16){dci.enabledExtensionCount=2;dci.ppEnabledExtensionNames=exts;dci.pNext=&s16;}
+    if(needs_f16){dci.enabledExtensionCount=(uint32_t)enabled_exts.size();dci.ppEnabledExtensionNames=enabled_exts.data();dci.pNext=&s16;}
     VkDevice dev; VK_CHECK(vkCreateDevice(phys,&dci,nullptr,&dev));
     VkQueue queue; vkGetDeviceQueue(dev,qfam,0,&queue);
 
