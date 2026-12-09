@@ -1,0 +1,125 @@
+Maria Salomea Skłodowska Curie  (née Skłodowska; 7 November 1867 – 4 July 1934), better known as Marie Curie, was a Polish and naturalised-French physicist and chemist. She shared the 1903 Nobel Prize in Physics with her husband, Pierre Curie, "for their joint researches on the  radioactivity phenomena discovered by Professor Henri Becquerel". She won the 1911 Nobel Prize in Chemistry "[for] the discovery of the elements radium and polonium, by the isolation of radium and the study of the nature and compounds of this remarkable element". 
+Curie was the first woman to win a Nobel Prize, the first person to win a Nobel Prize twice and the only person to win a Nobel Prize in two different scientific fields. She and Pierre were the first married couple to win the Nobel Prize, launching the Curie family legacy of five Nobel Prizes. She was, in 1906, the first woman to become a professor at the University of Paris.
+Curie was born in Warsaw, Russian Empire, where she studied at the clandestine Flying University and began her practical scientific training. In 1891, Curie followed her elder sister Bronisława to study in Paris, where she earned her higher degrees and conducted her subsequent scientific work. In 1895, Curie married Pierre, with whom she conducted pioneering research on radioactivity—a term she coined. Pierre died in 1906 in a Paris street accident.
+Under Curie's direction, the world's first studies were conducted into the treatment of neoplasms by the use of radioactive isotopes. She founded the Curie Institute in Paris in 1920, and the Curie Institute in Warsaw in 1932; both remain major medical research centres. During the First World War, she developed mobile radiography units to provide X-ray services to field hospitals.
+While a French citizen, Curie, who used both surnames, never lost her sense of Polish identity. She taught her daughters the Polish language and took them on visits to Poland. She named the first chemical element she and Pierre discovered polonium, after her native country. 
+Curie died in 1934, aged 66, at the Sancellemoz sanatorium in Passy, Haute-Savoie, France, of aplastic anaemia§Санкт-Петербу́рг (сокр. СПб; в 1914—1924 годах — Петрогра́д, в 1924—1991 годах — Ленингра́д; разг. Питер) — второй по численности населения город России. Город федерального значения. Административный центр Северо-Западного федерального округа. Основан 16 (27) мая 1703 года царём Петром I. В 1714—1728 и 1732—1918 годах был столицей Российского государства.
+Назван в честь апостола Петра — небесного покровителя царя-основателя, но впоследствии стал больше ассоциироваться с именем самого Петра I. Город исторически и культурно связан со становлением Российской империи и вхождением России в современную историю в роли европейской великой державы.
+Расположен на северо-западе страны на побережье Финского залива и в устье реки Невы. Граничит с Ленинградской областью, также имеет морские границы с Финляндией и Эстонией.
+В Санкт-Петербурге находятся: Конституционный суд РФ, Геральдический совет при Президенте РФ, полпредство Северо-Западного федерального округа, органы власти Ленинградской области, межпарламентская ассамблея СНГ. Также размещены: главное командование ВМФ РФ и штаб Ленинградского военного округа ВС РФ.
+Был центром восстания декабристов, трёх революций: 1905—1907 годов, Февральской, Октябрьской. В ходе Великой Отечественной войны в 1941—1944 годах 872 дня находился в блокаде, в результате которой погибло около миллиона человек. 1 мая 1945 года Ленинград был объявлен городом-героем. В составе города федерального значения Санкт-Петербурга также находятся 3 города воинской славы: Кронштадт, Колпино и Ломоносов.
+Население: 5 652 922 (2025) человека. Санкт-Петербург — самый северный в мире город с населением более миллиона человек. Также Санкт-Петербург является самым западным городом-м§
+# FILE: experiments/phase5/gpu_functional_qat/run_qmoe_baseline.py
+#!/usr/bin/env python3
+"""Correct isolated-layer QMoE baseline screen for Qwen4 layer 10."""
+import csv, hashlib, json, math, os, sys, time
+from pathlib import Path
+import numpy as np
+import torch
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from qmoe_gptq_core import hessian_qmoe, batch_gptq_ternary
+import qmoe_codec
+
+DUMP = Path(os.environ.get("PHASE5_DUMP", "/home/ubuntu/data/phase5_activation_dump"))
+WEIGHTS = Path(os.environ.get("PHASE5_WEIGHTS", "/home/ubuntu/data/phase5_bf16_layer10"))
+OUT = ROOT / "results/phase5/gpu_functional_qat"
+LAYER = 10
+BATCH = int(os.environ.get("PHASE5_BATCH", "16"))
+MAX_EXPERTS = int(os.environ.get("PHASE5_MAX_EXPERTS", "0"))
+
+
+def load_ids(path):
+    lines = path.with_suffix(".csv").read_text().splitlines()
+    ne0, ne1, nb0, nb1 = map(int, lines[1].split(","))
+    raw = np.fromfile(path, dtype=np.uint8)
+    out = np.empty((ne1, ne0), dtype=np.int32)
+    for row in range(ne1):
+        for idx in range(ne0):
+            out[row, idx] = np.frombuffer(raw[row * nb1 + idx * nb0:row * nb1 + idx * nb0 + 4], dtype=np.int32)[0]
+    return out
+
+
+def load_bf16_stack(prefix, shape):
+    arr = np.empty(shape, dtype=np.uint16)
+    piece_experts = 16
+    piece_rows = int(np.prod(shape[1:]))
+    for start in range(0, shape[0], piece_experts):
+        path = WEIGHTS / f"layer10_{prefix}_experts_{start:03d}_{start+piece_experts-1:03d}.bf16.bin"
+        piece = np.fromfile(path, dtype§Numerical analysis is the study of algorithms for the problems of continuous mathematics.  These algorithms involve real or complex variables (in contrast to discrete mathematics), and typically use numerical approximation in addition to symbolic manipulation.
+Numerical analysis finds application in all fields of engineering and the physical sciences, and in the 21st century also the life and social sciences like economics, medicine, business and even the arts. Current growth in computing power has enabled the use of more complex numerical analysis, providing detailed and realistic mathematical models in science and engineering. Examples of numerical analysis include: ordinary differential equations as found in celestial mechanics (predicting the motions of planets, stars and galaxies), numerical linear algebra in data analysis, and stochastic differential equations and Markov chains for simulating living cells in medicine and biology.
+Before modern computers, numerical methods often relied on hand interpolation formulas, using data from large printed tables. Since the mid-20th century, computers calculate the required functions instead, but many of the same formulas continue to be used in software algorithms.
+The numerical point of view goes back to the earliest mathematical writings. A tablet from the Yale Babylonian Collection (YBC 7289), gives a sexagesimal numerical approximation of the square root of 2, the length of the diagonal in a unit square.
+Numerical analysis continues this long tradition: rather than giving exact symbolic answers translated into digits and applicable only to real-world measurements, approximate solutions within specified error bounds are used.
+
+
+== Applications ==
+The overall goal of the field of numerical analysis is the design and analysis of techniques to give approximate but accurate solutions to a wide variety of hard problems, many of which are infeasible to solve symbolically:
+
+Advanced numerical methods are essential in making numerical weather prediction feasible.
+Computing the trajectory of a spacecraft requires the accurate numerical solution of a system of ordinary differential equations.
+Car companies can improve the crash safety of their vehicles by using computer simulations of car crashes. Such simulations essentially consist of solving partial differential equations numerically.
+In the financial field, (private investment funds) and other financial institutions use quantitative finance tools from numerical analysis to attempt to calculate the value of stocks and derivatives more precisely than other market participants.
+Airlines use sophisticated optimization algorithms to decide ticket prices, airplane and crew assignments and fuel needs. Historically, such algorithms were developed within the overlapping field of operations research.
+Insurance companies use numerical programs for actuarial analysis.
+
+
+== History ==
+The field of numerical analysis predates the§{"operation": "lookup", "payload": {"enabled": false, "indices": [0, 0, 0], "threshold": 0.0}, "request_id": "phase8-0000", "response": {"checksum": "00000000", "latency_ms": 3, "status": "retry"}}
+{"operation": "transform", "payload": {"enabled": true, "indices": [1, 7, 11], "threshold": 0.13402061855670103}, "request_id": "phase8-0001", "response": {"checksum": "9e3779b1", "latency_ms": 8, "status": "ok"}}
+{"operation": "validate", "payload": {"enabled": true, "indices": [2, 14, 5], "threshold": 0.26804123711340205}, "request_id": "phase8-0002", "response": {"checksum": "3c6ef362", "latency_ms": 13, "status": "ok"}}
+{"operation": "aggregate", "payload": {"enabled": false, "indices": [3, 21, 16], "threshold": 0.4020618556701031}, "request_id": "phase8-0003", "response": {"checksum": "daa66d13", "latency_ms": 18, "status": "ok"}}
+{"operation": "export", "payload": {"enabled": true, "indices": [4, 28, 10], "threshold": 0.5360824742268041}, "request_id": "phase8-0004", "response": {"checksum": "78dde6c4", "latency_ms": 23, "status": "ok"}}
+{"operation": "lookup", "payload": {"enabled": true, "indices": [5, 4, 4], "threshold": 0.6701030927835051}, "request_id": "§
+// FILE: svelte.config.js
+// Llama Chat (ui/apps/chat) imports the helpers its stories share with these (the Editorial, the state gallery), so
+// its svelte-check reads them too and looks upwards from each file for a Svelte config. Without this one it would load
+// vite.config.ts two levels up, which needs this package's own dependencies installed (see src/svelte.config.js).
+// This package's Storybook is configured in vite.config.ts and .storybook.
+export default {};
+
+
+// FILE: svelte.config.js
+// Apps in ui/apps compile these sources themselves, so their svelte-check and editors read
+// them too and look upwards from each file for a Svelte config. Without this one they would
+// load vite.config.ts a level up, which needs this package's own dependencies installed.
+// The package itself is configured in vite.config.ts.
+export default {};
+
+
+// FILE: sw.js
+// Older builds registered the service worker at ./sw.js. Their update check lands here,
+// so remove that worker and its caches; the reloaded page registers service-worker.js.
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) =>
+	e.waitUntil(
+		(async () => {
+			await self.registration.unregister();
+			for (const key of await caches.keys()) await caches.delete(key);
+			for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url);
+		})()
+	)
+);
+
+
+// FILE: nerdamer.core.js
+/*
+ * Author : Martin Donk
+ * Website : http://www.nerdamer.com
+ * Email : martin.r.donk@gmail.com
+ * Source : https://github.com/jiggzson/nerdamer
+ */
+
+// Type imports for JSDoc ======================================================
+// These typedefs provide type aliases for the interfaces defined in index.d.ts.
+// They enable proper type checking when working with the classes defined in this file.
+//
+// Usage patterns:
+// - For return types: @returns {NerdamerSymbolType}
+// - For parameters: @param {NerdamerSymbolType} symbol
+// - For variable declarations: /** @type {NerdamerSymbolType} */
+//
+// Note: When casting local class instances to interface types, use the pattern:
+//   /** @type {§Warszawa, miasto stołeczne Warszawa, m.st. Warszawa – stolica Polski i województwa mazowieckiego, najludniejsze miasto w kraju i drugie (po Gdańsku) pod względem powierzchni, położone w jego centralnej części, na Nizinie Środkowomazowieckiej, na Mazowszu, nad Wisłą. Jest jedynym polskim miastem, którego ustrój jest określony odrębną ustawą. Od 2002 jest gminą miejską mającą status miasta na prawach powiatu. W jej skład wchodzi 18 jednostek pomocniczych – dzielnic m.st. Warszawy.
+Warszawa uzyskała prawa miejskie przed 1300. W 1526 została włączona do Korony Królestwa Polskiego. W 1569 mocą unii lubelskiej została ustanowiona miejscem obrad sejmów Rzeczypospolitej Obojga Narodów. Od 1573 odbywały się tam wolne elekcje. Po 1596 do Warszawy przeniesiono dwór królewski i urzędy centralne, a w 1611 w rozbudowanym Zamku Królewskim na stałe zamieszkał król Zygmunt III Waza. Miejsce obrad sejmików generalnych województwa mazowieckiego i sejmików ziemskich ziemi warszawskiej od XVI wieku do pierwszej połowy XVIII wieku. Po rozbiorach Polski przejściowo w Królestwie Prus, a następnie stolica Księstwa Warszawskiego i Królestwa Polskiego; od odzyskania niepodległości przez Polskę w 1918 roku – jej stolica. Doznała znacznych zniszczeń podczas II wojny światowej, kiedy to najpierw była bombardowana przez armię niemiecką we wrześniu 1939, stała się areną walk powstańczych (w 1943 w getcie, a w 1944 podczas powstania warszawskiego), a po zakończeniu walk była metodycznie palona i wyburzana przez Niemców. Odbudowane po wojnie Stare Miasto w 1980 zostało wpis§
