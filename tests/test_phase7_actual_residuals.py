@@ -125,6 +125,7 @@ def test_reproduction_and_reuse_guards():
     replay = (ROOT / "experiments/phase7/actual_residuals/run_residual_replay.py").read_text()
     assert "replay_meta_matches" in replay
     assert "residual_file.exists()" in replay
+    assert "| set(direct_methods)" in replay
     ple = (ROOT / "experiments/phase7/actual_residuals/run_ple_validation.py").read_text()
     assert "existing + tokenwise" in ple
     patch = (ROOT / "experiments/phase7/actual_residuals/llama_cpp_research.patch").read_text()
