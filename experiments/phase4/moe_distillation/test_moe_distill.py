@@ -10,7 +10,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from moe_distill import ReducedMoeStudent, conditional_teacher_probs, experts_forward_positions, router_kl, router_probs
-from qwen4_range import bf16_bytes_to_float32
+from qwen4_range import HfRangeReader, TensorMeta, bf16_bytes_to_float32
 from run_layer0_distillation import leakage_audit
 from moe_distill import cyclic_batch_indices, manual_mlp_input
 
@@ -82,6 +82,17 @@ def test_cyclic_batch_indices_exact_size_when_batch_exceeds_tokens():
     idx = cyclic_batch_indices(permutation, 32, 224)
     assert len(idx) == 224
     assert set(idx.tolist()) == set(range(64))
+
+
+def test_cached_row_superset_is_reused(tmp_path):
+    reader = object.__new__(HfRangeReader)
+    reader.cache_dir = tmp_path
+    tensors = tmp_path / "tensors"
+    tensors.mkdir()
+    (tensors / "superset.bin").write_bytes(b"aabbcc")
+    (tensors / "superset.json").write_text('{"tensor":"x","rows":[1,3,7],"bytes":6}')
+    meta = TensorMeta("x", "shard", "BF16", (8, 1), (0, 16))
+    assert reader._read_rows_from_cached_superset(meta, (3, 7), 2) == b"bbcc"
 
 
 def test_manual_mlp_input_matches_decoder_hook_small_config():

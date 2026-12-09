@@ -218,15 +218,17 @@ class HfRangeReader:
             if raw_path.exists() and meta_path.exists() and raw_path.stat().st_size == nbytes:
                 data = raw_path.read_bytes()
             else:
-                # Sparse embedding/expert rows are otherwise hundreds of serial
-                # HTTP round-trips.  Fetch row groups concurrently, preserving
-                # the deterministic sorted row order of pieces.
-                with ThreadPoolExecutor(max_workers=16) as pool:
-                    parts = list(pool.map(lambda part: self._read_uncached_range(meta, part[0], part[1]), pieces))
-                data = b"".join(parts)
-                self._check_budget(len(data) + 256)
-                _atomic_write(raw_path, data)
-                _atomic_write(meta_path, json.dumps({"tensor": meta.name, "rows": rows_tuple, "bytes": nbytes}, sort_keys=True).encode())
+                data = self._read_rows_from_cached_superset(meta, rows_tuple, row_bytes)
+                if data is None:
+                    # Sparse embedding/expert rows are otherwise hundreds of serial
+                    # HTTP round-trips.  Fetch row groups concurrently, preserving
+                    # the deterministic sorted row order of pieces.
+                    with ThreadPoolExecutor(max_workers=16) as pool:
+                        parts = list(pool.map(lambda part: self._read_uncached_range(meta, part[0], part[1]), pieces))
+                    data = b"".join(parts)
+                    self._check_budget(len(data) + 256)
+                    _atomic_write(raw_path, data)
+                    _atomic_write(meta_path, json.dumps({"tensor": meta.name, "rows": rows_tuple, "bytes": nbytes}, sort_keys=True).encode())
             out_shape = (len(rows_tuple),) + meta.shape[1:]
             key = None
             start = -1
@@ -244,6 +246,27 @@ class HfRangeReader:
         else:
             raise ValueError(f"decode not implemented for {meta.dtype}")
         return tensor
+
+    def _read_rows_from_cached_superset(self, meta: TensorMeta, rows: tuple[int, ...], row_bytes: int) -> bytes | None:
+        tensors_dir = self.cache_dir / "tensors"
+        if not tensors_dir.exists():
+            return None
+        requested = set(rows)
+        for info_path in sorted(tensors_dir.glob("*.json")):
+            try:
+                info = json.loads(info_path.read_text())
+                cached_rows = tuple(int(x) for x in info.get("rows", ()))
+            except Exception:
+                continue
+            if info.get("tensor") != meta.name or not cached_rows or not requested.issubset(cached_rows):
+                continue
+            raw_path = info_path.with_suffix(".bin")
+            if not raw_path.exists() or raw_path.stat().st_size != len(cached_rows) * row_bytes:
+                continue
+            positions = {row: i for i, row in enumerate(cached_rows)}
+            data = raw_path.read_bytes()
+            return b"".join(data[positions[row] * row_bytes : (positions[row] + 1) * row_bytes] for row in rows)
+        return None
 
     def _read_uncached_range(self, meta: TensorMeta, begin: int, length: int) -> bytes:
         url = f"{self.base_url}/{meta.shard}"
