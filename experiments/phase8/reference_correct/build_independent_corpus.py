@@ -115,8 +115,16 @@ def main():
         out, ids, roundtrip = truncate_exact(text)
         path = OUTDIR / f"{domain}_512.txt"
         path.write_text(out, encoding="utf-8")
-        prior_ids = encode(PREVIOUS[domain].read_text(encoding="utf-8"))
-        overlap = len(shingles(ids) & shingles(prior_ids))
+        prior_path = PREVIOUS[domain]
+        if prior_path.exists():
+            prior_ids = encode(prior_path.read_text(encoding="utf-8"))
+            overlap = len(shingles(ids) & shingles(prior_ids))
+            prior_sha256 = hashlib.sha256(prior_path.read_bytes()).hexdigest()
+            overlap_status = "measured"
+        else:
+            overlap = None
+            prior_sha256 = None
+            overlap_status = "unavailable: prior source is not present in this checkout"
         rec = {
             "domain": domain,
             "path": str(path.relative_to(ROOT)),
@@ -126,8 +134,9 @@ def main():
             "roundtrip_exact_ids": roundtrip == ids,
             "source": source,
             "prior_source": str(PREVIOUS[domain].relative_to(ROOT)),
-            "prior_sha256": hashlib.sha256(PREVIOUS[domain].read_bytes()).hexdigest(),
+            "prior_sha256": prior_sha256,
             "exact_32token_shingle_overlap_with_prior": overlap,
+            "overlap_status": overlap_status,
         }
         manifest["domains"].append(rec)
         pieces.append(out)
