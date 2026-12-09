@@ -54,6 +54,8 @@ def test_latency_scenarios_are_schedule_bounds():
             "qsa_indexer_and_selected_kv_s",
             "mtp_draft_attention_s",
             "mtp_draft_weight_s",
+            "mtp_catchup_attention_s",
+            "mtp_catchup_weight_s",
         }
 
 

@@ -34,7 +34,7 @@ At 8K context under the explicit sensitivity schedule:
 | Schedule | Serialized accepted tok/s | Ideal-overlap envelope |
 |---|---:|---:|
 | normal batch 1 | 55.24 | 92.77 |
-| MTP batch 3, assumed 1.35 accepted | 38.19 | 75.10 |
+| MTP batch 3, assumed 1.35 accepted | 37.54 | 75.10 |
 
 The ideal-overlap envelope is not a prediction. Even that optimistic envelope remains below 100 accepted tok/s for the MTP case because CPU expert work dominates and MTP draft weight traffic remains substantial. Expert compute is charged as dense FP32-equivalent work; fused integer/ternary execution may change that term, but decode overhead may also worsen it. Exact scheduling alone is therefore insufficient evidence for the target.
 
@@ -43,7 +43,7 @@ At 1M context with cache over PCIe:
 | Schedule | Serialized accepted tok/s | Ideal-overlap envelope |
 |---|---:|---:|
 | normal batch 1 | 2.86 | 3.01 |
-| MTP batch 3 | 3.06 | 3.97 |
+| MTP batch 3 | 2.84 | 3.97 |
 
 Long-context memory is an independent hard blocker:
 

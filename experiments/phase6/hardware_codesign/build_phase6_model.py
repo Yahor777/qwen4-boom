@@ -127,6 +127,12 @@ def scenario(context: int, verify_batch: int, accepted_per_step: float, cache_on
     draft_idx_scan = draft_steps * scan_per_position_layer
     draft_qsa_selected = draft_steps * selected_per_position_layer
     draft_attn_bytes = draft_idx_scan + draft_qsa_selected
+    # The MTP catch-up hook decodes the accepted target batch through the draft layer
+    # to refresh the separate draft cache. It can batch dense/nonexpert weights once,
+    # but routed experts remain position-dependent.
+    catchup_idx_scan = indexer_token_tiles * scan_per_position_layer if mtp else 0
+    catchup_qsa_selected = n * selected_per_position_layer if mtp else 0
+    catchup_attn_bytes = catchup_idx_scan + catchup_qsa_selected
     attn_bw = RX570["pcie_sensitive_bytes_per_s"] if cache_on_pcie else RX570["memory_bandwidth_bytes_per_s_sensitive"]
 
     u = unique_experts_random(n)
@@ -147,8 +153,12 @@ def scenario(context: int, verify_batch: int, accepted_per_step: float, cache_on
     gdn_state_time = gdn_state_bytes / RX570["memory_bandwidth_bytes_per_s_sensitive"]
     attn_time = attn_bytes / attn_bw
     draft_attn_time = draft_attn_bytes / attn_bw
+    catchup_attn_time = catchup_attn_bytes / attn_bw
     draft_weight_bytes = draft_steps * (MTP_OTHER_BYTES + MTP_ACTIVE_EXPERT_BYTES_PER_DRAFT + LM_HEAD_OUTPUT_WEIGHT_BYTES) if mtp else 0
     draft_time = draft_weight_bytes / RX570["memory_bandwidth_bytes_per_s_sensitive"]
+    catchup_expert_bytes = u * MTP_ROUTED_EXPERT_BYTES / N_EXPERTS if mtp else 0
+    catchup_weight_bytes = (MTP_OTHER_BYTES + catchup_expert_bytes) if mtp else 0
+    catchup_weight_time = catchup_weight_bytes / RX570["memory_bandwidth_bytes_per_s_sensitive"]
 
     parts = {
         "gpu_dense_weight_or_compute_s": gpu_dense_time,
@@ -157,6 +167,8 @@ def scenario(context: int, verify_batch: int, accepted_per_step: float, cache_on
         "qsa_indexer_and_selected_kv_s": attn_time,
         "mtp_draft_attention_s": draft_attn_time,
         "mtp_draft_weight_s": draft_time,
+        "mtp_catchup_attention_s": catchup_attn_time,
+        "mtp_catchup_weight_s": catchup_weight_time,
     }
     serialized = sum(parts.values())
     overlap = max(parts.values())
@@ -175,6 +187,9 @@ def scenario(context: int, verify_batch: int, accepted_per_step: float, cache_on
             "mtp_draft_indexer_scan": draft_idx_scan,
             "mtp_draft_selected_kv": draft_qsa_selected,
             "mtp_draft_weights_including_reused_lm_head": draft_weight_bytes,
+            "mtp_catchup_indexer_scan": catchup_idx_scan,
+            "mtp_catchup_selected_kv": catchup_qsa_selected,
+            "mtp_catchup_weights_excluding_lm_head": catchup_weight_bytes,
         },
         "optimistic_component_seconds": parts,
         "serialized_component_estimate_s_per_step": serialized,
@@ -235,7 +250,7 @@ def main() -> None:
     scenarios = []
     for c in [8192, 131072, 1_048_576]:
         for pcie in [False, True]:
-            scenarios.append({**scenario(c, 1, 1.0, pcie), "name": f"normal_ctx{c}_pcie{int(pcie)}"})
+            scenarios.append({**scenario(c, 1, 1.0, pcie, mtp=False), "name": f"normal_ctx{c}_pcie{int(pcie)}"})
             scenarios.append({**scenario(c, 3, 1.35, pcie), "name": f"mtp_b3_a1.35_ctx{c}_pcie{int(pcie)}"})
             scenarios.append({**scenario(c, 4, 1.50, pcie), "name": f"mtp_b4_a1.50_ctx{c}_pcie{int(pcie)}"})
 

@@ -52,7 +52,7 @@ Assumptions are deliberately conservative sensitivity values, not measurements: 
 | Schedule | Serialized accepted tok/s | Ideal-overlap envelope | Dominant bottleneck |
 |---|---:|---:|---|
 | normal, batch 1 | 55.24 | 92.77 | dense GPU weights, 10.779 ms |
-| MTP batch 3, assumed 1.35 accepted | 38.19 | 75.10 | CPU experts, 17.976 ms; dense GPU weights, 10.779 ms |
+| MTP batch 3, assumed 1.35 accepted | 37.54 | 75.10 | CPU experts, 17.976 ms; dense GPU weights, 10.779 ms |
 
 Traffic per MTP batch-3 verification step at 8K:
 
@@ -62,6 +62,8 @@ Traffic per MTP batch-3 verification step at 8K:
 | random-unique expert weights | 331.950 |
 | GDN recurrent state R/W, external once per step | 125.829 |
 | MTP draft indexer+KV | 13.644 |
+| MTP catch-up indexer+KV | 15.222 |
+| MTP catch-up weights, no lm_head | 74.961 |
 | MTP draft weights incl. lm_head reuse | 668.056 |
 | indexer scan incl. F32 materialization | 26.214 |
 | selected KV | 126.013 |
@@ -73,7 +75,7 @@ Important result: even under an **ideal overlap** model and an unproven 1.35 acc
 | Schedule | Serialized accepted tok/s | Ideal-overlap envelope | Attention/indexer time |
 |---|---:|---:|---:|
 | normal | 48.07 | 92.77 | 3.169 ms |
-| MTP batch 3 | 34.99 | 75.10 | 3.746 ms target + 0.634 ms draft |
+| MTP batch 3 | 34.20 | 75.10 | 3.746 ms target + 0.634 ms draft + 0.375 ms catch-up |
 
 At 128K the indexer scan is visible but still not dominant when cache is in VRAM. However the f16 KV+indexer cache with MTP is **3,690,987,520 bytes**, which already exceeds the strict 2 GiB RAM budget by itself.
 
@@ -82,7 +84,7 @@ At 128K the indexer scan is visible but still not dominant when cache is in VRAM
 | Schedule | Serialized accepted tok/s | Ideal-overlap envelope | Attention/indexer time |
 |---|---:|---:|---:|
 | normal | 2.86 | 3.01 | 331.779 ms |
-| MTP batch 3 | 3.06 | 3.97 | 339.983 ms target + 66.356 ms draft |
+| MTP batch 3 | 2.84 | 3.97 | 339.983 ms target + 66.356 ms draft + 33.998 ms catch-up |
 
 The f16 attention KV+indexer cache with MTP at 1M is **29,527,900,160 bytes**. That exceeds the target machine's 24 GiB RAM before model weights, so long context forces offload, compression that changes math, smaller cache dtype, or a reduced context target. None of these is a lossless free win.
 
@@ -158,7 +160,8 @@ But the Phase 6 architecture model shows the cost:
 - total MTP allocation: **486,792,192 bytes**, of which routed experts are **452,984,832 bytes** and other MTP tensors are **33,807,360 bytes**;
 - active top-8 routed expert traffic per draft token in the model: **14,155,776 bytes**;
 - lm_head/output projection: **286,064,640 bytes**;
-- one draft step therefore reads **334,027,776 bytes** and two draft steps in batch 3 read **668,055,552 bytes/step** in the model.
+- one draft step therefore reads **334,027,776 bytes** and two draft steps in batch 3 read **668,055,552 bytes/step** in the model;
+- the draft-cache catch-up hook additionally decodes the accepted verification batch through the draft layer. For batch 3 the model charges **74.961 MB** of catch-up weights (excluding lm_head because catch-up inputs are not output positions) plus **15.222 MB** of catch-up attention/indexer traffic at 8K.
 
 MTP is not automatically a win. The benchmark must report `draft_n`, `draft_n_accepted`, prefill/decode/accepted tok/s and token correctness separately. A greedy token-equality check is a correctness smoke test, not proof of exact distributional equivalence for sampling.
 
