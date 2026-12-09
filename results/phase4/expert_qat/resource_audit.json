@@ -1,0 +1,58 @@
+{
+  "evidence_type": "MEASURED_ENVIRONMENT_PLUS_ANALYTICAL_TEACHER_FEASIBILITY",
+  "platform": "Linux-6.8.0-1060-aws-x86_64-with-glibc2.35",
+  "python": "3.10.12",
+  "cpu_threads": 8,
+  "torch_version": "2.14.1+cpu",
+  "torch_cuda_available": false,
+  "ram_bytes": 33655410688,
+  "disk_free_bytes": 58941448192,
+  "pinned_repo": "Qwen/Qwen4-35B-A3B",
+  "pinned_revision": "e45bb9529f2e6c3f4c2c91984926a3e1619f296d",
+  "hf_metadata_access": "MEASURED_OK",
+  "expert_tensor_shapes": {
+    "gate_up_proj": [
+      256,
+      1024,
+      2048
+    ],
+    "down_proj": [
+      256,
+      2048,
+      512
+    ],
+    "dtype": "BF16",
+    "gate_up_bytes_per_layer": 1073741824,
+    "down_bytes_per_layer": 536870912
+  },
+  "imatrix": {
+    "path": "/home/ubuntu/data/imatrix_unsloth.gguf_file",
+    "exists": true,
+    "bytes": 389173984,
+    "expected_sha256": "47db5944ed3727c94f750061785bdb5949f34e77e8e5ecc715f313d9e5e96694",
+    "scope": "aggregate counts/sums/second moments only; no per-token rows, router probabilities, or domain labels"
+  },
+  "local_model_files": {
+    "ista_iq3_gguf_present": true,
+    "bf16_ple_gguf_present": true
+  },
+  "cache_bytes_including_imatrix": 414702096,
+  "cache_budget_bytes": 2147483648,
+  "bf16_teacher_end_to_end": {
+    "available": false,
+    "reason": "full BF16 checkpoint is about 105.842 GiB, no GPU is attached, CPU RAM is about 31 GiB, and full-model BF16 teacher logits cannot be produced within the 2 GiB checkpoint cache budget",
+    "consequence": "final quality verdict cannot be GO; at best this session can produce local/SURROGATE QAT feasibility evidence"
+  },
+  "iq3_runtime_teacher_warning": "the local ISTA IQ3 GGUF runtime is not a BF16 teacher and cannot prove preservation of original BF16 quality",
+  "native_gguf_format_assessment": {
+    "evidence_type": "ANALYTICAL",
+    "simple_affine_group64_128_256_native": false,
+    "simple_nonuniform_group64_128_256_native": false,
+    "nearest_native_types": [
+      "Q4_1/Q5_1 affine group32",
+      "Q2_K/Q3_K/Q4_K superblock formats",
+      "IQ2/IQ3/IQ4 importance-matrix-dependent formats"
+    ],
+    "consequence": "the custom QATPACK prototype is physically serializable but not plug-compatible with llama.cpp/GGUF without a new quantization type or a conversion into native K/IQ layouts"
+  }
+}
