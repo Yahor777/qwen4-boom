@@ -24,7 +24,7 @@ q4_0/iq4_nl-style block accounting uses 18 physical bytes per 32 quantized value
 - gate/up: input dimension remains 2048, so no width padding is needed for quantization blocks;
 - down: input dimension is the expert width, so widths not divisible by 32 require padding or zero-fill;
 - width112 therefore has physical down width128; width144 has physical down width160 in the custom minimal layout;
-- `WIDTH_RUNTIME.csv` reports both logical-width FLOPs and padded-execution FLOPs; padding raises width112 batch1 expert FLOPs from 440,401,920 to 461,373,440 per token and width144 from 566,231,040 to 587,202,560.
+- `WIDTH_RUNTIME.csv` reports both logical-width FLOPs and padded-execution FLOPs; the GPU latency model charges padded-execution FLOPs because block kernels must process zero-padded down-input blocks. Padding raises width112 batch1 expert FLOPs from 440,401,920 to 461,373,440 per token and width144 from 566,231,040 to 587,202,560.
 
 Complete totals apply the same reduced width to the MTP routed experts. `WIDTH_RUNTIME.csv` also keeps `original_mtp_*` totals for the conservative case where only the 40 main layers are narrowed. The table below is the **custom minimal width-adaptive layout**, not stock GGUF. It keeps gate/up at logical width while padding only the down-projection input stride. Stock-compatible uniform zero-padding is also reported in `WIDTH_RUNTIME.csv`: width112 becomes physically identical to width128 (`442,368` bytes/expert-layer), and width144 becomes width160 (`552,960` bytes/expert-layer). Thus the width112/144 savings below require format, graph, metadata, and kernel changes; they are not available in unmodified llama.cpp/GGUF.
 

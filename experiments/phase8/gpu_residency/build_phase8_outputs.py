@@ -121,7 +121,8 @@ def complete_bytes(w, vision=True, ple=True, adaptive_mtp=True):
 
 def gpu_expert_step_seconds(z, unique_per_layer, positions):
     memory_s = unique_per_layer*LAYERS*z["bytes_per_expert_layer"]/RX570_BW
-    compute_s = positions*TOPK*LAYERS*(2*3*HIDDEN*z["width"])/RX570_FP32
+    padded_route_flops = 2*(2*HIDDEN*z["width"] + HIDDEN*z["down_padded_width"])
+    compute_s = positions*TOPK*LAYERS*padded_route_flops/RX570_FP32
     return max(memory_s, compute_s), memory_s, compute_s
 
 def model():
