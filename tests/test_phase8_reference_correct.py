@@ -109,8 +109,11 @@ def test_independent_corpus_zero_overlap():
 
 def test_gpu_budget_and_hardware_boundary():
     env = json.loads((OUT / "GPU_ENVIRONMENT.json").read_text())
+    runs = json.loads((OUT / "MIXED_PLE_RUNS.json").read_text())
     assert env["gpu_wall_accounting_s"]["conservative_total"] < 900.0
     assert "not RX570" in env["hardware_boundary"]
+    assert runs["reference_generation_peak_vram_mib"] == env["peak_vram_mib"]["mixed_reference"]
+    assert runs["reference_generation_peak_vram_mib"] is not None
 
 
 def test_no_large_tensors_committed():

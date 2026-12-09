@@ -311,7 +311,7 @@ def main():
 
     validation_runs_wall = gpu_wall - reference_wall_current
     reference_generation_wall = float(ref_run["wall_s"])
-    summary = {"runs": runs, "validation_runs_wall_s": validation_runs_wall, "gpu_wall_total_including_reference_s": validation_runs_wall + reference_generation_wall, "reference_generation_wall_s": reference_generation_wall, "reference_generation_estimated_upper_bound": bool(ref_run.get("estimated_upper_bound")), "rows": len(rows_out), "corpus_sha256": file_sha256(CORPUS), "reference_sha256": file_sha256(REF)}
+    summary = {"runs": runs, "validation_runs_wall_s": validation_runs_wall, "gpu_wall_total_including_reference_s": validation_runs_wall + reference_generation_wall, "reference_generation_wall_s": reference_generation_wall, "reference_generation_peak_vram_mib": ref_run.get("peak_vram_mib"), "reference_generation_estimated_upper_bound": bool(ref_run.get("estimated_upper_bound")), "rows": len(rows_out), "corpus_sha256": file_sha256(CORPUS), "reference_sha256": file_sha256(REF)}
     (OUT / "MIXED_PLE_RUNS.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps({"runs": [r["name"] for r in runs], "gpu_wall_s": gpu_wall, "rows": len(rows_out)}))
 
