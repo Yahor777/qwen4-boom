@@ -37,7 +37,7 @@ delta = y_candidate - y_native_IQ3_captured
 python3 experiments/phase8/reference_correct/build_independent_corpus.py
 ```
 
-Итоговый файл: `data/phase8/independent_domains/phase8_balanced_corpus.txt`, sha256 `d5f4acccc6cc9716c32de92d5e4263d50c2c84f610f44eca9849f007886d1d88`.
+По умолчанию builder использует committed deterministic domain slices и не обращается к live Wikipedia. `--refresh` нужен только для намеренной регенерации upstream source text. Итоговый файл: `data/phase8/independent_domains/phase8_balanced_corpus.txt`, sha256 `d5f4acccc6cc9716c32de92d5e4263d50c2c84f610f44eca9849f007886d1d88`.
 
 Каждый из 7 доменов занимает ровно 512 tokenizer tokens. В llama perplexity scored positions получилось ровно 255 на домен. Exact 32-token shingle overlap с прежними domain sources равен нулю для всех доменов.
 
@@ -57,11 +57,10 @@ python3 experiments/phase8/reference_correct/run_mixed_ple_validation.py --chunk
 - combined7/combined10/combined42;
 - equal-byte random7/random10/random42.
 
-Allocation tables строятся отдельно после row dump:
+При первом запуске validation script автоматически вызывает `build_mixed_ple_allocations.py` после reference row dump. Этот builder при необходимости извлекает frozen PR24 selector artifacts из pinned commit `3b33ae56a1b7bf3fc8c47458c8be08515c690797` и проверяет их sha256. Повторный ручной запуск необязателен:
 
 ```bash
 python3 experiments/phase8/reference_correct/build_mixed_ple_allocations.py
-python3 experiments/phase8/reference_correct/run_mixed_ple_validation.py --chunks 7 --budget-s 330
 ```
 
 Python/runtime quantization equivalence:
