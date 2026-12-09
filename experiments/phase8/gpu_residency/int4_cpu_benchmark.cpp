@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstring>
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
@@ -26,11 +27,24 @@ static inline int ceil32(int x) { return (x + 31) & ~31; }
 struct Matrix {
     int rows, cols, padded_cols;
     std::vector<uint8_t> qs;      // rows * padded_cols/2 nibbles
-    std::vector<uint16_t> scales; // rows * padded_cols/32 fp16-ish scaled integer control
+    std::vector<uint16_t> scales; // rows * padded_cols/32 fp16 scale bits
 };
 
-static float halfish(uint16_t v) {
-    return 0.002f + float(v & 1023) * 0.000001f;
+static float fp16_to_fp32(uint16_t h) {
+    uint32_t sign = uint32_t(h & 0x8000) << 16;
+    uint32_t exp = (h >> 10) & 0x1f;
+    uint32_t mant = h & 0x3ff;
+    uint32_t bits;
+    if (exp == 0) {
+        float val = std::ldexp(float(mant) / 1024.0f, -14);
+        std::memcpy(&bits, &val, sizeof(bits));
+        bits = (bits & 0x7fffffffu) | sign;
+    } else if (exp == 31) bits = sign | 0x7f800000u | (mant << 13);
+    else bits = sign | ((exp + 112) << 23) | (mant << 13);
+    float out;
+    static_assert(sizeof(out) == sizeof(bits));
+    std::memcpy(&out, &bits, sizeof(out));
+    return out;
 }
 
 static Matrix make_matrix(int rows, int cols, uint64_t seed) {
@@ -40,7 +54,7 @@ static Matrix make_matrix(int rows, int cols, uint64_t seed) {
     m.scales.resize(size_t(rows) * nb);
     std::mt19937_64 rng(seed);
     for (int r = 0; r < rows; ++r) {
-        for (int b = 0; b < nb; ++b) m.scales[size_t(r)*nb+b] = 100 + (rng() % 900);
+        for (int b = 0; b < nb; ++b) m.scales[size_t(r)*nb+b] = uint16_t(0x3c00 + (rng() % 1024));
         for (int c = 0; c < m.padded_cols; ++c) {
             const int within = c & 31;
             const int byte_index = size_t(r)*m.padded_cols/2 + (c/32)*16 + (within & 15);
@@ -57,7 +71,7 @@ static inline float weight_at(const Matrix& m, int r, int c) {
     const int within = c & 31;
     uint8_t byte = m.qs[size_t(r)*m.padded_cols/2 + (c/32)*16 + (within & 15)];
     int q = within < 16 ? byte & 15 : byte >> 4;
-    return halfish(m.scales[size_t(r)*nb + c/32]) * float(q - 8);
+    return fp16_to_fp32(m.scales[size_t(r)*nb + c/32]) * float(q - 8);
 }
 
 static void kernel_dequant_scalar(const Matrix& m, const float* x, float* out, int batch, int r0, int r1) {
@@ -136,7 +150,7 @@ static void kernel_fused_avx2(const Matrix& m, const float* x, float* out, int b
                 uint8_t byte = m.qs[size_t(r)*m.padded_cols/2 + (cc/32)*16 + (within & 15)];
                 qs[i] = within < 16 ? byte & 15 : byte >> 4;
             }
-            float scale = halfish(m.scales[size_t(r)*nb + c/32]);
+            float scale = fp16_to_fp32(m.scales[size_t(r)*nb + c/32]);
             dot8_avx(qs, scale, x + size_t(c)*batch, batch, out + size_t(r)*batch);
         }
     }

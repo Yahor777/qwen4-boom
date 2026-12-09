@@ -8,11 +8,11 @@ The central result is not another storage observation. It is an execution-placem
 
 | configuration at 8K, batch-3 verification | placement | accepted tok/s, analytical |
 |---|---:|---:|
-| width96, CPU experts | feasible | 9.25 serialized / 10.52 ideal-overlap |
+| width96, CPU experts | feasible | 5.42 serialized / 5.83 ideal-overlap |
 | width96, full GPU experts | feasible with 512 MiB reserve | 68.45 |
 | width128, full GPU experts | feasible with 512 MiB reserve | 65.99 |
-| width256, partial GPU experts | feasible, 59.8% experts on GPU | 8.72 serialized / 10.10 ideal-overlap |
-| width512, partial GPU experts | feasible, 29.9% experts on GPU | 1.71 serialized / 1.76 ideal-overlap |
+| width256, partial GPU experts | feasible, 59.8% experts on GPU | 4.31 serialized / 4.63 ideal-overlap |
+| width512, partial GPU experts | feasible, 29.9% experts on GPU | 2.24 serialized / 2.32 ideal-overlap |
 | width256/512, hypothetical full GPU experts | **not feasible in 8 GiB** | 57.68 / 46.08 if memory limits are ignored |
 
 These are **analytical GPU bandwidth bounds combined with measured VM CPU controls**. They are not RX570 measurements.
@@ -24,6 +24,7 @@ q4_0/iq4_nl-style block accounting uses 18 physical bytes per 32 quantized value
 - gate/up: input dimension remains 2048, so no width padding is needed for quantization blocks;
 - down: input dimension is the expert width, so widths not divisible by 32 require padding or zero-fill;
 - width112 therefore has physical down width128; width144 has physical down width160.
+- `WIDTH_RUNTIME.csv` reports both logical-width FLOPs and padded-execution FLOPs; padding raises width112 batch1 expert FLOPs from 440,401,920 to 461,373,440 per token and width144 from 566,231,040 to 587,202,560.
 
 | width | bytes/expert-layer | all expert bytes | text complete bytes | multimodal complete bytes |
 |---:|---:|---:|---:|---:|
@@ -42,14 +43,14 @@ The VM CPU benchmark was corrected to the actual q4_0 low/high-nibble layout. Wa
 
 | width | measured batch4 CPU control time |
 |---:|---:|
-| 96 | 138.0 us, measured VM control |
-| 112 | 216.8 us, measured VM control |
-| 128 | 181.8 us, measured VM control |
-| 144 | 265.1 us, measured VM control |
-| 256 | 357.2 us, measured VM control |
-| 512 | 1,179.3 us, measured VM control |
+| 96 | 248.7 us, measured VM control |
+| 112 | 347.7 us, measured VM control |
+| 128 | 193.3 us, measured VM control |
+| 144 | 367.3 us, measured VM control |
+| 256 | 780.1 us, measured VM control |
+| 512 | 892.0 us, measured VM control |
 
-These are synthetic randomized q4 controls on a shared Xeon VM, not Ryzen 5600 measurements and not extracted Qwen weights. Even width96 is roughly 46 us per projection on average, far above the user's 10.42 us/projection full-model allowance at 100 tok/s. VM timings are noisy because the machine is shared.
+These are synthetic randomized q4 controls on a shared Xeon VM, not Ryzen 5600 measurements and not extracted Qwen weights. Even width96 is roughly 83 us per projection on average, far above the user's 10.42 us/projection full-model allowance at 100 tok/s. VM timings are noisy because the machine is shared; they are controls, not stable hardware characterizations. The width96/128 inversion in this run is treated as noise/shape sensitivity, not as evidence that smaller width is slower.
 
 ## GPU analytical bounds and speculative break-even
 

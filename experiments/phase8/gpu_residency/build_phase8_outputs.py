@@ -55,6 +55,7 @@ def width_layout(w):
         "experts_total_bytes": per*EXPERTS*LAYERS,
         "active_expert_bytes_per_token_batch1": per*TOPK*LAYERS,
         "expert_flops_per_token_batch1": 2*3*HIDDEN*w*TOPK*LAYERS,
+        "expert_flops_per_token_batch1_padded_execution": 2*(2*HIDDEN*w + HIDDEN*padded)*TOPK*LAYERS,
     }
 
 def cache_bytes(ctx):
@@ -133,7 +134,7 @@ def model():
         widths.append(z)
 
     with (OUT/"WIDTH_RUNTIME.csv").open("w",newline="") as f:
-        fields=["width","down_padded_width","bytes_per_expert_layer","gate_up_bytes_per_expert_layer","down_bytes_per_expert_layer","logical_params_per_expert_layer","bits_per_logical_param","experts_total_bytes","active_expert_bytes_per_token_batch1","expert_flops_per_token_batch1","text_complete_bytes","multimodal_complete_bytes","cpu_batch1_measured_or_projected_s_per_expert_layer_3proj","cpu_batch1_evidence","cpu_measured_or_projected_s_per_expert_layer_3proj","cpu_evidence","gpu_analytical_bandwidth_s_per_expert_layer_3proj","gpu_analytical_fp32_s_per_expert_layer_3proj","gpu_analytical_bound_s_per_expert_layer_3proj"]
+        fields=["width","down_padded_width","bytes_per_expert_layer","gate_up_bytes_per_expert_layer","down_bytes_per_expert_layer","logical_params_per_expert_layer","bits_per_logical_param","experts_total_bytes","active_expert_bytes_per_token_batch1","expert_flops_per_token_batch1","expert_flops_per_token_batch1_padded_execution","text_complete_bytes","multimodal_complete_bytes","cpu_batch1_measured_or_projected_s_per_expert_layer_3proj","cpu_batch1_evidence","cpu_measured_or_projected_s_per_expert_layer_3proj","cpu_evidence","gpu_analytical_bandwidth_s_per_expert_layer_3proj","gpu_analytical_fp32_s_per_expert_layer_3proj","gpu_analytical_bound_s_per_expert_layer_3proj"]
         wr=csv.DictWriter(f,fieldnames=fields); wr.writeheader(); wr.writerows([{k:z[k] for k in fields} for z in widths])
 
     # Placement scenarios. GPU is analytically charged for dense/core+MTP+cache; experts may be CPU or GPU.
