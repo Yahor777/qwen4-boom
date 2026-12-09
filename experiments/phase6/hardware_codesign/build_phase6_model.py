@@ -113,7 +113,11 @@ def scenario(context: int, verify_batch: int, accepted_per_step: float, cache_on
     scan_per_position_layer = ((context + INDEXER_COMPRESS_RATIO - 1) // INDEXER_COMPRESS_RATIO) * INDEXER_HEAD_DIM * 2
     selected = min(INDEXER_TOP_K + INDEXER_COMPRESS_RATIO - 1, context)
     selected_per_position_layer = selected * 2 * ATTN_KV_HEADS * ATTN_HEAD_DIM * 2
-    idx_scan = n * N_FULL_ATTN_MAIN * scan_per_position_layer
+    # The pinned Vulkan lightning-indexer kernel stages each key tile once for up to
+    # eight query tokens (BT=8), so indexer cache traffic scales with token tiles,
+    # not independently with every verification position.
+    indexer_token_tiles = (n + 7) // 8
+    idx_scan = indexer_token_tiles * N_FULL_ATTN_MAIN * scan_per_position_layer
     qsa_selected = n * N_FULL_ATTN_MAIN * selected_per_position_layer
     attn_bytes = idx_scan + qsa_selected
     draft_steps = max(0, n - 1) if mtp else 0
@@ -275,6 +279,7 @@ def main() -> None:
             "serialized_estimate": "sum of optimistic component times; useful bottleneck decomposition, not a prediction of achievable throughput",
             "ideal_overlap_envelope": "max of optimistic component times; an unattainable upper-envelope when dependencies serialize",
             "gdn_state_batch_model": "one external state read+write per sequence/layer verification step, following the pinned ggml graph; rollback/replay can add traffic",
+            "indexer_batch_model": "pooled indexer keys are charged once per eight verification positions per layer, following the pinned Vulkan lightning-indexer BT=8 tiling",
             "random_unique_experts": "independence model only; correlated routing can reduce expert weight traffic, adversarial routing can increase it to min(256,8n)",
         },
     }

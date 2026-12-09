@@ -52,7 +52,7 @@ Assumptions are deliberately conservative sensitivity values, not measurements: 
 | Schedule | Serialized accepted tok/s | Ideal-overlap envelope | Dominant bottleneck |
 |---|---:|---:|---|
 | normal, batch 1 | 55.68 | 92.77 | dense GPU weights, 10.779 ms |
-| MTP batch 3, assumed 1.35 accepted | 38.30 | 75.10 | CPU experts, 17.976 ms; dense GPU weights, 10.779 ms |
+| MTP batch 3, assumed 1.35 accepted | 38.38 | 75.10 | CPU experts, 17.976 ms; dense GPU weights, 10.779 ms |
 
 Traffic per MTP batch-3 verification step at 8K:
 
@@ -73,7 +73,7 @@ Important result: even under an **ideal overlap** model and an unproven 1.35 acc
 | Schedule | Serialized accepted tok/s | Ideal-overlap envelope | Attention/indexer time |
 |---|---:|---:|---:|
 | normal | 54.05 | 92.77 | 0.865 ms |
-| MTP batch 3 | 36.51 | 75.10 | 2.594 ms |
+| MTP batch 3 | 37.69 | 75.10 | 1.442 ms target + 0.173 ms draft |
 
 At 128K the indexer scan is visible but still not dominant when cache is in VRAM. However the f16 KV+indexer cache with MTP is **3,690,987,520 bytes**, which already exceeds the strict 2 GiB RAM budget by itself.
 
@@ -82,7 +82,7 @@ At 128K the indexer scan is visible but still not dominant when cache is in VRAM
 | Schedule | Serialized accepted tok/s | Ideal-overlap envelope | Attention/indexer time |
 |---|---:|---:|---:|
 | normal | 11.46 | 14.36 | 69.637 ms |
-| MTP batch 3 | 5.25 | 6.46 | 208.912 ms target + 13.927 ms draft |
+| MTP batch 3 | 10.72 | 17.34 | 77.841 ms target + 13.927 ms draft |
 
 The f16 attention KV+indexer cache with MTP at 1M is **29,527,900,160 bytes**. That exceeds the target machine's 24 GiB RAM before model weights, so long context forces offload, compression that changes math, smaller cache dtype, or a reduced context target. None of these is a lossless free win.
 
@@ -190,7 +190,7 @@ Fusion must be validated numerically because reduction/order changes are not aut
 
 ### 4.7 QSA indexer and KV traffic
 
-The indexer scans compressed/pooled keys every token. At 1M context the analytical indexer scan alone is **671.089 MB/token** for batch 1 across main attention layers, before selected KV. With MTP batch 3 it is **2,013.266 MB/step**.
+The indexer scans compressed/pooled keys. At 1M context the analytical indexer scan alone is **671.089 MB** per token tile across main attention layers, before selected KV. The pinned Vulkan lightning-indexer kernel stages each key tile once for up to eight query tokens, so batch-3 verification is charged one such scan rather than three; the two sequential MTP draft steps add **134.218 MB** of draft indexer scan. Selected KV/compaction traffic remains implementation-dependent and is modeled optimistically.
 
 This is the dominant long-context bottleneck. Exact acceleration options are limited to better memory layout, fused indexer kernels, cache residency and mathematically certified screening. Evicting, quantizing or approximating indexer keys changes retrieval/attention unless proven exact.
 
@@ -207,6 +207,8 @@ Source findings:
 - Vulkan shader generation lists `Q1_0` among non-LUT quant types (`ggml-vulkan.cpp`).
 - LUT types include `IQ1_S`, `IQ1_M`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`, `IQ3_XXS`, `IQ3_S`, `IQ4_XS`, `IQ4_NL`.
 - The AMD GCN large-tile path is RADV-only. Its enabled types include `IQ1_S`, `IQ1_M`, `IQ2_XXS`, `IQ2_XS`, `IQ3_XXS`, `IQ3_S`, `Q5_K`, `Q6_K`; `Q1_0` is not in that large-tile list.
+- The Vulkan lightning-indexer shader explicitly tiles eight query tokens against each staged key tile (`BT=8`), so verification batching can reuse indexer-key traffic exactly without changing math.
+- The Vulkan flash-attention implementation has a sparse-compaction path that uses the `n_kv_max` hint and gathers selected positions, but it is conditional on backend tuning, mask properties, KV type, size ratios and row layout. Whether RX570/gfx803 selects it must be measured; it cannot be assumed.
 - Compile-time shader availability is not proof of RX570 runtime support or performance. Polaris/gfx803 kernel selection, subgroup behavior, driver differences and memory tiling require target measurement.
 
 Therefore the Phase 6 Vulkan conclusion is **BLOCKED for target performance**. The included Vulkan microbenchmark compiles on this VM, but cannot run here because no Vulkan device/driver is attached.
