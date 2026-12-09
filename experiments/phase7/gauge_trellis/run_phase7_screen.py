@@ -371,7 +371,7 @@ def main():
     with (OUT / "TOKENWISE_ERRORS.csv").open("w", newline="") as f:
         fields = ["sequence_id", "position", "domain", "layer", "method", "reference_norm", "residual_norm", "routing_weight", "error"]
         w = csv.DictWriter(f, fields); w.writeheader(); w.writerows(tok_rows)
-    with (OUT / "CHANNEL_CORRELATIONS.csv").open("w", newline="") as f:
+    with (OUT / "CHANNEL_METRIC_SUMMARY.csv").open("w", newline="") as f:
         fields = ["layer", "expert", "metric", "mean", "p90", "max", "cv"]
         w = csv.DictWriter(f, fields); w.writeheader(); w.writerows(corr_rows)
     # Global calibration-only correlations across all measured expert channels.

@@ -75,9 +75,6 @@ def main():
         audit_path.write_text(json.dumps(audit, indent=2, sort_keys=True) + "\n")
         if corr:
             summary_src = OUT / "CHANNEL_CORRELATIONS.csv"
-            summary_dst = OUT / "CHANNEL_METRIC_SUMMARY.csv"
-            if summary_src.exists() and not summary_dst.exists():
-                summary_dst.write_text(summary_src.read_text())
             with summary_src.open("w", newline="") as f:
                 w = csv.writer(f); w.writerow(["metric_a", "metric_b", "pearson"])
                 for a, row in sorted(corr.items()):
