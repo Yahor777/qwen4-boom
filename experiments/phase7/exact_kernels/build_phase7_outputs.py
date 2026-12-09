@@ -26,6 +26,15 @@ STRICT_VRAM = 3 * 1024**3
 STRICT_RAM = 2 * 1024**3
 
 
+def load_measurement_metadata():
+    path = OUT / "KERNEL_BENCHMARK.csv.meta.json"
+    if not path.exists():
+        raise RuntimeError(
+            f"missing {path}: copy KERNEL_BENCHMARK.csv together with the .meta.json sidecar "
+            "produced by qmoe_kernel_benchmark; refusing to invent measurement provenance"
+        )
+    return json.loads(path.read_text())
+
 def load_rows():
     with (OUT / "KERNEL_BENCHMARK.csv").open() as f:
         return list(csv.DictReader(f))
@@ -84,9 +93,14 @@ def runtime_components():
     def ns(kernel, threads, batch):
         return int(find(rows, kernel, threads, batch)["median_ns"])
 
+    meta = load_measurement_metadata()
+    shapes = {r["matrix_shape"] for r in rows}
+    if len(shapes) != 1 or next(iter(shapes)) != meta.get("matrix_shape"):
+        raise RuntimeError(f"CSV shapes {sorted(shapes)} do not match metadata shape {meta.get('matrix_shape')}")
     measured = {
-        "hardware": "VM Intel Xeon Processor, 8 vCPU, AVX2+FMA, no AVX-512, no GPU; not Ryzen 5 5600 and not RX570 evidence",
-        "matrix_shape": "512x2048 representative projection, synthetic QMoE zero fraction 0.8752225575347742",
+        "hardware": meta.get("hardware", "unknown") + "; not Ryzen 5 5600 and not RX570 evidence unless the sidecar explicitly says so",
+        "matrix_shape": meta.get("matrix_shape", "unknown") + " representative projection, synthetic QMoE zero fraction 0.8752225575347742",
+        "measurement_metadata": meta,
         "kernels": {},
     }
     for kid in sorted({r["kernel_id"] for r in rows if r["kernel_id"].endswith("warm")}):

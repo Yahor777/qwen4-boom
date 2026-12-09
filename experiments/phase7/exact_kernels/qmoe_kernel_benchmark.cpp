@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <ctime>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -398,6 +399,64 @@ static void run_parallel_qmoe(const MatrixData& m, const float* x, float* out, i
 #endif
 }
 
+static std::string json_escape(const std::string& v) {
+  std::string out;
+  for (char ch : v) {
+    if (ch == '\"' || ch == '\\') { out += '\\'; out += ch; }
+    else if (ch == '\n') out += "\\n";
+    else out += ch;
+  }
+  return out;
+}
+
+static std::string detect_hardware() {
+  if (const char* override_hw = std::getenv("PHASE7_HARDWARE")) return override_hw;
+#ifdef _WIN32
+  if (const char* proc = std::getenv("PROCESSOR_IDENTIFIER")) return proc;
+  return "unknown Windows CPU";
+#else
+  std::ifstream cpuinfo("/proc/cpuinfo");
+  std::string line;
+  while (std::getline(cpuinfo, line)) {
+    const std::string key = "model name";
+    if (line.rfind(key, 0) == 0) {
+      size_t pos = line.find(':');
+      if (pos != std::string::npos) {
+        std::string v = line.substr(pos + 1);
+        while (!v.empty() && (v[0] == ' ' || v[0] == '\t')) v.erase(v.begin());
+        return v;
+      }
+    }
+  }
+  return "unknown CPU";
+#endif
+}
+
+static bool write_metadata(const std::string& outcsv, int rows, int cols) {
+  std::ofstream meta(outcsv + ".meta.json");
+  if (!meta) return false;
+  std::time_t now = std::time(nullptr);
+  char utc[32] = {0};
+#ifdef _WIN32
+  tm tmv{};
+  gmtime_s(&tmv, &now);
+  std::strftime(utc, sizeof(utc), "%Y-%m-%dT%H:%M:%SZ", &tmv);
+#else
+  tm tmv{};
+  gmtime_r(&now, &tmv);
+  std::strftime(utc, sizeof(utc), "%Y-%m-%dT%H:%M:%SZ", &tmv);
+#endif
+  meta << "{\n"
+       << "  \"hardware\": \"" << json_escape(detect_hardware()) << "\",\n"
+       << "  \"hardware_source\": \"PHASE7_HARDWARE override or local CPU detection\",\n"
+       << "  \"matrix_shape\": \"" << rows << "x" << cols << "\",\n"
+       << "  \"created_utc\": \"" << utc << "\",\n"
+       << "  \"note\": \"measurement provenance for this CSV; copy the CSV together with this sidecar\"\n"
+       << "}\n";
+  meta.flush();
+  return bool(meta);
+}
+
 static long peak_rss_bytes() {
 #ifdef _WIN32
   PROCESS_MEMORY_COUNTERS pmc{};
@@ -511,6 +570,10 @@ int main(int argc, char** argv) {
   if (!csv) {
     std::cerr << "failed to finish writing output CSV: " << outcsv << "\n";
     return 3;
+  }
+  if (!write_metadata(outcsv, rows, cols)) {
+    std::cerr << "failed to write output metadata: " << outcsv << ".meta.json\n";
+    return 4;
   }
   return 0;
 }
