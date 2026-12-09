@@ -1,0 +1,33 @@
+#version 450
+#extension GL_EXT_shader_16bit_storage : require
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+layout(local_size_x = 128) in;
+
+// Small direct-F16 QSA indexer traffic/compute microbenchmark. One invocation scores one key/token pair.
+layout(binding = 0) readonly buffer QBuf { float q[]; };
+layout(binding = 1) readonly buffer KBuf { float16_t k[]; };
+layout(binding = 2) readonly buffer WBuf { float weights[]; };
+layout(binding = 3) writeonly buffer ScoreBuf { float scores[]; };
+
+layout(push_constant) uniform Push {
+    uint n_kv;
+    uint n_tokens;
+    uint n_heads;
+    uint dim;
+} pc;
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    uint ik = idx / pc.n_tokens;
+    uint token = idx % pc.n_tokens;
+    if (ik >= pc.n_kv) return;
+    float score = 0.0;
+    for (uint h = 0; h < pc.n_heads; ++h) {
+        float qk = 0.0;
+        for (uint d = 0; d < pc.dim; ++d) {
+            qk += float(k[ik * pc.dim + d]) * q[(token * pc.n_heads + h) * pc.dim + d];
+        }
+        score += max(qk, 0.0) * weights[token * pc.n_heads + h];
+    }
+    scores[ik * pc.n_tokens + token] = score;
+}

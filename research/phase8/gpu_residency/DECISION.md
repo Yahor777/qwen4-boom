@@ -1,0 +1,127 @@
+# Phase 8 decision: GPU-resident execution and width-adaptive runtime
+
+## Verdict
+
+**NO-GO for the complete target today.** Width reduction plus full GPU expert residency is the first configuration family that comes close to the 100 tok/s execution envelope, but it still does not reach it in the analytical bandwidth-bound model and has **no quality evidence** for the reduced expert width.
+
+The central result is not another storage observation. It is an execution-placement result:
+
+| configuration at 8K, batch-3 verification | placement | accepted tok/s, analytical |
+|---|---:|---:|
+| width96, CPU experts | feasible | 8.11 serialized / 9.07 ideal-overlap |
+| width96, full GPU experts | feasible with 512 MiB reserve | 68.45 |
+| width128, full GPU experts | feasible with 512 MiB reserve | 65.99 |
+| width256, partial GPU experts | feasible, 59.8% experts on GPU | 8.07 serialized / 9.24 ideal-overlap |
+| width512, partial GPU experts | feasible, 29.9% experts on GPU | 3.28 serialized / 3.46 ideal-overlap |
+| width256/512, hypothetical full GPU experts | **not feasible in 8 GiB** | 57.68 / 46.08 if memory limits are ignored |
+
+These are **analytical GPU bandwidth bounds combined with measured VM CPU controls**. They are not RX570 measurements.
+
+## Exact width arithmetic
+
+q4_0/iq4_nl-style block accounting uses 18 physical bytes per 32 quantized values: 16 nibble bytes plus one fp16 scale. Width affects the expert matrices asymmetrically:
+
+- gate/up: input dimension remains 2048, so no width padding is needed for quantization blocks;
+- down: input dimension is the expert width, so widths not divisible by 32 require padding or zero-fill;
+- width112 therefore has physical down width128; width144 has physical down width160.
+
+| width | bytes/expert-layer | all expert bytes | text complete bytes | multimodal complete bytes |
+|---:|---:|---:|---:|---:|
+| 96 | 331,776 | 3,397,386,240 | 8,630,906,080 | 9,533,728,224 |
+| 112 | 405,504 | 4,152,360,960 | 9,385,880,800 | 10,288,702,944 |
+| 128 | 442,368 | 4,529,848,320 | 9,763,368,160 | 10,666,190,304 |
+| 144 | 516,096 | 5,284,823,040 | 10,518,342,880 | 11,421,165,024 |
+| 256 | 884,736 | 9,059,696,640 | 14,293,216,480 | 15,196,038,624 |
+| 512 | 1,769,472 | 18,119,393,280 | 23,352,913,120 | 24,255,735,264 |
+
+Only width96 is below decimal 10 GB in the current multimodal+PLE accounting. Width112 and width128 are below 10 GB text-only but exceed 10 GB once vision is included. This is byte arithmetic only; it does not establish model quality.
+
+## CPU measured controls
+
+The VM CPU benchmark was corrected to the actual q4_0 low/high-nibble layout. Warm 6-thread batch-1 medians for one expert layer, three projections:
+
+| width | measured/projected CPU time |
+|---:|---:|
+| 96 | 160.0 us, measured VM control |
+| 112 | 208.0 us, interpolated VM control |
+| 128 | 256.0 us, measured VM control |
+| 144 | 272.8 us, interpolated VM control |
+| 256 | 390.5 us, measured VM control |
+| 512 | 598.9 us, measured VM control |
+
+These are synthetic randomized q4 controls on a shared Xeon VM, not Ryzen 5600 measurements and not extracted Qwen weights. Even width96 is roughly 53 us per projection on average, far above the user's 10.42 us/projection full-model allowance at 100 tok/s. VM timings are noisy because the machine is shared.
+
+## GPU analytical bounds and speculative break-even
+
+At RX570's analytical 145.6 GB/s memory bandwidth, one width96 expert layer costs about 2.28 us for all three projections if bandwidth-perfect. That is small enough; the full model still fails because dense weights, MTP draft/catch-up, attention/indexer traffic, and expert multiplicity dominate the step.
+
+For width96 and random independent routing at 8K:
+
+| verification positions | step time | accepted/s at 1.35 accepted | accepted/s at 2.0 accepted | accepted needed for 100/s | needed/batch |
+|---:|---:|---:|---:|---:|---:|
+| 2 | 16.44 ms | 82.1 | 121.6 | 1.64 | 0.82 |
+| 3 | 19.72 ms | 68.4 | 101.4 | 1.97 | 0.66 |
+| 4 | 22.98 ms | 58.7 | 87.0 | 2.30 | 0.57 |
+| 8 | 35.81 ms | 37.7 | 55.8 | 3.58 | 0.45 |
+
+Thus batch3 can cross 100 tok/s only if mean accepted tokens per verification step is close to 2.0 while routing reuse, draft cost, and rollback/catch-up remain favorable. No such acceptance distribution is measured. Batch1 cannot reach 100 even analytically in this model; batch1 width96 is only 77.6 tok/s before imperfect kernels and synchronization.
+
+## Placement and memory residency
+
+The placement optimizer treats core+MTP+cache as GPU-mandatory and compares expert CPU execution, capacity-limited partial GPU residency, and full GPU residency. PLE is host-resident. It reserves 0 or 512 MiB for runtime workspaces in separate rows.
+
+At 8K with a 512 MiB runtime reserve:
+
+- width96-144 full expert GPU residency is capacity-feasible;
+- width256 full expert residency is not feasible; only about 59.8% of expert bytes fit;
+- width512 full expert residency is not feasible; only about 29.9% fit;
+- because the CPU expert path is slow, partial residency for width256/512 collapses to single-digit or low-double-digit throughput.
+
+Cache+state residency is exact f16 accounting, not allocator measurement:
+
+| context | main+MTP f16 cache/state bytes |
+|---:|---:|
+| 8K | 293,601,280 |
+| 128K | 3,753,902,080 |
+| 1M | 29,590,814,720 |
+
+The strict profile remains impossible: 2 GiB RAM + 3 GiB VRAM cannot hold even a reduced-width complete artifact plus 128K-1M exact f16 cache. The 1M cache alone exceeds total target RAM.
+
+## llama.cpp variable-width support
+
+Inspected upstream `llama.cpp` support is real but incomplete for this project:
+
+1. `qwen4exp.cpp` reads `expert_feed_forward_length` into `n_ff_exp_arr` with scalar-or-array GGUF metadata.
+2. It constructs `ffn_down_exps` as `{n_ff_exp, n_embd, n_expert}` and gate/up expert tensors using the same `n_ff_exp`, so the model class is structurally width-aware.
+3. `llama-model-saver.cpp` writes the array metadata.
+4. q4_0/iq4_nl quantized input dimensions must be divisible by 32. Width112/144 therefore cannot be represented as unpadded q4 rows. They must be stored as width128/160 with zero-filled tail weights or use custom padded kernels.
+5. Existing Vulkan shader generation includes iq4_nl and mul-mat/mul-mat-id paths, but this is not proof that nonstandard widths, batched routed execution, and gfx803 work correctly or fast. Production-shape validation remains **BLOCKED** without RX570.
+
+## Vulkan and local microbenchmark status
+
+Prepared, without model download:
+
+- `vulkan/int4_routed_matvec.comp`: standalone q4_0-layout routed matvec control;
+- `vulkan/qsa_f16_indexer.comp`: direct F16 QSA indexer control;
+- `vulkan_phase8_bench.cpp`: minimal Vulkan runner;
+- `int4_cpu_benchmark.cpp`: CPU control benchmark;
+- `LOCAL_MICROBENCH.ps1`: local build/run script;
+- `CMakeLists.txt`: build definition.
+
+Shader compile validation on this VM passed with `glslangValidator` 11.8.0. The C++ runner passes compiler syntax validation. Runtime Vulkan execution is **BLOCKED** on this VM because no Vulkan device/instance is available. Even if llvmpipe appears on another machine, it must not be reported as RX570 evidence.
+
+## Required next measurements
+
+1. Run `LOCAL_MICROBENCH.ps1` on the Ryzen 5600 + RX570 machine.
+2. Confirm the selected Vulkan device is the RX570/gfx803 and record driver/version.
+3. Measure int4 routed matvec at widths96-512 and QSA F16 indexer at 2K/8K/32K keys.
+4. Validate numerical output against the CPU reference before trusting timings.
+5. Measure actual speculative acceptance/routing reuse on real prompts. Without those distributions, the break-even curve remains analytical.
+
+## Final quantitative decision
+
+- **Storage feasibility:** conditional arithmetic yes only for width96 multimodal (9,533,728,224 bytes) or width112/128 text-only.
+- **Quality feasibility:** unknown; no reduced-width end-to-end quality evidence exists.
+- **Execution feasibility:** not proven and currently short of target; best feasible analytical point is width96 full-GPU experts at 68.45 accepted tok/s under assumed 1.35 accepted tokens per batch3 step.
+- **Strict profile:** NO-GO by memory capacity before latency.
+- **RX570 target execution:** BLOCKED until the local Vulkan benchmark is run on real hardware.
