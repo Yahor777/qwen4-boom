@@ -117,3 +117,15 @@ def test_gpu_environment_budget_and_boundary():
     audit = json.loads((OUT / "DATA_AUDIT.json").read_text())
     assert audit["reference_identity"]["no_full_bf16_checkpoint_downloaded"] is True
     assert "not integrated codec" in audit["evidence_labels"]["downstream"]
+
+
+def test_reproduction_and_reuse_guards():
+    reproduce = (ROOT / "research/phase7/actual_residuals/REPRODUCE.md").read_text()
+    assert "QWEN_ACT_MAX_PER_TENSOR=4000" in reproduce
+    replay = (ROOT / "experiments/phase7/actual_residuals/run_residual_replay.py").read_text()
+    assert "replay_meta_matches" in replay
+    assert "residual_file.exists()" in replay
+    ple = (ROOT / "experiments/phase7/actual_residuals/run_ple_validation.py").read_text()
+    assert "existing + tokenwise" in ple
+    patch = (ROOT / "experiments/phase7/actual_residuals/llama_cpp_research.patch").read_text()
+    assert "std::ios::trunc" in patch
