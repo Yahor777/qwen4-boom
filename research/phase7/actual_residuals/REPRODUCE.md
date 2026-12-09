@@ -43,6 +43,7 @@ Activation capture command is embedded in the experiment workflow and uses the l
 
 ```bash
 QWEN_ACT_DUMP_DIR=/home/ubuntu/data/phase7_actual/activation_dump_l10 \
+QWEN_ACT_MAX_PER_TENSOR=4000 \
 QWEN_ACT_NAME_FILTER='blk.10.ffn_gate_exps' \
 /home/ubuntu/repos/llama.cpp/build-cuda/bin/llama-imatrix \
   -m /home/ubuntu/models/qwen4-ista/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf \
