@@ -96,7 +96,7 @@ Used upstream LookAtMyQuant commit `2d6dfc6528898fd09ed922d2edaad30aa6333cf4`:
 - block LDLQ using calibration covariance;
 - CPU execution through `OPGRAPH_DEVICE=cpu`.
 
-This is not a homemade QuIP/QTIP approximation. It is the existing upstream row-trellis implementation configuration. Dense reconstruction was used only for error evaluation; deployable representation is states/scales/rotation metadata. The shared 4096-entry FP64 trellis table is a 32,768-byte format constant excluded from per-expert bytes but included in `PHYSICAL_LAYOUT.json` as shared deployment metadata.
+This is not a homemade QuIP/QTIP approximation. It is the existing upstream row-trellis implementation configuration. Dense reconstruction was used only for error evaluation; deployable representation is states/scales/rotation metadata. The shared 4096-entry FP64 trellis table has a 32,768-byte raw payload (34,542 bytes as the pinned serialized artifact) and is excluded from per-expert bits but reported in `PHYSICAL_LAYOUT.json` as shared deployment metadata.
 
 A separate single-matrix probe with a random PSD covariance completed in **3.94 s**; the full bounded Phase 7 measurement run completed in **139.1 s**. Therefore CPU feasibility is established for this bounded size. Full-model quantization remains a separate compute/engineering problem and was not attempted.
 
@@ -115,16 +115,16 @@ Projected payload is a simple multiplication of measured per-expert bytes by 256
 
 | method | bpw | validation mean | test mean | mean validation p90 | budget relation |
 |---|---:|---:|---:|---:|---|
-| trellis1 upstream LDLQ joint | **1.016** | **0.711** | **0.739** | **0.837** | fits text-only bpw, fails quality; exceeds multimodal 0.960 |
+| trellis1 upstream LDLQ joint | **1.016** | **0.711** | **0.739** | **0.837** | expert-component rate below 1.184, but complete-model bpw not established; fails quality; exceeds multimodal 0.960 |
 | QMoE1 entropy control joint | **1.136** | **20.853** | **20.234** | **26.125** | fits text-only bpw, catastrophic |
 | scalar1 joint | **1.125** | **20.853** | **20.234** | **26.125** | fits text-only bpw, catastrophic |
 | scalar mixed15 joint | **1.501** | **11.024** | **10.862** | **14.134** | diagnostic only, catastrophic |
 | scalar mixed20 joint | **2.001** | **2.718** | **2.642** | **3.656** | diagnostic only, catastrophic |
 | scalar2 joint | **2.125** | **1.070** | **1.051** | **1.282** | diagnostic only, catastrophic |
 
-No candidate satisfies the multimodal **≤0.960 bpw** budget. Trellis1, scalar1 and QMoE1 satisfy the text-only **≤1.184 bpw** bit budget but fail the quality gate by more than an order of magnitude.
+No candidate satisfies the multimodal **≤0.960 bpw** budget. Trellis1, scalar1 and QMoE1 have expert-component rates below the text-only **≤1.184 bpw** reference, but complete-model bpw is not established because non-expert tensors are outside this screen; all fail the quality gate by more than an order of magnitude.
 
-The QMoE1 control uses the Phase 6 exact Huffman/scalar accounting path. Its measured physical bpw is slightly above scalar1 bitpacking because the 1-bit symbol distribution is close to balanced and entropy coding cannot overcome metadata/padding. Phase 6 VQ results were not rerun to avoid repeating the explicitly prohibited generic VQ sweep; they remain context, not a same-subset control.
+The QMoE1 control uses the Phase 6 exact Huffman/scalar accounting path. Its measured physical bpw is slightly above scalar1 bitpacking because the 1-bit symbol distribution is close to balanced and entropy coding cannot overcome metadata/padding. Phase 6 VQ results were not rerun to avoid repeating the explicitly prohibited generic VQ sweep. For external context only, on the different Phase 6 expert subset and partial-mixture metric the best strict `vq_d4_k16_resid_joint2pct` had **1.111 bpw**, validation mean **0.762**, p90 **0.848**; even `vq_d4_k256` at **1.950 bpw** had validation mean **0.460**. These are not same-subset or same-metric controls, but they show that the catastrophic Phase 7 trellis result is consistent with the earlier low-bit VQ failure rather than a gauge-specific anomaly.
 
 ## Domain coverage
 

@@ -37,6 +37,7 @@ def verified_upstream(rows, audit):
         "commit": commit,
         "trellis_table": "cache/codes/trellis_L12_k1_T256_s0_ema.pt",
         "trellis_table_sha256": digest,
+        "trellis_table_file_bytes": table.stat().st_size,
         "configuration": "RowTrellisCode(L=12,k=1,T=256,width=16,look=8), input-only RHT incoherence, FP16 row scales, calibration-covariance block LDLQ",
     }
 
@@ -128,8 +129,9 @@ def main():
                 "state_overhead": "fixed-start row trellis: k bits per entry, no per-row start-state payload in upstream rate accounting",
                 "scale_overhead": "FP16 row scales represented inside upstream Net.rate_bits accounting and rounded before evaluation",
                 "transform_overhead": "randomized Hadamard input transforms are represented by saved seeds (one shared 64-bit seed for gate/up, one for down); each projection also carries a fixed 32-byte container header",
-                "table_overhead": "4096-entry FP64 trellis table is format constant; excluded from per-expert bits but reported as shared deployment metadata",
-                "shared_table_bytes": 32768,
+                "table_overhead": "4096-entry FP64 trellis table is format constant; excluded from per-expert bits; raw payload 32,768 bytes, pinned serialized artifact 34,542 bytes",
+                "shared_table_bytes": 34542,
+                "shared_table_raw_payload_bytes": 32768,
                 "dense_reconstruction_at_inference": False,
                 "evaluation_note": "dense matrices reconstructed only to evaluate heldout functional error; candidate representation is states/scales/rotations",
             },
