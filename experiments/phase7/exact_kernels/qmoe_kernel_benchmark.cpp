@@ -559,7 +559,7 @@ int main(int argc, char** argv) {
       double logical = double(phys) + activation_loads + double(rows)*batch*4;
       if (kd.kind == 0) logical += double(rows)*cols*4*2; // decoded row write plus dense row read
       if (kd.kind == 0 || kd.kind == 1 || kd.kind == 4) {
-        logical += double(m.qmoe_payload_bytes / 2) * sizeof(DEntry); // one dictionary entry load per compressed code
+        logical += double(m.qmoe_payload_bytes / 2) * (sizeof(uint64_t) + sizeof(uint8_t)); // packed value plus length per compressed code
       }
       // AVX2 implementations stage one row of symbols in cache, never the whole matrix.
       if (kd.kind == 3 || kd.kind == 4) logical += double(rows)*cols*2;
