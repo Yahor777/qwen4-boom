@@ -31,6 +31,10 @@ def test_exact_width_byte_accounting():
     assert int(rows[144]["stock_uniform_bytes_per_expert_layer"]) == 552_960
     assert int(rows[112]["stock_uniform_text_complete_bytes"]) == 9_423_629_536
     assert int(rows[144]["stock_uniform_multimodal_complete_bytes"]) == 11_487_225_312
+    assert int(rows[96]["adaptive_mtp_bytes"]) == 118_742_016
+    assert int(rows[96]["multimodal_complete_bytes"]) == 9_165_678_048
+    assert int(rows[112]["multimodal_complete_bytes"]) == 9_939_527_136
+    assert all(int(r["gguf_tensor_alignment_padding_bytes"]) == 0 for r in rows.values())
 
 def test_placement_schemas_and_capacity_flags():
     rows = load("PLACEMENT_PARETO.csv")
@@ -40,6 +44,8 @@ def test_placement_schemas_and_capacity_flags():
         assert r["placement_feasible"] == "False"
     r96 = next(x for x in rows if x["context"] == "8192" and x["width"] == "96" and x["strategy"] == "full_gpu_experts" and x["runtime_reserve_mode"] == "no_runtime_reserve")
     assert int(float(r96["mandatory_gpu_bytes_core_mtp_cache"])) == 2_267_868_672
+    assert float(r96["qsa_direct_f16_step_s"]) < float(r96["qsa_current_step_s"])
+    assert float(r96["accepted_tok_s_at_1p35_ideal_overlap_direct_f16_qsa"]) > float(r96["accepted_tok_s_at_1p35_ideal_overlap"])
 
 def test_speculation_acceptance_is_capped_by_batch():
     rows = load("SPECULATION_BREAK_EVEN.csv")
