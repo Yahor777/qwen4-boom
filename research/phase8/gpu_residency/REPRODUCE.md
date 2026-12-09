@@ -12,7 +12,7 @@ This phase does not download Qwen checkpoints and does not execute GPU work on t
 ## Build the CSV/JSON deliverables
 
 
-`WIDTH_RUNTIME.csv` distinguishes the custom minimal width-adaptive layout from stock-uniform zero-padded GGUF-compatible layout. The placement model uses the custom minimal layout because stock width112/144 has no independent storage advantage: they physically become width128/160 unless format, graph, metadata, and kernels are changed.
+`WIDTH_RUNTIME.csv` distinguishes the custom minimal width-adaptive layout from stock-uniform zero-padded GGUF-compatible layout. Default complete totals apply the reduced width uniformly to main and MTP routed experts; `original_mtp_*` columns keep the conservative main-only narrowing counterfactual. The placement model uses the custom minimal layout because stock width112/144 has no independent storage advantage: they physically become width128/160 unless format, graph, metadata, and kernels are changed.
 
 ```bash
 python3 experiments/phase8/gpu_residency/build_phase8_outputs.py
