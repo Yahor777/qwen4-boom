@@ -18,7 +18,7 @@ Implemented in `experiments/phase7/exact_kernels/qmoe_kernel_benchmark.cpp`:
 4. `ternary_direct_avx2` — AVX2 fixed 2-bit control kernel.
 5. `qmoe_rowdecode_avx2` — QMoE dictionary row decode into one cache-resident row plus AVX2 accumulation; never materializes the full matrix.
 
-Measured matrix: `512x2048`; each table entry is the median of three independent benchmark-process medians. Synthetic control with PR #17 zero fraction `0.8752225575347742`, not real extracted Qwen weights. Full data: `KERNEL_BENCHMARK.csv`. The packed dictionary entry embeds its length in bits 56..59 of one 64-bit word, matching the 8-byte static dictionary budget rather than a padded in-memory struct.
+Measured matrix: `512x2048`; each table entry is the median of three independent benchmark-process medians. Synthetic control with PR #17 zero fraction `0.8752225575347742`, not real extracted Qwen weights. Full data: `KERNEL_BENCHMARK.csv`. The synthetic compressed payload is about **0.776 bits/param** before row/shared overhead and **0.828 bits/param** including the benchmark amortized overhead, below the PR #17 measured total rate **0.907429 bits/param**; therefore this control may understate real dictionary decode work and must not be treated as real-weight performance. The packed dictionary entry embeds its length in bits 56..59 of one 64-bit word, matching the 8-byte static dictionary budget rather than a padded in-memory struct.
 
 Warm 6-thread medians on the VM:
 
