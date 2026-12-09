@@ -51,8 +51,8 @@ Assumptions are deliberately conservative sensitivity values, not measurements: 
 
 | Schedule | Serialized accepted tok/s | Ideal-overlap envelope | Dominant bottleneck |
 |---|---:|---:|---|
-| normal, batch 1 | 55.68 | 92.77 | dense GPU weights, 10.779 ms |
-| MTP batch 3, assumed 1.35 accepted | 38.38 | 75.10 | CPU experts, 17.976 ms; dense GPU weights, 10.779 ms |
+| normal, batch 1 | 55.24 | 92.77 | dense GPU weights, 10.779 ms |
+| MTP batch 3, assumed 1.35 accepted | 38.19 | 75.10 | CPU experts, 17.976 ms; dense GPU weights, 10.779 ms |
 
 Traffic per MTP batch-3 verification step at 8K:
 
@@ -61,9 +61,9 @@ Traffic per MTP batch-3 verification step at 8K:
 | dense weights | 1,569.461 |
 | random-unique expert weights | 331.950 |
 | GDN recurrent state R/W, external once per step | 125.829 |
-| MTP draft indexer+KV | 9.450 |
+| MTP draft indexer+KV | 13.644 |
 | MTP draft weights incl. lm_head reuse | 668.056 |
-| indexer scan | 15.729 |
+| indexer scan incl. F32 materialization | 26.214 |
 | selected KV | 126.013 |
 
 Important result: even under an **ideal overlap** model and an unproven 1.35 accepted-token assumption, MTP batch 3 does not reach 100 accepted tok/s. Speculation is not a free order-of-magnitude optimization because draft execution reads the MTP layer and lm_head and because verification multiplies expert/state traffic.
@@ -72,8 +72,8 @@ Important result: even under an **ideal overlap** model and an unproven 1.35 acc
 
 | Schedule | Serialized accepted tok/s | Ideal-overlap envelope | Attention/indexer time |
 |---|---:|---:|---:|
-| normal | 54.05 | 92.77 | 0.865 ms |
-| MTP batch 3 | 37.69 | 75.10 | 1.442 ms target + 0.173 ms draft |
+| normal | 48.07 | 92.77 | 3.169 ms |
+| MTP batch 3 | 34.99 | 75.10 | 3.746 ms target + 0.634 ms draft |
 
 At 128K the indexer scan is visible but still not dominant when cache is in VRAM. However the f16 KV+indexer cache with MTP is **3,690,987,520 bytes**, which already exceeds the strict 2 GiB RAM budget by itself.
 
@@ -81,8 +81,8 @@ At 128K the indexer scan is visible but still not dominant when cache is in VRAM
 
 | Schedule | Serialized accepted tok/s | Ideal-overlap envelope | Attention/indexer time |
 |---|---:|---:|---:|
-| normal | 11.46 | 14.36 | 69.637 ms |
-| MTP batch 3 | 10.72 | 17.34 | 77.841 ms target + 13.927 ms draft |
+| normal | 2.86 | 3.01 | 331.779 ms |
+| MTP batch 3 | 3.06 | 3.97 | 339.983 ms target + 66.356 ms draft |
 
 The f16 attention KV+indexer cache with MTP at 1M is **29,527,900,160 bytes**. That exceeds the target machine's 24 GiB RAM before model weights, so long context forces offload, compression that changes math, smaller cache dtype, or a reduced context target. None of these is a lossless free win.
 
@@ -190,7 +190,7 @@ Fusion must be validated numerically because reduction/order changes are not aut
 
 ### 4.7 QSA indexer and KV traffic
 
-The indexer scans compressed/pooled keys. At 1M context the analytical indexer scan alone is **671.089 MB** per token tile across main attention layers, before selected KV. The pinned Vulkan lightning-indexer kernel stages each key tile once for up to eight query tokens, so batch-3 verification is charged one such scan rather than three; the two sequential MTP draft steps add **134.218 MB** of draft indexer scan. Selected KV/compaction traffic remains implementation-dependent and is modeled optimistically.
+The indexer scans compressed/pooled keys after `ggml_get_rows` materializes them into F32. At 1M context the analytical indexer traffic alone is **3,355.443 MB** per token tile across main attention layers: F16 cache read plus F32 gather write plus F32 scan read. The pinned Vulkan lightning-indexer kernel stages each key tile once for up to eight query tokens, so batch-3 verification is charged one such scan rather than three; the two sequential MTP draft steps add **671.089 MB** of draft indexer traffic. Selected KV/compaction traffic remains implementation-dependent and is modeled optimistically.
 
 This is the dominant long-context bottleneck. Exact acceleration options are limited to better memory layout, fused indexer kernels, cache residency and mathematically certified screening. Evicting, quantizing or approximating indexer keys changes retrieval/attention unless proven exact.
 
