@@ -12,6 +12,7 @@ import json
 import os
 import re
 import resource
+import signal
 import subprocess
 import sys
 import time
@@ -35,6 +36,7 @@ PLE = Path("/home/ubuntu/models/qwen4-ista/ngram/Qwen4-35B-A3B-ngram-BF16.gguf")
 CORE = "/home/ubuntu/models/qwen4-ista/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"
 LLAMA_PPL = "/home/ubuntu/repos/llama.cpp/build/bin/llama-perplexity"
 TOKENIZER = ROOT / "data" / "phase4_hf_cache" / "small" / "tokenizer-compat" / "tokenizer.json"
+BACKUP_DIR = ROOT / "data" / "phase4" / "ple_shared" / "endtoend_restore_backups"
 DATA_OFFSET = 192
 TOTAL_ROWS = 160_003_584
 LLAMA_CTX_TOKENS = 256
@@ -159,6 +161,40 @@ def write_rows(path: Path, row_ids: np.ndarray, rows_u16: np.ndarray) -> None:
         os.close(fd)
 
 
+def write_restore_backup(path: Path, row_ids: np.ndarray, rows_u16: np.ndarray) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    with tmp.open("wb") as f:
+        np.savez(f, row_ids=row_ids.astype(np.int64), rows_u16=rows_u16.astype(np.uint16))
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def restore_rows_and_verify(row_ids: np.ndarray, rows_u16: np.ndarray) -> bool:
+    write_rows(PLE, row_ids, rows_u16)
+    mm = np.memmap(PLE, dtype="<u2", mode="r", offset=DATA_OFFSET, shape=(TOTAL_ROWS, WIDTH))
+    return bool(np.array_equal(np.array(mm[row_ids], dtype=np.uint16), rows_u16))
+
+
+def restore_stale_backups() -> list[str]:
+    restored = []
+    if not BACKUP_DIR.exists():
+        return restored
+    for path in sorted(BACKUP_DIR.glob("*.npz")):
+        data = np.load(path)
+        if restore_rows_and_verify(data["row_ids"].astype(np.int64), data["rows_u16"].astype(np.uint16)):
+            path.unlink()
+            restored.append(path.name)
+        else:
+            raise RuntimeError(f"failed to restore stale PLE backup {path}")
+    return restored
+
+
+def termination_exit(signum, _frame) -> None:
+    raise SystemExit(128 + signum)
+
+
 def run_llama(text: Path, out_json: Path, base_file: Path | None, kl: bool, timeout: int = 3600) -> dict:
     cmd = [
         LLAMA_PPL, "-m", CORE, "--ple", str(PLE), "-ngl", "0", "-c", str(LLAMA_CTX_TOKENS),
@@ -211,6 +247,9 @@ def main() -> None:
     ap.add_argument("--out-dir", default=str(ROOT / "results" / "phase4" / "ple_shared" / "endtoend"))
     args = ap.parse_args()
 
+    stale_restored = restore_stale_backups()
+    if stale_restored:
+        print(json.dumps({"restored_stale_backups": stale_restored}), flush=True)
     text_path = Path(args.text).resolve()
     tokenizer = Tokenizer.from_file(str(TOKENIZER))
     tokens = tokenizer.encode(text_path.read_text(encoding="utf-8"), add_special_tokens=False).ids
@@ -233,17 +272,26 @@ def main() -> None:
     recon = reconstruct(args.method, rows, row_ids)
     weight_rel = float(np.linalg.norm(recon - rows, axis=1).mean() / (np.linalg.norm(rows, axis=1).mean() + 1e-20))
     recon_u16 = bf16_u16(recon)
+    backup_path = BACKUP_DIR / f"{tag}.npz"
+    write_restore_backup(backup_path, row_ids, raw)
     patched = False
     restored = False
     rec = {}
+    watched_signals = [signal.SIGTERM, signal.SIGINT]
+    old_handlers = {sig: signal.getsignal(sig) for sig in watched_signals}
     try:
+        for sig in watched_signals:
+            signal.signal(sig, termination_exit)
         patched = True
         write_rows(PLE, row_ids, recon_u16)
         rec = run_llama(text_path, out_dir / f"{tag}.json", Path(args.base_file) if args.base_file else None, args.kl)
     finally:
+        for sig, handler in old_handlers.items():
+            signal.signal(sig, handler)
         if patched:
-            write_rows(PLE, row_ids, raw)
-            restored = bool(np.array_equal(np.array(mm[row_ids], dtype=np.uint16), raw))
+            restored = restore_rows_and_verify(row_ids, raw)
+            if restored:
+                backup_path.unlink(missing_ok=True)
     if patched and not restored:
         raise RuntimeError("failed to restore original PLE rows byte-exactly")
     if rec.get("returncode") != 0:
