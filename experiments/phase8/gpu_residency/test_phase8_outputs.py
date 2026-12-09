@@ -49,6 +49,8 @@ def test_placement_schemas_and_capacity_flags():
 
 def test_speculation_acceptance_is_capped_by_batch():
     rows = load("SPECULATION_BREAK_EVEN.csv")
+    direct_only = [r for r in rows if r["feasible_at_100_if_required_acceptance_le_batch"] == "False" and r["feasible_at_100_if_required_acceptance_le_batch_direct_f16_qsa"] == "True"]
+    assert len(direct_only) == 4
     for r in rows:
         n = int(r["verification_batch_positions"])
         for label, a in [("1p35", 1.35), ("1p5", 1.5), ("2p0", 2.0)]:

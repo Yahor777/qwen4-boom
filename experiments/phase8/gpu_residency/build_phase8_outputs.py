@@ -269,13 +269,14 @@ def model():
                 step += extra
                 step_f16 += extra
               req=100*step
+              req_f16=100*step_f16
               rows.append({
                 "verification_batch_positions":n,"expert_reuse_model":reuse_name,"unique_experts_per_layer":u,
                 "width":z["width"],"draft_cost_multiplier":draft_mult,"gdn_rollback_catchup_multiplier":rollback_mult,
-                "analytical_step_s":step,"analytical_step_s_direct_f16_qsa":step_f16,"gpu_expert_memory_step_s":expert_gpu_mem,"gpu_expert_compute_step_s":expert_gpu_compute,"required_accepted_tokens_per_step_for_100toks":req,"required_accepted_tokens_per_step_for_100toks_direct_f16_qsa":100*step_f16,
+                "analytical_step_s":step,"analytical_step_s_direct_f16_qsa":step_f16,"gpu_expert_memory_step_s":expert_gpu_mem,"gpu_expert_compute_step_s":expert_gpu_compute,"required_accepted_tokens_per_step_for_100toks":req,"required_accepted_tokens_per_step_for_100toks_direct_f16_qsa":req_f16,
                 "max_possible_acceptance_ratio_needed":req/n,
                 "accepted_tok_s_at_assumed_1p0":(1.0/step if n>=1 else ""),"accepted_tok_s_at_assumed_1p35":(1.35/step if n>=1.35 else ""),"accepted_tok_s_at_assumed_1p5":(1.5/step if n>=1.5 else ""),"accepted_tok_s_at_assumed_2p0":(2.0/step if n>=2 else ""),
-                "feasible_at_100_if_required_acceptance_le_batch":req<=n,
+                "feasible_at_100_if_required_acceptance_le_batch":req<=n,"feasible_at_100_if_required_acceptance_le_batch_direct_f16_qsa":req_f16<=n,
                 "evidence":"ANALYTICAL_FULL_GPU_EXPERT_SENSITIVITY; CUSTOM_MINIMAL_WIDTH_LAYOUT; acceptance/routing/draft cost not measured"
               })
     with (OUT/"SPECULATION_BREAK_EVEN.csv").open("w",newline="") as f:
