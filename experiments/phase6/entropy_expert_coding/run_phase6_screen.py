@@ -252,6 +252,8 @@ def main():
         manifest = json.loads(manifest_path.read_text())
     if args.corpus is not None:
         corpus_path = args.corpus.expanduser()
+    elif (dump / "capture_corpus.txt").exists():
+        corpus_path = dump / "capture_corpus.txt"
     elif manifest.get("corpus_path"):
         corpus_path = Path(manifest["corpus_path"]).expanduser()
     elif (ROOT / "data/phase5_mixed_activation_corpus.txt").exists():
@@ -267,6 +269,8 @@ def main():
         )
     if args.domain_labels is not None:
         domain_labels_path = args.domain_labels.expanduser()
+    elif (dump / "capture_corpus.txt.domains").exists():
+        domain_labels_path = dump / "capture_corpus.txt.domains"
     elif manifest.get("domain_labels_path"):
         domain_labels_path = Path(manifest["domain_labels_path"]).expanduser()
     elif Path(str(corpus_path) + ".domains").exists():
