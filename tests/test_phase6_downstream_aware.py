@@ -126,3 +126,16 @@ def test_hidden_probe_metrics_are_domain_specific():
     assert english["hidden_l20_mean_rel_l2"] != json_tool["hidden_l20_mean_rel_l2"]
     assert int(english["n_tokens"]) == 163
     assert int(json_tool["n_tokens"]) == 255
+
+
+def test_baseline_discrepancy_consistent_between_quality_and_audit():
+    quality = json.loads((OUT / "LOGITS_QUALITY.json").read_text())["baseline_discrepancy"]
+    audit = json.loads((OUT / "DATA_AUDIT.json").read_text())["baseline_discrepancy"]
+    assert audit == quality
+
+
+def test_reference_capture_is_atomic():
+    source = (EXP / "run_downstream.py").read_text()
+    assert 'ref.with_name(ref.name + ".tmp")' in source
+    assert "os.replace(ref_tmp, ref)" in source
+    assert "ref_tmp.unlink(missing_ok=True)" in source

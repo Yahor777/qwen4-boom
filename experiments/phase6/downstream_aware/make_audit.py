@@ -15,6 +15,9 @@ CORE = Path("/home/ubuntu/models/qwen4-ista/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-
 PLE = Path("/home/ubuntu/models/qwen4-ista/ngram/Qwen4-35B-A3B-ngram-BF16.gguf")
 LLAMA = Path("/home/ubuntu/repos/llama.cpp")
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from analyze_downstream import baseline_discrepancy_from_archive
+
 
 def sha256_file(path):
     h = hashlib.sha256()
@@ -95,13 +98,14 @@ def main():
         ],
     }
     audit_path = OUT / "DATA_AUDIT.json"
-    if audit_path.exists():
+    baseline_discrepancy = baseline_discrepancy_from_archive()
+    if baseline_discrepancy is None and audit_path.exists():
         try:
-            previous = json.loads(audit_path.read_text())
-            if "baseline_discrepancy" in previous:
-                data_audit["baseline_discrepancy"] = previous["baseline_discrepancy"]
+            baseline_discrepancy = json.loads(audit_path.read_text()).get("baseline_discrepancy")
         except Exception:
             pass
+    if baseline_discrepancy is not None:
+        data_audit["baseline_discrepancy"] = baseline_discrepancy
     audit_path.write_text(json.dumps(data_audit, indent=2) + "\n")
     print(json.dumps({"gpu_environment": str(OUT / "GPU_ENVIRONMENT.json"), "data_audit": str(OUT / "DATA_AUDIT.json")}))
 
