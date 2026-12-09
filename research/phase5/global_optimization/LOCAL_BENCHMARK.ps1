@@ -96,6 +96,15 @@ function Get-ObjectPropertyValue([object]$Object, [string]$Name) {
   return $property.Value
 }
 
+function ConvertTo-WindowsCommandLineArgument([string]$Argument) {
+  if ($Argument -notmatch '[\s"]') { return $Argument }
+  # Win32 command-line quoting: double existing backslashes before quotes,
+  # escape quotes, and double trailing backslashes before the closing quote.
+  $escaped = $Argument -replace '(\\*)"', '$1$1\"'
+  $escaped = $escaped -replace '(\\+)$', '$1$1'
+  return '"' + $escaped + '"'
+}
+
 function Get-FreeTcpPort {
   $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
   $listener.Start()
@@ -201,9 +210,10 @@ function Start-BenchmarkServer {
   $stderrFile = Join-Path $OutDir ("{0}_ctx{1}_draft{2}_server_stderr_{3}.log" -f $Label,$Context,$DraftMax,$runId)
   Write-Log "START $Label ctx=$Context draft=$DraftMax hostvidmem_disabled=$DisableHostVisibleVidmem port=$port"
 
+  $argumentLine = ($serverArgs | ForEach-Object { ConvertTo-WindowsCommandLineArgument $_ }) -join ' '
   $oldEnv = $env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM
   if ($DisableHostVisibleVidmem) { $env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM='1' } else { Remove-Item Env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM -ErrorAction SilentlyContinue }
-  $process = Start-Process -FilePath $llamaServer -ArgumentList $serverArgs -RedirectStandardOutput $stdoutFile -RedirectStandardError $stderrFile -PassThru -NoNewWindow
+  $process = Start-Process -FilePath $llamaServer -ArgumentList $argumentLine -RedirectStandardOutput $stdoutFile -RedirectStandardError $stderrFile -PassThru -NoNewWindow
   if ($null -eq $oldEnv) { Remove-Item Env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM -ErrorAction SilentlyContinue } else { $env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=$oldEnv }
 
   $deadline = (Get-Date).AddSeconds($ServerStartTimeoutSec)
@@ -230,7 +240,7 @@ function Start-BenchmarkServer {
     port = $port
     stdout_file = $stdoutFile
     stderr_file = $stderrFile
-    command = ($serverArgs -join ' ')
+    command = $argumentLine
   }
 }
 
