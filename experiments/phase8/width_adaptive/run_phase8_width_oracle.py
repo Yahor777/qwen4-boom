@@ -36,6 +36,11 @@ REPO_ID = "Qwen/Qwen4-35B-A3B"
 REVISION = "e45bb9529f2e6c3f4c2c91984926a3e1619f296d"
 RANKS = [64, 96, 112, 128, 144, 192, 256, 384]
 LAYERS = [0, 10, 20, 39]
+TOKENWISE_FIELDS = [
+    "sequence_id", "position", "token_row", "document_id", "domain", "split",
+    "layer", "expert", "frequency_class", "method", "reference_norm",
+    "residual_norm", "routing_weight", "error",
+]
 EVIDENCE_ORACLE = "ANALYTICAL_ORACLE_LOWER_BOUND_NOT_DEPLOYABLE"
 
 
@@ -590,7 +595,7 @@ def main() -> None:
         writer.writerows(width_rows)
 
     with (outdir / "TOKENWISE_ERRORS.csv").open("w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(token_rows[0].keys()), lineterminator="\n")
+        writer = csv.DictWriter(f, fieldnames=TOKENWISE_FIELDS, lineterminator="\n")
         writer.writeheader()
         writer.writerows(token_rows)
 

@@ -3,13 +3,15 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import csv
+
 import numpy as np
 import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "experiments/phase8/width_adaptive"))
 
-from run_phase8_width_oracle import document_splits, int4_width_bytes, output_spectrum_and_basis, projection_errors  # noqa: E402
+from run_phase8_width_oracle import TOKENWISE_FIELDS, document_splits, int4_width_bytes, output_spectrum_and_basis, projection_errors  # noqa: E402
 
 
 def test_int4_width_accounting_matches_user_references():
@@ -86,3 +88,12 @@ def test_document_splits_fail_closed_for_single_chunk_captures():
         assert "at least three retained chunks" in str(e)
     else:
         raise AssertionError("single-chunk capture must fail closed")
+
+
+def test_tokenwise_writer_can_emit_header_for_empty_exports(tmp_path):
+    path = tmp_path / "TOKENWISE_ERRORS.csv"
+    with path.open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=TOKENWISE_FIELDS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows([])
+    assert path.read_text().splitlines()[0].startswith("sequence_id,position,token_row")
