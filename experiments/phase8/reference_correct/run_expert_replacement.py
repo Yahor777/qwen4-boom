@@ -251,9 +251,15 @@ def main():
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader(); w.writerows(replacement_rows)
     tfields = ["sequence_id", "token_position", "domain", "reference_id", "candidate_id", "local_residual_norm", "reference_norm", "kl", "delta_nll", "same_top1"]
-    with (OUT / "TOKENWISE_LOGITS_QUALITY.csv").open("w", newline="") as f:
+    expert_candidates = {"zero_control", *order}
+    preserved_rows = []
+    token_path = OUT / "TOKENWISE_LOGITS_QUALITY.csv"
+    if token_path.exists():
+        with token_path.open() as f:
+            preserved_rows = [row for row in csv.DictReader(f) if row["candidate_id"] not in expert_candidates]
+    with token_path.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=tfields)
-        w.writeheader(); w.writerows(token_rows)
+        w.writeheader(); w.writerows(preserved_rows + token_rows)
 
     summary = {"runs": runs, "gpu_wall_new_replays_s": wall_total, "rows": len(replacement_rows)}
     (OUT / "EXPERT_REPLACEMENT_RUNS.json").write_text(json.dumps(summary, indent=2) + "\n")
