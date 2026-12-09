@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import os
+import shutil
 import statistics
 import subprocess
 import sys
@@ -152,22 +153,21 @@ def summarize(rows):
     return out
 
 
+def reference_meta(chunks):
+    return {
+        "format": "phase8-balanced-reference-v1",
+        "chunks": int(chunks),
+        "corpus_sha256": file_sha256(CORPUS),
+        "core_sha256": "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033",
+        "ple_sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49",
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--chunks", type=int, default=7)
     ap.add_argument("--budget-s", type=float, default=330)
     args = ap.parse_args()
-
-    ref_dir = DATA / "mixed_ple/reference"
-    ref_dir.mkdir(parents=True, exist_ok=True)
-    gpu_wall = 0.0
-    runs = []
-    row_dump = ref_dir / "ple_rows.csv"
-    if not REF.exists() or not row_dump.exists():
-        r = run_process("reference", "dumponly", args.chunks, compare=False, row_dump=row_dump, timeout=180)
-        runs.append(r); gpu_wall += r["wall_s"]
-        if r["rc"] != 0:
-            raise RuntimeError(f"reference generation failed: {r['log']}")
 
     arms = [
         ("exact_bf16_control", "dumponly", None),
@@ -180,6 +180,36 @@ def main():
         ("random10", "mixed_combined10", DATA / "ple_alloc_random10.csv"),
         ("random42", "mixed_combined42", DATA / "ple_alloc_random42.csv"),
     ]
+
+    ref_dir = DATA / "mixed_ple/reference"
+    ref_dir.mkdir(parents=True, exist_ok=True)
+    gpu_wall = 0.0
+    runs = []
+    row_dump = ref_dir / "ple_rows.csv"
+    meta_path = ref_dir / "reference_meta.json"
+    expected_meta = reference_meta(args.chunks)
+    reference_valid = REF.exists() and row_dump.exists() and meta_path.exists()
+    if reference_valid:
+        try:
+            reference_valid = json.loads(meta_path.read_text()) == expected_meta
+        except Exception:
+            reference_valid = False
+    if (REF.exists() or row_dump.exists() or meta_path.exists()) and not reference_valid:
+        for path in (REF, row_dump, meta_path):
+            path.unlink(missing_ok=True)
+        for name, _mode, _alloc in arms:
+            arm_dir = DATA / "mixed_ple" / name
+            if arm_dir.exists():
+                shutil.rmtree(arm_dir)
+        for alloc in DATA.glob("ple_alloc_*.csv"):
+            alloc.unlink()
+        (DATA / "ple_quant_reference_sample.npz").unlink(missing_ok=True)
+    if not REF.exists() or not row_dump.exists():
+        r = run_process("reference", "dumponly", args.chunks, compare=False, row_dump=row_dump, timeout=180)
+        runs.append(r); gpu_wall += r["wall_s"]
+        if r["rc"] != 0:
+            raise RuntimeError(f"reference generation failed: {r['log']}")
+        meta_path.write_text(json.dumps(expected_meta, indent=2) + "\n")
     missing_allocations = [Path(alloc) for _name, _mode, alloc in arms if alloc is not None and not Path(alloc).exists()]
     if missing_allocations:
         builder = ROOT / "experiments/phase8/reference_correct/build_mixed_ple_allocations.py"
