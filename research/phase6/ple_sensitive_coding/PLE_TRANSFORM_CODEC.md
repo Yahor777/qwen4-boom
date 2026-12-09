@@ -6,7 +6,7 @@
 
 Предварительно зафиксированный промежуточный gate: validation mean ≤ **0.3186304** (20% reduction от 0.398288), worst-domain mean ≤ **0.423980**, worst position ≤ **0.638008**, при physical size ≤2.9 GB. Это не end-to-end quality evidence.
 
-Лучший uncorrected transform codec по validation mean: `random_orth_uniform` — **0.416295**. Лучший метод overall: `scalar1_plus_rank16_rowfrozen` — **0.398288**. Frozen PR #19 rank16 control: **0.398288**.
+Лучший uncorrected transform codec по validation mean: `random_orth_uniform` — **0.414192**. Лучший метод overall: `scalar1_plus_rank16_rowfrozen` — **0.398288**. Frozen PR #19 rank16 control: **0.398288**.
 
 ## Sensitivity decomposition
 
@@ -22,12 +22,12 @@ Concentration global eigenvectors по heads показывает, доступ�
 | topk | mean max-head energy | enrichment vs uniform 1/16 | min max-head energy | mean top2-head energy |
 |---:|---:|---:|---:|---:|
 | 1 | 0.068889 | 1.102x | 0.068889 | 0.136142 |
-| 4 | 0.076366 | 1.222x | 0.057369 | 0.150223 |
-| 16 | 0.076690 | 1.227x | 0.044079 | 0.149767 |
-| 64 | 0.076754 | 1.228x | 0.050477 | 0.148975 |
+| 4 | 0.093932 | 1.503x | 0.068889 | 0.184870 |
+| 16 | 0.098089 | 1.569x | 0.068889 | 0.191491 |
+| 64 | 0.091749 | 1.468x | 0.068889 | 0.178568 |
 
 
-Global 2048-dimensional transform нельзя применять бесплатно к independent random-access rows: каждая physical row имеет только 128 dimensions, а остальные 15 heads являются другими rows и недоступны при lookup одной строки. Поэтому implementable transform является block-diagonal per-head transform. Cross-head interactions могут влиять на output error, но не дают legal joint coding basis без нарушения random-access semantics. Within-head Frobenius fraction следует сравнивать с uniform block baseline 1/16=0.0625; а mean max-head eigenvector energy — с тем же baseline. Если эти величины близки к baseline, global sensitive directions почти полностью distributed across heads и per-head transforms структурно не могут их представить.
+Global 2048-dimensional transform нельзя применять бесплатно к independent random-access rows: каждая physical row имеет только 128 dimensions, а остальные 15 heads являются другими rows и недоступны при lookup одной строки. Поэтому implementable transform является block-diagonal per-head transform. Cross-head interactions могут влиять на output error, но не дают legal joint coding basis без нарушения random-access semantics. Uniform baseline для max-head energy — 1/16=0.0625. Для top16 global eigenvectors measured mean max-head energy составляет 0.098089 (1.569x baseline), а mean top2-head energy только 0.191491; то есть concentration умеренная, но dominant head всё равно содержит лишь около 10% direction energy, поэтому per-head transform не может точно представить global sensitive directions.
 
 Calibration functional gain для Scalar errors:
 
@@ -68,18 +68,18 @@ Mean fraction of within-head projection-weighted quantization error, removed by 
 | method | total GB | metadata bytes | adapter bytes | input mean | output mean | worst domain mean | worst position | probe-singleton mean | gate |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | `scalar1` | 2.880065 | 64 | 0 | 0.600288 | 0.426284 | 0.443429 | 0.734477 | 0.419966 | False |
-| `original_centered_uniform` | 2.880083 | 18752 | 0 | 0.593887 | 0.417647 | 0.439171 | 0.652322 | 0.410235 | False |
-| `random_orth_uniform` | 2.880608 | 543040 | 0 | 0.594426 | 0.416295 | 0.437455 | 0.637715 | 0.409001 | False |
-| `pca_uniform` | 2.880608 | 543040 | 0 | 0.607329 | 0.427051 | 0.448788 | 0.689030 | 0.419539 | False |
-| `sensitivity_uniform` | 2.880608 | 543040 | 0 | 0.600454 | 0.431738 | 0.473946 | 0.636153 | 0.423406 | False |
-| `original_centered_mixed` | 2.880083 | 18752 | 0 | 0.593887 | 0.417647 | 0.439171 | 0.652322 | 0.410235 | False |
-| `random_orth_mixed` | 2.880608 | 543040 | 0 | 0.594426 | 0.416295 | 0.437455 | 0.637715 | 0.409001 | False |
-| `pca_mixed` | 2.880608 | 543040 | 0 | 0.633067 | 0.445950 | 0.467840 | 0.737817 | 0.439083 | False |
-| `sensitivity_mixed` | 2.880608 | 543104 | 0 | 0.605904 | 0.429830 | 0.460021 | 0.607941 | 0.421760 | False |
+| `original_centered_uniform` | 2.880083 | 18752 | 0 | 0.593872 | 0.416724 | 0.438134 | 0.651627 | 0.409341 | False |
+| `random_orth_uniform` | 2.880608 | 543040 | 0 | 0.594363 | 0.414192 | 0.435469 | 0.636508 | 0.406794 | False |
+| `pca_uniform` | 2.880608 | 543040 | 0 | 0.607409 | 0.424907 | 0.446605 | 0.685885 | 0.417408 | False |
+| `sensitivity_uniform` | 2.880608 | 543040 | 0 | 0.600510 | 0.429616 | 0.471889 | 0.630977 | 0.421210 | False |
+| `original_centered_mixed` | 2.880083 | 18752 | 0 | 0.593872 | 0.416724 | 0.438134 | 0.651627 | 0.409341 | False |
+| `random_orth_mixed` | 2.880608 | 543040 | 0 | 0.594363 | 0.414192 | 0.435469 | 0.636508 | 0.406794 | False |
+| `pca_mixed` | 2.880608 | 543044 | 0 | 0.634167 | 0.444747 | 0.466658 | 0.733275 | 0.437812 | False |
+| `sensitivity_mixed` | 2.880608 | 543104 | 0 | 0.605904 | 0.427514 | 0.457640 | 0.607123 | 0.419371 | False |
 | `scalar1_plus_rank16_rowfrozen` | 2.880196 | 64 | 131136 | 0.585849 | 0.398288 | 0.423980 | 0.638008 | 0.396080 | False |
-| `sensitivity_mixed_plus_rank16_row` | 2.880739 | 543104 | 131136 | 0.591914 | 0.407226 | 0.439020 | 0.624093 | 0.403995 | False |
+| `sensitivity_mixed_plus_rank16_row` | 2.880739 | 543104 | 131136 | 0.591968 | 0.405328 | 0.436964 | 0.632196 | 0.402144 | False |
 
-Compact residual control: rank16 correction снижает mean на **0.027996** для Scalar1 и на **0.022603** для `sensitivity_mixed`. В этом screen эффективность correction не зависит от специального sensitive transform; выбор codec главным образом меняет исходную ошибку.
+Compact residual control: rank16 correction снижает mean на **0.027996** для Scalar1 и на **0.022186** для `sensitivity_mixed`. В этом screen эффективность correction не зависит от специального sensitive transform; выбор codec главным образом меняет исходную ошибку.
 
 ## Bit allocation
 
@@ -95,7 +95,7 @@ Counts суммированы по всем 16×128 dimensions. 0-bit dimensions
 | `sensitivity_uniform` | 0 | 2048 | 0 | 0 | 0.0000 |
 | `original_centered_mixed` | 0 | 2048 | 0 | 0 | 0.0000 |
 | `random_orth_mixed` | 0 | 2048 | 0 | 0 | 0.0000 |
-| `pca_mixed` | 275 | 1498 | 275 | 0 | 0.1343 |
+| `pca_mixed` | 284 | 1481 | 282 | 1 | 0.1387 |
 | `sensitivity_mixed` | 72 | 1920 | 40 | 16 | 0.0352 |
 | `sensitivity_mixed_plus_rank16_row` | 72 | 1920 | 40 | 16 | 0.0352 |
 
@@ -107,12 +107,12 @@ BF16 rounding делает stored matrices не идеально orthogonal. Mea
 |---|---:|---:|---:|
 | `original_centered_mixed` | 0.000000 | 0.000000 | 0.000000 |
 | `original_centered_uniform` | 0.000000 | 0.000000 | 0.000000 |
-| `pca_mixed` | 0.006090 | 0.006793 | 0.007370 |
-| `pca_uniform` | 0.006090 | 0.006793 | 0.007370 |
-| `random_orth_mixed` | 0.006066 | 0.006767 | 0.007262 |
-| `random_orth_uniform` | 0.006066 | 0.006767 | 0.007262 |
-| `sensitivity_mixed` | 0.006036 | 0.006729 | 0.007292 |
-| `sensitivity_uniform` | 0.006036 | 0.006729 | 0.007292 |
+| `pca_mixed` | 0.002339 | 0.002696 | 0.002864 |
+| `pca_uniform` | 0.002339 | 0.002696 | 0.002864 |
+| `random_orth_mixed` | 0.002344 | 0.002705 | 0.002957 |
+| `random_orth_uniform` | 0.002344 | 0.002705 | 0.002957 |
+| `sensitivity_mixed` | 0.002343 | 0.002699 | 0.002940 |
+| `sensitivity_uniform` | 0.002343 | 0.002699 | 0.002940 |
 
 ## Validation by domain
 
@@ -125,62 +125,62 @@ BF16 rounding делает stored matrices не идеально orthogonal. Mea
 | python | `scalar1` | 0.409015 | 0.556159 | 0.734477 |
 | javascript | `scalar1` | 0.396831 | 0.498538 | 0.725756 |
 | json_tool | `scalar1` | 0.441282 | 0.563795 | 0.609148 |
-| english | `original_centered_uniform` | 0.422704 | 0.545209 | 0.604981 |
-| russian | `original_centered_uniform` | 0.430028 | 0.551834 | 0.615136 |
-| polish | `original_centered_uniform` | 0.433009 | 0.547929 | 0.652322 |
-| math | `original_centered_uniform` | 0.413059 | 0.532645 | 0.597064 |
-| python | `original_centered_uniform` | 0.400573 | 0.545363 | 0.604865 |
-| javascript | `original_centered_uniform` | 0.384984 | 0.495846 | 0.588687 |
-| json_tool | `original_centered_uniform` | 0.439171 | 0.555601 | 0.593913 |
-| english | `random_orth_uniform` | 0.420306 | 0.543585 | 0.592684 |
-| russian | `random_orth_uniform` | 0.430013 | 0.551023 | 0.586312 |
-| polish | `random_orth_uniform` | 0.429445 | 0.549047 | 0.630248 |
-| math | `random_orth_uniform` | 0.411166 | 0.529358 | 0.591430 |
-| python | `random_orth_uniform` | 0.401725 | 0.547529 | 0.637715 |
-| javascript | `random_orth_uniform` | 0.383953 | 0.500551 | 0.597125 |
-| json_tool | `random_orth_uniform` | 0.437455 | 0.547934 | 0.590654 |
-| english | `pca_uniform` | 0.431376 | 0.555113 | 0.600785 |
-| russian | `pca_uniform` | 0.441126 | 0.562688 | 0.614647 |
-| polish | `pca_uniform` | 0.443848 | 0.563428 | 0.689030 |
-| math | `pca_uniform` | 0.420288 | 0.543826 | 0.587639 |
-| python | `pca_uniform` | 0.409096 | 0.562131 | 0.625743 |
-| javascript | `pca_uniform` | 0.394832 | 0.505414 | 0.574069 |
-| json_tool | `pca_uniform` | 0.448788 | 0.559680 | 0.619331 |
-| english | `sensitivity_uniform` | 0.438275 | 0.554017 | 0.601700 |
-| russian | `sensitivity_uniform` | 0.434614 | 0.553473 | 0.636153 |
-| polish | `sensitivity_uniform` | 0.441853 | 0.557154 | 0.629764 |
-| math | `sensitivity_uniform` | 0.427796 | 0.544281 | 0.606034 |
-| python | `sensitivity_uniform` | 0.420102 | 0.549982 | 0.615103 |
-| javascript | `sensitivity_uniform` | 0.385582 | 0.498501 | 0.586834 |
-| json_tool | `sensitivity_uniform` | 0.473946 | 0.558344 | 0.594958 |
-| english | `original_centered_mixed` | 0.422704 | 0.545209 | 0.604981 |
-| russian | `original_centered_mixed` | 0.430028 | 0.551834 | 0.615136 |
-| polish | `original_centered_mixed` | 0.433009 | 0.547929 | 0.652322 |
-| math | `original_centered_mixed` | 0.413059 | 0.532645 | 0.597064 |
-| python | `original_centered_mixed` | 0.400573 | 0.545363 | 0.604865 |
-| javascript | `original_centered_mixed` | 0.384984 | 0.495846 | 0.588687 |
-| json_tool | `original_centered_mixed` | 0.439171 | 0.555601 | 0.593913 |
-| english | `random_orth_mixed` | 0.420306 | 0.543585 | 0.592684 |
-| russian | `random_orth_mixed` | 0.430013 | 0.551023 | 0.586312 |
-| polish | `random_orth_mixed` | 0.429445 | 0.549047 | 0.630248 |
-| math | `random_orth_mixed` | 0.411166 | 0.529358 | 0.591430 |
-| python | `random_orth_mixed` | 0.401725 | 0.547529 | 0.637715 |
-| javascript | `random_orth_mixed` | 0.383953 | 0.500551 | 0.597125 |
-| json_tool | `random_orth_mixed` | 0.437455 | 0.547934 | 0.590654 |
-| english | `pca_mixed` | 0.449967 | 0.584308 | 0.641519 |
-| russian | `pca_mixed` | 0.466069 | 0.594581 | 0.664714 |
-| polish | `pca_mixed` | 0.467840 | 0.592552 | 0.737817 |
-| math | `pca_mixed` | 0.437355 | 0.570683 | 0.615133 |
-| python | `pca_mixed` | 0.422859 | 0.590943 | 0.649132 |
-| javascript | `pca_mixed` | 0.417383 | 0.530525 | 0.617531 |
-| json_tool | `pca_mixed` | 0.460180 | 0.587651 | 0.642678 |
-| english | `sensitivity_mixed` | 0.433908 | 0.549150 | 0.607240 |
-| russian | `sensitivity_mixed` | 0.439639 | 0.560211 | 0.594382 |
-| polish | `sensitivity_mixed` | 0.442300 | 0.556351 | 0.590029 |
-| math | `sensitivity_mixed` | 0.423760 | 0.536102 | 0.607941 |
-| python | `sensitivity_mixed` | 0.417131 | 0.555128 | 0.603087 |
-| javascript | `sensitivity_mixed` | 0.392048 | 0.496921 | 0.577451 |
-| json_tool | `sensitivity_mixed` | 0.460021 | 0.564632 | 0.602585 |
+| english | `original_centered_uniform` | 0.421753 | 0.544937 | 0.604203 |
+| russian | `original_centered_uniform` | 0.429229 | 0.551049 | 0.613746 |
+| polish | `original_centered_uniform` | 0.432148 | 0.547810 | 0.651627 |
+| math | `original_centered_uniform` | 0.412295 | 0.532294 | 0.597873 |
+| python | `original_centered_uniform` | 0.399509 | 0.545042 | 0.603341 |
+| javascript | `original_centered_uniform` | 0.383998 | 0.495069 | 0.588270 |
+| json_tool | `original_centered_uniform` | 0.438134 | 0.554602 | 0.594448 |
+| english | `random_orth_uniform` | 0.418063 | 0.542366 | 0.592242 |
+| russian | `random_orth_uniform` | 0.428228 | 0.550495 | 0.586684 |
+| polish | `random_orth_uniform` | 0.427436 | 0.547910 | 0.628835 |
+| math | `random_orth_uniform` | 0.409164 | 0.526985 | 0.590008 |
+| python | `random_orth_uniform` | 0.399595 | 0.545722 | 0.636508 |
+| javascript | `random_orth_uniform` | 0.381387 | 0.498855 | 0.593448 |
+| json_tool | `random_orth_uniform` | 0.435469 | 0.548038 | 0.591382 |
+| english | `pca_uniform` | 0.429187 | 0.555776 | 0.598771 |
+| russian | `pca_uniform` | 0.439053 | 0.562612 | 0.616843 |
+| polish | `pca_uniform` | 0.441910 | 0.563083 | 0.685885 |
+| math | `pca_uniform` | 0.418486 | 0.543097 | 0.586251 |
+| python | `pca_uniform` | 0.407125 | 0.561861 | 0.622417 |
+| javascript | `pca_uniform` | 0.391983 | 0.502737 | 0.575737 |
+| json_tool | `pca_uniform` | 0.446605 | 0.558962 | 0.616661 |
+| english | `sensitivity_uniform` | 0.436124 | 0.550866 | 0.602717 |
+| russian | `sensitivity_uniform` | 0.432612 | 0.552446 | 0.630977 |
+| polish | `sensitivity_uniform` | 0.439703 | 0.555905 | 0.625165 |
+| math | `sensitivity_uniform` | 0.425827 | 0.542327 | 0.604145 |
+| python | `sensitivity_uniform` | 0.417707 | 0.547253 | 0.611580 |
+| javascript | `sensitivity_uniform` | 0.383449 | 0.497396 | 0.587356 |
+| json_tool | `sensitivity_uniform` | 0.471889 | 0.557934 | 0.594171 |
+| english | `original_centered_mixed` | 0.421753 | 0.544937 | 0.604203 |
+| russian | `original_centered_mixed` | 0.429229 | 0.551049 | 0.613746 |
+| polish | `original_centered_mixed` | 0.432148 | 0.547810 | 0.651627 |
+| math | `original_centered_mixed` | 0.412295 | 0.532294 | 0.597873 |
+| python | `original_centered_mixed` | 0.399509 | 0.545042 | 0.603341 |
+| javascript | `original_centered_mixed` | 0.383998 | 0.495069 | 0.588270 |
+| json_tool | `original_centered_mixed` | 0.438134 | 0.554602 | 0.594448 |
+| english | `random_orth_mixed` | 0.418063 | 0.542366 | 0.592242 |
+| russian | `random_orth_mixed` | 0.428228 | 0.550495 | 0.586684 |
+| polish | `random_orth_mixed` | 0.427436 | 0.547910 | 0.628835 |
+| math | `random_orth_mixed` | 0.409164 | 0.526985 | 0.590008 |
+| python | `random_orth_mixed` | 0.399595 | 0.545722 | 0.636508 |
+| javascript | `random_orth_mixed` | 0.381387 | 0.498855 | 0.593448 |
+| json_tool | `random_orth_mixed` | 0.435469 | 0.548038 | 0.591382 |
+| english | `pca_mixed` | 0.448775 | 0.584836 | 0.653601 |
+| russian | `pca_mixed` | 0.465387 | 0.595667 | 0.664388 |
+| polish | `pca_mixed` | 0.466658 | 0.592266 | 0.733275 |
+| math | `pca_mixed` | 0.436187 | 0.570450 | 0.621151 |
+| python | `pca_mixed` | 0.421574 | 0.588687 | 0.646879 |
+| javascript | `pca_mixed` | 0.415714 | 0.530410 | 0.616420 |
+| json_tool | `pca_mixed` | 0.458931 | 0.588718 | 0.642329 |
+| english | `sensitivity_mixed` | 0.431737 | 0.548074 | 0.606282 |
+| russian | `sensitivity_mixed` | 0.437549 | 0.557883 | 0.592841 |
+| polish | `sensitivity_mixed` | 0.440201 | 0.553285 | 0.593157 |
+| math | `sensitivity_mixed` | 0.421333 | 0.534399 | 0.607123 |
+| python | `sensitivity_mixed` | 0.414889 | 0.552128 | 0.600042 |
+| javascript | `sensitivity_mixed` | 0.389250 | 0.496010 | 0.578266 |
+| json_tool | `sensitivity_mixed` | 0.457640 | 0.564518 | 0.604442 |
 | english | `scalar1_plus_rank16_rowfrozen` | 0.400187 | 0.548645 | 0.613318 |
 | russian | `scalar1_plus_rank16_rowfrozen` | 0.423980 | 0.556982 | 0.609967 |
 | polish | `scalar1_plus_rank16_rowfrozen` | 0.420038 | 0.549121 | 0.638008 |
@@ -188,35 +188,37 @@ BF16 rounding делает stored matrices не идеально orthogonal. Mea
 | python | `scalar1_plus_rank16_rowfrozen` | 0.376430 | 0.555040 | 0.610660 |
 | javascript | `scalar1_plus_rank16_rowfrozen` | 0.379880 | 0.498283 | 0.588688 |
 | json_tool | `scalar1_plus_rank16_rowfrozen` | 0.387715 | 0.548105 | 0.589687 |
-| english | `sensitivity_mixed_plus_rank16_row` | 0.406815 | 0.553112 | 0.613646 |
-| russian | `sensitivity_mixed_plus_rank16_row` | 0.439020 | 0.561943 | 0.608572 |
-| polish | `sensitivity_mixed_plus_rank16_row` | 0.433350 | 0.562568 | 0.607198 |
-| math | `sensitivity_mixed_plus_rank16_row` | 0.406529 | 0.545554 | 0.624093 |
-| python | `sensitivity_mixed_plus_rank16_row` | 0.385829 | 0.562041 | 0.607796 |
-| javascript | `sensitivity_mixed_plus_rank16_row` | 0.392859 | 0.504718 | 0.587085 |
-| json_tool | `sensitivity_mixed_plus_rank16_row` | 0.386182 | 0.552508 | 0.594173 |
+| english | `sensitivity_mixed_plus_rank16_row` | 0.405185 | 0.550075 | 0.613234 |
+| russian | `sensitivity_mixed_plus_rank16_row` | 0.436964 | 0.563226 | 0.608508 |
+| polish | `sensitivity_mixed_plus_rank16_row` | 0.431444 | 0.557877 | 0.596918 |
+| math | `sensitivity_mixed_plus_rank16_row` | 0.404690 | 0.541838 | 0.632196 |
+| python | `sensitivity_mixed_plus_rank16_row` | 0.384062 | 0.560758 | 0.611651 |
+| javascript | `sensitivity_mixed_plus_rank16_row` | 0.390231 | 0.503541 | 0.585297 |
+| json_tool | `sensitivity_mixed_plus_rank16_row` | 0.384718 | 0.553073 | 0.588189 |
 
 ## Rare/unseen strata
 
 | method | probe-singleton mean | worst domain singleton | majority-unseen mean | worst domain unseen |
 |---|---:|---:|---:|---:|
 | `scalar1` | 0.419966 | 0.442416 | 0.422263 | 0.449526 |
-| `original_centered_uniform` | 0.410235 | 0.428863 | 0.412513 | 0.437088 |
-| `random_orth_uniform` | 0.409001 | 0.428798 | 0.411898 | 0.434335 |
-| `pca_uniform` | 0.419539 | 0.439755 | 0.422766 | 0.448478 |
-| `sensitivity_uniform` | 0.423406 | 0.439024 | 0.424956 | 0.441380 |
-| `original_centered_mixed` | 0.410235 | 0.428863 | 0.412513 | 0.437088 |
-| `random_orth_mixed` | 0.409001 | 0.428798 | 0.411898 | 0.434335 |
-| `pca_mixed` | 0.439083 | 0.465060 | 0.443431 | 0.475007 |
-| `sensitivity_mixed` | 0.421760 | 0.439870 | 0.424146 | 0.445148 |
+| `original_centered_uniform` | 0.409341 | 0.428049 | 0.411638 | 0.436293 |
+| `random_orth_uniform` | 0.406794 | 0.426992 | 0.409738 | 0.432561 |
+| `pca_uniform` | 0.417408 | 0.437901 | 0.420633 | 0.446710 |
+| `sensitivity_uniform` | 0.421210 | 0.436927 | 0.422878 | 0.439324 |
+| `original_centered_mixed` | 0.409341 | 0.428049 | 0.411638 | 0.436293 |
+| `random_orth_mixed` | 0.406794 | 0.426992 | 0.409738 | 0.432561 |
+| `pca_mixed` | 0.437812 | 0.464476 | 0.442247 | 0.474176 |
+| `sensitivity_mixed` | 0.419371 | 0.437710 | 0.421724 | 0.443197 |
 | `scalar1_plus_rank16_rowfrozen` | 0.396080 | 0.423804 | 0.402730 | 0.431130 |
-| `sensitivity_mixed_plus_rank16_row` | 0.403995 | 0.439563 | 0.411424 | 0.445730 |
+| `sensitivity_mixed_plus_rank16_row` | 0.402144 | 0.437463 | 0.409506 | 0.443834 |
 
 ## Physical accounting
 
-2 bytes BF16 scale + exactly 128 fixed-width bitpacked scalar index bits = 18 bytes/row. Random access: fixed-length row payload; byte offset row_id*18; head is resolved through the stored 16-entry row-range table; no neighbouring rows or whole-table decompression required; unaligned reads are required because 18 is not machine-word aligned. Codec reproduction bundle: `results/phase6/ple_sensitive_coding/TRANSFORM_CODEC_PARAMS.npz`, SHA256 `2c1d3db4e3dc9661074c4b97cbf985578b3c7401d83e594721f5939ead96f117`, 5532086 bytes. Full exact accounting: `results/phase6/ple_sensitive_coding/PHYSICAL_ACCOUNTING.json`.
+2 bytes BF16 scale + exactly 128 fixed-width bitpacked scalar index bits = 18 bytes/row. Random access: fixed-length row payload; byte offset row_id*18; head is resolved through the stored 16-entry row-range table; no neighbouring rows or whole-table decompression required; unaligned reads are required because 18 is not machine-word aligned. Codec reproduction bundle: `results/phase6/ple_sensitive_coding/TRANSFORM_CODEC_PARAMS.npz`, SHA256 `3a42810191faf0ddc2757358b5dd12e3a24c1069bb16171dcce340a824377be7`, 5532086 bytes. Full exact accounting: `results/phase6/ple_sensitive_coding/PHYSICAL_ACCOUNTING.json`.
 
 Важно: artifact `TRANSFORM_CODEC_PARAMS.npz` является reproduction bundle и может содержать diagnostic values сверх minimal deployment metadata; physical accounting считает minimal required metadata по allocation tables, а не размер debug NPZ.
+
+Fixed byte-aligned 18 bytes/row conservative format не использует весь slack до 2.9 GB: примерно 19–20 MB остаются unspent. Это не скрытое хранение информации; fractional cross-row bitstream или larger residual corrections были бы отдельными candidates и не включены в predeclared screen.
 
 ## Frozen PR #19 adapter export
 

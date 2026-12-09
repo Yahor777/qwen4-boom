@@ -130,7 +130,7 @@ Concentration global eigenvectors по heads показывает, доступ�
         report += f"| {c['topk']} | {c['mean_max_head_energy_fraction']:.6f} | {c.get('mean_max_head_enrichment_over_uniform', c['mean_max_head_energy_fraction'] / (1/16)):.3f}x | {c['min_max_head_energy_fraction']:.6f} | {c['mean_top2_head_energy_fraction']:.6f} |\n"
     report += f"""
 
-Global 2048-dimensional transform нельзя применять бесплатно к independent random-access rows: каждая physical row имеет только 128 dimensions, а остальные 15 heads являются другими rows и недоступны при lookup одной строки. Поэтому implementable transform является block-diagonal per-head transform. Cross-head interactions могут влиять на output error, но не дают legal joint coding basis без нарушения random-access semantics. Within-head Frobenius fraction следует сравнивать с uniform block baseline 1/16=0.0625; а mean max-head eigenvector energy — с тем же baseline. Если эти величины близки к baseline, global sensitive directions почти полностью distributed across heads и per-head transforms структурно не могут их представить.
+Global 2048-dimensional transform нельзя применять бесплатно к independent random-access rows: каждая physical row имеет только 128 dimensions, а остальные 15 heads являются другими rows и недоступны при lookup одной строки. Поэтому implementable transform является block-diagonal per-head transform. Cross-head interactions могут влиять на output error, но не дают legal joint coding basis без нарушения random-access semantics. Uniform baseline для max-head energy — 1/16=0.0625. Для top16 global eigenvectors measured mean max-head energy составляет {cross["global_eigenvector_head_concentration"][2]["mean_max_head_energy_fraction"]:.6f} ({cross["global_eigenvector_head_concentration"][2]["mean_max_head_enrichment_over_uniform"]:.3f}x baseline), а mean top2-head energy только {cross["global_eigenvector_head_concentration"][2]["mean_top2_head_energy_fraction"]:.6f}; то есть concentration умеренная, но dominant head всё равно содержит лишь около 10% direction energy, поэтому per-head transform не может точно представить global sensitive directions.
 
 Calibration functional gain для Scalar errors:
 
@@ -207,6 +207,8 @@ BF16 rounding делает stored matrices не идеально orthogonal. Mea
 {phys['row_payload_formula']}. Random access: {phys['random_access']}. Codec reproduction bundle: `{phys['codec_params_artifact']}`, SHA256 `{phys['codec_params_artifact_sha256']}`, {phys['codec_params_artifact_bytes']} bytes. Full exact accounting: `results/phase6/ple_sensitive_coding/PHYSICAL_ACCOUNTING.json`.
 
 Важно: artifact `TRANSFORM_CODEC_PARAMS.npz` является reproduction bundle и может содержать diagnostic values сверх minimal deployment metadata; physical accounting считает minimal required metadata по allocation tables, а не размер debug NPZ.
+
+Fixed byte-aligned 18 bytes/row conservative format не использует весь slack до 2.9 GB: примерно 19–20 MB остаются unspent. Это не скрытое хранение информации; fractional cross-row bitstream или larger residual corrections были бы отдельными candidates и не включены в predeclared screen.
 
 ## Frozen PR #19 adapter export
 
