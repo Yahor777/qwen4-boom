@@ -156,10 +156,12 @@ def main() -> None:
                 threshold = frac
             elif sel == "calibration_frequency":
                 # Calibration-observed rows are an exact census and are selected first; only the
-                # unseen deterministic-hash backfill needs sampling.  All Phase8 targets are much
-                # larger than the 22,614-row observed set.
+                # unseen deterministic-hash backfill needs sampling.  The denominator intentionally
+                # keeps the frozen Phase7 TOTAL_ROWS convention so the published cutoff selects
+                # the same rows as the functionally measured validation selector.  All Phase8
+                # targets are much larger than the 22,614-row observed set.
                 unique_cal = int(np.count_nonzero(hot))
-                residual = max(0.0, (nominal_rows - unique_cal) / max(1, VALID_ROW_END - unique_cal))
+                residual = max(0.0, (nominal_rows - unique_cal) / max(1, TOTAL_ROWS - unique_cal))
                 include_hot = np.ones(len(hot_ids), dtype=bool)
                 include_unseen = splitmix64_uniform(unseen_ids) < residual
                 threshold = residual
