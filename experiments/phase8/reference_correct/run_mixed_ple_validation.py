@@ -9,6 +9,7 @@ import math
 import os
 import statistics
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -179,9 +180,15 @@ def main():
         ("random10", "mixed_combined10", DATA / "ple_alloc_random10.csv"),
         ("random42", "mixed_combined42", DATA / "ple_alloc_random42.csv"),
     ]
+    missing_allocations = [Path(alloc) for _name, _mode, alloc in arms if alloc is not None and not Path(alloc).exists()]
+    if missing_allocations:
+        builder = ROOT / "experiments/phase8/reference_correct/build_mixed_ple_allocations.py"
+        subprocess.run([sys.executable, str(builder)], check=True, cwd=ROOT)
+        still_missing = [str(p) for p in missing_allocations if not p.exists()]
+        if still_missing:
+            raise RuntimeError(f"allocation builder did not create required tables: {still_missing}")
+
     for name, mode, alloc in arms:
-        if alloc is not None and not Path(alloc).exists():
-            raise RuntimeError(f"missing allocation table {alloc}; run build_mixed_ple_allocations.py")
         debug = DATA / "mixed_ple" / name / "ple_debug.bin" if name == "combined10" else None
         r = run_process(name, mode, args.chunks, compare=True, alloc=alloc, debug_out=debug, timeout=150)
         runs.append(r); gpu_wall += r["wall_s"]
