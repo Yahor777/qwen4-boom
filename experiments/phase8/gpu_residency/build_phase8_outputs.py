@@ -197,7 +197,17 @@ def model():
       "cache_bytes":{str(c):cache_bytes(c) for c in contexts},
       "widths":widths,
       "complete_totals":[{"width":w,"text_complete_bytes":complete_bytes(w,False,True),"multimodal_complete_bytes":complete_bytes(w,True,True)} for w in WIDTHS],
-      "strict_note":"strict profile cannot hold the complete projected artifact plus 128K-1M exact f16 cache in 2GiB RAM+3GiB VRAM; placement rows are capacity screens, not proof of a working runtime",
+      "strict_analysis":{
+        "strict_total_ram_vram_bytes":RAM_STRICT+3*1024**3,
+        "width96_text_complete_bytes":complete_bytes(96,False,True),
+        "width96_multimodal_complete_bytes":complete_bytes(96,True,True),
+        "width96_active_expert_bytes_per_token_batch1":width_layout(96)["active_expert_bytes_per_token_batch1"],
+        "ssd100MBs_expert_only_upper_bound_tok_s_batch1":100e6/width_layout(96)["active_expert_bytes_per_token_batch1"],
+        "cache128K_bytes":cache_bytes(131072),
+        "cache1M_bytes":cache_bytes(1048576),
+        "note":"strict RAM/VRAM cannot residently hold even the smallest arithmetic complete artifact; SSD streaming of width96 batch1 active experts alone has a 0.942 tok/s upper bound before dense/core/cache effects, and 128K f16 cache exceeds either strict RAM or strict VRAM individually"
+      },
+      "strict_note":"strict profile is NO-GO by combined residency and SSD streaming bounds; placement rows are capacity screens, not proof of a working runtime",
     }
     (OUT/"MEMORY_RESIDENCY.json").write_text(json.dumps(residency,indent=2))
 

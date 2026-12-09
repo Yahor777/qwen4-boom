@@ -85,7 +85,7 @@ Cache+state residency is exact f16 accounting, not allocator measurement:
 | 128K | 3,753,902,080 |
 | 1M | 29,590,814,720 |
 
-The strict profile remains impossible: 2 GiB RAM + 3 GiB VRAM cannot hold even a reduced-width complete artifact plus 128K-1M exact f16 cache. The 1M cache alone exceeds total target RAM.
+The strict profile remains impossible even before latency details. The smallest arithmetic complete artifact is width96: 8,630,906,080 bytes text-only or 9,533,728,224 bytes multimodal, already above combined strict RAM+VRAM capacity of 5,368,709,120 bytes. If experts are instead streamed from SSD, width96 batch1 active expert bytes alone are 106,168,320 per token, giving a 0.942 tok/s upper bound at 100 MB/s before dense/core/cache traffic. The exact f16 128K cache/state is 3,753,902,080 bytes, exceeding either strict RAM or strict VRAM individually; the 1M cache is 29,590,814,720 bytes and exceeds the full target machine's 24 GiB RAM before weights.
 
 ## llama.cpp variable-width support
 
