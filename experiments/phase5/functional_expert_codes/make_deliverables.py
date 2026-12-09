@@ -42,6 +42,7 @@ def flatten_rows(raw):
             qrow["partial_mixture_mean"] = q["partial_mixture_mean"]
             qrow["partial_mixture_p90"] = q["partial_mixture_p90"]
             qrow["fullcovered_mixture_mean"] = q["fullcovered_mixture_mean"]
+            qrow["fullcovered_mixture_p90"] = q.get("fullcovered_mixture_p90", "")
             rows.append(qrow)
     return rows
 

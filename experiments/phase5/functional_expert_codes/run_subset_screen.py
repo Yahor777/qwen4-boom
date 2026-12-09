@@ -192,6 +192,7 @@ def measure_candidate(name, budget, model, x, cal_slots, cal_ref, val_slots, val
             "partial_mixture_mean": pmq["mean"],
             "partial_mixture_p90": pmq["p90"],
             "fullcovered_mixture_mean": fmq["mean"],
+            "fullcovered_mixture_p90": fmq["p90"],
             "fullcovered_mixture_rows": fmq["rows"],
         }
     row["quantized"] = quant
