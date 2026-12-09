@@ -112,9 +112,46 @@ manifest = {
 (out_dir / 'capture_manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
 PYMANIFEST
 
-mkdir -p "$OUT_DIR"
-rm -f "$OUT_DIR"/blk_* "$OUT_DIR/imatrix_capture_sideeffect.gguf" "$OUT_DIR/capture_manifest.json"
-cp -a "$STAGE_DIR"/. "$OUT_DIR"/
+STAGE_DIR="$STAGE_DIR" FINAL_OUT_DIR="$OUT_DIR" python3 - <<'PYINSTALL'
+import os
+import shutil
+import tempfile
+from pathlib import Path
+stage = Path(os.environ['STAGE_DIR'])
+out = Path(os.environ['FINAL_OUT_DIR'])
+out.mkdir(parents=True, exist_ok=True)
+new_files = {p.name: p for p in stage.iterdir() if p.is_file()}
+fixed_names = {'imatrix_capture_sideeffect.gguf', 'capture_manifest.json', 'capture_corpus.txt', 'capture_corpus.txt.domains'}
+managed = set(new_files)
+for p in out.iterdir():
+    if p.is_file() and (p.name.startswith('blk_') or p.name in fixed_names):
+        managed.add(p.name)
+backup = Path(tempfile.mkdtemp(prefix=out.name + '.rollback.', dir=out.parent))
+replaced = []
+installed = []
+try:
+    for name in sorted(managed):
+        dest = out / name
+        if dest.exists() or dest.is_symlink():
+            os.replace(dest, backup / name)
+            replaced.append(name)
+    for name, src in sorted(new_files.items()):
+        os.replace(src, out / name)
+        installed.append(name)
+    shutil.rmtree(backup)
+except Exception:
+    for name in installed:
+        try:
+            (out / name).unlink()
+        except FileNotFoundError:
+            pass
+    for name in reversed(replaced):
+        backup_file = backup / name
+        if backup_file.exists():
+            os.replace(backup_file, out / name)
+    shutil.rmtree(backup, ignore_errors=True)
+    raise
+PYINSTALL
 rm -rf "$STAGE_DIR"
 STAGE_DIR=""
 trap - EXIT
