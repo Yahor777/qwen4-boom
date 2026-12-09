@@ -4,6 +4,9 @@ Qwen4-35B-A3B local RX570/Vulkan benchmark harness.
 Purpose: reproduce decode/prefill measurements on the actual Windows machine.
 These are local measurements only; do not replace them with cloud-CPU numbers.
 
+The harness uses llama-server, not one-shot llama-cli processes. Repeated requests
+therefore hit the same runtime and can expose checkpoint/cache regressions on RX570.
+
 Example:
   powershell -ExecutionPolicy Bypass -File .\LOCAL_BENCHMARK.ps1 `
     -ModelRoot D:\models\qwen4 -LlamaCppRoot D:\src\llama.cpp -Quant UD-IQ1_S -Quick
@@ -24,6 +27,8 @@ param(
   [int]$GenTokens = 128,
   [int]$Runs = 2,
   [int]$NCpuMoe = 40,
+  [int]$ServerStartTimeoutSec = 1200,
+  [int]$RequestTimeoutSec = 1800,
   [switch]$BuildLlamaCpp,
   [switch]$SkipDownload,
   [switch]$IncludeVisionDownload,
@@ -38,6 +43,7 @@ if ($Quick) {
   $PromptTokens = 256
   $GenTokens = 64
   $Runs = 1
+  $ServerStartTimeoutSec = 600
 }
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
@@ -47,8 +53,7 @@ $csvPath = Join-Path $OutDir "qwen4_rx570_results_$runId.csv"
 $metaPath = Join-Path $OutDir "qwen4_rx570_machine_$runId.json"
 
 function Write-Log([string]$Message) {
-  $line = "[$(Get-Date -Format 'HH:mm:ss')] $Message"
-  Write-Host $line
+  Write-Host "[$(Get-Date -Format 'HH:mm:ss')] $Message"
 }
 
 function Get-FirstCommand([string[]]$Names) {
@@ -57,6 +62,46 @@ function Get-FirstCommand([string[]]$Names) {
     if ($null -ne $cmd) { return $cmd.Source }
   }
   return $null
+}
+
+function Resolve-LlamaServer {
+  $builtCandidates = @(
+    (Join-Path $LlamaCppRoot 'build-vulkan\bin\Release\llama-server.exe'),
+    (Join-Path $LlamaCppRoot 'build-vulkan\bin\llama-server.exe'),
+    (Join-Path $LlamaCppRoot 'build\bin\Release\llama-server.exe'),
+    (Join-Path $LlamaCppRoot 'build\bin\llama-server.exe')
+  )
+
+  # When the harness built Vulkan itself, never silently substitute a PATH binary:
+  # that binary may be a CPU/CUDA build and would invalidate the measurement.
+  if ($BuildLlamaCpp) {
+    foreach ($candidate in $builtCandidates) {
+      if (Test-Path $candidate) { return (Resolve-Path $candidate).Path }
+    }
+    throw "llama-server.exe was not found in the Vulkan build tree under $LlamaCppRoot"
+  }
+
+  $fromPath = Get-FirstCommand @('llama-server.exe','llama-server')
+  if ($null -ne $fromPath) { return $fromPath }
+  foreach ($candidate in $builtCandidates) {
+    if (Test-Path $candidate) { return (Resolve-Path $candidate).Path }
+  }
+  throw "llama-server not found. Build llama.cpp with -DGGML_VULKAN=ON or pass -BuildLlamaCpp."
+}
+
+function Get-ObjectPropertyValue([object]$Object, [string]$Name) {
+  if ($null -eq $Object) { return $null }
+  $property = $Object.PSObject.Properties[$Name]
+  if ($null -eq $property) { return $null }
+  return $property.Value
+}
+
+function Get-FreeTcpPort {
+  $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
+  $listener.Start()
+  $port = $listener.LocalEndpoint.Port
+  $listener.Stop()
+  return $port
 }
 
 $machine = [ordered]@{
@@ -76,6 +121,7 @@ $machine = [ordered]@{
   gen_tokens = $GenTokens
   runs = $Runs
   n_cpu_moe = $NCpuMoe
+  benchmark_mode = 'persistent llama-server; repeated requests in one runtime'
 }
 $machine | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 $metaPath
 
@@ -91,24 +137,11 @@ if ($BuildLlamaCpp) {
   }
   $buildDir = Join-Path $LlamaCppRoot 'build-vulkan'
   cmake -S $LlamaCppRoot -B $buildDir -DGGML_VULKAN=ON -DGGML_CUDA=OFF -DGGML_ROCM=OFF -DBUILD_SHARED_LIBS=OFF
-  cmake --build $buildDir --config Release --parallel --target llama-cli llama-server llama-bench
+  cmake --build $buildDir --config Release --parallel --target llama-server
 }
 
-$llamaCli = Get-FirstCommand @('llama-cli.exe','llama-cli')
-if ($null -eq $llamaCli) {
-  $candidates = @(
-    (Join-Path $LlamaCppRoot 'build-vulkan\bin\Release\llama-cli.exe'),
-    (Join-Path $LlamaCppRoot 'build-vulkan\bin\llama-cli.exe'),
-    (Join-Path $LlamaCppRoot 'build\bin\Release\llama-cli.exe'),
-    (Join-Path $LlamaCppRoot 'build\bin\llama-cli.exe')
-  )
-  $llamaCli = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-}
-if ($null -eq $llamaCli -or -not (Test-Path $llamaCli)) {
-  throw "llama-cli not found. Build llama.cpp with -DGGML_VULKAN=ON or pass -BuildLlamaCpp."
-}
-$llamaCli = (Resolve-Path $llamaCli).Path
-Write-Log "llama-cli: $llamaCli"
+$llamaServer = Resolve-LlamaServer
+Write-Log "llama-server: $llamaServer"
 
 $modelDir = Join-Path $ModelRoot $Quant
 $file1 = Join-Path $modelDir "Qwen4-35B-A3B-$Quant-00001-of-00002.gguf"
@@ -132,60 +165,131 @@ if (-not (Test-Path $file2)) {
 }
 
 # Deterministic fixed prompt. Repetition is deliberate: this measures decode/cache behavior,
-# not linguistic quality.
+# not linguistic quality. Repeated requests intentionally reuse the same prompt.
 $unit = 'Implement a robust streaming parser and explain edge cases. '
 $repeatCount = [Math]::Max(1, [int]($PromptTokens / 8))
 $prompt = ($unit * $repeatCount)
-
 $rows = New-Object System.Collections.Generic.List[object]
 
-function Invoke-DecodeBenchmark {
+function Start-BenchmarkServer {
   param(
     [int]$Context,
     [int]$DraftMax,
-    [int]$RepeatIndex,
     [bool]$DisableHostVisibleVidmem,
     [string]$Label
   )
 
-  $args = @(
+  $port = Get-FreeTcpPort
+  $serverArgs = @(
     '-m', $file1,
+    '--host', '127.0.0.1',
+    '--port', "$port",
     '--load-mode', 'mmap',
     '--lazy-mode', 'on',
     '-ot', 'per_layer_token_embd=CPU',
     '-ngl', '99',
     '--n-cpu-moe', "$NCpuMoe",
     '-c', "$Context",
-    '-n', "$GenTokens",
-    '--ignore-eos',
     '--reasoning', 'off',
-    '--temp', '0',
-    '--top-k', '1',
-    '--no-warmup',
-    '-p', $prompt
+    '--no-warmup'
   )
   if ($DraftMax -gt 0) {
-    $args += @('--spec-type', 'draft-mtp', '--spec-draft-n-max', "$DraftMax")
+    $serverArgs += @('--spec-type', 'draft-mtp', '--spec-draft-n-max', "$DraftMax")
   }
 
-  $logFile = Join-Path $OutDir ("{0}_ctx{1}_draft{2}_run{3}_{4}.log" -f $Label,$Context,$DraftMax,$RepeatIndex,$runId)
-  Write-Log "RUN $Label ctx=$Context draft=$DraftMax repeat=$RepeatIndex hostvidmem_disabled=$DisableHostVisibleVidmem"
+  $stdoutFile = Join-Path $OutDir ("{0}_ctx{1}_draft{2}_server_stdout_{3}.log" -f $Label,$Context,$DraftMax,$runId)
+  $stderrFile = Join-Path $OutDir ("{0}_ctx{1}_draft{2}_server_stderr_{3}.log" -f $Label,$Context,$DraftMax,$runId)
+  Write-Log "START $Label ctx=$Context draft=$DraftMax hostvidmem_disabled=$DisableHostVisibleVidmem port=$port"
 
   $oldEnv = $env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM
   if ($DisableHostVisibleVidmem) { $env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM='1' } else { Remove-Item Env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM -ErrorAction SilentlyContinue }
-  $watch = [System.Diagnostics.Stopwatch]::StartNew()
-  & $llamaCli @args *> $logFile
-  $exitCode = $LASTEXITCODE
-  $watch.Stop()
+  $process = Start-Process -FilePath $llamaServer -ArgumentList $serverArgs -RedirectStandardOutput $stdoutFile -RedirectStandardError $stderrFile -PassThru -NoNewWindow
   if ($null -eq $oldEnv) { Remove-Item Env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM -ErrorAction SilentlyContinue } else { $env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=$oldEnv }
 
-  $text = Get-Content -Raw $logFile
-  $decodeMatches = [regex]::Matches($text, '([\d]+(?:\.[\d]+)?)\s+tokens per second')
+  $deadline = (Get-Date).AddSeconds($ServerStartTimeoutSec)
+  $ready = $false
+  while ((Get-Date) -lt $deadline) {
+    if ($process.HasExited) {
+      throw "llama-server exited during startup with code $($process.ExitCode); see $stdoutFile and $stderrFile"
+    }
+    try {
+      Invoke-RestMethod -Uri "http://127.0.0.1:$port/health" -Method Get -TimeoutSec 5 | Out-Null
+      $ready = $true
+      break
+    } catch {
+      Start-Sleep -Seconds 2
+    }
+  }
+  if (-not $ready) {
+    try { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } catch {}
+    throw "llama-server did not become ready within $ServerStartTimeoutSec seconds; see $stdoutFile and $stderrFile"
+  }
+
+  return [ordered]@{
+    process = $process
+    port = $port
+    stdout_file = $stdoutFile
+    stderr_file = $stderrFile
+    command = ($serverArgs -join ' ')
+  }
+}
+
+function Invoke-CompletionBenchmark {
+  param(
+    [int]$Port,
+    [int]$Context,
+    [int]$DraftMax,
+    [int]$RepeatIndex,
+    [bool]$DisableHostVisibleVidmem,
+    [string]$Label,
+    [string]$ServerStdoutFile,
+    [string]$ServerStderrFile,
+    [string]$ServerCommand
+  )
+
+  $body = [ordered]@{
+    prompt = $prompt
+    n_predict = $GenTokens
+    temperature = 0.0
+    top_k = 1
+    ignore_eos = $true
+    stream = $false
+    cache_prompt = $true
+  } | ConvertTo-Json -Compress
+
+  $responseFile = Join-Path $OutDir ("{0}_ctx{1}_draft{2}_run{3}_response_{4}.json" -f $Label,$Context,$DraftMax,$RepeatIndex,$runId)
+  Write-Log "RUN $Label ctx=$Context draft=$DraftMax repeat=$RepeatIndex"
+  $watch = [System.Diagnostics.Stopwatch]::StartNew()
+  $errorText = $null
+  $response = $null
+  try {
+    $response = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/completion" -Method Post -Body $body -ContentType 'application/json' -TimeoutSec $RequestTimeoutSec
+  } catch {
+    $errorText = $_.Exception.Message
+  }
+  $watch.Stop()
+
+  if ($null -ne $response) {
+    $response | ConvertTo-Json -Depth 10 | Set-Content -Encoding UTF8 $responseFile
+  } else {
+    [ordered]@{ error = $errorText } | ConvertTo-Json | Set-Content -Encoding UTF8 $responseFile
+  }
+
   $decodeTps = $null
-  if ($decodeMatches.Count -gt 0) { $decodeTps = [double]$decodeMatches[$decodeMatches.Count-1].Groups[1].Value }
   $promptTps = $null
-  $promptMatch = [regex]::Match($text, 'prompt eval time\s*=\s*[^\r\n]*?([\d]+(?:\.[\d]+)?)\s+tokens per second')
-  if ($promptMatch.Success) { $promptTps = [double]$promptMatch.Groups[1].Value }
+  $predictedTokens = $null
+  $promptTokensActual = $null
+  $timings = Get-ObjectPropertyValue $response 'timings'
+  if ($null -ne $timings) {
+    $rawDecode = Get-ObjectPropertyValue $timings 'predicted_per_second'
+    $rawPrompt = Get-ObjectPropertyValue $timings 'prompt_per_second'
+    $rawPredicted = Get-ObjectPropertyValue $timings 'predicted_n'
+    $rawPromptN = Get-ObjectPropertyValue $timings 'prompt_n'
+    if ($null -ne $rawDecode) { $decodeTps = [double]$rawDecode }
+    if ($null -ne $rawPrompt) { $promptTps = [double]$rawPrompt }
+    if ($null -ne $rawPredicted) { $predictedTokens = [int]$rawPredicted }
+    if ($null -ne $rawPromptN) { $promptTokensActual = [int]$rawPromptN }
+  }
 
   $row = [ordered]@{
     label = $Label
@@ -193,34 +297,48 @@ function Invoke-DecodeBenchmark {
     draft_max = $DraftMax
     repeat_index = $RepeatIndex
     disable_host_visible_vidmem = $DisableHostVisibleVidmem
-    exit_code = $exitCode
+    error = $errorText
     wall_seconds = [Math]::Round($watch.Elapsed.TotalSeconds,3)
-    decode_tokens_per_second_parsed = $decodeTps
-    prompt_tokens_per_second_parsed = $promptTps
-    log_file = $logFile
-    command = ($args -join ' ')
+    decode_tokens_per_second = $decodeTps
+    prompt_tokens_per_second = $promptTps
+    predicted_tokens = $predictedTokens
+    prompt_tokens_actual = $promptTokensActual
+    response_file = $responseFile
+    server_stdout_file = $ServerStdoutFile
+    server_stderr_file = $ServerStderrFile
+    server_command = $ServerCommand
   }
   $rows.Add([pscustomobject]$row)
-  Write-Log "  exit=$exitCode decode_tps=$decodeTps prompt_tps=$promptTps wall=$([Math]::Round($watch.Elapsed.TotalSeconds,2))s"
+  Write-Log "  decode_tps=$decodeTps prompt_tps=$promptTps predicted=$predictedTokens wall=$([Math]::Round($watch.Elapsed.TotalSeconds,2))s error=$errorText"
+}
+
+function Invoke-ServerConfiguration {
+  param(
+    [int]$Context,
+    [int]$DraftMax,
+    [bool]$DisableHostVisibleVidmem,
+    [string]$Label
+  )
+  $server = Start-BenchmarkServer -Context $Context -DraftMax $DraftMax -DisableHostVisibleVidmem $DisableHostVisibleVidmem -Label $Label
+  try {
+    for ($i=1; $i -le $Runs; $i++) {
+      Invoke-CompletionBenchmark -Port $server["port"] -Context $Context -DraftMax $DraftMax -RepeatIndex $i -DisableHostVisibleVidmem $DisableHostVisibleVidmem -Label $Label -ServerStdoutFile $server["stdout_file"] -ServerStderrFile $server["stderr_file"] -ServerCommand $server["command"]
+    }
+  } finally {
+    try { Stop-Process -Id $server["process"].Id -Force -ErrorAction SilentlyContinue } catch {}
+  }
 }
 
 foreach ($ctx in $Contexts) {
-  for ($i=1; $i -le $Runs; $i++) {
-    Invoke-DecodeBenchmark -Context $ctx -DraftMax 0 -RepeatIndex $i -DisableHostVisibleVidmem:$false -Label 'baseline'
-  }
-  foreach ($draft in @(2,3)) {
-    for ($i=1; $i -le $Runs; $i++) {
-      Invoke-DecodeBenchmark -Context $ctx -DraftMax $draft -RepeatIndex $i -DisableHostVisibleVidmem:$false -Label 'mtp'
-    }
-  }
+  Invoke-ServerConfiguration -Context $ctx -DraftMax 0 -DisableHostVisibleVidmem:$false -Label 'baseline'
+  Invoke-ServerConfiguration -Context $ctx -DraftMax 2 -DisableHostVisibleVidmem:$false -Label 'mtp'
+  Invoke-ServerConfiguration -Context $ctx -DraftMax 3 -DisableHostVisibleVidmem:$false -Label 'mtp'
   # RX570/Polaris often has only 256MiB CPU-visible VRAM. This setting avoids the repeated-request
   # regression observed when checkpoint buffers migrate to GTT.
-  for ($i=1; $i -le $Runs; $i++) {
-    Invoke-DecodeBenchmark -Context $ctx -DraftMax 2 -RepeatIndex $i -DisableHostVisibleVidmem:$true -Label 'mtp_nohostvidmem'
-  }
+  Invoke-ServerConfiguration -Context $ctx -DraftMax 2 -DisableHostVisibleVidmem:$true -Label 'mtp_nohostvidmem'
 }
 
 $rows | Export-Csv -NoTypeInformation -Encoding UTF8 $csvPath
 Write-Log "Wrote CSV: $csvPath"
 Write-Log "Wrote machine metadata: $metaPath"
-Write-Log "Raw logs are in $OutDir. Report parsed values only together with these raw logs."
+Write-Log "Raw server logs and response JSON files are in $OutDir. Report parsed values only together with these raw artifacts."
