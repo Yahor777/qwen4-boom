@@ -35,7 +35,7 @@ python3 experiments/phase7/gauge_trellis/make_phase7_deliverables.py
 PYTHONPATH=src:. pytest -q tests/test_phase7_gauge_trellis.py
 ```
 
-Observed bounded runtime in this session: about 136 seconds for measurements. Observed test result: 4/4 passed.
+Observed bounded runtime in this session: about 136 seconds for measurements. Observed test result: 5/5 passed for phase7 tests; 28/28 passed for the full test suite.
 
 ## Inputs
 
