@@ -210,13 +210,40 @@ def main():
     ap.add_argument("--trellis-experts", type=int, default=1)
     ap.add_argument("--trellis-layer", type=int, default=0)
     ap.add_argument("--activation-dump", type=Path, default=ROOT / "data/phase5_activation_dump_test")
+    ap.add_argument("--corpus", type=Path)
+    ap.add_argument("--domain-labels", type=Path)
     args = ap.parse_args()
     t0 = time.time(); OUT.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(SEED); np.random.seed(SEED)
     cache = ROOT / "data/phase5_hf_cache"
     ck = HfStreamingCheckpoint(REPO, REV, cache)
-    corpus = ROOT / "experiments/phase6/entropy_expert_coding/mixed_activation_corpus.txt"
-    domains_path = Path(str(corpus) + ".domains")
+    dump = args.activation_dump
+    manifest_path = dump / "capture_manifest.json"
+    manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
+    if args.corpus is not None:
+        corpus = args.corpus.expanduser()
+    elif (dump / "capture_corpus.txt").exists():
+        corpus = dump / "capture_corpus.txt"
+    elif manifest.get("corpus_path"):
+        corpus = Path(manifest["corpus_path"]).expanduser()
+    else:
+        corpus = ROOT / "experiments/phase6/entropy_expert_coding/mixed_activation_corpus.txt"
+    corpus_sha256 = sha(corpus.read_bytes())
+    if manifest.get("corpus_sha256") and manifest["corpus_sha256"] != corpus_sha256:
+        raise RuntimeError(f"corpus hash mismatch for {dump}: capture used {manifest['corpus_sha256']}, got {corpus_sha256}")
+    if args.domain_labels is not None:
+        domains_path = args.domain_labels.expanduser()
+    elif (dump / "capture_corpus.txt.domains").exists():
+        domains_path = dump / "capture_corpus.txt.domains"
+    elif manifest.get("domain_labels_path"):
+        domains_path = Path(manifest["domain_labels_path"]).expanduser()
+    elif Path(str(corpus) + ".domains").exists():
+        domains_path = Path(str(corpus) + ".domains")
+    else:
+        raise RuntimeError(f"no domain labels found for {corpus}; provide --domain-labels")
+    labels_sha256 = sha(domains_path.read_bytes())
+    if manifest.get("domain_labels_sha256") and manifest["domain_labels_sha256"] != labels_sha256:
+        raise RuntimeError(f"domain label hash mismatch for {dump}: capture used {manifest['domain_labels_sha256']}, got {labels_sha256}")
     tokenizer = cache / "small/tokenizer-compat/tokenizer.json"
     x0, _ = load_layer_activation(args.activation_dump, args.layers[0])
     row_domain = domain_map(len(x0), corpus, tokenizer, domains_path)
@@ -224,7 +251,7 @@ def main():
     all_stats = {"layer_ids": [], "expert_ids": [], "up_norms": [], "down_norms": [], "down_max": [], "down_q10": [], "down_q50": [], "down_q90": [], "gate_norms": [], "contrib_norms": [], "activation_rms": [], "sensitivity": [], "scale_vectors": [], "slots": []}
     rd_rows = []; tok_rows = []; corr_rows = []; residuals = []
     audit = {"layers": {}, "splits": {k: len(v) for k, v in splits.items()}, "seed": SEED, "revision": REV,
-             "corpus_sha256": sha(corpus.read_bytes()), "domain_labels_sha256": sha(domains_path.read_bytes()),
+             "corpus_path": str(corpus), "corpus_sha256": corpus_sha256, "domain_labels_path": str(domains_path), "domain_labels_sha256": labels_sha256, "capture_manifest": manifest,
              "tokenizer_path": str(tokenizer), "validation_use": "validation/test not used for expert selection, covariance, scale vectors, permutation, quantization allocation, or tuning"}
     from qwen4boom.hf_stream import tensor_bytes_to_float32  # noqa: PLC0415
     for layer in args.layers:
