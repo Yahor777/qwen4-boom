@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from moe_distill import ReducedMoeStudent, conditional_teacher_probs, experts_forward_positions, router_kl, router_probs
 from qwen4_range import bf16_bytes_to_float32
 from run_layer0_distillation import leakage_audit
-from moe_distill import manual_mlp_input
+from moe_distill import cyclic_batch_indices, manual_mlp_input
 
 
 def test_bf16_decode_one_and_minus_two():
@@ -75,6 +75,13 @@ def test_leakage_audit_detects_exact_collision():
         }
     }
     assert leakage_audit(data)["status"] == "FAIL"
+
+
+def test_cyclic_batch_indices_exact_size_when_batch_exceeds_tokens():
+    permutation = torch.randperm(64, generator=torch.Generator().manual_seed(0))
+    idx = cyclic_batch_indices(permutation, 32, 224)
+    assert len(idx) == 224
+    assert set(idx.tolist()) == set(range(64))
 
 
 def test_manual_mlp_input_matches_decoder_hook_small_config():

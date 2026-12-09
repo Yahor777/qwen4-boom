@@ -335,6 +335,11 @@ def evaluate_student(
         return result
 
 
+def cyclic_batch_indices(permutation: torch.Tensor, start: int, count: int) -> torch.Tensor:
+    positions = (torch.arange(start, start + count) % len(permutation)).to(torch.long)
+    return permutation[positions]
+
+
 def train_student(
     student: ReducedMoeStudent,
     train_batch: TeacherBatch,
@@ -383,10 +388,7 @@ def train_student(
         permutation = torch.randperm(n, generator=generator)
         for _step in range(steps_per_epoch):
             start = (_step * batch_tokens) % n
-            if start + batch_tokens <= n:
-                idx = permutation[start : start + batch_tokens]
-            else:
-                idx = torch.cat([permutation[start:], permutation[: (start + batch_tokens) % n]])
+            idx = cyclic_batch_indices(permutation, start, batch_tokens)
             xb = x[idx]
             yb = y[idx]
             tb = teacher_cond[idx]
