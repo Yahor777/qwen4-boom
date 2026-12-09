@@ -24,17 +24,17 @@ Warm 6-thread medians on the VM:
 
 | kernel | batch 1 | batch 8 | input physical bytes |
 |---|---:|---:|---:|
-| QMoE dense dequant + matvec | 0.964 ms | 0.906 ms | 108,526 |
-| QMoE dictionary fused scalar | 0.657 ms | 0.609 ms | 108,526 |
-| fixed2 direct scalar | 0.478 ms | 0.412 ms | 266,240 |
-| fixed2 direct AVX2 | 0.167 ms | 0.425 ms | 266,240 |
-| QMoE rowdecode AVX2 | 0.216 ms | 0.500 ms | 108,526 |
+| QMoE dense dequant + matvec | 0.879 ms | 1.051 ms | 108,526 |
+| QMoE dictionary fused scalar | 0.651 ms | 0.812 ms | 108,526 |
+| fixed2 direct scalar | 0.436 ms | 0.451 ms | 266,240 |
+| fixed2 direct AVX2 | 0.161 ms | 0.421 ms | 266,240 |
+| QMoE rowdecode AVX2 | 0.183 ms | 0.512 ms | 108,526 |
 
 Interpretation:
 
-- Against dense dequant + matvec, QMoE scalar fusion is only about **1.47x** faster at batch 1 and **1.49x** at batch 8.
-- QMoE rowdecode AVX2 is about **4.46x** faster than dense dequant at batch 1, but only **1.81x** at batch 8.
-- Fixed2 AVX2 is faster than QMoE rowdecode AVX2 at batch 1 (**0.167 vs 0.216 ms**), showing that dictionary decode still costs performance even though it reduces physical bytes from **266,240 to 108,526**.
+- Against dense dequant + matvec, QMoE scalar fusion is only about **1.35x** faster at batch 1 and **1.29x** at batch 8.
+- QMoE rowdecode AVX2 is about **4.80x** faster than dense dequant at batch 1, but only **2.05x** at batch 8.
+- Fixed2 AVX2 is faster than QMoE rowdecode AVX2 at batch 1 (**0.161 vs 0.183 ms**), showing that dictionary decode still costs performance even though it reduces physical bytes from **266,240 to 108,526**.
 - These are kernel medians on a shared VM; cold-cache rows are noisy and must not be treated as target-hardware truth.
 
 Numerical results:
@@ -47,12 +47,12 @@ Numerical results:
 
 `RUNTIME_COMPONENTS.json` substitutes the measured `qmoe_rowdecode_avx2` time into the PR20 expert-count model.
 
-Using the warm 6-thread batch-1 median `0.000216276 s` per representative projection:
+Using the warm 6-thread batch-1 median `0.000182718 s` per representative projection:
 
 | projection screen | projected expert-kernel time | kernel-only token view |
 |---|---:|---:|
-| normal batch1 main routed experts | 0.207625 s/token | **4.82 tok/s** |
-| MTP batch3 unique main experts + draft/catch-up | 0.629084 s/step | **2.15 accepted tok/s** at assumed 1.35 accepted |
+| normal batch1 main routed experts | 0.175409 s/token | **5.70 tok/s** |
+| MTP batch3 unique main experts + draft/catch-up | 0.531502 s/step | **2.54 accepted tok/s** at assumed 1.35 accepted |
 
 These are **not full-model predictions**. They exclude dense GPU execution, attention, KV/indexer traffic, GDN state, lm_head, PCIe, synchronization and all other components. They are also VM measurements scaled analytically. Nevertheless they show that the current exact QMoE kernel implementation is not close to the required throughput: even perfect overlap cannot turn this kernel-only bottleneck into 100 tok/s.
 
@@ -144,4 +144,4 @@ Strict profile remains impossible without lossy cache compression, reduced conte
 
 ## Final answer
 
-The exact ternary algebra is valid and implementable. The best new compressed CPU kernel (`qmoe_rowdecode_avx2`) is measurably faster than dense dequant, but the projected expert-kernel-only throughput is only about **4.82 tok/s** normal or **2.15 accepted tok/s** in the MTP screen on this VM before all other model components. Therefore the current exact QMoE execution path is **NO-GO** for 100 accepted tok/s. A fundamentally better bit-parallel AVX2 kernel and real routing-aware batching evidence are required before the question can be reconsidered.
+The exact ternary algebra is valid and implementable. The best new compressed CPU kernel (`qmoe_rowdecode_avx2`) is measurably faster than dense dequant, but the projected expert-kernel-only throughput is only about **5.70 tok/s** normal or **2.54 accepted tok/s** in the MTP screen on this VM before all other model components. Therefore the current exact QMoE execution path is **NO-GO** for 100 accepted tok/s. A fundamentally better bit-parallel AVX2 kernel and real routing-aware batching evidence are required before the question can be reconsidered.

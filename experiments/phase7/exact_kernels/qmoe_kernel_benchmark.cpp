@@ -203,7 +203,8 @@ static void kernel_dense_dequant_matvec(const MatrixData& m, const float* x, flo
 
 static void kernel_qmoe_dense_dequant_matvec(const MatrixData& m, const float* x, float* out, int batch, int r0, int r1,
                                              const std::vector<DEntry>& dict) {
-  std::vector<float> rowbuf(m.cols);
+  thread_local std::vector<float> rowbuf;
+  rowbuf.resize(m.cols);
   for (int r = r0; r < r1; ++r) {
     float a = m.amin[r], b = m.bmax[r];
     std::fill(rowbuf.begin(), rowbuf.end(), 0.0f);
@@ -228,7 +229,8 @@ static void kernel_qmoe_dense_dequant_matvec(const MatrixData& m, const float* x
 
 static void kernel_qmoe_fused_scalar(const MatrixData& m, const float* x, float* out, int batch, int r0, int r1,
                                      const std::vector<DEntry>* dict) {
-  std::vector<float> suma(batch), sumb(batch);
+  thread_local std::vector<float> suma, sumb;
+  suma.resize(batch); sumb.resize(batch);
   for (int r = r0; r < r1; ++r) {
     std::fill(suma.begin(), suma.end(), 0.0f);
     std::fill(sumb.begin(), sumb.end(), 0.0f);
@@ -305,7 +307,8 @@ static inline void accumulate_batch_avx2(const uint8_t* syms, int cols, const fl
 static void kernel_qmoe_rowdecode_avx2(const MatrixData& m, const float* x, float* out, int batch, int r0, int r1,
                                        const std::vector<DEntry>& dict) {
 #if defined(__AVX2__)
-  std::vector<uint8_t> syms(m.cols);
+  thread_local std::vector<uint8_t> syms;
+  syms.resize(m.cols);
   for (int r = r0; r < r1; ++r) {
     std::fill(syms.begin(), syms.end(), 0);
     int c = 0;
@@ -326,7 +329,8 @@ static void kernel_qmoe_rowdecode_avx2(const MatrixData& m, const float* x, floa
 }
 
 static void kernel_ternary_direct_scalar(const MatrixData& m, const float* x, float* out, int batch, int r0, int r1) {
-  std::vector<float> suma(batch), sumb(batch);
+  thread_local std::vector<float> suma, sumb;
+  suma.resize(batch); sumb.resize(batch);
   for (int r = r0; r < r1; ++r) {
     std::fill(suma.begin(), suma.end(), 0.0f);
     std::fill(sumb.begin(), sumb.end(), 0.0f);
@@ -350,7 +354,8 @@ static inline void ternary8(uint32_t bits, const float* xp, int batch, std::vect
 
 static void kernel_ternary_direct_avx2(const MatrixData& m, const float* x, float* out, int batch, int r0, int r1) {
 #if defined(__AVX2__)
-  std::vector<uint8_t> syms(m.cols);
+  thread_local std::vector<uint8_t> syms;
+  syms.resize(m.cols);
   for (int r = r0; r < r1; ++r) {
     for (int c = 0; c < m.cols; ++c) syms[c] = fixed2_get(m.fixed2, r, c, m.cols);
     if (batch == 1) accumulate_single_avx2(syms.data(), m.cols, x, m.amin[r], m.bmax[r], out + size_t(r)*batch);

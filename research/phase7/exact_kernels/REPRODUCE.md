@@ -25,7 +25,7 @@ C:\msys64\msys2_shell.cmd -mingw64 -here -no-cd -c "g++ -O3 -mavx2 -mfma -fopenm
 Run from the repository root:
 
 ```powershell
-.\qmoe_kernel_benchmark.exe 512 2048 30 KERNEL_BENCHMARK.local.csv
+.\qmoe_kernel_benchmark.exe 512 2048 100 KERNEL_BENCHMARK.local.csv
 ```
 
 Optional shape/iteration override:
@@ -37,7 +37,7 @@ Optional shape/iteration override:
 Default Phase 7 measurement:
 
 ```bash
-/tmp/qmoe_kernel_benchmark 512 2048 30 results/phase7/exact_kernels/KERNEL_BENCHMARK.csv
+/tmp/qmoe_kernel_benchmark 512 2048 100 results/phase7/exact_kernels/KERNEL_BENCHMARK.csv
 ```
 
 `512x2048` is one representative expert projection shape. Qwen expert projections have the same parameter count per projection after transposition, but the benchmark does not measure the down-projection shape separately.
