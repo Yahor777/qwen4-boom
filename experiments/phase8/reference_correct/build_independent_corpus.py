@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build independent balanced Phase 8 domain documents and an aligned evaluation corpus."""
 
+import argparse
 import hashlib
 import json
 import urllib.parse
@@ -98,16 +99,35 @@ def shingles(ids, n=32):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--refresh", action="store_true", help="fetch/regenerate upstream source text instead of using committed deterministic slices")
+    args = parser.parse_args()
     OUTDIR.mkdir(parents=True, exist_ok=True)
-    sources = {
-        "english": (wiki("en", "Marie Curie"), "en.wikipedia article Marie Curie, fetched 2026-12-09; disjoint title from prior English/WikiText slices"),
-        "russian": (wiki("ru", "Санкт-Петербург"), "ru.wikipedia article Санкт-Петербург, fetched 2026-12-09; disjoint title from prior Москва"),
-        "python_code": (python_source(), "Phase5-7 experiment source files created after the Phase2B python corpus"),
-        "math": (wiki("en", "Numerical analysis") + "\n\n" + wiki("en", "Measure theory"), "en.wikipedia Numerical analysis + Measure theory; disjoint titles from prior Linear algebra + Probability theory"),
-        "json_tool": (json_source(), "independent deterministic synthetic JSON records, Phase8 schema/seed"),
-        "javascript": (javascript_source(), "reverse-order local llama.cpp web assets; prior corpus used ascending-order prefix"),
-        "polish": (wiki("pl", "Warszawa"), "pl.wikipedia article Warszawa, fetched 2026-12-09; disjoint title from prior Polska"),
+    generators = {
+        "english": lambda: (wiki("en", "Marie Curie"), "en.wikipedia article Marie Curie, fetched live with --refresh; disjoint title from prior English/WikiText slices"),
+        "russian": lambda: (wiki("ru", "Санкт-Петербург"), "ru.wikipedia article Санкт-Петербург, fetched live with --refresh; disjoint title from prior Москва"),
+        "python_code": lambda: (python_source(), "Phase5-7 experiment source files created after the Phase2B python corpus"),
+        "math": lambda: (wiki("en", "Numerical analysis") + "\n\n" + wiki("en", "Measure theory"), "en.wikipedia Numerical analysis + Measure theory, fetched live with --refresh; disjoint titles from prior Linear algebra + Probability theory"),
+        "json_tool": lambda: (json_source(), "independent deterministic synthetic JSON records, Phase8 schema/seed"),
+        "javascript": lambda: (javascript_source(), "reverse-order local llama.cpp web assets; prior corpus used ascending-order prefix"),
+        "polish": lambda: (wiki("pl", "Warszawa"), "pl.wikipedia article Warszawa, fetched live with --refresh; disjoint title from prior Polska"),
     }
+    canonical_notes = {
+        "english": "en.wikipedia article Marie Curie, fetched 2026-12-09; disjoint title from prior English/WikiText slices",
+        "russian": "ru.wikipedia article Санкт-Петербург, fetched 2026-12-09; disjoint title from prior Москва",
+        "python_code": "Phase5-7 experiment source files created after the Phase2B python corpus",
+        "math": "en.wikipedia Numerical analysis + Measure theory; disjoint titles from prior Linear algebra + Probability theory",
+        "json_tool": "independent deterministic synthetic JSON records, Phase8 schema/seed",
+        "javascript": "reverse-order local llama.cpp web assets; prior corpus used ascending-order prefix",
+        "polish": "pl.wikipedia article Warszawa, fetched 2026-12-09; disjoint title from prior Polska",
+    }
+    sources = {}
+    for domain in DOMAINS:
+        path = OUTDIR / f"{domain}_512.txt"
+        if path.exists() and not args.refresh:
+            sources[domain] = (path.read_text(encoding="utf-8"), canonical_notes[domain])
+        else:
+            sources[domain] = generators[domain]()
     manifest = {"tokenizer": str(TOKPATH), "tokenizer_sha256": hashlib.sha256(TOKPATH.read_bytes()).hexdigest(), "target_tokens_per_domain": NTOK, "domains": []}
     pieces = []
     for domain in DOMAINS:
