@@ -66,3 +66,11 @@ def test_document_splits_exclude_documents_crossing_chunks():
     assert assignment[1] == "excluded_cross_chunk_document"
     assert all(doc_ids[row] != 1 for rows in rows_by_split.values() for row in rows)
     assert metadata["cross_chunk_documents_excluded"] == 1
+
+
+def test_projection_with_empty_basis_is_nan_not_zero_error():
+    h = torch.ones((2, 4), dtype=torch.float32)
+    down = np.ones((3, 4), dtype=np.float32)
+    basis = np.zeros((3, 0), dtype=np.float64)
+    errors = projection_errors(h, down, basis, [1])
+    assert np.isnan(errors[1][0])

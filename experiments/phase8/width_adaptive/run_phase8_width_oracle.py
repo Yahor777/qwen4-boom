@@ -295,6 +295,9 @@ def output_spectrum_and_basis(hcal: torch.Tensor, down: np.ndarray, max_rank: in
 def projection_errors(h: torch.Tensor, down: np.ndarray, basis: np.ndarray, ranks: list[int]):
     if len(h) == 0:
         return {r: (float("nan"), np.array([], dtype=np.float64), np.array([], dtype=np.float64)) for r in ranks}
+    if basis.shape[1] == 0:
+        empty = np.full(len(h), np.nan, dtype=np.float64)
+        return {r: (float("nan"), empty.copy(), empty.copy()) for r in ranks}
     Y = (h @ torch.tensor(down, dtype=torch.float32).T).numpy().astype(np.float64)
     total_row = np.sum(Y * Y, axis=1)
     total = float(total_row.sum())
@@ -515,6 +518,9 @@ def main() -> None:
                 })
 
             # Keep position-aligned validation/test token errors for the deployment-relevant widths.
+            # Experts without a fitted calibration basis have no meaningful projection residual.
+            if ncal < 8:
+                continue
             for r in [112, 128, 144]:
                 for sp in ["validation", "test"]:
                     rr, ss = slots[sp]
