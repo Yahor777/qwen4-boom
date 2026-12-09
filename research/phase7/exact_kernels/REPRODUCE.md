@@ -93,7 +93,7 @@ Measured in this session: `3 passed`.
 - `logical_bytes_read`: analytical operand-load model, not hardware counter or cache-line traffic measurement. Scalar kernels charge activations only for nonzero weights; batch-1 AVX2 charges full columns because the implementation loads and masks them; batch-lane AVX2 skips zero columns. AVX2 row staging adds one row write plus one row read, never a full matrix. QMoE rows also charge one 8-byte dictionary-entry load per compressed code; entry length is embedded in bits 56..59 of the packed word.
 - `numerical_error`: relative L2 against an FP64 reference for the same quantized weights.
 - `peak_rss_bytes`: process-level peak RSS at the end of that benchmark measurement, not a per-kernel allocator counter; it is primarily a full-benchmark residency upper bound.
-- `CACHE_BUDGET.csv` placement assumes the complete projected Phase 6 MTP multimodal artifact (`9,790,135,504` bytes) must be resident for performance. This is a pessimistic residency assumption compared with lazy streaming, but streaming then becomes a disk/latency problem rather than free memory.
+- `CACHE_BUDGET.csv` placement assumes the complete projected Phase 6 MTP multimodal artifact (`9,790,135,504` bytes) must be resident for performance. Placement rows reserve no memory for OS, runtime, allocator fragmentation, page tables or inference workspaces. This is a pessimistic residency assumption compared with lazy streaming, but streaming then becomes a disk/latency problem rather than free memory.
 - `RUNTIME_COMPONENTS.json` multiplies one replicated representative projection time by expert projection counts. This is a bottleneck screen, not a production scheduler prediction.
 
 ## Target hardware status

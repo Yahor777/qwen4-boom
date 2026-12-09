@@ -89,7 +89,7 @@ Therefore it is a necessary exact kernel direction, not proof of a 100 tok/s exe
 
 ## llama-modchip review
 
-Repository inspected: `synchopate/llama-modchip` at shallow HEAD in this session.
+Repository inspected: `synchopate/llama-modchip` at `8fbf10c783699453d17b71318299856e9ada819c`.
 
 Relevant findings:
 
@@ -103,7 +103,7 @@ Relevant findings:
 
 ## TernaryNet runtime review
 
-Repository inspected: `TernaryNet/llama.cpp`, docs `docs/inkling2.md`.
+Repository inspected: `TernaryNet/llama.cpp` at `036fa842fe7f9c04c4fae99b5bce8cfa0c3beb24`, especially `docs/inkling2.md`.
 
 Relevant findings:
 
@@ -127,7 +127,7 @@ The user's traffic correction is correct: `1280 -> 256 bytes/key` is a 5x reduct
 
 ## Cache/memory budget
 
-`CACHE_BUDGET.csv` uses complete projected MTP multimodal model residency `9,790,135,504` bytes plus cache/state.
+`CACHE_BUDGET.csv` uses complete projected MTP multimodal model residency `9,790,135,504` bytes plus cache/state. Placement rows are theoretical byte-capacity upper bounds and reserve no memory for OS, runtime, allocator fragmentation, page tables or inference workspaces.
 
 Important rows:
 
