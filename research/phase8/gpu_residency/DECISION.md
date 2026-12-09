@@ -71,7 +71,7 @@ Thus batch3 can cross 100 tok/s only if mean accepted tokens per verification st
 
 ## Placement and memory residency
 
-The placement optimizer treats core+MTP+cache as GPU-mandatory and compares expert CPU execution, capacity-limited partial GPU residency, and full GPU residency. PLE is host-resident. It reserves 0 or 512 MiB for runtime workspaces in separate rows.
+The placement optimizer treats text core+MTP+cache as GPU-mandatory and compares expert CPU execution, capacity-limited partial GPU residency, and full GPU residency. PLE and vision are host-resident in the conservative multimodal residency accounting. PLE execution is assumed to use exact hot-row caching; its logical lookup traffic is small, but uncached random-page latency is an additional unmeasured risk rather than a modeled component. Vision encoding/prefill is not part of the decode schedule. The optimizer reserves 0 or 512 MiB for runtime workspaces in separate rows.
 
 At 8K with a 512 MiB runtime reserve, using the custom minimal expert layout:
 

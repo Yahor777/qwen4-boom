@@ -192,7 +192,7 @@ def model():
             fixed=dense_s+gdn_s+qsa_s+mtp_s
             serialized=fixed+gpu_s+cpu_s
             overlap=max(fixed+gpu_s,cpu_s)
-            host_bytes=z["experts_total_bytes"]*(1-frac)+PLE_BYTES
+            host_bytes=z["experts_total_bytes"]*(1-frac)+PLE_BYTES+VISION_BYTES
             gpu_bytes=mandatory+z["experts_total_bytes"]*frac
             ram_available=max(0,RAM_TARGET-2*1024**3)  # reserve 2 GiB for OS/runtime/file-cache pressure
             disk=max(0,host_bytes-ram_available)
@@ -200,7 +200,7 @@ def model():
               "context":ctx,"width":w,"strategy":strategy,"runtime_reserve_mode":rname,
               "gpu_expert_fraction":frac,"placement_feasible":feasible,
               "expert_gpu_bytes":round(z["experts_total_bytes"]*frac),"expert_host_bytes":round(z["experts_total_bytes"]*(1-frac)),
-              "mandatory_gpu_bytes_core_mtp_cache":mandatory,"ple_host_bytes":PLE_BYTES,
+              "mandatory_gpu_bytes_core_mtp_cache":mandatory,"ple_host_bytes":PLE_BYTES,"vision_host_bytes":VISION_BYTES,
               "gpu_resident_bytes_without_ple":gpu_bytes,"host_capacity_bytes_target":RAM_TARGET,
               "host_required_bytes":round(host_bytes),"ram_available_for_residency_bytes":ram_available,"disk_spill_bytes":round(disk),
               "gpu_expert_step_s":gpu_s,"cpu_expert_step_s":cpu_s,"fixed_nonexpert_step_s":fixed,
