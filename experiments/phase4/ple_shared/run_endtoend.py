@@ -171,6 +171,11 @@ def write_restore_backup(path: Path, row_ids: np.ndarray, rows_u16: np.ndarray) 
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
+    dir_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(dir_fd)
+    finally:
+        os.close(dir_fd)
 
 
 def restore_rows_and_verify(row_ids: np.ndarray, rows_u16: np.ndarray) -> bool:
