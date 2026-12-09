@@ -128,7 +128,8 @@ def _affine_rows(W: np.ndarray, bits: int, group=256):
     lo = blocks.min(axis=2)
     hi = blocks.max(axis=2)
     qmax = (1 << bits) - 1
-    scale = np.maximum((hi - lo) / qmax, 1e-12)
+    scale = bf16_np(np.maximum((hi - lo) / qmax, 1e-12).astype(np.float32))
+    lo = bf16_np(lo.astype(np.float32))
     q = np.rint((blocks - lo[:, :, None]) / scale[:, :, None]).clip(0, qmax)
     dq = lo[:, :, None] + q * scale[:, :, None]
     return dq.reshape(rows, cols).astype(np.float32)
