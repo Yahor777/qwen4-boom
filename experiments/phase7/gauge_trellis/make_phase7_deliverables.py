@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
+import subprocess
 from collections import defaultdict
 from pathlib import Path
 
@@ -11,6 +13,28 @@ ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "results/phase7/gauge_trellis"
 
 
+
+
+def verified_upstream(rows):
+    uses_trellis = any(r["method"].startswith("trellis") for r in rows)
+    if not uses_trellis:
+        return None
+    root = Path("/home/ubuntu/repos/lookatmyquant")
+    table = root / "cache/codes/trellis_L12_k1_T256_s0_ema.pt"
+    if not (root / "opgraph/codes.py").exists() or not table.exists():
+        raise RuntimeError("trellis results require the pinned LookAtMyQuant checkout and cached table")
+    commit = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+    digest = hashlib.sha256(table.read_bytes()).hexdigest()
+    expected_commit = "2d6dfc6528898fd09ed922d2edaad30aa6333cf4"
+    expected_digest = "cc851ed258c7a7a82ff28b00bacba0c93469608904ded3670815fa04ec08cde7"
+    if commit != expected_commit or digest != expected_digest:
+        raise RuntimeError(f"LookAtMyQuant provenance mismatch: commit {commit}, table sha256 {digest}")
+    return {
+        "commit": commit,
+        "trellis_table": "cache/codes/trellis_L12_k1_T256_s0_ema.pt",
+        "trellis_table_sha256": digest,
+        "configuration": "RowTrellisCode(L=12,k=1,T=256,width=16,look=8), input-only RHT incoherence, row scales, calibration-covariance block LDLQ",
+    }
 
 def canonicalize_rate_csv():
     """Combine paired validation/test joint rows and keep projection weight error out of functional columns."""
@@ -64,12 +88,11 @@ def main():
     if audit_path.exists():
         audit = json.loads(audit_path.read_text())
         corr = audit.get("channel_pearson_correlations", {})
-        audit["upstream_lookatmyquant"] = {
-            "commit": "2d6dfc6528898fd09ed922d2edaad30aa6333cf4",
-            "trellis_table": "cache/codes/trellis_L12_k1_T256_s0_ema.pt",
-            "trellis_table_sha256": "cc851ed258c7a7a82ff28b00bacba0c93469608904ded3670815fa04ec08cde7",
-            "configuration": "RowTrellisCode(L=12,k=1,T=256,width=16,look=8), input-only RHT incoherence, row scales, calibration-covariance block LDLQ",
-        }
+        provenance = verified_upstream(rows)
+        if provenance is not None:
+            audit["upstream_lookatmyquant"] = provenance
+        else:
+            audit.pop("upstream_lookatmyquant", None)
         audit["sensitivity_definition"] = "calibration-only intermediate-channel proxy: routed-weighted squared h energy times down-column squared weight mass; not a full Jacobian/Hessian"
         audit["measured_runtime_seconds"] = 138.7164375782013
         audit_path.write_text(json.dumps(audit, indent=2, sort_keys=True) + "\n")
