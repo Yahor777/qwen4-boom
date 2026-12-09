@@ -22,23 +22,24 @@ uint qbyte(uint row, uint byte_index) {
 }
 
 void main() {
-    uint idx = gl_GlobalInvocationID.x;
-    uint row = idx / pc.batch;
-    uint lane = idx % pc.batch;
-    if (row >= pc.rows) return;
-    float sum = 0.0;
+    uint row = gl_GlobalInvocationID.x;
+    if (row >= pc.rows || pc.batch > 8u) return;
+    float sums[8];
+    for (uint lane = 0; lane < 8u; ++lane) sums[lane] = 0.0;
     for (uint b = 0; b < pc.blocks_per_row; ++b) {
         uint bits = scale_bits[row * pc.blocks_per_row + b];
         float scale = unpackHalf2x16(bits).x;
-        float block_sum = 0.0;
         for (uint j = 0; j < 16u; ++j) {
             uint qb = qbyte(row, b * 16u + j);
             uint c0 = b * 32u + j;
             uint c1 = c0 + 16u;
-            if (c0 < pc.cols) block_sum += float(int(qb & 15u) - 8) * x[c0 * pc.batch + lane];
-            if (c1 < pc.cols) block_sum += float(int(qb >> 4) - 8) * x[c1 * pc.batch + lane];
+            float w0 = scale * float(int(qb & 15u) - 8);
+            float w1 = scale * float(int(qb >> 4) - 8);
+            for (uint lane = 0; lane < pc.batch; ++lane) {
+                if (c0 < pc.cols) sums[lane] += w0 * x[c0 * pc.batch + lane];
+                if (c1 < pc.cols) sums[lane] += w1 * x[c1 * pc.batch + lane];
+            }
         }
-        sum += scale * block_sum;
     }
-    outv[row * pc.batch + lane] = sum;
+    for (uint lane = 0; lane < pc.batch; ++lane) outv[row * pc.batch + lane] = sums[lane];
 }

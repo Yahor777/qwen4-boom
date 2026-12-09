@@ -4,6 +4,7 @@
 #include <vulkan/vulkan.h>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
@@ -55,7 +56,9 @@ int main(int argc,char**argv){
     const char* exts[]={VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME,VK_KHR_16BIT_STORAGE_EXTENSION_NAME};
     VkPhysicalDeviceShaderFloat16Int8Features f16{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES}; f16.shaderFloat16=VK_TRUE;
     VkPhysicalDevice16BitStorageFeatures s16{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES}; s16.storageBuffer16BitAccess=VK_TRUE; s16.pNext=&f16;
-    VkDeviceCreateInfo dci{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO}; dci.queueCreateInfoCount=1;dci.pQueueCreateInfos=&qci;dci.enabledExtensionCount=2;dci.ppEnabledExtensionNames=exts;dci.pNext=&s16;
+    const bool needs_f16=(mode=="qsa");
+    VkDeviceCreateInfo dci{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO}; dci.queueCreateInfoCount=1;dci.pQueueCreateInfos=&qci;
+    if(needs_f16){dci.enabledExtensionCount=2;dci.ppEnabledExtensionNames=exts;dci.pNext=&s16;}
     VkDevice dev; VK_CHECK(vkCreateDevice(phys,&dci,nullptr,&dev));
     VkQueue queue; vkGetDeviceQueue(dev,qfam,0,&queue);
 
@@ -71,7 +74,7 @@ int main(int argc,char**argv){
     Buf bufs[4],stage[4];
     for(int i=0;i<4;i++){
       bufs[i]=create(sizes[i],VK_BUFFER_USAGE_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_TRANSFER_DST_BIT|VK_BUFFER_USAGE_TRANSFER_SRC_BIT,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-      stage[i]=create(sizes[i],VK_BUFFER_USAGE_TRANSFER_SRC_BIT,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+      stage[i]=create(sizes[i],VK_BUFFER_USAGE_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_TRANSFER_DST_BIT,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
       void* mp=nullptr; VK_CHECK(vkMapMemory(dev,stage[i].m,0,sizes[i],0,&mp));
       uint32_t* w=(uint32_t*)mp; for(uint64_t j=0;j<sizes[i]/4;j++) w[j]=(uint32_t)(j*1664525u+1013904223u+i*17u);
       if(mode=="int4" && i==1) for(uint64_t j=0;j<sizes[i]/4;j++) w[j]=0x3c00;
@@ -104,7 +107,7 @@ int main(int argc,char**argv){
 
     uint32_t push[4]={};
     uint32_t groups=1;
-    if(mode=="int4"){push[0]=rows;push[1]=cols;push[2]=batch;push[3]=blocks;groups=(rows*batch+127)/128;}
+    if(mode=="int4"){push[0]=rows;push[1]=cols;push[2]=batch;push[3]=blocks;groups=(rows+127)/128;}
     else{push[0]=nkv;push[1]=ntok;push[2]=64;push[3]=128;groups=(nkv*ntok+127)/128;}
     std::vector<double> times;
     for(uint32_t r=0;r<iters;r++){
@@ -114,6 +117,14 @@ int main(int argc,char**argv){
       auto t0=std::chrono::steady_clock::now();VK_CHECK(vkQueueSubmit(queue,1,&sub,VK_NULL_HANDLE));VK_CHECK(vkQueueWaitIdle(queue));auto t1=std::chrono::steady_clock::now();
       times.push_back(std::chrono::duration<double,std::nano>(t1-t0).count());
     }
+    VK_CHECK(vkResetCommandBuffer(cmd,0));VK_CHECK(vkBeginCommandBuffer(cmd,&bi));
+    VkBufferCopy outcopy{0,0,sizes[3]};vkCmdCopyBuffer(cmd,bufs[3].b,stage[3].b,1,&outcopy);
+    VK_CHECK(vkEndCommandBuffer(cmd));VK_CHECK(vkQueueSubmit(queue,1,&sub,VK_NULL_HANDLE));VK_CHECK(vkQueueWaitIdle(queue));
+    void* outmap=nullptr;VK_CHECK(vkMapMemory(dev,stage[3].m,0,sizes[3],0,&outmap));
+    float* outf=(float*)outmap;bool any_nonzero=false;for(uint64_t i=0;i<sizes[3]/4;i++){if(!std::isfinite(outf[i]))throw std::runtime_error("non-finite shader output");any_nonzero=any_nonzero||outf[i]!=0.0f;}
+    vkUnmapMemory(dev,stage[3].m);
+    if(!any_nonzero)throw std::runtime_error("all-zero shader output");
+
     std::sort(times.begin(),times.end());
     double med=times[times.size()/2],p95=times[std::min(times.size()-1,(size_t)(times.size()*0.95))];
     uint64_t logical=(mode=="int4"?sizes[0]+sizes[1]:sizes[1]);
