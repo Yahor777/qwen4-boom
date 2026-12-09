@@ -94,7 +94,15 @@ def main():
             "hidden-state probes are teacher-forced isolated intervention measurements",
         ],
     }
-    (OUT / "DATA_AUDIT.json").write_text(json.dumps(data_audit, indent=2) + "\n")
+    audit_path = OUT / "DATA_AUDIT.json"
+    if audit_path.exists():
+        try:
+            previous = json.loads(audit_path.read_text())
+            if "baseline_discrepancy" in previous:
+                data_audit["baseline_discrepancy"] = previous["baseline_discrepancy"]
+        except Exception:
+            pass
+    audit_path.write_text(json.dumps(data_audit, indent=2) + "\n")
     print(json.dumps({"gpu_environment": str(OUT / "GPU_ENVIRONMENT.json"), "data_audit": str(OUT / "DATA_AUDIT.json")}))
 
 

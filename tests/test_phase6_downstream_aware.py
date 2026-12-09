@@ -99,3 +99,30 @@ def test_reproducible_runtime_patch_and_audit_hashes():
     assert env["llama_cpp"]["dirty_diff_sha256"] == "6ad019030eb92c4d5cb14b726519efbe79332ae02861d7f816babfa7296d9205"
     assert env["artifacts"]["core_gguf"]["sha256"] == "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033"
     assert env["artifacts"]["ple_gguf"]["sha256"] == "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+
+
+def test_analysis_magnitude_response_preserves_layers_and_duplicate_seeds():
+    q = json.loads((OUT / "LOGITS_QUALITY.json").read_text())
+    curves = q["magnitude_response_by_layer_kind"]
+    assert set(curves) == {"10", "39"}
+    random10 = curves["10"]["random"]
+    assert len([x for x in random10 if x["eps"] == pytest.approx(0.10)]) == 2
+    assert curves["10"]["random"][-1]["mean_kld"] != curves["39"]["random"][-1]["mean_kld"]
+
+
+def test_harness_regression_controls_for_repeatability_and_budget():
+    source = (EXP / "run_downstream.py").read_text()
+    assert "output.unlink(missing_ok=True)" in source
+    assert 'ref_l{layer}_c{chunks}.kld' in source
+    assert "csv_path.unlink(missing_ok=True)" in source
+    assert "timeout=min(420, remaining)" in source
+
+
+def test_hidden_probe_metrics_are_domain_specific():
+    rs = rows()
+    subset = [r for r in rs if r["layer"] == "10" and r["kind"] == "self" and abs(float(r["eps"]) - 0.10) < 1e-9]
+    english = [r for r in subset if r["domain"] == "english"][0]
+    json_tool = [r for r in subset if r["domain"] == "json_tool"][0]
+    assert english["hidden_l20_mean_rel_l2"] != json_tool["hidden_l20_mean_rel_l2"]
+    assert int(english["n_tokens"]) == 163
+    assert int(json_tool["n_tokens"]) == 255

@@ -92,15 +92,15 @@ Mean KLD по доменам различается на порядки:
 
 | domain | random | roll | self |
 |---|---:|---:|---:|
-| Russian | 0.03346 | 0.04323 | 0.03636 |
-| Polish | 0.03208 | 0.02375 | 0.02738 |
-| English | 0.01635 | 0.02019 | 0.03029 |
-| JavaScript | 0.01417 | 0.01328 | 0.01964 |
-| Python | 0.00556 | 0.00609 | 0.00687 |
+| Russian | 0.03359 | 0.04309 | 0.03646 |
+| Polish | 0.03169 | 0.02361 | 0.02727 |
+| English | 0.01610 | 0.02005 | 0.03004 |
+| JavaScript | 0.01412 | 0.01329 | 0.01964 |
+| Python | 0.00567 | 0.00627 | 0.00705 |
 | math | 0.00441 | 0.00609 | 0.00588 |
 | JSON/tool | 0.00094 | 0.00127 | 0.00115 |
 
-Ограничение: Polish имеет только 30 evaluated token positions в текущем 512-token chunk layout, поэтому Polish numbers являются high-variance tail evidence, а не stable domain estimate.
+Ограничение: Polish имеет только 31 evaluated token positions в текущем 512-token chunk layout, поэтому Polish numbers являются high-variance tail evidence, а не stable domain estimate.
 
 ## Experiment 2 — Loss-aware diagnostic candidate
 
