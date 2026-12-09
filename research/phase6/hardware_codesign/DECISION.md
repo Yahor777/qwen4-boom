@@ -55,8 +55,9 @@ Long-context memory is an independent hard blocker:
 1. **Fused quantized expert matvec** — necessary to prevent compressed experts from being unpacked back into large memory traffic. Must be implemented for the actual QMoE/quant format and validated numerically.
 2. **Dependency-aware CPU/GPU pipelining** — exact scheduling can reduce idle time, but cannot remove weight traffic or FLOPs; needs target measurements.
 3. **Exact expert batching/prefetch with fallback** — batching verification positions reuses dense weights and unique experts, but speculative draft cost can exceed the benefit.
-4. **Fused GDN state/hyper-connection kernels** — can remove intermediate traffic, not the 125.8 MB/token recurrent state lower bound.
-5. **Exact cache-aware PLE row caching** — frequency caching is safe if exact row contents and lookup mapping are preserved.
+4. **Fused pooled-key indexer kernel** — direct F16 pooled-slot scan can remove the current F32 gather write+read traffic while preserving input values; requires bitwise validation.
+5. **Fused GDN state/hyper-connection kernels** — can remove intermediate traffic, not the 125.8 MB/token recurrent state lower bound.
+6. **Exact cache-aware PLE row caching** — frequency caching is safe if exact row contents and lookup mapping are preserved.
 
 ## Methods rejected as lossless acceleration claims
 
