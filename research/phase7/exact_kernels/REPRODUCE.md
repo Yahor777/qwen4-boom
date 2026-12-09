@@ -83,7 +83,7 @@ Measured in this session: `3 passed`.
 ## CSV/JSON meanings
 
 - `physical_bytes`: exact benchmark input bytes for one matrix, including row scales; for QMoE it also includes an amortized shared dictionary/header share `(512*1024 + 4096)/(256*3)` bytes per projection.
-- `logical_bytes_read`: analytical operand-load model, not hardware counter or cache-line traffic measurement. Scalar kernels charge activations only for nonzero weights; batch-1 AVX2 charges full columns because the implementation loads and masks them; batch-lane AVX2 skips zero columns. AVX2 row staging adds one row write plus one row read, never a full matrix.
+- `logical_bytes_read`: analytical operand-load model, not hardware counter or cache-line traffic measurement. Scalar kernels charge activations only for nonzero weights; batch-1 AVX2 charges full columns because the implementation loads and masks them; batch-lane AVX2 skips zero columns. AVX2 row staging adds one row write plus one row read, never a full matrix. QMoE rows also charge one dictionary-entry load per compressed code.
 - `numerical_error`: relative L2 against an FP64 reference for the same quantized weights.
 - `peak_rss_bytes`: process-level peak RSS at the end of that benchmark measurement, not a per-kernel allocator counter; it is primarily a full-benchmark residency upper bound.
 - `CACHE_BUDGET.csv` placement assumes the complete projected Phase 6 MTP multimodal artifact (`9,790,135,504` bytes) must be resident for performance. This is a pessimistic residency assumption compared with lazy streaming, but streaming then becomes a disk/latency problem rather than free memory.
