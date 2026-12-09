@@ -89,6 +89,18 @@ Delta считается по тем же validation positions (`method - none`)
 - `lora4_affine` ухудшает большинство positions: fraction improved всего 27.8%.
 - На Scalar2 `embed_lowrank16_row` даёт только mean delta -0.005461; кроме того, Scalar2 вне target budget.
 
+### One-parameter attenuation controls
+
+Эти controls проверяют, не является ли улучшение low-rank correction просто global shrinkage. fitting выполнен только на calibration; validation используется только для финального сравнения. `embed_scale_rowfit` — optimal input scale для row reconstruction, `embed_scale_outputfit` — input scale по calibration PLE-output MSE, `output_scale_ls` — scalar attenuation уже вычисленного PLE output.
+
+| control | fitted factor | validation mean | worst domain mean | worst observed position |
+|---|---:|---:|---:|---:|
+| `embed_scale_rowfit` | 1.000293 | 0.426272 | 0.443430 | 0.734711 |
+| `embed_scale_outputfit` | 0.972241 | 0.427826 | 0.444586 | 0.712809 |
+| `output_scale_ls` | 0.966975 | 0.427200 | 0.443786 | 0.709892 |
+
+Ни один one-parameter scaling control не даёт material validation-mean improvement относительно `none` (0.426284): лучший mean reduction всего около 1.2e-5 против 2.8e-2 у `embed_lowrank16_row`. Output attenuation может немного уменьшать worst-position tail, но не восстанавливает функционально важные направления. Поэтому улучшение `embed_lowrank16_row` нельзя объяснить trivial global shrinkage; вместе с тем rank-16 остаётся только weakest positive, а не доказанный end-to-end метод.
+
 ## Per-domain validation results, Scalar1, all positions
 
 | domain | method | mean | median | p90 | max |
@@ -131,7 +143,7 @@ Delta считается по тем же validation positions (`method - none`)
 
 ## Training audit и stability
 
-Fixed protocol: Adam lr 0.01, 150 full-batch epochs, weight decay 1e-4; dense ridge lambda 1.0. Validation не использовался для selection/stopping. Deployment evaluation использует BF16-rounded stored/replacement weights. Final screen peak RSS on this VM: 2,676,031,488 bytes (analysis/training process, not deployment memory). Полный machine-readable audit: `results/phase5/ple_compensation/TRAINING_AUDIT.json`; structural audit: 9/9 checks passed.
+Fixed protocol: Adam lr 0.01, 150 full-batch epochs, weight decay 1e-4; dense ridge lambda 1.0. Validation не использовался для selection/stopping. Deployment evaluation использует BF16-rounded stored/replacement weights. Final screen peak RSS on this VM: 2,676,031,488 bytes (analysis/training process, not deployment memory). Полный machine-readable audit: `results/phase5/ple_compensation/TRAINING_AUDIT.json`; structural audit: 10/10 checks passed.
 
 Ключевые calibration final losses:
 
@@ -186,6 +198,7 @@ Alignment quantization error с sensitive directions:
 python3 -m pip install -r experiments/phase5/ple_compensation/requirements.txt
 python3 experiments/phase5/ple_compensation/extract_functional_teacher.py --seq-len 256 --workers 48
 python3 experiments/phase5/ple_compensation/run_compensation_screen.py --activations data/phase5/ple_compensation/teacher_activations_s256_all.npz
+python3 experiments/phase5/ple_compensation/run_minimal_scaling_controls.py
 python3 experiments/phase5/ple_compensation/make_phase5_report.py
 python3 experiments/phase5/ple_compensation/validate_phase5_results.py
 python3 experiments/phase5/ple_compensation/write_phase5_decision.py

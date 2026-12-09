@@ -16,6 +16,7 @@
 - Dense retraining — clear overfitting/control failure: calibration error **0.030156**, validation **0.633853**, singleton **0.715327** против **0.419966** у `none`.
 - Output-trained low-rank имеет похожее mean improvement (**0.399214**), но worst observed validation position **0.875613** хуже **0.734477** у `none`; поэтому downstream-output objective не доказал tail safety.
 - LoRA+affine adaptation хуже baseline: validation **0.478347**, singleton **0.482756**.
+- One-parameter scaling controls не дают material mean improvement (лучший reduction ~1.2e-5 против 2.8e-2 у rank-16), значит weak-positive low-rank effect не является trivial attenuation artifact.
 - PR #15 controlled-surrogate references только для no-compensation: scalar1 mean/max domain KLD **0.095/0.186**, scalar2 **0.042/0.078**. Compensated candidates не имеют KLD measurements.
 
 ## GO/NO-GO/INCONCLUSIVE

@@ -32,6 +32,7 @@ def main() -> None:
         RESULTS / "TRAINING_AUDIT.json",
         RESULTS / "SENSITIVITY_ANALYSIS.json",
         RESULTS / "PAIRED_VALIDATION_EFFECTS.csv",
+        RESULTS / "MINIMAL_SCALING_CONTROLS.csv",
         RESULTS / "TEACHER_EXTRACTION_MANIFEST.json",
     ]
     add(results, "required_result_files_exist", all(p.exists() for p in required), ", ".join(p.name for p in required if not p.exists()))
@@ -83,6 +84,10 @@ def main() -> None:
     add(results, "pareto_complete", len(pareto_combos) == 2 * len(METHODS), f"{len(pareto_rows)} rows")
     sens = json.loads((RESULTS / "SENSITIVITY_ANALYSIS.json").read_text())
     add(results, "sensitivity_analysis_present", "gram" in sens and set(sens.get("bits", {})) == {"1", "2"}, "gram and scalar1/2 alignment")
+    if (RESULTS / "MINIMAL_SCALING_CONTROLS.csv").exists():
+        controls = list(csv.DictReader((RESULTS / "MINIMAL_SCALING_CONTROLS.csv").open(newline="", encoding="utf-8")))
+        keys = {(r["bits"], r["method"], r["split"], r["domain"]) for r in controls}
+        add(results, "minimal_scaling_controls_complete", len(controls) == 112 and len(keys) == 112, f"{len(controls)} rows")
 
     failures = [x for x in results if not x["pass"]]
     out = {

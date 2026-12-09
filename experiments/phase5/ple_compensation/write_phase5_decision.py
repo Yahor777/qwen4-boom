@@ -77,6 +77,8 @@ def main() -> None:
     pareto = rows_csv(RESULTS / "COMPENSATION_PARETO.csv")
     domain = rows_csv(RESULTS / "DOMAIN_RESULTS.csv")
     position_rows = rows_csv(RESULTS / "POSITION_RESULTS.csv")
+    control_path = RESULTS / "MINIMAL_SCALING_CONTROLS.csv"
+    control_rows = rows_csv(control_path) if control_path.exists() else []
     audit = json.loads((RESULTS / "TRAINING_AUDIT.json").read_text())
     sens = json.loads((RESULTS / "SENSITIVITY_ANALYSIS.json").read_text())
     manifest = json.loads((RESULTS / "TEACHER_EXTRACTION_MANIFEST.json").read_text())
@@ -150,6 +152,18 @@ def main() -> None:
     dense_effect = effects1["proj_full_ls"]
     lora_effect = effects1["lora4_affine"]
     scalar2_row_effect = effects2["embed_lowrank16_row"]
+    minimal_md = "not run"
+    if control_rows:
+        minimal_rows = []
+        for method in ["embed_scale_rowfit", "embed_scale_outputfit", "output_scale_ls"]:
+            vals = [r for r in control_rows if r["bits"] == "1" and r["method"] == method and r["split"] == "validation"]
+            means = [fnum(r["mean"]) for r in vals]
+            maxs = [fnum(r["max"]) for r in vals]
+            factor = fnum(vals[0]["fitted_factor"]) if vals else float("nan")
+            minimal_rows.append(
+                f"| `{method}` | {factor:.6f} | {sum(means) / len(means):.6f} | {max(means):.6f} | {max(maxs):.6f} |"
+            )
+        minimal_md = "\n".join(minimal_rows)
 
     gram = sens["gram"]
     sens1 = sens["bits"]["1"]
@@ -274,6 +288,16 @@ Delta считается по тем же validation positions (`method - none`)
 - `lora4_affine` ухудшает большинство positions: fraction improved всего {lora_effect['fraction_positions_improved']:.1%}.
 - На Scalar2 `embed_lowrank16_row` даёт только mean delta {scalar2_row_effect['mean_delta_vs_none']:+.6f}; кроме того, Scalar2 вне target budget.
 
+### One-parameter attenuation controls
+
+Эти controls проверяют, не является ли улучшение low-rank correction просто global shrinkage. fitting выполнен только на calibration; validation используется только для финального сравнения. `embed_scale_rowfit` — optimal input scale для row reconstruction, `embed_scale_outputfit` — input scale по calibration PLE-output MSE, `output_scale_ls` — scalar attenuation уже вычисленного PLE output.
+
+| control | fitted factor | validation mean | worst domain mean | worst observed position |
+|---|---:|---:|---:|---:|
+{minimal_md}
+
+Ни один one-parameter scaling control не даёт material validation-mean improvement относительно `none` (0.426284): лучший mean reduction всего около 1.2e-5 против 2.8e-2 у `embed_lowrank16_row`. Output attenuation может немного уменьшать worst-position tail, но не восстанавливает функционально важные направления. Поэтому улучшение `embed_lowrank16_row` нельзя объяснить trivial global shrinkage; вместе с тем rank-16 остаётся только weakest positive, а не доказанный end-to-end метод.
+
 ## Per-domain validation results, Scalar1, all positions
 
 | domain | method | mean | median | p90 | max |
@@ -331,6 +355,7 @@ Alignment quantization error с sensitive directions:
 python3 -m pip install -r experiments/phase5/ple_compensation/requirements.txt
 python3 experiments/phase5/ple_compensation/extract_functional_teacher.py --seq-len 256 --workers 48
 python3 experiments/phase5/ple_compensation/run_compensation_screen.py --activations data/phase5/ple_compensation/teacher_activations_s256_all.npz
+python3 experiments/phase5/ple_compensation/run_minimal_scaling_controls.py
 python3 experiments/phase5/ple_compensation/make_phase5_report.py
 python3 experiments/phase5/ple_compensation/validate_phase5_results.py
 python3 experiments/phase5/ple_compensation/write_phase5_decision.py
@@ -358,6 +383,7 @@ pytest -q tests/test_phase5_ple_compensation.py
 - Dense retraining — clear overfitting/control failure: calibration error **{dense1_cal['mean']:.6f}**, validation **{dense1['mean']:.6f}**, singleton **{dense1_rare['mean']:.6f}** против **{none_rare['mean']:.6f}** у `none`.
 - Output-trained low-rank имеет похожее mean improvement (**{out1['mean']:.6f}**), но worst observed validation position **{out1['maxpos']:.6f}** хуже **{none1['maxpos']:.6f}** у `none`; поэтому downstream-output objective не доказал tail safety.
 - LoRA+affine adaptation хуже baseline: validation **{lora1['mean']:.6f}**, singleton **{lora1_rare['mean']:.6f}**.
+- One-parameter scaling controls не дают material mean improvement (лучший reduction ~1.2e-5 против 2.8e-2 у rank-16), значит weak-positive low-rank effect не является trivial attenuation artifact.
 - PR #15 controlled-surrogate references только для no-compensation: scalar1 mean/max domain KLD **0.095/0.186**, scalar2 **0.042/0.078**. Compensated candidates не имеют KLD measurements.
 
 ## GO/NO-GO/INCONCLUSIVE
