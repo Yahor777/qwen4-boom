@@ -133,7 +133,7 @@ def model():
         cpu_proj, cpu_label = cpu_expert_seconds(w, controls, batch=4)
         cpu_batch1, cpu_batch1_label = cpu_expert_seconds(w, controls, batch=1)
         gpu_bw_per_expert = z["bytes_per_expert_layer"]/RX570_BW
-        gpu_flop_per_expert = (2*3*HIDDEN*w)/RX570_FP32
+        gpu_flop_per_expert = (2*(2*HIDDEN*w + HIDDEN*z["down_padded_width"]))/RX570_FP32
         stock_diff = (z["stock_uniform_bytes_per_expert_layer"] - z["bytes_per_expert_layer"])*EXPERTS*(LAYERS+1)
         z.update({
             "text_complete_bytes": complete_bytes(w, vision=False, ple=True),
