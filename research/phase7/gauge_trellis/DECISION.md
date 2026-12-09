@@ -6,7 +6,7 @@
 
 **Gauge route: deprioritized.** Необходимой сильной неоднородности weight channels в Qwen4 experts не обнаружено. Exact reparameterization подтверждён численно, но balancing даёт только negligible или negative изменение functional error при одинаковых physical bytes.
 
-**Trellis route: technically feasible on CPU, но quality NO-GO.** Upstream LookAtMyQuant row-trellis + incoherence + calibration-covariance LDLQ был реально выполнен на CPU для bounded subset. Лучший measured candidate `trellis1_upstream_ldlq_joint` занимает **1.017395 bpw**, но validation mean active-slot relative L2 **0.704917**, test mean **0.733089**, mean validation p90 около **0.835**. Это catastrophic relative to GO thresholds 0.05 mean / 0.10 p90.
+**Trellis route: technically feasible on CPU, но quality NO-GO.** Upstream LookAtMyQuant row-trellis + incoherence + calibration-covariance LDLQ был реально выполнен на CPU для bounded subset. Лучший measured candidate `trellis1_upstream_ldlq_joint` занимает **1.015910 bpw**, но validation mean active-slot relative L2 **0.705243**, test mean **0.733934**, mean validation p90 **0.837477**. Это catastrophic relative to GO thresholds 0.05 mean / 0.10 p90.
 
 **Representative complete-MoE/domain PASS: BLOCKED.** Измерены 4 calibration-frequency experts в каждом из слоёв 0/10/20/39 для scalar controls и 1 expert per layer для trellis. Python/JavaScript/Math coverage inside routed trellis slots is too small for reliable domain-specific conclusions. Это не full-model validation.
 
@@ -49,6 +49,8 @@ Thus sensitivity is mostly activation/contribution-driven, not weight-norm-drive
 
 ## Experiment 1 — exact reparameterization
 
+FP32 baseline здесь означает original BF16 values upconverted into FP32 arithmetic; отдельный FP32 checkpoint не скачивался и не использовался.
+
 The implemented transform is the user-specified algebra:
 
 `U'=S U`, `D'=D S^-1`, `G'=G`.
@@ -72,14 +74,14 @@ At the strict 1.125 bpw scalar control, gauge effects are small or harmful:
 
 | method | validation mean | test mean | mean validation p90 |
 |---|---:|---:|---:|
-| scalar1 identity | **20.610** | **20.374** | **26.395** |
-| scalar1 downrms | **20.240** | **19.981** | **25.785** |
-| scalar1 joint | **20.536** | **20.293** | **26.116** |
-| scalar1 sensitivity | **30.494** | **29.794** | **41.048** |
-| scalar1 permutation | **20.631** | **20.404** | **26.289** |
-| scalar1 joint+perm | **20.536** | **20.312** | **26.109** |
+| scalar1 identity | **20.672** | **20.374** | **26.382** |
+| scalar1 downrms | **20.294** | **19.984** | **25.802** |
+| scalar1 joint | **20.575** | **20.274** | **26.125** |
+| scalar1 sensitivity | **30.589** | **29.829** | **41.229** |
+| scalar1 permutation | **20.692** | **20.404** | **26.402** |
+| scalar1 joint+perm | **20.567** | **20.292** | **26.076** |
 
-The best relative improvement, down-RMS scalar1, is only about **1.8%** relative error reduction and remains catastrophic. Joint balancing gives about **0.36%**. Sensitivity-aware scaling is harmful because its extreme scale range damages down-matrix quantization. Permutation gives no benefit.
+The best relative improvement, down-RMS scalar1, is only about **1.7%** relative error reduction and remains catastrophic. Joint balancing gives about **0.47%**. Sensitivity-aware scaling is harmful because its extreme scale range damages down-matrix quantization. Permutation gives no benefit.
 
 A mechanistic reason is visible in the codec design: both scalar row-group affine and upstream row-trellis already normalize rows/groups. Scaling an entire up row is almost exactly absorbed by its row/group scale. Therefore the only possible leverage is redistribution inside down-matrix input groups. Since Qwen down/up weight channels are already homogeneous, little leverage exists.
 
@@ -102,10 +104,10 @@ Measured joint results:
 
 | method | physical bytes/expert | bpw | projected E256x40 expert payload | validation mean | test mean | mean validation p90 |
 |---|---:|---:|---:|---:|---:|---:|
-| trellis1 upstream LDLQ identity | 400,056 | **1.017395** | **4.097 GB** | **0.707278** | **0.735251** | **0.839094** |
-| trellis1 upstream LDLQ joint | 400,056 | **1.017395** | **4.097 GB** | **0.704917** | **0.733089** | **0.835257** |
+| trellis1 upstream LDLQ identity | 399,472 | **1.015910** | **4.091 GB** | **0.707278** | **0.735251** | **0.839094** |
+| trellis1 upstream LDLQ joint | 399,472 | **1.015910** | **4.091 GB** | **0.705243** | **0.733934** | **0.837477** |
 
-Joint balancing gives only **0.33% validation** and **0.29% test** relative error reduction. This is negligible compared with the catastrophic error level.
+Joint balancing gives only **0.29% validation** and **0.18% test** relative error reduction. This is negligible compared with the catastrophic error level.
 
 Projected payload is a simple multiplication of measured per-expert bytes by 256 experts x 40 layers. It excludes non-expert weights, embeddings, attention, shared experts, metadata and runtime tables. It is **PROJECTED**, not a complete model size.
 
@@ -113,12 +115,12 @@ Projected payload is a simple multiplication of measured per-expert bytes by 256
 
 | method | bpw | validation mean | test mean | mean validation p90 | budget relation |
 |---|---:|---:|---:|---:|---|
-| trellis1 upstream LDLQ joint | **1.017** | **0.705** | **0.733** | **0.835** | fits text-only bpw, fails quality; exceeds multimodal 0.960 |
+| trellis1 upstream LDLQ joint | **1.016** | **0.705** | **0.734** | **0.837** | fits text-only bpw, fails quality; exceeds multimodal 0.960 |
 | QMoE1 entropy control joint | **1.136** | **20.575** | **20.274** | **26.125** | fits text-only bpw, catastrophic |
-| scalar1 joint | **1.125** | **20.536** | **20.293** | **26.116** | fits text-only bpw, catastrophic |
-| scalar mixed15 joint | **1.501** | **11.468** | **11.382** | **15.122** | diagnostic only, catastrophic |
-| scalar mixed20 joint | **2.001** | **2.728** | **2.736** | **3.753** | diagnostic only, catastrophic |
-| scalar2 joint | **2.125** | **1.049** | **1.043** | **1.282** | diagnostic only, catastrophic |
+| scalar1 joint | **1.125** | **20.575** | **20.274** | **26.125** | fits text-only bpw, catastrophic |
+| scalar mixed15 joint | **1.501** | **11.008** | **10.849** | **14.134** | diagnostic only, catastrophic |
+| scalar mixed20 joint | **2.001** | **2.714** | **2.630** | **3.656** | diagnostic only, catastrophic |
+| scalar2 joint | **2.125** | **1.050** | **1.046** | **1.282** | diagnostic only, catastrophic |
 
 No candidate satisfies the multimodal **≤0.960 bpw** budget. Trellis1, scalar1 and QMoE1 satisfy the text-only **≤1.184 bpw** bit budget but fail the quality gate by more than an order of magnitude.
 

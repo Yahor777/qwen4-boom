@@ -39,11 +39,9 @@ def verified_upstream(rows):
 def canonicalize_rate_csv():
     """Combine paired validation/test joint rows and keep projection weight error out of functional columns."""
     path = OUT / "RATE_DISTORTION.csv"
-    raw = OUT / "RATE_DISTORTION_RAW.csv"
     rows = list(csv.DictReader(path.open()))
     if rows and "weight_relative_error" in rows[0]:
         return
-    raw.write_text(path.read_text())
     base_fields = ["layer", "expert", "projection", "method", "bytes", "original_parameters", "bpw", "validation_error", "test_error", "p90", "sample_count"]
     fields = base_fields + ["test_p90", "test_sample_count", "weight_relative_error"]
     grouped = {}

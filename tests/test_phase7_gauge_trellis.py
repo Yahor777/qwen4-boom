@@ -62,3 +62,11 @@ def test_bf16_rounding_dtype_roundtrip():
     y = bf16_np(x)
     assert y.dtype == np.float32
     assert y[0] == 1.0 and y[3] == 1024.0
+
+
+def test_scalar_group_quantization_uses_priced_bf16_minima():
+    w = np.array([[0.1, 0.2] + [0.15] * 254], dtype=np.float32)
+    dq, _, _ = row_group_quant(w, 1)
+    expected_lo = bf16_np(np.array([0.1], dtype=np.float32))[0]
+    assert dq[0, 0] == expected_lo
+    assert dq.min() == expected_lo
