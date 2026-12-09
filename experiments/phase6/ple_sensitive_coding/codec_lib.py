@@ -122,12 +122,12 @@ def fit_codec(rows_by_head: list[np.ndarray], gram_blocks: list[np.ndarray], tra
             # bit count zero reconstructs the shared coefficient mean, which is zero by construction.
             for bits in (0, 1, 2, 3):
                 if bits == 0:
-                    mse_norm = float(np.mean(y[:, j] ** 2))
+                    norm_err2 = y[:, j] ** 2
                 else:
                     c = centers[j, bits - 1, : (1 << bits)]
                     q, _idx = quantize_values(y[:, j], c)
-                    mse_norm = float(np.mean((q - y[:, j]) ** 2))
-                mse_physical = mse_norm * float(np.mean(scale * scale))
+                    norm_err2 = (q - y[:, j]) ** 2
+                mse_physical = float(np.mean(norm_err2 * scale * scale))
                 weighted_cost[j, bits] = float(importance[j]) * mse_physical
         if allocation == "uniform1":
             alloc = np.ones(WIDTH, dtype=np.uint8)
