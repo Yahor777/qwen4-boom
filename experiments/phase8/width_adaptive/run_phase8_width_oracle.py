@@ -125,9 +125,28 @@ def document_splits(doc_ids: list[int], domains: list[str], rows: int, chunk_siz
     target = np.array([0.6, 0.2, 0.2], dtype=np.float64)
     row_total = max(float(row_counts.sum()), 1.0)
     domain_row_totals = row_counts.sum(axis=0)
+
+    def assignment_cost(assign: np.ndarray) -> float:
+        cost = 0.0
+        global_rows = np.zeros(3)
+        for c in range(len(chunks)):
+            global_rows[int(assign[c])] += row_counts[c].sum()
+        cost += 10.0 * float(np.sum(((global_rows / row_total) - target) ** 2 / target))
+        for dm in range(len(doms)):
+            if domain_row_totals[dm] <= 0:
+                continue
+            split_rows = np.zeros(3)
+            split_docs = np.zeros(3)
+            for c in range(len(chunks)):
+                split_rows[int(assign[c])] += row_counts[c, dm]
+                split_docs[int(assign[c])] += doc_counts[c, dm]
+            cost += float(np.sum(((split_rows / domain_row_totals[dm]) - target) ** 2 / target))
+            cost += 1000.0 * float(split_docs[1] == 0)
+            cost += 1000.0 * float(split_docs[2] == 0)
+        return float(cost)
+
     if len(chunks) <= 3:
         best_assign = np.arange(len(chunks)) % 3
-        best_cost = float("nan")
     else:
         rng = np.random.default_rng(20261209)
         best_assign = None
@@ -136,25 +155,11 @@ def document_splits(doc_ids: list[int], domains: list[str], rows: int, chunk_siz
             assign = rng.choice(3, size=len(chunks), p=target)
             if len(set(int(x) for x in assign)) < 3:
                 continue
-            cost = 0.0
-            global_rows = np.zeros(3)
-            for c in range(len(chunks)):
-                global_rows[int(assign[c])] += row_counts[c].sum()
-            cost += 10.0 * float(np.sum(((global_rows / row_total) - target) ** 2 / target))
-            for dm in range(len(doms)):
-                if domain_row_totals[dm] <= 0:
-                    continue
-                split_rows = np.zeros(3)
-                split_docs = np.zeros(3)
-                for c in range(len(chunks)):
-                    split_rows[int(assign[c])] += row_counts[c, dm]
-                    split_docs[int(assign[c])] += doc_counts[c, dm]
-                cost += float(np.sum(((split_rows / domain_row_totals[dm]) - target) ** 2 / target))
-                cost += 1000.0 * float(split_docs[1] == 0)
-                cost += 1000.0 * float(split_docs[2] == 0)
+            cost = assignment_cost(assign)
             if cost < best_cost:
                 best_cost = float(cost)
                 best_assign = assign.copy()
+    best_cost = assignment_cost(best_assign)
     chunk_split = {chunk: split_names[int(best_assign[ci[chunk]])] for chunk in chunks}
 
     assignment: dict[int, str] = {}
@@ -168,6 +173,12 @@ def document_splits(doc_ids: list[int], domains: list[str], rows: int, chunk_siz
     rows_by_split = {k: [] for k in split_names}
     for row, doc, chunk, _dom in candidate_rows:
         rows_by_split[chunk_split[chunk]].append(row)
+    empty_splits = [k for k, rows_for_split in rows_by_split.items() if not rows_for_split]
+    if empty_splits:
+        raise RuntimeError(
+            "contamination-safe split requires at least three retained chunks with rows; "
+            f"empty splits: {empty_splits}. Capture more independent chunks instead of reusing a short capture."
+        )
 
     domain_details = {}
     for dom in sorted(set(doc_domain.values())):

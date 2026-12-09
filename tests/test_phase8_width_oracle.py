@@ -57,10 +57,11 @@ def test_document_splits_keep_whole_documents_disjoint():
     assert len({split_by_doc[d] for d in split_by_doc}) == 3
     assert excluded == [0, 10, 20]
     assert metadata["method"] == "contamination_safe_whole_chunks"
+    assert np.isfinite(metadata["split_search_cost"])
 
 
 def test_document_splits_exclude_documents_crossing_chunks():
-    doc_ids = [0] * 9 + [1] * 2 + [1] * 9 + [2] * 10
+    doc_ids = [0] * 9 + [1] * 2 + [1] * 9 + [2] * 10 + [3] * 10
     domains = ["english"] * len(doc_ids)
     assignment, rows_by_split, _details, _excluded, metadata = document_splits(doc_ids, domains, len(doc_ids), chunk_size=10)
     assert assignment[1] == "excluded_cross_chunk_document"
@@ -74,3 +75,14 @@ def test_projection_with_empty_basis_is_nan_not_zero_error():
     basis = np.zeros((3, 0), dtype=np.float64)
     errors = projection_errors(h, down, basis, [1])
     assert np.isnan(errors[1][0])
+
+
+def test_document_splits_fail_closed_for_single_chunk_captures():
+    doc_ids = [0] * 10
+    domains = ["english"] * 10
+    try:
+        document_splits(doc_ids, domains, len(doc_ids), chunk_size=10)
+    except RuntimeError as e:
+        assert "at least three retained chunks" in str(e)
+    else:
+        raise AssertionError("single-chunk capture must fail closed")
