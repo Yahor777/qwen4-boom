@@ -67,11 +67,7 @@ else
 fi
 mkdir -p "$(dirname "$OUT_DIR")"
 STAGE_DIR=$(mktemp -d "${OUT_DIR}.capture.XXXXXX")
-BACKUP_DIR=""
 cleanup_capture() {
-  if [[ -n "$BACKUP_DIR" && -d "$BACKUP_DIR" && ! -d "$OUT_DIR" ]]; then
-    mv "$BACKUP_DIR" "$OUT_DIR"
-  fi
   if [[ -n "$STAGE_DIR" ]]; then
     rm -rf "$STAGE_DIR"
   fi
@@ -99,16 +95,11 @@ manifest = {
 (out_dir / 'capture_manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
 PYMANIFEST
 
-if [[ -d "$OUT_DIR" ]]; then
-  BACKUP_DIR="${OUT_DIR}.previous.$$"
-  mv "$OUT_DIR" "$BACKUP_DIR"
-fi
-mv "$STAGE_DIR" "$OUT_DIR"
+mkdir -p "$OUT_DIR"
+rm -f "$OUT_DIR"/blk_* "$OUT_DIR/imatrix_capture_sideeffect.gguf" "$OUT_DIR/capture_manifest.json"
+cp -a "$STAGE_DIR"/. "$OUT_DIR"/
+rm -rf "$STAGE_DIR"
 STAGE_DIR=""
-if [[ -n "$BACKUP_DIR" ]]; then
-  rm -rf "$BACKUP_DIR"
-  BACKUP_DIR=""
-fi
 trap - EXIT
 
 echo "capture complete: $OUT_DIR"
