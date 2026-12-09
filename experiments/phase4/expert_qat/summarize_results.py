@@ -88,8 +88,18 @@ def summarize() -> dict:
             "evidence_type": "SURROGATE",
         })
 
-    split_files = sorted(glob.glob(str(OUT / "split_audit_l*_e*.json")))
-    split_audits = [json.loads(Path(p).read_text()) for p in split_files]
+    selected = manifest.get("selected_experts", [])
+    split_files = []
+    missing_split_files = []
+    for item in selected:
+        path = OUT / f"split_audit_l{item['layer']}_e{item['expert']}.json"
+        if path.exists():
+            split_files.append(path)
+        else:
+            missing_split_files.append(str(path))
+    all_split_files = set(glob.glob(str(OUT / "split_audit_l*_e*.json")))
+    stale_split_files = sorted(all_split_files - {str(p) for p in split_files})
+    split_audits = [json.loads(p.read_text()) for p in split_files]
     q2_rows = [r for r in qat_summary if r["bits"] == 2]
     q2_promising = [r for r in q2_rows if r["validation_error_reduction_pct_mean"] >= 20.0]
 
@@ -99,6 +109,8 @@ def summarize() -> dict:
         "qat_summary": qat_summary,
         "leakage_audit": {
             "split_files": len(split_files),
+            "missing_split_files": missing_split_files,
+            "stale_split_files_ignored": stale_split_files,
             "exact_row_overlap_max": max((x["exact_row_overlap"] for x in split_audits), default=None),
             "training_validation_row_overlap_max": max((x.get("training_validation_row_overlap", 0) for x in split_audits), default=None),
             "calibration_validation_row_overlap_max": max((x.get("calibration_validation_row_overlap", 0) for x in split_audits), default=None),
