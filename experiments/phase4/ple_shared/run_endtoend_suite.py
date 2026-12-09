@@ -40,18 +40,20 @@ def run(cmd: list[str]) -> None:
 def main() -> None:
     LOGIT_DIR.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
+    regenerated_domains = set()
     for domain in DOMAINS:
         text = PROBE_DIR / f"{domain}_validation512.txt"
         base = LOGIT_DIR / f"{domain}_base.bin"
         out = OUT / f"{domain}_bf16_exact.json"
         if not valid_json(out, False) or not base.exists():
             run([sys.executable, str(SCRIPT), "--method", "bf16_exact", "--text", str(text), "--tag", domain, "--base-file", str(base), "--write-base"])
+            regenerated_domains.add(domain)
     for method in METHODS:
         for domain in DOMAINS:
             text = PROBE_DIR / f"{domain}_validation512.txt"
             base = LOGIT_DIR / f"{domain}_base.bin"
             out = OUT / f"{domain}_{method}.json"
-            if valid_json(out, True):
+            if domain not in regenerated_domains and valid_json(out, True):
                 continue
             run([sys.executable, str(SCRIPT), "--method", method, "--text", str(text), "--tag", domain, "--base-file", str(base), "--kl"])
     rows = []

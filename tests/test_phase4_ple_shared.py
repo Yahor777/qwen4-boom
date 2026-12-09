@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -99,6 +100,39 @@ def test_endtoend_measurements_restored_and_cover_domains() -> None:
         assert len(mrows) == 7
         assert all(r["restored_exact_original_rows"] == "True" for r in mrows)
         assert all(float(r["mean_kld"]) >= 0 for r in mrows)
+
+
+def test_endtoend_suite_reruns_candidates_after_regenerating_baseline(tmp_path, monkeypatch) -> None:
+    sys.path.insert(0, str(ROOT / "experiments" / "phase4" / "ple_shared"))
+    import run_endtoend_suite as suite
+
+    probe = tmp_path / "probe"
+    logits = probe / "logits"
+    out = tmp_path / "out"
+    probe.mkdir()
+    out.mkdir()
+    (tmp_path / "results" / "phase4" / "ple_shared").mkdir(parents=True)
+    (probe / "english_validation512.txt").write_text("hello world", encoding="utf-8")
+    (out / "english_scalar1_rms.json").write_text(json.dumps({"returncode": 0, "ppl": 1.0, "mean_kld": 0.0, "method": "scalar1_rms"}), encoding="utf-8")
+    monkeypatch.setattr(suite, "ROOT", tmp_path)
+    monkeypatch.setattr(suite, "PROBE_DIR", probe)
+    monkeypatch.setattr(suite, "LOGIT_DIR", logits)
+    monkeypatch.setattr(suite, "OUT", out)
+    monkeypatch.setattr(suite, "DOMAINS", ["english"])
+    monkeypatch.setattr(suite, "METHODS", ["scalar1_rms"])
+    calls = []
+
+    def fake_run(cmd):
+        calls.append(cmd)
+        if "--write-base" in cmd:
+            logits.mkdir(parents=True, exist_ok=True)
+            (logits / "english_base.bin").write_bytes(b"base")
+
+    monkeypatch.setattr(suite, "run", fake_run)
+    suite.main()
+    assert len(calls) == 2
+    assert "--write-base" in calls[0]
+    assert calls[1][calls[1].index("--method") + 1] == "scalar1_rms"
 
 
 def test_no_large_files_tracked() -> None:
