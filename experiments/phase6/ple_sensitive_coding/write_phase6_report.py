@@ -110,7 +110,7 @@ def main() -> None:
 
 Предварительно зафиксированный промежуточный gate: validation mean ≤ **0.3186304** (20% reduction от 0.398288), worst-domain mean ≤ **0.423980**, worst position ≤ **0.638008**, при physical size ≤2.9 GB. Это не end-to-end quality evidence.
 
-Лучший uncorrected transform codec по validation mean: `{best_uncorrected['method']}` — **{f(best_uncorrected['validation_mean']):.6f}**. Лучший метод overall: `{best['method']}` — **{f(best['validation_mean']):.6f}**. Frozen PR #19 rank16 control: **{f(rank['validation_mean']):.6f}**.
+Лучший transform codec без correction по validation mean: `{best_uncorrected['method']}` — **{f(best_uncorrected['validation_mean']):.6f}**. Лучший метод overall: `{best['method']}` — **{f(best['validation_mean']):.6f}**. Frozen PR #19 rank16 control: **{f(rank['validation_mean']):.6f}**.
 
 ## Sensitivity decomposition
 
@@ -190,7 +190,7 @@ BF16 rounding делает stored matrices не идеально orthogonal. Mea
 |---|---:|---:|---:|
 {diag_md}
 
-## Validation by domain
+## Validation по доменам
 
 | domain | method | mean | p90 | max |
 |---|---|---:|---:|---:|
@@ -261,24 +261,24 @@ PYTHONPATH=.:src pytest -q
 
 ## Количественное основание
 
-- Лучший uncorrected transform codec: `{best_uncorrected['method']}` validation mean **{f(best_uncorrected['validation_mean']):.6f}**, worst-domain **{f(best_uncorrected['validation_worst_domain_mean']):.6f}**, worst position **{f(best_uncorrected['validation_max_position']):.6f}**.
+- Лучший transform codec без correction: `{best_uncorrected['method']}` validation mean **{f(best_uncorrected['validation_mean']):.6f}**, worst-domain **{f(best_uncorrected['validation_worst_domain_mean']):.6f}**, worst position **{f(best_uncorrected['validation_max_position']):.6f}**.
 - Исходный Scalar1: validation mean **{f(by['scalar1']['validation_mean']):.6f}**.
 - Frozen PR #19 rank16 control: validation mean **{f(rank['validation_mean']):.6f}**, worst-domain **{f(rank['validation_worst_domain_mean']):.6f}**, worst position **{f(rank['validation_max_position']):.6f}**.
-- Rank16 correction delta на Scalar1 **{scalar_correction_delta:.6f}** vs on sensitivity-mixed codec **{sens_correction_delta:.6f}**; это разделяет эффект самого codec и generic downstream correction.
-- Sensitivity beats random control: uniform **{sens_uniform_beats_random}**, mixed **{sens_mixed_beats_random}**; sensitivity-mixed улучшает worst-position tail относительно random control: **{sens_tail_improves}**.
+- Уменьшение mean от rank16 correction на Scalar1: **{scalar_correction_delta:.6f}**; на sensitivity-mixed codec: **{sens_correction_delta:.6f}**. Это разделяет эффект самого codec и generic downstream correction.
+- Sensitivity-aware codec лучше random control: uniform **{sens_uniform_beats_random}**, mixed **{sens_mixed_beats_random}**; sensitivity-mixed улучшает worst-position tail относительно random control: **{sens_tail_improves}**.
 - Centered original-coordinate control mean **{f(by["original_centered_uniform"]["validation_mean"]):.6f}** vs random orthogonal **{f(by["random_orth_uniform"]["validation_mean"]):.6f}**, sensitivity uniform **{f(by["sensitivity_uniform"]["validation_mean"]):.6f}**, sensitivity mixed **{f(by["sensitivity_mixed"]["validation_mean"]):.6f}**.
-- Predeclared 20% gate mean threshold: **0.3186304**; any pass **{gate_any}**, uncorrected pass **{gate_uncorrected}**, correction-combination pass **{gate_corrected}**.
+- Предварительно зафиксированный 20% gate mean threshold: **0.3186304**; any pass **{gate_any}**, uncorrected pass **{gate_uncorrected}**, correction-combination pass **{gate_corrected}**.
 - Лучший метод overall: `{best['method']}` validation mean **{f(best['validation_mean']):.6f}**.
 - Global top16 projection energy fraction: **{gram['energy_fraction_by_k']['16']:.6f}** vs uniform **0.007812**; within-head mean top16 eigenvalue fraction **{sens['per_head_top16_eigenvalue_fraction_mean']:.6f}** vs uniform **0.125000**.
-- Cross-head Frobenius fraction: **{cross['cross_head_frobenius_fraction']:.6f}**; это доля cross-block matrix interactions, не direct quality share. Она показывает, что global sensitivity не сосредоточена в independent per-head blocks.
+- Cross-head Frobenius fraction: **{cross['cross_head_frobenius_fraction']:.6f}**; это доля cross-block matrix interactions, а не direct quality share. Она показывает, что global sensitivity не сосредоточена в independent per-head blocks.
 
 ## GO/NO-GO/INCONCLUSIVE
 
 | вопрос | verdict | причина |
 |---|---|---|
 | End-to-end GO | **INCONCLUSIVE** | нет controlled runtime KLD/PPL compensated measurements |
-| Scaling transform coding без end-to-end validation | **{'INCONCLUSIVE — local gate passed' if gate_uncorrected else 'NO-GO for scaling by predeclared local gate'}** | uncorrected gate: {gate_uncorrected}; correction-combination gate: {gate_corrected} |
-| Sensitivity-aware direction protection как гипотеза | **INCONCLUSIVE** | oracle/sensitivity nonuniform, но implementable equal-byte codec должен доказать functional gain |
+| Scaling transform coding без end-to-end validation | **{'INCONCLUSIVE — local gate passed' if gate_uncorrected else 'NO-GO по predeclared local gate'}** | uncorrected gate: {gate_uncorrected}; correction-combination gate: {gate_corrected} |
+| Sensitivity-aware direction protection как гипотеза | **INCONCLUSIVE** | oracle/sensitivity неоднородны, но implementable equal-byte codec должен доказать functional gain |
 | GPU validation следующим шагом | **только frozen rank16 candidate из PR #19** | transform codecs не масштабировать после failed gate; использовать exported artifacts без retraining validation |
 
 ## Рекомендация

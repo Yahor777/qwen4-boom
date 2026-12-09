@@ -6,7 +6,7 @@
 
 Предварительно зафиксированный промежуточный gate: validation mean ≤ **0.3186304** (20% reduction от 0.398288), worst-domain mean ≤ **0.423980**, worst position ≤ **0.638008**, при physical size ≤2.9 GB. Это не end-to-end quality evidence.
 
-Лучший uncorrected transform codec по validation mean: `random_orth_uniform` — **0.414192**. Лучший метод overall: `scalar1_plus_rank16_rowfrozen` — **0.398288**. Frozen PR #19 rank16 control: **0.398288**.
+Лучший transform codec без correction по validation mean: `random_orth_uniform` — **0.414192**. Лучший метод overall: `scalar1_plus_rank16_rowfrozen` — **0.398288**. Frozen PR #19 rank16 control: **0.398288**.
 
 ## Sensitivity decomposition
 
@@ -114,7 +114,7 @@ BF16 rounding делает stored matrices не идеально orthogonal. Mea
 | `sensitivity_mixed` | 0.002343 | 0.002699 | 0.002940 |
 | `sensitivity_uniform` | 0.002343 | 0.002699 | 0.002940 |
 
-## Validation by domain
+## Validation по доменам
 
 | domain | method | mean | p90 | max |
 |---|---|---:|---:|---:|

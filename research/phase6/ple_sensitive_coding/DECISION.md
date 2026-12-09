@@ -6,24 +6,24 @@
 
 ## Количественное основание
 
-- Лучший uncorrected transform codec: `random_orth_uniform` validation mean **0.414192**, worst-domain **0.435469**, worst position **0.636508**.
+- Лучший transform codec без correction: `random_orth_uniform` validation mean **0.414192**, worst-domain **0.435469**, worst position **0.636508**.
 - Исходный Scalar1: validation mean **0.426284**.
 - Frozen PR #19 rank16 control: validation mean **0.398288**, worst-domain **0.423980**, worst position **0.638008**.
-- Rank16 correction delta на Scalar1 **0.027996** vs on sensitivity-mixed codec **0.022186**; это разделяет эффект самого codec и generic downstream correction.
-- Sensitivity beats random control: uniform **False**, mixed **False**; sensitivity-mixed улучшает worst-position tail относительно random control: **True**.
+- Уменьшение mean от rank16 correction на Scalar1: **0.027996**; на sensitivity-mixed codec: **0.022186**. Это разделяет эффект самого codec и generic downstream correction.
+- Sensitivity-aware codec лучше random control: uniform **False**, mixed **False**; sensitivity-mixed улучшает worst-position tail относительно random control: **True**.
 - Centered original-coordinate control mean **0.416724** vs random orthogonal **0.414192**, sensitivity uniform **0.429616**, sensitivity mixed **0.427514**.
-- Predeclared 20% gate mean threshold: **0.3186304**; any pass **False**, uncorrected pass **False**, correction-combination pass **False**.
+- Предварительно зафиксированный 20% gate mean threshold: **0.3186304**; any pass **False**, uncorrected pass **False**, correction-combination pass **False**.
 - Лучший метод overall: `scalar1_plus_rank16_rowfrozen` validation mean **0.398288**.
 - Global top16 projection energy fraction: **0.129778** vs uniform **0.007812**; within-head mean top16 eigenvalue fraction **0.235022** vs uniform **0.125000**.
-- Cross-head Frobenius fraction: **0.844457**; это доля cross-block matrix interactions, не direct quality share. Она показывает, что global sensitivity не сосредоточена в independent per-head blocks.
+- Cross-head Frobenius fraction: **0.844457**; это доля cross-block matrix interactions, а не direct quality share. Она показывает, что global sensitivity не сосредоточена в independent per-head blocks.
 
 ## GO/NO-GO/INCONCLUSIVE
 
 | вопрос | verdict | причина |
 |---|---|---|
 | End-to-end GO | **INCONCLUSIVE** | нет controlled runtime KLD/PPL compensated measurements |
-| Scaling transform coding без end-to-end validation | **NO-GO for scaling by predeclared local gate** | uncorrected gate: False; correction-combination gate: False |
-| Sensitivity-aware direction protection как гипотеза | **INCONCLUSIVE** | oracle/sensitivity nonuniform, но implementable equal-byte codec должен доказать functional gain |
+| Scaling transform coding без end-to-end validation | **NO-GO по predeclared local gate** | uncorrected gate: False; correction-combination gate: False |
+| Sensitivity-aware direction protection как гипотеза | **INCONCLUSIVE** | oracle/sensitivity неоднородны, но implementable equal-byte codec должен доказать functional gain |
 | GPU validation следующим шагом | **только frozen rank16 candidate из PR #19** | transform codecs не масштабировать после failed gate; использовать exported artifacts без retraining validation |
 
 ## Рекомендация
