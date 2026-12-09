@@ -26,18 +26,18 @@ q4_0/iq4_nl-style block accounting uses 18 physical bytes per 32 quantized value
 - width112 therefore has physical down width128; width144 has physical down width160 in the custom minimal layout;
 - `WIDTH_RUNTIME.csv` reports both logical-width FLOPs and padded-execution FLOPs; padding raises width112 batch1 expert FLOPs from 440,401,920 to 461,373,440 per token and width144 from 566,231,040 to 587,202,560.
 
-The table below is the **custom minimal width-adaptive layout**, not stock GGUF. It keeps gate/up at logical width while padding only the down-projection input stride. Stock-compatible uniform zero-padding is also reported in `WIDTH_RUNTIME.csv`: width112 becomes physically identical to width128 (`442,368` bytes/expert-layer), and width144 becomes width160 (`552,960` bytes/expert-layer). Thus the width112/144 savings below require format, graph, metadata, and kernel changes; they are not available in unmodified llama.cpp/GGUF.
+Complete totals apply the same reduced width to the MTP routed experts. `WIDTH_RUNTIME.csv` also keeps `original_mtp_*` totals for the conservative case where only the 40 main layers are narrowed. The table below is the **custom minimal width-adaptive layout**, not stock GGUF. It keeps gate/up at logical width while padding only the down-projection input stride. Stock-compatible uniform zero-padding is also reported in `WIDTH_RUNTIME.csv`: width112 becomes physically identical to width128 (`442,368` bytes/expert-layer), and width144 becomes width160 (`552,960` bytes/expert-layer). Thus the width112/144 savings below require format, graph, metadata, and kernel changes; they are not available in unmodified llama.cpp/GGUF.
 
 | width | bytes/expert-layer | all expert bytes | text complete bytes | multimodal complete bytes |
 |---:|---:|---:|---:|---:|
-| 96 | 331,776 | 3,397,386,240 | 8,630,906,080 | 9,533,728,224 |
-| 112 | 405,504 | 4,152,360,960 | 9,385,880,800 | 10,288,702,944 |
-| 128 | 442,368 | 4,529,848,320 | 9,763,368,160 | 10,666,190,304 |
-| 144 | 516,096 | 5,284,823,040 | 10,518,342,880 | 11,421,165,024 |
-| 256 | 884,736 | 9,059,696,640 | 14,293,216,480 | 15,196,038,624 |
+| 96 | 331,776 | 3,397,386,240 | 8,262,855,904 | 9,165,678,048 |
+| 112 | 405,504 | 4,152,360,960 | 9,036,704,992 | 9,939,527,136 |
+| 128 | 442,368 | 4,529,848,320 | 9,423,629,536 | 10,326,451,680 |
+| 144 | 516,096 | 5,284,823,040 | 10,197,478,624 | 11,100,300,768 |
+| 256 | 884,736 | 9,059,696,640 | 14,066,724,064 | 14,969,546,208 |
 | 512 | 1,769,472 | 18,119,393,280 | 23,352,913,120 | 24,255,735,264 |
 
-Only width96 is below decimal 10 GB in the current multimodal+PLE accounting. Width112 and width128 are below 10 GB text-only but exceed 10 GB once vision is included. This is byte arithmetic only; it does not establish model quality.
+Width96 and width112 are below decimal 10 GB in the current multimodal+PLE accounting only for the custom minimal width-adaptive layout; width112 has just 60,472,864 bytes of margin. Width128 is below 10 GB text-only but exceeds 10 GB once vision is included. This is byte arithmetic only; it does not establish model quality.
 
 ## CPU measured controls
 
@@ -75,7 +75,7 @@ The placement optimizer treats core+MTP+cache as GPU-mandatory and compares expe
 
 At 8K with a 512 MiB runtime reserve, using the custom minimal expert layout:
 
-- width96-144 full expert GPU residency is capacity-feasible, but width144 is marginal and becomes infeasible in the stock-uniform padded layout because that adds 377,487,360 expert bytes;
+- width96-144 full expert GPU residency is capacity-feasible, but width144 is marginal: stock-uniform padding adds 386,924,544 expert bytes across main+MTP and leaves only about 63 MiB of VRAM after the 512 MiB runtime reserve;
 - width256 full expert residency is not feasible; only about 59.8% of expert bytes fit;
 - width512 full expert residency is not feasible; only about 29.9% fit;
 - because the CPU expert path is slow, partial residency for width256/512 collapses to single-digit throughput.
@@ -88,7 +88,7 @@ Cache+state residency is exact f16 accounting, not allocator measurement:
 | 128K | 3,753,902,080 |
 | 1M | 29,590,814,720 |
 
-The strict profile remains impossible even before latency details. The smallest arithmetic complete artifact is width96: 8,630,906,080 bytes text-only or 9,533,728,224 bytes multimodal, already above combined strict RAM+VRAM capacity of 5,368,709,120 bytes. If experts are instead streamed from SSD, width96 batch1 active expert bytes alone are 106,168,320 per token, giving a 0.942 tok/s upper bound at 100 MB/s before dense/core/cache traffic. The exact f16 128K cache/state is 3,753,902,080 bytes, exceeding either strict RAM or strict VRAM individually; the 1M cache is 29,590,814,720 bytes and exceeds the full target machine's 24 GiB RAM before weights.
+The strict profile remains impossible even before latency details. The smallest arithmetic complete artifact is width96: 8,262,855,904 bytes text-only or 9,165,678,048 bytes multimodal, already above combined strict RAM+VRAM capacity of 5,368,709,120 bytes. If experts are instead streamed from SSD, width96 batch1 active expert bytes alone are 106,168,320 per token, giving a 0.942 tok/s upper bound at 100 MB/s before dense/core/cache traffic. The exact f16 128K cache/state is 3,753,902,080 bytes, exceeding either strict RAM or strict VRAM individually; the 1M cache is 29,590,814,720 bytes and exceeds the full target machine's 24 GiB RAM before weights.
 
 ## llama.cpp variable-width support
 

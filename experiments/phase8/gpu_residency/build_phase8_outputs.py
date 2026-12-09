@@ -111,9 +111,13 @@ def cpu_expert_seconds(width, controls, batch=4):
     a=controls[lo][key]; b=controls[hi][key]
     return a+(b-a)*(width-lo)/(hi-lo), "PROJECTED_INTERPOLATED_VM_CONTROL"
 
-def complete_bytes(w, vision=True, ple=True):
+def adaptive_mtp_bytes(z):
+    return MTP_OTHER_BYTES + z["bytes_per_expert_layer"]*EXPERTS
+
+def complete_bytes(w, vision=True, ple=True, adaptive_mtp=True):
     z=width_layout(w)
-    return z["experts_total_bytes"] + CORE_NO_MTP + MTP_BYTES + METADATA_BYTES + (PLE_BYTES if ple else 0) + (VISION_BYTES if vision else 0)
+    mtp = adaptive_mtp_bytes(z) if adaptive_mtp else MTP_BYTES
+    return z["experts_total_bytes"] + CORE_NO_MTP + mtp + METADATA_BYTES + (PLE_BYTES if ple else 0) + (VISION_BYTES if vision else 0)
 
 def gpu_expert_step_seconds(z, unique_per_layer, positions):
     memory_s = unique_per_layer*LAYERS*z["bytes_per_expert_layer"]/RX570_BW
@@ -129,12 +133,15 @@ def model():
         cpu_batch1, cpu_batch1_label = cpu_expert_seconds(w, controls, batch=1)
         gpu_bw_per_expert = z["bytes_per_expert_layer"]/RX570_BW
         gpu_flop_per_expert = (2*3*HIDDEN*w)/RX570_FP32
-        stock_diff = z["stock_uniform_experts_total_bytes"] - z["experts_total_bytes"]
+        stock_diff = (z["stock_uniform_bytes_per_expert_layer"] - z["bytes_per_expert_layer"])*EXPERTS*(LAYERS+1)
         z.update({
             "text_complete_bytes": complete_bytes(w, vision=False, ple=True),
             "multimodal_complete_bytes": complete_bytes(w, vision=True, ple=True),
             "stock_uniform_text_complete_bytes": complete_bytes(w, vision=False, ple=True) + stock_diff,
             "stock_uniform_multimodal_complete_bytes": complete_bytes(w, vision=True, ple=True) + stock_diff,
+            "original_mtp_text_complete_bytes": complete_bytes(w, vision=False, ple=True, adaptive_mtp=False),
+            "original_mtp_multimodal_complete_bytes": complete_bytes(w, vision=True, ple=True, adaptive_mtp=False),
+            "adaptive_mtp_bytes": adaptive_mtp_bytes(z),
             "cpu_batch1_measured_or_projected_s_per_expert_layer_3proj": cpu_batch1,
             "cpu_batch1_evidence": cpu_batch1_label,
             "cpu_measured_or_projected_s_per_expert_layer_3proj": cpu_proj,
@@ -146,7 +153,7 @@ def model():
         widths.append(z)
 
     with (OUT/"WIDTH_RUNTIME.csv").open("w",newline="") as f:
-        fields=["width","down_padded_width","bytes_per_expert_layer","stock_uniform_padded_width","stock_uniform_bytes_per_expert_layer","stock_uniform_experts_total_bytes","stock_uniform_text_complete_bytes","stock_uniform_multimodal_complete_bytes","gate_up_bytes_per_expert_layer","down_bytes_per_expert_layer","logical_params_per_expert_layer","bits_per_logical_param","experts_total_bytes","active_expert_bytes_per_token_batch1","expert_flops_per_token_batch1","expert_flops_per_token_batch1_padded_execution","text_complete_bytes","multimodal_complete_bytes","cpu_batch1_measured_or_projected_s_per_expert_layer_3proj","cpu_batch1_evidence","cpu_measured_or_projected_s_per_expert_layer_3proj","cpu_evidence","gpu_analytical_bandwidth_s_per_expert_layer_3proj","gpu_analytical_fp32_s_per_expert_layer_3proj","gpu_analytical_bound_s_per_expert_layer_3proj"]
+        fields=["width","down_padded_width","bytes_per_expert_layer","stock_uniform_padded_width","stock_uniform_bytes_per_expert_layer","stock_uniform_experts_total_bytes","stock_uniform_text_complete_bytes","stock_uniform_multimodal_complete_bytes","original_mtp_text_complete_bytes","original_mtp_multimodal_complete_bytes","adaptive_mtp_bytes","gate_up_bytes_per_expert_layer","down_bytes_per_expert_layer","logical_params_per_expert_layer","bits_per_logical_param","experts_total_bytes","active_expert_bytes_per_token_batch1","expert_flops_per_token_batch1","expert_flops_per_token_batch1_padded_execution","text_complete_bytes","multimodal_complete_bytes","cpu_batch1_measured_or_projected_s_per_expert_layer_3proj","cpu_batch1_evidence","cpu_measured_or_projected_s_per_expert_layer_3proj","cpu_evidence","gpu_analytical_bandwidth_s_per_expert_layer_3proj","gpu_analytical_fp32_s_per_expert_layer_3proj","gpu_analytical_bound_s_per_expert_layer_3proj"]
         wr=csv.DictWriter(f,fieldnames=fields); wr.writeheader(); wr.writerows([{k:z[k] for k in fields} for z in widths])
 
     # Placement scenarios. GPU is analytically charged for dense/core+MTP+cache; experts may be CPU or GPU.
@@ -155,8 +162,8 @@ def model():
     reserve_modes=[("no_runtime_reserve",0),("runtime_reserve_512MiB",512*1024**2)]
     for ctx in contexts:
       cb=cache_bytes(ctx)
-      mandatory = CORE_NO_MTP + MTP_BYTES + cb
       for z in widths:
+        mandatory = CORE_NO_MTP + adaptive_mtp_bytes(z) + cb
         w=z["width"]
         for rname,reserve in reserve_modes:
           free=max(0,VRAM-mandatory-reserve)
@@ -210,7 +217,7 @@ def model():
       "capacities_bytes":{"rx570_vram_gib8":VRAM,"target_ram_gib24":RAM_TARGET,"strict_ram_gib2":RAM_STRICT,"strict_vram_gib3":3*1024**3},
       "cache_bytes":{str(c):cache_bytes(c) for c in contexts},
       "widths":widths,
-      "complete_totals":[{"width":w,"text_complete_bytes":complete_bytes(w,False,True),"multimodal_complete_bytes":complete_bytes(w,True,True)} for w in WIDTHS],
+      "complete_totals":[{"width":w,"text_complete_bytes":complete_bytes(w,False,True),"multimodal_complete_bytes":complete_bytes(w,True,True),"original_mtp_text_complete_bytes":complete_bytes(w,False,True,False),"original_mtp_multimodal_complete_bytes":complete_bytes(w,True,True,False)} for w in WIDTHS],
       "strict_analysis":{
         "strict_total_ram_vram_bytes":RAM_STRICT+3*1024**3,
         "width96_text_complete_bytes":complete_bytes(96,False,True),

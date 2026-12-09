@@ -21,16 +21,16 @@ def test_exact_width_byte_accounting():
     assert int(rows[128]["bytes_per_expert_layer"]) == 442368
     assert int(rows[112]["down_padded_width"]) == 128
     assert int(rows[144]["down_padded_width"]) == 160
-    assert int(rows[96]["multimodal_complete_bytes"]) == 9_533_728_224
-    assert int(rows[112]["multimodal_complete_bytes"]) == 10_288_702_944
-    assert int(rows[128]["text_complete_bytes"]) == 9_763_368_160
+    assert int(rows[96]["original_mtp_multimodal_complete_bytes"]) == 9_533_728_224
+    assert int(rows[112]["original_mtp_multimodal_complete_bytes"]) == 10_288_702_944
+    assert int(rows[128]["original_mtp_text_complete_bytes"]) == 9_763_368_160
     assert all(r["cpu_evidence"] == "MEASURED_VM_CONTROL" for r in rows.values())
     assert int(rows[112]["expert_flops_per_token_batch1_padded_execution"]) == 461_373_440
     assert int(rows[144]["expert_flops_per_token_batch1_padded_execution"]) == 587_202_560
     assert int(rows[112]["stock_uniform_bytes_per_expert_layer"]) == 442_368
     assert int(rows[144]["stock_uniform_bytes_per_expert_layer"]) == 552_960
-    assert int(rows[112]["stock_uniform_text_complete_bytes"]) == 9_763_368_160
-    assert int(rows[144]["stock_uniform_multimodal_complete_bytes"]) == 11_798_652_384
+    assert int(rows[112]["stock_uniform_text_complete_bytes"]) == 9_423_629_536
+    assert int(rows[144]["stock_uniform_multimodal_complete_bytes"]) == 11_487_225_312
 
 def test_placement_schemas_and_capacity_flags():
     rows = load("PLACEMENT_PARETO.csv")
@@ -38,6 +38,8 @@ def test_placement_schemas_and_capacity_flags():
     for w in (256, 512):
         r = next(x for x in rows if x["context"] == "8192" and x["width"] == str(w) and x["strategy"] == "full_gpu_experts")
         assert r["placement_feasible"] == "False"
+    r96 = next(x for x in rows if x["context"] == "8192" and x["width"] == "96" and x["strategy"] == "full_gpu_experts" and x["runtime_reserve_mode"] == "no_runtime_reserve")
+    assert int(float(r96["mandatory_gpu_bytes_core_mtp_cache"])) == 2_267_868_672
 
 def test_speculation_acceptance_is_capped_by_batch():
     rows = load("SPECULATION_BREAK_EVEN.csv")
