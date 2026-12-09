@@ -20,6 +20,7 @@ CACHE_BYTES_PER_ATTN_LAYER_TOKEN_F16 = 2 * ATTN_KV_HEADS * ATTN_HEAD_DIM * 2 + I
 GDN_STATE_RESIDENT_BYTES = 30 * 128 * 128 * 32 * 4
 DENSE_WEIGHT_BYTES = 1_569_460_736
 MODEL_RESIDENT_BYTES = 9_790_135_504  # Phase 6 projected MTP multimodal artifact; quality not established
+QMOE_MAIN_BYTES = 3_653_793_520  # Phase 6 projected main routed experts at measured layer10 rate
 RX570_VRAM = 8 * 1024**3
 TARGET_RAM = 24 * 1024**3
 STRICT_VRAM = 3 * 1024**3
@@ -155,6 +156,7 @@ def runtime_components():
     # the random-routing approximation because batch-3 verification has mean multiplicity near 1.
     qmoe_b1 = ns("qmoe_rowdecode_avx2_warm", 6, 1) / 1e9
     qmoe_b8 = ns("qmoe_rowdecode_avx2_warm", 6, 8) / 1e9
+    qmoe_strict2_b1 = ns("qmoe_rowdecode_avx2_warm", 2, 1) / 1e9
     dense_gpu_s = DENSE_WEIGHT_BYTES / 145.6e9
 
     u1 = unique_experts_random(1)
@@ -262,6 +264,17 @@ def runtime_components():
         "pr20_schedule_with_measured_main_expert_cpu": {
             "method": "replace only cpu_expert_weight_or_compute_s in PR20 scenarios with measured QMoE rowdecode AVX2 projection scaling; all attention/KV/indexer/GDN/MTP/dense/PCIe terms remain PR20 analytical sensitivities",
             "scenarios": substituted_scenarios,
+        },
+        "strict_profile_analysis": {
+            "profile": "RAM<=2GiB, VRAM<=3GiB, CPU<=2 physical cores, SSD<=100MB/s, context 128K-1M",
+            "measured_kernel_scope": "warm batch-1 qmoe_rowdecode_avx2 at 2 VM threads; not strict target hardware",
+            "measured_projection_time_s": qmoe_strict2_b1,
+            "normal_batch1_expert_kernel_only_s_per_token": normal_expert_projections * qmoe_strict2_b1,
+            "normal_batch1_expert_kernel_only_tok_per_s": 1.0 / (normal_expert_projections * qmoe_strict2_b1),
+            "expert_weight_bytes_per_normal_token_at_top8": QMOE_MAIN_BYTES * TOP_K / N_EXPERTS,
+            "ssd100mbps_expert_streaming_only_s_per_token": (QMOE_MAIN_BYTES * TOP_K / N_EXPERTS) / 100e6,
+            "ssd100mbps_expert_streaming_only_tok_per_s": 100e6 / (QMOE_MAIN_BYTES * TOP_K / N_EXPERTS),
+            "memory_verdict": "complete projected model cannot fit strict RAM+VRAM; strict f16 128K/1M cache rows spill heavily to disk even before OS/runtime overhead",
         },
         "memory_residency": {
             "source": "CACHE_BUDGET.csv",
