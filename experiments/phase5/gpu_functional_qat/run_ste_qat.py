@@ -9,7 +9,10 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from qmoe_gptq_core import batch_gptq_ternary
 import qmoe_codec
-from run_qmoe_baseline import load_ids, load_bf16_stack, expert_out
+from run_qmoe_baseline import (
+    load_ids, load_bf16_stack, expert_out,
+    load_manifest_and_validate_capture, hessian_cache_matches,
+)
 
 DUMP = Path(os.environ.get("PHASE5_DUMP", "/home/ubuntu/data/phase5_activation_dump"))
 WEIGHTS = Path(os.environ.get("PHASE5_WEIGHTS", "/home/ubuntu/data/phase5_bf16_layer10"))
@@ -119,7 +122,7 @@ def main():
     torch.cuda.reset_peak_memory_stats()
     t0all = time.perf_counter()
 
-    manifest = json.loads((OUT / "CORPUS_MANIFEST.json").read_text())
+    manifest_path, manifest = load_manifest_and_validate_capture()
     posmeta = {}
     for r in manifest["token_ranges"]:
         for p in range(r["content_start"], r["content_end"]):
@@ -145,6 +148,13 @@ def main():
 
     gateup = load_bf16_stack("gate_up", (256, 1024, 2048)).to(dev)
     down = load_bf16_stack("down", (256, 2048, 512)).to(dev)
+    aux_path = HCACHE / "aux.json"
+    if not (HCACHE / "Hgu_fp32.npy").exists() or not (HCACHE / "Hd_fp32.npy").exists() or not aux_path.exists():
+        raise RuntimeError("Hessian cache missing; run run_qmoe_baseline.py first")
+    aux = json.loads(aux_path.read_text())
+    cap = int(4 * (len(calpos) * 8 / 256))
+    if not hessian_cache_matches(aux, manifest_path, cap):
+        raise RuntimeError("Hessian cache does not match the current capture, corpus manifest and weights; rerun run_qmoe_baseline.py")
     Hgu_cpu = np.load(HCACHE / "Hgu_fp32.npy", mmap_mode="r")
     Hd_cpu = np.load(HCACHE / "Hd_fp32.npy", mmap_mode="r")
 

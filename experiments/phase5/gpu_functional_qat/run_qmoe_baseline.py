@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Correct isolated-layer QMoE baseline screen for Qwen4 layer 10."""
-import csv, json, math, os, sys, time
+import csv, hashlib, json, math, os, sys, time
 from pathlib import Path
 import numpy as np
 import torch
@@ -61,6 +61,53 @@ def entropy_ternary_bits(p0):
     return float(-p0 * math.log2(max(p0, 1e-300)) - 2 * p1 * math.log2(max(p1, 1e-300)))
 
 
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def input_fingerprint(manifest_path):
+    h = hashlib.sha256()
+    paths = [manifest_path, DUMP / f"blk_{LAYER}_ffn_gate_exps_weight.bin", DUMP / f"blk_{LAYER}_ffn_gate_exps_weight.csv"]
+    for i in range(28):
+        paths.append(DUMP / f"blk_{LAYER}_ffn_gate_exps_weight_ids_chunk{i}.bin")
+        paths.append(DUMP / f"blk_{LAYER}_ffn_gate_exps_weight_ids_chunk{i}.csv")
+    paths.extend(sorted(WEIGHTS.glob("layer10_*.bin")))
+    for path in paths:
+        h.update(str(path).encode())
+        h.update(sha256_file(path).encode())
+    return h.hexdigest()
+
+
+def load_manifest_and_validate_capture():
+    manifest_path = Path(os.environ.get("PHASE5_CORPUS_MANIFEST", OUT / "CORPUS_MANIFEST.json"))
+    manifest = json.loads(manifest_path.read_text())
+    capture_meta_path = DUMP / "capture_meta.json"
+    if not capture_meta_path.exists():
+        raise RuntimeError(f"missing capture metadata {capture_meta_path}; rerun capture_activations.sh")
+    capture_meta = json.loads(capture_meta_path.read_text())
+    if capture_meta.get("corpus_sha256") != manifest.get("corpus_sha256"):
+        raise RuntimeError(
+            "capture/manifest corpus mismatch: "
+            f"capture={capture_meta.get('corpus_sha256')} manifest={manifest.get('corpus_sha256')}; "
+            "provide the matching PHASE5_CORPUS_MANIFEST or recapture"
+        )
+    return manifest_path, manifest
+
+
+def hessian_cache_matches(aux, manifest_path, cap, fingerprint=None):
+    if fingerprint is None:
+        fingerprint = input_fingerprint(manifest_path)
+    return (
+        aux.get("input_fingerprint") == fingerprint
+        and aux.get("cap") == cap
+        and aux.get("layer") == LAYER
+    )
+
+
 def storage_for_expert(payload_codes_by_matrix, rows_by_matrix, experts_in_scope=256):
     parts = {"payload_bits": 0, "row_offset_bits": 0, "scale_minmax_bits": 0}
     for ncodes, rows in zip(payload_codes_by_matrix, rows_by_matrix):
@@ -86,7 +133,7 @@ def main():
     t_gpu0 = time.perf_counter()
     timings = {}
 
-    manifest = json.loads((OUT / "CORPUS_MANIFEST.json").read_text())
+    manifest_path, manifest = load_manifest_and_validate_capture()
     posmeta = {}
     for r in manifest["token_ranges"]:
         for p in range(r["content_start"], r["content_end"]):
@@ -156,10 +203,14 @@ def main():
     hgu_path = hcache / "Hgu_fp32.npy"
     hd_path = hcache / "Hd_fp32.npy"
     aux_path = hcache / "aux.json"
+    fingerprint = input_fingerprint(manifest_path)
+    cache_valid = False
     if hgu_path.exists() and hd_path.exists() and aux_path.exists():
+        aux = json.loads(aux_path.read_text())
+        cache_valid = hessian_cache_matches(aux, manifest_path, cap, fingerprint)
+    if cache_valid:
         Hgu_cpu = np.load(hgu_path, mmap_mode="r")
         Hd_cpu = np.load(hd_path, mmap_mode="r")
-        aux = json.loads(aux_path.read_text())
         routed_cal_rows = np.array(aux["routed_cal_rows"], dtype=np.int64)
         hessian_zero_experts = aux["hessian_zero_experts"]
     else:
@@ -183,7 +234,13 @@ def main():
             Hd_cpu[e] = hessian_qmoe(hmid).cpu().numpy()
             del xc, gu, hmid
         Hgu_cpu.flush(); Hd_cpu.flush()
-        aux_path.write_text(json.dumps({"routed_cal_rows": routed_cal_rows.tolist(), "hessian_zero_experts": hessian_zero_experts, "cap": cap}) + "\n")
+        aux_path.write_text(json.dumps({
+            "routed_cal_rows": routed_cal_rows.tolist(),
+            "hessian_zero_experts": hessian_zero_experts,
+            "cap": cap,
+            "layer": LAYER,
+            "input_fingerprint": fingerprint,
+        }) + "\n")
     torch.cuda.synchronize()
     timings["hessian_s"] = time.perf_counter() - t0
 

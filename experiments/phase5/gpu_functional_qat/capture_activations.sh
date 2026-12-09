@@ -24,3 +24,23 @@ python3 "$REPO_ROOT/experiments/run_monitored.py" \
   -ngl 99 -cmoe -c 512 -t 4 -tb 4 --seed 20261209 \
   -f "$CORPUS" --chunks 28 \
   -o /tmp/phase5_imatrix.gguf --output-frequency 1000
+
+CORPUS="$CORPUS" DUMP_DIR="$DUMP_DIR" CORE_GGUF="$CORE_GGUF" PLE_GGUF="$PLE_GGUF" python3 - <<'PY'
+import hashlib, json, os
+from pathlib import Path
+
+corpus = Path(os.environ["CORPUS"])
+h = hashlib.sha256()
+with corpus.open("rb") as f:
+    for chunk in iter(lambda: f.read(1024 * 1024), b""):
+        h.update(chunk)
+meta = {
+    "corpus_path": str(corpus),
+    "corpus_sha256": h.hexdigest(),
+    "core_gguf": os.environ["CORE_GGUF"],
+    "ple_gguf": os.environ["PLE_GGUF"],
+    "chunks": 28,
+    "seed": 20261209,
+}
+Path(os.environ["DUMP_DIR"], "capture_meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+PY

@@ -193,7 +193,10 @@ PYTHONPATH=src python3 experiments/phase5/gpu_functional_qat/run_qmoe_baseline.p
 PHASE5_QAT_STEPS=1000 PHASE5_QAT_BATCH=512 PHASE5_QAT_LR=0.02 \
   PYTHONPATH=src python3 experiments/phase5/gpu_functional_qat/run_functional_qat.py
 PHASE5_STE_LAMBDA=100 PYTHONPATH=src python3 experiments/phase5/gpu_functional_qat/run_ste_qat.py
+python3 experiments/phase5/gpu_functional_qat/consolidate_qat_results.py
 ```
+
+`run_functional_qat.py` пишет arm-specific `ENDPOINT_QAT_RESULTS.csv` и `endpoint_qat_raw.json`; consolidated `FUNCTIONAL_QAT_RESULTS.csv` регенерируется только отдельной командой consolidation. Capture записывает `capture_meta.json` с sha256 corpus, а baseline/QAT проверяют соответствие capture, manifest, weights и Hessian cache перед использованием.
 
 Официальный QMoE source reference: commit `9110baa9466f2a7d8590e3c5dc3a5e11f7446604`.
 

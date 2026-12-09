@@ -110,3 +110,26 @@ def test_decision_declares_no_go_and_required_limitations():
     assert "Tesla T4" in text
     assert "не запускать полную компрессию" in text.lower()
     assert "SURROGATE" in text
+
+
+def test_reproduction_outputs_do_not_clobber_consolidated_qat_comparison():
+    endpoint_source = (EXP / "run_functional_qat.py").read_text()
+    assert 'OUT / "ENDPOINT_QAT_RESULTS.csv"' in endpoint_source
+    assert 'OUT / "FUNCTIONAL_QAT_RESULTS.csv"' not in endpoint_source
+    consolidation = (EXP / "consolidate_qat_results.py").read_text()
+    assert 'OUT / "FUNCTIONAL_QAT_RESULTS.csv"' in consolidation
+
+
+def test_capture_and_hessian_cache_are_input_validated():
+    capture = (EXP / "capture_activations.sh").read_text()
+    assert "capture_meta.json" in capture
+    assert "corpus_sha256" in capture
+    baseline = (EXP / "run_qmoe_baseline.py").read_text()
+    assert "PHASE5_CORPUS_MANIFEST" in baseline
+    assert "input_fingerprint" in baseline
+    assert "hessian_cache_matches" in baseline
+    assert "capture/manifest corpus mismatch" in baseline
+    for name in ["run_functional_qat.py", "run_ste_qat.py"]:
+        source = (EXP / name).read_text()
+        assert "load_manifest_and_validate_capture" in source
+        assert "hessian_cache_matches" in source
