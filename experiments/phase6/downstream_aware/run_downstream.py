@@ -10,6 +10,7 @@ import csv
 import json
 import math
 import os
+import shutil
 import statistics
 import subprocess
 import threading
@@ -36,7 +37,7 @@ def vram_used_mib():
         return 0
 
 
-def run_one(name, layer, kind, eps, seed, chunks, compare=True, probe_mode="compare", timeout=420):
+def run_one(name, layer, kind, eps, seed, chunks, compare=True, probe_mode="compare", timeout=420, ref_path=None):
     run_dir = DATA / name
     run_dir.mkdir(parents=True, exist_ok=True)
     log = run_dir / "run.log"
@@ -68,11 +69,12 @@ def run_one(name, layer, kind, eps, seed, chunks, compare=True, probe_mode="comp
         "-c", "512", "-t", "4", "-tb", "4", "--seed", "20261209",
         "-f", str(CORPUS), "--chunks", str(chunks),
     ]
+    reference_path = Path(ref_path) if ref_path is not None else DATA / f"ref_l{layer}_c{chunks}.kld"
     if compare:
         env["KLD_TOKEN_DUMP_PATH"] = str(token_dump)
-        cmd += ["--kl-divergence", "--kl-divergence-base", str(DATA / f"ref_l{layer}_c{chunks}.kld")]
+        cmd += ["--kl-divergence", "--kl-divergence-base", str(reference_path)]
     else:
-        cmd += ["--kl-divergence-base", str(DATA / f"ref_l{layer}_c{chunks}.kld")]
+        cmd += ["--kl-divergence-base", str(reference_path)]
     peak = vram_used_mib()
     stop = threading.Event()
     def poll():
@@ -214,12 +216,19 @@ def main():
     ref = DATA / f"ref_l{args.layer}_c{args.chunks}.kld"
     probe_dir = DATA / f"probe_refs_l{args.layer}_c{args.chunks}"
     if not ref.exists():
+        ref_tmp = ref.with_name(ref.name + ".tmp")
+        ref_tmp.unlink(missing_ok=True)
+        if probe_dir.exists():
+            shutil.rmtree(probe_dir)
         probe_dir.mkdir(parents=True, exist_ok=True)
         r = run_one(f"reference_l{args.layer}_c{args.chunks}", args.layer, "zero", 0, 20261209, args.chunks,
-                    compare=False, probe_mode="capture", timeout=max(1, args.budget_s - wall_total))
+                    compare=False, probe_mode="capture", timeout=max(1, args.budget_s - wall_total),
+                    ref_path=ref_tmp)
         runs.append(r); wall_total += r["wall_s"]
         if r["rc"] != 0:
+            ref_tmp.unlink(missing_ok=True)
             raise RuntimeError(f"reference failed: {r['log']}")
+        os.replace(ref_tmp, ref)
 
     configs = [
         ("zero", "zero", 0.0, 20261209),
