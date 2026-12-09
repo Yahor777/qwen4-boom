@@ -69,25 +69,18 @@ def load_bf16_subset(ck: HfStreamingCheckpoint, layer: int, selected: list[int])
     return gate, up, down, byte_hashes
 
 
-def domain_map(rows: int) -> list[str]:
-    try:
-        from tokenizers import Tokenizer
-        tok_path = ROOT / "data/phase3_hf_cache/small/tokenizer-compat/tokenizer.json"
-        corpus = ROOT / "data/phase5_mixed_activation_corpus.txt"
-        if not corpus.exists():
-            corpus = ROOT / "experiments/phase6/entropy_expert_coding/mixed_activation_corpus.txt"
-        tok = Tokenizer.from_file(str(tok_path))
-        text = corpus.read_text(errors="ignore")
-        labels = ["english", "russian", "polish", "math", "python", "javascript", "json_tool"]
-        out = []
-        for i, line in enumerate(text.splitlines()):
-            n = len(tok.encode(line, add_special_tokens=False).ids)
-            out.extend([labels[i % 7]] * (n + 1))  # plus approximate newline token
-        if len(out) < rows:
-            out.extend(["unknown"] * (rows - len(out)))
-        return out[:rows]
-    except Exception:
-        return ["unknown"] * rows
+def domain_map(rows: int, corpus_path: Path, tokenizer_path: Path) -> list[str]:
+    from tokenizers import Tokenizer
+    tok = Tokenizer.from_file(str(tokenizer_path))
+    text = corpus_path.read_text(errors="ignore")
+    labels = ["english", "russian", "polish", "math", "python", "javascript", "json_tool"]
+    out = []
+    for i, line in enumerate(text.splitlines()):
+        n = len(tok.encode(line, add_special_tokens=False).ids)
+        out.extend([labels[i % 7]] * (n + 1))  # plus approximate newline token
+    if len(out) < rows:
+        out.extend(["unknown"] * (rows - len(out)))
+    return out[:rows]
 
 
 def stratified_splits(row_domain: list[str]) -> dict[str, set[int]]:
@@ -227,19 +220,41 @@ def evaluate_all(name, x, splitslots, refs, gateq, upq, downq, row_domain):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--experts", type=int, default=16)
+    ap.add_argument("--activation-dump", type=Path, default=ROOT / "data/phase5_activation_dump_test")
+    ap.add_argument("--corpus", type=Path)
+    ap.add_argument("--tokenizer", type=Path)
     ap.add_argument("--skip-vq2", action="store_true")
     args = ap.parse_args()
     t0 = time.time()
     torch.set_num_threads(8)
     OUT.mkdir(parents=True, exist_ok=True)
     layer = 0
-    dump = ROOT / "data/phase5_activation_dump_test"
+    dump = args.activation_dump.expanduser()
     x, ids = load_layer_activation(dump, layer)
     rows = len(x)
-    row_domain = domain_map(rows)
-    splits = stratified_splits(row_domain)
 
     ck = HfStreamingCheckpoint(REPO, REV, ROOT / "data/phase5_hf_cache")
+    if args.tokenizer is not None:
+        tokenizer_path = args.tokenizer.expanduser()
+    else:
+        ck.fetch_small_file("tokenizer-compat/tokenizer.json")
+        tokenizer_path = ck.cache_dir / "small/tokenizer-compat/tokenizer.json"
+    manifest = {}
+    manifest_path = dump / "capture_manifest.json"
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text())
+    if args.corpus is not None:
+        corpus_path = args.corpus.expanduser()
+    elif manifest.get("corpus_path"):
+        corpus_path = Path(manifest["corpus_path"]).expanduser()
+    elif (ROOT / "data/phase5_mixed_activation_corpus.txt").exists():
+        corpus_path = ROOT / "data/phase5_mixed_activation_corpus.txt"
+    else:
+        corpus_path = ROOT / "experiments/phase6/entropy_expert_coding/mixed_activation_corpus.txt"
+    corpus_sha256 = sha(corpus_path.read_bytes())
+    row_domain = domain_map(rows, corpus_path, tokenizer_path)
+    splits = stratified_splits(row_domain)
+
     router_bytes = ck.cached_first_dim("model.language_model.layers.0.mlp.gate.weight", 0, 256, namespace="phase5_router")
     router = torch.tensor(tensor_bytes_to_float32(router_bytes, "BF16").reshape(256, 2048), dtype=torch.float32)
     probs = routing_probs(x, ids, router)
@@ -463,6 +478,8 @@ def main():
         "seed": SEED, "layer": layer, "selected_experts": selected, "original_parameters": orig_params,
         "weight_hashes": weight_hashes, "router_sha256": sha(router_bytes), "x_sha256": sha(x.numpy().astype(np.float32).tobytes()),
         "ids_sha256": sha(ids.numpy().astype(np.int32).tobytes()), "coverage": coverage,
+        "activation_dump_path": str(dump), "corpus_path": str(corpus_path), "corpus_sha256": corpus_sha256,
+        "tokenizer_path": str(tokenizer_path), "capture_manifest": manifest,
         "oracle": oracle, "results": results, "wall_time_s": time.time() - t0,
         "validation_use": "validation/test not used for sensitivity, quantization training, bit allocation, residual selection, or tuning",
         "activation_source": "real routed llama.cpp capture from packaged mixed corpus; SURROGATE relative to full BF16 teacher",

@@ -71,3 +71,23 @@ cd "$LLAMA_CPP_ROOT/build-cpu/bin"
 QWEN_ACT_DUMP_DIR="$OUT_DIR" QWEN_ACT_MAX_PER_TENSOR=1024 \
   ./llama-imatrix -m "$MODEL_FIRST" -f "$CORPUS" -c 512 --chunks 2 --no-ppl --fit off \
   -o "$OUT_DIR/imatrix_capture_sideeffect.gguf" -t "$THREADS"
+
+OUT_DIR="$OUT_DIR" CORPUS_PATH="$CORPUS" python3 - <<'PYMANIFEST'
+import hashlib
+import json
+import os
+from pathlib import Path
+out_dir = Path(os.environ['OUT_DIR'])
+corpus = Path(os.environ['CORPUS_PATH'])
+manifest = {
+    'corpus_path': str(corpus),
+    'corpus_sha256': hashlib.sha256(corpus.read_bytes()).hexdigest(),
+    'activation_dump_dir': str(out_dir),
+    'capture_command': 'llama-imatrix -c 512 --chunks 2 --no-ppl --fit off',
+}
+(out_dir / 'capture_manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '
+')
+PYMANIFEST
+
+echo "capture complete: $OUT_DIR"
+echo "run screen with: PYTHONPATH=src:. python3 experiments/phase6/entropy_expert_coding/run_phase6_screen.py --activation-dump '$OUT_DIR' --experts 32"
