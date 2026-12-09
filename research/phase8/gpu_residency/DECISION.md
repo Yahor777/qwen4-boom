@@ -123,7 +123,7 @@ Shader compile validation on this VM passed with `glslangValidator` 11.8.0. The 
 
 ## Final quantitative decision
 
-- **Storage feasibility:** conditional arithmetic yes only for width96 multimodal (9,533,728,224 bytes) or width112/128 text-only.
+- **Storage feasibility:** conditional arithmetic yes for custom-minimal width96/112 multimodal (9,165,678,048 / 9,939,527,136 bytes) and width128 text-only; stock-uniform width112 physically becomes width128 and fails multimodal 10 GB.
 - **Quality feasibility:** unknown; no reduced-width end-to-end quality evidence exists.
 - **Execution feasibility:** not proven and currently short of target; best feasible analytical point is width96 full-GPU experts at 68.45 accepted tok/s under assumed 1.35 accepted tokens per batch3 step.
 - **Strict profile:** NO-GO by memory capacity before latency.

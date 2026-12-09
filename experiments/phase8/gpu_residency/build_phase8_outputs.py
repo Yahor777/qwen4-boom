@@ -214,7 +214,7 @@ def model():
 
     residency={
       "evidence":"ANALYTICAL byte-capacity accounting; no runtime allocator/workspace measurement; RX570 execution BLOCKED",
-      "constants_bytes":{"core_no_mtp":CORE_NO_MTP,"mtp":MTP_BYTES,"ple":PLE_BYTES,"vision":VISION_BYTES,"metadata":METADATA_BYTES,"dense_active_pr20":DENSE_ACTIVE_BYTES,"gdn_state":GDN_STATE_BYTES},
+      "constants_bytes":{"core_no_mtp":CORE_NO_MTP,"mtp_original_width512":MTP_BYTES,"ple":PLE_BYTES,"vision":VISION_BYTES,"metadata":METADATA_BYTES,"dense_active_pr20":DENSE_ACTIVE_BYTES,"gdn_state":GDN_STATE_BYTES},
       "capacities_bytes":{"rx570_vram_gib8":VRAM,"target_ram_gib24":RAM_TARGET,"strict_ram_gib2":RAM_STRICT,"strict_vram_gib3":3*1024**3},
       "cache_bytes":{str(c):cache_bytes(c) for c in contexts},
       "widths":widths,
