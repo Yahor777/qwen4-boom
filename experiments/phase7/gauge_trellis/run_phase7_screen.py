@@ -309,11 +309,11 @@ def main():
                     hh_variant = hh_variant[np.ix_(pvec, pvec)]
                 hcov_variant = np.diag(hh_variant).astype(np.float32)
                 # Exact algebra and BF16-rounding drift before quantization.
-                for meth, mats, nominal_bpw in (("exact_fp32", (gg, uu, dd), 48.0), ("bf16rounded", (gb, ub, db), 16.0)):
+                for meth, mats, nominal_bpw, stored_bytes in (("exact_fp32", (gg, uu, dd), 32.0, 12582912), ("bf16rounded", (gb, ub, db), 16.0, 6291456)):
                     for sp, ref in refs.items():
                         se = se_by_split[sp]
                         pred, err = eval_mats(x, se, ref, *mats)
-                        rd_rows.append({"layer": layer, "expert": ex, "projection": "joint", "method": f"reparam_{vname}_{meth}", "bytes": 6291456, "original_parameters": orig_params_per_expert, "bpw": nominal_bpw, "validation_error": float(err.mean()) if sp == "validation" else "", "test_error": float(err.mean()) if sp == "test" else "", "p90": float(np.quantile(err, .9)), "sample_count": len(err)})
+                        rd_rows.append({"layer": layer, "expert": ex, "projection": "joint", "method": f"reparam_{vname}_{meth}", "bytes": stored_bytes, "original_parameters": orig_params_per_expert, "bpw": nominal_bpw, "validation_error": float(err.mean()) if sp == "validation" else "", "test_error": float(err.mean()) if sp == "test" else "", "p90": float(np.quantile(err, .9)), "sample_count": len(err)})
                         if meth == "bf16rounded" and vname in ("identity", "joint", "perm_sens", "joint_perm"):
                             for i in range(len(err)):
                                 tok = int(se["token"][i])
