@@ -52,6 +52,7 @@ def test_latency_scenarios_are_schedule_bounds():
             "cpu_expert_weight_or_compute_s",
             "gdn_recurrent_state_rw_s",
             "qsa_indexer_and_selected_kv_s",
+            "mtp_draft_attention_s",
             "mtp_draft_weight_s",
         }
 

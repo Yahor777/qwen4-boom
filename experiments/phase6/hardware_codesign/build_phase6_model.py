@@ -110,10 +110,16 @@ def scenario(context: int, verify_batch: int, accepted_per_step: float, cache_on
     than both because of dependencies, synchronization and imperfect kernels.
     """
     n = verify_batch
-    idx_scan = n * N_FULL_ATTN_MAIN * ((context + INDEXER_COMPRESS_RATIO - 1) // INDEXER_COMPRESS_RATIO) * INDEXER_HEAD_DIM * 2
+    scan_per_position_layer = ((context + INDEXER_COMPRESS_RATIO - 1) // INDEXER_COMPRESS_RATIO) * INDEXER_HEAD_DIM * 2
     selected = min(INDEXER_TOP_K + INDEXER_COMPRESS_RATIO - 1, context)
-    qsa_selected = n * N_FULL_ATTN_MAIN * selected * 2 * ATTN_KV_HEADS * ATTN_HEAD_DIM * 2
+    selected_per_position_layer = selected * 2 * ATTN_KV_HEADS * ATTN_HEAD_DIM * 2
+    idx_scan = n * N_FULL_ATTN_MAIN * scan_per_position_layer
+    qsa_selected = n * N_FULL_ATTN_MAIN * selected_per_position_layer
     attn_bytes = idx_scan + qsa_selected
+    draft_steps = max(0, n - 1) if mtp else 0
+    draft_idx_scan = draft_steps * scan_per_position_layer
+    draft_qsa_selected = draft_steps * selected_per_position_layer
+    draft_attn_bytes = draft_idx_scan + draft_qsa_selected
     attn_bw = RX570["pcie_sensitive_bytes_per_s"] if cache_on_pcie else RX570["memory_bandwidth_bytes_per_s_sensitive"]
 
     u = unique_experts_random(n)
@@ -126,9 +132,15 @@ def scenario(context: int, verify_batch: int, accepted_per_step: float, cache_on
         expert_bytes / RYZEN["dram_bytes_per_s_sensitive"],
         n * EXPERT_GFLOP_PER_TOKEN * 1e9 / RYZEN["fp32_flops_per_s_sensitive"],
     )
-    gdn_state_time = n * GDN_STATE_BYTES_READ_WRITE_PER_TOKEN / RX570["memory_bandwidth_bytes_per_s_sensitive"]
+    # External recurrent-state memory traffic is charged once per sequence/layer batch.
+    # The pinned ggml graph receives one input state and copies back one final state;
+    # positions inside a verification batch are carried inside the kernel. Rollback/replay
+    # can add acceptance-dependent traffic, so this is an optimistic external-memory term.
+    gdn_state_bytes = GDN_STATE_BYTES_READ_WRITE_PER_TOKEN
+    gdn_state_time = gdn_state_bytes / RX570["memory_bandwidth_bytes_per_s_sensitive"]
     attn_time = attn_bytes / attn_bw
-    draft_weight_bytes = max(0, n - 1) * (MTP_OTHER_BYTES + MTP_ACTIVE_EXPERT_BYTES_PER_DRAFT + LM_HEAD_OUTPUT_WEIGHT_BYTES) if mtp else 0
+    draft_attn_time = draft_attn_bytes / attn_bw
+    draft_weight_bytes = draft_steps * (MTP_OTHER_BYTES + MTP_ACTIVE_EXPERT_BYTES_PER_DRAFT + LM_HEAD_OUTPUT_WEIGHT_BYTES) if mtp else 0
     draft_time = draft_weight_bytes / RX570["memory_bandwidth_bytes_per_s_sensitive"]
 
     parts = {
@@ -136,6 +148,7 @@ def scenario(context: int, verify_batch: int, accepted_per_step: float, cache_on
         "cpu_expert_weight_or_compute_s": cpu_expert_time,
         "gdn_recurrent_state_rw_s": gdn_state_time,
         "qsa_indexer_and_selected_kv_s": attn_time,
+        "mtp_draft_attention_s": draft_attn_time,
         "mtp_draft_weight_s": draft_time,
     }
     serialized = sum(parts.values())
@@ -149,9 +162,11 @@ def scenario(context: int, verify_batch: int, accepted_per_step: float, cache_on
         "traffic_bytes_per_verification_step": {
             "dense_weights": DENSE_WEIGHT_BYTES,
             "expert_weights_random_unique": expert_bytes,
-            "gdn_state_read_write": n * GDN_STATE_BYTES_READ_WRITE_PER_TOKEN,
+            "gdn_state_read_write_external_once_per_step": gdn_state_bytes,
             "qsa_indexer_scan": idx_scan,
             "qsa_selected_kv": qsa_selected,
+            "mtp_draft_indexer_scan": draft_idx_scan,
+            "mtp_draft_selected_kv": draft_qsa_selected,
             "mtp_draft_weights_including_reused_lm_head": draft_weight_bytes,
         },
         "optimistic_component_seconds": parts,
@@ -259,6 +274,7 @@ def main() -> None:
         "interpretation": {
             "serialized_estimate": "sum of optimistic component times; useful bottleneck decomposition, not a prediction of achievable throughput",
             "ideal_overlap_envelope": "max of optimistic component times; an unattainable upper-envelope when dependencies serialize",
+            "gdn_state_batch_model": "one external state read+write per sequence/layer verification step, following the pinned ggml graph; rollback/replay can add traffic",
             "random_unique_experts": "independence model only; correlated routing can reduce expert weight traffic, adversarial routing can increase it to min(256,8n)",
         },
     }
