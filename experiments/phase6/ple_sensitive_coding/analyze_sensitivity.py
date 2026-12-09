@@ -67,7 +67,7 @@ def main() -> None:
     # independent per-head transforms cannot represent them exactly.
     concentration = []
     for k in (1, 4, 16, 64):
-        v = vecs[:, :k].reshape(k, HEADS, WIDTH)
+        v = vecs[:, :k].T.copy().reshape(k, HEADS, WIDTH)
         frac = (v * v).sum(axis=2)
         concentration.append({
             "topk": k,
