@@ -12,6 +12,7 @@
 - Уменьшение mean от rank16 correction на Scalar1: **0.027996**; на sensitivity-mixed codec: **0.022186**. Это разделяет эффект самого codec и generic downstream correction.
 - Sensitivity-aware codec лучше random control: uniform **False**, mixed **False**; sensitivity-mixed улучшает worst-position tail относительно random control: **True**.
 - Centered original-coordinate control mean **0.416724** vs random orthogonal **0.414192**, sensitivity uniform **0.429616**, sensitivity mixed **0.427514**.
+- Sensitive rank1/head correction: Scalar1 mean **0.417403**, sensitivity-mixed mean **0.423069**. Это один прямой test rank-16 correction с measurement subspace, restricted to top1 sensitivity eigenvector per head; он слабее generic rank16 и ухудшает Scalar1 worst-domain p90 до **0.569904** против **0.563795**.
 - Предварительно зафиксированный 20% gate mean threshold: **0.3186304**; any pass **False**, uncorrected pass **False**, correction-combination pass **False**.
 - Лучший метод overall: `scalar1_plus_rank16_rowfrozen` validation mean **0.398288**.
 - Global top16 projection energy fraction: **0.129778** vs uniform **0.007812**; within-head mean top16 eigenvalue fraction **0.235022** vs uniform **0.125000**.

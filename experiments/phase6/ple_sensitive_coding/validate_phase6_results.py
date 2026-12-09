@@ -49,7 +49,7 @@ def main() -> None:
     domain = list(csv.DictReader((RESULTS / "DOMAIN_RESULTS.csv").open(newline="", encoding="utf-8")))
     positions = list(csv.DictReader((RESULTS / "POSITION_RESULTS.csv").open(newline="", encoding="utf-8")))
     methods = {r["method"] for r in pareto}
-    expected_methods = {"scalar1", "original_centered_uniform", "random_orth_uniform", "pca_uniform", "sensitivity_uniform", "original_centered_mixed", "random_orth_mixed", "pca_mixed", "sensitivity_mixed", "scalar1_plus_rank16_rowfrozen", "sensitivity_mixed_plus_rank16_row"}
+    expected_methods = {"scalar1", "original_centered_uniform", "random_orth_uniform", "pca_uniform", "sensitivity_uniform", "original_centered_mixed", "random_orth_mixed", "pca_mixed", "sensitivity_mixed", "scalar1_plus_rank16_rowfrozen", "sensitivity_mixed_plus_rank16_row", "scalar1_plus_sensitive_rank1perhead", "sensitivity_mixed_plus_sensitive_rank1perhead"}
     add(results, "method_grid", methods == expected_methods, f"{len(methods)} methods")
     add(results, "domain_grid", len(domain) == len(expected_methods) * 2 * 7 * 7, str(len(domain)))
     add(results, "position_grid", len(positions) == len(expected_methods) * 1792, str(len(positions)))
@@ -66,6 +66,8 @@ def main() -> None:
     jac = json.loads((RESULTS / "FUNCTIONAL_JACOBIAN_PROBE.json").read_text())
     add(results, "functional_jacobian_probe", len(jac.get("records", [])) == 72 and "pooled" in jac.get("correlations", {}), str(len(jac.get("records", []))))
     add(results, "codec_roundtrip_documented", "codec_diagnostics" in audit and len(audit["codec_diagnostics"]) == 8, "eight transform codecs")
+    sst = audit.get("sensitive_subspace_adapter_training", {})
+    add(results, "sensitive_correction_training_audit", set(sst) == {"scalar1", "sensitivity_mixed"} and all("final_loss" in x for x in sst.values()), str(sorted(sst)))
     export_audit = json.loads((RESULTS / "PHASE5_ADAPTER_EXPORT_AUDIT.json").read_text())
     adapter_path = RESULTS / "PHASE5_FROZEN_ADAPTERS_BF16.npz"
     adapter_sha = hashlib.sha256(adapter_path.read_bytes()).hexdigest()

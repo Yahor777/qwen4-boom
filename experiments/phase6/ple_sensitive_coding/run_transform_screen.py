@@ -22,10 +22,11 @@ from codec_lib import fit_codec, metadata_bytes, quantize_rows
 from phase5_common import CACHE, LOCAL, REPO, RESULTS as P5_RESULTS, REVISION, WIDTH, load_ple_weights, ple_forward, scalar_rms_quantize_rows, sha256_file
 from phase6_common import EMBED, HEADS, RESULTS, TOTAL_ROWS, bf16_round_np, head_rows, load_random_rows
 from qwen4boom.hf_stream import HfStreamingCheckpoint
-from run_compensation_screen import lowrank_correct, train_lowrank
+from run_compensation_screen import EPOCHS, LR, WEIGHT_DECAY, bf16_round_tensor, lowrank_correct, train_lowrank
 
 ROW_PAYLOAD_BYTES = 18
 RANK16_ADAPTER_BYTES = (2048 * 16 + 16 * 2048) * 2 + 64
+SENSITIVE_COEFF_ADAPTER_BYTES = 16 * 2048 * 2 + 64  # v is already present as column 0 of the stored sensitivity transform
 
 
 def relerr(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
@@ -52,6 +53,31 @@ def codec_apply(embedding: torch.Tensor, codec: dict) -> torch.Tensor:
         rec, _scale, _idx = quantize_rows(rows[:, h].copy(), h, codec)
         out[:, h] = rec
     return torch.from_numpy(out.reshape(sh)).float()
+
+
+def sensitive_basis_from_codec(codec: dict) -> torch.Tensor:
+    v = torch.zeros(EMBED, HEADS)
+    for h, hc in enumerate(codec["heads"]):
+        direction = torch.from_numpy(np.asarray(hc["matrix"][:, 0], dtype=np.float32))
+        v[h * WIDTH:(h + 1) * WIDTH, h] = direction
+    return bf16_round_tensor(v)
+
+
+def train_frozen_subspace_lowrank(eq: torch.Tensor, et: torch.Tensor, v: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, dict]:
+    """Train only the output coefficients for a fixed calibration-selected sensitive subspace."""
+    v = bf16_round_tensor(v).detach()
+    u = torch.zeros(HEADS, EMBED).requires_grad_()
+    opt = torch.optim.Adam([u], lr=LR, weight_decay=WEIGHT_DECAY)
+    hist = []
+    for epoch in range(EPOCHS):
+        opt.zero_grad(set_to_none=True)
+        ec = lowrank_correct(eq, v, u)
+        loss = (ec - et).pow(2).mean() / et.pow(2).mean().clamp_min(1e-20)
+        loss.backward()
+        opt.step()
+        if epoch in (0, 1, 2, 10, 50, EPOCHS - 1):
+            hist.append({"epoch": epoch, "loss": float(loss.detach())})
+    return v, bf16_round_tensor(u), {"history": hist, "final_loss": float(loss.detach()), "deployment_dtype": "BF16", "epochs": EPOCHS, "lr": LR, "weight_decay": WEIGHT_DECAY, "subspace": "top1 sensitivity eigenvector per head, frozen during coefficient training"}
 
 
 def clone_uniform(codec: dict, name: str) -> dict:
@@ -228,6 +254,16 @@ def main() -> None:
     v_sm, u_sm, tr_sm = train_lowrank(quantized["calibration"]["sensitivity_mixed"], packed["calibration"]["embedding"], packed["calibration"]["hidden_r"], packed["calibration"]["out"], w, "row")
     methods["sensitivity_mixed_plus_rank16_row"] = {"adapter": (v_sm, u_sm), "base": "sensitivity_mixed", "adapter_bytes": RANK16_ADAPTER_BYTES}
 
+    # Compact corrections constrained to the top sensitive direction of each head.
+    # The subspace is fixed before training; only the 16x2048 coefficient matrix is fitted on calibration.
+    sensitive_v = sensitive_basis_from_codec(codecs["sensitivity_mixed"])
+    sensitive_training = {}
+    for base in ("scalar1", "sensitivity_mixed"):
+        v_sd, u_sd, tr_sd = train_frozen_subspace_lowrank(quantized["calibration"][base], packed["calibration"]["embedding"], sensitive_v)
+        sensitive_training[base] = tr_sd
+        sensitive_adapter_bytes = SENSITIVE_COEFF_ADAPTER_BYTES if base == "sensitivity_mixed" else RANK16_ADAPTER_BYTES
+        methods[f"{base}_plus_sensitive_rank1perhead"] = {"adapter": (v_sd, u_sd), "base": base, "adapter_bytes": sensitive_adapter_bytes}
+
     # Evaluate all methods under the same bounded teacher harness.
     domain_rows = []
     position_rows = []
@@ -239,7 +275,7 @@ def main() -> None:
         "validation_union_overlap_fraction_of_random_sample": len(random_id_set & val_rows_union) / len(random_id_set),
         "selection_rule": "deterministic stratified uniform row IDs, independent of calibration/validation membership; overlap is measured, not filtered",
     }
-    audit = {"evidence": "MEASURED(bounded local functional screen)", "validation_used_for_fitting": False, "pinned_model": REPO, "pinned_revision": REVISION, "teacher_archive": str(teacher_path.relative_to(ROOT)), "teacher_archive_sha256": sha256_file(teacher_path), "random_rows_artifact": str(random_rows_path.relative_to(ROOT)), "random_rows_artifact_sha256": sha256_file(random_rows_path), "codec_random_rows": {"seed": 20261210, "rows_per_head": len(rows_by_head[0]), **random_overlap}, "codec_diagnostics": codec_diagnostics, "adapter_source": adapter_source, "sensitivity_mixed_adapter_training": tr_sm, "methods": {}}
+    audit = {"evidence": "MEASURED(bounded local functional screen)", "validation_used_for_fitting": False, "pinned_model": REPO, "pinned_revision": REVISION, "teacher_archive": str(teacher_path.relative_to(ROOT)), "teacher_archive_sha256": sha256_file(teacher_path), "random_rows_artifact": str(random_rows_path.relative_to(ROOT)), "random_rows_artifact_sha256": sha256_file(random_rows_path), "codec_random_rows": {"seed": 20261210, "rows_per_head": len(rows_by_head[0]), **random_overlap}, "codec_diagnostics": codec_diagnostics, "adapter_source": adapter_source, "sensitivity_mixed_adapter_training": tr_sm, "sensitive_subspace_adapter_training": sensitive_training, "methods": {}}
     for method, rec in methods.items():
         base_method = rec.get("base", method if method in quantized["validation"] else "scalar1")
         codec = codecs.get(base_method)

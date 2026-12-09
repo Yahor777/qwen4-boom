@@ -78,8 +78,12 @@ Mean fraction of within-head projection-weighted quantization error, removed by 
 | `sensitivity_mixed` | 2.880608 | 543104 | 0 | 0.605904 | 0.427514 | 0.457640 | 0.607123 | 0.419371 | False |
 | `scalar1_plus_rank16_rowfrozen` | 2.880196 | 64 | 131136 | 0.585849 | 0.398288 | 0.423980 | 0.638008 | 0.396080 | False |
 | `sensitivity_mixed_plus_rank16_row` | 2.880739 | 543104 | 131136 | 0.591968 | 0.405328 | 0.436964 | 0.632196 | 0.402144 | False |
+| `scalar1_plus_sensitive_rank1perhead` | 2.880196 | 64 | 131136 | 0.594813 | 0.417403 | 0.439068 | 0.653951 | 0.411238 | False |
+| `sensitivity_mixed_plus_sensitive_rank1perhead` | 2.880673 | 543104 | 65600 | 0.602003 | 0.423069 | 0.446890 | 0.635016 | 0.416158 | False |
 
 Compact residual control: rank16 correction снижает mean на **0.027996** для Scalar1 и на **0.022186** для `sensitivity_mixed`. В этом screen эффективность correction не зависит от специального sensitive transform; выбор codec главным образом меняет исходную ошибку.
+
+`sensitive_rank1perhead` — compact correction с frozen measurement subspace: top1 sensitivity eigenvector на каждый head, затем calibration-only training только coefficient matrix `u`. Для `sensitivity_mixed` этот subspace уже amortized в stored transform matrix, поэтому additional bytes считаются только для `u`; для Scalar1 `v` тоже учитывается в adapter bytes. Это не symmetric direction-only scaling: output rows `u` свободны и могут проецировать correction вне исходной sensitive direction.
 
 ## Bit allocation
 
@@ -98,6 +102,7 @@ Counts суммированы по всем 16×128 dimensions. 0-bit dimensions
 | `pca_mixed` | 284 | 1481 | 282 | 1 | 0.1387 |
 | `sensitivity_mixed` | 72 | 1920 | 40 | 16 | 0.0352 |
 | `sensitivity_mixed_plus_rank16_row` | 72 | 1920 | 40 | 16 | 0.0352 |
+| `sensitivity_mixed_plus_sensitive_rank1perhead` | 72 | 1920 | 40 | 16 | 0.0352 |
 
 ## Deployment transform roundtrip
 
@@ -195,6 +200,20 @@ BF16 rounding делает stored matrices не идеально orthogonal. Mea
 | python | `sensitivity_mixed_plus_rank16_row` | 0.384062 | 0.560758 | 0.611651 |
 | javascript | `sensitivity_mixed_plus_rank16_row` | 0.390231 | 0.503541 | 0.585297 |
 | json_tool | `sensitivity_mixed_plus_rank16_row` | 0.384718 | 0.553073 | 0.588189 |
+| english | `scalar1_plus_sensitive_rank1perhead` | 0.421284 | 0.558735 | 0.633197 |
+| russian | `scalar1_plus_sensitive_rank1perhead` | 0.439068 | 0.569904 | 0.631119 |
+| polish | `scalar1_plus_sensitive_rank1perhead` | 0.436344 | 0.564018 | 0.623990 |
+| math | `scalar1_plus_sensitive_rank1perhead` | 0.410629 | 0.542294 | 0.653951 |
+| python | `scalar1_plus_sensitive_rank1perhead` | 0.396783 | 0.561059 | 0.639227 |
+| javascript | `scalar1_plus_sensitive_rank1perhead` | 0.394670 | 0.510551 | 0.612612 |
+| json_tool | `scalar1_plus_sensitive_rank1perhead` | 0.423043 | 0.559224 | 0.606974 |
+| english | `sensitivity_mixed_plus_sensitive_rank1perhead` | 0.427157 | 0.560807 | 0.624884 |
+| russian | `sensitivity_mixed_plus_sensitive_rank1perhead` | 0.446890 | 0.572507 | 0.625479 |
+| polish | `sensitivity_mixed_plus_sensitive_rank1perhead` | 0.444077 | 0.567941 | 0.635016 |
+| math | `sensitivity_mixed_plus_sensitive_rank1perhead` | 0.414935 | 0.548590 | 0.621710 |
+| python | `sensitivity_mixed_plus_sensitive_rank1perhead` | 0.399639 | 0.567931 | 0.632259 |
+| javascript | `sensitivity_mixed_plus_sensitive_rank1perhead` | 0.400153 | 0.513087 | 0.585003 |
+| json_tool | `sensitivity_mixed_plus_sensitive_rank1perhead` | 0.428634 | 0.563162 | 0.619901 |
 
 ## Rare/unseen strata
 
@@ -211,6 +230,8 @@ BF16 rounding делает stored matrices не идеально orthogonal. Mea
 | `sensitivity_mixed` | 0.419371 | 0.437710 | 0.421724 | 0.443197 |
 | `scalar1_plus_rank16_rowfrozen` | 0.396080 | 0.423804 | 0.402730 | 0.431130 |
 | `sensitivity_mixed_plus_rank16_row` | 0.402144 | 0.437463 | 0.409506 | 0.443834 |
+| `scalar1_plus_sensitive_rank1perhead` | 0.411238 | 0.437781 | 0.416341 | 0.444805 |
+| `sensitivity_mixed_plus_sensitive_rank1perhead` | 0.416158 | 0.445491 | 0.420877 | 0.452306 |
 
 ## Physical accounting
 

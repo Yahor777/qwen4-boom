@@ -41,10 +41,12 @@ def main() -> None:
     sens_tail_improves = f(by["sensitivity_mixed"]["validation_max_position"]) < f(by["random_orth_mixed"]["validation_max_position"])
     sens_extra_bits = sum(int(float(by["sensitivity_mixed"].get(f"allocation_count_bit{b}") or 0)) * (b - 1) for b in (2, 3))
     sens_zero_bits = int(float(by["sensitivity_mixed"].get("allocation_count_bit0") or 0))
-    best_uncorrected = min([r for r in pareto if "plus_rank16" not in r["method"]], key=lambda r: f(r["validation_mean"]))
+    def corrected_method(name: str) -> bool:
+        return "plus_rank16" in name or "plus_sensitive" in name
+    best_uncorrected = min([r for r in pareto if not corrected_method(r["method"])], key=lambda r: f(r["validation_mean"]))
     gate_any = any(r["gate_20pct_vs_rank16"] == "True" for r in pareto)
-    gate_uncorrected = any(r["gate_20pct_vs_rank16"] == "True" for r in pareto if "plus_rank16" not in r["method"])
-    gate_corrected = any(r["gate_20pct_vs_rank16"] == "True" for r in pareto if "plus_rank16" in r["method"])
+    gate_uncorrected = any(r["gate_20pct_vs_rank16"] == "True" for r in pareto if not corrected_method(r["method"]))
+    gate_corrected = any(r["gate_20pct_vs_rank16"] == "True" for r in pareto if corrected_method(r["method"]))
     if gate_uncorrected:
         verdict = "**INCONCLUSIVE для end-to-end GO; uncorrected transform coding passed the predeclared 20% local gate, но требует controlled end-to-end validation**"
     elif gate_any:
@@ -172,6 +174,8 @@ Mean fraction of within-head projection-weighted quantization error, removed by 
 
 Compact residual control: rank16 correction снижает mean на **{scalar_correction_delta:.6f}** для Scalar1 и на **{sens_correction_delta:.6f}** для `sensitivity_mixed`. В этом screen эффективность correction не зависит от специального sensitive transform; выбор codec главным образом меняет исходную ошибку.
 
+`sensitive_rank1perhead` — compact correction с frozen measurement subspace: top1 sensitivity eigenvector на каждый head, затем calibration-only training только coefficient matrix `u`. Для `sensitivity_mixed` этот subspace уже amortized в stored transform matrix, поэтому additional bytes считаются только для `u`; для Scalar1 `v` тоже учитывается в adapter bytes. Это не symmetric direction-only scaling: output rows `u` свободны и могут проецировать correction вне исходной sensitive direction.
+
 ## Bit allocation
 
 Counts суммированы по всем 16×128 dimensions. 0-bit dimensions восстанавливаются только через shared coefficient mean и ниже явно валидируются на domain/rare strata; это не скрытое бесплатное удаление.
@@ -267,6 +271,7 @@ PYTHONPATH=.:src pytest -q
 - Уменьшение mean от rank16 correction на Scalar1: **{scalar_correction_delta:.6f}**; на sensitivity-mixed codec: **{sens_correction_delta:.6f}**. Это разделяет эффект самого codec и generic downstream correction.
 - Sensitivity-aware codec лучше random control: uniform **{sens_uniform_beats_random}**, mixed **{sens_mixed_beats_random}**; sensitivity-mixed улучшает worst-position tail относительно random control: **{sens_tail_improves}**.
 - Centered original-coordinate control mean **{f(by["original_centered_uniform"]["validation_mean"]):.6f}** vs random orthogonal **{f(by["random_orth_uniform"]["validation_mean"]):.6f}**, sensitivity uniform **{f(by["sensitivity_uniform"]["validation_mean"]):.6f}**, sensitivity mixed **{f(by["sensitivity_mixed"]["validation_mean"]):.6f}**.
+- Sensitive rank1/head correction: Scalar1 mean **{f(by["scalar1_plus_sensitive_rank1perhead"]["validation_mean"]):.6f}**, sensitivity-mixed mean **{f(by["sensitivity_mixed_plus_sensitive_rank1perhead"]["validation_mean"]):.6f}**. Это один прямой test rank-16 correction с measurement subspace, restricted to top1 sensitivity eigenvector per head; он слабее generic rank16 и ухудшает Scalar1 worst-domain p90 до **{f(by["scalar1_plus_sensitive_rank1perhead"]["validation_worst_domain_p90"]):.6f}** против **{f(by["scalar1"]["validation_worst_domain_p90"]):.6f}**.
 - Предварительно зафиксированный 20% gate mean threshold: **0.3186304**; any pass **{gate_any}**, uncorrected pass **{gate_uncorrected}**, correction-combination pass **{gate_corrected}**.
 - Лучший метод overall: `{best['method']}` validation mean **{f(best['validation_mean']):.6f}**.
 - Global top16 projection energy fraction: **{gram['energy_fraction_by_k']['16']:.6f}** vs uniform **0.007812**; within-head mean top16 eigenvalue fraction **{sens['per_head_top16_eigenvalue_fraction_mean']:.6f}** vs uniform **0.125000**.
