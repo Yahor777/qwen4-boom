@@ -180,6 +180,7 @@ def upstream_trellis(gate, up, down, hx, hh, k=1):
     os.environ["OPGRAPH_DEVICE"] = "cpu"
     sys.path.insert(0, "/home/ubuntu/repos/lookatmyquant")
     from opgraph import codes as C  # noqa: PLC0415
+    from opgraph.frame import core_bits  # noqa: PLC0415
     torch.set_num_threads(8)
     code = C.RowTrellisCode(12, k, T=256, width=16, look=8)
     outs = {}; proj_bits = {}
@@ -190,9 +191,15 @@ def upstream_trellis(gate, up, down, hx, hh, k=1):
     dnet = C.ldlq_words([torch.tensor(down, dtype=torch.float64)], torch.tensor(hh, dtype=torch.float64), code, [0], incoherent=True, out_rot=False)[0]
     outs["down"] = dnet.matrix(dtype=torch.float64).cpu().numpy().astype(np.float32)
     proj_bits["down"] = dnet.rate_bits()
-    # rate_bits already prices trellis states, 16-bit row scales and randomized-Hadamard sign metadata.
-    # Add one fixed 32-byte container header per projection and byte-align each bitstream independently.
-    physical = {name: int(np.ceil(bits / 8) + 32) for name, bits in proj_bits.items()}
+    # rate_bits prices trellis states, 16-bit row scales and explicit randomized-Hadamard signs.
+    # The upstream saved representation records the transform seed instead of the expanded sign tensor,
+    # so replace sign metadata with seed bits: one 64-bit seed shared by gate/up and one for down.
+    physical = {}
+    seed_bits = {"gate": 32, "up": 32, "down": 64}
+    for name, bits in proj_bits.items():
+        net = {"gate": gu_nets[0], "up": gu_nets[1], "down": dnet}[name]
+        rht_bits = sum(core_bits(c) for c in net.cores.values() if c.domain.kind == "rht")
+        physical[name] = int(np.ceil((bits - rht_bits + seed_bits[name]) / 8) + 32)
     physical["total"] = int(sum(physical[name] for name in ("gate", "up", "down")))
     physical["theoretical_bits"] = sum(proj_bits.values())
     return outs, physical
