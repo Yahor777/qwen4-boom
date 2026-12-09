@@ -26,8 +26,8 @@ CORPUS=$(abspath "$CORPUS")
 # corpus used for the committed measurements is packaged beside this script because
 # english_2048.txt is not present in the base branch.
 if [[ "${REGENERATE_CORPUS:-0}" == "1" ]]; then
-  CORPUS=${CORPUS_REGENERATED:-$QWEN4BOOM_ROOT/data/phase5_mixed_activation_corpus.txt}
-  QWEN4BOOM_ROOT="$QWEN4BOOM_ROOT" python3 - <<'PY'
+  CORPUS=$(abspath "${CORPUS_REGENERATED:-$QWEN4BOOM_ROOT/data/phase5_mixed_activation_corpus.txt}")
+  QWEN4BOOM_ROOT="$QWEN4BOOM_ROOT" CORPUS_OUT="$CORPUS" python3 - <<'PY'
 import os
 from pathlib import Path
 root = Path(os.environ['QWEN4BOOM_ROOT'])
@@ -41,7 +41,7 @@ for i in range(400):
     for ls in arr:
         if i < len(ls):
             lines.append(ls[i])
-out = root / 'data/phase5_mixed_activation_corpus.txt'
+out = Path(os.environ['CORPUS_OUT'])
 out.write_text('\n'.join(lines) + '\n')
 print(f'wrote {out} lines={len(lines)} bytes={out.stat().st_size}')
 PY
