@@ -2,7 +2,7 @@
 
 ## Verdict
 
-**NO-GO for the complete target today.** Width reduction plus full GPU expert residency is the first configuration family that comes close to the 100 tok/s execution envelope, but it still does not reach it in the analytical bandwidth-bound model and has **no quality evidence** for the reduced expert width.
+**NO-GO for the complete target today.** Width reduction plus full GPU expert residency is the first configuration family that comes close to the 100 tok/s execution envelope, but it still does not reach it in the analytical bandwidth-bound model and has **no quality evidence** for the reduced expert width. Width reduction is an approximation/architecture change, not exact execution: preserving capabilities would require distillation/fine-tuning evidence, and no such end-to-end evidence exists.
 
 The central result is not another storage observation. It is an execution-placement result:
 

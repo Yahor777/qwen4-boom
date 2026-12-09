@@ -45,14 +45,21 @@ $vkCsv = Join-Path $outDir "VULKAN_PHASE8_LOCAL.csv"
 # Replicate 64 routed experts so even narrow widths expose enough parallel rows.
 # This is still a small synthetic benchmark: about 21 MB of expert weights at width96
 # and about 113 MB at width512, with no model download.
+function Invoke-VulkanBench {
+  param([string[]]$BenchArgs)
+  $lines = & $vkExe @BenchArgs
+  if ($LASTEXITCODE -ne 0) { throw "Vulkan benchmark blocked/failed with exit code $LASTEXITCODE; preserve the stderr above and report BLOCKED" }
+  $lines | Add-Content $vkCsv
+}
+
 foreach ($width in @(96,112,128,144,256,512)) {
   foreach ($shape in @(@($width,2048),@(2048,$width))) {
     $replicatedRows = $shape[0] * 64
-    & $vkExe int4 (Join-Path $Root "$BuildDir/int4_routed_matvec.spv") $replicatedRows $shape[1] 4 $Iterations $width | Add-Content $vkCsv
+    Invoke-VulkanBench @("int4", (Join-Path $Root "$BuildDir/int4_routed_matvec.spv"), "$replicatedRows", "$($shape[1])", "4", "$Iterations", "$width")
   }
 }
 foreach ($nkv in @(2048,8192,32768)) {
-  & $vkExe qsa (Join-Path $Root "$BuildDir/qsa_f16_indexer.spv") $nkv 8 $Iterations | Add-Content $vkCsv
+  Invoke-VulkanBench @("qsa", (Join-Path $Root "$BuildDir/qsa_f16_indexer.spv"), "$nkv", "8", "$Iterations")
 }
 Write-Host "Vulkan CSV: $vkCsv"
 Write-Host "If dispatch fails on RX570/gfx803, preserve stderr and report BLOCKED; do not substitute CPU numbers."
