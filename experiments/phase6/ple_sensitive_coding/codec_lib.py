@@ -9,7 +9,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from phase6_common import HEADS, WIDTH, bf16_round_np, orthonormal_qr
+from phase6_common import HEADS, WIDTH, bf16_bits_to_float, bf16_round_np, float_to_bf16_bits, orthonormal_qr
 
 
 def lloyd_centers_1d(x: np.ndarray, bits: int, iterations: int = 80) -> np.ndarray:
@@ -206,6 +206,22 @@ def unpack_indices(payload: bytes, allocation: np.ndarray) -> np.ndarray:
     if bitpos != int(allocation.sum()):
         raise AssertionError("bit count mismatch")
     return out
+
+
+def pack_row_payload(scale: float, indices: np.ndarray, allocation: np.ndarray) -> bytes:
+    """Byte-aligned random-access row payload: 2-byte little-endian BF16 scale + exactly 128 index bits."""
+    if int(allocation.sum()) != WIDTH:
+        raise ValueError("fixed random-access payload requires exactly 128 index bits")
+    scale_u16 = int(float_to_bf16_bits(np.array([scale], dtype=np.float32))[0])
+    return scale_u16.to_bytes(2, "little") + pack_indices(indices, allocation)
+
+
+def unpack_row_payload(payload: bytes, allocation: np.ndarray) -> tuple[float, np.ndarray]:
+    if len(payload) != 18:
+        raise ValueError("row payload must be exactly 18 bytes")
+    scale_u16 = np.frombuffer(payload[:2], dtype="<u2")
+    scale = float(bf16_bits_to_float(scale_u16)[0])
+    return scale, unpack_indices(payload[2:], allocation)
 
 
 def metadata_bytes(codec: dict) -> int:

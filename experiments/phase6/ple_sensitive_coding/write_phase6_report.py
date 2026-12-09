@@ -204,7 +204,7 @@ BF16 rounding делает stored matrices не идеально orthogonal. Mea
 
 ## Physical accounting
 
-{phys['row_payload_formula']}. Random access: {phys['random_access']}. Codec reproduction bundle: `{phys['codec_params_artifact']}`, SHA256 `{phys['codec_params_artifact_sha256']}`, {phys['codec_params_artifact_bytes']} bytes. Full exact accounting: `results/phase6/ple_sensitive_coding/PHYSICAL_ACCOUNTING.json`.
+{phys['row_payload_formula']}. Random access: {phys['random_access']}. Codec reproduction bundle: `{phys['codec_params_artifact']}`, SHA256 `{phys['codec_params_artifact_sha256']}`, {phys['codec_params_artifact_bytes']} bytes. Full exact accounting: `results/phase6/ple_sensitive_coding/PHYSICAL_ACCOUNTING.json`. Reference row format implemented in `pack_row_payload`/`unpack_row_payload` (2-byte little-endian BF16 scale + 16 index bytes).
 
 Важно: artifact `TRANSFORM_CODEC_PARAMS.npz` является reproduction bundle и может содержать diagnostic values сверх minimal deployment metadata; physical accounting считает minimal required metadata по allocation tables, а не размер debug NPZ.
 
@@ -222,6 +222,7 @@ Artifact: `results/phase6/ple_sensitive_coding/PHASE5_FROZEN_ADAPTERS_BF16.npz`,
 4. Projection Gram не учитывает exact nonlinear normalization/gating; functional gain является calibration diagnostic.
 5. 0-bit dimensions validated explicitly, но означают reconstruction through shared coefficient mean и могут быть unsafe для rare rows даже при хорошем mean.
 6. Transform matrices в BF16 не идеально orthogonal; roundtrip error измерен выше.
+7. `original_centered_*` identity control добавлен как diagnostic ablation после первого screen, чтобы отделить effect of mean/codebook от rotation; он не использовался для fitting или изменения predeclared gate.
 
 ## Команды воспроизведения
 

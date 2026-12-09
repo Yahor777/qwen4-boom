@@ -214,7 +214,7 @@ BF16 rounding делает stored matrices не идеально orthogonal. Mea
 
 ## Physical accounting
 
-2 bytes BF16 scale + exactly 128 fixed-width bitpacked scalar index bits = 18 bytes/row. Random access: fixed-length row payload; byte offset row_id*18; head is resolved through the stored 16-entry row-range table; no neighbouring rows or whole-table decompression required; unaligned reads are required because 18 is not machine-word aligned. Codec reproduction bundle: `results/phase6/ple_sensitive_coding/TRANSFORM_CODEC_PARAMS.npz`, SHA256 `3a42810191faf0ddc2757358b5dd12e3a24c1069bb16171dcce340a824377be7`, 5532086 bytes. Full exact accounting: `results/phase6/ple_sensitive_coding/PHYSICAL_ACCOUNTING.json`.
+2 bytes BF16 scale + exactly 128 fixed-width bitpacked scalar index bits = 18 bytes/row. Random access: fixed-length row payload; byte offset row_id*18; head is resolved through the stored 16-entry row-range table; no neighbouring rows or whole-table decompression required; unaligned reads are required because 18 is not machine-word aligned. Codec reproduction bundle: `results/phase6/ple_sensitive_coding/TRANSFORM_CODEC_PARAMS.npz`, SHA256 `3a42810191faf0ddc2757358b5dd12e3a24c1069bb16171dcce340a824377be7`, 5532086 bytes. Full exact accounting: `results/phase6/ple_sensitive_coding/PHYSICAL_ACCOUNTING.json`. Reference row format implemented in `pack_row_payload`/`unpack_row_payload` (2-byte little-endian BF16 scale + 16 index bytes).
 
 Важно: artifact `TRANSFORM_CODEC_PARAMS.npz` является reproduction bundle и может содержать diagnostic values сверх minimal deployment metadata; physical accounting считает minimal required metadata по allocation tables, а не размер debug NPZ.
 
@@ -232,6 +232,7 @@ Artifact: `results/phase6/ple_sensitive_coding/PHASE5_FROZEN_ADAPTERS_BF16.npz`,
 4. Projection Gram не учитывает exact nonlinear normalization/gating; functional gain является calibration diagnostic.
 5. 0-bit dimensions validated explicitly, но означают reconstruction through shared coefficient mean и могут быть unsafe для rare rows даже при хорошем mean.
 6. Transform matrices в BF16 не идеально orthogonal; roundtrip error измерен выше.
+7. `original_centered_*` identity control добавлен как diagnostic ablation после первого screen, чтобы отделить effect of mean/codebook от rotation; он не использовался для fitting или изменения predeclared gate.
 
 ## Команды воспроизведения
 

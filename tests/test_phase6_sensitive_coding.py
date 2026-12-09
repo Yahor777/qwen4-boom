@@ -8,7 +8,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "experiments" / "phase6" / "ple_sensitive_coding"))
 
-from codec_lib import allocate_bits_exact, metadata_bytes, pack_indices, quantize_rows, unpack_indices
+from codec_lib import allocate_bits_exact, metadata_bytes, pack_indices, pack_row_payload, quantize_rows, unpack_indices, unpack_row_payload
 from phase6_common import WIDTH, bf16_bits_to_float, float_to_bf16_bits
 
 
@@ -64,3 +64,14 @@ def test_bf16_rounding_is_round_to_nearest_even() -> None:
     got = bf16_bits_to_float(float_to_bf16_bits(x))
     expected = np.array([0.10009765625, 1.0, 1.0078125, 65536.0], dtype=np.float32)
     assert np.array_equal(got, expected)
+
+
+def test_fixed_row_payload_roundtrip_is_18_bytes() -> None:
+    rng = np.random.default_rng(3)
+    allocation = np.ones(WIDTH, dtype=np.uint8)
+    indices = rng.integers(0, 2, size=WIDTH, dtype=np.uint8)
+    payload = pack_row_payload(0.1, indices, allocation)
+    assert len(payload) == 18
+    scale, decoded = unpack_row_payload(payload, allocation)
+    assert scale == np.float32(0.10009765625)
+    assert np.array_equal(decoded, indices)
