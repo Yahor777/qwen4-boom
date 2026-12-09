@@ -156,8 +156,18 @@ def fetch_header(url: str, path: Path, bytes_to_read: int) -> None:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     request = urllib.request.Request(url, headers={"Range": f"bytes=0-{bytes_to_read - 1}"})
+    chunks: list[bytes] = []
+    remaining = bytes_to_read
     with urllib.request.urlopen(request, timeout=180) as response:
-        data = response.read()
+        while remaining:
+            chunk = response.read(min(1024 * 1024, remaining))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        # Do not drain the rest of the body: a server that ignores Range may
+        # otherwise stream a multi-gigabyte GGUF into this metadata-only probe.
+    data = b"".join(chunks)
     if len(data) < bytes_to_read:
         raise RuntimeError(f"short HTTP range response: got {len(data)} bytes, expected {bytes_to_read}")
     path.write_bytes(data)
