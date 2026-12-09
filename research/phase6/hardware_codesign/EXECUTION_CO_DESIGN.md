@@ -207,7 +207,7 @@ Source findings:
 - Vulkan shader generation lists `Q1_0` among non-LUT quant types (`ggml-vulkan.cpp`).
 - LUT types include `IQ1_S`, `IQ1_M`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`, `IQ3_XXS`, `IQ3_S`, `IQ4_XS`, `IQ4_NL`.
 - The AMD GCN large-tile path is RADV-only. Its enabled types include `IQ1_S`, `IQ1_M`, `IQ2_XXS`, `IQ2_XS`, `IQ3_XXS`, `IQ3_S`, `Q5_K`, `Q6_K`; `Q1_0` is not in that large-tile list.
-- The Vulkan lightning-indexer shader explicitly tiles eight query tokens against each staged key tile (`BT=8`), so verification batching can reuse indexer-key traffic exactly without changing math.
+- The Vulkan lightning-indexer shader explicitly tiles eight query tokens against each staged key tile (`BT=8`), so verification batching can reuse indexer-key traffic exactly without changing math. However the model graph first uses `ggml_get_rows`, which materializes pooled keys as F32; the execution model therefore charges F16 cache read + F32 gather write + F32 scan read.
 - The Vulkan flash-attention implementation has a sparse-compaction path that uses the `n_kv_max` hint and gathers selected positions, but it is conditional on backend tuning, mask properties, KV type, size ratios and row layout. Whether RX570/gfx803 selects it must be measured; it cannot be assumed.
 - Compile-time shader availability is not proof of RX570 runtime support or performance. Polaris/gfx803 kernel selection, subgroup behavior, driver differences and memory tiling require target measurement.
 
