@@ -15,7 +15,7 @@
 - exact CPU reference и compact artifacts для combined frequency+sensitivity at 7%,10%,20%,42% plus equal-byte random controls;
 - exact n-gram row lookup, BF16 scalar semantics, allocation scoring, thresholds и token/row test vectors;
 - runtime handoff не требует full materialization 160M-row table;
-- structural/exact validation: **15/15 passed** (`results/phase8/ple_deployment/PHASE8_AUDIT.json`); external format Python ports bit-exact против committed C harness на 128 deterministic rows.
+- structural/exact validation: **17/17 passed** locally (`results/phase8/ple_deployment/PHASE8_AUDIT.json`); a minimal committed-artifact checkout runs one check fewer because the optional ignored 16,384-row random artifact is absent. External format Python ports bit-exact против committed C harness на 128 deterministic rows.
 
 ## PR27 measured context and semantics
 

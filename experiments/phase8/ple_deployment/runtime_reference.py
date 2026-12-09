@@ -27,6 +27,22 @@ SCALAR_CENTERS = {
     2: np.array([-1.5098345279693604, -0.4535883367061615, 0.4509848952293396, 1.4992868900299072], dtype=np.float32),
 }
 
+FREQUENCY_WEIGHTS = np.array([
+    1.0,
+    1.6931471805599454,
+    2.0986122886681096,
+    2.3862943611198908,
+    2.6094379124341005,
+    2.791759469228055,
+    2.9459101490553135,
+    3.0794415416798357,
+    3.1972245773362196,
+    3.3025850929940459,
+    3.3978952727983707,
+    3.4849066497880004,
+    3.5649493574615367,
+], dtype=np.float64)
+
 
 def splitmix64_raw(x: np.ndarray) -> np.ndarray:
     z = x.astype(np.uint64) + np.uint64(0x9E3779B97F4A7C15)
@@ -51,6 +67,22 @@ def head_for_rows(row_ids: np.ndarray) -> np.ndarray:
     return heads.astype(np.int8)
 
 
+def pairwise_sum_lastdim(values: np.ndarray) -> np.ndarray:
+    """Deterministic adjacent-pair binary-tree sum along the last dimension.
+
+    Widths used here are powers of two.  Every level performs independent
+    float64 additions of adjacent pairs, so compliant C++ can reproduce the
+    result exactly when floating-point contraction/reassociation is disabled.
+    """
+    a = values.astype(np.float64, copy=False)
+    while a.shape[-1] > 1:
+        n = a.shape[-1]
+        if n % 2:
+            raise ValueError("pairwise_sum_lastdim requires power-of-two width")
+        a = a.reshape(*a.shape[:-1], n // 2, 2).sum(axis=-1)
+    return a.reshape(*a.shape[:-1])
+
+
 def scalar_scale(rows: np.ndarray) -> np.ndarray:
     """Canonical BF16-rounded RMS scale.
 
@@ -59,7 +91,12 @@ def scalar_scale(rows: np.ndarray) -> np.ndarray:
     older NumPy float32-mean CPU screen.
     """
     x = rows.astype(np.float64)
-    scale = np.sqrt(np.mean(x * x, axis=1, keepdims=True)).astype(np.float32) + np.float32(1e-20)
+    # Match the PR27 C++ loop exactly: each product is rounded to float64,
+    # then accumulated left-to-right in row order before division by 128.
+    ss = np.zeros(len(x), dtype=np.float64)
+    for j in range(WIDTH):
+        ss += x[:, j] * x[:, j]
+    scale = np.sqrt(ss / np.float64(WIDTH)).reshape(-1, 1).astype(np.float32) + np.float32(1e-20)
     return bf16_round_np(scale)
 
 
@@ -77,14 +114,18 @@ def sensitivity_proxy_rows(rows: np.ndarray, heads: np.ndarray, gram_blocks: np.
     x = rows.astype(np.float32)
     q1 = scalar_quantize_rows(x, 1)
     e = (q1 - x).astype(np.float32).astype(np.float64)
-    norm2 = np.sum(x.astype(np.float64) ** 2, axis=1) + 1e-30
+    norm2 = pairwise_sum_lastdim(x.astype(np.float64) ** 2) + 1e-30
     out = np.zeros(len(x), dtype=np.float64)
     for h in range(HEADS):
         mask = heads == h
         if np.any(mask):
             gh = gram_blocks[h].astype(np.float64)
             ee = e[mask]
-            out[mask] = np.sum((ee @ gh) * ee, axis=1) / norm2[mask]
+            gram_times_e = np.empty_like(ee)
+            for i in range(WIDTH):
+                # a_i = sum_j e_j G[j,i], with a fixed adjacent-pair binary tree.
+                gram_times_e[:, i] = pairwise_sum_lastdim(ee * gh[:, i][None, :])
+            out[mask] = pairwise_sum_lastdim(gram_times_e * ee) / norm2[mask]
     return out.astype(np.float32)
 
 
@@ -101,7 +142,9 @@ def combined_score(rows: np.ndarray, row_ids: np.ndarray, count_ids: np.ndarray,
     heads = head_for_rows(row_ids)
     sens = sensitivity_proxy_rows(rows, heads, gram_blocks)
     c = counts_for_rows(row_ids, count_ids, counts)
-    return (1.0 + np.log1p(c.astype(np.float64))) * sens.astype(np.float64)
+    if len(c) and int(c.max()) >= len(FREQUENCY_WEIGHTS):
+        raise ValueError("calibration count outside frozen weight table")
+    return FREQUENCY_WEIGHTS[c.astype(np.int64)] * sens.astype(np.float64)
 
 
 def assign_mixed_bits(

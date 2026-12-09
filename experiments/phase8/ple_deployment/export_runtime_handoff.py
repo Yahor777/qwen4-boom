@@ -200,9 +200,11 @@ def main() -> None:
         "ple_ngram": {"multipliers": PLE_MULTIPLIERS, "eos_token_id": PLE_EOS_TOKEN_ID, "bigram_heads": [0, 7], "trigram_heads": [8, 15]},
         "scalar_centers": {str(k): [float(x) for x in v] for k, v in __import__("runtime_reference").SCALAR_CENTERS.items()},
         "bf16_rounding": "round-to-nearest-even high 16 bits of IEEE754 float32",
-        "scale_rule": "float64 accumulation of mean squared row values, cast to float32, +1e-20, then BF16 round",
-        "selection_rule": "bits=2 iff score >= threshold; combined score=(1+log1p(calibration_count))*float32(gram_weighted_scalar1_error/row_energy); random control uses splitmix64_uniform(row_id)<fraction",
+        "scale_rule": "float64 products x_j*x_j accumulated left-to-right for j=0..127, divide by 128, sqrt, cast to float32, +1e-20, then BF16 round",
+        "selection_rule": "bits=2 iff score >= threshold; combined score=frequency_weight[count]*float32(gram_weighted_scalar1_error/row_energy), with frozen count weights and deterministic pairwise binary-tree Gram sums; random control uses splitmix64_uniform(row_id)<fraction",
         "tie_rule": "score >= threshold; offline exact quota uses deterministic row-id tie-break",
+        "frequency_weights_count_0_to_12": [float(x) for x in __import__("runtime_reference").FREQUENCY_WEIGHTS],
+        "frequency_weight_hexfloat_count_0_to_12": [float(x).hex() for x in __import__("runtime_reference").FREQUENCY_WEIGHTS],
         "validation_usage": "not used for counts, score fitting, or thresholds",
         "fractions": {
             str(f): {

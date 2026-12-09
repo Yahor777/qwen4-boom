@@ -84,6 +84,7 @@ def main() -> None:
     }
     (OUT / "PHYSICAL_LAYOUT.json").write_text(json.dumps(physical, indent=2, sort_keys=True) + "\n")
     hashes["PHYSICAL_LAYOUT.json"] = sha256_file(OUT / "PHYSICAL_LAYOUT.json")
+    sizes["PHYSICAL_LAYOUT.json"] = (OUT / "PHYSICAL_LAYOUT.json").stat().st_size
 
     thresholds = []
     for f, rec in cfg["fractions"].items():
@@ -127,7 +128,8 @@ def main() -> None:
 Canonical scalar quantization:
 
 ```text
-scale = BF16_ROUND(float32(sqrt(mean_float64(x^2))) + float32(1e-20))
+ss = 0.0 float64; for j in 0..127 left-to-right: ss += float64(x_j) * float64(x_j)
+scale = BF16_ROUND(float32(sqrt(ss / 128.0)) + float32(1e-20))
 y = x / scale
 index = searchsorted(midpoints(centers), y, side="right")
 quantized = BF16_ROUND(centers[index] * scale)
@@ -138,21 +140,25 @@ BF16 rounding — round-to-nearest-even high 16 bits of IEEE754 float32. Centers
 - Scalar1 `[-0.8020263314247131, 0.7969827055931091]`
 - Scalar2 `[-1.5098345279693604, -0.4535883367061615, 0.4509848952293396, 1.4992868900299072]`
 
-PR27 C++ hook использует double accumulation, те же centers, BF16 round-to-nearest-even и `>=` boundaries. Exact scalar harness compiled from the PR27 snippet is bitwise identical to the canonical CPU reference on all exported vector rows (`PR27_SEMANTICS_AUDIT.json`). Legacy NumPy float32-mean screen отличается только порядком accumulation; на 16,384 stratified rows BF16 scales bit-identical, но canonical specification фиксирует float64 accumulation.
+PR27 C++ hook использует double accumulation, те же centers, BF16 round-to-nearest-even и `>=` boundaries. Exact scalar harness compiled from the PR27 snippet is bitwise identical to the canonical CPU reference on all exported vector rows (`PR27_SEMANTICS_AUDIT.json`). Legacy NumPy float32-mean screen отличается только порядком accumulation; на 16,384 stratified rows BF16 scales bit-identical, но exact full-table equivalence не доказано; canonical deployment specification intentionally фиксирует float64 accumulation и совпадает с PR27.
 
 ## 4. Combined selector и random control
 
-Sparse calibration counts хранятся в `CALIBRATION_COUNTS.npz` как sorted `row_id_u32,count_u32`; absent row => count 0. Для C++ hook дополнительно supplied exact flat binary `CALIBRATION_COUNTS.bin`: magic `PLECNT1\0`, uint64 entry count, затем interleaved little-endian `row_id_u32,count_u32`. `RUNTIME_GRAM_BLOCKS.f32` — row-major little-endian `float32[16][128][128]`. Validation usage не используется.
+Sparse calibration counts хранятся в `CALIBRATION_COUNTS.npz` как sorted `row_id_u32,count_u32`; absent row => count 0. Для C++ hook дополнительно supplied exact flat binary `CALIBRATION_COUNTS.bin`: magic `PLECNT1\\0`, uint64 entry count, затем interleaved little-endian `row_id_u32,count_u32`. `RUNTIME_GRAM_BLOCKS.f32` — row-major little-endian `float32[16][128][128]`. Validation usage не используется.
 
 ```text
 e1 = scalar1(x) - x
-sensitivity = float32((e1^T G_head e1) / (||x||^2 + 1e-30))
-combined_score = (1 + log1p(count)) * float64(sensitivity)
+pairwise128(v): repeat 7 times v[k] = v[2k] + v[2k+1]
+a_i = pairwise128_j(float64(e1_j) * float64(G_head[j,i]))
+numerator = pairwise128_i(a_i * float64(e1_i))
+norm = pairwise128_j(float64(x_j) * float64(x_j))
+sensitivity = float32(numerator / (norm + 1e-30))
+combined_score = frequency_weight[count] * float64(sensitivity)
 combined bits = 2 iff combined_score >= threshold
 random bits = 2 iff splitmix64_uniform(row_id) < fraction
 ```
 
-`splitmix64_uniform` — exact function в `runtime_reference.py`; raw uint64 vectors включены в `MIXED_RATE_TEST_VECTORS.npz`.
+`frequency_weight` — frozen exact lookup for integer counts 0..12: `[1.0, 1.6931471805599454, 2.0986122886681096, 2.3862943611198908, 2.6094379124341005, 2.791759469228055, 2.9459101490553135, 3.0794415416798357, 3.1972245773362196, 3.3025850929940459, 3.3978952727983707, 3.4849066497880004, 3.5649493574615367]`. Это exact float64 equivalents of `1+log1p(count)` на текущей calibration table; exact C99 hexfloat forms also recorded in `FROZEN_SELECTOR_CONFIG.json`, runtime не должен зависеть от platform libm. Strict IEEE754 semantics required: no fast-math, no reassociation and no fused multiply-add contraction (`-ffp-contract=off` or equivalent). `splitmix64_uniform` — exact function в `runtime_reference.py`; raw uint64 vectors включены в `MIXED_RATE_TEST_VECTORS.npz`.
 
 | target extra-bit fraction | combined threshold | random threshold | nominal Scalar2 rows |
 |---:|---:|---:|---:|
@@ -166,7 +172,7 @@ Offline exact quota encoder вместо fixed threshold обязан sort all v
 
 1. recompute row ids from `lookup_tokens` == `lookup_expected_rows` for all 64 positions;
 2. Scalar1/Scalar2 quantized BF16 bits exact for all vector rows;
-3. sensitivity, combined score, splitmix64 raw hashes exact within exact float semantics;
+3. sensitivity, combined score, splitmix64 raw hashes exact under the frozen strict-IEEE pairwise/lookup semantics;
 4. assignment bits exact for 7%,10%,20%,42% combined/random;
 5. concatenated token outputs exact for two token positions;
 6. first mismatch must print row id, head, selector, fraction и bitwise expected/actual values.
@@ -227,7 +233,7 @@ Runtime-vector regeneration needs only committed compact inputs plus Phase7 stat
 - `results/phase7/ple_variable_rate/GRAM_BLOCKS.npz`
 - `results/phase7/ple_variable_rate/ALLOCATION_TRACE.csv`
 
-Global/external/multirate analysis regeneration additionally uses inherited local artifacts `data/phase6_random_rows.npz`, `data/phase5/ple_compensation/teacher_activations_s256_all.npz`, `PLE_RATE_DISTORTION.csv` and `DOMAIN_RESULTS.csv`; those analyses are already committed as CSV/JSON outputs and are not needed by the GPU runtime hook.
+Global/external/multirate analysis regeneration additionally uses inherited local artifacts `data/phase6_random_rows.npz`, `data/phase5/ple_compensation/teacher_activations_s256_all.npz`, `PLE_RATE_DISTORTION.csv` and `DOMAIN_RESULTS.csv`; those analyses are already committed as CSV/JSON outputs and are not needed by the GPU runtime hook. The optional random rows can be deterministically regenerated with `python3 experiments/phase6/ple_sensitive_coding/fetch_random_rows.py` using small HTTP Range reads, not a full checkpoint download.
 
 External format reference: `synchopate/llama-modchip` commit `8fbf10c`, `patches/llama-modchip-v4.1.0.patch`; pinned upstream llama.cpp `017c3a785bf2118947b3593f5f7696d4225f0306`. Their published PPL/MMLU are not used as measurements here.
 
@@ -277,7 +283,7 @@ Artifact hashes are recorded in `PLE_RUNTIME_SPEC.md`; validation writes `PHASE8
 - exact CPU reference и compact artifacts для combined frequency+sensitivity at 7%,10%,20%,42% plus equal-byte random controls;
 - exact n-gram row lookup, BF16 scalar semantics, allocation scoring, thresholds и token/row test vectors;
 - runtime handoff не требует full materialization 160M-row table;
-- structural/exact validation: **{audit['passed']}/{audit['passed'] + audit['failed']} passed** (`results/phase8/ple_deployment/PHASE8_AUDIT.json`); external format Python ports bit-exact против committed C harness на 128 deterministic rows.
+- structural/exact validation: **{audit['passed']}/{audit['passed'] + audit['failed']} passed** locally (`results/phase8/ple_deployment/PHASE8_AUDIT.json`); a minimal committed-artifact checkout runs one check fewer because the optional ignored 16,384-row random artifact is absent. External format Python ports bit-exact против committed C harness на 128 deterministic rows.
 
 ## PR27 measured context and semantics
 

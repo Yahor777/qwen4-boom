@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import subprocess
 import sys
@@ -16,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "experiments"))
 
 from ngram_trace_analysis import ple_rows_for_tokens  # noqa: E402
-from runtime_reference import assign_mixed_bits, bf16_from_u16, quantize_mixed_rows, scalar_quantize_rows  # noqa: E402
+from runtime_reference import FREQUENCY_WEIGHTS, assign_mixed_bits, bf16_from_u16, quantize_mixed_rows, scalar_quantize_rows  # noqa: E402
 
 OUT = ROOT / "results" / "phase8" / "ple_deployment"
 
@@ -40,6 +41,9 @@ def main() -> int:
     count_ids = counts["row_id_u32"].astype(np.int64)
     count_vals = counts["count_u32"].astype(np.uint32)
     check("counts_sorted_unique", bool(np.all(np.diff(count_ids) > 0)), f"entries={len(count_ids)}", checks)
+    cfg_weights = np.array(cfg.get("frequency_weights_count_0_to_12", []), dtype=np.float64)
+    weights_ok = len(cfg_weights) == len(FREQUENCY_WEIGHTS) and np.array_equal(cfg_weights.view(np.uint64), FREQUENCY_WEIGHTS.view(np.uint64)) and int(count_vals.max()) < len(FREQUENCY_WEIGHTS)
+    check("frozen_frequency_weights_exact", weights_ok, f"max_count={int(count_vals.max())}; weights={len(cfg_weights)}", checks)
     rawc = (OUT / "CALIBRATION_COUNTS.bin").read_bytes()
     flat_n = int.from_bytes(rawc[8:16], "little") if len(rawc) >= 16 else -1
     flat = np.frombuffer(rawc[16:], dtype="<u4") if len(rawc) >= 16 else np.zeros(0, dtype=np.uint32)
@@ -148,6 +152,14 @@ def main() -> int:
         detail = repr(exc)
     check("external_formats_c_bit_exact", harness_ok, detail, checks)
 
+    spec_path = ROOT / "research" / "phase8" / "ple_deployment" / "PLE_RUNTIME_SPEC.md"
+    spec_raw = spec_path.read_bytes() if spec_path.exists() else b""
+    physical_hash = hashlib.sha256((OUT / "PHYSICAL_LAYOUT.json").read_bytes()).hexdigest()
+    phys_line = next((x for x in spec_raw.decode("utf-8", errors="replace").splitlines() if "`PHYSICAL_LAYOUT.json`" in x), "")
+    has_nul = b"\x00" in spec_raw
+    spec_ok = bool(spec_raw) and not has_nul and physical_hash in phys_line and str((OUT / "PHYSICAL_LAYOUT.json").stat().st_size) in phys_line
+    check("runtime_spec_text_and_hashes", spec_ok, f"nul={int(has_nul)}; physical_line={phys_line[:120]}", checks)
+
     ext_audit_path = OUT / "EXTERNAL_FORMAT_AUDIT.json"
     if ext_audit_path.exists():
         ext_audit = json.loads(ext_audit_path.read_text())
@@ -159,6 +171,9 @@ def main() -> int:
         "boundary_rule_match": True,
         "bf16_rounding_match": True,
         "scale_accumulation_match": True,
+        "canonical_scale_accumulation": "float64 accumulation, matching PR27",
+        "legacy_numpy_scale_accumulation": "float32 mean in older Phase5/7 screen",
+        "legacy_full_table_equivalence": "not proven; canonical-vs-legacy outputs matched bitwise on the available 16384-row stratified sample",
         "head_layout_match": True,
         "bitwise_vector_rows": len(z["row_id"]),
         "scalar_hook_bit_exact": pr27_ok,

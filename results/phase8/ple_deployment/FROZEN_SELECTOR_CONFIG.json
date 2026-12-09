@@ -50,6 +50,36 @@
       "random_threshold": 0.42
     }
   },
+  "frequency_weight_hexfloat_count_0_to_12": [
+    "0x1.0000000000000p+0",
+    "0x1.b17217f7d1cf8p+0",
+    "0x1.0c9f53d568185p+1",
+    "0x1.317217f7d1cf8p+1",
+    "0x1.4e020fbf6c69ap+1",
+    "0x1.65585fd151001p+1",
+    "0x1.7913957192d2cp+1",
+    "0x1.8a2b23f3bab73p+1",
+    "0x1.993ea7aad030bp+1",
+    "0x1.a6bb1bbb55516p+1",
+    "0x1.b2ee3b77f374cp+1",
+    "0x1.be116bcd39e7dp+1",
+    "0x1.c85042b318c51p+1"
+  ],
+  "frequency_weights_count_0_to_12": [
+    1.0,
+    1.6931471805599454,
+    2.0986122886681096,
+    2.386294361119891,
+    2.6094379124341005,
+    2.791759469228055,
+    2.9459101490553135,
+    3.0794415416798357,
+    3.1972245773362196,
+    3.302585092994046,
+    3.3978952727983707,
+    3.4849066497880004,
+    3.5649493574615367
+  ],
   "head_offsets": [
     0,
     10000019,
@@ -116,8 +146,8 @@
       1.4992868900299072
     ]
   },
-  "scale_rule": "float64 accumulation of mean squared row values, cast to float32, +1e-20, then BF16 round",
-  "selection_rule": "bits=2 iff score >= threshold; combined score=(1+log1p(calibration_count))*float32(gram_weighted_scalar1_error/row_energy); random control uses splitmix64_uniform(row_id)<fraction",
+  "scale_rule": "float64 products x_j*x_j accumulated left-to-right for j=0..127, divide by 128, sqrt, cast to float32, +1e-20, then BF16 round",
+  "selection_rule": "bits=2 iff score >= threshold; combined score=frequency_weight[count]*float32(gram_weighted_scalar1_error/row_energy), with frozen count weights and deterministic pairwise binary-tree Gram sums; random control uses splitmix64_uniform(row_id)<fraction",
   "source_phase7_commit": "3b33ae56a1b7bf3fc8c47458c8be08515c690797",
   "tie_rule": "score >= threshold; offline exact quota uses deterministic row-id tie-break",
   "total_rows": 160003584,

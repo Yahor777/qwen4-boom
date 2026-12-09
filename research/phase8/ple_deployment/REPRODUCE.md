@@ -23,7 +23,7 @@ Runtime-vector regeneration needs only committed compact inputs plus Phase7 stat
 - `results/phase7/ple_variable_rate/GRAM_BLOCKS.npz`
 - `results/phase7/ple_variable_rate/ALLOCATION_TRACE.csv`
 
-Global/external/multirate analysis regeneration additionally uses inherited local artifacts `data/phase6_random_rows.npz`, `data/phase5/ple_compensation/teacher_activations_s256_all.npz`, `PLE_RATE_DISTORTION.csv` and `DOMAIN_RESULTS.csv`; those analyses are already committed as CSV/JSON outputs and are not needed by the GPU runtime hook.
+Global/external/multirate analysis regeneration additionally uses inherited local artifacts `data/phase6_random_rows.npz`, `data/phase5/ple_compensation/teacher_activations_s256_all.npz`, `PLE_RATE_DISTORTION.csv` and `DOMAIN_RESULTS.csv`; those analyses are already committed as CSV/JSON outputs and are not needed by the GPU runtime hook. The optional random rows can be deterministically regenerated with `python3 experiments/phase6/ple_sensitive_coding/fetch_random_rows.py` using small HTTP Range reads, not a full checkpoint download.
 
 External format reference: `synchopate/llama-modchip` commit `8fbf10c`, `patches/llama-modchip-v4.1.0.patch`; pinned upstream llama.cpp `017c3a785bf2118947b3593f5f7696d4225f0306`. Their published PPL/MMLU are not used as measurements here.
 
