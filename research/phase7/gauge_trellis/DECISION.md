@@ -35,12 +35,13 @@ Weight channels are close to homogeneous:
 | contribution norm | **0.7481** | **7.210** | strong heterogeneity |
 | sensitivity | **2.534** | **34.927** | very strong heterogeneity |
 
-Global max/mean values: down RMS **1.594**, up RMS **1.634**, activation RMS **21.733**, contribution norm **24.747**, sensitivity **142.619**. Down-column q90/q10 is high (mean **13.88**) because q10 is near zero, but RMS/max row-scale heterogeneity is small; it does not create strong balancing leverage.
+Separate gate/up activation statistics are much more heterogeneous than weight rows: mean per-expert CV is **0.286** for gate preactivation RMS, **0.397** for SiLU(gate) RMS, **0.314** for up activation RMS, and **0.683** for their product. Global max/mean values: down RMS **1.594**, up RMS **1.634**, activation RMS **21.733**, contribution norm **24.747**, sensitivity **142.619**. Down-column q90/q10 is high (mean **13.88**) because q10 is near zero, but RMS/max row-scale heterogeneity is small; it does not create strong balancing leverage.
 
 Calibration Pearson correlations:
 
 - down RMS vs up RMS: **0.678**;
 - activation RMS vs contribution norm: **0.896**;
+- SiLU-gate RMS vs contribution norm: **0.790**; up-activation RMS vs contribution norm: **0.464**;
 - sensitivity vs contribution norm: **0.847**;
 - sensitivity vs down RMS: **0.059**;
 - sensitivity vs up RMS: **-0.061**.
@@ -98,7 +99,7 @@ Used upstream LookAtMyQuant commit `2d6dfc6528898fd09ed922d2edaad30aa6333cf4`:
 
 This is not a homemade QuIP/QTIP approximation. It is the existing upstream row-trellis implementation configuration. Dense reconstruction was used only for error evaluation; deployable representation is states/scales/rotation metadata. The shared 4096-entry FP64 trellis table has a 32,768-byte raw payload (34,542 bytes as the pinned serialized artifact) and is excluded from per-expert bits but reported in `PHYSICAL_LAYOUT.json` as shared deployment metadata.
 
-A separate single-matrix probe with a random PSD covariance completed in **3.94 s**; the full bounded Phase 7 measurement run completed in **139.1 s**. Therefore CPU feasibility is established for this bounded size. Full-model quantization remains a separate compute/engineering problem and was not attempted.
+A separate single-matrix probe with a random PSD covariance completed in **3.94 s**; the full bounded Phase 7 measurement run completed in **136.7 s**. Therefore CPU feasibility is established for this bounded size. Full-model quantization remains a separate compute/engineering problem and was not attempted.
 
 Measured joint results:
 

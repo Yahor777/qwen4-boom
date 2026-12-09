@@ -10,7 +10,7 @@ STOP для gauge route: если каналы почти однородны и 
 
 - CPU only, GPU не используется.
 - Pinned BF16 checkpoint `e45bb9529f2e6c3f4c2c91984926a3e1619f296d`; полный checkpoint не скачивается.
-- Layers 0, 10, 20, 39; по каждому слою выбираются top-8 experts только по calibration routing frequency.
+- Layers 0, 10, 20, 39; по каждому слою выбираются top-4 experts только по calibration routing frequency для scalar/QMoE controls.
 - Splits deterministic by row/domain: первые 60% calibration, следующие 20% validation, последние 20% test внутри каждого exact domain label. Validation/test не используются для выбора экспертов, scale vectors, bit allocation, covariance, permutation или thresholds.
 - Real routed activations из `data/phase5_activation_dump_test` и exact `.domains` sidecar.
 - Functional reference — original BF16 expert weights. Это SURROGATE относительно полного BF16 teacher, но MEASURED для bounded expert-subset experiment.
@@ -24,6 +24,6 @@ A identity; B down-column RMS equalization; C joint up/down RMS balancing `s=sqr
 
 ## Trellis reproduction
 
-Используется upstream LookAtMyQuant `opgraph.codes.RowTrellisCode` with included EMA table `trellis_L12_k1_T256_s0_ema.pt`, LDLQ and incoherence transforms, CPU via `OPGRAPH_DEVICE=cpu`. Это existing implementation, не homemade QTIP approximation. Bounded subset: top-2 calibration-frequency experts per layer, unbalanced identity and joint-balanced variants. Ограниченное покрытие не называется representative PASS.
+Используется upstream LookAtMyQuant `opgraph.codes.RowTrellisCode` with included EMA table `trellis_L12_k1_T256_s0_ema.pt`, LDLQ and incoherence transforms, CPU via `OPGRAPH_DEVICE=cpu`. Это existing implementation, не homemade QTIP approximation. Bounded subset: top-1 calibration-frequency expert per layer, unbalanced identity and joint-balanced variants; более широкий запуск не выполнялся из-за CPU cost и STOP-quality result. Ограниченное покрытие не называется representative PASS.
 
 Scalar controls: row-group affine q1/q2 and calibration-only mixed q1/q2 near 1.5/2.0 bpw, used only as same-byte controls at real bitpacked physical accounting. Это не повторение Phase 6 entropy sweep.

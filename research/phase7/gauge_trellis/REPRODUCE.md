@@ -42,7 +42,7 @@ python3 experiments/phase7/gauge_trellis/make_phase7_deliverables.py
 PYTHONPATH=src:. pytest -q tests/test_phase7_gauge_trellis.py
 ```
 
-Observed bounded runtime in this session: about 139 seconds for measurements. Observed test result: 6/6 passed for phase7 tests; 29/29 passed for the full test suite.
+Observed bounded runtime in this session: about 137 seconds for measurements. Observed test result: 6/6 passed for phase7 tests; 29/29 passed for the full test suite.
 
 ## Inputs
 
@@ -63,7 +63,7 @@ Split rule: inside each exact domain label, first 60% rows calibration, next 20%
 - `results/phase7/gauge_trellis/DATA_AUDIT.json`
 - `results/phase7/gauge_trellis/CHANNEL_CORRELATIONS.csv`
 
-`CHANNEL_STATS.npz` contains `layer_ids`, `expert_ids`, `up_norms`, `down_norms`, down-column max/q10/q50/q90 arrays, `gate_norms`, `contrib_norms`, `activation_rms`, `sensitivity`, `scale_vectors`, and calibration slot counts. `scale_vectors` axis 1 order is identity, downrms, joint, sensitivity.
+`CHANNEL_STATS.npz` contains `layer_ids`, `expert_ids`, `up_norms`/`down_norms` as root-mean-square row/column norms (a constant-factor rescaling of L2 norms), down-column max/q10/q50/q90 arrays, `gate_norms`, `contrib_norms`, intermediate-product `activation_rms`, separate gate preactivation/SiLU-gate/up RMS and q90 activation arrays, `sensitivity`, `scale_vectors`, and calibration slot counts. `scale_vectors` axis 1 order is identity, downrms, joint, sensitivity.
 
 `POSITION_ALIGNED_RESIDUALS.npz` is intentionally bounded and stores validation residuals for scalar1/trellis1 variants with per-sample sequence/token positions, routing weights, layer/expert identity, activation hashes, and reference-weight hash metadata.
 

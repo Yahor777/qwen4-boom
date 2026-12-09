@@ -54,6 +54,8 @@ def compute_channel_stats(x: torch.Tensor, ids, probs, layer: int, selected: lis
         "down_rms": np.zeros((nsel, inter), np.float32), "down_max": np.zeros((nsel, inter), np.float32),
         "down_q10": np.zeros((nsel, inter), np.float32), "down_q50": np.zeros((nsel, inter), np.float32), "down_q90": np.zeros((nsel, inter), np.float32),
         "up_norm": np.zeros((nsel, inter), np.float32), "gate_norm": np.zeros((nsel, inter), np.float32),
+        "gate_preact_rms": np.zeros((nsel, inter), np.float32), "gate_act_rms": np.zeros((nsel, inter), np.float32), "up_act_rms": np.zeros((nsel, inter), np.float32),
+        "gate_act_q90": np.zeros((nsel, inter), np.float32), "up_act_q90": np.zeros((nsel, inter), np.float32),
         "act_rms": np.zeros((nsel, inter), np.float32), "contrib_norm": np.zeros((nsel, inter), np.float32),
         "sensitivity": np.zeros((nsel, inter), np.float32), "slots": np.zeros(nsel, np.int64),
     }
@@ -74,14 +76,20 @@ def compute_channel_stats(x: torch.Tensor, ids, probs, layer: int, selected: lis
             xe = x[rows].double()
             g = xe @ torch.tensor(G).T
             u = xe @ torch.tensor(U).T
-            h = torch.nn.functional.silu(g) * u
+            sg = torch.nn.functional.silu(g)
+            h = sg * u
             w = slots["prob"][mask].double()[:, None]
             hw = h * w
+            stats["gate_preact_rms"][oe] = torch.sqrt((g * g).mean(0)).float().numpy()
+            stats["gate_act_rms"][oe] = torch.sqrt((sg * sg).mean(0)).float().numpy()
+            stats["up_act_rms"][oe] = torch.sqrt((u * u).mean(0)).float().numpy()
+            stats["gate_act_q90"][oe] = torch.quantile(sg.abs().float(), 0.9, dim=0).numpy()
+            stats["up_act_q90"][oe] = torch.quantile(u.abs().float(), 0.9, dim=0).numpy()
             stats["act_rms"][oe] = torch.sqrt((h * h).mean(0)).float().numpy()
             # Router-weighted output contribution norm per intermediate channel.
             contrib = (hw[:, :, None] * torch.tensor(D.T)[None, :, :]).norm(dim=2)
             stats["contrib_norm"][oe] = torch.sqrt((contrib * contrib).mean(0)).float().numpy()
-            # Exact diagonal first-order output sensitivity to perturbing each up/down paired channel mass.
+            # Calibration-only sensitivity proxy: routed-weighted squared intermediate activity times down-column squared mass.
             sens = ((h * h) * w * w).mean(0) * torch.tensor((D * D).mean(0))
             stats["sensitivity"][oe] = sens.float().numpy()
     return stats, slots
@@ -262,7 +270,7 @@ def main():
     x0, _ = load_layer_activation(args.activation_dump, args.layers[0])
     row_domain = domain_map(len(x0), corpus, tokenizer, domains_path)
     splits = stratified_splits(row_domain)
-    all_stats = {"layer_ids": [], "expert_ids": [], "up_norms": [], "down_norms": [], "down_max": [], "down_q10": [], "down_q50": [], "down_q90": [], "gate_norms": [], "contrib_norms": [], "activation_rms": [], "sensitivity": [], "scale_vectors": [], "slots": []}
+    all_stats = {"layer_ids": [], "expert_ids": [], "up_norms": [], "down_norms": [], "down_max": [], "down_q10": [], "down_q50": [], "down_q90": [], "gate_norms": [], "contrib_norms": [], "activation_rms": [], "gate_preact_rms": [], "gate_act_rms": [], "up_act_rms": [], "gate_act_q90": [], "up_act_q90": [], "sensitivity": [], "scale_vectors": [], "slots": []}
     rd_rows = []; tok_rows = []; corr_rows = []; residuals = []
     audit = {"layers": {}, "splits": {k: len(v) for k, v in splits.items()}, "seed": SEED, "revision": REV,
              "lookatmyquant_path": str(args.lookatmyquant.expanduser().resolve()),
@@ -286,6 +294,8 @@ def main():
             all_stats["layer_ids"].append(layer); all_stats["expert_ids"].append(ex)
             all_stats["up_norms"].append(stats["up_norm"][oe]); all_stats["down_norms"].append(stats["down_rms"][oe])
             all_stats["activation_rms"].append(stats["act_rms"][oe]); all_stats["sensitivity"].append(stats["sensitivity"][oe])
+            for key in ("gate_preact_rms", "gate_act_rms", "up_act_rms", "gate_act_q90", "up_act_q90"):
+                all_stats[key].append(stats[key][oe])
             all_stats["down_max"].append(stats["down_max"][oe]); all_stats["down_q10"].append(stats["down_q10"][oe]); all_stats["down_q50"].append(stats["down_q50"][oe]); all_stats["down_q90"].append(stats["down_q90"][oe]); all_stats["gate_norms"].append(stats["gate_norm"][oe]); all_stats["contrib_norms"].append(stats["contrib_norm"][oe])
             all_stats["scale_vectors"].append(np.stack([scales[k][oe] for k in ("identity", "downrms", "joint", "sensitivity")]))
             all_stats["slots"].append(int(stats["slots"][oe]))
@@ -376,7 +386,10 @@ def main():
         layer_ids=np.asarray(all_stats["layer_ids"], np.int16), expert_ids=np.asarray(all_stats["expert_ids"], np.int16),
         up_norms=np.asarray(all_stats["up_norms"], np.float32), down_norms=np.asarray(all_stats["down_norms"], np.float32),
         down_max=np.asarray(all_stats["down_max"], np.float32), down_q10=np.asarray(all_stats["down_q10"], np.float32), down_q50=np.asarray(all_stats["down_q50"], np.float32), down_q90=np.asarray(all_stats["down_q90"], np.float32), gate_norms=np.asarray(all_stats["gate_norms"], np.float32), contrib_norms=np.asarray(all_stats["contrib_norms"], np.float32),
-        activation_rms=np.asarray(all_stats["activation_rms"], np.float32), sensitivity=np.asarray(all_stats["sensitivity"], np.float32),
+        activation_rms=np.asarray(all_stats["activation_rms"], np.float32), gate_preact_rms=np.asarray(all_stats["gate_preact_rms"], np.float32),
+        gate_act_rms=np.asarray(all_stats["gate_act_rms"], np.float32), up_act_rms=np.asarray(all_stats["up_act_rms"], np.float32),
+        gate_act_q90=np.asarray(all_stats["gate_act_q90"], np.float32), up_act_q90=np.asarray(all_stats["up_act_q90"], np.float32),
+        sensitivity=np.asarray(all_stats["sensitivity"], np.float32),
         scale_vectors=np.asarray(all_stats["scale_vectors"], np.float32), calibration_slots=np.asarray(all_stats["slots"], np.int32))
     with (OUT / "RATE_DISTORTION.csv").open("w", newline="") as f:
         fields = ["layer", "expert", "projection", "method", "bytes", "original_parameters", "bpw", "validation_error", "test_error", "p90", "sample_count"]
@@ -391,7 +404,9 @@ def main():
     if all_stats["sensitivity"]:
         mats = {
             "down_rms": np.concatenate(all_stats["down_norms"]), "up_norm": np.concatenate(all_stats["up_norms"]),
-            "activation_rms": np.concatenate(all_stats["activation_rms"]), "sensitivity": np.concatenate(all_stats["sensitivity"]),
+            "activation_rms": np.concatenate(all_stats["activation_rms"]), "gate_preact_rms": np.concatenate(all_stats["gate_preact_rms"]),
+            "gate_act_rms": np.concatenate(all_stats["gate_act_rms"]), "up_act_rms": np.concatenate(all_stats["up_act_rms"]),
+            "sensitivity": np.concatenate(all_stats["sensitivity"]),
             "contrib_norm": np.concatenate(all_stats["contrib_norms"]),
         }
         corr = {}
