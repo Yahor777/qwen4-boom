@@ -170,7 +170,7 @@ def main() -> None:
                     "e160_total_bytes": per * 160 * LAYERS,
                     "e160_total_gb_decimal": per * 160 * LAYERS / 1e9,
                     "fits_strict_phase3_expert_budget": per * TOTAL_EXPERTS <= STRICT_EXPERT_BUDGET_BYTES,
-                    "evidence_type": "MEASURED_PACKING_ACCOUNTING_PROJECTED_TO_E256",
+                    "evidence_type": "PROJECTED",
                 })
 
     minimum_per_expert = min(x["bytes_per_expert"] for x in uniform)
@@ -197,7 +197,7 @@ def main() -> None:
         "minimum_implemented_uniform_e256_bytes": minimum_per_expert * TOTAL_EXPERTS,
         "storage_floor_verdict": "E256 cannot fit the Phase 3 strict expert budget with any implemented q2/q3/q4 format; even uniform nonuniform-q2-g128 exceeds it before quality validation",
         "uniform": uniform,
-        "evidence_type": "ANALYTICAL_EXACT_ARITHMETIC_FROM_MEASURED_PACKED_SHAPES",
+        "evidence_type": "ANALYTICAL",
     }
 
     if args.importance_csv:

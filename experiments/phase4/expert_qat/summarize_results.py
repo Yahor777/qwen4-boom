@@ -57,7 +57,7 @@ def summarize() -> dict:
             "validation_relative_squared_error_max": max(sq),
             "validation_relative_rms_error_mean": mean(rms),
             "roundtrip_exact_all": all(r["roundtrip_exact"] == "True" for r in rows),
-            "evidence_type": "SURROGATE_MEASURED_LOCAL",
+            "evidence_type": "SURROGATE",
         })
 
     qat_summary = []
@@ -85,7 +85,7 @@ def summarize() -> dict:
             "generalization_gap_validation_minus_calibration_mean": mean(after) - mean(cal_after),
             "roundtrip_exact_all": all(r["roundtrip_exact"] == "True" for r in rows),
             "train_wall_time_s_mean": mean([f(r["train_wall_time_s"]) for r in rows]),
-            "evidence_type": "SURROGATE_MEASURED_LOCAL",
+            "evidence_type": "SURROGATE",
         })
 
     split_files = sorted(glob.glob(str(OUT / "split_audit_l*_e*.json")))
@@ -104,7 +104,7 @@ def summarize() -> dict:
             "calibration_validation_row_overlap_max": max((x.get("calibration_validation_row_overlap", 0) for x in split_audits), default=None),
             "validation_used_for_training_any": any(x["validation_used_for_training"] for x in split_audits),
             "limitation": "splits are iid synthetic samples from the same diagonal aggregate-moment model, not independent real activation traces",
-            "evidence_type": "MEASURED_SPLIT_HASHES_PLUS_ANALYTICAL_LIMITATION",
+            "evidence_type": "MEASURED",
         },
         "bounded_gate": {
             "criterion": "at least 20% validation squared-output-error reduction at identical physical bytes",

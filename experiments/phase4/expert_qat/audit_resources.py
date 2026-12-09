@@ -37,7 +37,7 @@ def main() -> None:
     disk = shutil.disk_usage(ROOT)
     cache_bytes = dir_bytes(ROOT / "data" / "phase4_hf_cache") + (imatrix.stat().st_size if imatrix.exists() else 0)
     audit = {
-        "evidence_type": "MEASURED_ENVIRONMENT_PLUS_ANALYTICAL_TEACHER_FEASIBILITY",
+        "evidence_type": "MEASURED",
         "platform": platform.platform(),
         "python": sys.version.split()[0],
         "cpu_threads": os.cpu_count(),
@@ -69,6 +69,7 @@ def main() -> None:
         "cache_bytes_including_imatrix": cache_bytes,
         "cache_budget_bytes": 2 * 1024**3,
         "bf16_teacher_end_to_end": {
+            "evidence_type": "ANALYTICAL",
             "available": False,
             "reason": "full BF16 checkpoint is about 105.842 GiB, no GPU is attached, CPU RAM is about 31 GiB, and full-model BF16 teacher logits cannot be produced within the 2 GiB checkpoint cache budget",
             "consequence": "final quality verdict cannot be GO; at best this session can produce local/SURROGATE QAT feasibility evidence",

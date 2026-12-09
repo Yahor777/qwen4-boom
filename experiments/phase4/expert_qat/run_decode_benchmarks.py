@@ -35,7 +35,8 @@ def main() -> None:
                     "single_expert_packed_matvec_ms": expert_ms,
                     "analytical_top8_single_thread_ms_per_token": expert_ms * 8,
                     "analytical_top8_single_thread_decode_tok_per_s_expert_only": 1000.0 / (expert_ms * 8),
-                    "evidence_type": "MEASURED_C_PROTOTYPE_LOCAL; top8 rate ANALYTICAL_EXTRAPOLATION",
+                    "evidence_type": "MEASURED",
+                    "top8_extrapolation_evidence_type": "ANALYTICAL",
                 })
         payload = {
             "note": "naive scalar C research kernel; not a llama.cpp/GGUF production kernel; matvec uses fp32 x and ignores threading/cache policy",

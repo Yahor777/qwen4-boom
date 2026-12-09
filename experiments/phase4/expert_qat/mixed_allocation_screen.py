@@ -142,7 +142,8 @@ def main() -> None:
         "choices": [{"kind": k, "bits": b, "group": g} for k, b, g in CHOICES],
         "experts": [{"layer": x["layer"], "expert": x["expert"], "output_influence": x["weight"]} for x in items],
         "scenarios": scenarios,
-        "evidence_type": "SURROGATE_MEASURED_LOCAL allocations; validation not used for assignment selection",
+        "evidence_type": "SURROGATE",
+        "evidence_note": "measured local surrogate allocations; validation not used for assignment selection",
     }
     out = OUT / "mixed_allocation_screen.json"
     out.write_text(json.dumps(payload, indent=2) + "\n")

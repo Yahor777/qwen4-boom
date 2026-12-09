@@ -396,7 +396,7 @@ def main() -> None:
                 "effective_bits_per_param": total_bytes * 8 / params,
                 "roundtrip_exact": rt,
                 **{f"validation_{k}": v for k, v in ev.items()},
-                "evidence_type": "SURROGATE_MEASURED_LOCAL",
+                "evidence_type": "SURROGATE",
             })
 
         for kind, bits, group in qat_grid:
@@ -411,7 +411,7 @@ def main() -> None:
                 "group": group,
                 "effective_bits_per_param": rec["physical_bytes_two_matrices"] * 8 / params,
                 **rec,
-                "evidence_type": "SURROGATE_MEASURED_LOCAL",
+                "evidence_type": "SURROGATE",
             })
 
         bench = benchmark_decode(gu_np, down_np, 3, 128)
@@ -419,7 +419,7 @@ def main() -> None:
             "layer": layer,
             "expert": expert,
             **bench,
-            "evidence_type": "MEASURED_PYTHON_PROTOTYPE_SURROGATE_FOR_RUNTIME",
+            "evidence_type": "SURROGATE",
         }, indent=2) + "\n")
         print(json.dumps({"done": [layer, expert], "elapsed_s": time.time() - t0}), flush=True)
 
