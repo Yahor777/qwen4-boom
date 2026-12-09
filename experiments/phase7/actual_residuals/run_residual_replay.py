@@ -293,7 +293,7 @@ def main():
     token_path = OUT / "TOKENWISE_LOGITS_QUALITY.csv"
     existing = []
     if token_path.exists():
-        replay_ids = {name for name, _kind, _path in arms}
+        replay_ids = {name for name, _kind, _path in arms} | set(direct_methods)
         with token_path.open() as f:
             existing = [row for row in csv.DictReader(f) if row.get("candidate_id") not in replay_ids]
     tfields = ["sequence_id", "token_position", "domain", "reference_id", "candidate_id", "local_residual_norm", "reference_norm", "kl", "delta_nll", "same_top1"]
