@@ -260,6 +260,7 @@ function Invoke-Completion {
     [int]$FillContext,
     [string]$CacheMode,
     [int]$RepeatIndex,
+    [int]$ColdIndex,
     [string]$Label,
     [int]$ProcessId,
     [string]$ServerStdout,
@@ -276,7 +277,7 @@ function Invoke-Completion {
     timings_per_token = $false
     return_tokens = $true
   } | ConvertTo-Json -Compress
-  $responseFile = Join-Path $OutDir ("{0}_{1}_ctx{2}_draft{3}_run{4}_response_{5}.json" -f $Label,$CacheMode,$FillContext,$DraftMax,$RepeatIndex,$runId)
+  $responseFile = Join-Path $OutDir ("{0}_{1}_ctx{2}_draft{3}_cold{4}_run{5}_response_{6}.json" -f $Label,$CacheMode,$FillContext,$DraftMax,$ColdIndex,$RepeatIndex,$runId)
   $watch = [System.Diagnostics.Stopwatch]::StartNew()
   $response = $null
   $errorText = ''
@@ -362,9 +363,9 @@ foreach ($fill in $FillContexts) {
       $baseTokens = Get-BaseTokens $serverPort
       for ($cold=1; $cold -le $ColdRuns; $cold++) {
         $prompt = New-FilledPrompt $baseTokens $fill $cold
-        Invoke-Completion -Port $serverPort -PromptTokens $prompt -DraftMax $draft -FillContext $fill -CacheMode 'cold' -RepeatIndex $cold -Label $label -ProcessId $serverProcess.Id -ServerStdout $server['stdout'] -ServerStderr $server['stderr'] | Out-Null
+        Invoke-Completion -Port $serverPort -PromptTokens $prompt -DraftMax $draft -FillContext $fill -CacheMode 'cold' -RepeatIndex $cold -ColdIndex $cold -Label $label -ProcessId $serverProcess.Id -ServerStdout $server['stdout'] -ServerStderr $server['stderr'] | Out-Null
         for ($warm=1; $warm -le $WarmRuns; $warm++) {
-          $response = Invoke-Completion -Port $serverPort -PromptTokens $prompt -DraftMax $draft -FillContext $fill -CacheMode 'warm' -RepeatIndex $warm -Label $label -ProcessId $serverProcess.Id -ServerStdout $server['stdout'] -ServerStderr $server['stderr']
+          $response = Invoke-Completion -Port $serverPort -PromptTokens $prompt -DraftMax $draft -FillContext $fill -CacheMode 'warm' -RepeatIndex $warm -ColdIndex $cold -Label $label -ProcessId $serverProcess.Id -ServerStdout $server['stdout'] -ServerStderr $server['stderr']
           if ($cold -eq 1 -and $warm -eq 1) {
             $key = "$fill-$label"
             $baselineCorrectness[$key] = $response
