@@ -10,6 +10,7 @@ The central result is not another storage observation. It is an execution-placem
 |---|---:|---:|
 | width96, CPU experts | feasible | 5.42 serialized / 5.83 ideal-overlap |
 | width96, full GPU experts | feasible with 512 MiB reserve | 68.45 |
+| width112, full GPU experts | feasible with 512 MiB reserve | 66.79 |
 | width128, full GPU experts | feasible with 512 MiB reserve | 65.99 |
 | width256, partial GPU experts | feasible, 59.8% experts on GPU | 4.31 serialized / 4.63 ideal-overlap |
 | width512, partial GPU experts | feasible, 29.9% experts on GPU | 2.24 serialized / 2.32 ideal-overlap |
