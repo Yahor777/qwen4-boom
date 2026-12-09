@@ -429,6 +429,10 @@ int main(int argc, char** argv) {
   std::uniform_real_distribution<float> xd(-1.0f, 1.0f);
 
   std::ofstream csv(outcsv);
+  if (!csv) {
+    std::cerr << "failed to open output CSV: " << outcsv << "\n";
+    return 2;
+  }
   csv << "kernel_id,matrix_shape,format,physical_bytes,nonzero_count,threads,batch_size,iterations,median_ns,p95_ns,peak_rss_bytes,logical_bytes_read,numerical_error\n";
   size_t nonzero=0;
   for (int r=0;r<rows;++r) for(int c=0;c<cols;++c) if (fixed2_get(m.fixed2,r,c,cols)) ++nonzero;
@@ -502,6 +506,11 @@ int main(int argc, char** argv) {
       csv << kernel_id << ',' << rows << 'x' << cols << ',' << ((kd.kind==0||kd.kind==1||kd.kind==4)?"qmoe_dict_u16":"fixed2bit_ternary") << ',' << phys << ',' << nonzero << ',' << threads << ',' << batch << ',' << iters << ',' << med << ',' << p95 << ',' << peak_rss_bytes() << ',' << uint64_t(logical) << ',' << err << "\n";
       std::cerr << kernel_id << " b" << batch << " t" << threads << " med " << med/1e6 << " ms err " << err << "\n";
     }
+  }
+  csv.flush();
+  if (!csv) {
+    std::cerr << "failed to finish writing output CSV: " << outcsv << "\n";
+    return 3;
   }
   return 0;
 }
