@@ -301,8 +301,8 @@ Conclusion: MTP is worth benchmarking because it is the strongest measured runti
 - can clone/build current mainline llama.cpp with `GGML_VULKAN=ON`;
 - downloads a selected Unsloth quant plus the required second engram file;
 - measures baseline, MTP depth2/depth3 and `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1` variants;
-- repeats identical prompts to expose cache/repetition regressions;
-- writes raw logs plus CSV and machine JSON.
+- keeps one persistent `llama-server` runtime per configuration and sends repeated HTTP completion requests to it, so repeat measurements can expose cache/checkpoint regressions instead of accidentally resetting the runtime;
+- parses throughput from response JSON `timings` and writes raw server logs, response JSON files, CSV and machine metadata.
 
 Example:
 
