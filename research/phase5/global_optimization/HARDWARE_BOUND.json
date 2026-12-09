@@ -1,0 +1,99 @@
+{
+  "conclusions": {
+    "rx570_100tok_per_s": "NO-GO analytically: even the dense-path-only bandwidth ceiling is 142.7 tok/s at impossible 100% utilization and about 92.8 tok/s at 65%; CPU expert compute requires about 69% of idealized Ryzen 5600 peak before dequantization/overhead. External RX570 MoE measurement is only 24.6-27.9 tok/s.",
+    "storage": "A sub-10GB arithmetic rate point exists only with unvalidated Q1_0 experts plus the failed-quality 1GB PLE artifact; existing quality-measured complete artifacts are 21.27-37.30GB.",
+    "strict_profile": "NO-GO: 2-core idealized expert-only ceiling is about 48.6 tok/s at 100% utilization before all other compute, and prior optimistic SSD/cache bound is about 1.67 tok/s."
+  },
+  "decode_model": {
+    "active_routed_bytes_per_token_q1_hypothetical": 182976512.0,
+    "active_routed_bytes_per_token_unsloth_iq1s": 231211008.0,
+    "cpu_side_routed_shared_router_gflops_per_token": 2.3068671999999997,
+    "dense_weight_bytes_per_token_unsloth_iq1s": 1569460736,
+    "normal_decode_weight_bytes_per_token_q1_hypothetical": 1752437248.0,
+    "normal_decode_weight_bytes_per_token_unsloth_iq1s": 1800671744.0,
+    "ple_iq4_logical_lookup_bytes_per_token": 1152,
+    "ple_random_read_page_amplification_bytes_per_token_conservative": 65536,
+    "token_embedding_logical_lookup_bytes_per_token_ud_iq1s": 1152,
+    "total_linear_gflops_per_token": 6.64685184
+  },
+  "evidence_type": "ANALYTICAL_UPPER_BOUNDS_PLUS_EXTERNAL_MEASURED_REFERENCES",
+  "external_measured_references": {
+    "ista_gsq_h200_mtp": {
+      "accepted_drafted_tokens_fraction": [
+        0.42,
+        0.76
+      ],
+      "caveat": "Three greedy prompts on one H200; small sample.",
+      "speedup": [
+        0.9,
+        1.5
+      ]
+    },
+    "neuralangels_rx570_qwen36_35b_a3b": {
+      "caveat": "Qwen3.6-35B-A3B, not Qwen4 and not this user's exact PC.",
+      "context_tokens": 131072,
+      "decode_tok_per_s_mtp": [
+        24.6,
+        27.9
+      ],
+      "decode_tok_per_s_no_mtp": [
+        17.8,
+        19.5
+      ],
+      "system": "RX570 8GB Vulkan/RADV, Ryzen 7 3700X, 28GB DDR4, experts in RAM"
+    },
+    "unsloth_qwen4_high_end": {
+      "caveat": "RTX 5090-class reference only; cannot be transferred to RX570.",
+      "mtp_speedup": [
+        1.22,
+        1.3
+      ],
+      "rtx5090_ud_q4kxl_decode_no_draft": [
+        168.6,
+        174.9
+      ],
+      "rtx5090_ud_q4kxl_depth1": [
+        205.3,
+        224.0
+      ]
+    }
+  },
+  "strict_profile": {
+    "cpu_cores": 2,
+    "peak_fp32_flops_per_s": 112000000000.0,
+    "ram_bytes": 2147483648,
+    "ssd_bytes_per_s": 100000000.0,
+    "vram_bytes": 3221225472
+  },
+  "target_hardware": {
+    "cpu": {
+      "clock_hz_assumed": 3500000000.0,
+      "cores": 6,
+      "dram_measured_approx_bytes_per_s": 42000000000.0,
+      "dram_theoretical_bytes_per_s": 51200000000.0,
+      "fp32_flops_per_core_cycle_avx2_fma": 16,
+      "peak_fp32_flops_per_s": 336000000000.0
+    },
+    "gpu_memory_bandwidth_bytes_per_s": 224000000000.0,
+    "gpu_peak_fp32_flops_per_s": 5100000000000.0,
+    "pcie_gen3_x16_theoretical_bytes_per_s": 15754000000.0,
+    "ram_bytes": 25769803776,
+    "vram_bytes": 8589934592
+  },
+  "unmodeled_costs_make_bounds_optimistic": [
+    "KV/state traffic at 128K-1M context",
+    "dequantization instructions and type conversion",
+    "kernel launch, synchronization and PCIe latency",
+    "router nonlinearities, sampling and tokenizer overhead",
+    "OS/runtime memory allocator and page-cache interference",
+    "imperfect GPU/CPU overlap"
+  ],
+  "upper_bounds": {
+    "rx570_combined_weights_q1_100_percent_bw_tok_per_s": 127.82198064760605,
+    "rx570_dense_weights_only_100_percent_bw_tok_per_s": 142.72418217412482,
+    "rx570_dense_weights_only_65_percent_bw_tok_per_s": 92.77071841318114,
+    "ryzen5600_cpu_expert_compute_100_percent_utilization_tok_per_s": 145.65207741477275,
+    "strict_2core_cpu_expert_compute_100_percent_utilization_tok_per_s": 48.55069247159092,
+    "strict_ssd_prior_optimistic_cache_bound_tok_per_s": 1.672800267648043
+  }
+}
