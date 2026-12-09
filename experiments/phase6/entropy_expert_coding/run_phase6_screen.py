@@ -252,6 +252,12 @@ def main():
     else:
         corpus_path = ROOT / "experiments/phase6/entropy_expert_coding/mixed_activation_corpus.txt"
     corpus_sha256 = sha(corpus_path.read_bytes())
+    expected_corpus_sha256 = manifest.get("corpus_sha256")
+    if expected_corpus_sha256 and corpus_sha256 != expected_corpus_sha256:
+        raise RuntimeError(
+            f"corpus hash mismatch for {dump}: capture used sha256 {expected_corpus_sha256}, "
+            f"but {corpus_path} has sha256 {corpus_sha256}"
+        )
     row_domain = domain_map(rows, corpus_path, tokenizer_path)
     splits = stratified_splits(row_domain)
 
