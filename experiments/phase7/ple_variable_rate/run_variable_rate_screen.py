@@ -312,7 +312,6 @@ def main() -> None:
     adapter_sha = hashlib.sha256(adapter_path.read_bytes()).hexdigest()
 
     domain_rows, position_rows, pareto = [], [], []
-    eval_cache: dict[tuple[str, float], torch.Tensor] = {}
     allocation_actual_rows = []
     configs = []
     for f in FRACTIONS:
@@ -323,11 +322,8 @@ def main() -> None:
         spec = selectors[(sel, frac)]
         flat_ids = val_rows.reshape(-1)
         bits = assign_bits(flat_ids, stats, sel, frac, spec)
-        key = (sel, frac)
-        if key not in eval_cache:
-            qnp = mixed_scalar_quantize_embedding(val_emb_np, val_rows, bits)
-            eval_cache[key] = torch.from_numpy(qnp).float()
-        eq_base = eval_cache[key]
+        qnp = mixed_scalar_quantize_embedding(val_emb_np, val_rows, bits)
+        eq_base = torch.from_numpy(qnp).float()
         n2 = int(round(TOTAL_ROWS * frac))
         base_bytes = total_bytes(n2)
         alloc_frac = float(np.mean(bits == 2)) if len(bits) else 0.0
