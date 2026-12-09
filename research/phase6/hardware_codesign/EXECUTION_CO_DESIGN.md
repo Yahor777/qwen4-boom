@@ -52,7 +52,7 @@ Assumptions are deliberately conservative sensitivity values, not measurements: 
 | Schedule | Serialized accepted tok/s | Ideal-overlap envelope | Dominant bottleneck |
 |---|---:|---:|---|
 | normal, batch 1 | 55.68 | 92.77 | dense GPU weights, 10.779 ms |
-| MTP batch 3, assumed 1.35 accepted | 36.58 | 75.10 | CPU experts, 17.976 ms; dense GPU weights, 10.779 ms |
+| MTP batch 3, assumed 1.35 accepted | 38.30 | 75.10 | CPU experts, 17.976 ms; dense GPU weights, 10.779 ms |
 
 Traffic per MTP batch-3 verification step at 8K:
 
@@ -60,7 +60,8 @@ Traffic per MTP batch-3 verification step at 8K:
 |---|---:|
 | dense weights | 1,569.461 |
 | random-unique expert weights | 331.950 |
-| GDN recurrent state R/W | 377.487 |
+| GDN recurrent state R/W, external once per step | 125.829 |
+| MTP draft indexer+KV | 9.450 |
 | MTP draft weights incl. lm_head reuse | 668.056 |
 | indexer scan | 15.729 |
 | selected KV | 126.013 |
@@ -72,7 +73,7 @@ Important result: even under an **ideal overlap** model and an unproven 1.35 acc
 | Schedule | Serialized accepted tok/s | Ideal-overlap envelope | Attention/indexer time |
 |---|---:|---:|---:|
 | normal | 54.05 | 92.77 | 0.865 ms |
-| MTP batch 3 | 35.04 | 75.10 | 2.594 ms |
+| MTP batch 3 | 36.51 | 75.10 | 2.594 ms |
 
 At 128K the indexer scan is visible but still not dominant when cache is in VRAM. However the f16 KV+indexer cache with MTP is **3,690,987,520 bytes**, which already exceeds the strict 2 GiB RAM budget by itself.
 
@@ -81,7 +82,7 @@ At 128K the indexer scan is visible but still not dominant when cache is in VRAM
 | Schedule | Serialized accepted tok/s | Ideal-overlap envelope | Attention/indexer time |
 |---|---:|---:|---:|
 | normal | 11.46 | 14.36 | 69.637 ms |
-| MTP batch 3 | 5.51 | 6.46 | 208.912 ms |
+| MTP batch 3 | 5.25 | 6.46 | 208.912 ms target + 13.927 ms draft |
 
 The f16 attention KV+indexer cache with MTP at 1M is **29,527,900,160 bytes**. That exceeds the target machine's 24 GiB RAM before model weights, so long context forces offload, compression that changes math, smaller cache dtype, or a reduced context target. None of these is a lossless free win.
 
@@ -176,7 +177,7 @@ Approximate vocabulary pruning/top-k logits is explicitly **not lossless** and i
 
 ### 4.6 Fused Gated DeltaNet and hyper-connections
 
-The recurrent state lower bound is **125,829,120 bytes/token** read+write across 30 GDN layers. Fusing surrounding operations can remove intermediate activation traffic, but not this state traffic.
+Normal single-token decoding has a recurrent-state external memory lower bound of **125,829,120 bytes/token** read+write across 30 GDN layers. In batched verification the pinned ggml graph receives one state per sequence/layer and copies back one final state, so the schedule charges **125,829,120 bytes once per verification step** as optimistic external-memory traffic; rollback/replay can add acceptance-dependent traffic. Fusing surrounding operations can remove intermediate activation traffic, but not committed state traffic.
 
 Useful exact work:
 
@@ -185,7 +186,7 @@ Useful exact work:
 - keep state in device-local memory when the layer is GPU-resident;
 - batch verification positions carefully without changing recurrence semantics.
 
-At batch 3 this term is **377.49 MB/step** in the schedule. Fusion must be validated numerically because reduction/order changes are not automatically bit-exact.
+Fusion must be validated numerically because reduction/order changes are not automatically bit-exact.
 
 ### 4.7 QSA indexer and KV traffic
 
