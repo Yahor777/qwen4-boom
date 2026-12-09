@@ -104,7 +104,11 @@ def main() -> None:
         "sweep5_unweighted_l2_rel_improvement": 1.0 - agg["5"]["l2"] / agg["baseline_l2"],
         "materiality_threshold_predeclared": 0.05,
     }
-    pooled["close_as_insignificant"] = bool(pooled["sweep5_weighted_rel_improvement"] < 0.05 and pooled["sweep5_unweighted_l2_rel_improvement"] < 0.05)
+    # Closure is keyed to positive unweighted row-L2 gain: the weighted objective is trivially
+    # guaranteed to decrease when it is the exact flip objective, so a weighted-only decrease is
+    # not evidence of a deployable reconstruction improvement.
+    pooled["weighted_objective_tradeoff_significant"] = bool(pooled["sweep5_weighted_rel_improvement"] >= 0.05)
+    pooled["close_as_insignificant"] = bool(pooled["sweep5_unweighted_l2_rel_improvement"] < 0.05)
     result["pooled"] = pooled
     result["wall_time_s"] = time.time() - t0
     (OUT / "BINARY_ASSIGNMENT_DIAGNOSTIC.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
