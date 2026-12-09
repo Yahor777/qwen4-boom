@@ -4,6 +4,7 @@
 import csv
 import hashlib
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -20,6 +21,12 @@ SRC = DATA / "selector_src"
 OUT = ROOT / "results/phase8/reference_correct"
 PLE = Path("/home/ubuntu/models/qwen4-ista/ngram/Qwen4-35B-A3B-ngram-BF16.gguf")
 ROW_DUMP = DATA / "mixed_ple/reference/ple_rows.csv"
+PR24_COMMIT = "3b33ae56a1b7bf3fc8c47458c8be08515c690797"
+SELECTOR_FILES = {
+    "ROW_STATS.npz": "63442639900c6b212aa00cf59f8244ae8c1ea034e636795dd022180a0fb7b74c",
+    "GRAM_BLOCKS.npz": "9fa0108f0c49eec91fad09b78f84713a19bb431bfc22dc4a7e2bb3b092e3394d",
+    "ALLOCATION_TRACE.csv": "6e63bd1ed2d65087f955837fc598538b2598c488713b4835dddff187505036a6",
+}
 
 CENTERS = {
     1: np.array([-0.8020263314247131, 0.7969827055931091], dtype=np.float32),
@@ -81,9 +88,33 @@ def head_for(row_id):
     return int(hits[0])
 
 
+def ensure_selector_sources():
+    missing = [name for name, expected in SELECTOR_FILES.items() if not (SRC / name).exists() or sha256_file(SRC / name) != expected]
+    if not missing:
+        return
+    SRC.mkdir(parents=True, exist_ok=True)
+    if subprocess.run(["git", "cat-file", "-e", PR24_COMMIT], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+        subprocess.run(["git", "fetch", "origin", PR24_COMMIT], cwd=ROOT, check=True)
+    for name in missing:
+        expected = SELECTOR_FILES[name]
+        result = subprocess.run(
+            ["git", "show", f"{PR24_COMMIT}:results/phase7/ple_variable_rate/{name}"],
+            cwd=ROOT,
+            check=True,
+            stdout=subprocess.PIPE,
+        )
+        path = SRC / name
+        path.write_bytes(result.stdout)
+        actual = sha256_file(path)
+        if actual != expected:
+            path.unlink(missing_ok=True)
+            raise RuntimeError(f"selector artifact hash mismatch for {name}: got {actual}, expected {expected}")
+
+
 def main():
     if not ROW_DUMP.exists():
         raise RuntimeError(f"missing row dump {ROW_DUMP}; run reference capture first")
+    ensure_selector_sources()
     row_ids = set()
     with ROW_DUMP.open() as f:
         for row in csv.DictReader(f):
