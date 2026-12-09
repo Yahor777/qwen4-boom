@@ -4,7 +4,7 @@
 
 CPU-only kernel measurements were run on this VM: `Intel(R) Xeon(R) Processor`, 8 vCPU, AVX2+FMA, no AVX-512, no GPU. They are **not** Ryzen 5 5600 measurements and **not** RX570/Vulkan measurements.
 
-The benchmark matrices are synthetic controls generated with the PR #17 measured weighted zero fraction `0.8752225575347742` and balanced nonzero assignments. They are not extracted Qwen expert weights. For the reported `512x2048` seed the compressed payload is about 0.776 bits/param before overhead and 0.828 bits/param including amortized overhead, below the PR #17 measured total rate 0.907429 bits/param; timing is therefore a control measurement, not a real-weight distribution measurement. The compressed format implementation follows the PR #17 static QMoE dictionary construction and greedy longest-prefix pair coding.
+The benchmark matrices are synthetic controls generated with the PR #17 measured weighted zero fraction `0.8752225575347742` and balanced nonzero assignments. The matrix seed is `1234567` and the activation seed is `991`, both fixed in `qmoe_kernel_benchmark.cpp`. They are not extracted Qwen expert weights. For the reported `512x2048` seed the compressed payload is about 0.776 bits/param before overhead and 0.828 bits/param including amortized overhead, below the PR #17 measured total rate 0.907429 bits/param; timing is therefore a control measurement, not a real-weight distribution measurement. The compressed format implementation follows the PR #17 static QMoE dictionary construction and greedy longest-prefix pair coding.
 
 ## Build on Linux
 
