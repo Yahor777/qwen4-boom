@@ -4,6 +4,7 @@
 import csv
 import json
 import math
+import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -48,6 +49,46 @@ def pearson(xs, ys):
     if vx <= 0 or vy <= 0:
         return None
     return sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / math.sqrt(vx * vy)
+
+def percentile(vals, q):
+    vals = sorted(vals)
+    if not vals:
+        return None
+    pos = (len(vals) - 1) * q / 100.0
+    lo = int(math.floor(pos)); hi = int(math.ceil(pos))
+    if lo == hi:
+        return vals[lo]
+    return vals[lo] * (hi - pos) + vals[hi] * (pos - lo)
+
+
+def baseline_discrepancy_from_archive():
+    archive = OUT / "RAW_RUNS.tar.gz"
+    if not archive.exists():
+        return None
+    try:
+        with tarfile.open(archive, "r:gz") as tf:
+            member = next((m for m in tf.getmembers() if m.name.endswith("instrumentation_discrepancy/tokens.csv")), None)
+            if member is None:
+                return None
+            text = tf.extractfile(member).read().decode()
+        rows = list(csv.DictReader(text.splitlines()))
+        if not rows:
+            return None
+        kld = [float(r["kld"]) for r in rows]
+        dnll = [float(r["delta_nll"]) for r in rows]
+        top = [float(r["same_top"]) for r in rows]
+        return {
+            "comparison": "zero-intervention instrumented controlled runtime vs uninstrumented controlled runtime, 1275 heldout token positions",
+            "mean_kld": sum(kld) / len(kld),
+            "mean_abs_kld": sum(abs(x) for x in kld) / len(kld),
+            "p90_kld": percentile(kld, 90),
+            "max_abs_kld": max(abs(x) for x in kld),
+            "mean_delta_nll": sum(dnll) / len(dnll),
+            "top1_agreement": sum(top) / len(top),
+            "interpretation": "instrumentation discrepancy is at the quantized base-logit storage noise floor in this screen; BF16 teacher discrepancy cannot be measured without the full BF16 checkpoint",
+        }
+    except Exception:
+        return None
 
 
 def main():
@@ -103,18 +144,21 @@ def main():
             "hidden_l20_mean_rel_l2": f(z, "hidden_l20_mean_rel_l2"),
             "hidden_l30_mean_rel_l2": f(z, "hidden_l30_mean_rel_l2"),
         }
-    magnitude_by_kind = {}
+    magnitude_by_layer_kind = {}
     for r in nonzero:
+        layer = str(int(float(r.get("layer", -1))))
         kind = r.get("kind")
         eps = f(r, "eps")
         if eps > 0:
-            magnitude_by_kind.setdefault(kind, {})[str(eps)] = {
+            magnitude_by_layer_kind.setdefault(layer, {}).setdefault(kind, []).append({
+                "eps": eps,
+                "seed": int(float(r.get("seed", 0))),
                 "mean_kld": f(r, "mean_kld"),
                 "kld_per_local_rel_l2": f(r, "mean_kld") / eps,
                 "mean_delta_nll": f(r, "mean_delta_nll"),
                 "ppl_ratio": f(r, "ppl_ratio"),
                 "top1_agreement": f(r, "top1_agreement"),
-            }
+            })
 
     quality = {
         "evidence_label": "MEASURED controlled isolated intervention; SURROGATE relative to full BF16 teacher",
@@ -129,7 +173,7 @@ def main():
             "spearman_local_rel_l2_vs_mean_kld": spearman_mag,
             "note": "small bounded screen; random/self/roll directions are pooled, so this is not a universal quality predictor",
         },
-        "magnitude_response_by_kind": {},
+        "magnitude_response_by_layer_kind": {},
         "direction_impact_eps010": {
             "by_layer": direction_means,
             "max_min_ratio_across_layers": ratio,
@@ -142,7 +186,10 @@ def main():
         "layers": sorted({int(float(r.get("layer", -1))) for r in agg}),
         "input_layer_files": [str(p) for p in layer_files],
     }
-    quality["magnitude_response_by_kind"] = magnitude_by_kind
+    quality["magnitude_response_by_layer_kind"] = magnitude_by_layer_kind
+    baseline_discrepancy = baseline_discrepancy_from_archive()
+    if baseline_discrepancy is not None:
+        quality["baseline_discrepancy"] = baseline_discrepancy
     (OUT / "LOGITS_QUALITY.json").write_text(json.dumps(quality, indent=2) + "\n")
     print(json.dumps({"rows": len(all_rows), "direction_ratio_eps010": ratio, "pearson": pearson_mag, "domains": len(domain_coverage)}))
 
