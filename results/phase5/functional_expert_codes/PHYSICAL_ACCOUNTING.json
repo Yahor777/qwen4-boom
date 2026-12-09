@@ -1,0 +1,152 @@
+{
+  "activation_source": "real routed hidden-state rows captured from local IQ3_XXS GGUF runtime with BF16 ngram table; exact BF16 router applied to those rows; BF16 expert weights; input activation distribution is SURROGATE",
+  "calibration_slots": 2404,
+  "candidates": [
+    {
+      "effective_bits_per_original_parameter": 4.6255544026692705,
+      "method": "slbf_weight_budget2x",
+      "parameter_compression": 3.4590942679193497,
+      "physical_bytes": 58202944,
+      "variant": "bf16_factors"
+    },
+    {
+      "effective_bits_per_original_parameter": 4.6255544026692705,
+      "method": "slbf_lstsq_weight_budget2x",
+      "parameter_compression": 3.4590942679193497,
+      "physical_bytes": 58202944,
+      "variant": "bf16_factors"
+    },
+    {
+      "effective_bits_per_original_parameter": 3.594304402669271,
+      "method": "slbf_weight_budget4x",
+      "parameter_compression": 4.451569080288004,
+      "physical_bytes": 45226816,
+      "variant": "bf16_factors"
+    },
+    {
+      "effective_bits_per_original_parameter": 3.594304402669271,
+      "method": "slbf_lstsq_weight_budget4x",
+      "parameter_compression": 4.451569080288004,
+      "physical_bytes": 45226816,
+      "variant": "bf16_factors"
+    },
+    {
+      "effective_bits_per_original_parameter": 4.6255544026692705,
+      "method": "slbf_functional_budget2x",
+      "parameter_compression": 3.4590942679193497,
+      "physical_bytes": 58202944,
+      "variant": "bf16_factors"
+    },
+    {
+      "effective_bits_per_original_parameter": 1.1882069905598958,
+      "method": "slbf_functional_budget2x_q4",
+      "parameter_compression": 3.4590942679193497,
+      "physical_bytes": 14951104,
+      "variant": "affine_q4_factors"
+    },
+    {
+      "effective_bits_per_original_parameter": 2.344579060872396,
+      "method": "slbf_functional_budget2x_q8",
+      "parameter_compression": 3.4590942679193497,
+      "physical_bytes": 29501632,
+      "variant": "affine_q8_factors"
+    },
+    {
+      "effective_bits_per_original_parameter": 3.594304402669271,
+      "method": "slbf_functional_budget4x",
+      "parameter_compression": 4.451569080288004,
+      "physical_bytes": 45226816,
+      "variant": "bf16_factors"
+    },
+    {
+      "effective_bits_per_original_parameter": 0.9264882405598959,
+      "method": "slbf_functional_budget4x_q4",
+      "parameter_compression": 4.451569080288004,
+      "physical_bytes": 11657920,
+      "variant": "affine_q4_factors"
+    },
+    {
+      "effective_bits_per_original_parameter": 1.8250478108723958,
+      "method": "slbf_functional_budget4x_q8",
+      "parameter_compression": 4.451569080288004,
+      "physical_bytes": 22964416,
+      "variant": "affine_q8_factors"
+    },
+    {
+      "effective_bits_per_original_parameter": 7.755950927734375,
+      "method": "rescode_functional_budget2x",
+      "parameter_compression": 2.0629550812694895,
+      "physical_bytes": 97592448,
+      "variant": "bf16_factors"
+    },
+    {
+      "effective_bits_per_original_parameter": 1.9498291015625,
+      "method": "rescode_functional_budget2x_q4",
+      "parameter_compression": 2.0629550812694895,
+      "physical_bytes": 24534528,
+      "variant": "affine_q4_factors"
+    },
+    {
+      "effective_bits_per_original_parameter": 3.8887939453125,
+      "method": "rescode_functional_budget2x_q8",
+      "parameter_compression": 2.0629550812694895,
+      "physical_bytes": 48932352,
+      "variant": "affine_q8_factors"
+    },
+    {
+      "effective_bits_per_original_parameter": 3.253997802734375,
+      "method": "rescode_functional_budget4x",
+      "parameter_compression": 4.917159180611025,
+      "physical_bytes": 40944768,
+      "variant": "bf16_factors"
+    },
+    {
+      "effective_bits_per_original_parameter": 0.8184814453125,
+      "method": "rescode_functional_budget4x_q4",
+      "parameter_compression": 4.917159180611025,
+      "physical_bytes": 10298880,
+      "variant": "affine_q4_factors"
+    },
+    {
+      "effective_bits_per_original_parameter": 1.6319580078125,
+      "method": "rescode_functional_budget4x_q8",
+      "parameter_compression": 4.917159180611025,
+      "physical_bytes": 20534784,
+      "variant": "affine_q8_factors"
+    }
+  ],
+  "evidence": "MEASURED",
+  "execution_analysis": {
+    "exact_independent_expert_active_macs_per_token_expert": 3145728,
+    "rescode": {
+      "active_macs_formula_per_token_expert": "3*512*2048 + 3*rank*(512+2048)",
+      "cluster_reuse_cost_formula": "distinct_clusters_per_token*3*512*2048 + active_expert_slots*3*rank*(512+2048)",
+      "linear_execution_without_matrix_materialization": true,
+      "rank256_active_flops_ratio_vs_exact": 1.625,
+      "rank256_active_macs_per_token_expert": 5111808,
+      "rank256_best_case_top8_one_cluster_ratio_vs_exact": 0.75,
+      "rank384_active_flops_ratio_vs_exact": 1.9375,
+      "rank384_active_macs_per_token_expert": 6094848,
+      "rank384_best_case_top8_one_cluster_ratio_vs_exact": 1.0625
+    },
+    "slbf": {
+      "generation_cost_per_matrix_if_not_materialized": "even with precomputed U_j V_j products, weighted synthesis is O(m*r*2048) and adapter contraction is O(512*r*2048) MACs per expert/projection; naive regeneration from factors is worse",
+      "materialization_required_for_exact_active_execution": true,
+      "materialized_active_macs_per_token_expert": 3145728,
+      "stored_factor_macs_note": "SiLU Phi is inside the generated weight matrix, so exact low-cost linear execution is not available."
+    }
+  },
+  "labels": {
+    "activation_distribution": "SURROGATE",
+    "flops": "ANALYTICAL",
+    "full_layer_projection": "PROJECTED only if computed elsewhere; not used as PASS evidence",
+    "physical_sizes": "MEASURED from explicit tensor-record accounting implementation"
+  },
+  "original_bf16_bytes": 201326592,
+  "original_bf16_parameter_count": 100663296,
+  "router_sha256": "5f15094df25c2d8d8cef4c7b15fe72ba92daf3b25c01bc1e97fea68f72453a9a",
+  "scope": "layer0 top32 calibration-frequency experts; subset screen",
+  "split": "rows 0-511 calibration, rows 512-end validation; validation not used for training/clustering/quantization",
+  "validation_slots": 2392,
+  "x_sha256": "63b615bb09568f7660b7ddb1ccdacbcfb16bdba69c2fcdae8bb52fa2b9b2294c"
+}
