@@ -152,18 +152,41 @@ def main() -> None:
     dense_effect = effects1["proj_full_ls"]
     lora_effect = effects1["lora4_affine"]
     scalar2_row_effect = effects2["embed_lowrank16_row"]
-    minimal_md = "not run"
+    minimal_md = "| — | — | — | — | — |"
+    control_interpretation = "One-parameter controls не запускались: measurement CSV отсутствует, поэтому никакой вывод о scaling/attenuation не делается."
+    control_decision_bullet = "One-parameter scaling controls не запускались; вывод об attenuation artifact отсутствует."
     if control_rows:
         minimal_rows = []
-        for method in ["embed_scale_rowfit", "embed_scale_outputfit", "output_scale_ls"]:
+        control_means = {}
+        control_factors = {}
+        for method in ["none", "embed_scale_rowfit", "embed_scale_outputfit", "output_scale_ls"]:
             vals = [r for r in control_rows if r["bits"] == "1" and r["method"] == method and r["split"] == "validation"]
+            if not vals:
+                continue
             means = [fnum(r["mean"]) for r in vals]
             maxs = [fnum(r["max"]) for r in vals]
-            factor = fnum(vals[0]["fitted_factor"]) if vals else float("nan")
-            minimal_rows.append(
-                f"| `{method}` | {factor:.6f} | {sum(means) / len(means):.6f} | {max(means):.6f} | {max(maxs):.6f} |"
-            )
+            factor = fnum(vals[0]["fitted_factor"])
+            control_means[method] = sum(means) / len(means)
+            control_factors[method] = factor
+            if method != "none":
+                minimal_rows.append(
+                    f"| `{method}` | {factor:.6f} | {control_means[method]:.6f} | {max(means):.6f} | {max(maxs):.6f} |"
+                )
         minimal_md = "\n".join(minimal_rows)
+        if "none" in control_means and len(control_means) > 1:
+            best_control_reduction = max(control_means["none"] - v for k, v in control_means.items() if k != "none")
+            lowrank_reduction = none1["mean"] - agg(1, "embed_lowrank16_row", "all")["mean"]
+            control_interpretation = (
+                f"Maximum measured validation-mean reduction среди one-parameter controls равен {best_control_reduction:.6g} "
+                f"против {lowrank_reduction:.6g} у `embed_lowrank16_row`; baseline `none` в том же CSV равен {control_means['none']:.6f}. "
+                f"BF16 row-fit factor rounds to {control_factors.get('embed_scale_rowfit', float('nan')):.6f}, поэтому этот control является near-no-op при deployment precision. "
+                "Output attenuation может немного уменьшать worst-position tail, но не восстанавливает функционально важные направления. "
+                "Следовательно, улучшение `embed_lowrank16_row` нельзя объяснить trivial global shrinkage; вместе с тем rank-16 остаётся только weakest positive, а не доказанный end-to-end метод."
+            )
+            control_decision_bullet = (
+                f"One-parameter scaling controls не дают material mean improvement: measured reduction {best_control_reduction:.6g} "
+                f"против {lowrank_reduction:.6g} у rank-16, поэтому weak-positive low-rank effect не является trivial attenuation artifact."
+            )
 
     gram = sens["gram"]
     sens1 = sens["bits"]["1"]
@@ -290,13 +313,13 @@ Delta считается по тем же validation positions (`method - none`)
 
 ### One-parameter attenuation controls
 
-Эти controls проверяют, не является ли улучшение low-rank correction просто global shrinkage. fitting выполнен только на calibration; validation используется только для финального сравнения. `embed_scale_rowfit` — optimal input scale для row reconstruction, `embed_scale_outputfit` — input scale по calibration PLE-output MSE, `output_scale_ls` — scalar attenuation уже вычисленного PLE output.
+Эти controls проверяют, не является ли улучшение low-rank correction просто global shrinkage. fitting выполнен только на calibration; validation используется только для финального сравнения. `embed_scale_rowfit` — optimal input scale для row reconstruction, `embed_scale_outputfit` — input scale по calibration PLE-output MSE, `output_scale_ls` — scalar attenuation уже вычисленного PLE output. Как и остальные stored compensation weights в этом screen, factors округлены и evaluated в BF16 при бюджете 2 bytes.
 
 | control | fitted factor | validation mean | worst domain mean | worst observed position |
 |---|---:|---:|---:|---:|
 {minimal_md}
 
-Ни один one-parameter scaling control не даёт material validation-mean improvement относительно `none` (0.426284): лучший mean reduction всего около 1.2e-5 против 2.8e-2 у `embed_lowrank16_row`. Output attenuation может немного уменьшать worst-position tail, но не восстанавливает функционально важные направления. Поэтому улучшение `embed_lowrank16_row` нельзя объяснить trivial global shrinkage; вместе с тем rank-16 остаётся только weakest positive, а не доказанный end-to-end метод.
+{control_interpretation}
 
 ## Per-domain validation results, Scalar1, all positions
 
@@ -383,7 +406,7 @@ pytest -q tests/test_phase5_ple_compensation.py
 - Dense retraining — clear overfitting/control failure: calibration error **{dense1_cal['mean']:.6f}**, validation **{dense1['mean']:.6f}**, singleton **{dense1_rare['mean']:.6f}** против **{none_rare['mean']:.6f}** у `none`.
 - Output-trained low-rank имеет похожее mean improvement (**{out1['mean']:.6f}**), но worst observed validation position **{out1['maxpos']:.6f}** хуже **{none1['maxpos']:.6f}** у `none`; поэтому downstream-output objective не доказал tail safety.
 - LoRA+affine adaptation хуже baseline: validation **{lora1['mean']:.6f}**, singleton **{lora1_rare['mean']:.6f}**.
-- One-parameter scaling controls не дают material mean improvement (лучший reduction ~1.2e-5 против 2.8e-2 у rank-16), значит weak-positive low-rank effect не является trivial attenuation artifact.
+- {control_decision_bullet}
 - PR #15 controlled-surrogate references только для no-compensation: scalar1 mean/max domain KLD **0.095/0.186**, scalar2 **0.042/0.078**. Compensated candidates не имеют KLD measurements.
 
 ## GO/NO-GO/INCONCLUSIVE

@@ -91,15 +91,15 @@ Delta считается по тем же validation positions (`method - none`)
 
 ### One-parameter attenuation controls
 
-Эти controls проверяют, не является ли улучшение low-rank correction просто global shrinkage. fitting выполнен только на calibration; validation используется только для финального сравнения. `embed_scale_rowfit` — optimal input scale для row reconstruction, `embed_scale_outputfit` — input scale по calibration PLE-output MSE, `output_scale_ls` — scalar attenuation уже вычисленного PLE output.
+Эти controls проверяют, не является ли улучшение low-rank correction просто global shrinkage. fitting выполнен только на calibration; validation используется только для финального сравнения. `embed_scale_rowfit` — optimal input scale для row reconstruction, `embed_scale_outputfit` — input scale по calibration PLE-output MSE, `output_scale_ls` — scalar attenuation уже вычисленного PLE output. Как и остальные stored compensation weights в этом screen, factors округлены и evaluated в BF16 при бюджете 2 bytes.
 
 | control | fitted factor | validation mean | worst domain mean | worst observed position |
 |---|---:|---:|---:|---:|
-| `embed_scale_rowfit` | 1.000293 | 0.426272 | 0.443430 | 0.734711 |
-| `embed_scale_outputfit` | 0.972241 | 0.427826 | 0.444586 | 0.712809 |
-| `output_scale_ls` | 0.966975 | 0.427200 | 0.443786 | 0.709892 |
+| `embed_scale_rowfit` | 1.000000 | 0.426284 | 0.443429 | 0.734477 |
+| `embed_scale_outputfit` | 0.972656 | 0.427797 | 0.444531 | 0.713126 |
+| `output_scale_ls` | 0.968750 | 0.427094 | 0.443712 | 0.711173 |
 
-Ни один one-parameter scaling control не даёт material validation-mean improvement относительно `none` (0.426284): лучший mean reduction всего около 1.2e-5 против 2.8e-2 у `embed_lowrank16_row`. Output attenuation может немного уменьшать worst-position tail, но не восстанавливает функционально важные направления. Поэтому улучшение `embed_lowrank16_row` нельзя объяснить trivial global shrinkage; вместе с тем rank-16 остаётся только weakest positive, а не доказанный end-to-end метод.
+Maximum measured validation-mean reduction среди one-parameter controls равен 0 против 0.0279956 у `embed_lowrank16_row`; baseline `none` в том же CSV равен 0.426284. BF16 row-fit factor rounds to 1.000000, поэтому этот control является near-no-op при deployment precision. Output attenuation может немного уменьшать worst-position tail, но не восстанавливает функционально важные направления. Следовательно, улучшение `embed_lowrank16_row` нельзя объяснить trivial global shrinkage; вместе с тем rank-16 остаётся только weakest positive, а не доказанный end-to-end метод.
 
 ## Per-domain validation results, Scalar1, all positions
 
