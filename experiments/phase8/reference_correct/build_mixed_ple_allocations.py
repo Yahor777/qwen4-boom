@@ -211,6 +211,13 @@ def main():
         "python_reference_sample": {"path": str(sample_path), "sha256": sha256_file(sample_path)},
         "validation_usage": "row values are encoding inputs; row frequency counts and thresholds are frozen calibration-only artifacts; no validation/test frequency, logits, or quality result used",
     }
+    allocation_meta = {
+        "format": "phase8-mixed-allocation-v1",
+        "row_dump_sha256": audit["row_dump"]["sha256"],
+        "row_dump_path": str(ROW_DUMP),
+        "tables": {name: meta["sha256"] for name, meta in table_meta.items()},
+    }
+    (DATA / "ple_alloc_meta.json").write_text(json.dumps(allocation_meta, indent=2) + "\n")
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "MIXED_PLE_ALLOCATION_AUDIT.json").write_text(json.dumps(audit, indent=2) + "\n")
     print(json.dumps({"unique_rows": len(row_ids), "tables": {k: v["scalar2_fraction_encountered_rows"] for k, v in table_meta.items()}, "counts": audit["counts"]}))

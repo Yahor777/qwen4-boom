@@ -163,6 +163,27 @@ def reference_meta(chunks):
     }
 
 
+def allocations_current(row_dump, arms):
+    meta_path = DATA / "ple_alloc_meta.json"
+    if not meta_path.exists():
+        return False
+    try:
+        meta = json.loads(meta_path.read_text())
+    except Exception:
+        return False
+    if meta.get("format") != "phase8-mixed-allocation-v1" or meta.get("row_dump_sha256") != file_sha256(row_dump):
+        return False
+    table_hashes = meta.get("tables", {})
+    for _name, _mode, alloc in arms:
+        if alloc is None:
+            continue
+        path = Path(alloc)
+        key = path.name.removeprefix("ple_alloc_").removesuffix(".csv")
+        if not path.exists() or table_hashes.get(key) != file_sha256(path):
+            return False
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--chunks", type=int, default=7)
@@ -203,6 +224,7 @@ def main():
                 shutil.rmtree(arm_dir)
         for alloc in DATA.glob("ple_alloc_*.csv"):
             alloc.unlink()
+        (DATA / "ple_alloc_meta.json").unlink(missing_ok=True)
         (DATA / "ple_quant_reference_sample.npz").unlink(missing_ok=True)
     if not REF.exists() or not row_dump.exists():
         r = run_process("reference", "dumponly", args.chunks, compare=False, row_dump=row_dump, timeout=max(1.0, min(180.0, args.budget_s)))
@@ -210,6 +232,11 @@ def main():
         if r["rc"] != 0:
             raise RuntimeError(f"reference generation failed: {r['log']}")
         meta_path.write_text(json.dumps(expected_meta, indent=2) + "\n")
+    if not allocations_current(row_dump, arms):
+        for alloc in DATA.glob("ple_alloc_*.csv"):
+            alloc.unlink()
+        (DATA / "ple_alloc_meta.json").unlink(missing_ok=True)
+        (DATA / "ple_quant_reference_sample.npz").unlink(missing_ok=True)
     missing_allocations = [Path(alloc) for _name, _mode, alloc in arms if alloc is not None and not Path(alloc).exists()]
     if missing_allocations:
         builder = ROOT / "experiments/phase8/reference_correct/build_mixed_ple_allocations.py"

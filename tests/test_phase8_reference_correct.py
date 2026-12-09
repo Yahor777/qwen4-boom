@@ -148,3 +148,23 @@ def test_consolidated_control_audit_includes_hidden_and_all_pass():
     for cand in ("zero_control", "native_iq3_replacement"):
         row = all_row(data, cand)
         assert all(float(row[f"hidden_l{layer}_mean_rel_l2"]) == 0.0 for layer in (11, 20, 30))
+
+
+def test_allocation_fingerprint_tracks_row_dump(tmp_path, monkeypatch):
+    module = load_script("run_mixed_ple_validation.py")
+    monkeypatch.setattr(module, "DATA", tmp_path)
+    row_dump = tmp_path / "ple_rows.csv"
+    alloc = tmp_path / "ple_alloc_combined7.csv"
+    row_dump.write_text("row\n")
+    alloc.write_text("row_id,bits\n")
+    digests = {row_dump: "row-a", alloc: "alloc-a"}
+    monkeypatch.setattr(module, "file_sha256", lambda path: digests[Path(path)])
+    (tmp_path / "ple_alloc_meta.json").write_text(json.dumps({
+        "format": "phase8-mixed-allocation-v1",
+        "row_dump_sha256": "row-a",
+        "tables": {"combined7": "alloc-a"},
+    }))
+    arms = [("combined7", "mixed_combined7", alloc)]
+    assert module.allocations_current(row_dump, arms) is True
+    digests[row_dump] = "row-b"
+    assert module.allocations_current(row_dump, arms) is False
