@@ -72,6 +72,33 @@ def main() -> None:
         },
     )
 
+    # Recompute the reference ranking from calibration/weight-derived features.
+    # This catches accidental or malicious heldout filtering that a simple overlap
+    # count cannot detect: the persisted target dictionary must be exactly the
+    # top-scoring rows of the split-independent random pool.
+    fit_ids, _, choice_meta, _ = screen.choose_rows(traces, int(manifest["fit_rows"]), 384)
+    fit_u16 = screen.fetch_rows(fit_ids, workers=1)
+    fit_rows = screen.bf16_u16_to_f32(fit_u16).reshape(len(fit_ids), screen.WIDTH).copy()
+    _, ref_u16 = screen.fetch_reference_blocks(reference_blocks, rows_per_block, workers=1)
+    ref_rows = screen.bf16_u16_to_f32(ref_u16).reshape(len(raw_ref_ids), screen.WIDTH).copy()
+    hs, _ = screen.load_projections()
+    max_count = max(choice_meta["counts"]["calibration"].values()) if choice_meta["counts"]["calibration"] else 1
+    ref_density_raw = screen.density_proxy(ref_rows, fit_rows)
+    ref_density = screen.density_percentile(ref_density_raw, ref_density_raw)
+    ref_energy = np.sqrt(screen.projection_norms(ref_rows, raw_ref_ids, hs)).astype(np.float32)
+    recomputed_score, _ = screen.feature_scores(raw_ref_ids, ref_rows, choice_meta["counts"], choice_meta["breadth"], max_count, hs, ref_energy, ref_density)
+    selected_positions = np.sort(np.argsort(-recomputed_score)[:65536])
+    recomputed_ids = raw_ref_ids[selected_positions].astype(np.int64)
+    actual_ids = np.array(target_ref_rows, dtype=np.int64)
+    add(
+        "target_reference_ids_match_calibration_only_ranking",
+        len(actual_ids) == 65536 and np.array_equal(actual_ids, recomputed_ids),
+        {
+            "matching_rows": int((actual_ids == recomputed_ids).sum()) if len(actual_ids) == len(recomputed_ids) else -1,
+            "first_mismatch_position": int(np.nonzero(actual_ids != recomputed_ids)[0][0]) if len(actual_ids) == len(recomputed_ids) and not np.array_equal(actual_ids, recomputed_ids) else None,
+        },
+    )
+
     total_rows = 160_003_584
     bitmap = (total_rows + 7) // 8
     rank = ((total_rows + 4095) // 4096) * 4

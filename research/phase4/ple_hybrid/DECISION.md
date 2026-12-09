@@ -123,7 +123,7 @@ Per-domain unique-row overlap:
 - отсутствие end-to-end metrics, ошибочно помеченных как row screen;
 - непустые raw/aggregate outputs.
 
-Итог аудита: **10/10 checks passed**, `results/phase4/ple_hybrid/AUDIT.json`.
+Итог аудита: **11/11 checks passed**, `results/phase4/ple_hybrid/AUDIT.json`.
 
 Важная methodological correction после review: первоначальная фильтрация random references по heldout membership сама являлась использованием evaluation split и поэтому удалена. Теперь reference sample строго split-independent. В нём есть **34** случайных overlap rows из 67,584; ожидание для random sample — **34.745**, upper audit bound — **104.234**. Это не leakage: overlap не использовался для selection. В eval sample ровно **1** row входит в target reference dictionary. Sensitivity без этой row почти не меняет результат: target unseen error `0.839324` вместо `0.838929`, singleton `0.814285` вместо `0.813896`; verdict не меняется.
 
