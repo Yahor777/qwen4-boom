@@ -278,6 +278,7 @@ Frequency coverage insufficient для representative claim: validation median s
 # Если data/phase5_activation_dump_test отсутствует, сначала подготовьте capture.
 # Скрипт требует локальный llama.cpp checkout с activation hook patch и external
 # model shards; веса не коммитятся. Пути переопределяются LLAMA_CPP_ROOT/MODEL_FIRST/NGRAM_BF16/OUT_DIR/CORPUS.
+# OUT_DIR для нового capture должен отсутствовать или быть пустым; script не удаляет старые captures.
 # Capture пишет capture_manifest.json и копии corpus/domain labels; runner читает их
 # и проверяет sha256. Для non-default OUT_DIR передайте тот же путь через --activation-dump.
 # Custom corpus требует sidecar <corpus>.domains с одной меткой на строку либо --domain-labels.
