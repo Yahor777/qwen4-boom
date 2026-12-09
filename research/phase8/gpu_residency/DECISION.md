@@ -16,7 +16,7 @@ The central result is not another storage observation. It is an execution-placem
 | width512, partial GPU experts | feasible, 29.9% experts on GPU | 2.24 serialized / 2.32 ideal-overlap |
 | width256/512, hypothetical full GPU experts | **not feasible in 8 GiB** | 57.68 / 46.08 if memory limits are ignored |
 
-These are **analytical GPU bandwidth bounds combined with measured VM CPU controls**. They are not RX570 measurements.
+These are **analytical GPU bandwidth bounds combined with measured VM CPU controls**. They are not RX570 measurements. `SPECULATION_BREAK_EVEN.csv` is a sensitivity surface and does not enforce VRAM capacity: width256/512 full-GPU rows are hypothetical unless placement is feasible.
 
 ## Exact width arithmetic
 
@@ -29,7 +29,7 @@ q4_0/iq4_nl-style block accounting uses 18 physical bytes per 32 quantized value
 
 Complete totals apply the same reduced width to the MTP routed experts. `WIDTH_RUNTIME.csv` also keeps `original_mtp_*` totals for the conservative case where only the 40 main layers are narrowed. The table below is the **custom minimal width-adaptive layout**, not stock GGUF. It keeps gate/up at logical width while padding only the down-projection input stride. Stock-compatible uniform zero-padding is also reported in `WIDTH_RUNTIME.csv`: width112 becomes physically identical to width128 (`442,368` bytes/expert-layer), and width144 becomes width160 (`552,960` bytes/expert-layer). Thus the width112/144 savings below require format, graph, metadata, and kernel changes; they are not available in unmodified llama.cpp/GGUF.
 
-| width | bytes/expert-layer | all expert bytes | text complete bytes | multimodal complete bytes |
+| width | bytes/expert-layer | main-40-layer expert bytes | text complete bytes | multimodal complete bytes |
 |---:|---:|---:|---:|---:|
 | 96 | 331,776 | 3,397,386,240 | 8,262,855,904 | 9,165,678,048 |
 | 112 | 405,504 | 4,152,360,960 | 9,036,704,992 | 9,939,527,136 |

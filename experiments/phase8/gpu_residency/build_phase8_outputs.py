@@ -277,7 +277,7 @@ def model():
                 "max_possible_acceptance_ratio_needed":req/n,
                 "accepted_tok_s_at_assumed_1p0":(1.0/step if n>=1 else ""),"accepted_tok_s_at_assumed_1p35":(1.35/step if n>=1.35 else ""),"accepted_tok_s_at_assumed_1p5":(1.5/step if n>=1.5 else ""),"accepted_tok_s_at_assumed_2p0":(2.0/step if n>=2 else ""),
                 "feasible_at_100_if_required_acceptance_le_batch":req<=n,"feasible_at_100_if_required_acceptance_le_batch_direct_f16_qsa":req_f16<=n,
-                "evidence":"ANALYTICAL_FULL_GPU_EXPERT_SENSITIVITY; CUSTOM_MINIMAL_WIDTH_LAYOUT; acceptance/routing/draft cost not measured"
+                "evidence":"ANALYTICAL_FULL_GPU_EXPERT_SENSITIVITY; CUSTOM_MINIMAL_WIDTH_LAYOUT; CAPACITY_NOT_ENFORCED; acceptance/routing/draft cost not measured"
               })
     with (OUT/"SPECULATION_BREAK_EVEN.csv").open("w",newline="") as f:
         fields=list(rows[0]); wr=csv.DictWriter(f,fieldnames=fields); wr.writeheader(); wr.writerows(rows)
