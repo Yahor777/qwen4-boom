@@ -487,9 +487,14 @@ int main(int argc, char** argv) {
       // Payload-local bytes are exact for this benchmark; shared-format overhead is documented in REPRODUCE.md.
       size_t amortized_shared = (512*1024 + 4096) / (256*3);
       size_t phys = (kd.kind == 0 || kd.kind == 1 || kd.kind == 4) ? m.qmoe_payload_bytes + m.row_offsets.size()*4 + rows*8 + amortized_shared : m.fixed2_bytes + rows*8;
-      double logical = 0;
-      if (kd.kind == 0) logical = double(phys) + double(rows)*cols*4*2 + double(rows)*cols*batch*4 + double(rows)*batch*4;
-      else logical = double(phys) + double(rows)*cols*batch*4 + double(rows)*batch*4;
+      // Logical operand loads, not cache-line traffic: scalar kernels skip zero-weight activations.
+      // Batch-1 AVX2 loads full columns and masks zeros; batch-lane AVX2 skips zero columns.
+      double activation_loads = 0;
+      if (kd.kind == 0) activation_loads = double(rows)*cols*batch*4;
+      else if ((kd.kind == 3 || kd.kind == 4) && batch == 1) activation_loads = double(rows)*cols*4;
+      else activation_loads = double(nonzero)*batch*4;
+      double logical = double(phys) + activation_loads + double(rows)*batch*4;
+      if (kd.kind == 0) logical += double(rows)*cols*4*2; // decoded row write plus dense row read
       // AVX2 implementations stage one row of symbols in cache, never the whole matrix.
       if (kd.kind == 3 || kd.kind == 4) logical += double(rows)*cols*2;
       double err = rel_l2(out, ref);
