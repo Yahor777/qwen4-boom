@@ -44,7 +44,7 @@
 | 14 | trigram | 140002444 | 10000303 |
 | 15 | trigram | 150002747 | 10000339 |
 
-- в llama.cpp upstream `build_inp_ple` уже создаёт tensor `rows`. Для mixed-rate hook нельзя использовать текущий PR27 `ggml_map_custom1` без row ids; нужно использовать `ggml_map_custom2(ctx0, emb, rows, ...)` или эквивалентный side-channel. Row slice для token `t`, head `h`: `rows[t*16+h]`, value slice `emb[t*2048 + h*128 : +128]`.
+- в llama.cpp upstream `build_inp_ple` уже создаёт tensor `rows`. Для mixed-rate hook нельзя использовать текущий PR27 `ggml_map_custom1` без row ids; нужно использовать `ggml_map_custom2(ctx0, emb, rows, ...)` или эквивалентный side-channel. Row slice для token `t`, head `h`: `rows[t*16+h]`, value slice `emb[t*2048 + h*128 : +128]`. Обязательный порядок hook: сначала вычислить score/bits по original unquantized row values для всех rows в batch, затем записывать quantized values in-place; нельзя вычислять sensitivity после overwrite.
 
 ## 3. Frozen scalar quantization semantics
 
@@ -67,7 +67,7 @@ PR27 C++ hook использует double accumulation, те же centers, BF16 
 
 ## 4. Combined selector и random control
 
-Sparse calibration counts хранятся в `CALIBRATION_COUNTS.npz` как sorted `row_id_u32,count_u32`; absent row => count 0. Для C++ hook дополнительно supplied exact flat binary `CALIBRATION_COUNTS.bin`: magic `PLECNT1\0`, uint64 entry count, затем interleaved little-endian `row_id_u32,count_u32`. `RUNTIME_GRAM_BLOCKS.f32` — row-major little-endian `float32[16][128][128]`. Validation usage не используется.
+Sparse calibration counts хранятся в `CALIBRATION_COUNTS.npz` как sorted `row_id_u32,count_u32`; absent row => count 0. Для C++ hook дополнительно supplied exact flat binary `CALIBRATION_COUNTS.bin`: magic `PLECNT1\0`, uint64 little-endian entry count, затем sorted interleaved little-endian `row_id_u32,count_u32`. `RUNTIME_GRAM_BLOCKS.f32` — row-major little-endian `float32[16][128][128]`. Validation usage не используется.
 
 ```text
 e1 = scalar1(x) - x
