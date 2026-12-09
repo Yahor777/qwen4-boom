@@ -76,7 +76,7 @@ def qsa_parts(ctx, n):
     tiles = (n + 7)//8
     main = tiles*FULL_ATTN_LAYERS*scan_one_layer + n*FULL_ATTN_LAYERS*selected
     draft = max(0,n-1)*(scan_one_layer + selected)
-    catchup = tiles*scan_one_layer + n*selected
+    catchup = (tiles*scan_one_layer + n*selected) if n > 1 else 0
     return main, draft, catchup
 
 def measured_cpu_controls():
@@ -85,23 +85,25 @@ def measured_cpu_controls():
     if path.exists():
         rows=list(csv.DictReader(path.open()))
         for w in sorted({int(r["width"]) for r in rows}):
-            vals=[]
-            for pt in ["gate_up","down"]:
-                r=next(x for x in rows if int(x["width"])==w and x["projection_type"]==pt and x["kernel_id"]=="q4_fused_avx2" and x["threads"]=="6" and x["batch_size"]=="1")
-                vals.append(int(r["median_ns"])/1e9)
-            controls[w] = {"gate_up_s":vals[0], "down_s":vals[1], "expert_three_projection_s":2*vals[0]+vals[1]}
+            controls[w] = {}
+            for batch in [1,4]:
+                vals=[]
+                for pt in ["gate_up","down"]:
+                    r=next(x for x in rows if int(x["width"])==w and x["projection_type"]==pt and x["kernel_id"]=="q4_fused_avx2" and x["threads"]=="6" and x["batch_size"]==str(batch))
+                    vals.append(int(r["median_ns"])/1e9)
+                controls[w][f"batch{batch}_three_projection_s"] = 2*vals[0]+vals[1]
     return controls
 
-def cpu_expert_seconds(width, controls):
+def cpu_expert_seconds(width, controls, batch=4):
+    key=f"batch{batch}_three_projection_s"
     if width in controls:
-        return controls[width]["expert_three_projection_s"], "MEASURED_VM_CONTROL"
-    # linear interpolation in width between nearest measured controls; shape/cache effects make this projected only
+        return controls[width][key], "MEASURED_VM_CONTROL"
     keys=sorted(controls)
     if not keys: return 0.0, "MISSING"
     lo=max([k for k in keys if k<width], default=keys[0])
     hi=min([k for k in keys if k>width], default=keys[-1])
-    if lo==hi: return controls[lo]["expert_three_projection_s"], "MEASURED_NEAREST_VM_CONTROL"
-    a=controls[lo]["expert_three_projection_s"]; b=controls[hi]["expert_three_projection_s"]
+    if lo==hi: return controls[lo][key], "MEASURED_NEAREST_VM_CONTROL"
+    a=controls[lo][key]; b=controls[hi][key]
     return a+(b-a)*(width-lo)/(hi-lo), "PROJECTED_INTERPOLATED_VM_CONTROL"
 
 def complete_bytes(w, vision=True, ple=True):
@@ -113,12 +115,15 @@ def model():
     widths=[]
     for w in WIDTHS:
         z=width_layout(w)
-        cpu_proj, cpu_label = cpu_expert_seconds(w, controls)
+        cpu_proj, cpu_label = cpu_expert_seconds(w, controls, batch=4)
+        cpu_batch1, cpu_batch1_label = cpu_expert_seconds(w, controls, batch=1)
         gpu_bw_per_expert = z["bytes_per_expert_layer"]/RX570_BW
         gpu_flop_per_expert = (2*3*HIDDEN*w)/RX570_FP32
         z.update({
             "text_complete_bytes": complete_bytes(w, vision=False, ple=True),
             "multimodal_complete_bytes": complete_bytes(w, vision=True, ple=True),
+            "cpu_batch1_measured_or_projected_s_per_expert_layer_3proj": cpu_batch1,
+            "cpu_batch1_evidence": cpu_batch1_label,
             "cpu_measured_or_projected_s_per_expert_layer_3proj": cpu_proj,
             "cpu_evidence": cpu_label,
             "gpu_analytical_bandwidth_s_per_expert_layer_3proj": gpu_bw_per_expert,
@@ -128,7 +133,7 @@ def model():
         widths.append(z)
 
     with (OUT/"WIDTH_RUNTIME.csv").open("w",newline="") as f:
-        fields=["width","down_padded_width","bytes_per_expert_layer","gate_up_bytes_per_expert_layer","down_bytes_per_expert_layer","logical_params_per_expert_layer","bits_per_logical_param","experts_total_bytes","active_expert_bytes_per_token_batch1","expert_flops_per_token_batch1","text_complete_bytes","multimodal_complete_bytes","cpu_measured_or_projected_s_per_expert_layer_3proj","cpu_evidence","gpu_analytical_bandwidth_s_per_expert_layer_3proj","gpu_analytical_fp32_s_per_expert_layer_3proj","gpu_analytical_bound_s_per_expert_layer_3proj"]
+        fields=["width","down_padded_width","bytes_per_expert_layer","gate_up_bytes_per_expert_layer","down_bytes_per_expert_layer","logical_params_per_expert_layer","bits_per_logical_param","experts_total_bytes","active_expert_bytes_per_token_batch1","expert_flops_per_token_batch1","text_complete_bytes","multimodal_complete_bytes","cpu_batch1_measured_or_projected_s_per_expert_layer_3proj","cpu_batch1_evidence","cpu_measured_or_projected_s_per_expert_layer_3proj","cpu_evidence","gpu_analytical_bandwidth_s_per_expert_layer_3proj","gpu_analytical_fp32_s_per_expert_layer_3proj","gpu_analytical_bound_s_per_expert_layer_3proj"]
         wr=csv.DictWriter(f,fieldnames=fields); wr.writeheader(); wr.writerows([{k:z[k] for k in fields} for z in widths])
 
     # Placement scenarios. GPU is analytically charged for dense/core+MTP+cache; experts may be CPU or GPU.

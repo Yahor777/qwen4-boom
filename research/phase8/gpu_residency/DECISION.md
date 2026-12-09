@@ -8,11 +8,11 @@ The central result is not another storage observation. It is an execution-placem
 
 | configuration at 8K, batch-3 verification | placement | accepted tok/s, analytical |
 |---|---:|---:|
-| width96, CPU experts | feasible | 8.11 serialized / 9.07 ideal-overlap |
+| width96, CPU experts | feasible | 9.25 serialized / 10.52 ideal-overlap |
 | width96, full GPU experts | feasible with 512 MiB reserve | 68.45 |
 | width128, full GPU experts | feasible with 512 MiB reserve | 65.99 |
-| width256, partial GPU experts | feasible, 59.8% experts on GPU | 8.07 serialized / 9.24 ideal-overlap |
-| width512, partial GPU experts | feasible, 29.9% experts on GPU | 3.28 serialized / 3.46 ideal-overlap |
+| width256, partial GPU experts | feasible, 59.8% experts on GPU | 8.72 serialized / 10.10 ideal-overlap |
+| width512, partial GPU experts | feasible, 29.9% experts on GPU | 1.71 serialized / 1.76 ideal-overlap |
 | width256/512, hypothetical full GPU experts | **not feasible in 8 GiB** | 57.68 / 46.08 if memory limits are ignored |
 
 These are **analytical GPU bandwidth bounds combined with measured VM CPU controls**. They are not RX570 measurements.
@@ -38,18 +38,18 @@ Only width96 is below decimal 10 GB in the current multimodal+PLE accounting. Wi
 
 ## CPU measured controls
 
-The VM CPU benchmark was corrected to the actual q4_0 low/high-nibble layout. Warm 6-thread batch-1 medians for one expert layer, three projections:
+The VM CPU benchmark was corrected to the actual q4_0 low/high-nibble layout. Warm 6-thread batch-4 medians for one expert layer, three projections. Batch4 is the nearest measured upper control for batch3 verification; it computes one extra lane and is therefore conservative for routed verification compute:
 
-| width | measured/projected CPU time |
+| width | measured batch4 CPU control time |
 |---:|---:|
-| 96 | 160.0 us, measured VM control |
-| 112 | 208.0 us, interpolated VM control |
-| 128 | 256.0 us, measured VM control |
-| 144 | 272.8 us, interpolated VM control |
-| 256 | 390.5 us, measured VM control |
-| 512 | 598.9 us, measured VM control |
+| 96 | 138.0 us, measured VM control |
+| 112 | 216.8 us, measured VM control |
+| 128 | 181.8 us, measured VM control |
+| 144 | 265.1 us, measured VM control |
+| 256 | 357.2 us, measured VM control |
+| 512 | 1,179.3 us, measured VM control |
 
-These are synthetic randomized q4 controls on a shared Xeon VM, not Ryzen 5600 measurements and not extracted Qwen weights. Even width96 is roughly 53 us per projection on average, far above the user's 10.42 us/projection full-model allowance at 100 tok/s. VM timings are noisy because the machine is shared.
+These are synthetic randomized q4 controls on a shared Xeon VM, not Ryzen 5600 measurements and not extracted Qwen weights. Even width96 is roughly 46 us per projection on average, far above the user's 10.42 us/projection full-model allowance at 100 tok/s. VM timings are noisy because the machine is shared.
 
 ## GPU analytical bounds and speculative break-even
 
@@ -75,7 +75,7 @@ At 8K with a 512 MiB runtime reserve:
 - width96-144 full expert GPU residency is capacity-feasible;
 - width256 full expert residency is not feasible; only about 59.8% of expert bytes fit;
 - width512 full expert residency is not feasible; only about 29.9% fit;
-- because the CPU expert path is slow, partial residency for width256/512 collapses to single-digit or low-double-digit throughput.
+- because the CPU expert path is slow, partial residency for width256/512 collapses to single-digit throughput.
 
 Cache+state residency is exact f16 accounting, not allocator measurement:
 

@@ -98,6 +98,22 @@ static inline void dot8_avx(const int* qs, float scale, const float* x, int batc
         float s = 0;
         for (float v : tmp) s += v;
         outrow[0] += scale*s;
+    } else if (batch == 4) {
+        __m128 acc = _mm_loadu_ps(outrow);
+        for (int i = 0; i < 8; ++i) {
+            __m128 wv = _mm_set1_ps(scale*float(qs[i]-8));
+            __m128 xv = _mm_loadu_ps(x + size_t(i)*batch);
+            acc = _mm_add_ps(acc, _mm_mul_ps(wv, xv));
+        }
+        _mm_storeu_ps(outrow, acc);
+    } else if (batch == 8) {
+        __m256 acc = _mm256_loadu_ps(outrow);
+        for (int i = 0; i < 8; ++i) {
+            __m256 wv = _mm256_set1_ps(scale*float(qs[i]-8));
+            __m256 xv = _mm256_loadu_ps(x + size_t(i)*batch);
+            acc = _mm256_add_ps(acc, _mm256_mul_ps(wv, xv));
+        }
+        _mm256_storeu_ps(outrow, acc);
     } else {
         for (int i = 0; i < 8; ++i) {
             float w = scale*float(qs[i]-8);

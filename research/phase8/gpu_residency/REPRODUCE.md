@@ -30,12 +30,12 @@ g++ -O3 -mavx2 -mfma -fopenmp -std=c++17 \
   experiments/phase8/gpu_residency/int4_cpu_benchmark.cpp \
   -o /tmp/int4_cpu_benchmark
 
-for w in 96 128 256 512; do
-  /tmp/int4_cpu_benchmark "$w" 20 "/tmp/int4_w${w}.csv" >/dev/null
+for w in 96 112 128 144 256 512; do
+  /tmp/int4_cpu_benchmark "$w" 30 "/tmp/int4_w${w}.csv" >/dev/null
 done
 
 awk -F, 'NR==1 || $1!="kernel_id"' \
-  /tmp/int4_w96.csv /tmp/int4_w128.csv /tmp/int4_w256.csv /tmp/int4_w512.csv \
+  /tmp/int4_w96.csv /tmp/int4_w112.csv /tmp/int4_w128.csv /tmp/int4_w144.csv /tmp/int4_w256.csv /tmp/int4_w512.csv \
   > results/phase8/gpu_residency/INT4_CPU_BENCHMARK.csv
 
 python3 experiments/phase8/gpu_residency/build_phase8_outputs.py
@@ -94,5 +94,5 @@ If device creation, shader module creation, feature enablement, or dispatch fail
 - **MEASURED_VM_CONTROL:** CPU timings produced on this VM using synthetic q4 matrices.
 - **COMPILE_VALIDATED:** shader sources compiled by glslangValidator; no runtime execution.
 - **ANALYTICAL:** exact arithmetic or bandwidth-bound projections using explicit constants.
-- **PROJECTED_INTERPOLATED_VM_CONTROL:** CPU widths112/144 interpolated between measured widths.
+- **PROJECTED_INTERPOLATED_VM_CONTROL:** reserved for any width missing a direct control; the committed controls measure all six requested widths.
 - **BLOCKED:** RX570/Vulkan runtime execution, production llama.cpp validation, acceptance rates, routing reuse, and quality evaluation.

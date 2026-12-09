@@ -24,6 +24,7 @@ def test_exact_width_byte_accounting():
     assert int(rows[96]["multimodal_complete_bytes"]) == 9_533_728_224
     assert int(rows[112]["multimodal_complete_bytes"]) == 10_288_702_944
     assert int(rows[128]["text_complete_bytes"]) == 9_763_368_160
+    assert all(r["cpu_evidence"] == "MEASURED_VM_CONTROL" for r in rows.values())
 
 def test_placement_schemas_and_capacity_flags():
     rows = load("PLACEMENT_PARETO.csv")
