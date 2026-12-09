@@ -1,0 +1,3500 @@
+{
+  "args": {
+    "architectures": "e128_pr8,e160_pr8,perlayer_total5760_layer0,perlayer_total6080_layer0",
+    "batch_tokens": 224,
+    "cache_dir": "/home/ubuntu/repos/qwen4-boom/data/hf_cache_phase4",
+    "domains": "english,russian,polish,math,python,javascript,json_tool",
+    "epochs": 4,
+    "expert_train_mode": "lora",
+    "lr": 0.0003,
+    "modes": "router,output,combined",
+    "out_dir": "/home/ubuntu/repos/qwen4-boom/results/phase4/moe_distillation",
+    "smoke": false,
+    "smoke_experts": 12,
+    "steps_per_epoch": 4,
+    "tokens_per_domain": 64
+  },
+  "checkpoint": {
+    "repo": "Qwen/Qwen4-35B-A3B",
+    "revision": "e45bb9529f2e6c3f4c2c91984926a3e1619f296d",
+    "teacher_precision": "original BF16 weights upcast to FP32 for CPU computation"
+  },
+  "command": "experiments/phase4/moe_distillation/run_layer0_distillation.py --domains english,russian,polish,math,python,javascript,json_tool --architectures e128_pr8,e160_pr8,perlayer_total5760_layer0,perlayer_total6080_layer0 --modes router,output,combined --expert-train-mode lora --epochs 4 --steps-per-epoch 4 --tokens-per-domain 64 --batch-tokens 224 --lr 3e-4 --cache-dir /home/ubuntu/repos/qwen4-boom/data/hf_cache_phase4 --out-dir /home/ubuntu/repos/qwen4-boom/results/phase4/moe_distillation",
+  "domain_data": {
+    "english": {
+      "num_tokens": 13040,
+      "source_path": "/home/ubuntu/repos/qwen4-boom/experiments/phase4/moe_distillation/reference_inputs/english_source.txt",
+      "text_sha256": "39ffd9dd489be72e5bd9e2bb0917b19c0be76c62b4b87e9ba836302ca4c85f58",
+      "token_ids_sha256": "1d74126b30676306930fdb9ae6bab520bf911da082028615fc239b7cd8b72bdf"
+    },
+    "javascript": {
+      "num_tokens": 2048,
+      "source_path": "/home/ubuntu/repos/qwen4-boom/data/phase2b/javascript_2048.txt",
+      "text_sha256": "772b1eb8068ca87a11ac80fea7ab264f9449c1148ec5d73f3783b6b987862904",
+      "token_ids_sha256": "c3203c912f12e35acfb326f33dd0d17f1a3882e313b01546c7425003ae9eba42"
+    },
+    "json_tool": {
+      "num_tokens": 2048,
+      "source_path": "/home/ubuntu/repos/qwen4-boom/data/phase2b/json_tool_2048.txt",
+      "text_sha256": "4495e63e0e60819dc2189916df085617f3aca5d072eaf97f3609e004d4d60136",
+      "token_ids_sha256": "b221aa0828727eba6ab1ca4a4d41f54af00e6812cfc1874727e727653421203a"
+    },
+    "math": {
+      "num_tokens": 2048,
+      "source_path": "/home/ubuntu/repos/qwen4-boom/data/phase2b/math_2048.txt",
+      "text_sha256": "7dd29f2cada5b916bf376235219776e37d379df110d4d82304249ec9dd8ee762",
+      "token_ids_sha256": "412a00a60597022a7aa6bf9e978ef33e7effa7a830a6bdcf05cb5b5cf3a1acc0"
+    },
+    "polish": {
+      "num_tokens": 2048,
+      "source_path": "/home/ubuntu/repos/qwen4-boom/data/phase2b/polish_2048.txt",
+      "text_sha256": "a81bc40271cb560b0be131d3db5f5ba53d269b173eb5908c60206d1fee0b4e50",
+      "token_ids_sha256": "de59d0a92bc9959fb4ba609a9fb52c31670d18fc2f2762343bdbca577ca00f76"
+    },
+    "python": {
+      "num_tokens": 2048,
+      "source_path": "/home/ubuntu/repos/qwen4-boom/data/phase2b/python_2048.txt",
+      "text_sha256": "a9bff478faecd8ee83b86dd2d794fa4bc69bb0674bd404749a70f48e60e22f58",
+      "token_ids_sha256": "bf6c28f58b04433bf9fc2c4872d407af8ffab23cf1ffd2cab4f452d47dc9fb81"
+    },
+    "russian": {
+      "num_tokens": 2048,
+      "source_path": "/home/ubuntu/repos/qwen4-boom/data/phase2b/russian_2048.txt",
+      "text_sha256": "dc82de04c1590dc5aa0aef71575ea858af0bdffb52d3784537f48aeb05025772",
+      "token_ids_sha256": "1d923250e5d6b218fdadabd9ab5c6e53ced834b2570644fa85e5536826fcbaba"
+    }
+  },
+  "domains": [
+    "english",
+    "russian",
+    "polish",
+    "math",
+    "python",
+    "javascript",
+    "json_tool"
+  ],
+  "embeddings_meta": {
+    "calibration": {
+      "shape": [
+        7,
+        64,
+        2048
+      ],
+      "unique_tokens": 297
+    },
+    "test": {
+      "shape": [
+        7,
+        64,
+        2048
+      ],
+      "unique_tokens": 292
+    },
+    "validation": {
+      "shape": [
+        7,
+        64,
+        2048
+      ],
+      "unique_tokens": 270
+    }
+  },
+  "evidence_type": "MEASURED layer-level teacher-student feasibility screen; SURROGATE for end-to-end quality",
+  "git_sha_at_start": "eb63b08ac56356b853f5dbab7607d57ef037f65b",
+  "leakage_audit": {
+    "chunk_hashes": {
+      "english|calibration": "a144cf0746ee1ecc6127072814202dacfb3faeabd9f4f6e7444018e77cc4073a",
+      "english|test": "52419e18f925d2eae1d660fa6d747f065f3499328d8027433da2a66eedd9c904",
+      "english|validation": "cf22bf71fb7482f316d051455841902a1082cf8dbb680eff42f8567c3a0e6249",
+      "javascript|calibration": "db162192c09858144adc57b92dd34148ee4b863e0211bff2cb058e0809349275",
+      "javascript|test": "8cf2d1e64b7d4a0d5e4a15b073535b84c99019c635640267fbb7fda8b6b9e636",
+      "javascript|validation": "68b62f2532e5c605f41da2cce3af1dca62e481ee719306c4bc83eac0008480e7",
+      "json_tool|calibration": "ee703282f976462b089bdabe80e7948a52cbb75a8aa89912c9b86ba54873cdc7",
+      "json_tool|test": "59aca93f848a167a11c3bd567418eca0e6d6c9a34ead2f9981f817ab4328619d",
+      "json_tool|validation": "075dbc7f48d65cb310277673be0b5768f84fc0278a4e1c58ec71bf509e10c434",
+      "math|calibration": "15bc2fe80ec5acaf5ce5db083719ac8079239925db6d60dd34c40c12679cf2af",
+      "math|test": "e60ddd07227b6453aee93058ff0c71fb09f4e44d44a1dd9fa1a0931ec7368d86",
+      "math|validation": "33f15dd58bfd29d044eba4edae30eec0a720f87503c375c4519bbb77bbd6ca70",
+      "polish|calibration": "c05df22253fde7731d4cdfb035544a99e7e4a7078d95aa4a527f764cf6edc999",
+      "polish|test": "689dee3e467f1f646241d7a93495b0dab1560f00ceb23ebee5bf41aa2f3a7d25",
+      "polish|validation": "cc88ae361bfc5734bcbd22791ae5af269d93092c273eaf8b2f7e65f4b261e77d",
+      "python|calibration": "0bee9e413a13e09755cd2e1675111bc5d71afe230c5c201a8680d7c7174373fc",
+      "python|test": "3f8abc8d8ea6ba14e8c60e7093464632e51682514bcde04030e01bde99098a3e",
+      "python|validation": "bd796c637743c2ec55e4c17d9d3fb382a994e920b2e144f40d5100a5250ef6dd",
+      "russian|calibration": "53e9d6f11bf500e0f8420cd68003ce2f657af94a824dfe223619c646470b5406",
+      "russian|test": "d09f113a3fa5fd22aa302d9546adfa784a767246f537243f7f508f6010607aa9",
+      "russian|validation": "9995f0eab247418aab54de0808276a9e67235cdaed40126bf84d252b34c03b68"
+    },
+    "exact_chunk_collisions": [],
+    "method": "exact chunk token-id hash disjointness inside calibration/validation/test; split boundaries are disjoint by construction; PR8 output-influence selections are used, local-frequency selections are not used",
+    "status": "PASS"
+  },
+  "not_measured": [
+    "end-to-end PPL/KL/top-p agreement",
+    "complete-model physical artifact",
+    "model loading time",
+    "prefill/decode tokens per second",
+    "downstream hidden-state propagation beyond layer0 MLP output"
+  ],
+  "resource_usage": {
+    "cache_budget_bytes": 2147483648,
+    "cache_total_bytes": 1689654709,
+    "gpu_used": false,
+    "peak_rss_bytes": 9662005248,
+    "peak_vram_bytes": 0,
+    "wall_time_seconds": 89.28815293312073
+  },
+  "results": [
+    {
+      "analytic_size": {
+        "adapter_merge_note": "LoRA is mergeable into down_proj before quantization; unmerged bytes are training-artifact overhead, not necessary runtime overhead",
+        "bf16_expert_bytes_per_layer": 805306368,
+        "bf16_router_bytes_per_layer": 524288,
+        "evidence_type": "ANALYTICAL",
+        "experts_per_layer": 128,
+        "lora_rank_if_used": 8,
+        "projected_uniform_40layer_expert_payload_bytes": 32212254720,
+        "projected_unmerged_lora_bf16_bytes_40layer_uniform": 209715200,
+        "routed_expert_params_per_layer": 402653184,
+        "router_params_per_layer": 262144,
+        "scope": "one MoE layer only; excludes attention, PLE, non-expert tensors, metadata, serializer overhead and shared expert unless explicitly listed",
+        "shared_expert_bf16_bytes_per_layer": 6295552,
+        "shared_expert_params_per_layer": 3147776,
+        "unmerged_lora_bf16_bytes_per_layer": 5242880,
+        "unmerged_lora_params_per_layer": 2621440
+      },
+      "architecture": "e128_pr8",
+      "num_experts": 128,
+      "selected_experts_sha256": "1b958fa5cd35d074624bf7f7b0da07dee72b1be77873ef2e237f06a6d93beb94",
+      "trained": {
+        "combined": {
+          "test": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 101.44751739501953,
+                "output_mse_mean": 0.0002739180636126548,
+                "router_kl_mean": 0.0013882932253181934,
+                "teacher_mass_captured_by_student_top8_mean": 0.7048409581184387,
+                "teacher_survivor_mass_mean": 0.479245126247406,
+                "teacher_top8_survivor_weight_mean": 0.7079036831855774,
+                "top8_overlap_mean": 0.669921875
+              },
+              "javascript": {
+                "effective_experts_mean": 109.88893127441406,
+                "output_mse_mean": 0.00041360786417499185,
+                "router_kl_mean": 0.001794168259948492,
+                "teacher_mass_captured_by_student_top8_mean": 0.6604295372962952,
+                "teacher_survivor_mass_mean": 0.4739251732826233,
+                "teacher_top8_survivor_weight_mean": 0.6604295372962952,
+                "top8_overlap_mean": 0.599609375
+              },
+              "json_tool": {
+                "effective_experts_mean": 109.23114013671875,
+                "output_mse_mean": 0.00020233457325957716,
+                "router_kl_mean": 0.0019253217615187168,
+                "teacher_mass_captured_by_student_top8_mean": 0.6012373566627502,
+                "teacher_survivor_mass_mean": 0.45988503098487854,
+                "teacher_top8_survivor_weight_mean": 0.607672929763794,
+                "top8_overlap_mean": 0.5703125
+              },
+              "math": {
+                "effective_experts_mean": 99.08111572265625,
+                "output_mse_mean": 0.0001532372843939811,
+                "router_kl_mean": 0.0013109801802784204,
+                "teacher_mass_captured_by_student_top8_mean": 0.7175092101097107,
+                "teacher_survivor_mass_mean": 0.48119309544563293,
+                "teacher_top8_survivor_weight_mean": 0.720875084400177,
+                "top8_overlap_mean": 0.671875
+              },
+              "polish": {
+                "effective_experts_mean": 107.60098266601562,
+                "output_mse_mean": 0.0005278286407701671,
+                "router_kl_mean": 0.0016232867492362857,
+                "teacher_mass_captured_by_student_top8_mean": 0.6314436793327332,
+                "teacher_survivor_mass_mean": 0.47252410650253296,
+                "teacher_top8_survivor_weight_mean": 0.6324957013130188,
+                "top8_overlap_mean": 0.73046875
+              },
+              "python": {
+                "effective_experts_mean": 105.1540756225586,
+                "output_mse_mean": 0.00011448100849520415,
+                "router_kl_mean": 0.0015544097404927015,
+                "teacher_mass_captured_by_student_top8_mean": 0.7781544923782349,
+                "teacher_survivor_mass_mean": 0.483573317527771,
+                "teacher_top8_survivor_weight_mean": 0.7822243571281433,
+                "top8_overlap_mean": 0.71484375
+              },
+              "russian": {
+                "effective_experts_mean": 106.72176361083984,
+                "output_mse_mean": 0.00011210504453629255,
+                "router_kl_mean": 0.001427731942385435,
+                "teacher_mass_captured_by_student_top8_mean": 0.847542405128479,
+                "teacher_survivor_mass_mean": 0.4915409982204437,
+                "teacher_top8_survivor_weight_mean": 0.8617803454399109,
+                "top8_overlap_mean": 0.8125
+              }
+            },
+            "effective_experts_mean": 105.58935546875,
+            "output_mse_max": 0.005955388769507408,
+            "output_mse_mean": 0.00025678746169433,
+            "output_mse_median": 7.087577250786126e-05,
+            "output_mse_over_zero_baseline": 0.04113241285085678,
+            "output_mse_p90": 0.0006396601675078273,
+            "router_entropy_mean": 4.656339168548584,
+            "router_kl_mean": 0.0015748845180496573,
+            "teacher_mass_captured_by_student_top8_mean": 0.7058796286582947,
+            "teacher_mass_captured_by_student_top8_min": 0.0,
+            "teacher_survivor_mass_mean": 0.4774124324321747,
+            "teacher_survivor_mass_min": 0.4046688973903656,
+            "teacher_top8_survivor_weight_mean": 0.7104831337928772,
+            "teacher_top8_survivor_weight_min": 0.0,
+            "top1_agreement_conditional": 0.8906752467155457,
+            "top8_overlap_mean": 0.6813616156578064,
+            "usage_active_experts": 128,
+            "usage_max_share": 0.0365513376891613,
+            "zero_output_mse_mean": 0.006242946721613407
+          },
+          "test_mse_improvement_vs_untrained": 0.021596370952718047,
+          "train_info": {
+            "best": {
+              "epoch": 2,
+              "val_loss": 0.0014906449941918254
+            },
+            "checkpoint_selection": "fixed_final_epoch_validation_diagnostic_only",
+            "history": [
+              {
+                "epoch": 0,
+                "train_loss": 0.0014261027099564672,
+                "val_loss": 0.0014981355052441359,
+                "val_mse": 0.0003938825393561274,
+                "val_router_kl": 0.0021980800665915012
+              },
+              {
+                "epoch": 1,
+                "train_loss": 0.0014025368727743626,
+                "val_loss": 0.001491243951022625,
+                "val_mse": 0.00038789541576988995,
+                "val_router_kl": 0.0015635023592039943
+              },
+              {
+                "epoch": 2,
+                "train_loss": 0.00137723155785352,
+                "val_loss": 0.0014906449941918254,
+                "val_mse": 0.00038677288102917373,
+                "val_router_kl": 0.0014596644323319197
+              },
+              {
+                "epoch": 3,
+                "train_loss": 0.001402306486852467,
+                "val_loss": 0.0014917172957211733,
+                "val_mse": 0.00038799288449808955,
+                "val_router_kl": 0.001597374677658081
+              }
+            ]
+          },
+          "validation": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 103.23944091796875,
+                "output_mse_mean": 0.0004645822918973863,
+                "router_kl_mean": 0.0014133098302409053,
+                "teacher_mass_captured_by_student_top8_mean": 0.6744449734687805,
+                "teacher_survivor_mass_mean": 0.4815342426300049,
+                "teacher_top8_survivor_weight_mean": 0.6805853843688965,
+                "top8_overlap_mean": 0.626953125
+              },
+              "javascript": {
+                "effective_experts_mean": 111.79988098144531,
+                "output_mse_mean": 0.00047878597979433835,
+                "router_kl_mean": 0.0018040514551103115,
+                "teacher_mass_captured_by_student_top8_mean": 0.5234723091125488,
+                "teacher_survivor_mass_mean": 0.4602223038673401,
+                "teacher_top8_survivor_weight_mean": 0.5251295566558838,
+                "top8_overlap_mean": 0.5234375
+              },
+              "json_tool": {
+                "effective_experts_mean": 109.67255401611328,
+                "output_mse_mean": 0.00023395747120957822,
+                "router_kl_mean": 0.0019912095740437508,
+                "teacher_mass_captured_by_student_top8_mean": 0.5683643817901611,
+                "teacher_survivor_mass_mean": 0.4577263593673706,
+                "teacher_top8_survivor_weight_mean": 0.5702287554740906,
+                "top8_overlap_mean": 0.541015625
+              },
+              "math": {
+                "effective_experts_mean": 98.91009521484375,
+                "output_mse_mean": 0.00019095855532214046,
+                "router_kl_mean": 0.00144649064168334,
+                "teacher_mass_captured_by_student_top8_mean": 0.6981878280639648,
+                "teacher_survivor_mass_mean": 0.48109596967697144,
+                "teacher_top8_survivor_weight_mean": 0.6981878280639648,
+                "top8_overlap_mean": 0.662109375
+              },
+              "polish": {
+                "effective_experts_mean": 106.44001770019531,
+                "output_mse_mean": 0.0007303414749912918,
+                "router_kl_mean": 0.0014667062787339091,
+                "teacher_mass_captured_by_student_top8_mean": 0.617794394493103,
+                "teacher_survivor_mass_mean": 0.4769637882709503,
+                "teacher_top8_survivor_weight_mean": 0.6224494576454163,
+                "top8_overlap_mean": 0.69921875
+              },
+              "python": {
+                "effective_experts_mean": 106.1755599975586,
+                "output_mse_mean": 0.00021402967104222625,
+                "router_kl_mean": 0.0014531626366078854,
+                "teacher_mass_captured_by_student_top8_mean": 0.7200462222099304,
+                "teacher_survivor_mass_mean": 0.475086510181427,
+                "teacher_top8_survivor_weight_mean": 0.7251173257827759,
+                "top8_overlap_mean": 0.671875
+              },
+              "russian": {
+                "effective_experts_mean": 106.52651977539062,
+                "output_mse_mean": 0.00040329486364498734,
+                "router_kl_mean": 0.0016066926764324307,
+                "teacher_mass_captured_by_student_top8_mean": 0.741190493106842,
+                "teacher_survivor_mass_mean": 0.47864580154418945,
+                "teacher_top8_survivor_weight_mean": 0.7466477751731873,
+                "top8_overlap_mean": 0.712890625
+              }
+            },
+            "effective_experts_mean": 106.10914611816406,
+            "output_mse_max": 0.00914920773357153,
+            "output_mse_mean": 0.00038799291360192,
+            "output_mse_median": 0.0001235077070305124,
+            "output_mse_over_zero_baseline": 0.059010107070207596,
+            "output_mse_p90": 0.0009465161128900945,
+            "router_entropy_mean": 4.661134243011475,
+            "router_kl_mean": 0.001597374677658081,
+            "teacher_mass_captured_by_student_top8_mean": 0.6490715146064758,
+            "teacher_mass_captured_by_student_top8_min": 0.07174337655305862,
+            "teacher_survivor_mass_mean": 0.47303929924964905,
+            "teacher_survivor_mass_min": 0.39941394329071045,
+            "teacher_top8_survivor_weight_mean": 0.652620792388916,
+            "teacher_top8_survivor_weight_min": 0.07174337655305862,
+            "top1_agreement_conditional": 0.9338235259056091,
+            "top8_overlap_mean": 0.6339285969734192,
+            "usage_active_experts": 128,
+            "usage_max_share": 0.0354352667927742,
+            "zero_output_mse_mean": 0.00657502468675375
+          },
+          "validation_mse_improvement_vs_untrained": 0.01781098401726655
+        },
+        "output": {
+          "test": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 100.90678405761719,
+                "output_mse_mean": 0.0002779518545139581,
+                "router_kl_mean": -9.635334308200072e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.7079036831855774,
+                "teacher_survivor_mass_mean": 0.479245126247406,
+                "teacher_top8_survivor_weight_mean": 0.7079036831855774,
+                "top8_overlap_mean": 0.67578125
+              },
+              "javascript": {
+                "effective_experts_mean": 109.2458724975586,
+                "output_mse_mean": 0.0004149528976995498,
+                "router_kl_mean": 2.1628700608289364e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.6604295372962952,
+                "teacher_survivor_mass_mean": 0.4739251732826233,
+                "teacher_top8_survivor_weight_mean": 0.6604295372962952,
+                "top8_overlap_mean": 0.599609375
+              },
+              "json_tool": {
+                "effective_experts_mean": 108.31743621826172,
+                "output_mse_mean": 0.00022277311654761434,
+                "router_kl_mean": 2.9746007879083436e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.607672929763794,
+                "teacher_survivor_mass_mean": 0.45988503098487854,
+                "teacher_top8_survivor_weight_mean": 0.607672929763794,
+                "top8_overlap_mean": 0.578125
+              },
+              "math": {
+                "effective_experts_mean": 98.5224609375,
+                "output_mse_mean": 0.00015346138388849795,
+                "router_kl_mean": -3.527283798376857e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.720875084400177,
+                "teacher_survivor_mass_mean": 0.48119309544563293,
+                "teacher_top8_survivor_weight_mean": 0.720875084400177,
+                "top8_overlap_mean": 0.677734375
+              },
+              "polish": {
+                "effective_experts_mean": 105.60450744628906,
+                "output_mse_mean": 0.0005416726926341653,
+                "router_kl_mean": 2.029372669909435e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.6324957013130188,
+                "teacher_survivor_mass_mean": 0.47252410650253296,
+                "teacher_top8_survivor_weight_mean": 0.6324957013130188,
+                "top8_overlap_mean": 0.732421875
+              },
+              "python": {
+                "effective_experts_mean": 104.76286315917969,
+                "output_mse_mean": 0.00011097994865849614,
+                "router_kl_mean": -8.861989364561396e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.7822243571281433,
+                "teacher_survivor_mass_mean": 0.483573317527771,
+                "teacher_top8_survivor_weight_mean": 0.7822243571281433,
+                "top8_overlap_mean": 0.720703125
+              },
+              "russian": {
+                "effective_experts_mean": 105.2396469116211,
+                "output_mse_mean": 0.00011236771388212219,
+                "router_kl_mean": -9.774934639494859e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.8617803454399109,
+                "teacher_survivor_mass_mean": 0.4915409982204437,
+                "teacher_top8_survivor_weight_mean": 0.8617803454399109,
+                "top8_overlap_mean": 0.833984375
+              }
+            },
+            "effective_experts_mean": 104.65708923339844,
+            "output_mse_max": 0.005957138258963823,
+            "output_mse_mean": 0.00026202277513220906,
+            "output_mse_median": 6.98965959600173e-05,
+            "output_mse_over_zero_baseline": 0.041971009224653244,
+            "output_mse_p90": 0.0006626789108850062,
+            "router_entropy_mean": 4.64755916595459,
+            "router_kl_mean": -7.381238953385605e-10,
+            "teacher_mass_captured_by_student_top8_mean": 0.7104831337928772,
+            "teacher_mass_captured_by_student_top8_min": 0.0,
+            "teacher_survivor_mass_mean": 0.4774124324321747,
+            "teacher_survivor_mass_min": 0.4046688973903656,
+            "teacher_top8_survivor_weight_mean": 0.7104831337928772,
+            "teacher_top8_survivor_weight_min": 0.0,
+            "top1_agreement_conditional": 1.0,
+            "top8_overlap_mean": 0.6883370280265808,
+            "usage_active_experts": 128,
+            "usage_max_share": 0.0418526791036129,
+            "zero_output_mse_mean": 0.006242946721613407
+          },
+          "test_mse_improvement_vs_untrained": 0.0016489419270819816,
+          "train_info": {
+            "best": {
+              "epoch": 3,
+              "val_loss": 0.0003945441567339003
+            },
+            "checkpoint_selection": "fixed_final_epoch_validation_diagnostic_only",
+            "history": [
+              {
+                "epoch": 0,
+                "train_loss": 0.00032526656286790967,
+                "val_loss": 0.000394932139897719,
+                "val_mse": 0.000394932139897719,
+                "val_router_kl": 4.4274712784897474e-09
+              },
+              {
+                "epoch": 1,
+                "train_loss": 0.0003070319362450391,
+                "val_loss": 0.00039482529973611236,
+                "val_mse": 0.00039482529973611236,
+                "val_router_kl": 4.4274712784897474e-09
+              },
+              {
+                "epoch": 2,
+                "train_loss": 0.00028184475377202034,
+                "val_loss": 0.00039469735929742455,
+                "val_mse": 0.00039469735929742455,
+                "val_router_kl": 4.4274712784897474e-09
+              },
+              {
+                "epoch": 3,
+                "train_loss": 0.0003196669276803732,
+                "val_loss": 0.0003945441567339003,
+                "val_mse": 0.0003945441567339003,
+                "val_router_kl": 4.4274712784897474e-09
+              }
+            ]
+          },
+          "validation": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 102.64884185791016,
+                "output_mse_mean": 0.0004647951282095164,
+                "router_kl_mean": -1.1783042097590624e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.6805853843688965,
+                "teacher_survivor_mass_mean": 0.4815342426300049,
+                "teacher_top8_survivor_weight_mean": 0.6805853843688965,
+                "top8_overlap_mean": 0.63671875
+              },
+              "javascript": {
+                "effective_experts_mean": 110.8681869506836,
+                "output_mse_mean": 0.0004963123355992138,
+                "router_kl_mean": 8.72576411126147e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.5251295566558838,
+                "teacher_survivor_mass_mean": 0.4602223038673401,
+                "teacher_top8_survivor_weight_mean": 0.5251295566558838,
+                "top8_overlap_mean": 0.525390625
+              },
+              "json_tool": {
+                "effective_experts_mean": 108.6763916015625,
+                "output_mse_mean": 0.0002622206520754844,
+                "router_kl_mean": 1.7140786567892974e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.5702287554740906,
+                "teacher_survivor_mass_mean": 0.4577263593673706,
+                "teacher_top8_survivor_weight_mean": 0.5702287554740906,
+                "top8_overlap_mean": 0.54296875
+              },
+              "math": {
+                "effective_experts_mean": 98.50200653076172,
+                "output_mse_mean": 0.00018804270075634122,
+                "router_kl_mean": 1.9016294316998028e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.6981878280639648,
+                "teacher_survivor_mass_mean": 0.48109596967697144,
+                "teacher_top8_survivor_weight_mean": 0.6981878280639648,
+                "top8_overlap_mean": 0.662109375
+              },
+              "polish": {
+                "effective_experts_mean": 104.65250396728516,
+                "output_mse_mean": 0.0007313339156098664,
+                "router_kl_mean": -1.1686272394229036e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.6224494576454163,
+                "teacher_survivor_mass_mean": 0.4769637882709503,
+                "teacher_top8_survivor_weight_mean": 0.6224494576454163,
+                "top8_overlap_mean": 0.708984375
+              },
+              "python": {
+                "effective_experts_mean": 105.64290618896484,
+                "output_mse_mean": 0.00021457232651300728,
+                "router_kl_mean": -1.2173804186943471e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.7251173257827759,
+                "teacher_survivor_mass_mean": 0.475086510181427,
+                "teacher_top8_survivor_weight_mean": 0.7251173257827759,
+                "top8_overlap_mean": 0.6796875
+              },
+              "russian": {
+                "effective_experts_mean": 105.34635162353516,
+                "output_mse_mean": 0.00040453230030834675,
+                "router_kl_mean": 2.175257485248494e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.7466477751731873,
+                "teacher_survivor_mass_mean": 0.47864580154418945,
+                "teacher_top8_survivor_weight_mean": 0.7466477751731873,
+                "top8_overlap_mean": 0.720703125
+              }
+            },
+            "effective_experts_mean": 105.19102478027344,
+            "output_mse_max": 0.009149853140115738,
+            "output_mse_mean": 0.00039454418583773077,
+            "output_mse_median": 0.00012561416951939464,
+            "output_mse_over_zero_baseline": 0.06000649556517601,
+            "output_mse_p90": 0.001027725520543754,
+            "router_entropy_mean": 4.652560710906982,
+            "router_kl_mean": 4.4274712784897474e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.652620792388916,
+            "teacher_mass_captured_by_student_top8_min": 0.07174337655305862,
+            "teacher_survivor_mass_mean": 0.47303929924964905,
+            "teacher_survivor_mass_min": 0.39941394329071045,
+            "teacher_top8_survivor_weight_mean": 0.652620792388916,
+            "teacher_top8_survivor_weight_min": 0.07174337655305862,
+            "top1_agreement_conditional": 1.0,
+            "top8_overlap_mean": 0.6395089030265808,
+            "usage_active_experts": 128,
+            "usage_max_share": 0.0424107126891613,
+            "zero_output_mse_mean": 0.00657502468675375
+          },
+          "validation_mse_improvement_vs_untrained": 0.0012266923842295663
+        },
+        "router": {
+          "test": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 99.79905700683594,
+                "output_mse_mean": 0.00030540782609023154,
+                "router_kl_mean": 0.03987377882003784,
+                "teacher_mass_captured_by_student_top8_mean": 0.6428400874137878,
+                "teacher_survivor_mass_mean": 0.479245126247406,
+                "teacher_top8_survivor_weight_mean": 0.7079036831855774,
+                "top8_overlap_mean": 0.5546875
+              },
+              "javascript": {
+                "effective_experts_mean": 110.67723083496094,
+                "output_mse_mean": 0.0004526690172497183,
+                "router_kl_mean": 0.038849860429763794,
+                "teacher_mass_captured_by_student_top8_mean": 0.6241604685783386,
+                "teacher_survivor_mass_mean": 0.4739251732826233,
+                "teacher_top8_survivor_weight_mean": 0.6604295372962952,
+                "top8_overlap_mean": 0.54296875
+              },
+              "json_tool": {
+                "effective_experts_mean": 110.88386535644531,
+                "output_mse_mean": 0.0002430345193715766,
+                "router_kl_mean": 0.04327578842639923,
+                "teacher_mass_captured_by_student_top8_mean": 0.504345178604126,
+                "teacher_survivor_mass_mean": 0.45988503098487854,
+                "teacher_top8_survivor_weight_mean": 0.607672929763794,
+                "top8_overlap_mean": 0.447265625
+              },
+              "math": {
+                "effective_experts_mean": 98.12532043457031,
+                "output_mse_mean": 0.0001834558934206143,
+                "router_kl_mean": 0.03728635609149933,
+                "teacher_mass_captured_by_student_top8_mean": 0.6789241433143616,
+                "teacher_survivor_mass_mean": 0.48119309544563293,
+                "teacher_top8_survivor_weight_mean": 0.720875084400177,
+                "top8_overlap_mean": 0.591796875
+              },
+              "polish": {
+                "effective_experts_mean": 113.24190521240234,
+                "output_mse_mean": 0.0005491517949849367,
+                "router_kl_mean": 0.03635084256529808,
+                "teacher_mass_captured_by_student_top8_mean": 0.6025667190551758,
+                "teacher_survivor_mass_mean": 0.47252410650253296,
+                "teacher_top8_survivor_weight_mean": 0.6324957013130188,
+                "top8_overlap_mean": 0.6796875
+              },
+              "python": {
+                "effective_experts_mean": 104.1576156616211,
+                "output_mse_mean": 0.00018805591389536858,
+                "router_kl_mean": 0.04088571295142174,
+                "teacher_mass_captured_by_student_top8_mean": 0.6962637901306152,
+                "teacher_survivor_mass_mean": 0.483573317527771,
+                "teacher_top8_survivor_weight_mean": 0.7822243571281433,
+                "top8_overlap_mean": 0.603515625
+              },
+              "russian": {
+                "effective_experts_mean": 108.54396057128906,
+                "output_mse_mean": 0.00017741802730597556,
+                "router_kl_mean": 0.03924727439880371,
+                "teacher_mass_captured_by_student_top8_mean": 0.7176340818405151,
+                "teacher_survivor_mass_mean": 0.4915409982204437,
+                "teacher_top8_survivor_weight_mean": 0.8617803454399109,
+                "top8_overlap_mean": 0.634765625
+              }
+            },
+            "effective_experts_mean": 106.4898452758789,
+            "output_mse_max": 0.005435713101178408,
+            "output_mse_mean": 0.00029988473397679627,
+            "output_mse_median": 0.00012524986232165247,
+            "output_mse_over_zero_baseline": 0.048035766929388046,
+            "output_mse_p90": 0.0007262033759616315,
+            "router_entropy_mean": 4.663089275360107,
+            "router_kl_mean": 0.039395660161972046,
+            "teacher_mass_captured_by_student_top8_mean": 0.6381049156188965,
+            "teacher_mass_captured_by_student_top8_min": 0.0,
+            "teacher_survivor_mass_mean": 0.4774124324321747,
+            "teacher_survivor_mass_min": 0.4046688973903656,
+            "teacher_top8_survivor_weight_mean": 0.7104831337928772,
+            "teacher_top8_survivor_weight_min": 0.0,
+            "top1_agreement_conditional": 0.7234726548194885,
+            "top8_overlap_mean": 0.5792410969734192,
+            "usage_active_experts": 125,
+            "usage_max_share": 0.03125,
+            "zero_output_mse_mean": 0.006242946721613407
+          },
+          "test_mse_improvement_vs_untrained": -0.14261152037103075,
+          "train_info": {
+            "best": {
+              "epoch": 3,
+              "val_loss": 0.0014536387752741575
+            },
+            "checkpoint_selection": "fixed_final_epoch_validation_diagnostic_only",
+            "history": [
+              {
+                "epoch": 0,
+                "train_loss": 0.0013964924728497863,
+                "val_loss": 0.001466522691771388,
+                "val_mse": 0.00040486460784450173,
+                "val_router_kl": 0.010137598030269146
+              },
+              {
+                "epoch": 1,
+                "train_loss": 0.0013652786146849394,
+                "val_loss": 0.0014576552202925086,
+                "val_mse": 0.00041999653331004083,
+                "val_router_kl": 0.02423105761408806
+              },
+              {
+                "epoch": 2,
+                "train_loss": 0.0013316208496689796,
+                "val_loss": 0.0014544252771884203,
+                "val_mse": 0.0004282791051082313,
+                "val_router_kl": 0.03446219116449356
+              },
+              {
+                "epoch": 3,
+                "train_loss": 0.0013449033722281456,
+                "val_loss": 0.0014536387752741575,
+                "val_mse": 0.0004339032748248428,
+                "val_router_kl": 0.04055909439921379
+              }
+            ]
+          },
+          "validation": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 101.88743591308594,
+                "output_mse_mean": 0.0005037615774199367,
+                "router_kl_mean": 0.04105765372514725,
+                "teacher_mass_captured_by_student_top8_mean": 0.6313888430595398,
+                "teacher_survivor_mass_mean": 0.4815342426300049,
+                "teacher_top8_survivor_weight_mean": 0.6805853843688965,
+                "top8_overlap_mean": 0.55859375
+              },
+              "javascript": {
+                "effective_experts_mean": 112.72855377197266,
+                "output_mse_mean": 0.000518537126481533,
+                "router_kl_mean": 0.041345324367284775,
+                "teacher_mass_captured_by_student_top8_mean": 0.4608502686023712,
+                "teacher_survivor_mass_mean": 0.4602223038673401,
+                "teacher_top8_survivor_weight_mean": 0.5251295566558838,
+                "top8_overlap_mean": 0.4296875
+              },
+              "json_tool": {
+                "effective_experts_mean": 111.46511840820312,
+                "output_mse_mean": 0.0002893772325478494,
+                "router_kl_mean": 0.04399034008383751,
+                "teacher_mass_captured_by_student_top8_mean": 0.4771130084991455,
+                "teacher_survivor_mass_mean": 0.4577263593673706,
+                "teacher_top8_survivor_weight_mean": 0.5702287554740906,
+                "top8_overlap_mean": 0.42578125
+              },
+              "math": {
+                "effective_experts_mean": 97.48198699951172,
+                "output_mse_mean": 0.0002225043426733464,
+                "router_kl_mean": 0.039510298520326614,
+                "teacher_mass_captured_by_student_top8_mean": 0.6719814538955688,
+                "teacher_survivor_mass_mean": 0.48109596967697144,
+                "teacher_top8_survivor_weight_mean": 0.6981878280639648,
+                "top8_overlap_mean": 0.60546875
+              },
+              "polish": {
+                "effective_experts_mean": 111.18429565429688,
+                "output_mse_mean": 0.0007608103333041072,
+                "router_kl_mean": 0.03609105199575424,
+                "teacher_mass_captured_by_student_top8_mean": 0.5838966369628906,
+                "teacher_survivor_mass_mean": 0.4769637882709503,
+                "teacher_top8_survivor_weight_mean": 0.6224494576454163,
+                "top8_overlap_mean": 0.63671875
+              },
+              "python": {
+                "effective_experts_mean": 105.43745422363281,
+                "output_mse_mean": 0.00025844122865237296,
+                "router_kl_mean": 0.03879986330866814,
+                "teacher_mass_captured_by_student_top8_mean": 0.6691992878913879,
+                "teacher_survivor_mass_mean": 0.475086510181427,
+                "teacher_top8_survivor_weight_mean": 0.7251173257827759,
+                "top8_overlap_mean": 0.595703125
+              },
+              "russian": {
+                "effective_experts_mean": 106.51927185058594,
+                "output_mse_mean": 0.0004838914319407195,
+                "router_kl_mean": 0.04311911016702652,
+                "teacher_mass_captured_by_student_top8_mean": 0.6220045685768127,
+                "teacher_survivor_mass_mean": 0.47864580154418945,
+                "teacher_top8_survivor_weight_mean": 0.7466477751731873,
+                "top8_overlap_mean": 0.544921875
+              }
+            },
+            "effective_experts_mean": 106.6720199584961,
+            "output_mse_max": 0.008583515882492065,
+            "output_mse_mean": 0.0004339033330325037,
+            "output_mse_median": 0.00018128094961866736,
+            "output_mse_over_zero_baseline": 0.06599265336990356,
+            "output_mse_p90": 0.0009907085914164782,
+            "router_entropy_mean": 4.664191246032715,
+            "router_kl_mean": 0.04055909439921379,
+            "teacher_mass_captured_by_student_top8_mean": 0.5880619883537292,
+            "teacher_mass_captured_by_student_top8_min": 0.0,
+            "teacher_survivor_mass_mean": 0.47303929924964905,
+            "teacher_survivor_mass_min": 0.39941394329071045,
+            "teacher_top8_survivor_weight_mean": 0.652620792388916,
+            "teacher_top8_survivor_weight_min": 0.07174337655305862,
+            "top1_agreement_conditional": 0.75,
+            "top8_overlap_mean": 0.5424107313156128,
+            "usage_active_experts": 126,
+            "usage_max_share": 0.0265066958963871,
+            "zero_output_mse_mean": 0.00657502468675375
+          },
+          "validation_mse_improvement_vs_untrained": -0.098409462550334
+        }
+      },
+      "untrained_test": {
+        "domains": {
+          "english": {
+            "effective_experts_mean": 100.90678405761719,
+            "output_mse_mean": 0.00027822170522995293,
+            "router_kl_mean": -9.635334308200072e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.7079036831855774,
+            "teacher_survivor_mass_mean": 0.479245126247406,
+            "teacher_top8_survivor_weight_mean": 0.7079036831855774,
+            "top8_overlap_mean": 0.67578125
+          },
+          "javascript": {
+            "effective_experts_mean": 109.2458724975586,
+            "output_mse_mean": 0.0004152031324338168,
+            "router_kl_mean": 2.1628700608289364e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.6604295372962952,
+            "teacher_survivor_mass_mean": 0.4739251732826233,
+            "teacher_top8_survivor_weight_mean": 0.6604295372962952,
+            "top8_overlap_mean": 0.599609375
+          },
+          "json_tool": {
+            "effective_experts_mean": 108.31743621826172,
+            "output_mse_mean": 0.000224023824557662,
+            "router_kl_mean": 2.9746007879083436e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.607672929763794,
+            "teacher_survivor_mass_mean": 0.45988503098487854,
+            "teacher_top8_survivor_weight_mean": 0.607672929763794,
+            "top8_overlap_mean": 0.578125
+          },
+          "math": {
+            "effective_experts_mean": 98.5224609375,
+            "output_mse_mean": 0.00015378578973468393,
+            "router_kl_mean": -3.527283798376857e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.720875084400177,
+            "teacher_survivor_mass_mean": 0.48119309544563293,
+            "teacher_top8_survivor_weight_mean": 0.720875084400177,
+            "top8_overlap_mean": 0.677734375
+          },
+          "polish": {
+            "effective_experts_mean": 105.60450744628906,
+            "output_mse_mean": 0.0005424782866612077,
+            "router_kl_mean": 2.029372669909435e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.6324957013130188,
+            "teacher_survivor_mass_mean": 0.47252410650253296,
+            "teacher_top8_survivor_weight_mean": 0.6324957013130188,
+            "top8_overlap_mean": 0.732421875
+          },
+          "python": {
+            "effective_experts_mean": 104.76286315917969,
+            "output_mse_mean": 0.0001110313824028708,
+            "router_kl_mean": -8.861989364561396e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.7822243571281433,
+            "teacher_survivor_mass_mean": 0.483573317527771,
+            "teacher_top8_survivor_weight_mean": 0.7822243571281433,
+            "top8_overlap_mean": 0.720703125
+          },
+          "russian": {
+            "effective_experts_mean": 105.2396469116211,
+            "output_mse_mean": 0.00011244475172134116,
+            "router_kl_mean": -9.774934639494859e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.8617803454399109,
+            "teacher_survivor_mass_mean": 0.4915409982204437,
+            "teacher_top8_survivor_weight_mean": 0.8617803454399109,
+            "top8_overlap_mean": 0.833984375
+          }
+        },
+        "effective_experts_mean": 104.65708923339844,
+        "output_mse_max": 0.005957083310931921,
+        "output_mse_mean": 0.0002624555490911007,
+        "output_mse_median": 7.000918412813917e-05,
+        "output_mse_over_zero_baseline": 0.04204033315181732,
+        "output_mse_p90": 0.0006634650635533035,
+        "router_entropy_mean": 4.64755916595459,
+        "router_kl_mean": -7.381238953385605e-10,
+        "teacher_mass_captured_by_student_top8_mean": 0.7104831337928772,
+        "teacher_mass_captured_by_student_top8_min": 0.0,
+        "teacher_survivor_mass_mean": 0.4774124324321747,
+        "teacher_survivor_mass_min": 0.4046688973903656,
+        "teacher_top8_survivor_weight_mean": 0.7104831337928772,
+        "teacher_top8_survivor_weight_min": 0.0,
+        "top1_agreement_conditional": 1.0,
+        "top8_overlap_mean": 0.6883370280265808,
+        "usage_active_experts": 128,
+        "usage_max_share": 0.0418526791036129,
+        "zero_output_mse_mean": 0.006242946721613407
+      },
+      "untrained_validation": {
+        "domains": {
+          "english": {
+            "effective_experts_mean": 102.64884185791016,
+            "output_mse_mean": 0.00046497926814481616,
+            "router_kl_mean": -1.1783042097590624e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.6805853843688965,
+            "teacher_survivor_mass_mean": 0.4815342426300049,
+            "teacher_top8_survivor_weight_mean": 0.6805853843688965,
+            "top8_overlap_mean": 0.63671875
+          },
+          "javascript": {
+            "effective_experts_mean": 110.8681869506836,
+            "output_mse_mean": 0.0004967257846146822,
+            "router_kl_mean": 8.72576411126147e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.5251295566558838,
+            "teacher_survivor_mass_mean": 0.4602223038673401,
+            "teacher_top8_survivor_weight_mean": 0.5251295566558838,
+            "top8_overlap_mean": 0.525390625
+          },
+          "json_tool": {
+            "effective_experts_mean": 108.6763916015625,
+            "output_mse_mean": 0.0002636982244439423,
+            "router_kl_mean": 1.7140786567892974e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.5702287554740906,
+            "teacher_survivor_mass_mean": 0.4577263593673706,
+            "teacher_top8_survivor_weight_mean": 0.5702287554740906,
+            "top8_overlap_mean": 0.54296875
+          },
+          "math": {
+            "effective_experts_mean": 98.50200653076172,
+            "output_mse_mean": 0.0001884537487057969,
+            "router_kl_mean": 1.9016294316998028e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.6981878280639648,
+            "teacher_survivor_mass_mean": 0.48109596967697144,
+            "teacher_top8_survivor_weight_mean": 0.6981878280639648,
+            "top8_overlap_mean": 0.662109375
+          },
+          "polish": {
+            "effective_experts_mean": 104.65250396728516,
+            "output_mse_mean": 0.0007318389834836125,
+            "router_kl_mean": -1.1686272394229036e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.6224494576454163,
+            "teacher_survivor_mass_mean": 0.4769637882709503,
+            "teacher_top8_survivor_weight_mean": 0.6224494576454163,
+            "top8_overlap_mean": 0.708984375
+          },
+          "python": {
+            "effective_experts_mean": 105.64290618896484,
+            "output_mse_mean": 0.00021465827012434602,
+            "router_kl_mean": -1.2173804186943471e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.7251173257827759,
+            "teacher_survivor_mass_mean": 0.475086510181427,
+            "teacher_top8_survivor_weight_mean": 0.7251173257827759,
+            "top8_overlap_mean": 0.6796875
+          },
+          "russian": {
+            "effective_experts_mean": 105.34635162353516,
+            "output_mse_mean": 0.00040484691271558404,
+            "router_kl_mean": 2.175257485248494e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.7466477751731873,
+            "teacher_survivor_mass_mean": 0.47864580154418945,
+            "teacher_top8_survivor_weight_mean": 0.7466477751731873,
+            "top8_overlap_mean": 0.720703125
+          }
+        },
+        "effective_experts_mean": 105.19102478027344,
+        "output_mse_max": 0.009149677120149136,
+        "output_mse_mean": 0.0003950287646148354,
+        "output_mse_median": 0.00012578419409692287,
+        "output_mse_over_zero_baseline": 0.06008019670844078,
+        "output_mse_p90": 0.0010286085307598114,
+        "router_entropy_mean": 4.652560710906982,
+        "router_kl_mean": 4.4274712784897474e-09,
+        "teacher_mass_captured_by_student_top8_mean": 0.652620792388916,
+        "teacher_mass_captured_by_student_top8_min": 0.07174337655305862,
+        "teacher_survivor_mass_mean": 0.47303929924964905,
+        "teacher_survivor_mass_min": 0.39941394329071045,
+        "teacher_top8_survivor_weight_mean": 0.652620792388916,
+        "teacher_top8_survivor_weight_min": 0.07174337655305862,
+        "top1_agreement_conditional": 1.0,
+        "top8_overlap_mean": 0.6395089030265808,
+        "usage_active_experts": 128,
+        "usage_max_share": 0.0424107126891613,
+        "zero_output_mse_mean": 0.00657502468675375
+      }
+    },
+    {
+      "analytic_size": {
+        "adapter_merge_note": "LoRA is mergeable into down_proj before quantization; unmerged bytes are training-artifact overhead, not necessary runtime overhead",
+        "bf16_expert_bytes_per_layer": 1006632960,
+        "bf16_router_bytes_per_layer": 655360,
+        "evidence_type": "ANALYTICAL",
+        "experts_per_layer": 160,
+        "lora_rank_if_used": 8,
+        "projected_uniform_40layer_expert_payload_bytes": 40265318400,
+        "projected_unmerged_lora_bf16_bytes_40layer_uniform": 262144000,
+        "routed_expert_params_per_layer": 503316480,
+        "router_params_per_layer": 327680,
+        "scope": "one MoE layer only; excludes attention, PLE, non-expert tensors, metadata, serializer overhead and shared expert unless explicitly listed",
+        "shared_expert_bf16_bytes_per_layer": 6295552,
+        "shared_expert_params_per_layer": 3147776,
+        "unmerged_lora_bf16_bytes_per_layer": 6553600,
+        "unmerged_lora_params_per_layer": 3276800
+      },
+      "architecture": "e160_pr8",
+      "num_experts": 160,
+      "selected_experts_sha256": "4b42de8f1a45b9a412c33da218bc52000ca51ab1281ecfc9bd136f7dee99af5e",
+      "trained": {
+        "combined": {
+          "test": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 128.65684509277344,
+                "output_mse_mean": 7.778230065014213e-05,
+                "router_kl_mean": 0.001103488728404045,
+                "teacher_mass_captured_by_student_top8_mean": 0.822119951248169,
+                "teacher_survivor_mass_mean": 0.6190004944801331,
+                "teacher_top8_survivor_weight_mean": 0.8278920650482178,
+                "top8_overlap_mean": 0.77734375
+              },
+              "javascript": {
+                "effective_experts_mean": 139.84603881835938,
+                "output_mse_mean": 0.00018823031859938055,
+                "router_kl_mean": 0.0011894714552909136,
+                "teacher_mass_captured_by_student_top8_mean": 0.7685555219650269,
+                "teacher_survivor_mass_mean": 0.6025264859199524,
+                "teacher_top8_survivor_weight_mean": 0.7696373462677002,
+                "top8_overlap_mean": 0.716796875
+              },
+              "json_tool": {
+                "effective_experts_mean": 138.58953857421875,
+                "output_mse_mean": 8.043194247875363e-05,
+                "router_kl_mean": 0.0012099725427106023,
+                "teacher_mass_captured_by_student_top8_mean": 0.778864860534668,
+                "teacher_survivor_mass_mean": 0.5896009802818298,
+                "teacher_top8_survivor_weight_mean": 0.7881750464439392,
+                "top8_overlap_mean": 0.7421875
+              },
+              "math": {
+                "effective_experts_mean": 127.34226989746094,
+                "output_mse_mean": 5.2135626901872456e-05,
+                "router_kl_mean": 0.0010982409585267305,
+                "teacher_mass_captured_by_student_top8_mean": 0.8408964276313782,
+                "teacher_survivor_mass_mean": 0.6174854636192322,
+                "teacher_top8_survivor_weight_mean": 0.8503498435020447,
+                "top8_overlap_mean": 0.798828125
+              },
+              "polish": {
+                "effective_experts_mean": 137.12875366210938,
+                "output_mse_mean": 0.000457077898317948,
+                "router_kl_mean": 0.001334664411842823,
+                "teacher_mass_captured_by_student_top8_mean": 0.6788632869720459,
+                "teacher_survivor_mass_mean": 0.5994446873664856,
+                "teacher_top8_survivor_weight_mean": 0.6819087862968445,
+                "top8_overlap_mean": 0.78125
+              },
+              "python": {
+                "effective_experts_mean": 134.82577514648438,
+                "output_mse_mean": 7.465921953553334e-05,
+                "router_kl_mean": 0.0011234779376536608,
+                "teacher_mass_captured_by_student_top8_mean": 0.8668811917304993,
+                "teacher_survivor_mass_mean": 0.6120607852935791,
+                "teacher_top8_survivor_weight_mean": 0.8818240165710449,
+                "top8_overlap_mean": 0.80859375
+              },
+              "russian": {
+                "effective_experts_mean": 136.33843994140625,
+                "output_mse_mean": 3.396372267161496e-05,
+                "router_kl_mean": 0.0011762981303036213,
+                "teacher_mass_captured_by_student_top8_mean": 0.9073078036308289,
+                "teacher_survivor_mass_mean": 0.623585045337677,
+                "teacher_top8_survivor_weight_mean": 0.9224806427955627,
+                "top8_overlap_mean": 0.876953125
+              }
+            },
+            "effective_experts_mean": 134.67538452148438,
+            "output_mse_max": 0.002936524571850896,
+            "output_mse_mean": 0.0001377544249407947,
+            "output_mse_median": 2.8226721042301506e-05,
+            "output_mse_over_zero_baseline": 0.02206560969352722,
+            "output_mse_p90": 0.00029481601086445153,
+            "router_entropy_mean": 4.900302886962891,
+            "router_kl_mean": 0.0011765164090320468,
+            "teacher_mass_captured_by_student_top8_mean": 0.809069812297821,
+            "teacher_mass_captured_by_student_top8_min": 0.3105766773223877,
+            "teacher_survivor_mass_mean": 0.6091005206108093,
+            "teacher_survivor_mass_min": 0.5474942326545715,
+            "teacher_top8_survivor_weight_mean": 0.8174668550491333,
+            "teacher_top8_survivor_weight_min": 0.3105766773223877,
+            "top1_agreement_conditional": 0.9299719929695129,
+            "top8_overlap_mean": 0.7859932780265808,
+            "usage_active_experts": 160,
+            "usage_max_share": 0.0348772332072258,
+            "zero_output_mse_mean": 0.006242946721613407
+          },
+          "test_mse_improvement_vs_untrained": 0.0005811917481962636,
+          "train_info": {
+            "best": {
+              "epoch": 3,
+              "val_loss": 0.0013045994564890862
+            },
+            "checkpoint_selection": "fixed_final_epoch_validation_diagnostic_only",
+            "history": [
+              {
+                "epoch": 0,
+                "train_loss": 0.0012227313127368689,
+                "val_loss": 0.0013092386070638895,
+                "val_mse": 0.0002184583427151665,
+                "val_router_kl": 0.0016766547923907638
+              },
+              {
+                "epoch": 1,
+                "train_loss": 0.0012187660904601216,
+                "val_loss": 0.001306290039792657,
+                "val_mse": 0.00021651996939908713,
+                "val_router_kl": 0.001174143166281283
+              },
+              {
+                "epoch": 2,
+                "train_loss": 0.0012198262847959995,
+                "val_loss": 0.001305353594943881,
+                "val_mse": 0.00021558058506343514,
+                "val_router_kl": 0.0011481588007882237
+              },
+              {
+                "epoch": 3,
+                "train_loss": 0.0012220556382089853,
+                "val_loss": 0.0013045994564890862,
+                "val_mse": 0.0002151385269826278,
+                "val_router_kl": 0.0011989966733381152
+              }
+            ]
+          },
+          "validation": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 131.86212158203125,
+                "output_mse_mean": 0.00017055690113920718,
+                "router_kl_mean": 0.001115309656597674,
+                "teacher_mass_captured_by_student_top8_mean": 0.8120524883270264,
+                "teacher_survivor_mass_mean": 0.6186713576316833,
+                "teacher_top8_survivor_weight_mean": 0.8209452629089355,
+                "top8_overlap_mean": 0.791015625
+              },
+              "javascript": {
+                "effective_experts_mean": 141.354248046875,
+                "output_mse_mean": 0.0002567706978879869,
+                "router_kl_mean": 0.0012099153827875853,
+                "teacher_mass_captured_by_student_top8_mean": 0.668866753578186,
+                "teacher_survivor_mass_mean": 0.5903735160827637,
+                "teacher_top8_survivor_weight_mean": 0.6771519780158997,
+                "top8_overlap_mean": 0.662109375
+              },
+              "json_tool": {
+                "effective_experts_mean": 138.88693237304688,
+                "output_mse_mean": 8.730746776564047e-05,
+                "router_kl_mean": 0.0012406256282702088,
+                "teacher_mass_captured_by_student_top8_mean": 0.7540903687477112,
+                "teacher_survivor_mass_mean": 0.5876896381378174,
+                "teacher_top8_survivor_weight_mean": 0.7600058317184448,
+                "top8_overlap_mean": 0.712890625
+              },
+              "math": {
+                "effective_experts_mean": 126.96925354003906,
+                "output_mse_mean": 8.279954636236653e-05,
+                "router_kl_mean": 0.0012316341744735837,
+                "teacher_mass_captured_by_student_top8_mean": 0.8275609612464905,
+                "teacher_survivor_mass_mean": 0.6188885569572449,
+                "teacher_top8_survivor_weight_mean": 0.8335441946983337,
+                "top8_overlap_mean": 0.7734375
+              },
+              "polish": {
+                "effective_experts_mean": 135.66665649414062,
+                "output_mse_mean": 0.0006290644523687661,
+                "router_kl_mean": 0.001258090604096651,
+                "teacher_mass_captured_by_student_top8_mean": 0.6815586090087891,
+                "teacher_survivor_mass_mean": 0.6051297783851624,
+                "teacher_top8_survivor_weight_mean": 0.6843546032905579,
+                "top8_overlap_mean": 0.76953125
+              },
+              "python": {
+                "effective_experts_mean": 135.5221710205078,
+                "output_mse_mean": 0.00011971844651270658,
+                "router_kl_mean": 0.0011067086597904563,
+                "teacher_mass_captured_by_student_top8_mean": 0.8288017511367798,
+                "teacher_survivor_mass_mean": 0.6072137355804443,
+                "teacher_top8_survivor_weight_mean": 0.8434930443763733,
+                "top8_overlap_mean": 0.783203125
+              },
+              "russian": {
+                "effective_experts_mean": 135.27418518066406,
+                "output_mse_mean": 0.0001597522059455514,
+                "router_kl_mean": 0.001230692258104682,
+                "teacher_mass_captured_by_student_top8_mean": 0.8424862623214722,
+                "teacher_survivor_mass_mean": 0.6146976947784424,
+                "teacher_top8_survivor_weight_mean": 0.8550130128860474,
+                "top8_overlap_mean": 0.8125
+              }
+            },
+            "effective_experts_mean": 135.07650756835938,
+            "output_mse_max": 0.004773441702127457,
+            "output_mse_mean": 0.0002151385269826278,
+            "output_mse_median": 4.7361441829707474e-05,
+            "output_mse_over_zero_baseline": 0.03272056579589844,
+            "output_mse_p90": 0.0004033791774418205,
+            "router_entropy_mean": 4.903468608856201,
+            "router_kl_mean": 0.0011989966733381152,
+            "teacher_mass_captured_by_student_top8_mean": 0.7736309766769409,
+            "teacher_mass_captured_by_student_top8_min": 0.14984001219272614,
+            "teacher_survivor_mass_mean": 0.6060948967933655,
+            "teacher_survivor_mass_min": 0.5268607139587402,
+            "teacher_top8_survivor_weight_mean": 0.7820725440979004,
+            "teacher_top8_survivor_weight_min": 0.14984001219272614,
+            "top1_agreement_conditional": 0.9365558624267578,
+            "top8_overlap_mean": 0.7578125,
+            "usage_active_experts": 160,
+            "usage_max_share": 0.0326450876891613,
+            "zero_output_mse_mean": 0.00657502468675375
+          },
+          "validation_mse_improvement_vs_untrained": 0.002902293346570217
+        },
+        "output": {
+          "test": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 127.92304992675781,
+                "output_mse_mean": 7.885047671152279e-05,
+                "router_kl_mean": -1.321947884491692e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.8278920650482178,
+                "teacher_survivor_mass_mean": 0.6190004944801331,
+                "teacher_top8_survivor_weight_mean": 0.8278920650482178,
+                "top8_overlap_mean": 0.7890625
+              },
+              "javascript": {
+                "effective_experts_mean": 138.96022033691406,
+                "output_mse_mean": 0.00018423274741508067,
+                "router_kl_mean": -5.386555201880583e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.7696373462677002,
+                "teacher_survivor_mass_mean": 0.6025264859199524,
+                "teacher_top8_survivor_weight_mean": 0.7696373462677002,
+                "top8_overlap_mean": 0.71875
+              },
+              "json_tool": {
+                "effective_experts_mean": 137.30609130859375,
+                "output_mse_mean": 8.496883674524724e-05,
+                "router_kl_mean": 1.34342128532694e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.7881750464439392,
+                "teacher_survivor_mass_mean": 0.5896009802818298,
+                "teacher_top8_survivor_weight_mean": 0.7881750464439392,
+                "top8_overlap_mean": 0.75390625
+              },
+              "math": {
+                "effective_experts_mean": 126.67315673828125,
+                "output_mse_mean": 5.068423706688918e-05,
+                "router_kl_mean": -5.842205830219882e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.8503498435020447,
+                "teacher_survivor_mass_mean": 0.6174854636192322,
+                "teacher_top8_survivor_weight_mean": 0.8503498435020447,
+                "top8_overlap_mean": 0.818359375
+              },
+              "polish": {
+                "effective_experts_mean": 134.90821838378906,
+                "output_mse_mean": 0.0004646946326829493,
+                "router_kl_mean": -4.7575494654950035e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.6819087862968445,
+                "teacher_survivor_mass_mean": 0.5994446873664856,
+                "teacher_top8_survivor_weight_mean": 0.6819087862968445,
+                "top8_overlap_mean": 0.787109375
+              },
+              "python": {
+                "effective_experts_mean": 134.08680725097656,
+                "output_mse_mean": 6.892594683449715e-05,
+                "router_kl_mean": 7.908285581947894e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.8818240165710449,
+                "teacher_survivor_mass_mean": 0.6120607852935791,
+                "teacher_top8_survivor_weight_mean": 0.8818240165710449,
+                "top8_overlap_mean": 0.830078125
+              },
+              "russian": {
+                "effective_experts_mean": 134.69776916503906,
+                "output_mse_mean": 3.12388947349973e-05,
+                "router_kl_mean": -5.661605850804108e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.9224806427955627,
+                "teacher_survivor_mass_mean": 0.623585045337677,
+                "teacher_top8_survivor_weight_mean": 0.9224806427955627,
+                "top8_overlap_mean": 0.900390625
+              }
+            },
+            "effective_experts_mean": 133.50790405273438,
+            "output_mse_max": 0.0029339008033275604,
+            "output_mse_mean": 0.00013765653420705348,
+            "output_mse_median": 2.3191594664240256e-05,
+            "output_mse_over_zero_baseline": 0.022049929946660995,
+            "output_mse_p90": 0.0003022159216925502,
+            "router_entropy_mean": 4.8916096687316895,
+            "router_kl_mean": -2.3248133973474694e-10,
+            "teacher_mass_captured_by_student_top8_mean": 0.8174668550491333,
+            "teacher_mass_captured_by_student_top8_min": 0.3105766773223877,
+            "teacher_survivor_mass_mean": 0.6091005206108093,
+            "teacher_survivor_mass_min": 0.5474942326545715,
+            "teacher_top8_survivor_weight_mean": 0.8174668550491333,
+            "teacher_top8_survivor_weight_min": 0.3105766773223877,
+            "top1_agreement_conditional": 1.0,
+            "top8_overlap_mean": 0.7996651530265808,
+            "usage_active_experts": 160,
+            "usage_max_share": 0.0390625,
+            "zero_output_mse_mean": 0.006242946721613407
+          },
+          "test_mse_improvement_vs_untrained": 0.001291396451214677,
+          "train_info": {
+            "best": {
+              "epoch": 3,
+              "val_loss": 0.00021556437422987074
+            },
+            "checkpoint_selection": "fixed_final_epoch_validation_diagnostic_only",
+            "history": [
+              {
+                "epoch": 0,
+                "train_loss": 0.0001261732104467228,
+                "val_loss": 0.00021572176774498075,
+                "val_mse": 0.00021572176774498075,
+                "val_router_kl": -1.2503700297372689e-08
+              },
+              {
+                "epoch": 1,
+                "train_loss": 0.0001281957229366526,
+                "val_loss": 0.0002156746486434713,
+                "val_mse": 0.0002156746486434713,
+                "val_router_kl": -1.2503700297372689e-08
+              },
+              {
+                "epoch": 2,
+                "train_loss": 0.00012854905799031258,
+                "val_loss": 0.00021562204346992075,
+                "val_mse": 0.00021562204346992075,
+                "val_router_kl": -1.2503700297372689e-08
+              },
+              {
+                "epoch": 3,
+                "train_loss": 0.000136729926452972,
+                "val_loss": 0.00021556437422987074,
+                "val_mse": 0.00021556437422987074,
+                "val_router_kl": -1.2503700297372689e-08
+              }
+            ]
+          },
+          "validation": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 131.10987854003906,
+                "output_mse_mean": 0.00017276551807299256,
+                "router_kl_mean": -3.5408969978334426e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.8209452629089355,
+                "teacher_survivor_mass_mean": 0.6186713576316833,
+                "teacher_top8_survivor_weight_mean": 0.8209452629089355,
+                "top8_overlap_mean": 0.806640625
+              },
+              "javascript": {
+                "effective_experts_mean": 140.36961364746094,
+                "output_mse_mean": 0.0002618478029035032,
+                "router_kl_mean": -1.4801244674345071e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.6771519780158997,
+                "teacher_survivor_mass_mean": 0.5903735160827637,
+                "teacher_top8_survivor_weight_mean": 0.6771519780158997,
+                "top8_overlap_mean": 0.673828125
+              },
+              "json_tool": {
+                "effective_experts_mean": 137.52603149414062,
+                "output_mse_mean": 9.485421469435096e-05,
+                "router_kl_mean": -2.1666791027996624e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.7600058317184448,
+                "teacher_survivor_mass_mean": 0.5876896381378174,
+                "teacher_top8_survivor_weight_mean": 0.7600058317184448,
+                "top8_overlap_mean": 0.720703125
+              },
+              "math": {
+                "effective_experts_mean": 126.536865234375,
+                "output_mse_mean": 7.874615403125063e-05,
+                "router_kl_mean": 7.370833277065003e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.8335441946983337,
+                "teacher_survivor_mass_mean": 0.6188885569572449,
+                "teacher_top8_survivor_weight_mean": 0.8335441946983337,
+                "top8_overlap_mean": 0.78515625
+              },
+              "polish": {
+                "effective_experts_mean": 133.65882873535156,
+                "output_mse_mean": 0.0006298079388216138,
+                "router_kl_mean": -9.019756497252729e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.6843546032905579,
+                "teacher_survivor_mass_mean": 0.6051297783851624,
+                "teacher_top8_survivor_weight_mean": 0.6843546032905579,
+                "top8_overlap_mean": 0.775390625
+              },
+              "python": {
+                "effective_experts_mean": 134.83680725097656,
+                "output_mse_mean": 0.00011510233161970973,
+                "router_kl_mean": -1.4751826427072956e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.8434930443763733,
+                "teacher_survivor_mass_mean": 0.6072137355804443,
+                "teacher_top8_survivor_weight_mean": 0.8434930443763733,
+                "top8_overlap_mean": 0.806640625
+              },
+              "russian": {
+                "effective_experts_mean": 133.96212768554688,
+                "output_mse_mean": 0.00015582659398205578,
+                "router_kl_mean": 7.518554667740318e-10,
+                "teacher_mass_captured_by_student_top8_mean": 0.8550130128860474,
+                "teacher_survivor_mass_mean": 0.6146976947784424,
+                "teacher_top8_survivor_weight_mean": 0.8550130128860474,
+                "top8_overlap_mean": 0.83203125
+              }
+            },
+            "effective_experts_mean": 134.00003051757812,
+            "output_mse_max": 0.004919345490634441,
+            "output_mse_mean": 0.00021556437422987074,
+            "output_mse_median": 4.106432606931776e-05,
+            "output_mse_over_zero_baseline": 0.032785333693027496,
+            "output_mse_p90": 0.00041506733396090567,
+            "router_entropy_mean": 4.8955183029174805,
+            "router_kl_mean": -1.2503700297372689e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.7820725440979004,
+            "teacher_mass_captured_by_student_top8_min": 0.14984001219272614,
+            "teacher_survivor_mass_mean": 0.6060948967933655,
+            "teacher_survivor_mass_min": 0.5268607139587402,
+            "teacher_top8_survivor_weight_mean": 0.7820725440979004,
+            "teacher_top8_survivor_weight_min": 0.14984001219272614,
+            "top1_agreement_conditional": 1.0,
+            "top8_overlap_mean": 0.771484375,
+            "usage_active_experts": 160,
+            "usage_max_share": 0.037109375,
+            "zero_output_mse_mean": 0.00657502468675375
+          },
+          "validation_mse_improvement_vs_untrained": 0.00092862865914356
+        },
+        "router": {
+          "test": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 126.93438720703125,
+                "output_mse_mean": 0.0001195328586618416,
+                "router_kl_mean": 0.0346500389277935,
+                "teacher_mass_captured_by_student_top8_mean": 0.7419425845146179,
+                "teacher_survivor_mass_mean": 0.6190004944801331,
+                "teacher_top8_survivor_weight_mean": 0.8278920650482178,
+                "top8_overlap_mean": 0.623046875
+              },
+              "javascript": {
+                "effective_experts_mean": 140.78004455566406,
+                "output_mse_mean": 0.00023480095842387527,
+                "router_kl_mean": 0.03378241881728172,
+                "teacher_mass_captured_by_student_top8_mean": 0.7063659429550171,
+                "teacher_survivor_mass_mean": 0.6025264859199524,
+                "teacher_top8_survivor_weight_mean": 0.7696373462677002,
+                "top8_overlap_mean": 0.62109375
+              },
+              "json_tool": {
+                "effective_experts_mean": 140.92193603515625,
+                "output_mse_mean": 0.00012465364125091583,
+                "router_kl_mean": 0.03578820452094078,
+                "teacher_mass_captured_by_student_top8_mean": 0.6672166585922241,
+                "teacher_survivor_mass_mean": 0.5896009802818298,
+                "teacher_top8_survivor_weight_mean": 0.7881750464439392,
+                "top8_overlap_mean": 0.595703125
+              },
+              "math": {
+                "effective_experts_mean": 126.2754898071289,
+                "output_mse_mean": 8.492883353028446e-05,
+                "router_kl_mean": 0.03356679528951645,
+                "teacher_mass_captured_by_student_top8_mean": 0.777559220790863,
+                "teacher_survivor_mass_mean": 0.6174854636192322,
+                "teacher_top8_survivor_weight_mean": 0.8503498435020447,
+                "top8_overlap_mean": 0.671875
+              },
+              "polish": {
+                "effective_experts_mean": 143.0509796142578,
+                "output_mse_mean": 0.00047985013225115836,
+                "router_kl_mean": 0.03173356503248215,
+                "teacher_mass_captured_by_student_top8_mean": 0.6411450505256653,
+                "teacher_survivor_mass_mean": 0.5994446873664856,
+                "teacher_top8_survivor_weight_mean": 0.6819087862968445,
+                "top8_overlap_mean": 0.716796875
+              },
+              "python": {
+                "effective_experts_mean": 133.8916015625,
+                "output_mse_mean": 0.00015399116091430187,
+                "router_kl_mean": 0.03532331436872482,
+                "teacher_mass_captured_by_student_top8_mean": 0.7608208656311035,
+                "teacher_survivor_mass_mean": 0.6120607852935791,
+                "teacher_top8_survivor_weight_mean": 0.8818240165710449,
+                "top8_overlap_mean": 0.666015625
+              },
+              "russian": {
+                "effective_experts_mean": 138.38479614257812,
+                "output_mse_mean": 0.00010242187272524461,
+                "router_kl_mean": 0.03350141644477844,
+                "teacher_mass_captured_by_student_top8_mean": 0.7661342024803162,
+                "teacher_survivor_mass_mean": 0.623585045337677,
+                "teacher_top8_survivor_weight_mean": 0.9224806427955627,
+                "top8_overlap_mean": 0.681640625
+              }
+            },
+            "effective_experts_mean": 135.7484588623047,
+            "output_mse_max": 0.0031214822083711624,
+            "output_mse_mean": 0.00018573991837911308,
+            "output_mse_median": 8.485923171974719e-05,
+            "output_mse_over_zero_baseline": 0.029751962050795555,
+            "output_mse_p90": 0.00033779244404286146,
+            "router_entropy_mean": 4.907135486602783,
+            "router_kl_mean": 0.034049391746520996,
+            "teacher_mass_captured_by_student_top8_mean": 0.7230263352394104,
+            "teacher_mass_captured_by_student_top8_min": 0.1619044989347458,
+            "teacher_survivor_mass_mean": 0.6091005206108093,
+            "teacher_survivor_mass_min": 0.5474942326545715,
+            "teacher_top8_survivor_weight_mean": 0.8174668550491333,
+            "teacher_top8_survivor_weight_min": 0.3105766773223877,
+            "top1_agreement_conditional": 0.7507002949714661,
+            "top8_overlap_mean": 0.6537388563156128,
+            "usage_active_experts": 156,
+            "usage_max_share": 0.03125,
+            "zero_output_mse_mean": 0.006242946721613407
+          },
+          "test_mse_improvement_vs_untrained": -0.34755720515709765,
+          "train_info": {
+            "best": {
+              "epoch": 1,
+              "val_loss": 0.0012857179390266538
+            },
+            "checkpoint_selection": "fixed_final_epoch_validation_diagnostic_only",
+            "history": [
+              {
+                "epoch": 0,
+                "train_loss": 0.0012014551321044564,
+                "val_loss": 0.001286531100049615,
+                "val_mse": 0.00023444042017217726,
+                "val_router_kl": 0.009658236987888813
+              },
+              {
+                "epoch": 1,
+                "train_loss": 0.001196385477669537,
+                "val_loss": 0.0012857179390266538,
+                "val_mse": 0.00025263955467380583,
+                "val_router_kl": 0.022496620193123817
+              },
+              {
+                "epoch": 2,
+                "train_loss": 0.0011874712072312832,
+                "val_loss": 0.001286867307499051,
+                "val_mse": 0.0002629198716022074,
+                "val_router_kl": 0.030534593388438225
+              },
+              {
+                "epoch": 3,
+                "train_loss": 0.0011806006077677011,
+                "val_loss": 0.0012865543831139803,
+                "val_mse": 0.00026832337607629597,
+                "val_router_kl": 0.034977853298187256
+              }
+            ]
+          },
+          "validation": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 130.70005798339844,
+                "output_mse_mean": 0.00021656711760442704,
+                "router_kl_mean": 0.035325247794389725,
+                "teacher_mass_captured_by_student_top8_mean": 0.7419717311859131,
+                "teacher_survivor_mass_mean": 0.6186713576316833,
+                "teacher_top8_survivor_weight_mean": 0.8209452629089355,
+                "top8_overlap_mean": 0.671875
+              },
+              "javascript": {
+                "effective_experts_mean": 142.14309692382812,
+                "output_mse_mean": 0.00032957884832285345,
+                "router_kl_mean": 0.03564108908176422,
+                "teacher_mass_captured_by_student_top8_mean": 0.5721064209938049,
+                "teacher_survivor_mass_mean": 0.5903735160827637,
+                "teacher_top8_survivor_weight_mean": 0.6771519780158997,
+                "top8_overlap_mean": 0.51953125
+              },
+              "json_tool": {
+                "effective_experts_mean": 141.37142944335938,
+                "output_mse_mean": 0.00013834696437697858,
+                "router_kl_mean": 0.0361720472574234,
+                "teacher_mass_captured_by_student_top8_mean": 0.6503834128379822,
+                "teacher_survivor_mass_mean": 0.5876896381378174,
+                "teacher_top8_survivor_weight_mean": 0.7600058317184448,
+                "top8_overlap_mean": 0.576171875
+              },
+              "math": {
+                "effective_experts_mean": 124.61236572265625,
+                "output_mse_mean": 0.00011502222332637757,
+                "router_kl_mean": 0.0360720269382,
+                "teacher_mass_captured_by_student_top8_mean": 0.7876595258712769,
+                "teacher_survivor_mass_mean": 0.6188885569572449,
+                "teacher_top8_survivor_weight_mean": 0.8335441946983337,
+                "top8_overlap_mean": 0.6875
+              },
+              "polish": {
+                "effective_experts_mean": 140.63235473632812,
+                "output_mse_mean": 0.0006613495061174035,
+                "router_kl_mean": 0.031630706042051315,
+                "teacher_mass_captured_by_student_top8_mean": 0.6357184052467346,
+                "teacher_survivor_mass_mean": 0.6051297783851624,
+                "teacher_top8_survivor_weight_mean": 0.6843546032905579,
+                "top8_overlap_mean": 0.685546875
+              },
+              "python": {
+                "effective_experts_mean": 134.84597778320312,
+                "output_mse_mean": 0.00017080175166483968,
+                "router_kl_mean": 0.033659618347883224,
+                "teacher_mass_captured_by_student_top8_mean": 0.765015184879303,
+                "teacher_survivor_mass_mean": 0.6072137355804443,
+                "teacher_top8_survivor_weight_mean": 0.8434930443763733,
+                "top8_overlap_mean": 0.689453125
+              },
+              "russian": {
+                "effective_experts_mean": 135.53062438964844,
+                "output_mse_mean": 0.00024659745395183563,
+                "router_kl_mean": 0.036344245076179504,
+                "teacher_mass_captured_by_student_top8_mean": 0.7068830132484436,
+                "teacher_survivor_mass_mean": 0.6146976947784424,
+                "teacher_top8_survivor_weight_mean": 0.8550130128860474,
+                "top8_overlap_mean": 0.619140625
+              }
+            },
+            "effective_experts_mean": 135.6908416748047,
+            "output_mse_max": 0.004499500151723623,
+            "output_mse_mean": 0.00026832340518012643,
+            "output_mse_median": 0.0001041784998960793,
+            "output_mse_over_zero_baseline": 0.04080948978662491,
+            "output_mse_p90": 0.0004625441797543317,
+            "router_entropy_mean": 4.906554698944092,
+            "router_kl_mean": 0.034977853298187256,
+            "teacher_mass_captured_by_student_top8_mean": 0.6942481994628906,
+            "teacher_mass_captured_by_student_top8_min": 0.12423334270715714,
+            "teacher_survivor_mass_mean": 0.6060948967933655,
+            "teacher_survivor_mass_min": 0.5268607139587402,
+            "teacher_top8_survivor_weight_mean": 0.7820725440979004,
+            "teacher_top8_survivor_weight_min": 0.14984001219272614,
+            "top1_agreement_conditional": 0.773413896560669,
+            "top8_overlap_mean": 0.6356026530265808,
+            "usage_active_experts": 155,
+            "usage_max_share": 0.02594866044819355,
+            "zero_output_mse_mean": 0.00657502468675375
+          },
+          "validation_mse_improvement_vs_untrained": -0.24359246899625275
+        }
+      },
+      "untrained_test": {
+        "domains": {
+          "english": {
+            "effective_experts_mean": 127.92304992675781,
+            "output_mse_mean": 7.895850285422057e-05,
+            "router_kl_mean": -1.321947884491692e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.8278920650482178,
+            "teacher_survivor_mass_mean": 0.6190004944801331,
+            "teacher_top8_survivor_weight_mean": 0.8278920650482178,
+            "top8_overlap_mean": 0.7890625
+          },
+          "javascript": {
+            "effective_experts_mean": 138.96022033691406,
+            "output_mse_mean": 0.00018433458171784878,
+            "router_kl_mean": -5.386555201880583e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.7696373462677002,
+            "teacher_survivor_mass_mean": 0.6025264859199524,
+            "teacher_top8_survivor_weight_mean": 0.7696373462677002,
+            "top8_overlap_mean": 0.71875
+          },
+          "json_tool": {
+            "effective_experts_mean": 137.30609130859375,
+            "output_mse_mean": 8.528260514140129e-05,
+            "router_kl_mean": 1.34342128532694e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.7881750464439392,
+            "teacher_survivor_mass_mean": 0.5896009802818298,
+            "teacher_top8_survivor_weight_mean": 0.7881750464439392,
+            "top8_overlap_mean": 0.75390625
+          },
+          "math": {
+            "effective_experts_mean": 126.67315673828125,
+            "output_mse_mean": 5.0837443268392235e-05,
+            "router_kl_mean": -5.842205830219882e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.8503498435020447,
+            "teacher_survivor_mass_mean": 0.6174854636192322,
+            "teacher_top8_survivor_weight_mean": 0.8503498435020447,
+            "top8_overlap_mean": 0.818359375
+          },
+          "polish": {
+            "effective_experts_mean": 134.90821838378906,
+            "output_mse_mean": 0.00046525298967026174,
+            "router_kl_mean": -4.7575494654950035e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.6819087862968445,
+            "teacher_survivor_mass_mean": 0.5994446873664856,
+            "teacher_top8_survivor_weight_mean": 0.6819087862968445,
+            "top8_overlap_mean": 0.787109375
+          },
+          "python": {
+            "effective_experts_mean": 134.08680725097656,
+            "output_mse_mean": 6.893248064443469e-05,
+            "router_kl_mean": 7.908285581947894e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.8818240165710449,
+            "teacher_survivor_mass_mean": 0.6120607852935791,
+            "teacher_top8_survivor_weight_mean": 0.8818240165710449,
+            "top8_overlap_mean": 0.830078125
+          },
+          "russian": {
+            "effective_experts_mean": 134.69776916503906,
+            "output_mse_mean": 3.124323848169297e-05,
+            "router_kl_mean": -5.661605850804108e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.9224806427955627,
+            "teacher_survivor_mass_mean": 0.623585045337677,
+            "teacher_top8_survivor_weight_mean": 0.9224806427955627,
+            "top8_overlap_mean": 0.900390625
+          }
+        },
+        "effective_experts_mean": 133.50790405273438,
+        "output_mse_max": 0.0029340218752622604,
+        "output_mse_mean": 0.00013783453323412687,
+        "output_mse_median": 2.318436418136116e-05,
+        "output_mse_over_zero_baseline": 0.022078441455960274,
+        "output_mse_p90": 0.00030264179804362357,
+        "router_entropy_mean": 4.8916096687316895,
+        "router_kl_mean": -2.3248133973474694e-10,
+        "teacher_mass_captured_by_student_top8_mean": 0.8174668550491333,
+        "teacher_mass_captured_by_student_top8_min": 0.3105766773223877,
+        "teacher_survivor_mass_mean": 0.6091005206108093,
+        "teacher_survivor_mass_min": 0.5474942326545715,
+        "teacher_top8_survivor_weight_mean": 0.8174668550491333,
+        "teacher_top8_survivor_weight_min": 0.3105766773223877,
+        "top1_agreement_conditional": 1.0,
+        "top8_overlap_mean": 0.7996651530265808,
+        "usage_active_experts": 160,
+        "usage_max_share": 0.0390625,
+        "zero_output_mse_mean": 0.006242946721613407
+      },
+      "untrained_validation": {
+        "domains": {
+          "english": {
+            "effective_experts_mean": 131.10987854003906,
+            "output_mse_mean": 0.0001728474162518978,
+            "router_kl_mean": -3.5408969978334426e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.8209452629089355,
+            "teacher_survivor_mass_mean": 0.6186713576316833,
+            "teacher_top8_survivor_weight_mean": 0.8209452629089355,
+            "top8_overlap_mean": 0.806640625
+          },
+          "javascript": {
+            "effective_experts_mean": 140.36961364746094,
+            "output_mse_mean": 0.0002621279563754797,
+            "router_kl_mean": -1.4801244674345071e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.6771519780158997,
+            "teacher_survivor_mass_mean": 0.5903735160827637,
+            "teacher_top8_survivor_weight_mean": 0.6771519780158997,
+            "top8_overlap_mean": 0.673828125
+          },
+          "json_tool": {
+            "effective_experts_mean": 137.52603149414062,
+            "output_mse_mean": 9.526866779197007e-05,
+            "router_kl_mean": -2.1666791027996624e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.7600058317184448,
+            "teacher_survivor_mass_mean": 0.5876896381378174,
+            "teacher_top8_survivor_weight_mean": 0.7600058317184448,
+            "top8_overlap_mean": 0.720703125
+          },
+          "math": {
+            "effective_experts_mean": 126.536865234375,
+            "output_mse_mean": 7.891505083534867e-05,
+            "router_kl_mean": 7.370833277065003e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.8335441946983337,
+            "teacher_survivor_mass_mean": 0.6188885569572449,
+            "teacher_top8_survivor_weight_mean": 0.8335441946983337,
+            "top8_overlap_mean": 0.78515625
+          },
+          "polish": {
+            "effective_experts_mean": 133.65882873535156,
+            "output_mse_mean": 0.0006301820976659656,
+            "router_kl_mean": -9.019756497252729e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.6843546032905579,
+            "teacher_survivor_mass_mean": 0.6051297783851624,
+            "teacher_top8_survivor_weight_mean": 0.6843546032905579,
+            "top8_overlap_mean": 0.775390625
+          },
+          "python": {
+            "effective_experts_mean": 134.83680725097656,
+            "output_mse_mean": 0.00011512164201121777,
+            "router_kl_mean": -1.4751826427072956e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.8434930443763733,
+            "teacher_survivor_mass_mean": 0.6072137355804443,
+            "teacher_top8_survivor_weight_mean": 0.8434930443763733,
+            "top8_overlap_mean": 0.806640625
+          },
+          "russian": {
+            "effective_experts_mean": 133.96212768554688,
+            "output_mse_mean": 0.00015589030226692557,
+            "router_kl_mean": 7.518554667740318e-10,
+            "teacher_mass_captured_by_student_top8_mean": 0.8550130128860474,
+            "teacher_survivor_mass_mean": 0.6146976947784424,
+            "teacher_top8_survivor_weight_mean": 0.8550130128860474,
+            "top8_overlap_mean": 0.83203125
+          }
+        },
+        "effective_experts_mean": 134.00003051757812,
+        "output_mse_max": 0.004919314756989479,
+        "output_mse_mean": 0.00021576473955065012,
+        "output_mse_median": 4.105659536435269e-05,
+        "output_mse_over_zero_baseline": 0.032815806567668915,
+        "output_mse_p90": 0.00041621006675995886,
+        "router_entropy_mean": 4.8955183029174805,
+        "router_kl_mean": -1.2503700297372689e-08,
+        "teacher_mass_captured_by_student_top8_mean": 0.7820725440979004,
+        "teacher_mass_captured_by_student_top8_min": 0.14984001219272614,
+        "teacher_survivor_mass_mean": 0.6060948967933655,
+        "teacher_survivor_mass_min": 0.5268607139587402,
+        "teacher_top8_survivor_weight_mean": 0.7820725440979004,
+        "teacher_top8_survivor_weight_min": 0.14984001219272614,
+        "top1_agreement_conditional": 1.0,
+        "top8_overlap_mean": 0.771484375,
+        "usage_active_experts": 160,
+        "usage_max_share": 0.037109375,
+        "zero_output_mse_mean": 0.00657502468675375
+      }
+    },
+    {
+      "analytic_size": {
+        "adapter_merge_note": "LoRA is mergeable into down_proj before quantization; unmerged bytes are training-artifact overhead, not necessary runtime overhead",
+        "bf16_expert_bytes_per_layer": 880803840,
+        "bf16_router_bytes_per_layer": 573440,
+        "evidence_type": "ANALYTICAL",
+        "experts_per_layer": 140,
+        "lora_rank_if_used": 8,
+        "projected_uniform_40layer_expert_payload_bytes": 35232153600,
+        "projected_unmerged_lora_bf16_bytes_40layer_uniform": 229376000,
+        "routed_expert_params_per_layer": 440401920,
+        "router_params_per_layer": 286720,
+        "scope": "one MoE layer only; excludes attention, PLE, non-expert tensors, metadata, serializer overhead and shared expert unless explicitly listed",
+        "shared_expert_bf16_bytes_per_layer": 6295552,
+        "shared_expert_params_per_layer": 3147776,
+        "unmerged_lora_bf16_bytes_per_layer": 5734400,
+        "unmerged_lora_params_per_layer": 2867200
+      },
+      "architecture": "perlayer_total5760_layer0",
+      "num_experts": 140,
+      "selected_experts_sha256": "338e5ac12a58586b341033ae2be9c38f8af11601f8381b4143faaba7b84d8b03",
+      "trained": {
+        "combined": {
+          "test": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 111.25299072265625,
+                "output_mse_mean": 0.000144563295179978,
+                "router_kl_mean": 0.001286257989704609,
+                "teacher_mass_captured_by_student_top8_mean": 0.763047456741333,
+                "teacher_survivor_mass_mean": 0.5311180353164673,
+                "teacher_top8_survivor_weight_mean": 0.7668197751045227,
+                "top8_overlap_mean": 0.720703125
+              },
+              "javascript": {
+                "effective_experts_mean": 121.08036041259766,
+                "output_mse_mean": 0.000323413492878899,
+                "router_kl_mean": 0.001626275945454836,
+                "teacher_mass_captured_by_student_top8_mean": 0.6990025043487549,
+                "teacher_survivor_mass_mean": 0.5199816823005676,
+                "teacher_top8_survivor_weight_mean": 0.7000843286514282,
+                "top8_overlap_mean": 0.642578125
+              },
+              "json_tool": {
+                "effective_experts_mean": 120.02912139892578,
+                "output_mse_mean": 0.00015914789400994778,
+                "router_kl_mean": 0.001686495030298829,
+                "teacher_mass_captured_by_student_top8_mean": 0.6977857351303101,
+                "teacher_survivor_mass_mean": 0.5087931156158447,
+                "teacher_top8_survivor_weight_mean": 0.7069653272628784,
+                "top8_overlap_mean": 0.66015625
+              },
+              "math": {
+                "effective_experts_mean": 109.43186950683594,
+                "output_mse_mean": 9.492073149885982e-05,
+                "router_kl_mean": 0.001227735192514956,
+                "teacher_mass_captured_by_student_top8_mean": 0.7702730894088745,
+                "teacher_survivor_mass_mean": 0.5309211611747742,
+                "teacher_top8_survivor_weight_mean": 0.7743782997131348,
+                "top8_overlap_mean": 0.728515625
+              },
+              "polish": {
+                "effective_experts_mean": 118.37168884277344,
+                "output_mse_mean": 0.00047170958714559674,
+                "router_kl_mean": 0.0014692491386085749,
+                "teacher_mass_captured_by_student_top8_mean": 0.6665698289871216,
+                "teacher_survivor_mass_mean": 0.5219348669052124,
+                "teacher_top8_survivor_weight_mean": 0.6686694025993347,
+                "top8_overlap_mean": 0.763671875
+              },
+              "python": {
+                "effective_experts_mean": 116.0058822631836,
+                "output_mse_mean": 8.620222070021555e-05,
+                "router_kl_mean": 0.0013385656056925654,
+                "teacher_mass_captured_by_student_top8_mean": 0.8298338651657104,
+                "teacher_survivor_mass_mean": 0.5315713286399841,
+                "teacher_top8_survivor_weight_mean": 0.836394727230072,
+                "top8_overlap_mean": 0.759765625
+              },
+              "russian": {
+                "effective_experts_mean": 117.75851440429688,
+                "output_mse_mean": 7.458397885784507e-05,
+                "router_kl_mean": 0.0013366934144869447,
+                "teacher_mass_captured_by_student_top8_mean": 0.8740862607955933,
+                "teacher_survivor_mass_mean": 0.5414886474609375,
+                "teacher_top8_survivor_weight_mean": 0.8892590403556824,
+                "top8_overlap_mean": 0.8359375
+              }
+            },
+            "effective_experts_mean": 116.27577209472656,
+            "output_mse_max": 0.0030745379626750946,
+            "output_mse_mean": 0.00019350589718669653,
+            "output_mse_median": 4.168688246863894e-05,
+            "output_mse_over_zero_baseline": 0.030995924025774002,
+            "output_mse_p90": 0.00046999476035125554,
+            "router_entropy_mean": 4.752996921539307,
+            "router_kl_mean": 0.0014244674239307642,
+            "teacher_mass_captured_by_student_top8_mean": 0.757228434085846,
+            "teacher_mass_captured_by_student_top8_min": 0.15330877900123596,
+            "teacher_survivor_mass_mean": 0.5265441536903381,
+            "teacher_survivor_mass_min": 0.4719637334346771,
+            "teacher_top8_survivor_weight_mean": 0.7632244229316711,
+            "teacher_top8_survivor_weight_min": 0.15330877900123596,
+            "top1_agreement_conditional": 0.9041916131973267,
+            "top8_overlap_mean": 0.7301897406578064,
+            "usage_active_experts": 140,
+            "usage_max_share": 0.0354352667927742,
+            "zero_output_mse_mean": 0.006242946721613407
+          },
+          "test_mse_improvement_vs_untrained": 0.01658409427333729,
+          "train_info": {
+            "best": {
+              "epoch": 3,
+              "val_loss": 0.0013927797554060817
+            },
+            "checkpoint_selection": "fixed_final_epoch_validation_diagnostic_only",
+            "history": [
+              {
+                "epoch": 0,
+                "train_loss": 0.0013250629417598248,
+                "val_loss": 0.001398296095430851,
+                "val_mse": 0.00030011500348336995,
+                "val_router_kl": 0.0020056634675711393
+              },
+              {
+                "epoch": 1,
+                "train_loss": 0.001322349300608039,
+                "val_loss": 0.0013949301792308688,
+                "val_mse": 0.00029745447682216763,
+                "val_router_kl": 0.0014048328157514334
+              },
+              {
+                "epoch": 2,
+                "train_loss": 0.0013051843270659447,
+                "val_loss": 0.0013932794099673629,
+                "val_mse": 0.00029558505048044026,
+                "val_router_kl": 0.0013604230480268598
+              },
+              {
+                "epoch": 3,
+                "train_loss": 0.001320705283433199,
+                "val_loss": 0.0013927797554060817,
+                "val_mse": 0.00029526883736252785,
+                "val_router_kl": 0.001466976711526513
+              }
+            ]
+          },
+          "validation": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 113.77315521240234,
+                "output_mse_mean": 0.00027444009901955724,
+                "router_kl_mean": 0.0013104050885885954,
+                "teacher_mass_captured_by_student_top8_mean": 0.7531890273094177,
+                "teacher_survivor_mass_mean": 0.533825159072876,
+                "teacher_top8_survivor_weight_mean": 0.7591019868850708,
+                "top8_overlap_mean": 0.71875
+              },
+              "javascript": {
+                "effective_experts_mean": 122.542724609375,
+                "output_mse_mean": 0.0003567637177184224,
+                "router_kl_mean": 0.0016775609692558646,
+                "teacher_mass_captured_by_student_top8_mean": 0.602584183216095,
+                "teacher_survivor_mass_mean": 0.5090959668159485,
+                "teacher_top8_survivor_weight_mean": 0.6068853735923767,
+                "top8_overlap_mean": 0.59375
+              },
+              "json_tool": {
+                "effective_experts_mean": 120.40753173828125,
+                "output_mse_mean": 0.0001842012134147808,
+                "router_kl_mean": 0.0017671252135187387,
+                "teacher_mass_captured_by_student_top8_mean": 0.6753259897232056,
+                "teacher_survivor_mass_mean": 0.5068815350532532,
+                "teacher_top8_survivor_weight_mean": 0.6811503767967224,
+                "top8_overlap_mean": 0.640625
+              },
+              "math": {
+                "effective_experts_mean": 109.51252746582031,
+                "output_mse_mean": 0.00014863091928418726,
+                "router_kl_mean": 0.0013508731499314308,
+                "teacher_mass_captured_by_student_top8_mean": 0.7320188283920288,
+                "teacher_survivor_mass_mean": 0.5303105711936951,
+                "teacher_top8_survivor_weight_mean": 0.73380047082901,
+                "top8_overlap_mean": 0.69140625
+              },
+              "polish": {
+                "effective_experts_mean": 117.04327392578125,
+                "output_mse_mean": 0.0006417002296075225,
+                "router_kl_mean": 0.0014068011660128832,
+                "teacher_mass_captured_by_student_top8_mean": 0.6635103225708008,
+                "teacher_survivor_mass_mean": 0.5279670357704163,
+                "teacher_top8_survivor_weight_mean": 0.6664286851882935,
+                "top8_overlap_mean": 0.7421875
+              },
+              "python": {
+                "effective_experts_mean": 117.1159896850586,
+                "output_mse_mean": 0.00017062245751731098,
+                "router_kl_mean": 0.0012875188840553164,
+                "teacher_mass_captured_by_student_top8_mean": 0.7706793546676636,
+                "teacher_survivor_mass_mean": 0.5238847136497498,
+                "teacher_top8_survivor_weight_mean": 0.7813365459442139,
+                "top8_overlap_mean": 0.720703125
+              },
+              "russian": {
+                "effective_experts_mean": 117.0352554321289,
+                "output_mse_mean": 0.00029052316676825285,
+                "router_kl_mean": 0.0014685529749840498,
+                "teacher_mass_captured_by_student_top8_mean": 0.781998336315155,
+                "teacher_survivor_mass_mean": 0.5294759273529053,
+                "teacher_top8_survivor_weight_mean": 0.7902172207832336,
+                "top8_overlap_mean": 0.744140625
+              }
+            },
+            "effective_experts_mean": 116.7757797241211,
+            "output_mse_max": 0.005494432058185339,
+            "output_mse_mean": 0.00029526883736252785,
+            "output_mse_median": 7.539503712905571e-05,
+            "output_mse_over_zero_baseline": 0.04490764066576958,
+            "output_mse_p90": 0.0006841555004939437,
+            "router_entropy_mean": 4.757319450378418,
+            "router_kl_mean": 0.001466976711526513,
+            "teacher_mass_captured_by_student_top8_mean": 0.7113294005393982,
+            "teacher_mass_captured_by_student_top8_min": 0.07190714031457901,
+            "teacher_survivor_mass_mean": 0.5230630040168762,
+            "teacher_survivor_mass_min": 0.45135313272476196,
+            "teacher_top8_survivor_weight_mean": 0.7169886231422424,
+            "teacher_top8_survivor_weight_min": 0.07190714031457901,
+            "top1_agreement_conditional": 0.9364548325538635,
+            "top8_overlap_mean": 0.6930803656578064,
+            "usage_active_experts": 140,
+            "usage_max_share": 0.0345982126891613,
+            "zero_output_mse_mean": 0.00657502468675375
+          },
+          "validation_mse_improvement_vs_untrained": 0.017296993306717523
+        },
+        "output": {
+          "test": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 110.66299438476562,
+                "output_mse_mean": 0.0001476514444220811,
+                "router_kl_mean": -1.6494793086963e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.7668197751045227,
+                "teacher_survivor_mass_mean": 0.5311180353164673,
+                "teacher_top8_survivor_weight_mean": 0.7668197751045227,
+                "top8_overlap_mean": 0.728515625
+              },
+              "javascript": {
+                "effective_experts_mean": 120.3101806640625,
+                "output_mse_mean": 0.00032448835554532707,
+                "router_kl_mean": -5.829017268865755e-10,
+                "teacher_mass_captured_by_student_top8_mean": 0.7000843286514282,
+                "teacher_survivor_mass_mean": 0.5199816823005676,
+                "teacher_top8_survivor_weight_mean": 0.7000843286514282,
+                "top8_overlap_mean": 0.64453125
+              },
+              "json_tool": {
+                "effective_experts_mean": 118.88338470458984,
+                "output_mse_mean": 0.00017377958283759654,
+                "router_kl_mean": 5.9179763312045e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.7069653272628784,
+                "teacher_survivor_mass_mean": 0.5087931156158447,
+                "teacher_top8_survivor_weight_mean": 0.7069653272628784,
+                "top8_overlap_mean": 0.671875
+              },
+              "math": {
+                "effective_experts_mean": 108.74329376220703,
+                "output_mse_mean": 9.482410678174347e-05,
+                "router_kl_mean": -5.1157029723469805e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.7743782997131348,
+                "teacher_survivor_mass_mean": 0.5309211611747742,
+                "teacher_top8_survivor_weight_mean": 0.7743782997131348,
+                "top8_overlap_mean": 0.73828125
+              },
+              "polish": {
+                "effective_experts_mean": 116.27779388427734,
+                "output_mse_mean": 0.00047952012391760945,
+                "router_kl_mean": 6.109420525035603e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.6686694025993347,
+                "teacher_survivor_mass_mean": 0.5219348669052124,
+                "teacher_top8_survivor_weight_mean": 0.6686694025993347,
+                "top8_overlap_mean": 0.767578125
+              },
+              "python": {
+                "effective_experts_mean": 115.35490417480469,
+                "output_mse_mean": 8.224905468523502e-05,
+                "router_kl_mean": -1.543848249241364e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.836394727230072,
+                "teacher_survivor_mass_mean": 0.5315713286399841,
+                "teacher_top8_survivor_weight_mean": 0.836394727230072,
+                "top8_overlap_mean": 0.76953125
+              },
+              "russian": {
+                "effective_experts_mean": 116.23072814941406,
+                "output_mse_mean": 7.287983316928148e-05,
+                "router_kl_mean": -2.75645817282566e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.8892590403556824,
+                "teacher_survivor_mass_mean": 0.5414886474609375,
+                "teacher_top8_survivor_weight_mean": 0.8892590403556824,
+                "top8_overlap_mean": 0.859375
+              }
+            },
+            "effective_experts_mean": 115.20904541015625,
+            "output_mse_max": 0.0030808597803115845,
+            "output_mse_mean": 0.00019648464513011277,
+            "output_mse_median": 3.7234909541439265e-05,
+            "output_mse_over_zero_baseline": 0.0314730629324913,
+            "output_mse_p90": 0.00047966520651243627,
+            "router_entropy_mean": 4.743825435638428,
+            "router_kl_mean": -7.595581053010392e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.7632244229316711,
+            "teacher_mass_captured_by_student_top8_min": 0.15330877900123596,
+            "teacher_survivor_mass_mean": 0.5265441536903381,
+            "teacher_survivor_mass_min": 0.4719637334346771,
+            "teacher_top8_survivor_weight_mean": 0.7632244229316711,
+            "teacher_top8_survivor_weight_min": 0.15330877900123596,
+            "top1_agreement_conditional": 1.0,
+            "top8_overlap_mean": 0.7399553656578064,
+            "usage_active_experts": 140,
+            "usage_max_share": 0.0401785708963871,
+            "zero_output_mse_mean": 0.006242946721613407
+          },
+          "test_mse_improvement_vs_untrained": 0.0014458057286742543,
+          "train_info": {
+            "best": {
+              "epoch": 3,
+              "val_loss": 0.0003001126751769334
+            },
+            "checkpoint_selection": "fixed_final_epoch_validation_diagnostic_only",
+            "history": [
+              {
+                "epoch": 0,
+                "train_loss": 0.00022662070114165545,
+                "val_loss": 0.000300389074254781,
+                "val_mse": 0.000300389074254781,
+                "val_router_kl": -2.5204960341085325e-09
+              },
+              {
+                "epoch": 1,
+                "train_loss": 0.00023105612490326166,
+                "val_loss": 0.0003003086312673986,
+                "val_mse": 0.0003003086312673986,
+                "val_router_kl": -2.5204960341085325e-09
+              },
+              {
+                "epoch": 2,
+                "train_loss": 0.00021164142526686192,
+                "val_loss": 0.0003002174198627472,
+                "val_mse": 0.0003002174198627472,
+                "val_router_kl": -2.5204960341085325e-09
+              },
+              {
+                "epoch": 3,
+                "train_loss": 0.0002391580055700615,
+                "val_loss": 0.0003001126751769334,
+                "val_mse": 0.0003001126751769334,
+                "val_router_kl": -2.5204960341085325e-09
+              }
+            ]
+          },
+          "validation": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 113.15474700927734,
+                "output_mse_mean": 0.00028023566119372845,
+                "router_kl_mean": 2.1759676283039653e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.7591019868850708,
+                "teacher_survivor_mass_mean": 0.533825159072876,
+                "teacher_top8_survivor_weight_mean": 0.7591019868850708,
+                "top8_overlap_mean": 0.728515625
+              },
+              "javascript": {
+                "effective_experts_mean": 121.63727569580078,
+                "output_mse_mean": 0.0003688351425807923,
+                "router_kl_mean": -1.2359113732429705e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.6068853735923767,
+                "teacher_survivor_mass_mean": 0.5090959668159485,
+                "teacher_top8_survivor_weight_mean": 0.6068853735923767,
+                "top8_overlap_mean": 0.599609375
+              },
+              "json_tool": {
+                "effective_experts_mean": 119.21772003173828,
+                "output_mse_mean": 0.00020789088739547879,
+                "router_kl_mean": -2.653755970527527e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.6811503767967224,
+                "teacher_survivor_mass_mean": 0.5068815350532532,
+                "teacher_top8_survivor_weight_mean": 0.6811503767967224,
+                "top8_overlap_mean": 0.6484375
+              },
+              "math": {
+                "effective_experts_mean": 108.95671844482422,
+                "output_mse_mean": 0.00014494903734885156,
+                "router_kl_mean": 1.2788166081634245e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.73380047082901,
+                "teacher_survivor_mass_mean": 0.5303105711936951,
+                "teacher_top8_survivor_weight_mean": 0.73380047082901,
+                "top8_overlap_mean": 0.6953125
+              },
+              "polish": {
+                "effective_experts_mean": 115.14407348632812,
+                "output_mse_mean": 0.0006419368437491357,
+                "router_kl_mean": 1.185943787618271e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.6664286851882935,
+                "teacher_survivor_mass_mean": 0.5279670357704163,
+                "teacher_top8_survivor_weight_mean": 0.6664286851882935,
+                "top8_overlap_mean": 0.748046875
+              },
+              "python": {
+                "effective_experts_mean": 116.44690704345703,
+                "output_mse_mean": 0.0001686036994215101,
+                "router_kl_mean": -1.5914167761366116e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.7813365459442139,
+                "teacher_survivor_mass_mean": 0.5238847136497498,
+                "teacher_top8_survivor_weight_mean": 0.7813365459442139,
+                "top8_overlap_mean": 0.73828125
+              },
+              "russian": {
+                "effective_experts_mean": 115.83293151855469,
+                "output_mse_mean": 0.00028833746910095215,
+                "router_kl_mean": 1.820389172735304e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.7902172207832336,
+                "teacher_survivor_mass_mean": 0.5294759273529053,
+                "teacher_top8_survivor_weight_mean": 0.7902172207832336,
+                "top8_overlap_mean": 0.755859375
+              }
+            },
+            "effective_experts_mean": 115.7700424194336,
+            "output_mse_max": 0.0055986251682043076,
+            "output_mse_mean": 0.0003001126751769334,
+            "output_mse_median": 6.874532118672505e-05,
+            "output_mse_over_zero_baseline": 0.04564434289932251,
+            "output_mse_p90": 0.000709506799466908,
+            "router_entropy_mean": 4.74873685836792,
+            "router_kl_mean": -2.5204960341085325e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.7169886231422424,
+            "teacher_mass_captured_by_student_top8_min": 0.07190714031457901,
+            "teacher_survivor_mass_mean": 0.5230630040168762,
+            "teacher_survivor_mass_min": 0.45135313272476196,
+            "teacher_top8_survivor_weight_mean": 0.7169886231422424,
+            "teacher_top8_survivor_weight_min": 0.07190714031457901,
+            "top1_agreement_conditional": 1.0,
+            "top8_overlap_mean": 0.7020089030265808,
+            "usage_active_experts": 140,
+            "usage_max_share": 0.0407366082072258,
+            "zero_output_mse_mean": 0.00657502468675375
+          },
+          "validation_mse_improvement_vs_untrained": 0.00117590844496962
+        },
+        "router": {
+          "test": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 109.55997467041016,
+                "output_mse_mean": 0.0001851553242886439,
+                "router_kl_mean": 0.03752271085977554,
+                "teacher_mass_captured_by_student_top8_mean": 0.6925438642501831,
+                "teacher_survivor_mass_mean": 0.5311180353164673,
+                "teacher_top8_survivor_weight_mean": 0.7668197751045227,
+                "top8_overlap_mean": 0.587890625
+              },
+              "javascript": {
+                "effective_experts_mean": 121.9575424194336,
+                "output_mse_mean": 0.00036563718458637595,
+                "router_kl_mean": 0.03696305304765701,
+                "teacher_mass_captured_by_student_top8_mean": 0.6517403721809387,
+                "teacher_survivor_mass_mean": 0.5199816823005676,
+                "teacher_top8_survivor_weight_mean": 0.7000843286514282,
+                "top8_overlap_mean": 0.5703125
+              },
+              "json_tool": {
+                "effective_experts_mean": 122.08950805664062,
+                "output_mse_mean": 0.00019559019710868597,
+                "router_kl_mean": 0.03978389501571655,
+                "teacher_mass_captured_by_student_top8_mean": 0.597355306148529,
+                "teacher_survivor_mass_mean": 0.5087931156158447,
+                "teacher_top8_survivor_weight_mean": 0.7069653272628784,
+                "top8_overlap_mean": 0.529296875
+              },
+              "math": {
+                "effective_experts_mean": 108.87154388427734,
+                "output_mse_mean": 0.00012757317745126784,
+                "router_kl_mean": 0.035250723361968994,
+                "teacher_mass_captured_by_student_top8_mean": 0.717360258102417,
+                "teacher_survivor_mass_mean": 0.5309211611747742,
+                "teacher_top8_survivor_weight_mean": 0.7743782997131348,
+                "top8_overlap_mean": 0.62109375
+              },
+              "polish": {
+                "effective_experts_mean": 124.02215576171875,
+                "output_mse_mean": 0.0004952786257490516,
+                "router_kl_mean": 0.03418971598148346,
+                "teacher_mass_captured_by_student_top8_mean": 0.635079562664032,
+                "teacher_survivor_mass_mean": 0.5219348669052124,
+                "teacher_top8_survivor_weight_mean": 0.6686694025993347,
+                "top8_overlap_mean": 0.708984375
+              },
+              "python": {
+                "effective_experts_mean": 115.18196868896484,
+                "output_mse_mean": 0.0001672860380494967,
+                "router_kl_mean": 0.038251571357250214,
+                "teacher_mass_captured_by_student_top8_mean": 0.7306210398674011,
+                "teacher_survivor_mass_mean": 0.5315713286399841,
+                "teacher_top8_survivor_weight_mean": 0.836394727230072,
+                "top8_overlap_mean": 0.626953125
+              },
+              "russian": {
+                "effective_experts_mean": 119.5589828491211,
+                "output_mse_mean": 0.0001425688387826085,
+                "router_kl_mean": 0.03673316165804863,
+                "teacher_mass_captured_by_student_top8_mean": 0.7394148111343384,
+                "teacher_survivor_mass_mean": 0.5414886474609375,
+                "teacher_top8_survivor_weight_mean": 0.8892590403556824,
+                "top8_overlap_mean": 0.65234375
+              }
+            },
+            "effective_experts_mean": 117.32024383544922,
+            "output_mse_max": 0.003404447576031089,
+            "output_mse_mean": 0.00023986991436686367,
+            "output_mse_median": 0.00010071420547319576,
+            "output_mse_over_zero_baseline": 0.03842254728078842,
+            "output_mse_p90": 0.0005122811999171972,
+            "router_entropy_mean": 4.760497570037842,
+            "router_kl_mean": 0.03695640340447426,
+            "teacher_mass_captured_by_student_top8_mean": 0.680587887763977,
+            "teacher_mass_captured_by_student_top8_min": 0.08827029168605804,
+            "teacher_survivor_mass_mean": 0.5265441536903381,
+            "teacher_survivor_mass_min": 0.4719637334346771,
+            "teacher_top8_survivor_weight_mean": 0.7632244229316711,
+            "teacher_top8_survivor_weight_min": 0.15330877900123596,
+            "top1_agreement_conditional": 0.7485029697418213,
+            "top8_overlap_mean": 0.6138392686843872,
+            "usage_active_experts": 136,
+            "usage_max_share": 0.03125,
+            "zero_output_mse_mean": 0.006242946721613407
+          },
+          "test_mse_improvement_vs_untrained": -0.21904237815592387,
+          "train_info": {
+            "best": {
+              "epoch": 2,
+              "val_loss": 0.0013649078318849206
+            },
+            "checkpoint_selection": "fixed_final_epoch_validation_diagnostic_only",
+            "history": [
+              {
+                "epoch": 0,
+                "train_loss": 0.001298411749303341,
+                "val_loss": 0.0013694979716092348,
+                "val_mse": 0.00031219437369145453,
+                "val_router_kl": 0.010059641674160957
+              },
+              {
+                "epoch": 1,
+                "train_loss": 0.0012902829330414534,
+                "val_loss": 0.001365017262287438,
+                "val_mse": 0.00032936144270934165,
+                "val_router_kl": 0.023784469813108444
+              },
+              {
+                "epoch": 2,
+                "train_loss": 0.0012644457165151834,
+                "val_loss": 0.0013649078318849206,
+                "val_mse": 0.00033972409437410533,
+                "val_router_kl": 0.03293761983513832
+              },
+              {
+                "epoch": 3,
+                "train_loss": 0.0012700934894382954,
+                "val_loss": 0.0013653578935191035,
+                "val_mse": 0.00034618921927176416,
+                "val_router_kl": 0.03803279250860214
+              }
+            ]
+          },
+          "validation": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 112.4786148071289,
+                "output_mse_mean": 0.00031848635990172625,
+                "router_kl_mean": 0.03844402730464935,
+                "teacher_mass_captured_by_student_top8_mean": 0.703406572341919,
+                "teacher_survivor_mass_mean": 0.533825159072876,
+                "teacher_top8_survivor_weight_mean": 0.7591019868850708,
+                "top8_overlap_mean": 0.63671875
+              },
+              "javascript": {
+                "effective_experts_mean": 123.23611450195312,
+                "output_mse_mean": 0.0004241357382852584,
+                "router_kl_mean": 0.03924482688307762,
+                "teacher_mass_captured_by_student_top8_mean": 0.5239633917808533,
+                "teacher_survivor_mass_mean": 0.5090959668159485,
+                "teacher_top8_survivor_weight_mean": 0.6068853735923767,
+                "top8_overlap_mean": 0.478515625
+              },
+              "json_tool": {
+                "effective_experts_mean": 122.5645751953125,
+                "output_mse_mean": 0.00023710139794275165,
+                "router_kl_mean": 0.040469106286764145,
+                "teacher_mass_captured_by_student_top8_mean": 0.5769249200820923,
+                "teacher_survivor_mass_mean": 0.5068815350532532,
+                "teacher_top8_survivor_weight_mean": 0.6811503767967224,
+                "top8_overlap_mean": 0.515625
+              },
+              "math": {
+                "effective_experts_mean": 108.36680603027344,
+                "output_mse_mean": 0.00017905452114064246,
+                "router_kl_mean": 0.03736219182610512,
+                "teacher_mass_captured_by_student_top8_mean": 0.6999289393424988,
+                "teacher_survivor_mass_mean": 0.5303105711936951,
+                "teacher_top8_survivor_weight_mean": 0.73380047082901,
+                "top8_overlap_mean": 0.623046875
+              },
+              "polish": {
+                "effective_experts_mean": 121.72213745117188,
+                "output_mse_mean": 0.0006748490268364549,
+                "router_kl_mean": 0.03409171104431152,
+                "teacher_mass_captured_by_student_top8_mean": 0.6241565346717834,
+                "teacher_survivor_mass_mean": 0.5279670357704163,
+                "teacher_top8_survivor_weight_mean": 0.6664286851882935,
+                "top8_overlap_mean": 0.669921875
+              },
+              "python": {
+                "effective_experts_mean": 116.48358154296875,
+                "output_mse_mean": 0.00021587814262602478,
+                "router_kl_mean": 0.036294981837272644,
+                "teacher_mass_captured_by_student_top8_mean": 0.7158864736557007,
+                "teacher_survivor_mass_mean": 0.5238847136497498,
+                "teacher_top8_survivor_weight_mean": 0.7813365459442139,
+                "top8_overlap_mean": 0.642578125
+              },
+              "russian": {
+                "effective_experts_mean": 116.81129455566406,
+                "output_mse_mean": 0.00037381978472694755,
+                "router_kl_mean": 0.04032269865274429,
+                "teacher_mass_captured_by_student_top8_mean": 0.6581830978393555,
+                "teacher_survivor_mass_mean": 0.5294759273529053,
+                "teacher_top8_survivor_weight_mean": 0.7902172207832336,
+                "top8_overlap_mean": 0.5703125
+              }
+            },
+            "effective_experts_mean": 117.38043975830078,
+            "output_mse_max": 0.005564187653362751,
+            "output_mse_mean": 0.00034618921927176416,
+            "output_mse_median": 0.000148021150380373,
+            "output_mse_over_zero_baseline": 0.05265215411782265,
+            "output_mse_p90": 0.0007143074763007462,
+            "router_entropy_mean": 4.760650157928467,
+            "router_kl_mean": 0.03803279250860214,
+            "teacher_mass_captured_by_student_top8_mean": 0.6432071328163147,
+            "teacher_mass_captured_by_student_top8_min": 0.0,
+            "teacher_survivor_mass_mean": 0.5230630040168762,
+            "teacher_survivor_mass_min": 0.45135313272476196,
+            "teacher_top8_survivor_weight_mean": 0.7169886231422424,
+            "teacher_top8_survivor_weight_min": 0.07190714031457901,
+            "top1_agreement_conditional": 0.7591972947120667,
+            "top8_overlap_mean": 0.5909598469734192,
+            "usage_active_experts": 136,
+            "usage_max_share": 0.0265066958963871,
+            "zero_output_mse_mean": 0.00657502468675375
+          },
+          "validation_mse_improvement_vs_untrained": -0.15217436998089773
+        }
+      },
+      "untrained_test": {
+        "domains": {
+          "english": {
+            "effective_experts_mean": 110.66299438476562,
+            "output_mse_mean": 0.00014780227502342314,
+            "router_kl_mean": -1.6494793086963e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.7668197751045227,
+            "teacher_survivor_mass_mean": 0.5311180353164673,
+            "teacher_top8_survivor_weight_mean": 0.7668197751045227,
+            "top8_overlap_mean": 0.728515625
+          },
+          "javascript": {
+            "effective_experts_mean": 120.3101806640625,
+            "output_mse_mean": 0.0003247765125706792,
+            "router_kl_mean": -5.829017268865755e-10,
+            "teacher_mass_captured_by_student_top8_mean": 0.7000843286514282,
+            "teacher_survivor_mass_mean": 0.5199816823005676,
+            "teacher_top8_survivor_weight_mean": 0.7000843286514282,
+            "top8_overlap_mean": 0.64453125
+          },
+          "json_tool": {
+            "effective_experts_mean": 118.88338470458984,
+            "output_mse_mean": 0.00017439713701605797,
+            "router_kl_mean": 5.9179763312045e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.7069653272628784,
+            "teacher_survivor_mass_mean": 0.5087931156158447,
+            "teacher_top8_survivor_weight_mean": 0.7069653272628784,
+            "top8_overlap_mean": 0.671875
+          },
+          "math": {
+            "effective_experts_mean": 108.74329376220703,
+            "output_mse_mean": 9.509881056146696e-05,
+            "router_kl_mean": -5.1157029723469805e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.7743782997131348,
+            "teacher_survivor_mass_mean": 0.5309211611747742,
+            "teacher_top8_survivor_weight_mean": 0.7743782997131348,
+            "top8_overlap_mean": 0.73828125
+          },
+          "polish": {
+            "effective_experts_mean": 116.27779388427734,
+            "output_mse_mean": 0.0004801495233550668,
+            "router_kl_mean": 6.109420525035603e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.6686694025993347,
+            "teacher_survivor_mass_mean": 0.5219348669052124,
+            "teacher_top8_survivor_weight_mean": 0.6686694025993347,
+            "top8_overlap_mean": 0.767578125
+          },
+          "python": {
+            "effective_experts_mean": 115.35490417480469,
+            "output_mse_mean": 8.22581714601256e-05,
+            "router_kl_mean": -1.543848249241364e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.836394727230072,
+            "teacher_survivor_mass_mean": 0.5315713286399841,
+            "teacher_top8_survivor_weight_mean": 0.836394727230072,
+            "top8_overlap_mean": 0.76953125
+          },
+          "russian": {
+            "effective_experts_mean": 116.23072814941406,
+            "output_mse_mean": 7.290134817594662e-05,
+            "router_kl_mean": -2.75645817282566e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.8892590403556824,
+            "teacher_survivor_mass_mean": 0.5414886474609375,
+            "teacher_top8_survivor_weight_mean": 0.8892590403556824,
+            "top8_overlap_mean": 0.859375
+          }
+        },
+        "effective_experts_mean": 115.20904541015625,
+        "output_mse_max": 0.003080836497247219,
+        "output_mse_mean": 0.00019676913507282734,
+        "output_mse_median": 3.7316342059057206e-05,
+        "output_mse_over_zero_baseline": 0.03151863068342209,
+        "output_mse_p90": 0.00048026841250248253,
+        "router_entropy_mean": 4.743825435638428,
+        "router_kl_mean": -7.595581053010392e-09,
+        "teacher_mass_captured_by_student_top8_mean": 0.7632244229316711,
+        "teacher_mass_captured_by_student_top8_min": 0.15330877900123596,
+        "teacher_survivor_mass_mean": 0.5265441536903381,
+        "teacher_survivor_mass_min": 0.4719637334346771,
+        "teacher_top8_survivor_weight_mean": 0.7632244229316711,
+        "teacher_top8_survivor_weight_min": 0.15330877900123596,
+        "top1_agreement_conditional": 1.0,
+        "top8_overlap_mean": 0.7399553656578064,
+        "usage_active_experts": 140,
+        "usage_max_share": 0.0401785708963871,
+        "zero_output_mse_mean": 0.006242946721613407
+      },
+      "untrained_validation": {
+        "domains": {
+          "english": {
+            "effective_experts_mean": 113.15474700927734,
+            "output_mse_mean": 0.0002803645620588213,
+            "router_kl_mean": 2.1759676283039653e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.7591019868850708,
+            "teacher_survivor_mass_mean": 0.533825159072876,
+            "teacher_top8_survivor_weight_mean": 0.7591019868850708,
+            "top8_overlap_mean": 0.728515625
+          },
+          "javascript": {
+            "effective_experts_mean": 121.63727569580078,
+            "output_mse_mean": 0.0003694485640153289,
+            "router_kl_mean": -1.2359113732429705e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.6068853735923767,
+            "teacher_survivor_mass_mean": 0.5090959668159485,
+            "teacher_top8_survivor_weight_mean": 0.6068853735923767,
+            "top8_overlap_mean": 0.599609375
+          },
+          "json_tool": {
+            "effective_experts_mean": 119.21772003173828,
+            "output_mse_mean": 0.00020874285837635398,
+            "router_kl_mean": -2.653755970527527e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.6811503767967224,
+            "teacher_survivor_mass_mean": 0.5068815350532532,
+            "teacher_top8_survivor_weight_mean": 0.6811503767967224,
+            "top8_overlap_mean": 0.6484375
+          },
+          "math": {
+            "effective_experts_mean": 108.95671844482422,
+            "output_mse_mean": 0.0001452841970603913,
+            "router_kl_mean": 1.2788166081634245e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.73380047082901,
+            "teacher_survivor_mass_mean": 0.5303105711936951,
+            "teacher_top8_survivor_weight_mean": 0.73380047082901,
+            "top8_overlap_mean": 0.6953125
+          },
+          "polish": {
+            "effective_experts_mean": 115.14407348632812,
+            "output_mse_mean": 0.0006423173472285271,
+            "router_kl_mean": 1.185943787618271e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.6664286851882935,
+            "teacher_survivor_mass_mean": 0.5279670357704163,
+            "teacher_top8_survivor_weight_mean": 0.6664286851882935,
+            "top8_overlap_mean": 0.748046875
+          },
+          "python": {
+            "effective_experts_mean": 116.44690704345703,
+            "output_mse_mean": 0.0001686497125774622,
+            "router_kl_mean": -1.5914167761366116e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.7813365459442139,
+            "teacher_survivor_mass_mean": 0.5238847136497498,
+            "teacher_top8_survivor_weight_mean": 0.7813365459442139,
+            "top8_overlap_mean": 0.73828125
+          },
+          "russian": {
+            "effective_experts_mean": 115.83293151855469,
+            "output_mse_mean": 0.0002884546702262014,
+            "router_kl_mean": 1.820389172735304e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.7902172207832336,
+            "teacher_survivor_mass_mean": 0.5294759273529053,
+            "teacher_top8_survivor_weight_mean": 0.7902172207832336,
+            "top8_overlap_mean": 0.755859375
+          }
+        },
+        "effective_experts_mean": 115.7700424194336,
+        "output_mse_max": 0.005598633084446192,
+        "output_mse_mean": 0.00030046599567867815,
+        "output_mse_median": 6.878373824292794e-05,
+        "output_mse_over_zero_baseline": 0.04569808021187782,
+        "output_mse_p90": 0.0007098487112671137,
+        "router_entropy_mean": 4.74873685836792,
+        "router_kl_mean": -2.5204960341085325e-09,
+        "teacher_mass_captured_by_student_top8_mean": 0.7169886231422424,
+        "teacher_mass_captured_by_student_top8_min": 0.07190714031457901,
+        "teacher_survivor_mass_mean": 0.5230630040168762,
+        "teacher_survivor_mass_min": 0.45135313272476196,
+        "teacher_top8_survivor_weight_mean": 0.7169886231422424,
+        "teacher_top8_survivor_weight_min": 0.07190714031457901,
+        "top1_agreement_conditional": 1.0,
+        "top8_overlap_mean": 0.7020089030265808,
+        "usage_active_experts": 140,
+        "usage_max_share": 0.0407366082072258,
+        "zero_output_mse_mean": 0.00657502468675375
+      }
+    },
+    {
+      "analytic_size": {
+        "adapter_merge_note": "LoRA is mergeable into down_proj before quantization; unmerged bytes are training-artifact overhead, not necessary runtime overhead",
+        "bf16_expert_bytes_per_layer": 905969664,
+        "bf16_router_bytes_per_layer": 589824,
+        "evidence_type": "ANALYTICAL",
+        "experts_per_layer": 144,
+        "lora_rank_if_used": 8,
+        "projected_uniform_40layer_expert_payload_bytes": 36238786560,
+        "projected_unmerged_lora_bf16_bytes_40layer_uniform": 235929600,
+        "routed_expert_params_per_layer": 452984832,
+        "router_params_per_layer": 294912,
+        "scope": "one MoE layer only; excludes attention, PLE, non-expert tensors, metadata, serializer overhead and shared expert unless explicitly listed",
+        "shared_expert_bf16_bytes_per_layer": 6295552,
+        "shared_expert_params_per_layer": 3147776,
+        "unmerged_lora_bf16_bytes_per_layer": 5898240,
+        "unmerged_lora_params_per_layer": 2949120
+      },
+      "architecture": "perlayer_total6080_layer0",
+      "num_experts": 144,
+      "selected_experts_sha256": "a622a1052eba2b5ed1d9bec4b12a411a80bd1e53ea705f006c261e93404afc72",
+      "trained": {
+        "combined": {
+          "test": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 114.67694854736328,
+                "output_mse_mean": 0.000136798873427324,
+                "router_kl_mean": 0.001266221865080297,
+                "teacher_mass_captured_by_student_top8_mean": 0.7707369923591614,
+                "teacher_survivor_mass_mean": 0.5445191264152527,
+                "teacher_top8_survivor_weight_mean": 0.7745093107223511,
+                "top8_overlap_mean": 0.732421875
+              },
+              "javascript": {
+                "effective_experts_mean": 124.44987487792969,
+                "output_mse_mean": 0.00022611525491811335,
+                "router_kl_mean": 0.001576608745381236,
+                "teacher_mass_captured_by_student_top8_mean": 0.7263385057449341,
+                "teacher_survivor_mass_mean": 0.5349029898643494,
+                "teacher_top8_survivor_weight_mean": 0.7274203300476074,
+                "top8_overlap_mean": 0.6640625
+              },
+              "json_tool": {
+                "effective_experts_mean": 123.40928649902344,
+                "output_mse_mean": 0.00015001615975052118,
+                "router_kl_mean": 0.0016470473492518067,
+                "teacher_mass_captured_by_student_top8_mean": 0.7055737376213074,
+                "teacher_survivor_mass_mean": 0.5200847387313843,
+                "teacher_top8_survivor_weight_mean": 0.714753270149231,
+                "top8_overlap_mean": 0.66796875
+              },
+              "math": {
+                "effective_experts_mean": 112.29812622070312,
+                "output_mse_mean": 5.807230991194956e-05,
+                "router_kl_mean": 0.001225336454808712,
+                "teacher_mass_captured_by_student_top8_mean": 0.8262319564819336,
+                "teacher_survivor_mass_mean": 0.5486245155334473,
+                "teacher_top8_survivor_weight_mean": 0.8347946405410767,
+                "top8_overlap_mean": 0.779296875
+              },
+              "polish": {
+                "effective_experts_mean": 121.82960510253906,
+                "output_mse_mean": 0.0004713043163064867,
+                "router_kl_mean": 0.0014473310438916087,
+                "teacher_mass_captured_by_student_top8_mean": 0.6675565838813782,
+                "teacher_survivor_mass_mean": 0.5339335799217224,
+                "teacher_top8_survivor_weight_mean": 0.6706020832061768,
+                "top8_overlap_mean": 0.765625
+              },
+              "python": {
+                "effective_experts_mean": 119.34004211425781,
+                "output_mse_mean": 8.108990732580423e-05,
+                "router_kl_mean": 0.001305267447605729,
+                "teacher_mass_captured_by_student_top8_mean": 0.8363977074623108,
+                "teacher_survivor_mass_mean": 0.5433856844902039,
+                "teacher_top8_survivor_weight_mean": 0.8474155068397522,
+                "top8_overlap_mean": 0.765625
+              },
+              "russian": {
+                "effective_experts_mean": 121.09486389160156,
+                "output_mse_mean": 7.462489884346724e-05,
+                "router_kl_mean": 0.001303575118072331,
+                "teacher_mass_captured_by_student_top8_mean": 0.8740862607955933,
+                "teacher_survivor_mass_mean": 0.5531014204025269,
+                "teacher_top8_survivor_weight_mean": 0.8892590403556824,
+                "top8_overlap_mean": 0.8359375
+              }
+            },
+            "effective_experts_mean": 119.58553314208984,
+            "output_mse_max": 0.0029358193278312683,
+            "output_mse_mean": 0.0001711459772195667,
+            "output_mse_median": 3.842053047264926e-05,
+            "output_mse_over_zero_baseline": 0.027414293959736824,
+            "output_mse_p90": 0.00044416289892978966,
+            "router_entropy_mean": 4.7811455726623535,
+            "router_kl_mean": 0.0013959126081317663,
+            "teacher_mass_captured_by_student_top8_mean": 0.772417426109314,
+            "teacher_mass_captured_by_student_top8_min": 0.2064690738916397,
+            "teacher_survivor_mass_mean": 0.5397931933403015,
+            "teacher_survivor_mass_min": 0.48179587721824646,
+            "teacher_top8_survivor_weight_mean": 0.779822051525116,
+            "teacher_top8_survivor_weight_min": 0.2064690738916397,
+            "top1_agreement_conditional": 0.9026548862457275,
+            "top8_overlap_mean": 0.7444196343421936,
+            "usage_active_experts": 144,
+            "usage_max_share": 0.0354352667927742,
+            "zero_output_mse_mean": 0.006242946721613407
+          },
+          "test_mse_improvement_vs_untrained": 0.015455533791311704,
+          "train_info": {
+            "best": {
+              "epoch": 3,
+              "val_loss": 0.0013765865005552769
+            },
+            "checkpoint_selection": "fixed_final_epoch_validation_diagnostic_only",
+            "history": [
+              {
+                "epoch": 0,
+                "train_loss": 0.0013038511388003826,
+                "val_loss": 0.0013820842141285539,
+                "val_mse": 0.00028466523508541286,
+                "val_router_kl": 0.001980406465008855
+              },
+              {
+                "epoch": 1,
+                "train_loss": 0.0012930261436849833,
+                "val_loss": 0.0013780675362795591,
+                "val_mse": 0.00028157391352579,
+                "val_router_kl": 0.0013738196576014161
+              },
+              {
+                "epoch": 2,
+                "train_loss": 0.0012863054871559143,
+                "val_loss": 0.0013767620548605919,
+                "val_mse": 0.0002800804504659027,
+                "val_router_kl": 0.001350559527054429
+              },
+              {
+                "epoch": 3,
+                "train_loss": 0.0012927124043926597,
+                "val_loss": 0.0013765865005552769,
+                "val_mse": 0.0002799787907861173,
+                "val_router_kl": 0.0014375027967616916
+              }
+            ]
+          },
+          "validation": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 117.15787506103516,
+                "output_mse_mean": 0.00026445300318300724,
+                "router_kl_mean": 0.0012856947723776102,
+                "teacher_mass_captured_by_student_top8_mean": 0.7620430588722229,
+                "teacher_survivor_mass_mean": 0.5465024709701538,
+                "teacher_top8_survivor_weight_mean": 0.7679558992385864,
+                "top8_overlap_mean": 0.732421875
+              },
+              "javascript": {
+                "effective_experts_mean": 126.13762664794922,
+                "output_mse_mean": 0.0003342985874041915,
+                "router_kl_mean": 0.00162862753495574,
+                "teacher_mass_captured_by_student_top8_mean": 0.616984486579895,
+                "teacher_survivor_mass_mean": 0.5232502222061157,
+                "teacher_top8_survivor_weight_mean": 0.6236085295677185,
+                "top8_overlap_mean": 0.607421875
+              },
+              "json_tool": {
+                "effective_experts_mean": 123.814453125,
+                "output_mse_mean": 0.0001755289704306051,
+                "router_kl_mean": 0.0017295235302299261,
+                "teacher_mass_captured_by_student_top8_mean": 0.6856505274772644,
+                "teacher_survivor_mass_mean": 0.5182359218597412,
+                "teacher_top8_survivor_weight_mean": 0.6898876428604126,
+                "top8_overlap_mean": 0.65234375
+              },
+              "math": {
+                "effective_experts_mean": 111.96380615234375,
+                "output_mse_mean": 9.503648470854387e-05,
+                "router_kl_mean": 0.0013506320537999272,
+                "teacher_mass_captured_by_student_top8_mean": 0.8121994137763977,
+                "teacher_survivor_mass_mean": 0.5505775213241577,
+                "teacher_top8_survivor_weight_mean": 0.818182647228241,
+                "top8_overlap_mean": 0.751953125
+              },
+              "polish": {
+                "effective_experts_mean": 120.47267150878906,
+                "output_mse_mean": 0.0006405197782441974,
+                "router_kl_mean": 0.0013798109721392393,
+                "teacher_mass_captured_by_student_top8_mean": 0.6656863689422607,
+                "teacher_survivor_mass_mean": 0.539349377155304,
+                "teacher_top8_survivor_weight_mean": 0.6664286851882935,
+                "top8_overlap_mean": 0.74609375
+              },
+              "python": {
+                "effective_experts_mean": 120.52961730957031,
+                "output_mse_mean": 0.0001584033016115427,
+                "router_kl_mean": 0.0012625223025679588,
+                "teacher_mass_captured_by_student_top8_mean": 0.7927458882331848,
+                "teacher_survivor_mass_mean": 0.5372222065925598,
+                "teacher_top8_survivor_weight_mean": 0.8023689985275269,
+                "top8_overlap_mean": 0.744140625
+              },
+              "russian": {
+                "effective_experts_mean": 120.47382354736328,
+                "output_mse_mean": 0.00029161127167753875,
+                "router_kl_mean": 0.0014257081784307957,
+                "teacher_mass_captured_by_student_top8_mean": 0.7808133959770203,
+                "teacher_survivor_mass_mean": 0.5417315363883972,
+                "teacher_top8_survivor_weight_mean": 0.7902172207832336,
+                "top8_overlap_mean": 0.7421875
+              }
+            },
+            "effective_experts_mean": 120.07855224609375,
+            "output_mse_max": 0.005581199191510677,
+            "output_mse_mean": 0.0002799787907861173,
+            "output_mse_median": 5.7791112340055406e-05,
+            "output_mse_over_zero_baseline": 0.04258216544985771,
+            "output_mse_p90": 0.0006788708851672709,
+            "router_entropy_mean": 4.785309791564941,
+            "router_kl_mean": 0.0014375027967616916,
+            "teacher_mass_captured_by_student_top8_mean": 0.7308747172355652,
+            "teacher_mass_captured_by_student_top8_min": 0.07190714031457901,
+            "teacher_survivor_mass_mean": 0.5366955995559692,
+            "teacher_survivor_mass_min": 0.4627082943916321,
+            "teacher_top8_survivor_weight_mean": 0.7369499206542969,
+            "teacher_top8_survivor_weight_min": 0.07190714031457901,
+            "top1_agreement_conditional": 0.9220778942108154,
+            "top8_overlap_mean": 0.7109375,
+            "usage_active_experts": 144,
+            "usage_max_share": 0.0345982126891613,
+            "zero_output_mse_mean": 0.00657502468675375
+          },
+          "validation_mse_improvement_vs_untrained": 0.016659146799327118
+        },
+        "output": {
+          "test": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 114.05054473876953,
+                "output_mse_mean": 0.0001402544294251129,
+                "router_kl_mean": -2.677436583553572e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.7745093107223511,
+                "teacher_survivor_mass_mean": 0.5445191264152527,
+                "teacher_top8_survivor_weight_mean": 0.7745093107223511,
+                "top8_overlap_mean": 0.740234375
+              },
+              "javascript": {
+                "effective_experts_mean": 123.69261169433594,
+                "output_mse_mean": 0.00022448136587627232,
+                "router_kl_mean": -3.4870126786046285e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.7274203300476074,
+                "teacher_survivor_mass_mean": 0.5349029898643494,
+                "teacher_top8_survivor_weight_mean": 0.7274203300476074,
+                "top8_overlap_mean": 0.666015625
+              },
+              "json_tool": {
+                "effective_experts_mean": 122.22038269042969,
+                "output_mse_mean": 0.00016461832274217159,
+                "router_kl_mean": -3.65860142181873e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.714753270149231,
+                "teacher_survivor_mass_mean": 0.5200847387313843,
+                "teacher_top8_survivor_weight_mean": 0.714753270149231,
+                "top8_overlap_mean": 0.6796875
+              },
+              "math": {
+                "effective_experts_mean": 111.64293670654297,
+                "output_mse_mean": 5.6862583733163774e-05,
+                "router_kl_mean": 1.0982747156162986e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.8347946405410767,
+                "teacher_survivor_mass_mean": 0.5486245155334473,
+                "teacher_top8_survivor_weight_mean": 0.8347946405410767,
+                "top8_overlap_mean": 0.796875
+              },
+              "polish": {
+                "effective_experts_mean": 119.66332244873047,
+                "output_mse_mean": 0.00047904031816869974,
+                "router_kl_mean": 5.40071987131796e-10,
+                "teacher_mass_captured_by_student_top8_mean": 0.6706020832061768,
+                "teacher_survivor_mass_mean": 0.5339335799217224,
+                "teacher_top8_survivor_weight_mean": 0.6706020832061768,
+                "top8_overlap_mean": 0.771484375
+              },
+              "python": {
+                "effective_experts_mean": 118.62997436523438,
+                "output_mse_mean": 7.694913074374199e-05,
+                "router_kl_mean": 7.339003182949e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.8474155068397522,
+                "teacher_survivor_mass_mean": 0.5433856844902039,
+                "teacher_top8_survivor_weight_mean": 0.8474155068397522,
+                "top8_overlap_mean": 0.78125
+              },
+              "russian": {
+                "effective_experts_mean": 119.49960327148438,
+                "output_mse_mean": 7.274898962350562e-05,
+                "router_kl_mean": 1.5276421905241477e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.8892590403556824,
+                "teacher_survivor_mass_mean": 0.5531014204025269,
+                "teacher_top8_survivor_weight_mean": 0.8892590403556824,
+                "top8_overlap_mean": 0.859375
+              }
+            },
+            "effective_experts_mean": 118.48564147949219,
+            "output_mse_max": 0.002933930139988661,
+            "output_mse_mean": 0.00017356500029563904,
+            "output_mse_median": 3.554120485205203e-05,
+            "output_mse_over_zero_baseline": 0.027801774442195892,
+            "output_mse_p90": 0.0004631867923308164,
+            "router_entropy_mean": 4.771934509277344,
+            "router_kl_mean": 3.118140814994952e-11,
+            "teacher_mass_captured_by_student_top8_mean": 0.779822051525116,
+            "teacher_mass_captured_by_student_top8_min": 0.2064690738916397,
+            "teacher_survivor_mass_mean": 0.5397931933403015,
+            "teacher_survivor_mass_min": 0.48179587721824646,
+            "teacher_top8_survivor_weight_mean": 0.779822051525116,
+            "teacher_top8_survivor_weight_min": 0.2064690738916397,
+            "top1_agreement_conditional": 1.0,
+            "top8_overlap_mean": 0.7564173936843872,
+            "usage_active_experts": 144,
+            "usage_max_share": 0.0401785708963871,
+            "zero_output_mse_mean": 0.006242946721613407
+          },
+          "test_mse_improvement_vs_untrained": 0.0015397186382468675,
+          "train_info": {
+            "best": {
+              "epoch": 3,
+              "val_loss": 0.00028440007008612156
+            },
+            "checkpoint_selection": "fixed_final_epoch_validation_diagnostic_only",
+            "history": [
+              {
+                "epoch": 0,
+                "train_loss": 0.00020610196224879473,
+                "val_loss": 0.00028465400100685656,
+                "val_mse": 0.00028465400100685656,
+                "val_router_kl": -6.821538445223041e-09
+              },
+              {
+                "epoch": 1,
+                "train_loss": 0.00020188256166875362,
+                "val_loss": 0.00028458013548515737,
+                "val_mse": 0.00028458013548515737,
+                "val_router_kl": -6.821538445223041e-09
+              },
+              {
+                "epoch": 2,
+                "train_loss": 0.00019301949942018837,
+                "val_loss": 0.0002844959672074765,
+                "val_mse": 0.0002844959672074765,
+                "val_router_kl": -6.821538445223041e-09
+              },
+              {
+                "epoch": 3,
+                "train_loss": 0.0002070531336357817,
+                "val_loss": 0.00028440007008612156,
+                "val_mse": 0.00028440007008612156,
+                "val_router_kl": -6.821538445223041e-09
+              }
+            ]
+          },
+          "validation": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 116.49217224121094,
+                "output_mse_mean": 0.0002703701611608267,
+                "router_kl_mean": 3.2277935879676534e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.7679558992385864,
+                "teacher_survivor_mass_mean": 0.5465024709701538,
+                "teacher_top8_survivor_weight_mean": 0.7679558992385864,
+                "top8_overlap_mean": 0.7421875
+              },
+              "javascript": {
+                "effective_experts_mean": 125.24876403808594,
+                "output_mse_mean": 0.00034590615541674197,
+                "router_kl_mean": -4.299193001600088e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.6236085295677185,
+                "teacher_survivor_mass_mean": 0.5232502222061157,
+                "teacher_top8_survivor_weight_mean": 0.6236085295677185,
+                "top8_overlap_mean": 0.6171875
+              },
+              "json_tool": {
+                "effective_experts_mean": 122.58576202392578,
+                "output_mse_mean": 0.00019787144265137613,
+                "router_kl_mean": -4.738301306872472e-09,
+                "teacher_mass_captured_by_student_top8_mean": 0.6898876428604126,
+                "teacher_survivor_mass_mean": 0.5182359218597412,
+                "teacher_top8_survivor_weight_mean": 0.6898876428604126,
+                "top8_overlap_mean": 0.658203125
+              },
+              "math": {
+                "effective_experts_mean": 111.55765533447266,
+                "output_mse_mean": 9.0888723207172e-05,
+                "router_kl_mean": -3.55987808120517e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.818182647228241,
+                "teacher_survivor_mass_mean": 0.5505775213241577,
+                "teacher_top8_survivor_weight_mean": 0.818182647228241,
+                "top8_overlap_mean": 0.763671875
+              },
+              "polish": {
+                "effective_experts_mean": 118.50472259521484,
+                "output_mse_mean": 0.000641857972368598,
+                "router_kl_mean": -2.865423986975202e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.6664286851882935,
+                "teacher_survivor_mass_mean": 0.539349377155304,
+                "teacher_top8_survivor_weight_mean": 0.6664286851882935,
+                "top8_overlap_mean": 0.748046875
+              },
+              "python": {
+                "effective_experts_mean": 119.82930755615234,
+                "output_mse_mean": 0.00015555537538602948,
+                "router_kl_mean": 1.1760903362301178e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.8023689985275269,
+                "teacher_survivor_mass_mean": 0.5372222065925598,
+                "teacher_top8_survivor_weight_mean": 0.8023689985275269,
+                "top8_overlap_mean": 0.759765625
+              },
+              "russian": {
+                "effective_experts_mean": 119.22357940673828,
+                "output_mse_mean": 0.00028835059492848814,
+                "router_kl_mean": 1.0551041818018803e-08,
+                "teacher_mass_captured_by_student_top8_mean": 0.7902172207832336,
+                "teacher_survivor_mass_mean": 0.5417315363883972,
+                "teacher_top8_survivor_weight_mean": 0.7902172207832336,
+                "top8_overlap_mean": 0.755859375
+              }
+            },
+            "effective_experts_mean": 119.0631332397461,
+            "output_mse_max": 0.005598633550107479,
+            "output_mse_mean": 0.000284400099189952,
+            "output_mse_median": 5.19201930728741e-05,
+            "output_mse_over_zero_baseline": 0.043254606425762177,
+            "output_mse_p90": 0.0007030460401438177,
+            "router_entropy_mean": 4.776873588562012,
+            "router_kl_mean": -6.821538445223041e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.7369499206542969,
+            "teacher_mass_captured_by_student_top8_min": 0.07190714031457901,
+            "teacher_survivor_mass_mean": 0.5366955995559692,
+            "teacher_survivor_mass_min": 0.4627082943916321,
+            "teacher_top8_survivor_weight_mean": 0.7369499206542969,
+            "teacher_top8_survivor_weight_min": 0.07190714031457901,
+            "top1_agreement_conditional": 1.0,
+            "top8_overlap_mean": 0.720703125,
+            "usage_active_experts": 144,
+            "usage_max_share": 0.0404575876891613,
+            "zero_output_mse_mean": 0.00657502468675375
+          },
+          "validation_mse_improvement_vs_untrained": 0.001130637779472754
+        },
+        "router": {
+          "test": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 113.03239440917969,
+                "output_mse_mean": 0.00017957977252081037,
+                "router_kl_mean": 0.03786217421293259,
+                "teacher_mass_captured_by_student_top8_mean": 0.6991368532180786,
+                "teacher_survivor_mass_mean": 0.5445191264152527,
+                "teacher_top8_survivor_weight_mean": 0.7745093107223511,
+                "top8_overlap_mean": 0.59765625
+              },
+              "javascript": {
+                "effective_experts_mean": 125.3118667602539,
+                "output_mse_mean": 0.0002672717091627419,
+                "router_kl_mean": 0.037266381084918976,
+                "teacher_mass_captured_by_student_top8_mean": 0.6764144897460938,
+                "teacher_survivor_mass_mean": 0.5349029898643494,
+                "teacher_top8_survivor_weight_mean": 0.7274203300476074,
+                "top8_overlap_mean": 0.587890625
+              },
+              "json_tool": {
+                "effective_experts_mean": 125.69709014892578,
+                "output_mse_mean": 0.00018865132005885243,
+                "router_kl_mean": 0.04017365723848343,
+                "teacher_mass_captured_by_student_top8_mean": 0.6002289056777954,
+                "teacher_survivor_mass_mean": 0.5200847387313843,
+                "teacher_top8_survivor_weight_mean": 0.714753270149231,
+                "top8_overlap_mean": 0.53125
+              },
+              "math": {
+                "effective_experts_mean": 111.3724594116211,
+                "output_mse_mean": 9.286858403356746e-05,
+                "router_kl_mean": 0.0362335741519928,
+                "teacher_mass_captured_by_student_top8_mean": 0.7630082368850708,
+                "teacher_survivor_mass_mean": 0.5486245155334473,
+                "teacher_top8_survivor_weight_mean": 0.8347946405410767,
+                "top8_overlap_mean": 0.654296875
+              },
+              "polish": {
+                "effective_experts_mean": 127.73816680908203,
+                "output_mse_mean": 0.000494681706186384,
+                "router_kl_mean": 0.0344160795211792,
+                "teacher_mass_captured_by_student_top8_mean": 0.6351643204689026,
+                "teacher_survivor_mass_mean": 0.5339335799217224,
+                "teacher_top8_survivor_weight_mean": 0.6706020832061768,
+                "top8_overlap_mean": 0.708984375
+              },
+              "python": {
+                "effective_experts_mean": 118.71121215820312,
+                "output_mse_mean": 0.00016363814938813448,
+                "router_kl_mean": 0.03828471153974533,
+                "teacher_mass_captured_by_student_top8_mean": 0.731847882270813,
+                "teacher_survivor_mass_mean": 0.5433856844902039,
+                "teacher_top8_survivor_weight_mean": 0.8474155068397522,
+                "top8_overlap_mean": 0.626953125
+              },
+              "russian": {
+                "effective_experts_mean": 123.05655670166016,
+                "output_mse_mean": 0.000142206612508744,
+                "router_kl_mean": 0.036699678748846054,
+                "teacher_mass_captured_by_student_top8_mean": 0.7408588528633118,
+                "teacher_survivor_mass_mean": 0.5531014204025269,
+                "teacher_top8_survivor_weight_mean": 0.8892590403556824,
+                "top8_overlap_mean": 0.654296875
+              }
+            },
+            "effective_experts_mean": 120.70282745361328,
+            "output_mse_max": 0.003120861714705825,
+            "output_mse_mean": 0.00021841395937372,
+            "output_mse_median": 9.889724606182426e-05,
+            "output_mse_over_zero_baseline": 0.03498571738600731,
+            "output_mse_p90": 0.00047313518007285893,
+            "router_entropy_mean": 4.789090633392334,
+            "router_kl_mean": 0.037276607006788254,
+            "teacher_mass_captured_by_student_top8_mean": 0.6923799514770508,
+            "teacher_mass_captured_by_student_top8_min": 0.08827029168605804,
+            "teacher_survivor_mass_mean": 0.5397931933403015,
+            "teacher_survivor_mass_min": 0.48179587721824646,
+            "teacher_top8_survivor_weight_mean": 0.779822051525116,
+            "teacher_top8_survivor_weight_min": 0.2064690738916397,
+            "top1_agreement_conditional": 0.7433628439903259,
+            "top8_overlap_mean": 0.623046875,
+            "usage_active_experts": 140,
+            "usage_max_share": 0.03125,
+            "zero_output_mse_mean": 0.006242946721613407
+          },
+          "test_mse_improvement_vs_untrained": -0.2564610546951289,
+          "train_info": {
+            "best": {
+              "epoch": 1,
+              "val_loss": 0.001348855090327561
+            },
+            "checkpoint_selection": "fixed_final_epoch_validation_diagnostic_only",
+            "history": [
+              {
+                "epoch": 0,
+                "train_loss": 0.0012787735322490335,
+                "val_loss": 0.0013528084382414818,
+                "val_mse": 0.000296907004667446,
+                "val_router_kl": 0.010125300846993923
+              },
+              {
+                "epoch": 1,
+                "train_loss": 0.0012625227682292461,
+                "val_loss": 0.001348855090327561,
+                "val_mse": 0.0003142631321679801,
+                "val_router_kl": 0.0240776427090168
+              },
+              {
+                "epoch": 2,
+                "train_loss": 0.0012464583851397038,
+                "val_loss": 0.0013495930470526218,
+                "val_mse": 0.0003247691784054041,
+                "val_router_kl": 0.03343070670962334
+              },
+              {
+                "epoch": 3,
+                "train_loss": 0.0012441497528925538,
+                "val_loss": 0.0013503578957170248,
+                "val_mse": 0.00033147347858175635,
+                "val_router_kl": 0.038465797901153564
+              }
+            ]
+          },
+          "validation": {
+            "domains": {
+              "english": {
+                "effective_experts_mean": 115.96520233154297,
+                "output_mse_mean": 0.0003080346214119345,
+                "router_kl_mean": 0.03865450248122215,
+                "teacher_mass_captured_by_student_top8_mean": 0.7091083526611328,
+                "teacher_survivor_mass_mean": 0.5465024709701538,
+                "teacher_top8_survivor_weight_mean": 0.7679558992385864,
+                "top8_overlap_mean": 0.646484375
+              },
+              "javascript": {
+                "effective_experts_mean": 126.75473022460938,
+                "output_mse_mean": 0.0004012455465272069,
+                "router_kl_mean": 0.0397099144756794,
+                "teacher_mass_captured_by_student_top8_mean": 0.5352725982666016,
+                "teacher_survivor_mass_mean": 0.5232502222061157,
+                "teacher_top8_survivor_weight_mean": 0.6236085295677185,
+                "top8_overlap_mean": 0.486328125
+              },
+              "json_tool": {
+                "effective_experts_mean": 126.17530822753906,
+                "output_mse_mean": 0.000227068827371113,
+                "router_kl_mean": 0.04094704985618591,
+                "teacher_mass_captured_by_student_top8_mean": 0.5869143009185791,
+                "teacher_survivor_mass_mean": 0.5182359218597412,
+                "teacher_top8_survivor_weight_mean": 0.6898876428604126,
+                "top8_overlap_mean": 0.525390625
+              },
+              "math": {
+                "effective_experts_mean": 109.6468505859375,
+                "output_mse_mean": 0.0001298397983191535,
+                "router_kl_mean": 0.03897543251514435,
+                "teacher_mass_captured_by_student_top8_mean": 0.7748163342475891,
+                "teacher_survivor_mass_mean": 0.5505775213241577,
+                "teacher_top8_survivor_weight_mean": 0.818182647228241,
+                "top8_overlap_mean": 0.673828125
+              },
+              "polish": {
+                "effective_experts_mean": 125.41107940673828,
+                "output_mse_mean": 0.0006744201527908444,
+                "router_kl_mean": 0.03428236395120621,
+                "teacher_mass_captured_by_student_top8_mean": 0.6221513152122498,
+                "teacher_survivor_mass_mean": 0.539349377155304,
+                "teacher_top8_survivor_weight_mean": 0.6664286851882935,
+                "top8_overlap_mean": 0.666015625
+              },
+              "python": {
+                "effective_experts_mean": 120.03197479248047,
+                "output_mse_mean": 0.00020662116003222764,
+                "router_kl_mean": 0.03640788793563843,
+                "teacher_mass_captured_by_student_top8_mean": 0.7351407408714294,
+                "teacher_survivor_mass_mean": 0.5372222065925598,
+                "teacher_top8_survivor_weight_mean": 0.8023689985275269,
+                "top8_overlap_mean": 0.662109375
+              },
+              "russian": {
+                "effective_experts_mean": 120.3784408569336,
+                "output_mse_mean": 0.00037308441824279726,
+                "router_kl_mean": 0.04028346389532089,
+                "teacher_mass_captured_by_student_top8_mean": 0.6608015298843384,
+                "teacher_survivor_mass_mean": 0.5417315363883972,
+                "teacher_top8_survivor_weight_mean": 0.7902172207832336,
+                "top8_overlap_mean": 0.57421875
+              }
+            },
+            "effective_experts_mean": 120.62337493896484,
+            "output_mse_max": 0.005564178805798292,
+            "output_mse_mean": 0.0003314735076855868,
+            "output_mse_median": 0.00012272030289750546,
+            "output_mse_over_zero_baseline": 0.050414033234119415,
+            "output_mse_p90": 0.0007283274899236858,
+            "router_entropy_mean": 4.788000583648682,
+            "router_kl_mean": 0.038465797901153564,
+            "teacher_mass_captured_by_student_top8_mean": 0.6606006622314453,
+            "teacher_mass_captured_by_student_top8_min": 0.0,
+            "teacher_survivor_mass_mean": 0.5366955995559692,
+            "teacher_survivor_mass_min": 0.4627082943916321,
+            "teacher_top8_survivor_weight_mean": 0.7369499206542969,
+            "teacher_top8_survivor_weight_min": 0.07190714031457901,
+            "top1_agreement_conditional": 0.7597402334213257,
+            "top8_overlap_mean": 0.6049107313156128,
+            "usage_active_experts": 140,
+            "usage_max_share": 0.0265066958963871,
+            "zero_output_mse_mean": 0.00657502468675375
+          },
+          "validation_mse_improvement_vs_untrained": -0.16420047727817733
+        }
+      },
+      "untrained_test": {
+        "domains": {
+          "english": {
+            "effective_experts_mean": 114.05054473876953,
+            "output_mse_mean": 0.00014042911061551422,
+            "router_kl_mean": -2.677436583553572e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.7745093107223511,
+            "teacher_survivor_mass_mean": 0.5445191264152527,
+            "teacher_top8_survivor_weight_mean": 0.7745093107223511,
+            "top8_overlap_mean": 0.740234375
+          },
+          "javascript": {
+            "effective_experts_mean": 123.69261169433594,
+            "output_mse_mean": 0.00022467105009127408,
+            "router_kl_mean": -3.4870126786046285e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.7274203300476074,
+            "teacher_survivor_mass_mean": 0.5349029898643494,
+            "teacher_top8_survivor_weight_mean": 0.7274203300476074,
+            "top8_overlap_mean": 0.666015625
+          },
+          "json_tool": {
+            "effective_experts_mean": 122.22038269042969,
+            "output_mse_mean": 0.00016526816762052476,
+            "router_kl_mean": -3.65860142181873e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.714753270149231,
+            "teacher_survivor_mass_mean": 0.5200847387313843,
+            "teacher_top8_survivor_weight_mean": 0.714753270149231,
+            "top8_overlap_mean": 0.6796875
+          },
+          "math": {
+            "effective_experts_mean": 111.64293670654297,
+            "output_mse_mean": 5.701887857867405e-05,
+            "router_kl_mean": 1.0982747156162986e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.8347946405410767,
+            "teacher_survivor_mass_mean": 0.5486245155334473,
+            "teacher_top8_survivor_weight_mean": 0.8347946405410767,
+            "top8_overlap_mean": 0.796875
+          },
+          "polish": {
+            "effective_experts_mean": 119.66332244873047,
+            "output_mse_mean": 0.0004796939610969275,
+            "router_kl_mean": 5.40071987131796e-10,
+            "teacher_mass_captured_by_student_top8_mean": 0.6706020832061768,
+            "teacher_survivor_mass_mean": 0.5339335799217224,
+            "teacher_top8_survivor_weight_mean": 0.6706020832061768,
+            "top8_overlap_mean": 0.771484375
+          },
+          "python": {
+            "effective_experts_mean": 118.62997436523438,
+            "output_mse_mean": 7.697357068536803e-05,
+            "router_kl_mean": 7.339003182949e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.8474155068397522,
+            "teacher_survivor_mass_mean": 0.5433856844902039,
+            "teacher_top8_survivor_weight_mean": 0.8474155068397522,
+            "top8_overlap_mean": 0.78125
+          },
+          "russian": {
+            "effective_experts_mean": 119.49960327148438,
+            "output_mse_mean": 7.277382246684283e-05,
+            "router_kl_mean": 1.5276421905241477e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.8892590403556824,
+            "teacher_survivor_mass_mean": 0.5531014204025269,
+            "teacher_top8_survivor_weight_mean": 0.8892590403556824,
+            "top8_overlap_mean": 0.859375
+          }
+        },
+        "effective_experts_mean": 118.48564147949219,
+        "output_mse_max": 0.002934022108092904,
+        "output_mse_mean": 0.0001738326536724344,
+        "output_mse_median": 3.5545592254493386e-05,
+        "output_mse_over_zero_baseline": 0.02784464880824089,
+        "output_mse_p90": 0.0004636294615920633,
+        "router_entropy_mean": 4.771934509277344,
+        "router_kl_mean": 3.118140814994952e-11,
+        "teacher_mass_captured_by_student_top8_mean": 0.779822051525116,
+        "teacher_mass_captured_by_student_top8_min": 0.2064690738916397,
+        "teacher_survivor_mass_mean": 0.5397931933403015,
+        "teacher_survivor_mass_min": 0.48179587721824646,
+        "teacher_top8_survivor_weight_mean": 0.779822051525116,
+        "teacher_top8_survivor_weight_min": 0.2064690738916397,
+        "top1_agreement_conditional": 1.0,
+        "top8_overlap_mean": 0.7564173936843872,
+        "usage_active_experts": 144,
+        "usage_max_share": 0.0401785708963871,
+        "zero_output_mse_mean": 0.006242946721613407
+      },
+      "untrained_validation": {
+        "domains": {
+          "english": {
+            "effective_experts_mean": 116.49217224121094,
+            "output_mse_mean": 0.00027056087856180966,
+            "router_kl_mean": 3.2277935879676534e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.7679558992385864,
+            "teacher_survivor_mass_mean": 0.5465024709701538,
+            "teacher_top8_survivor_weight_mean": 0.7679558992385864,
+            "top8_overlap_mean": 0.7421875
+          },
+          "javascript": {
+            "effective_experts_mean": 125.24876403808594,
+            "output_mse_mean": 0.00034644754487089813,
+            "router_kl_mean": -4.299193001600088e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.6236085295677185,
+            "teacher_survivor_mass_mean": 0.5232502222061157,
+            "teacher_top8_survivor_weight_mean": 0.6236085295677185,
+            "top8_overlap_mean": 0.6171875
+          },
+          "json_tool": {
+            "effective_experts_mean": 122.58576202392578,
+            "output_mse_mean": 0.00019872491247951984,
+            "router_kl_mean": -4.738301306872472e-09,
+            "teacher_mass_captured_by_student_top8_mean": 0.6898876428604126,
+            "teacher_survivor_mass_mean": 0.5182359218597412,
+            "teacher_top8_survivor_weight_mean": 0.6898876428604126,
+            "top8_overlap_mean": 0.658203125
+          },
+          "math": {
+            "effective_experts_mean": 111.55765533447266,
+            "output_mse_mean": 9.106926881941035e-05,
+            "router_kl_mean": -3.55987808120517e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.818182647228241,
+            "teacher_survivor_mass_mean": 0.5505775213241577,
+            "teacher_top8_survivor_weight_mean": 0.818182647228241,
+            "top8_overlap_mean": 0.763671875
+          },
+          "polish": {
+            "effective_experts_mean": 118.50472259521484,
+            "output_mse_mean": 0.0006421997677534819,
+            "router_kl_mean": -2.865423986975202e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.6664286851882935,
+            "teacher_survivor_mass_mean": 0.539349377155304,
+            "teacher_top8_survivor_weight_mean": 0.6664286851882935,
+            "top8_overlap_mean": 0.748046875
+          },
+          "python": {
+            "effective_experts_mean": 119.82930755615234,
+            "output_mse_mean": 0.00015559571329504251,
+            "router_kl_mean": 1.1760903362301178e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.8023689985275269,
+            "teacher_survivor_mass_mean": 0.5372222065925598,
+            "teacher_top8_survivor_weight_mean": 0.8023689985275269,
+            "top8_overlap_mean": 0.759765625
+          },
+          "russian": {
+            "effective_experts_mean": 119.22357940673828,
+            "output_mse_mean": 0.0002884560381062329,
+            "router_kl_mean": 1.0551041818018803e-08,
+            "teacher_mass_captured_by_student_top8_mean": 0.7902172207832336,
+            "teacher_survivor_mass_mean": 0.5417315363883972,
+            "teacher_top8_survivor_weight_mean": 0.7902172207832336,
+            "top8_overlap_mean": 0.755859375
+          }
+        },
+        "effective_experts_mean": 119.0631332397461,
+        "output_mse_max": 0.005598633084446192,
+        "output_mse_mean": 0.00028472201665863395,
+        "output_mse_median": 5.2055769629077986e-05,
+        "output_mse_over_zero_baseline": 0.04330356791615486,
+        "output_mse_p90": 0.0007037027389742434,
+        "router_entropy_mean": 4.776873588562012,
+        "router_kl_mean": -6.821538445223041e-09,
+        "teacher_mass_captured_by_student_top8_mean": 0.7369499206542969,
+        "teacher_mass_captured_by_student_top8_min": 0.07190714031457901,
+        "teacher_survivor_mass_mean": 0.5366955995559692,
+        "teacher_survivor_mass_min": 0.4627082943916321,
+        "teacher_top8_survivor_weight_mean": 0.7369499206542969,
+        "teacher_top8_survivor_weight_min": 0.07190714031457901,
+        "top1_agreement_conditional": 1.0,
+        "top8_overlap_mean": 0.720703125,
+        "usage_active_experts": 144,
+        "usage_max_share": 0.0404575876891613,
+        "zero_output_mse_mean": 0.00657502468675375
+      }
+    }
+  ],
+  "seed": 20261209,
+  "teacher": {
+    "activated_unique_experts_all_splits": 249,
+    "cache_before_note": "cache may already contain expert rows from a prior run; use cache_total_bytes for physical local cache accounting",
+    "cache_bytes_before_expert_row_read_call": 99547115,
+    "expert_row_fetch_seconds": 13.349617719650269,
+    "layer": 0,
+    "loaded_union_expert_ids_sha256": "a1465b222d7196a6097fb3857356240f96493ec16edd6e8efa8eae942502ee22",
+    "loaded_union_experts": 249
+  },
+  "teacher_artifact_path": "/home/ubuntu/repos/qwen4-boom/data/hf_cache_phase4/artifacts/teacher_layer0_26cfbcb49332a82a43c99ea9.pt"
+}
