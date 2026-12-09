@@ -79,3 +79,15 @@ def test_gated_residual_returns_raw_hyper_input() -> None:
     }
     _, residual, _ = gated_residual(x, w)
     assert residual is x
+
+
+def test_scaling_controls_use_deployment_precision_and_manifest_output(tmp_path):
+    from run_minimal_scaling_controls import bf16_scalar, resolve_activation_path
+
+    assert bf16_scalar(1.000293254852295) == 1.0
+    assert bf16_scalar(0.9722408239957155) == 0.97265625
+    rel = "data/custom_teacher.npz"
+    resolved = resolve_activation_path({"output": rel}, None)
+    assert str(resolved).endswith(rel)
+    explicit = str(tmp_path / "explicit.npz")
+    assert str(resolve_activation_path({"output": rel}, explicit)) == explicit
