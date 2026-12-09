@@ -227,7 +227,12 @@ function Start-BenchmarkServer {
     try { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } catch {}
     throw "llama-server did not become ready; see $stdout and $stderr"
   }
-  Assert-VulkanBackend @($stdout,$stderr)
+  try {
+    Assert-VulkanBackend @($stdout,$stderr)
+  } catch {
+    try { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } catch {}
+    throw
+  }
   return [ordered]@{ process=$process; port=$port; stdout=$stdout; stderr=$stderr; command=$argLine }
 }
 
