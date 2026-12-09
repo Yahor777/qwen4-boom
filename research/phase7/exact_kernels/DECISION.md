@@ -117,18 +117,18 @@ The user's traffic correction is correct: `1280 -> 256 bytes/key` is a 5x reduct
 
 ## Cache/memory budget
 
-`CACHE_BUDGET.csv` uses complete projected MTP text-only model residency `8,887,313,360` bytes plus cache/state.
+`CACHE_BUDGET.csv` uses complete projected MTP multimodal model residency `9,790,135,504` bytes plus cache/state.
 
 Important rows:
 
 | context/profile | host bytes | GPU bytes | disk spill bytes |
 |---|---:|---:|---:|
-| 8K target f16 | 590,984,144 | 8,589,934,592 | 0 |
-| 8K strict f16 | 2,147,483,648 | 3,221,225,472 | 3,812,209,616 |
-| 128K target f16 | 4,051,284,944 | 8,589,934,592 | 0 |
-| 128K strict f16 | 2,147,483,648 | 3,221,225,472 | 7,272,510,416 |
-| 1M target f16 | 25,769,803,776 | 8,589,934,592 | 4,118,393,808 |
-| 1M strict f16 | 2,147,483,648 | 3,221,225,472 | 33,109,423,056 |
+| 8K target f16 | 1,493,806,288 | 8,589,934,592 | 0 |
+| 8K strict f16 | 2,147,483,648 | 3,221,225,472 | 4,715,031,760 |
+| 128K target f16 | 4,954,107,088 | 8,589,934,592 | 0 |
+| 128K strict f16 | 2,147,483,648 | 3,221,225,472 | 8,175,332,560 |
+| 1M target f16 | 25,769,803,776 | 8,589,934,592 | 5,021,215,952 |
+| 1M strict f16 | 2,147,483,648 | 3,221,225,472 | 34,012,245,200 |
 
 Strict profile remains impossible without lossy cache compression, reduced context, or disk streaming. Even target 1M exceeds usable residency once the complete model is included.
 

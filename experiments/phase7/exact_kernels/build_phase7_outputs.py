@@ -19,7 +19,7 @@ INDEXER_KPOOL_ROW = 2
 CACHE_BYTES_PER_ATTN_LAYER_TOKEN_F16 = 2 * ATTN_KV_HEADS * ATTN_HEAD_DIM * 2 + INDEXER_KPOOL_ROW * INDEXER_HEAD_DIM * 2
 GDN_STATE_RESIDENT_BYTES = 30 * 128 * 128 * 32 * 4
 DENSE_WEIGHT_BYTES = 1_569_460_736
-MODEL_RESIDENT_BYTES = 8_887_313_360  # Phase 6 projected MTP text-only artifact; quality not established
+MODEL_RESIDENT_BYTES = 9_790_135_504  # Phase 6 projected MTP multimodal artifact; quality not established
 RX570_VRAM = 8 * 1024**3
 TARGET_RAM = 24 * 1024**3
 STRICT_VRAM = 3 * 1024**3
@@ -51,7 +51,7 @@ def cache_budget():
             metadata = 4096
             total = main + mtp + state + metadata
             for profile, vram, ram in [("target", RX570_VRAM, TARGET_RAM), ("strict", STRICT_VRAM, STRICT_RAM)]:
-                # Complete projected text+MTP model residency is included in placement to make the constraint visible.
+                # Complete projected multimodal+MTP model residency is included in placement to make the constraint visible.
                 resident = total + MODEL_RESIDENT_BYTES
                 if resident <= vram:
                     gpu, host, disk = resident, 0, 0
