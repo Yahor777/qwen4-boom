@@ -34,7 +34,10 @@ def bf16_bits_to_float(u16: np.ndarray) -> np.ndarray:
 
 
 def float_to_bf16_bits(x: np.ndarray) -> np.ndarray:
-    return (x.astype(np.float32).view(np.uint32) >> 16).astype(np.uint16)
+    arr = np.ascontiguousarray(x, dtype=np.float32)
+    bits = arr.view(np.uint32)
+    rounding_bias = ((bits >> 16) & 1) + 0x7FFF
+    return ((bits + rounding_bias) >> 16).astype(np.uint16)
 
 
 def bf16_round_np(x: np.ndarray) -> np.ndarray:

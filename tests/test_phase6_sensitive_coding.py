@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "experiments" / "phase6" / "ple_sensitive_coding"))
 
 from codec_lib import allocate_bits_exact, metadata_bytes, pack_indices, quantize_rows, unpack_indices
-from phase6_common import WIDTH
+from phase6_common import WIDTH, bf16_bits_to_float, float_to_bf16_bits
 
 
 def test_bitpack_roundtrip_mixed_allocation() -> None:
@@ -57,3 +57,10 @@ def test_transform_metadata_tiny_relative_to_budget() -> None:
     meta = metadata_bytes(codec)
     assert meta < 700_000
     assert 160_003_584 * 18 + meta < 2_900_000_000
+
+
+def test_bf16_rounding_is_round_to_nearest_even() -> None:
+    x = np.array([0.1, 1.0 + 2**-9, 1.0 + 3 * 2**-9, 65504.0], dtype=np.float32)
+    got = bf16_bits_to_float(float_to_bf16_bits(x))
+    expected = np.array([0.10009765625, 1.0, 1.0078125, 65536.0], dtype=np.float32)
+    assert np.array_equal(got, expected)
