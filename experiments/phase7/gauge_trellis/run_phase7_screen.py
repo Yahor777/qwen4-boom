@@ -182,19 +182,20 @@ def upstream_trellis(gate, up, down, hx, hh, k=1):
     from opgraph import codes as C  # noqa: PLC0415
     torch.set_num_threads(8)
     code = C.RowTrellisCode(12, k, T=256, width=16, look=8)
-    outs = {}; bits = 0
+    outs = {}; proj_bits = {}
     gu_nets = C.ldlq_words([torch.tensor(gate, dtype=torch.float64), torch.tensor(up, dtype=torch.float64)], torch.tensor(hx, dtype=torch.float64), code, [0, 1], incoherent=True, out_rot=False)
     for name, net, W in zip(("gate", "up"), gu_nets, (gate, up)):
         outs[name] = net.matrix(dtype=torch.float64).cpu().numpy().astype(np.float32)
-        bits += net.rate_bits()
+        proj_bits[name] = net.rate_bits()
     dnet = C.ldlq_words([torch.tensor(down, dtype=torch.float64)], torch.tensor(hh, dtype=torch.float64), code, [0], incoherent=True, out_rot=False)[0]
     outs["down"] = dnet.matrix(dtype=torch.float64).cpu().numpy().astype(np.float32)
-    bits += dnet.rate_bits()
-    # Physical deployment layout: upstream theoretical bits plus BF16 row scales are already in rate_bits;
-    # pad each tensor bitstream to a byte and keep one 64-bit permutation-free random seed per rotated input.
-    rawbits = int(np.ceil(bits))
-    physical = int(np.ceil(rawbits / 8) + 3 * 8 + 3 * 32)  # shared input seed/output bookkeeping, conservative
-    return outs, {"total": physical, "gate": physical / 3, "up": physical / 3, "down": physical / 3, "theoretical_bits": bits}
+    proj_bits["down"] = dnet.rate_bits()
+    # rate_bits already prices trellis states, 16-bit row scales and randomized-Hadamard sign metadata.
+    # Add one fixed 32-byte container header per projection and byte-align each bitstream independently.
+    physical = {name: int(np.ceil(bits / 8) + 32) for name, bits in proj_bits.items()}
+    physical["total"] = int(sum(physical[name] for name in ("gate", "up", "down")))
+    physical["theoretical_bits"] = sum(proj_bits.values())
+    return outs, physical
 
 
 def summarize(err):

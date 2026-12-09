@@ -105,7 +105,7 @@ def main():
                 "implementation": "LookAtMyQuant opgraph RowTrellisCode L=12 k=1 T=256 width=16 look=8 with input-only randomized Hadamard incoherence, calibration covariance LDLQ, and per-row scales",
                 "state_overhead": "fixed-start row trellis: k bits per entry, no per-row start-state payload in upstream rate accounting",
                 "scale_overhead": "BF16 row scales represented inside upstream Net.rate_bits accounting",
-                "transform_overhead": "randomized Hadamard input transform priced as input sign metadata plus conservative seed/bookkeeping bytes in this wrapper",
+                "transform_overhead": "randomized Hadamard input transform priced as input sign metadata inside upstream Net.rate_bits; each projection also carries a fixed 32-byte container header",
                 "table_overhead": "4096-entry FP64 trellis table is format constant; excluded from per-expert bits but reported as shared deployment metadata",
                 "shared_table_bytes": 32768,
                 "dense_reconstruction_at_inference": False,
