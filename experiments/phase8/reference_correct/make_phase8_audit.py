@@ -133,8 +133,9 @@ def main():
         "allocation_coverage": allocation_audit["counts"],
         "independence_checks": {
             "all_domains_roundtrip_exact": all(x["roundtrip_exact_ids"] for x in corpus_manifest["domains"]),
-            "max_exact_32token_shingle_overlap_with_prior": max(x["exact_32token_shingle_overlap_with_prior"] for x in corpus_manifest["domains"]),
+            "max_exact_32token_shingle_overlap_with_prior": max((x["exact_32token_shingle_overlap_with_prior"] for x in corpus_manifest["domains"] if x["exact_32token_shingle_overlap_with_prior"] is not None), default=None),
             "domain_overlap_counts": {x["domain"]: x["exact_32token_shingle_overlap_with_prior"] for x in corpus_manifest["domains"]},
+            "overlap_status": {x["domain"]: x.get("overlap_status", "measured") for x in corpus_manifest["domains"]},
         },
         "large_tensors_not_committed": [
             "/home/ubuntu/data/phase8_reference/*_delta_l10.f32",
