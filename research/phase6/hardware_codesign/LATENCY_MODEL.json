@@ -1,0 +1,593 @@
+{
+  "architecture_facts": {
+    "attention_head_dim": 256,
+    "attention_kv_heads": 2,
+    "cache_bytes_per_attention_layer_token_f16": 2560,
+    "experts_per_layer": 256,
+    "gated_deltanet_layers": 30,
+    "gdn_state_read_write_bytes_per_token_lower_bound": 125829120,
+    "indexer_compress_ratio": 4,
+    "indexer_head_dim": 128,
+    "indexer_kpool_row": 2,
+    "indexer_top_k": 2048,
+    "main_layers": 40,
+    "mtp_attention_layers": 1,
+    "ple_logical_lookup_bytes_per_token": 288,
+    "ple_random_page_amplification_bytes_per_token_conservative": 65536,
+    "sparse_attention_main_layers": 10,
+    "top_k": 8
+  },
+  "cache_memory": {
+    "1048576": {
+      "no_mtp": {
+        "attention_layers_main_only": 10,
+        "cache_bytes_per_token_f16_including_indexer": 25600,
+        "cache_bytes_total_f16_including_indexer": 26843545600
+      },
+      "with_mtp": {
+        "attention_layers_including_mtp": 11,
+        "cache_bytes_per_token_f16_including_indexer": 28160,
+        "cache_bytes_total_f16_including_indexer": 29527900160
+      }
+    },
+    "131072": {
+      "no_mtp": {
+        "attention_layers_main_only": 10,
+        "cache_bytes_per_token_f16_including_indexer": 25600,
+        "cache_bytes_total_f16_including_indexer": 3355443200
+      },
+      "with_mtp": {
+        "attention_layers_including_mtp": 11,
+        "cache_bytes_per_token_f16_including_indexer": 28160,
+        "cache_bytes_total_f16_including_indexer": 3690987520
+      }
+    },
+    "8192": {
+      "no_mtp": {
+        "attention_layers_main_only": 10,
+        "cache_bytes_per_token_f16_including_indexer": 25600,
+        "cache_bytes_total_f16_including_indexer": 209715200
+      },
+      "with_mtp": {
+        "attention_layers_including_mtp": 11,
+        "cache_bytes_per_token_f16_including_indexer": 28160,
+        "cache_bytes_total_f16_including_indexer": 230686720
+      }
+    }
+  },
+  "evidence_type": "ANALYTICAL_EXECUTION_SCHEDULE; no RX570 measurement on this VM",
+  "hard_memory_constraints": {
+    "strict_128k_cache_alone_exceeds_2gib": true,
+    "strict_128k_cache_with_mtp_bytes": 3690987520,
+    "target_1m_cache_alone_exceeds_24gib_ram": true,
+    "target_1m_cache_alone_with_mtp_bytes": 29527900160,
+    "target_24gib_ram_bytes": 25769803776
+  },
+  "hardware_assumptions": {
+    "rx570": {
+      "fp32_flops_per_s_peak": 5100000000000.0,
+      "fp32_flops_per_s_sensitive": 2550000000000.0,
+      "memory_bandwidth_bytes_per_s_peak": 224000000000.0,
+      "memory_bandwidth_bytes_per_s_sensitive": 145600000000.0,
+      "pcie_gen3_x16_theoretical_bytes_per_s": 15754000000.0,
+      "pcie_sensitive_bytes_per_s": 10240100000.0,
+      "vram_bytes": 8589934592
+    },
+    "ryzen5600": {
+      "dram_bytes_per_s_sensitive": 21000000000.0,
+      "dram_bytes_per_s_theoretical": 51200000000.0,
+      "fp32_flops_per_s_ideal": 672000000000.0,
+      "fp32_flops_per_s_sensitive": 336000000000.0
+    },
+    "strict": {
+      "cpu_cores": 2,
+      "fp32_flops_per_s_ideal_2core": 224000000000.0,
+      "ram_bytes": 2147483648,
+      "ssd_bytes_per_s": 100000000.0,
+      "vram_bytes": 3221225472
+    },
+    "target_ram_bytes": 25769803776
+  },
+  "interpretation": {
+    "ideal_overlap_envelope": "max of optimistic component times; an unattainable upper-envelope when dependencies serialize",
+    "random_unique_experts": "independence model only; correlated routing can reduce expert weight traffic, adversarial routing can increase it to min(256,8n)",
+    "serialized_estimate": "sum of optimistic component times; useful bottleneck decomposition, not a prediction of achievable throughput"
+  },
+  "scenarios": [
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.0,
+      "cache_assumed_offloaded_over_pcie": false,
+      "context_tokens": 8192,
+      "ideal_overlap_envelope_accepted_tok_per_s": 92.77071841318113,
+      "ideal_overlap_envelope_s_per_step": 0.010779263296703296,
+      "name": "normal_ctx8192_pcie0",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.005991862857142856,
+        "gdn_recurrent_state_rw_s": 0.000864210989010989,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.0,
+        "qsa_indexer_and_selected_kv_s": 0.0003245010989010989
+      },
+      "random_unique_experts_per_layer": 8.0,
+      "serialized_component_estimate_s_per_step": 0.01795983824175824,
+      "serialized_estimate_accepted_tok_per_s": 55.679788789796,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 114181047.5,
+        "gdn_state_read_write": 125829120,
+        "mtp_draft_weights_including_reused_lm_head": 0,
+        "qsa_indexer_scan": 5242880,
+        "qsa_selected_kv": 42004480
+      },
+      "verify_batch_positions": 1
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.35,
+      "cache_assumed_offloaded_over_pcie": false,
+      "context_tokens": 8192,
+      "ideal_overlap_envelope_accepted_tok_per_s": 75.1018524169922,
+      "ideal_overlap_envelope_s_per_step": 0.01797558857142857,
+      "name": "mtp_b3_a1.35_ctx8192_pcie0",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.01797558857142857,
+        "gdn_recurrent_state_rw_s": 0.002592632967032967,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.004588293626373626,
+        "qsa_indexer_and_selected_kv_s": 0.0009735032967032967
+      },
+      "random_unique_experts_per_layer": 23.2578125,
+      "serialized_component_estimate_s_per_step": 0.03690928175824175,
+      "serialized_estimate_accepted_tok_per_s": 36.57616555213916,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 331950174.2260742,
+        "gdn_state_read_write": 377487360,
+        "mtp_draft_weights_including_reused_lm_head": 668055552,
+        "qsa_indexer_scan": 15728640,
+        "qsa_selected_kv": 126013440
+      },
+      "verify_batch_positions": 3
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.5,
+      "cache_assumed_offloaded_over_pcie": false,
+      "context_tokens": 8192,
+      "ideal_overlap_envelope_accepted_tok_per_s": 62.58487701416016,
+      "ideal_overlap_envelope_s_per_step": 0.023967451428571426,
+      "name": "mtp_b4_a1.50_ctx8192_pcie0",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.023967451428571426,
+        "gdn_recurrent_state_rw_s": 0.003456843956043956,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.006882440439560439,
+        "qsa_indexer_and_selected_kv_s": 0.0012980043956043956
+      },
+      "random_unique_experts_per_layer": 30.531005859375,
+      "serialized_component_estimate_s_per_step": 0.04638400351648351,
+      "serialized_estimate_accepted_tok_per_s": 32.33873504401025,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 435757778.7815094,
+        "gdn_state_read_write": 503316480,
+        "mtp_draft_weights_including_reused_lm_head": 1002083328,
+        "qsa_indexer_scan": 20971520,
+        "qsa_selected_kv": 168017920
+      },
+      "verify_batch_positions": 4
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.0,
+      "cache_assumed_offloaded_over_pcie": true,
+      "context_tokens": 8192,
+      "ideal_overlap_envelope_accepted_tok_per_s": 92.77071841318113,
+      "ideal_overlap_envelope_s_per_step": 0.010779263296703296,
+      "name": "normal_ctx8192_pcie1",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.005991862857142856,
+        "gdn_recurrent_state_rw_s": 0.000864210989010989,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.0,
+        "qsa_indexer_and_selected_kv_s": 0.004613954941846271
+      },
+      "random_unique_experts_per_layer": 8.0,
+      "serialized_component_estimate_s_per_step": 0.02224929208470341,
+      "serialized_estimate_accepted_tok_per_s": 44.945250221579364,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 114181047.5,
+        "gdn_state_read_write": 125829120,
+        "mtp_draft_weights_including_reused_lm_head": 0,
+        "qsa_indexer_scan": 5242880,
+        "qsa_selected_kv": 42004480
+      },
+      "verify_batch_positions": 1
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.35,
+      "cache_assumed_offloaded_over_pcie": true,
+      "context_tokens": 8192,
+      "ideal_overlap_envelope_accepted_tok_per_s": 75.1018524169922,
+      "ideal_overlap_envelope_s_per_step": 0.01797558857142857,
+      "name": "mtp_b3_a1.35_ctx8192_pcie1",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.01797558857142857,
+        "gdn_recurrent_state_rw_s": 0.002592632967032967,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.004588293626373626,
+        "qsa_indexer_and_selected_kv_s": 0.013841864825538813
+      },
+      "random_unique_experts_per_layer": 23.2578125,
+      "serialized_component_estimate_s_per_step": 0.04977764328707727,
+      "serialized_estimate_accepted_tok_per_s": 27.120608989346678,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 331950174.2260742,
+        "gdn_state_read_write": 377487360,
+        "mtp_draft_weights_including_reused_lm_head": 668055552,
+        "qsa_indexer_scan": 15728640,
+        "qsa_selected_kv": 126013440
+      },
+      "verify_batch_positions": 3
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.5,
+      "cache_assumed_offloaded_over_pcie": true,
+      "context_tokens": 8192,
+      "ideal_overlap_envelope_accepted_tok_per_s": 62.58487701416016,
+      "ideal_overlap_envelope_s_per_step": 0.023967451428571426,
+      "name": "mtp_b4_a1.50_ctx8192_pcie1",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.023967451428571426,
+        "gdn_recurrent_state_rw_s": 0.003456843956043956,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.006882440439560439,
+        "qsa_indexer_and_selected_kv_s": 0.018455819767385084
+      },
+      "random_unique_experts_per_layer": 30.531005859375,
+      "serialized_component_estimate_s_per_step": 0.0635418188882642,
+      "serialized_estimate_accepted_tok_per_s": 23.6065008248771,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 435757778.7815094,
+        "gdn_state_read_write": 503316480,
+        "mtp_draft_weights_including_reused_lm_head": 1002083328,
+        "qsa_indexer_scan": 20971520,
+        "qsa_selected_kv": 168017920
+      },
+      "verify_batch_positions": 4
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.0,
+      "cache_assumed_offloaded_over_pcie": false,
+      "context_tokens": 131072,
+      "ideal_overlap_envelope_accepted_tok_per_s": 92.77071841318113,
+      "ideal_overlap_envelope_s_per_step": 0.010779263296703296,
+      "name": "normal_ctx131072_pcie0",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.005991862857142856,
+        "gdn_recurrent_state_rw_s": 0.000864210989010989,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.0,
+        "qsa_indexer_and_selected_kv_s": 0.000864632967032967
+      },
+      "random_unique_experts_per_layer": 8.0,
+      "serialized_component_estimate_s_per_step": 0.01849997010989011,
+      "serialized_estimate_accepted_tok_per_s": 54.054141388336554,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 114181047.5,
+        "gdn_state_read_write": 125829120,
+        "mtp_draft_weights_including_reused_lm_head": 0,
+        "qsa_indexer_scan": 83886080,
+        "qsa_selected_kv": 42004480
+      },
+      "verify_batch_positions": 1
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.35,
+      "cache_assumed_offloaded_over_pcie": false,
+      "context_tokens": 131072,
+      "ideal_overlap_envelope_accepted_tok_per_s": 75.1018524169922,
+      "ideal_overlap_envelope_s_per_step": 0.01797558857142857,
+      "name": "mtp_b3_a1.35_ctx131072_pcie0",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.01797558857142857,
+        "gdn_recurrent_state_rw_s": 0.002592632967032967,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.004588293626373626,
+        "qsa_indexer_and_selected_kv_s": 0.002593898901098901
+      },
+      "random_unique_experts_per_layer": 23.2578125,
+      "serialized_component_estimate_s_per_step": 0.038529677362637356,
+      "serialized_estimate_accepted_tok_per_s": 35.037926409140134,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 331950174.2260742,
+        "gdn_state_read_write": 377487360,
+        "mtp_draft_weights_including_reused_lm_head": 668055552,
+        "qsa_indexer_scan": 251658240,
+        "qsa_selected_kv": 126013440
+      },
+      "verify_batch_positions": 3
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.5,
+      "cache_assumed_offloaded_over_pcie": false,
+      "context_tokens": 131072,
+      "ideal_overlap_envelope_accepted_tok_per_s": 62.58487701416016,
+      "ideal_overlap_envelope_s_per_step": 0.023967451428571426,
+      "name": "mtp_b4_a1.50_ctx131072_pcie0",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.023967451428571426,
+        "gdn_recurrent_state_rw_s": 0.003456843956043956,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.006882440439560439,
+        "qsa_indexer_and_selected_kv_s": 0.003458531868131868
+      },
+      "random_unique_experts_per_layer": 30.531005859375,
+      "serialized_component_estimate_s_per_step": 0.04854453098901098,
+      "serialized_estimate_accepted_tok_per_s": 30.899464253543922,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 435757778.7815094,
+        "gdn_state_read_write": 503316480,
+        "mtp_draft_weights_including_reused_lm_head": 1002083328,
+        "qsa_indexer_scan": 335544320,
+        "qsa_selected_kv": 168017920
+      },
+      "verify_batch_positions": 4
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.0,
+      "cache_assumed_offloaded_over_pcie": true,
+      "context_tokens": 131072,
+      "ideal_overlap_envelope_accepted_tok_per_s": 81.34128563730275,
+      "ideal_overlap_envelope_s_per_step": 0.012293879942578686,
+      "name": "normal_ctx131072_pcie1",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.005991862857142856,
+        "gdn_recurrent_state_rw_s": 0.000864210989010989,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.0,
+        "qsa_indexer_and_selected_kv_s": 0.012293879942578686
+      },
+      "random_unique_experts_per_layer": 8.0,
+      "serialized_component_estimate_s_per_step": 0.029929217085435826,
+      "serialized_estimate_accepted_tok_per_s": 33.41216701878315,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 114181047.5,
+        "gdn_state_read_write": 125829120,
+        "mtp_draft_weights_including_reused_lm_head": 0,
+        "qsa_indexer_scan": 83886080,
+        "qsa_selected_kv": 42004480
+      },
+      "verify_batch_positions": 1
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.35,
+      "cache_assumed_offloaded_over_pcie": true,
+      "context_tokens": 131072,
+      "ideal_overlap_envelope_accepted_tok_per_s": 36.603578536786245,
+      "ideal_overlap_envelope_s_per_step": 0.036881639827736054,
+      "name": "mtp_b3_a1.35_ctx131072_pcie1",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.01797558857142857,
+        "gdn_recurrent_state_rw_s": 0.002592632967032967,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.004588293626373626,
+        "qsa_indexer_and_selected_kv_s": 0.036881639827736054
+      },
+      "random_unique_experts_per_layer": 23.2578125,
+      "serialized_component_estimate_s_per_step": 0.0728174182892745,
+      "serialized_estimate_accepted_tok_per_s": 18.539520237273308,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 331950174.2260742,
+        "gdn_state_read_write": 377487360,
+        "mtp_draft_weights_including_reused_lm_head": 668055552,
+        "qsa_indexer_scan": 251658240,
+        "qsa_selected_kv": 126013440
+      },
+      "verify_batch_positions": 3
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.5,
+      "cache_assumed_offloaded_over_pcie": true,
+      "context_tokens": 131072,
+      "ideal_overlap_envelope_accepted_tok_per_s": 30.50298211398853,
+      "ideal_overlap_envelope_s_per_step": 0.04917551977031474,
+      "name": "mtp_b4_a1.50_ctx131072_pcie1",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.023967451428571426,
+        "gdn_recurrent_state_rw_s": 0.003456843956043956,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.006882440439560439,
+        "qsa_indexer_and_selected_kv_s": 0.04917551977031474
+      },
+      "random_unique_experts_per_layer": 30.531005859375,
+      "serialized_component_estimate_s_per_step": 0.09426151889119386,
+      "serialized_estimate_accepted_tok_per_s": 15.91317451325446,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 435757778.7815094,
+        "gdn_state_read_write": 503316480,
+        "mtp_draft_weights_including_reused_lm_head": 1002083328,
+        "qsa_indexer_scan": 335544320,
+        "qsa_selected_kv": 168017920
+      },
+      "verify_batch_positions": 4
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.0,
+      "cache_assumed_offloaded_over_pcie": false,
+      "context_tokens": 1048576,
+      "ideal_overlap_envelope_accepted_tok_per_s": 92.77071841318113,
+      "ideal_overlap_envelope_s_per_step": 0.010779263296703296,
+      "name": "normal_ctx1048576_pcie0",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.005991862857142856,
+        "gdn_recurrent_state_rw_s": 0.000864210989010989,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.0,
+        "qsa_indexer_and_selected_kv_s": 0.004897617582417582
+      },
+      "random_unique_experts_per_layer": 8.0,
+      "serialized_component_estimate_s_per_step": 0.022532954725274723,
+      "serialized_estimate_accepted_tok_per_s": 44.37944389416102,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 114181047.5,
+        "gdn_state_read_write": 125829120,
+        "mtp_draft_weights_including_reused_lm_head": 0,
+        "qsa_indexer_scan": 671088640,
+        "qsa_selected_kv": 42004480
+      },
+      "verify_batch_positions": 1
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.35,
+      "cache_assumed_offloaded_over_pcie": false,
+      "context_tokens": 1048576,
+      "ideal_overlap_envelope_accepted_tok_per_s": 75.1018524169922,
+      "ideal_overlap_envelope_s_per_step": 0.01797558857142857,
+      "name": "mtp_b3_a1.35_ctx1048576_pcie0",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.01797558857142857,
+        "gdn_recurrent_state_rw_s": 0.002592632967032967,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.004588293626373626,
+        "qsa_indexer_and_selected_kv_s": 0.014692852747252747
+      },
+      "random_unique_experts_per_layer": 23.2578125,
+      "serialized_component_estimate_s_per_step": 0.0506286312087912,
+      "serialized_estimate_accepted_tok_per_s": 26.664754068357766,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 331950174.2260742,
+        "gdn_state_read_write": 377487360,
+        "mtp_draft_weights_including_reused_lm_head": 668055552,
+        "qsa_indexer_scan": 2013265920,
+        "qsa_selected_kv": 126013440
+      },
+      "verify_batch_positions": 3
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.5,
+      "cache_assumed_offloaded_over_pcie": false,
+      "context_tokens": 1048576,
+      "ideal_overlap_envelope_accepted_tok_per_s": 62.58487701416016,
+      "ideal_overlap_envelope_s_per_step": 0.023967451428571426,
+      "name": "mtp_b4_a1.50_ctx1048576_pcie0",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.023967451428571426,
+        "gdn_recurrent_state_rw_s": 0.003456843956043956,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.006882440439560439,
+        "qsa_indexer_and_selected_kv_s": 0.019590470329670328
+      },
+      "random_unique_experts_per_layer": 30.531005859375,
+      "serialized_component_estimate_s_per_step": 0.06467646945054943,
+      "serialized_estimate_accepted_tok_per_s": 23.19236057167399,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 435757778.7815094,
+        "gdn_state_read_write": 503316480,
+        "mtp_draft_weights_including_reused_lm_head": 1002083328,
+        "qsa_indexer_scan": 2684354560,
+        "qsa_selected_kv": 168017920
+      },
+      "verify_batch_positions": 4
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.0,
+      "cache_assumed_offloaded_over_pcie": true,
+      "context_tokens": 1048576,
+      "ideal_overlap_envelope_accepted_tok_per_s": 14.360116109379938,
+      "ideal_overlap_envelope_s_per_step": 0.06963731994804738,
+      "name": "normal_ctx1048576_pcie1",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.005991862857142856,
+        "gdn_recurrent_state_rw_s": 0.000864210989010989,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.0,
+        "qsa_indexer_and_selected_kv_s": 0.06963731994804738
+      },
+      "random_unique_experts_per_layer": 8.0,
+      "serialized_component_estimate_s_per_step": 0.08727265709090452,
+      "serialized_estimate_accepted_tok_per_s": 11.458342547751066,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 114181047.5,
+        "gdn_state_read_write": 125829120,
+        "mtp_draft_weights_including_reused_lm_head": 0,
+        "qsa_indexer_scan": 671088640,
+        "qsa_selected_kv": 42004480
+      },
+      "verify_batch_positions": 1
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.35,
+      "cache_assumed_offloaded_over_pcie": true,
+      "context_tokens": 1048576,
+      "ideal_overlap_envelope_accepted_tok_per_s": 6.462052249220972,
+      "ideal_overlap_envelope_s_per_step": 0.20891195984414215,
+      "name": "mtp_b3_a1.35_ctx1048576_pcie1",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.01797558857142857,
+        "gdn_recurrent_state_rw_s": 0.002592632967032967,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.004588293626373626,
+        "qsa_indexer_and_selected_kv_s": 0.20891195984414215
+      },
+      "random_unique_experts_per_layer": 23.2578125,
+      "serialized_component_estimate_s_per_step": 0.2448477383056806,
+      "serialized_estimate_accepted_tok_per_s": 5.513630672440969,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 331950174.2260742,
+        "gdn_state_read_write": 377487360,
+        "mtp_draft_weights_including_reused_lm_head": 668055552,
+        "qsa_indexer_scan": 2013265920,
+        "qsa_selected_kv": 126013440
+      },
+      "verify_batch_positions": 3
+    },
+    {
+      "accepted_tokens_per_verification_step_assumed": 1.5,
+      "cache_assumed_offloaded_over_pcie": true,
+      "context_tokens": 1048576,
+      "ideal_overlap_envelope_accepted_tok_per_s": 5.385043541017477,
+      "ideal_overlap_envelope_s_per_step": 0.2785492797921895,
+      "name": "mtp_b4_a1.50_ctx1048576_pcie1",
+      "optimistic_component_seconds": {
+        "cpu_expert_weight_or_compute_s": 0.023967451428571426,
+        "gdn_recurrent_state_rw_s": 0.003456843956043956,
+        "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+        "mtp_draft_weight_s": 0.006882440439560439,
+        "qsa_indexer_and_selected_kv_s": 0.2785492797921895
+      },
+      "random_unique_experts_per_layer": 30.531005859375,
+      "serialized_component_estimate_s_per_step": 0.32363527891306865,
+      "serialized_estimate_accepted_tok_per_s": 4.634846995166165,
+      "traffic_bytes_per_verification_step": {
+        "dense_weights": 1569460736,
+        "expert_weights_random_unique": 435757778.7815094,
+        "gdn_state_read_write": 503316480,
+        "mtp_draft_weights_including_reused_lm_head": 1002083328,
+        "qsa_indexer_scan": 2684354560,
+        "qsa_selected_kv": 168017920
+      },
+      "verify_batch_positions": 4
+    }
+  ],
+  "storage_inputs": {
+    "qmoe_layer10_measured_bits": 730758704,
+    "qmoe_layer10_params": 805306368,
+    "qmoe_main_projected_bytes_exact_scaling": 3653793520,
+    "scalar1_rank16_ple_bytes": 2880195712,
+    "unsloth_nonexpert_no_mtp_bytes": 1855525376,
+    "unsloth_nonexpert_with_mtp_bytes": 2342317568,
+    "vision_bf16_bytes": 902822144
+  }
+}

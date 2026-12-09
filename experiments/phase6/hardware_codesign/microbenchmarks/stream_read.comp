@@ -1,0 +1,29 @@
+#version 450
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(binding = 0) readonly buffer InputBuffer {
+    uvec4 values[];
+} input_buffer;
+
+layout(binding = 1) writeonly buffer OutputBuffer {
+    uint values[];
+} output_buffer;
+
+layout(push_constant) uniform PushConstants {
+    uint invocation_count;
+    uint iterations;
+} pc;
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    if (idx >= pc.invocation_count) {
+        return;
+    }
+    uint acc = 0;
+    for (uint i = 0; i < pc.iterations; ++i) {
+        uvec4 v = input_buffer.values[i * pc.invocation_count + idx];
+        acc ^= v.x ^ v.y ^ v.z ^ v.w;
+    }
+    output_buffer.values[idx] = acc;
+}
