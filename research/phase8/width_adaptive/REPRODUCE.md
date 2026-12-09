@@ -44,6 +44,10 @@ Canonical artifacts are written to `results/phase8/width_adaptive/`:
 - `DATA_AUDIT.json`
 - `EXPERT_SUMMARY.csv` (additional compact diagnostics)
 
+## Input resolution
+
+The oracle prefers self-contained `capture_corpus.txt`, `capture_corpus.txt.domains` and `capture_tokenizer.json` beside the activation dump when present. It validates corpus/domain-label sha256 values against `capture_manifest.json` when available. If no tokenizer is supplied or co-located, it fetches the small `tokenizer-compat/tokenizer.json` metadata file from the pinned HF revision into the HF cache; no full checkpoint download is needed.
+
 ## Tests
 
 ```bash
@@ -59,6 +63,6 @@ Phase 8 unit tests verify:
 
 ## Split/leakage protocol
 
-Documents are whole corpus lines. Token-to-document boundaries use exact tokenizer byte offsets from full-corpus tokenization, not approximate per-line token counting. Documents are stratified by domain and assigned to calibration/validation/test as whole units. Validation/test are not used for expert selection, covariance/spectrum estimation, projection directions or tuning.
+Token-to-document boundaries use exact tokenizer byte offsets from full-corpus tokenization, not approximate per-line token counting. Because llama.cpp resets KV context at chunk boundaries, the canonical split is contamination-conservative: documents crossing chunk boundaries are excluded and whole independently reset chunks are assigned to calibration/validation/test as indivisible units. This is stricter than document-only splitting and prevents calibration activations from attending to held-out documents earlier in the same chunk. Validation/test are not used for expert selection, covariance/spectrum estimation, projection directions or tuning.
 
 Strict document-count sufficiency is reported separately from raw slot-count sufficiency in `RANK_ORACLE.csv`. Even the full corpus does not provide more independent documents than ranks 64–384 in every evaluation split, so positive low-rank evidence would remain BLOCKED. In this run the oracle errors are large enough that the conclusion is a negative screen rather than a positive deployability claim.

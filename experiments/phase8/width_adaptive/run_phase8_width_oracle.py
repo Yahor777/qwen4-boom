@@ -79,46 +79,118 @@ def exact_document_map(rows: int, corpus_path: Path, tokenizer_path: Path, label
 
 
 def document_splits(doc_ids: list[int], domains: list[str], rows: int, chunk_size: int = 512):
-    """Assign whole source documents to calibration/validation/test, stratified by domain."""
-    counts = Counter(doc_ids)
-    by_domain: dict[str, list[tuple[int, int]]] = defaultdict(list)
-    unique_domains = {}
-    for d, n in counts.items():
-        dom = domains[doc_ids.index(d)]
-        unique_domains[d] = dom
-        by_domain[dom].append((d, n))
-    assignment: dict[int, str] = {}
+    """Build contamination-conservative splits from independently reset chunks.
+
+    Rows from documents crossing a chunk boundary are excluded, because assigning
+    chunks as indivisible units would otherwise split one source document.  Whole
+    chunks are then assigned to splits, so a calibration activation in a chunk
+    cannot attend to validation/test text from an earlier document in that chunk.
+    """
     split_names = ["calibration", "validation", "test"]
-    targets = {"calibration": 0.6, "validation": 0.2, "test": 0.2}
-    domain_details = {}
-    for dom in sorted(by_domain):
-        arr = sorted(by_domain[dom], key=lambda z: (-z[1], z[0]))
-        total = sum(n for _, n in arr)
-        acc = {k: 0 for k in split_names}
-        for j, (doc, n) in enumerate(arr):
-            if len(arr) == 1:
-                sp = "calibration"
-            elif len(arr) == 2:
-                sp = "calibration" if j == 0 else "validation"
-            elif j < 3:
-                sp = split_names[j]
-            else:
-                sp = min(split_names, key=lambda k: (acc[k] / max(total, 1)) / targets[k])
-            assignment[doc] = sp
-            acc[sp] += n
-        domain_details[dom] = {
-            "document_count": len(arr),
-            "token_counts_by_split": acc,
-            "documents": [{"document_id": d, "tokens": n, "split": assignment[d]} for d, n in arr],
-        }
-    rows_by_split = {k: [] for k in split_names}
-    excluded_chunk_starts = []
+    counts = Counter(doc_ids)
+    doc_domain = {}
+    for d in counts:
+        doc_domain[d] = domains[doc_ids.index(d)]
+    doc_chunks: dict[int, set[int]] = defaultdict(set)
     for row, doc in enumerate(doc_ids):
+        doc_chunks[doc].add(row // chunk_size)
+    cross_chunk_docs = {d for d, chunks in doc_chunks.items() if len(chunks) > 1}
+
+    candidate_rows = []
+    excluded_chunk_starts = []
+    excluded_cross_rows = 0
+    for row, doc in enumerate(doc_ids):
+        if doc in cross_chunk_docs:
+            excluded_cross_rows += 1
         if row % chunk_size == 0:
             excluded_chunk_starts.append(row)
-            continue
-        rows_by_split[assignment[doc]].append(row)
-    return assignment, rows_by_split, domain_details, excluded_chunk_starts
+        elif doc not in cross_chunk_docs:
+            candidate_rows.append((row, doc, row // chunk_size, doc_domain[doc]))
+    if not candidate_rows:
+        raise RuntimeError("no rows remain after contamination-safe document filtering")
+
+    chunks = sorted({c for _r, _d, c, _dom in candidate_rows})
+    doms = sorted(set(doc_domain.values()))
+    ci = {c: i for i, c in enumerate(chunks)}
+    di = {d: i for i, d in enumerate(doms)}
+    row_counts = np.zeros((len(chunks), len(doms)), dtype=np.float64)
+    doc_counts = np.zeros_like(row_counts)
+    seen_doc_chunk = set()
+    for _row, doc, chunk, dom in candidate_rows:
+        row_counts[ci[chunk], di[dom]] += 1
+        if (chunk, doc) not in seen_doc_chunk:
+            doc_counts[ci[chunk], di[dom]] += 1
+            seen_doc_chunk.add((chunk, doc))
+
+    target = np.array([0.6, 0.2, 0.2], dtype=np.float64)
+    row_total = max(float(row_counts.sum()), 1.0)
+    domain_row_totals = row_counts.sum(axis=0)
+    if len(chunks) <= 3:
+        best_assign = np.arange(len(chunks)) % 3
+        best_cost = float("nan")
+    else:
+        rng = np.random.default_rng(20261209)
+        best_assign = None
+        best_cost = float("inf")
+        for _trial in range(30000):
+            assign = rng.choice(3, size=len(chunks), p=target)
+            if len(set(int(x) for x in assign)) < 3:
+                continue
+            cost = 0.0
+            global_rows = np.zeros(3)
+            for c in range(len(chunks)):
+                global_rows[int(assign[c])] += row_counts[c].sum()
+            cost += 10.0 * float(np.sum(((global_rows / row_total) - target) ** 2 / target))
+            for dm in range(len(doms)):
+                if domain_row_totals[dm] <= 0:
+                    continue
+                split_rows = np.zeros(3)
+                split_docs = np.zeros(3)
+                for c in range(len(chunks)):
+                    split_rows[int(assign[c])] += row_counts[c, dm]
+                    split_docs[int(assign[c])] += doc_counts[c, dm]
+                cost += float(np.sum(((split_rows / domain_row_totals[dm]) - target) ** 2 / target))
+                cost += 1000.0 * float(split_docs[1] == 0)
+                cost += 1000.0 * float(split_docs[2] == 0)
+            if cost < best_cost:
+                best_cost = float(cost)
+                best_assign = assign.copy()
+    chunk_split = {chunk: split_names[int(best_assign[ci[chunk]])] for chunk in chunks}
+
+    assignment: dict[int, str] = {}
+    for doc in counts:
+        if doc in cross_chunk_docs:
+            assignment[doc] = "excluded_cross_chunk_document"
+        else:
+            chunk = next(iter(doc_chunks[doc]))
+            assignment[doc] = chunk_split.get(chunk, "excluded_no_retained_rows")
+
+    rows_by_split = {k: [] for k in split_names}
+    for row, doc, chunk, _dom in candidate_rows:
+        rows_by_split[chunk_split[chunk]].append(row)
+
+    domain_details = {}
+    for dom in sorted(set(doc_domain.values())):
+        docs_for_domain = sorted((d, counts[d]) for d in counts if doc_domain[d] == dom)
+        domain_details[dom] = {
+            "document_count": len(docs_for_domain),
+            "token_counts_by_split": {
+                sp: sum(n for d, n in docs_for_domain if assignment[d] == sp)
+                for sp in split_names
+            },
+            "documents": [{"document_id": d, "tokens": n, "split": assignment[d]} for d, n in docs_for_domain],
+        }
+    metadata = {
+        "method": "contamination_safe_whole_chunks",
+        "split_search_seed": 20261209,
+        "split_search_cost": best_cost,
+        "chunk_assignments": {str(k): v for k, v in sorted(chunk_split.items())},
+        "cross_chunk_documents_excluded": len(cross_chunk_docs),
+        "cross_chunk_rows_excluded": excluded_cross_rows,
+        "retained_rows_after_exclusions": len(candidate_rows),
+        "retained_documents": len({d for _r, d, _c, _dom in candidate_rows}),
+    }
+    return assignment, rows_by_split, domain_details, excluded_chunk_starts, metadata
 
 
 def choose_experts(ids: torch.Tensor, cal_rows: list[int], row_domain: list[str]) -> tuple[list[int], dict[int, str], dict]:
@@ -312,6 +384,7 @@ def main() -> None:
     weight_hashes = {}
     split_counts = {}
     domain_details_global = None
+    split_metadata_global = None
     document_hash = None
     labels_hash = None
     hf_token_count = None
@@ -322,8 +395,9 @@ def main() -> None:
         x, ids = load_layer_activation(dump, layer)
         rows_total = len(x)
         doc_ids, row_domain, docs, hf_token_count, document_hash, labels_hash = exact_document_map(rows_total, corpus_path, tokenizer_path, labels_path)
-        assignment, split_rows, domain_details, excluded_chunk_starts = document_splits(doc_ids, row_domain, rows_total)
+        assignment, split_rows, domain_details, excluded_chunk_starts, split_metadata = document_splits(doc_ids, row_domain, rows_total)
         domain_details_global = domain_details
+        split_metadata_global = split_metadata
         selected, classes, sel_detail = choose_experts(ids, split_rows["calibration"], row_domain)
         selection_details[str(layer)] = sel_detail
         print(f"layer {layer}: selected {selected} classes {classes}", flush=True)
@@ -547,9 +621,10 @@ def main() -> None:
         "domain_labels_sha256": labels_hash,
         "tokenizer_path": str(tokenizer_path),
         "hf_token_count_full_corpus": hf_token_count,
-        "document_split_method": "whole corpus lines assigned by exact tokenizer byte-offset boundaries; chunk-start rows excluded conservatively because llama.cpp may replace them with BOS",
+        "document_split_method": "whole independently reset chunks assigned after excluding documents crossing chunk boundaries; token boundaries use exact tokenizer byte offsets; chunk-start rows excluded conservatively because llama.cpp may replace them with BOS",
         "excluded_chunk_start_rows": excluded_chunk_starts,
         "domain_details": domain_details_global,
+        "split_metadata": split_metadata_global,
         "split_counts": split_counts,
         "selection_details": selection_details,
         "weight_hashes": weight_hashes,

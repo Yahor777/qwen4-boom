@@ -45,9 +45,9 @@ def test_projection_error_matches_eckart_young_tail_on_training_data():
 
 
 def test_document_splits_keep_whole_documents_disjoint():
-    doc_ids = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]
-    domains = ["english", "english", "english", "english", "english", "english", "english", "english", "english", "english", "english", "english"]
-    assignment, rows_by_split, _details, excluded = document_splits(doc_ids, domains, len(doc_ids), chunk_size=100)
+    doc_ids = [0] * 10 + [1] * 10 + [2] * 10
+    domains = ["english"] * 30
+    assignment, rows_by_split, _details, excluded, metadata = document_splits(doc_ids, domains, len(doc_ids), chunk_size=10)
     split_by_doc = {d: assignment[d] for d in set(doc_ids)}
     seen = set()
     for rows in rows_by_split.values():
@@ -55,4 +55,14 @@ def test_document_splits_keep_whole_documents_disjoint():
         assert not (seen & as_set)
         seen |= as_set
     assert len({split_by_doc[d] for d in split_by_doc}) == 3
-    assert excluded == [0]
+    assert excluded == [0, 10, 20]
+    assert metadata["method"] == "contamination_safe_whole_chunks"
+
+
+def test_document_splits_exclude_documents_crossing_chunks():
+    doc_ids = [0] * 9 + [1] * 2 + [1] * 9 + [2] * 10
+    domains = ["english"] * len(doc_ids)
+    assignment, rows_by_split, _details, _excluded, metadata = document_splits(doc_ids, domains, len(doc_ids), chunk_size=10)
+    assert assignment[1] == "excluded_cross_chunk_document"
+    assert all(doc_ids[row] != 1 for rows in rows_by_split.values() for row in rows)
+    assert metadata["cross_chunk_documents_excluded"] == 1
