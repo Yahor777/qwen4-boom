@@ -35,22 +35,31 @@ def write_csv(path: Path, rows: list[dict]) -> None:
         w.writerows(rows)
 
 
-def stratified_fraction(include: np.ndarray, heads: np.ndarray, per_head: int = PER_HEAD) -> tuple[float, float, list[float]]:
+def exact_hot_stratified_fraction(
+    hot_include: np.ndarray,
+    hot_heads: np.ndarray,
+    unseen_include: np.ndarray,
+    unseen_heads: np.ndarray,
+    hot_total_by_head: np.ndarray,
+) -> tuple[float, float, list[float]]:
+    """Estimate total selected fraction using exact hot-row census plus random unseen rows."""
     sizes = np.array(PLE_HEAD_VOCAB_SIZES, dtype=np.float64)
-    weights_valid = sizes / sizes.sum()
     ph = []
-    var = 0.0
-    est_valid = 0.0
+    selected_count = 0.0
+    var_count = 0.0
     for h in range(HEADS):
-        inc = include[heads == h].astype(np.float64)
-        p = float(np.mean(inc))
-        ph.append(p)
-        est_valid += weights_valid[h] * p
-        var += (weights_valid[h] ** 2) * p * (1.0 - p) / per_head
-    # Trailing rows outside the addressed head ranges are stored Scalar1 and cannot be selected.
-    est_total = est_valid * (VALID_ROW_END / TOTAL_ROWS)
-    var_total = var * ((VALID_ROW_END / TOTAL_ROWS) ** 2)
-    return float(est_total), float(math.sqrt(var_total)), ph
+        hot_inc = float(np.count_nonzero(hot_include[hot_heads == h]))
+        sample = unseen_include[unseen_heads == h].astype(np.float64)
+        n = len(sample)
+        if n == 0:
+            raise ValueError(f"no unseen random rows for head {h}")
+        p = float(np.mean(sample))
+        unseen_total = float(sizes[h] - hot_total_by_head[h])
+        head_count = hot_inc + unseen_total * p
+        selected_count += head_count
+        ph.append(float(head_count / sizes[h]))
+        var_count += (unseen_total**2) * p * (1.0 - p) / n
+    return float(selected_count / TOTAL_ROWS), float(math.sqrt(var_count) / TOTAL_ROWS), ph
 
 
 def quality_lookup() -> tuple[dict, list[dict]]:
@@ -71,6 +80,10 @@ def main() -> None:
     t0 = time.time()
     stats = np.load(P7 / "ROW_STATS.npz")
     random = stats["in_random_sample"] == 1
+    all_counts = stats["calibration_count"].astype(np.float64)
+    hot = all_counts > 0
+    unseen_random = random & ~hot
+
     ids = stats["row_id"][random].astype(np.int64)
     heads = stats["head"][random].astype(np.int8)
     counts = stats["calibration_count"][random].astype(np.float64)
@@ -78,6 +91,23 @@ def main() -> None:
     scalar1_error = stats["scalar1_error"][random].astype(np.float64)
     unweighted = stats["unweighted_benefit_per_added_byte"][random].astype(np.float64)
     proj = stats["projection_benefit_per_added_byte"][random].astype(np.float64)
+
+    hot_ids = stats["row_id"][hot].astype(np.int64)
+    hot_heads = stats["head"][hot].astype(np.int8)
+    hot_counts = stats["calibration_count"][hot].astype(np.float64)
+    hot_sens = stats["sensitivity_proxy"][hot].astype(np.float64)
+    hot_scalar1_error = stats["scalar1_error"][hot].astype(np.float64)
+    hot_unweighted = stats["unweighted_benefit_per_added_byte"][hot].astype(np.float64)
+    hot_proj = stats["projection_benefit_per_added_byte"][hot].astype(np.float64)
+    hot_total_by_head = np.bincount(hot_heads.astype(np.int64), minlength=HEADS)
+
+    unseen_ids = stats["row_id"][unseen_random].astype(np.int64)
+    unseen_heads = stats["head"][unseen_random].astype(np.int8)
+    unseen_counts = stats["calibration_count"][unseen_random].astype(np.float64)
+    unseen_sens = stats["sensitivity_proxy"][unseen_random].astype(np.float64)
+    unseen_scalar1_error = stats["scalar1_error"][unseen_random].astype(np.float64)
+    unseen_unweighted = stats["unweighted_benefit_per_added_byte"][unseen_random].astype(np.float64)
+    unseen_proj = stats["projection_benefit_per_added_byte"][unseen_random].astype(np.float64)
 
     score_defs = {
         "random": None,
@@ -88,37 +118,56 @@ def main() -> None:
         "projected_benefit": unweighted,
         "oracle_encoding_projection": proj,
     }
+    hot_score_defs = {
+        "sensitivity_only": hot_sens,
+        "combined_frequency_sensitivity": (1.0 + np.log1p(hot_counts)) * hot_sens,
+        "row_quantization_distortion": hot_scalar1_error,
+        "projected_benefit": hot_unweighted,
+        "oracle_encoding_projection": hot_proj,
+    }
+    unseen_score_defs = {
+        "sensitivity_only": unseen_sens,
+        "combined_frequency_sensitivity": (1.0 + np.log1p(unseen_counts)) * unseen_sens,
+        "row_quantization_distortion": unseen_scalar1_error,
+        "projected_benefit": unseen_unweighted,
+        "oracle_encoding_projection": unseen_proj,
+    }
     quality, domain_quality = quality_lookup()
     rows = []
-    uncertainty = {"method": "stratified binomial sampling uncertainty for fixed frozen thresholds; no validation usage", "per_head_sample": PER_HEAD, "target_fractions": {}, "notes": []}
+    uncertainty = {"method": "exact census of calibration-observed rows plus per-head stratified binomial sampling of unseen rows for fixed frozen thresholds; no validation usage", "per_head_sample": PER_HEAD, "target_fractions": {}, "notes": []}
     uncertainty["definitions"] = {
-        "sampling_fraction": "estimated fraction over all 160003584 physical rows, with 498 trailing padding rows forced to Scalar1",
+        "sampling_fraction": "estimated fraction over all 160003584 physical rows; calibration-observed row inclusion is exact, unseen-row inclusion is estimated per head, and 498 trailing padding rows are forced to Scalar1",
         "bytes_ci95": "sampling uncertainty interval for fixed frozen threshold; it is not a quality interval and not an exact-table byte guarantee",
-        "cross_split": "deterministic within-head even/odd refit diagnostic on split-independent random rows only",
+        "cross_split": "deterministic within-head even/odd refit diagnostic on random unseen rows, with exact hot-row census evaluated under each refit threshold",
         "offline_exact_quota": "sort all valid row scores descending; select exactly nominal_scalar2_rows; break score ties by smaller row_id; trailing unaddressed rows ineligible",
         "threshold_semantics": "combined assigns Scalar2 iff score >= threshold; random applies splitmix uniform < target fraction exactly",
     }
     uncertainty["notes"].append("Trailing physical rows outside addressed head ranges are forced to Scalar1; offline exact quota selection should exclude them.")
-    uncertainty["notes"].append("The interval is sampling uncertainty of a fixed threshold, not quality uncertainty and not exact full-table measurement.")
+    uncertainty["notes"].append("The interval is conditional sampling uncertainty of a fixed threshold over unseen rows, not quality uncertainty and not exact full-table measurement; observed-row inclusion has no sampling uncertainty because the calibration count table is an exact sparse census.")
+    uncertainty["notes"].append("Because the frozen quantile threshold is fitted on the same random sample, the same-sample central rate is near the target by construction; use the even/odd cross-split rate difference as the threshold-refit instability diagnostic.")
 
     for frac in TARGET_FRACTIONS:
         nominal_rows = int(round(TOTAL_ROWS * frac))
         frecs = {}
         for sel, score in score_defs.items():
             if sel == "random":
-                include = splitmix64_uniform(ids) < frac
+                include_hot = splitmix64_uniform(hot_ids) < frac
+                include_unseen = splitmix64_uniform(unseen_ids) < frac
                 threshold = frac
             elif sel == "calibration_frequency":
-                # Calibration-observed rows first, then deterministic unseen backfill.  The exact
-                # residual uses the sample unique count, matching the frozen Phase7 rule.
-                unique_cal = int(np.sum(stats["calibration_count"] > 0))
-                residual = max(0.0, (nominal_rows - unique_cal) / max(1, TOTAL_ROWS - unique_cal))
-                include = (counts > 0) | (splitmix64_uniform(ids) < residual)
+                # Calibration-observed rows are an exact census and are selected first; only the
+                # unseen deterministic-hash backfill needs sampling.  All Phase8 targets are much
+                # larger than the 22,614-row observed set.
+                unique_cal = int(np.count_nonzero(hot))
+                residual = max(0.0, (nominal_rows - unique_cal) / max(1, VALID_ROW_END - unique_cal))
+                include_hot = np.ones(len(hot_ids), dtype=bool)
+                include_unseen = splitmix64_uniform(unseen_ids) < residual
                 threshold = residual
             else:
                 threshold = float(np.quantile(score, 1.0 - frac, method="higher"))
-                include = score >= threshold
-            est, se, ph = stratified_fraction(include, heads)
+                include_hot = hot_score_defs[sel] >= threshold
+                include_unseen = unseen_score_defs[sel] >= threshold
+            est, se, ph = exact_hot_stratified_fraction(include_hot, hot_heads, include_unseen, unseen_heads, hot_total_by_head)
             lo = max(0.0, est - Z95 * se)
             hi = min(1.0, est + Z95 * se)
             base = HEADER_BYTES + index_overhead_bytes(TOTAL_ROWS) + TOTAL_ROWS * 18
@@ -169,12 +218,21 @@ def main() -> None:
                     idx_h = np.flatnonzero(heads == h)
                     head_pos[idx_h] = np.arange(len(idx_h), dtype=np.int64)
                 fold_scores = []
+                random_unseen_mask = counts == 0
                 for parity in (0, 1):
                     train = (head_pos % 2) == parity
                     test = ~train
                     th_fold = float(np.quantile(score[train], 1.0 - frac, method="higher"))
-                    inc_fold = score[test] >= th_fold
-                    est_fold, _se_fold, _ph_fold = stratified_fraction(inc_fold, heads[test], PER_HEAD // 2)
+                    test_unseen = test & random_unseen_mask
+                    inc_hot_fold = hot_score_defs[sel] >= th_fold
+                    inc_unseen_fold = score[test_unseen] >= th_fold
+                    est_fold, _se_fold, _ph_fold = exact_hot_stratified_fraction(
+                        inc_hot_fold,
+                        hot_heads,
+                        inc_unseen_fold,
+                        heads[test_unseen],
+                        hot_total_by_head,
+                    )
                     fold_rates.append(est_fold)
                     fold_scores.append(th_fold)
                 rec["cross_split_thresholds"] = fold_scores

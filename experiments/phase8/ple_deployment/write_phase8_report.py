@@ -293,7 +293,7 @@ PR27 Scalar1/Scalar2 hook совпадает с CPU reference по centers, boun
 
 ## Global rate allocation
 
-Fixed frozen threshold на stratified sample дает estimated full-table fraction близко к target, но не exact:
+Fixed frozen threshold дает estimated full-table fraction близко к target, но не exact. Оценка использует exact census всех calibration-observed rows и per-head stratified random sample только для unseen rows:
 
 | target | estimated combined fraction | 95% CI bytes | head min/max | cross-split rate abs diff |
 |---:|---:|---:|---:|---:|
@@ -303,7 +303,7 @@ Fixed frozen threshold на stratified sample дает estimated full-table frac
         decision += f"| {f} | {fmt(r['estimated_full_table_scalar2_fraction'])} | {int(r['bytes_ci95_low'])}–{int(r['bytes_ci95_high'])} | {fmt(r['head_fraction_min'],4)}/{fmt(r['head_fraction_max'],4)} | {fmt(r.get('cross_split_estimated_fraction_abs_diff') or 0)} |\n"
     decision += f"""
 
-Интервал — только sampling uncertainty fixed threshold. Cross-split diagnostic показывает дополнительную rate instability порядка 0.0045–0.0193 fraction, поэтому для production byte budget нужен offline exact quota selection. Для GPU diagnostic fixed threshold допустим, но random и combined arms имеют одинаковый nominal, не гарантированно identical exact bytes.
+Интервал — conditional sampling uncertainty fixed threshold для unseen rows; hot-row inclusion exact. Поскольку threshold fitted on same random sample, central estimate близко к target by construction; он не включает threshold-refit uncertainty. Cross-split diagnostic показывает дополнительную rate instability порядка 0.0045–0.0193 fraction, поэтому для production byte budget нужен offline exact quota selection. Для GPU diagnostic fixed threshold допустим, но random и combined arms имеют одинаковый nominal, не гарантированно identical exact bytes.
 
 Head-level allocation highly nonuniform: at 42% target, head fractions range approximately {fmt(comb['0.42']['head_fraction_min'],4)}–{fmt(comb['0.42']['head_fraction_max'],4)}. Это measured property score distribution, не validation tuning. `sensitivity_only` — allocation decomposition diagnostic; его validation-quality columns intentionally blank, потому что Phase7 не измерял этот selector функционально.
 

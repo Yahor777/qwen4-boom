@@ -25,19 +25,19 @@ PR27 Scalar1/Scalar2 hook совпадает с CPU reference по centers, boun
 
 ## Global rate allocation
 
-Fixed frozen threshold на stratified sample дает estimated full-table fraction близко к target, но не exact:
+Fixed frozen threshold дает estimated full-table fraction близко к target, но не exact. Оценка использует exact census всех calibration-observed rows и per-head stratified random sample только для unseen rows:
 
 | target | estimated combined fraction | 95% CI bytes | head min/max | cross-split rate abs diff |
 |---:|---:|---:|---:|---:|
-| 0.07 | 0.070007 | 3070601265–3090472193 | 0.0303/0.1133 | 0.011230 |
-| 0.1 | 0.100036 | 3145767285–3169058695 | 0.0469/0.1543 | 0.004517 |
-| 0.2 | 0.200011 | 3398027372–3428682013 | 0.0947/0.3213 | 0.016479 |
-| 0.42 | 0.419980 | 3958411003–3994566559 | 0.2109/0.6240 | 0.019287 |
+| 0.07 | 0.070028 | 3070662173–3090519783 | 0.0304/0.1125 | 0.011225 |
+| 0.1 | 0.100001 | 3145687001–3168961924 | 0.0470/0.1536 | 0.004631 |
+| 0.2 | 0.199987 | 3397970075–3428616630 | 0.0949/0.3207 | 0.016592 |
+| 0.42 | 0.419972 | 3958391671–3994544878 | 0.2111/0.6237 | 0.019384 |
 
 
-Интервал — только sampling uncertainty fixed threshold. Cross-split diagnostic показывает дополнительную rate instability порядка 0.0045–0.0193 fraction, поэтому для production byte budget нужен offline exact quota selection. Для GPU diagnostic fixed threshold допустим, но random и combined arms имеют одинаковый nominal, не гарантированно identical exact bytes.
+Интервал — conditional sampling uncertainty fixed threshold для unseen rows; hot-row inclusion exact. Поскольку threshold fitted on same random sample, central estimate близко к target by construction; он не включает threshold-refit uncertainty. Cross-split diagnostic показывает дополнительную rate instability порядка 0.0045–0.0193 fraction, поэтому для production byte budget нужен offline exact quota selection. Для GPU diagnostic fixed threshold допустим, но random и combined arms имеют одинаковый nominal, не гарантированно identical exact bytes.
 
-Head-level allocation highly nonuniform: at 42% target, head fractions range approximately 0.2109–0.6240. Это measured property score distribution, не validation tuning. `sensitivity_only` — allocation decomposition diagnostic; его validation-quality columns intentionally blank, потому что Phase7 не измерял этот selector функционально.
+Head-level allocation highly nonuniform: at 42% target, head fractions range approximately 0.2111–0.6237. Это measured property score distribution, не validation tuning. `sensitivity_only` — allocation decomposition diagnostic; его validation-quality columns intentionally blank, потому что Phase7 не измерял этот selector функционально.
 
 ## Quality/rate curves: domains and rare/unseen strata
 
