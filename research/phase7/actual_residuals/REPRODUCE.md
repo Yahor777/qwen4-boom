@@ -25,7 +25,7 @@ cmake -S . -B build-cuda -DGGML_CUDA=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build-cuda --target llama-perplexity llama-imatrix -j8
 ```
 
-Patch sha256: `1e419fffc4c7c01867828ba50e5da8ad04f02a9db749b477b2967a9590e1792f`.
+Patch sha256: `c34ad7dcb3c732ce09264ce34351cd81b10c14e99de47e4576ca157719ece125`.
 
 ## Priority 1: PLE validation
 

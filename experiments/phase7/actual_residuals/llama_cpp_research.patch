@@ -660,7 +660,7 @@ index 215b78a..a616206 100644
      return emb;
  }
 diff --git a/tools/imatrix/imatrix.cpp b/tools/imatrix/imatrix.cpp
-index 7abd83e..cbae974 100644
+index 7abd83e..8ebc3dd 100644
 --- a/tools/imatrix/imatrix.cpp
 +++ b/tools/imatrix/imatrix.cpp
 @@ -13,6 +13,7 @@
@@ -704,7 +704,7 @@ index 7abd83e..cbae974 100644
          auto & e = m_stats[wname];
  
          if (e.counts.size() == 1 && n_as > 1) {
-@@ -654,6 +674,31 @@ bool IMatrixCollector::collect_imatrix(struct ggml_tensor * t, bool ask, void *
+@@ -654,6 +674,32 @@ bool IMatrixCollector::collect_imatrix(struct ggml_tensor * t, bool ask, void *
                  float * acc = e.values.data() + ex * ne0;
                  float * act = has_act ? e.activations.data() + ex * ne0 : nullptr; // legacy imatrix tensors do not have activation sums
  
@@ -724,9 +724,10 @@ index 7abd83e..cbae974 100644
 +                        std::string safe = wname;
 +                        for (char & c : safe) { if (c == '.') { c = '_'; } }
 +                        const std::string base = std::string(dump_dir_env) + "/" + safe;
-+                        std::ofstream bin(base + ".bin", std::ios::binary | std::ios::app);
++                        const std::ios::openmode dump_mode = dump_count == 0 ? std::ios::trunc : std::ios::app;
++                        std::ofstream bin(base + ".bin", std::ios::binary | dump_mode);
 +                        bin.write((const char *) x, ne0 * sizeof(float));
-+                        std::ofstream meta(base + ".csv", std::ios::app);
++                        std::ofstream meta(base + ".csv", dump_mode);
 +                        if (dump_count == 0) { meta << "sample,expert,slot,row\n"; }
 +                        meta << dump_count << "," << ex << "," << idx << "," << row << "\n";
 +                        dump_count++;
