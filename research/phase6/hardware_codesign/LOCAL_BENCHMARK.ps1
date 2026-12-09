@@ -328,6 +328,8 @@ function Invoke-Completion {
 function Compare-TokenOutputs($BaselineResponse, $MtpResponse) {
   $a = Get-ObjectPropertyValue $BaselineResponse 'tokens'
   $b = Get-ObjectPropertyValue $MtpResponse 'tokens'
+  if ($null -ne $a -and -not ($a -is [System.Array])) { $a = @($a) }
+  if ($null -ne $b -and -not ($b -is [System.Array])) { $b = @($b) }
   if ($null -eq $a -or $null -eq $b) {
     $ca = [string](Get-ObjectPropertyValue $BaselineResponse 'content')
     $cb = [string](Get-ObjectPropertyValue $MtpResponse 'content')
