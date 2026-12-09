@@ -57,11 +57,22 @@ def main():
 
     rstats = domain_stats(repl)
     mstats = domain_stats(mixed)
+    def replacement_all_row(candidate):
+        return next(r for r in repl if r["candidate_id"] == candidate and r["domain"] == "ALL")
+
+    def hidden_zero(row):
+        return all(float(row[f"hidden_l{layer}_mean_rel_l2"]) == 0.0 for layer in (11, 20, 30))
+
+    zero_row = replacement_all_row("zero_control")
+    native_row = replacement_all_row("native_iq3_replacement")
+    native_exact_positions = int(residual_manifest["methods"]["native_iq3_replacement"]["exact_zero_positions"])
+    native_positions = int(residual_manifest["position_alignment"]["native_positions"])
     controls = {
-        "zero_control_pass": rstats["zero_control"]["mean_token_kld"] <= 1e-4 and rstats["zero_control"]["top1"] >= 0.999,
-        "native_iq3_replacement_pass": rstats["native_iq3_replacement"]["mean_token_kld"] <= 1e-4 and rstats["native_iq3_replacement"]["top1"] >= 0.999,
+        "zero_control_pass": rstats["zero_control"]["mean_token_kld"] <= 1e-4 and rstats["zero_control"]["top1"] >= 0.999 and hidden_zero(zero_row),
+        "native_iq3_replacement_pass": rstats["native_iq3_replacement"]["mean_token_kld"] <= 1e-4 and rstats["native_iq3_replacement"]["top1"] >= 0.999 and hidden_zero(native_row) and native_exact_positions == native_positions,
         "exact_bf16_ple_control_pass": mstats["exact_bf16_control"]["mean_token_kld"] <= 1e-4 and mstats["exact_bf16_control"]["top1"] >= 0.999,
     }
+    controls["all_pass"] = all(controls.values())
     reference_correctness = {
         "controls": controls,
         "position_alignment": residual_manifest["position_alignment"],
@@ -70,7 +81,7 @@ def main():
         "expert_replacement_downstream": rstats,
         "mixed_ple_downstream": mstats,
         "runtime_equivalence": equivalence,
-        "conclusion": "reference-correct replacement controls pass; Phase7 raw parallel-microbatch order was corrected before residual construction; captured native runtime output is the reference for replay deltas",
+        "conclusion": ("reference-correct replacement controls pass; Phase7 raw parallel-microbatch order was corrected before residual construction; captured native runtime output is the reference for replay deltas" if controls["all_pass"] else "reference-correct replacement controls FAIL; downstream replacement metrics must not be interpreted as validated until control failures are resolved"),
     }
     (OUT / "REFERENCE_CORRECTNESS.json").write_text(json.dumps(reference_correctness, indent=2) + "\n")
 
