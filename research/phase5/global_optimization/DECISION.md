@@ -8,7 +8,7 @@
 
 1. **Storage-only arithmetic sub-10GB point существует**: точный analytical budget даёт **9,208,572,512 bytes** с MTP и exact 1GB PLE artifact. Но это не кандидат качества: все gate/up routed experts пришлось бы перевести в непроверенный Q1_0, а 1GB multi-hash PLE уже провалил quality gates в Phase 4.
 2. **Самый маленький существующий complete artifact** — Unsloth `UD-IQ1_S` + shipped IQ4_NL engram — занимает **21,272,334,624 bytes** и уже имеет слабое vendor-measured quality: accuracy 89.6%, top-1 agreement 80.10%, mean KLD 0.3008.
-3. **Лучший quality-measured GSQ-RCO artifact** — `IQ3_XXS` + Q8_0 engram — занимает **37,298,401,760 bytes** при author-measured recovery 100.2%. Это quality reference, а не путь к 10GB.
+3. **Лучший quality-measured GSQ-RCO artifact** — `IQ3_XXS` + BF16 engram — занимает **56,498,831,840 bytes** при author-measured recovery 100.2%. Это quality reference, а не путь к 10GB.
 4. **100 tok/s на RX570 не подтверждается даже bandwidth/computation-first анализом.** Для самого агрессивного existing allocation dense-path-only ceiling — **142.7 tok/s при невозможных 100% utilization** и около **92.8 tok/s при sensitivity-case 65%**, ещё до routed experts, MTP, dequantization, KV, PCIe и runtime overhead. Независимое external measurement на RX570 8GB для похожего Qwen3.6-35B-A3B дало только **24.6–27.9 tok/s с MTP**.
 5. Strict profile **RAM ≤2GiB / VRAM ≤3GiB / CPU ≤2 cores / SSD ≤100MB/s** остаётся категорическим NO-GO: idealized 2-core expert-only compute ceiling около **97.1 tok/s даже при невозможных 100% utilization**, а ранний optimistic SSD/cache bound около **1.67 tok/s**.
 
@@ -75,12 +75,14 @@ Evidence labels:
 
 Author-measured quality:
 
-| build | bpw | file1 | task recovery | complete with Q8_0 engram |
+| build | bpw | file1 | task recovery | quality-matched complete with BF16 engram |
 |---|---:|---:|---:|---:|
-| IQ2_S | 2.75 | 13.386391840 GB | 95.3% | 35.146879456 GB |
-| Q2_K_XL | 3.00 | 14.462927136 GB | 96.0% | 36.223414752 GB |
-| IQ3_XXS | 3.25 | 15.537914144 GB | 100.2% | 37.298401760 GB |
-| IQ3_S | 3.50 | 16.613949728 GB | 98.4% | 38.374437344 GB |
+| IQ2_S | 2.75 | 13.386391840 GB | 95.3% | 54.347309536 GB |
+| Q2_K_XL | 3.00 | 14.462927136 GB | 96.0% | 55.423844832 GB |
+| IQ3_XXS | 3.25 | 15.537914144 GB | 100.2% | 56.498831840 GB |
+| IQ3_S | 3.50 | 16.613949728 GB | 98.4% | 57.574867424 GB |
+
+Q8_0 engram уменьшает totals до 35.147–38.374GB, но authors explicitly не benchmarked this pairing; поэтому Q8 rows в `GLOBAL_PARETO.csv` не получают BF16-engram quality credit.
 
 Критический rate-distortion signal: **Q1_0 был доступен в expert ladder, но GSQ-RCO не выбрал его даже для 2.75bpw build**. Это сильный знак, что blanket-Q1 experts не являются quality-preserving direction.
 
@@ -166,16 +168,16 @@ Vendor-reported Qwen4 quant quality:
 
 ### B. Quality reference — GSQ-RCO IQ3_XXS — NO-GO size/speed target
 
-`existing_gsq_rco_IQ3_XXS + Q8_0 engram + MTP`
+`existing_gsq_rco_IQ3_XXS + BF16 engram + MTP`
 
 | item | exact bytes |
 |---|---:|
 | core file incl MTP | 15,537,914,144 |
-| Q8_0 engram | 21,760,487,616 |
-| total text | **37,298,401,760** |
-| margin to 10GB | **−27,298,401,760** |
+| BF16 engram | 40,960,917,696 |
+| total text | **56,498,831,840** |
+| margin to 10GB | **−46,498,831,840** |
 
-Author-measured recovery 100.2%, но это качество на пяти benchmarks authors, не наш end-to-end multi-domain validation. Даже оно в 3.73 раза превышает storage target.
+Author-measured recovery 100.2%, но это качество на пяти benchmarks authors, не наш end-to-end multi-domain validation. Даже оно в 5.65 раза превышает storage target.
 
 ### C. Extreme analytical rate point — fits bytes, but NO quality evidence and NO 100 tok/s evidence
 

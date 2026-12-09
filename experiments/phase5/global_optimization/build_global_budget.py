@@ -201,19 +201,42 @@ def main() -> None:
 
     for model in ["gsq_rco_IQ3_XXS", "gsq_rco_IQ2_S", "unsloth_UD-IQ1_S", "unsloth_UD-IQ2_XXS"]:
         inv = inventory[model]
-        ple = inv["engram_file_size_bytes"]
         quality = json.dumps(QUALITY.get(model, {}), sort_keys=True)
-        add_pareto(
-            config=f"existing_{model}+shipped_engram+mtp",
-            evidence="MEASURED_ARTIFACT_SIZE; quality external",
-            quality=quality,
-            core_file=inv["file_size_bytes"],
-            ple_file=ple,
-            mtp_included=True,
-            vision_included=False,
-            notes="Complete existing GGUF artifact pair; no custom compression claimed.",
-            model_key=model,
-        )
+        if model.startswith("gsq_rco_"):
+            add_pareto(
+                config=f"existing_{model}+BF16_engram+mtp",
+                evidence="MEASURED_ARTIFACT_SIZE; quality external",
+                quality=quality + "; measured_by_authors_with_BF16_engram",
+                core_file=inv["file_size_bytes"],
+                ple_file=ENGRAM["BF16"],
+                mtp_included=True,
+                vision_included=False,
+                notes="Quality-matched complete GSQ artifact pair: the authors state that benchmark results were measured with the BF16 n-gram table.",
+                model_key=model,
+            )
+            add_pareto(
+                config=f"existing_{model}+Q8_engram+mtp_quality_not_measured",
+                evidence="MEASURED_ARTIFACT_SIZE; quality NOT measured for this engram pairing",
+                quality="NONE for Q8_0 engram pairing; author quality results used BF16 engram",
+                core_file=inv["file_size_bytes"],
+                ple_file=inv["engram_file_size_bytes"],
+                mtp_included=True,
+                vision_included=False,
+                notes="Smaller storage point, but it must not be credited with the BF16-engram quality result.",
+                model_key=model,
+            )
+        else:
+            add_pareto(
+                config=f"existing_{model}+shipped_engram+mtp",
+                evidence="MEASURED_ARTIFACT_SIZE; quality external",
+                quality=quality,
+                core_file=inv["file_size_bytes"],
+                ple_file=inv["engram_file_size_bytes"],
+                mtp_included=True,
+                vision_included=False,
+                notes="Complete existing GGUF artifact pair; no custom compression claimed.",
+                model_key=model,
+            )
 
     add_pareto(
         "hypothetical_UD-IQ1S_all_gateup_Q1_0+1GB_PLE+MTP",
@@ -324,7 +347,7 @@ def main() -> None:
         "conclusions": {
             "rx570_100tok_per_s": "NO-GO analytically: even the dense-path-only bandwidth ceiling is 142.7 tok/s at impossible 100% utilization and about 92.8 tok/s at 65%; CPU expert compute requires about 34% of idealized Ryzen 5600 peak before dequantization/overhead. External RX570 MoE measurement is only 24.6-27.9 tok/s.",
             "strict_profile": "NO-GO: 2-core idealized expert-only ceiling is about 97.1 tok/s at 100% utilization before all other compute, and prior optimistic SSD/cache bound is about 1.67 tok/s.",
-            "storage": "A sub-10GB arithmetic rate point exists only with unvalidated Q1_0 experts plus the failed-quality 1GB PLE artifact; existing quality-measured complete artifacts are 21.27-37.30GB.",
+            "storage": "A sub-10GB arithmetic rate point exists only with unvalidated Q1_0 experts plus the failed-quality 1GB PLE artifact; existing quality-measured complete artifacts are 21.27-56.50GB.",
         },
     }
 
