@@ -80,7 +80,7 @@ int main(int argc,char**argv){
       uint32_t* w=(uint32_t*)mp; for(uint64_t j=0;j<sizes[i]/4;j++) w[j]=(uint32_t)(j*1664525u+1013904223u+i*17u);
       if(mode=="int4" && i==1) for(uint64_t j=0;j<sizes[i]/4;j++) w[j]=0x3c00;
       if(mode=="qsa" && i==1){uint16_t* h=(uint16_t*)mp;for(uint64_t j=0;j<sizes[i]/2;j++)h[j]=0x3c00;}
-      if((mode=="qsa" && (i==0 || i==2)) || (mode=="int4" && i==2)){float* f=(float*)mp;for(uint64_t j=0;j<sizes[i]/4;j++)f[j]=float((j%251)-125)*0.001f;}
+      if((mode=="qsa" && (i==0 || i==2)) || (mode=="int4" && i==2)){float* f=(float*)mp;for(uint64_t j=0;j<sizes[i]/4;j++)f[j]=float(int(j%251)-125)*0.001f;}
       vkUnmapMemory(dev,stage[i].m);
     }
 
