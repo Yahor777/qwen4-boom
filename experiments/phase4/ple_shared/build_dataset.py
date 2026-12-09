@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
 import zipfile
 from pathlib import Path
@@ -17,6 +18,8 @@ sys.path.insert(0, str(ROOT / "experiments"))
 from ngram_trace_analysis import ple_rows_for_tokens
 
 TOKENIZER = ROOT / "data" / "phase4_hf_cache" / "small" / "tokenizer-compat" / "tokenizer.json"
+TOKENIZER_URL = "https://huggingface.co/Qwen/Qwen4-35B-A3B/resolve/e45bb9529f2e6c3f4c2c91984926a3e1619f296d/tokenizer-compat/tokenizer.json"
+TOKENIZER_SHA256 = "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e"
 OUTDIR = ROOT / "results" / "phase4" / "ple_shared"
 PROBE_DIR = ROOT / "data" / "phase4" / "ple_shared"
 WIKI_URL = "https://huggingface.co/datasets/ggml-org/ci/resolve/main/wikitext-2-raw-v1.zip"
@@ -34,6 +37,39 @@ DOMAINS = {
 
 def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def ensure_tokenizer() -> None:
+    if TOKENIZER.exists():
+        digest = sha256_file(TOKENIZER)
+        if digest != TOKENIZER_SHA256:
+            raise SystemExit(f"tokenizer hash mismatch: {TOKENIZER}; remove the corrupt cache file and rerun")
+        return
+    TOKENIZER.parent.mkdir(parents=True, exist_ok=True)
+    tmp = TOKENIZER.with_suffix(".tmp")
+    try:
+        with requests.get(TOKENIZER_URL, stream=True, timeout=120) as response:
+            response.raise_for_status()
+            with tmp.open("wb") as f:
+                for chunk in response.iter_content(chunk_size=1024 * 1024):
+                    if chunk:
+                        f.write(chunk)
+                f.flush()
+                os.fsync(f.fileno())
+        if sha256_file(tmp) != TOKENIZER_SHA256:
+            raise RuntimeError("downloaded tokenizer hash mismatch")
+        Tokenizer.from_file(str(tmp))
+        os.replace(tmp, TOKENIZER)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def ensure_english(tokenizer: Tokenizer) -> None:
@@ -63,15 +99,19 @@ def exact_overlap_needles(calibration: str, validation: str) -> dict:
 
 
 def main() -> None:
-    if not TOKENIZER.exists():
-        raise SystemExit(f"missing tokenizer: {TOKENIZER}; run verify_teacher.py first")
+    ensure_tokenizer()
     tokenizer = Tokenizer.from_file(str(TOKENIZER))
     ensure_english(tokenizer)
-    tokenizer = Tokenizer.from_file(str(TOKENIZER))
     PROBE_DIR.mkdir(parents=True, exist_ok=True)
     OUTDIR.mkdir(parents=True, exist_ok=True)
 
-    manifest = {"evidence": "MEASURED", "seed": 20261209, "domains": {}, "overlap": {}}
+    manifest = {
+        "evidence": "MEASURED",
+        "seed": 20261209,
+        "tokenizer": {"path": str(TOKENIZER.relative_to(ROOT)), "sha256": TOKENIZER_SHA256, "source_url": TOKENIZER_URL},
+        "domains": {},
+        "overlap": {},
+    }
     arrays = {}
     for domain, rel in DOMAINS.items():
         path = ROOT / rel
