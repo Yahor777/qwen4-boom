@@ -3,6 +3,7 @@
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import os
@@ -34,6 +35,42 @@ def vram_used_mib():
     except Exception:
         return 0
 
+
+
+def file_sha256(path):
+    h = hashlib.sha256()
+    with Path(path).open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def replay_fingerprint(kind, residual_path, chunks):
+    h = hashlib.sha256()
+    h.update(str(kind).encode())
+    h.update(str(int(chunks)).encode())
+    h.update(file_sha256(CORPUS).encode())
+    if residual_path is None:
+        h.update(b"no-residual-file")
+    else:
+        residual_path = Path(residual_path)
+        h.update(str(residual_path).encode())
+        h.update(file_sha256(residual_path).encode() if residual_path.exists() else b"missing")
+    return h.hexdigest()
+
+
+def replay_meta(kind, residual_path, chunks):
+    return {"kind": kind, "chunks": int(chunks), "fingerprint": replay_fingerprint(kind, residual_path, chunks)}
+
+
+def replay_meta_matches(run_dir, kind, residual_path, chunks):
+    path = run_dir / "replay_meta.json"
+    if not path.exists():
+        return False
+    try:
+        return json.loads(path.read_text()) == replay_meta(kind, residual_path, chunks)
+    except Exception:
+        return False
 
 def percentile(vals, q):
     if not vals:
@@ -189,7 +226,8 @@ def main():
         runs = []; wall_total = 0.0
         for name, kind, path in arms:
             run_dir = DATA / "residual_replay" / name
-            if (run_dir / "tokens.csv").exists() and (run_dir / "perturb_stats.csv").exists():
+            if ((run_dir / "tokens.csv").exists() and (run_dir / "perturb_stats.csv").exists()
+                    and replay_meta_matches(run_dir, kind, path, args.chunks)):
                 runs.append({"name": name, "kind": kind, "rc": 0, "wall_s": 0.0, "tokens": str(run_dir / "tokens.csv"),
                              "perturb_stats": str(run_dir / "perturb_stats.csv"), "probe_stats": str(run_dir / "probe_stats.csv"),
                              "log": str(run_dir / "run.log"), "reused": True})
@@ -200,6 +238,7 @@ def main():
             runs.append(r); wall_total += r["wall_s"]
             if r["rc"] != 0:
                 raise RuntimeError(f"{name} failed rc={r['rc']}: {r['log']}")
+            (run_dir / "replay_meta.json").write_text(json.dumps(replay_meta(kind, path, args.chunks), indent=2) + "\n")
 
     physical = json.loads((ROOT / "results/phase5/gpu_functional_qat/PHYSICAL_STORAGE.json").read_text())
     physical_bytes = physical["physical_layer_totals_bits"]["total_bits"] / 8
