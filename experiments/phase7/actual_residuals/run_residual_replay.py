@@ -171,11 +171,16 @@ def main():
         ("random_norm_matched", "residual", RANDOM),
     ]
     direct_methods = {}
+    missing_direct_inputs = []
     direct_manifest_path = OUT / "DIRECT_RATE_RESIDUAL_MANIFEST.json"
     if direct_manifest_path.exists():
         direct_methods = json.loads(direct_manifest_path.read_text()).get("methods", {})
         for method, meta in direct_methods.items():
-            arms.append((method, "residual", Path(meta["file"])))
+            residual_file = Path(meta["file"])
+            if residual_file.exists():
+                arms.append((method, "residual", residual_file))
+            else:
+                missing_direct_inputs.append(method)
     if args.summarize_only:
         previous = json.loads((OUT / "RESIDUAL_REPLAY_SUMMARY.json").read_text())
         runs = previous["runs"]
@@ -256,7 +261,7 @@ def main():
     with token_path.open("w", newline="") as f:
         w = csv.DictWriter(f, tfields); w.writeheader(); w.writerows(existing + token_rows)
 
-    summary = {"runs": runs, "wall_total_s": wall_total, "rows": len(rd_rows), "token_rows_added": len(token_rows)}
+    summary = {"runs": runs, "wall_total_s": wall_total, "rows": len(rd_rows), "token_rows_added": len(token_rows), "skipped_missing_direct_inputs": missing_direct_inputs}
     (OUT / "RESIDUAL_REPLAY_SUMMARY.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps({"wall_total_s": wall_total, "rows": len(rd_rows), "token_rows": len(token_rows)}))
 
