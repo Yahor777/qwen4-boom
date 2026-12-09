@@ -191,21 +191,6 @@ static inline float weight_value(uint8_t sym, float a, float b) {
 
 using KernelFn = void(*)(const MatrixData&, const float*, float*, int, int, int);
 
-static void kernel_dense_dequant_matvec(const MatrixData& m, const float* x, float* out, int batch, int r0, int r1) {
-  std::vector<float> rowbuf(m.cols);
-  for (int r = r0; r < r1; ++r) {
-    float a = m.amin[r], b = m.bmax[r];
-    for (int c = 0; c < m.cols; ++c) rowbuf[c] = weight_value(fixed2_get(m.fixed2, r, c, m.cols), a, b);
-    for (int c = 0; c < m.cols; ++c) {
-      float w = rowbuf[c];
-      const float* xp = x + size_t(c)*batch;
-      float* op = out + size_t(r)*batch;
-      for (int bb = 0; bb < batch; ++bb) op[bb] += w * xp[bb];
-    }
-  }
-}
-
-
 static void kernel_qmoe_dense_dequant_matvec(const MatrixData& m, const float* x, float* out, int batch, int r0, int r1,
                                              const std::vector<DEntry>& dict) {
   thread_local std::vector<float> rowbuf;
@@ -349,13 +334,6 @@ static void kernel_ternary_direct_scalar(const MatrixData& m, const float* x, fl
     for (int bb = 0; bb < batch; ++bb) out[size_t(r)*batch+bb] += m.amin[r]*suma[bb] + m.bmax[r]*sumb[bb];
   }
 }
-
-#if defined(__AVX2__)
-static inline void ternary8(uint32_t bits, const float* xp, int batch, std::vector<float>& suma, std::vector<float>& sumb) {
-  // Scalar per-batch extraction remains the control path; AVX2 kernel below handles batch==1 exactly.
-  (void)bits; (void)xp; (void)batch; (void)suma; (void)sumb;
-}
-#endif
 
 static void kernel_ternary_direct_avx2(const MatrixData& m, const float* x, float* out, int batch, int r0, int r1) {
 #if defined(__AVX2__)
