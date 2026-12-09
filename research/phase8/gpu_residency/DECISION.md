@@ -20,7 +20,7 @@ These are **analytical GPU bandwidth bounds combined with measured VM CPU contro
 
 ## Exact width arithmetic
 
-q4_0/iq4_nl-style block accounting uses 18 physical bytes per 32 quantized values: 16 nibble bytes plus one fp16 scale. Width affects the expert matrices asymmetrically:
+q4_0/iq4_nl-style block accounting uses 18 physical bytes per 32 quantized values: 16 nibble bytes plus one fp16 scale. All expert tensor byte sizes in these layouts are already multiples of 64 bytes, so the model charges zero additional GGUF tensor-offset alignment padding. Width affects the expert matrices asymmetrically:
 
 - gate/up: input dimension remains 2048, so no width padding is needed for quantization blocks;
 - down: input dimension is the expert width, so widths not divisible by 32 require padding or zero-fill;
@@ -69,6 +69,8 @@ For width96 and random independent routing at 8K:
 | 8 | 35.81 ms | 37.7 | 55.8 | 3.58 | 0.45 |
 
 Thus batch3 can cross 100 tok/s only if mean accepted tokens per verification step is close to 2.0 while routing reuse, draft cost, and rollback/catch-up remain favorable. No such acceptance distribution is measured. Batch1 cannot reach 100 even analytically in this model; batch1 width96 is only 77.6 tok/s before imperfect kernels and synchronization.
+
+The direct-F16 indexer sensitivity is deliberately separate rather than hidden in the baseline. Replacing the current pooled-key path (`1280 bytes/key` including F32 materialization/scan) with direct F16 scan (`256 bytes/key`) reduces the 8K batch3 analytical step only from 19.723 ms to 19.535 ms at width96: required accepted tokens/step falls from 1.972 to 1.954 and assumed-1.35 throughput rises from 68.45 to 69.11 accepted tok/s. It is useful bottleneck elimination, not a 5x model speedup.
 
 ## Placement and memory residency
 

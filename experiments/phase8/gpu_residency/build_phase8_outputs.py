@@ -55,6 +55,7 @@ def width_layout(w):
         "logical_params_per_expert_layer": logical_params,
         "padded_params_per_expert_layer": padded_params,
         "bits_per_logical_param": per*8/logical_params,
+        "gguf_tensor_alignment_padding_bytes": 0,
         "bits_per_padded_param": per*8/padded_params,
         "experts_total_bytes": per*EXPERTS*LAYERS,
         "active_expert_bytes_per_token_batch1": per*TOPK*LAYERS,
@@ -74,9 +75,10 @@ ATTN_HEAD_DIM = 256
 MTP_OTHER_BYTES = 33_807_360
 LM_HEAD_BYTES = 286_064_640
 INDEXER_POOLED_KEY_BYTES_CURRENT = INDEXER_HEAD_DIM*2 + INDEXER_HEAD_DIM*4 + INDEXER_HEAD_DIM*4
+INDEXER_POOLED_KEY_BYTES_DIRECT_F16 = INDEXER_HEAD_DIM*2
 
-def qsa_parts(ctx, n):
-    scan_one_layer = ((ctx + INDEXER_COMPRESS_RATIO - 1)//INDEXER_COMPRESS_RATIO)*INDEXER_POOLED_KEY_BYTES_CURRENT
+def qsa_parts(ctx, n, pooled_key_bytes=INDEXER_POOLED_KEY_BYTES_CURRENT):
+    scan_one_layer = ((ctx + INDEXER_COMPRESS_RATIO - 1)//INDEXER_COMPRESS_RATIO)*pooled_key_bytes
     selected = min(INDEXER_TOP_K + INDEXER_COMPRESS_RATIO - 1, ctx) * 2*ATTN_KV_HEADS*ATTN_HEAD_DIM*2
     tiles = (n + 7)//8
     main = tiles*FULL_ATTN_LAYERS*scan_one_layer + n*FULL_ATTN_LAYERS*selected
@@ -154,7 +156,7 @@ def model():
         widths.append(z)
 
     with (OUT/"WIDTH_RUNTIME.csv").open("w",newline="") as f:
-        fields=["width","down_padded_width","bytes_per_expert_layer","stock_uniform_padded_width","stock_uniform_bytes_per_expert_layer","stock_uniform_experts_total_bytes","stock_uniform_text_complete_bytes","stock_uniform_multimodal_complete_bytes","original_mtp_text_complete_bytes","original_mtp_multimodal_complete_bytes","adaptive_mtp_bytes","gate_up_bytes_per_expert_layer","down_bytes_per_expert_layer","logical_params_per_expert_layer","bits_per_logical_param","experts_total_bytes","active_expert_bytes_per_token_batch1","expert_flops_per_token_batch1","expert_flops_per_token_batch1_padded_execution","text_complete_bytes","multimodal_complete_bytes","cpu_batch1_measured_or_projected_s_per_expert_layer_3proj","cpu_batch1_evidence","cpu_measured_or_projected_s_per_expert_layer_3proj","cpu_evidence","gpu_analytical_bandwidth_s_per_expert_layer_3proj","gpu_analytical_fp32_s_per_expert_layer_3proj","gpu_analytical_bound_s_per_expert_layer_3proj"]
+        fields=["width","down_padded_width","bytes_per_expert_layer","stock_uniform_padded_width","stock_uniform_bytes_per_expert_layer","stock_uniform_experts_total_bytes","stock_uniform_text_complete_bytes","stock_uniform_multimodal_complete_bytes","original_mtp_text_complete_bytes","original_mtp_multimodal_complete_bytes","adaptive_mtp_bytes","gate_up_bytes_per_expert_layer","down_bytes_per_expert_layer","logical_params_per_expert_layer","bits_per_logical_param","gguf_tensor_alignment_padding_bytes","experts_total_bytes","active_expert_bytes_per_token_batch1","expert_flops_per_token_batch1","expert_flops_per_token_batch1_padded_execution","text_complete_bytes","multimodal_complete_bytes","cpu_batch1_measured_or_projected_s_per_expert_layer_3proj","cpu_batch1_evidence","cpu_measured_or_projected_s_per_expert_layer_3proj","cpu_evidence","gpu_analytical_bandwidth_s_per_expert_layer_3proj","gpu_analytical_fp32_s_per_expert_layer_3proj","gpu_analytical_bound_s_per_expert_layer_3proj"]
         wr=csv.DictWriter(f,fieldnames=fields); wr.writeheader(); wr.writerows([{k:z[k] for k in fields} for z in widths])
 
     # Placement scenarios. GPU is analytically charged for dense/core+MTP+cache; experts may be CPU or GPU.
@@ -185,14 +187,19 @@ def model():
             gdn_s=125_829_120/RX570_BW
             main_attn_b,draft_attn_b,catchup_attn_b=qsa_parts(ctx,3)
             qsa_s=(main_attn_b+draft_attn_b+catchup_attn_b)/RX570_BW
+            main_f16_b,draft_f16_b,catchup_f16_b=qsa_parts(ctx,3,INDEXER_POOLED_KEY_BYTES_DIRECT_F16)
+            qsa_f16_s=(main_f16_b+draft_f16_b+catchup_f16_b)/RX570_BW
             # MTP draft rereads nonexpert+lm_head plus only routed expert bytes for each sequential draft step;
             # catch-up batches nonexpert weights once and uses unique routed experts for the verification batch.
             draft_weight_b = 2*(MTP_OTHER_BYTES + TOPK*z["bytes_per_expert_layer"] + LM_HEAD_BYTES)
             catchup_weight_b = MTP_OTHER_BYTES + u*z["bytes_per_expert_layer"]
             mtp_s=(draft_weight_b+catchup_weight_b)/RX570_BW
             fixed=dense_s+gdn_s+qsa_s+mtp_s
+            fixed_f16=dense_s+gdn_s+qsa_f16_s+mtp_s
             serialized=fixed+gpu_s+cpu_s
             overlap=max(fixed+gpu_s,cpu_s)
+            serialized_f16=fixed_f16+gpu_s+cpu_s
+            overlap_f16=max(fixed_f16+gpu_s,cpu_s)
             host_bytes=z["experts_total_bytes"]*(1-frac)+PLE_BYTES+VISION_BYTES
             gpu_bytes=mandatory+z["experts_total_bytes"]*frac
             ram_available=max(0,RAM_TARGET-2*1024**3)  # reserve 2 GiB for OS/runtime/file-cache pressure
@@ -205,8 +212,11 @@ def model():
               "gpu_resident_bytes_without_ple":gpu_bytes,"host_capacity_bytes_target":RAM_TARGET,
               "host_required_bytes":round(host_bytes),"ram_available_for_residency_bytes":ram_available,"disk_spill_bytes":round(disk),
               "gpu_expert_step_s":gpu_s,"cpu_expert_step_s":cpu_s,"fixed_nonexpert_step_s":fixed,
+              "qsa_current_step_s":qsa_s,"qsa_direct_f16_step_s":qsa_f16_s,
               "serialized_step_s":serialized,"ideal_overlap_step_s":overlap,
+              "serialized_step_s_direct_f16_qsa":serialized_f16,"ideal_overlap_step_s_direct_f16_qsa":overlap_f16,
               "accepted_tok_s_at_1p35_serialized":1.35/serialized,"accepted_tok_s_at_1p35_ideal_overlap":1.35/overlap,
+              "accepted_tok_s_at_1p35_serialized_direct_f16_qsa":1.35/serialized_f16,"accepted_tok_s_at_1p35_ideal_overlap_direct_f16_qsa":1.35/overlap_f16,
               "evidence":"ANALYTICAL_GPU_PLUS_MEASURED_VM_CPU_CONTROL; CUSTOM_MINIMAL_WIDTH_LAYOUT; RX570 execution BLOCKED",
             })
     with (OUT/"PLACEMENT_PARETO.csv").open("w",newline="") as f:
@@ -246,18 +256,23 @@ def model():
           expert_gpu,expert_gpu_mem,expert_gpu_compute=gpu_expert_step_seconds(z,u,n)
           main_attn_b,draft_attn_b,catchup_attn_b=qsa_parts(8192,n)
           attn_s=(main_attn_b+draft_attn_b+catchup_attn_b)/RX570_BW
+          main_f16_b,draft_f16_b,catchup_f16_b=qsa_parts(8192,n,INDEXER_POOLED_KEY_BYTES_DIRECT_F16)
+          attn_f16_s=(main_f16_b+draft_f16_b+catchup_f16_b)/RX570_BW
           draft_weight_per_step=(MTP_OTHER_BYTES + TOPK*z["bytes_per_expert_layer"] + LM_HEAD_BYTES)/RX570_BW
           catchup_weight_s=(MTP_OTHER_BYTES + u*z["bytes_per_expert_layer"])/RX570_BW
           for draft_mult in [0.5,1.0,2.0]:
             for rollback_mult in [1.0,1.5,2.0]:
               step=dense+gdn*rollback_mult+attn_s+expert_gpu
+              step_f16=dense+gdn*rollback_mult+attn_f16_s+expert_gpu
               if n>1:
-                step += (n-1)*draft_weight_per_step*draft_mult + catchup_weight_s
+                extra=(n-1)*draft_weight_per_step*draft_mult + catchup_weight_s
+                step += extra
+                step_f16 += extra
               req=100*step
               rows.append({
                 "verification_batch_positions":n,"expert_reuse_model":reuse_name,"unique_experts_per_layer":u,
                 "width":z["width"],"draft_cost_multiplier":draft_mult,"gdn_rollback_catchup_multiplier":rollback_mult,
-                "analytical_step_s":step,"gpu_expert_memory_step_s":expert_gpu_mem,"gpu_expert_compute_step_s":expert_gpu_compute,"required_accepted_tokens_per_step_for_100toks":req,
+                "analytical_step_s":step,"analytical_step_s_direct_f16_qsa":step_f16,"gpu_expert_memory_step_s":expert_gpu_mem,"gpu_expert_compute_step_s":expert_gpu_compute,"required_accepted_tokens_per_step_for_100toks":req,"required_accepted_tokens_per_step_for_100toks_direct_f16_qsa":100*step_f16,
                 "max_possible_acceptance_ratio_needed":req/n,
                 "accepted_tok_s_at_assumed_1p0":(1.0/step if n>=1 else ""),"accepted_tok_s_at_assumed_1p35":(1.35/step if n>=1.35 else ""),"accepted_tok_s_at_assumed_1p5":(1.5/step if n>=1.5 else ""),"accepted_tok_s_at_assumed_2p0":(2.0/step if n>=2 else ""),
                 "feasible_at_100_if_required_acceptance_le_batch":req<=n,
