@@ -159,9 +159,9 @@ def main() -> None:
     unknown_domains = sorted(set(selected_domains) - set(DOMAINS))
     if unknown_domains:
         raise ValueError(f"unknown domains: {unknown_domains}")
-    # The real screen uses adjacent non-overlapping 64-token chunks exactly as
-    # pre-registered.  Smoke mode evaluates only prefixes of those chunks.
-    domain_data, _ = load_domain_token_ids(ROOT, tokenizer, chunk_tokens=64)
+    # Split chunks use the same width as evaluation rows, so domain slices remain
+    # aligned for both the pre-registered 64-token screen and smaller smoke runs.
+    domain_data, _ = load_domain_token_ids(ROOT, tokenizer, chunk_tokens=args.tokens_per_domain)
     leakage = leakage_audit(domain_data)
     if leakage["status"] != "PASS":
         raise RuntimeError("leakage audit failed")
@@ -241,7 +241,7 @@ def main() -> None:
         "domains": selected_domains,
         "tokens_per_domain": args.tokens_per_domain,
         "domain_token_hashes": {d: domain_data[d]["token_ids_sha256"] for d in selected_domains},
-        "chunk_tokens": 64,
+        "chunk_tokens": args.tokens_per_domain,
         "split_order": ["calibration", "validation", "test"],
         "layer": 0,
     }
