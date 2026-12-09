@@ -79,6 +79,7 @@ Measured in this session: `3 passed`.
 - `physical_bytes`: exact benchmark input bytes for one matrix, including row scales; for QMoE it also includes an amortized shared dictionary/header share `(512*1024 + 4096)/(256*3)` bytes per projection.
 - `logical_bytes_read`: analytical operand traffic model, not hardware counter measurement. AVX2 row staging adds one row write plus one row read, never a full matrix.
 - `numerical_error`: relative L2 against an FP64 reference for the same quantized weights.
+- `peak_rss_bytes`: process-level peak RSS at the end of that benchmark measurement, not a per-kernel allocator counter; it is primarily a full-benchmark residency upper bound.
 - `CACHE_BUDGET.csv` placement assumes the complete projected Phase 6 MTP text-only artifact (`8,887,313,360` bytes) must be resident for performance. This is a pessimistic residency assumption compared with lazy streaming, but streaming then becomes a disk/latency problem rather than free memory.
 - `RUNTIME_COMPONENTS.json` multiplies one measured representative projection time by expert projection counts. This is a bottleneck screen, not a production scheduler prediction.
 
