@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -133,6 +134,23 @@ def test_endtoend_suite_reruns_candidates_after_regenerating_baseline(tmp_path, 
     assert len(calls) == 2
     assert "--write-base" in calls[0]
     assert calls[1][calls[1].index("--method") + 1] == "scalar1_rms"
+
+
+def test_patch_lock_excludes_overlapping_benchmarks(tmp_path) -> None:
+    sys.path.insert(0, str(ROOT / "experiments" / "phase4" / "ple_shared"))
+    import run_endtoend
+
+    lock = tmp_path / "patch.lock"
+    fd = run_endtoend.acquire_patch_lock(lock)
+    try:
+        try:
+            run_endtoend.acquire_patch_lock(lock)
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError("overlapping patch benchmark lock was acquired")
+    finally:
+        os.close(fd)
 
 
 def test_no_large_files_tracked() -> None:

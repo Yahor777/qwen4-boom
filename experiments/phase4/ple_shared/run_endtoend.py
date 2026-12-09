@@ -8,6 +8,7 @@ this is a controlled surrogate substrate, not full-BF16 model validation.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -37,6 +38,7 @@ CORE = "/home/ubuntu/models/qwen4-ista/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00
 LLAMA_PPL = "/home/ubuntu/repos/llama.cpp/build/bin/llama-perplexity"
 TOKENIZER = ROOT / "data" / "phase4_hf_cache" / "small" / "tokenizer-compat" / "tokenizer.json"
 BACKUP_DIR = ROOT / "data" / "phase4" / "ple_shared" / "endtoend_restore_backups"
+PATCH_LOCK = ROOT / "data" / "phase4" / "ple_shared" / "endtoend.patch.lock"
 DATA_OFFSET = 192
 TOTAL_ROWS = 160_003_584
 LLAMA_CTX_TOKENS = 256
@@ -195,6 +197,17 @@ def termination_exit(signum, _frame) -> None:
     raise SystemExit(128 + signum)
 
 
+def acquire_patch_lock(path: Path = PATCH_LOCK) -> int:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(fd)
+        raise SystemExit("another end-to-end PLE patch benchmark is already running") from None
+    return fd
+
+
 def run_llama(text: Path, out_json: Path, base_file: Path | None, kl: bool, timeout: int = 3600) -> dict:
     cmd = [
         LLAMA_PPL, "-m", CORE, "--ple", str(PLE), "-ngl", "0", "-c", str(LLAMA_CTX_TOKENS),
@@ -247,6 +260,7 @@ def main() -> None:
     ap.add_argument("--out-dir", default=str(ROOT / "results" / "phase4" / "ple_shared" / "endtoend"))
     args = ap.parse_args()
 
+    _patch_lock_fd = acquire_patch_lock()
     stale_restored = restore_stale_backups()
     if stale_restored:
         print(json.dumps({"restored_stale_backups": stale_restored}), flush=True)
