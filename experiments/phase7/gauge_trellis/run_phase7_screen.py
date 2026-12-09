@@ -178,7 +178,7 @@ def quantize_scalar(gate, up, down, xcov, hcov, target):
 
 def upstream_trellis(gate, up, down, hx, hh, k=1):
     os.environ["OPGRAPH_DEVICE"] = "cpu"
-    sys.path.insert(0, "/home/ubuntu/repos/lookatmyquant")
+    sys.path.insert(0, os.environ.get("LOOKATMYQUANT_ROOT", "/home/ubuntu/repos/lookatmyquant"))
     from opgraph import codes as C  # noqa: PLC0415
     from opgraph.frame import core_bits  # noqa: PLC0415
     torch.set_num_threads(8)
@@ -219,10 +219,12 @@ def main():
     ap.add_argument("--trellis-experts", type=int, default=1)
     ap.add_argument("--trellis-layer", type=int, default=0)
     ap.add_argument("--activation-dump", type=Path, default=ROOT / "data/phase5_activation_dump_test")
+    ap.add_argument("--lookatmyquant", type=Path, default=Path("/home/ubuntu/repos/lookatmyquant"))
     ap.add_argument("--corpus", type=Path)
     ap.add_argument("--domain-labels", type=Path)
     args = ap.parse_args()
     t0 = time.time(); OUT.mkdir(parents=True, exist_ok=True)
+    os.environ["LOOKATMYQUANT_ROOT"] = str(args.lookatmyquant.expanduser())
     torch.manual_seed(SEED); np.random.seed(SEED)
     cache = ROOT / "data/phase5_hf_cache"
     ck = HfStreamingCheckpoint(REPO, REV, cache)

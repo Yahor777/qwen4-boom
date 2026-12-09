@@ -29,7 +29,8 @@ OPGRAPH_DEVICE=cpu python3 experiments/phase7/gauge_trellis/run_phase7_screen.py
   --layers 0 10 20 39 \
   --experts-per-layer 4 \
   --trellis-experts 1 \
-  --trellis-layer -1
+  --trellis-layer -1 \
+  --lookatmyquant /home/ubuntu/repos/lookatmyquant
 python3 experiments/phase7/gauge_trellis/make_phase7_deliverables.py
 PYTHONPATH=src:. pytest -q tests/test_phase7_gauge_trellis.py
 ```
