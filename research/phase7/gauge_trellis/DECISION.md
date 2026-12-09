@@ -6,7 +6,7 @@
 
 **Gauge route: deprioritized.** Необходимой сильной неоднородности weight channels в Qwen4 experts не обнаружено. Exact reparameterization подтверждён численно, но balancing даёт только negligible или negative изменение functional error при одинаковых physical bytes.
 
-**Trellis route: technically feasible on CPU, но quality NO-GO.** Upstream LookAtMyQuant row-trellis + incoherence + calibration-covariance LDLQ был реально выполнен на CPU для bounded subset. Лучший measured candidate `trellis1_upstream_ldlq_joint` занимает **1.015910 bpw**, но validation mean active-slot relative L2 **0.711312**, test mean **0.738672**, mean validation p90 **0.837477**. Это catastrophic relative to GO thresholds 0.05 mean / 0.10 p90.
+**Trellis route: technically feasible on CPU, но quality NO-GO.** Upstream LookAtMyQuant row-trellis + incoherence + calibration-covariance LDLQ был реально выполнен на CPU для bounded subset. Лучший measured candidate `trellis1_upstream_ldlq_joint` занимает **1.015910 bpw**, но validation mean active-slot relative L2 **0.711308**, test mean **0.738671**, mean validation p90 **0.837476**. Это catastrophic relative to GO thresholds 0.05 mean / 0.10 p90.
 
 **Representative complete-MoE/domain PASS: BLOCKED.** Измерены 4 calibration-frequency experts в каждом из слоёв 0/10/20/39 для scalar controls и 1 expert per layer для trellis. Python/JavaScript/Math coverage inside routed trellis slots is too small for reliable domain-specific conclusions. Это не full-model validation.
 
@@ -92,20 +92,20 @@ Used upstream LookAtMyQuant commit `2d6dfc6528898fd09ed922d2edaad30aa6333cf4`:
 - `RowTrellisCode(L=12,k=1,T=256,width=16,look=8)`;
 - included EMA trellis table `trellis_L12_k1_T256_s0_ema.pt`, sha256 `cc851ed258c7a7a82ff28b00bacba0c93469608904ded3670815fa04ec08cde7`;
 - input-only randomized Hadamard incoherence;
-- per-row scales;
+- FP16 per-row scales;
 - block LDLQ using calibration covariance;
 - CPU execution through `OPGRAPH_DEVICE=cpu`.
 
 This is not a homemade QuIP/QTIP approximation. It is the existing upstream row-trellis implementation configuration. Dense reconstruction was used only for error evaluation; deployable representation is states/scales/rotation metadata. The shared 4096-entry FP64 trellis table is a 32,768-byte format constant excluded from per-expert bytes but included in `PHYSICAL_LAYOUT.json` as shared deployment metadata.
 
-A separate single-matrix probe with a random PSD covariance completed in **3.94 s**; the full bounded Phase 7 measurement run completed in **135.4 s**. Therefore CPU feasibility is established for this bounded size. Full-model quantization remains a separate compute/engineering problem and was not attempted.
+A separate single-matrix probe with a random PSD covariance completed in **3.94 s**; the full bounded Phase 7 measurement run completed in **139.1 s**. Therefore CPU feasibility is established for this bounded size. Full-model quantization remains a separate compute/engineering problem and was not attempted.
 
 Measured joint results:
 
 | method | physical bytes/expert | bpw | projected E256x40 expert payload | validation mean | test mean | mean validation p90 |
 |---|---:|---:|---:|---:|---:|---:|
-| trellis1 upstream LDLQ identity | 399,472 | **1.015910** | **4.091 GB** | **0.713486** | **0.739861** | **0.839094** |
-| trellis1 upstream LDLQ joint | 399,472 | **1.015910** | **4.091 GB** | **0.711312** | **0.738672** | **0.837477** |
+| trellis1 upstream LDLQ identity | 399,472 | **1.015910** | **4.091 GB** | **0.713481** | **0.739856** | **0.839095** |
+| trellis1 upstream LDLQ joint | 399,472 | **1.015910** | **4.091 GB** | **0.711308** | **0.738671** | **0.837476** |
 
 Joint balancing gives only **0.30% validation** and **0.16% test** relative error reduction. This is negligible compared with the catastrophic error level.
 

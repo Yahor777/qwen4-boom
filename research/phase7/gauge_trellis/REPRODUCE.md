@@ -42,7 +42,7 @@ python3 experiments/phase7/gauge_trellis/make_phase7_deliverables.py
 PYTHONPATH=src:. pytest -q tests/test_phase7_gauge_trellis.py
 ```
 
-Observed bounded runtime in this session: about 135 seconds for measurements. Observed test result: 6/6 passed for phase7 tests; 29/29 passed for the full test suite.
+Observed bounded runtime in this session: about 139 seconds for measurements. Observed test result: 6/6 passed for phase7 tests; 29/29 passed for the full test suite.
 
 ## Inputs
 
@@ -65,8 +65,8 @@ Split rule: inside each exact domain label, first 60% rows calibration, next 20%
 
 `CHANNEL_STATS.npz` contains `layer_ids`, `expert_ids`, `up_norms`, `down_norms`, down-column max/q10/q50/q90 arrays, `gate_norms`, `contrib_norms`, `activation_rms`, `sensitivity`, `scale_vectors`, and calibration slot counts. `scale_vectors` axis 1 order is identity, downrms, joint, sensitivity.
 
-`POSITION_ALIGNED_RESIDUALS.npz` is intentionally bounded and stores validation residuals for scalar1/trellis1 variants with sequence/token positions, routing weights, layer/expert identity, and reference-weight hash metadata.
+`POSITION_ALIGNED_RESIDUALS.npz` is intentionally bounded and stores validation residuals for scalar1/trellis1 variants with per-sample sequence/token positions, routing weights, layer/expert identity, activation hashes, and reference-weight hash metadata.
 
 ## Trellis implementation scope
 
-`trellis1_upstream_ldlq` uses upstream LookAtMyQuant row-trellis representation, input-only randomized Hadamard incoherence, per-row scales, and block LDLQ with calibration covariance. It is an upstream implementation configuration, not a homemade QuIP/QTIP approximation. Coverage is still bounded: one calibration-frequency expert per layer for trellis variants, so it is not representative full-MoE validation.
+`trellis1_upstream_ldlq` uses upstream LookAtMyQuant row-trellis representation, input-only randomized Hadamard incoherence, FP16 per-row scales, and block LDLQ with calibration covariance. It is an upstream implementation configuration, not a homemade QuIP/QTIP approximation. Coverage is still bounded: one calibration-frequency expert per layer for trellis variants, so it is not representative full-MoE validation.

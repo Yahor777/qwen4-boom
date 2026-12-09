@@ -185,10 +185,13 @@ def upstream_trellis(gate, up, down, hx, hh, k=1):
     code = C.RowTrellisCode(12, k, T=256, width=16, look=8)
     outs = {}; proj_bits = {}
     gu_nets = C.ldlq_words([torch.tensor(gate, dtype=torch.float64), torch.tensor(up, dtype=torch.float64)], torch.tensor(hx, dtype=torch.float64), code, [0, 1], incoherent=True, out_rot=False)
+    for net in gu_nets:
+        net.cores["W.S"].data = net.cores["W.S"].data.to(torch.float16).to(torch.float64)
     for name, net, W in zip(("gate", "up"), gu_nets, (gate, up)):
         outs[name] = net.matrix(dtype=torch.float64).cpu().numpy().astype(np.float32)
         proj_bits[name] = net.rate_bits()
     dnet = C.ldlq_words([torch.tensor(down, dtype=torch.float64)], torch.tensor(hh, dtype=torch.float64), code, [0], incoherent=True, out_rot=False)[0]
+    dnet.cores["W.S"].data = dnet.cores["W.S"].data.to(torch.float16).to(torch.float64)
     outs["down"] = dnet.matrix(dtype=torch.float64).cpu().numpy().astype(np.float32)
     proj_bits["down"] = dnet.rate_bits()
     # rate_bits prices trellis states, 16-bit row scales and explicit randomized-Hadamard signs.
@@ -377,13 +380,13 @@ def main():
         scale_vectors=np.asarray(all_stats["scale_vectors"], np.float32), calibration_slots=np.asarray(all_stats["slots"], np.int32))
     with (OUT / "RATE_DISTORTION.csv").open("w", newline="") as f:
         fields = ["layer", "expert", "projection", "method", "bytes", "original_parameters", "bpw", "validation_error", "test_error", "p90", "sample_count"]
-        w = csv.DictWriter(f, fields); w.writeheader(); w.writerows(rd_rows)
+        w = csv.DictWriter(f, fields, lineterminator="\n"); w.writeheader(); w.writerows(rd_rows)
     with (OUT / "TOKENWISE_ERRORS.csv").open("w", newline="") as f:
         fields = ["sequence_id", "position", "domain", "layer", "method", "reference_norm", "residual_norm", "routing_weight", "error"]
-        w = csv.DictWriter(f, fields); w.writeheader(); w.writerows(tok_rows)
+        w = csv.DictWriter(f, fields, lineterminator="\n"); w.writeheader(); w.writerows(tok_rows)
     with (OUT / "CHANNEL_METRIC_SUMMARY.csv").open("w", newline="") as f:
         fields = ["layer", "expert", "metric", "mean", "p90", "max", "cv"]
-        w = csv.DictWriter(f, fields); w.writeheader(); w.writerows(corr_rows)
+        w = csv.DictWriter(f, fields, lineterminator="\n"); w.writeheader(); w.writerows(corr_rows)
     # Global calibration-only correlations across all measured expert channels.
     if all_stats["sensitivity"]:
         mats = {
@@ -402,14 +405,22 @@ def main():
         audit["channel_summary"] = {k: {"mean": float(v.mean()), "p90": float(np.quantile(v, .9)), "max": float(v.max()), "cv": float(v.std() / max(v.mean(), 1e-12)), "max_over_mean": float(v.max() / max(v.mean(), 1e-12))} for k, v in mats.items()}
     audit["wall_time_s"] = time.time() - t0
     write_json(OUT / "DATA_AUDIT.json", audit)
-    flat = {"count": len(residuals)}
+    flat = {"count": int(sum(len(r["token"]) for r in residuals)), "group_count": len(residuals)}
     if residuals:
         whcat = "".join(x for layer in audit["layers"].values() for tup in layer["weight_hashes"] for x in tup[1:])
+        repeats = [len(r["token"]) for r in residuals]
+        x_hashes = [audit["layers"][str(r["layer"])]["x_sha256"] for r in residuals]
+        ids_hashes = [audit["layers"][str(r["layer"])]["ids_sha256"] for r in residuals]
         flat.update({
-            "layers": np.array([r["layer"] for r in residuals]), "experts": np.array([r["expert"] for r in residuals]),
-            "methods": np.array([r["method"] for r in residuals]), "tokens": np.concatenate([r["token"] for r in residuals]),
+            "layers": np.array([r["layer"] for r, n in zip(residuals, repeats) for _ in range(n)]),
+            "experts": np.array([r["expert"] for r, n in zip(residuals, repeats) for _ in range(n)]),
+            "methods": np.array([r["method"] for r, n in zip(residuals, repeats) for _ in range(n)]),
+            "tokens": np.concatenate([r["token"] for r in residuals]),
+            "sequences": np.concatenate([r["token"] // 512 for r in residuals]),
             "positions": np.concatenate([r["position"] for r in residuals]), "routing_weights": np.concatenate([r["routing_weight"] for r in residuals]),
             "residuals": np.concatenate([r["residual"] for r in residuals]), "reference_weights_sha256": sha(whcat.encode()),
+            "activation_x_sha256": np.array([h for h, n in zip(x_hashes, repeats) for _ in range(n)]),
+            "activation_ids_sha256": np.array([h for h, n in zip(ids_hashes, repeats) for _ in range(n)]),
         })
     np.savez_compressed(OUT / "POSITION_ALIGNED_RESIDUALS.npz", **flat)
     print("done", time.time()-t0, flush=True)

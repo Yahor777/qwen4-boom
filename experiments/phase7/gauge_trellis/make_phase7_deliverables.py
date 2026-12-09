@@ -37,7 +37,7 @@ def verified_upstream(rows, audit):
         "commit": commit,
         "trellis_table": "cache/codes/trellis_L12_k1_T256_s0_ema.pt",
         "trellis_table_sha256": digest,
-        "configuration": "RowTrellisCode(L=12,k=1,T=256,width=16,look=8), input-only RHT incoherence, row scales, calibration-covariance block LDLQ",
+        "configuration": "RowTrellisCode(L=12,k=1,T=256,width=16,look=8), input-only RHT incoherence, FP16 row scales, calibration-covariance block LDLQ",
     }
 
 def canonicalize_rate_csv():
@@ -66,7 +66,7 @@ def canonicalize_rate_csv():
             out["weight_relative_error"] = r["validation_error"] or r["test_error"]
             out["validation_error"] = ""; out["test_error"] = ""; out["p90"] = ""; out["sample_count"] = ""
     with path.open("w", newline="") as f:
-        w = csv.DictWriter(f, fields); w.writeheader(); w.writerows([grouped[k] for k in order])
+        w = csv.DictWriter(f, fields, lineterminator="\n"); w.writeheader(); w.writerows([grouped[k] for k in order])
 
 def main():
     canonicalize_rate_csv()
@@ -101,7 +101,7 @@ def main():
         if corr:
             summary_src = OUT / "CHANNEL_CORRELATIONS.csv"
             with summary_src.open("w", newline="") as f:
-                w = csv.writer(f); w.writerow(["metric_a", "metric_b", "pearson"])
+                w = csv.writer(f, lineterminator="\n"); w.writerow(["metric_a", "metric_b", "pearson"])
                 for a, row in sorted(corr.items()):
                     for b, v in sorted(row.items()):
                         w.writerow([a, b, v])
@@ -124,9 +124,9 @@ def main():
                 "dense_reconstruction_at_inference": False,
             },
             "trellis1_upstream_ldlq": {
-                "implementation": "LookAtMyQuant opgraph RowTrellisCode L=12 k=1 T=256 width=16 look=8 with input-only randomized Hadamard incoherence, calibration covariance LDLQ, and per-row scales",
+                "implementation": "LookAtMyQuant opgraph RowTrellisCode L=12 k=1 T=256 width=16 look=8 with input-only randomized Hadamard incoherence, calibration covariance LDLQ, and FP16 per-row scales",
                 "state_overhead": "fixed-start row trellis: k bits per entry, no per-row start-state payload in upstream rate accounting",
-                "scale_overhead": "BF16 row scales represented inside upstream Net.rate_bits accounting",
+                "scale_overhead": "FP16 row scales represented inside upstream Net.rate_bits accounting and rounded before evaluation",
                 "transform_overhead": "randomized Hadamard input transforms are represented by saved seeds (one shared 64-bit seed for gate/up, one for down); each projection also carries a fixed 32-byte container header",
                 "table_overhead": "4096-entry FP64 trellis table is format constant; excluded from per-expert bits but reported as shared deployment metadata",
                 "shared_table_bytes": 32768,
