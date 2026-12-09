@@ -1,0 +1,76 @@
+{
+  "binary_index": {
+    "bitmap_bit_order": "LSB-first within each byte; bit 1 means upgraded row",
+    "bitmap_bits_per_row": 1,
+    "counter_bytes": 4,
+    "encoder_scalar_scale_rule": "Phase8 canonical float64 accumulation, cast float32, +1e-20, BF16 round-to-nearest-even",
+    "header": "64 bytes: magic Q4BPMR1\u0000 then uint64 little-endian row count then zero padding",
+    "header_bytes": 64,
+    "index_overhead_bytes": 21250480,
+    "offset_formula": "header+bitmap+counters+row*scalar1_payload+rank_before_row*(upgrade_payload-scalar1_payload)",
+    "rank_counter_rows": 512,
+    "rank_counters": "uint32 little-endian prefix counters at 512-row boundaries plus final total",
+    "scalar_payload": "2-byte little-endian BF16 scale followed by MSB-first fixed-order scalar indices; Scalar1 16 index bytes, Scalar2 32 index bytes"
+  },
+  "evidence": "ANALYTICAL exact format accounting plus PROJECTED full-table totals; runtime artifact sizes MEASURED",
+  "full_scalar2_bytes": 5461372400,
+  "payloads_bytes_per_row": {
+    "scalar1": 18,
+    "scalar2": 34,
+    "scalar3": 50,
+    "scalar4": 66,
+    "signed_q2_0": 36,
+    "vq3_64": 48
+  },
+  "row_width": 128,
+  "runtime_handoff_artifact_bytes": {
+    "CALIBRATION_COUNTS.bin": 180928,
+    "CALIBRATION_COUNTS.npz": 84760,
+    "FROZEN_SELECTOR_CONFIG.json": 3679,
+    "MIXED_RATE_TEST_VECTORS.npz": 324320,
+    "RUNTIME_GRAM_BLOCKS.f32": 1048576,
+    "RUNTIME_GRAM_BLOCKS.npz": 851155
+  },
+  "scalar1_only_bytes": 2901315056,
+  "scenarios": [
+    {
+      "mixed_1_2_nominal_bytes": 3080519072,
+      "mixed_1_2_upgrade_rows": 11200251,
+      "mixed_1_3_nominal_bytes": 3080519056,
+      "mixed_1_3_upgrade_rows": 5600125,
+      "mixed_1_4_nominal_bytes": 3080519072,
+      "mixed_1_4_upgrade_rows": 3733417,
+      "target_extra_bits_per_row": 0.07
+    },
+    {
+      "mixed_1_2_nominal_bytes": 3157320784,
+      "mixed_1_2_upgrade_rows": 16000358,
+      "mixed_1_3_nominal_bytes": 3157320784,
+      "mixed_1_3_upgrade_rows": 8000179,
+      "mixed_1_4_nominal_bytes": 3157320800,
+      "mixed_1_4_upgrade_rows": 5333453,
+      "target_extra_bits_per_row": 0.1
+    },
+    {
+      "mixed_1_2_nominal_bytes": 3413326528,
+      "mixed_1_2_upgrade_rows": 32000717,
+      "mixed_1_3_nominal_bytes": 3413326512,
+      "mixed_1_3_upgrade_rows": 16000358,
+      "mixed_1_4_nominal_bytes": 3413326544,
+      "mixed_1_4_upgrade_rows": 10666906,
+      "target_extra_bits_per_row": 0.2
+    },
+    {
+      "mixed_1_2_nominal_bytes": 3976539136,
+      "mixed_1_2_upgrade_rows": 67201505,
+      "mixed_1_3_nominal_bytes": 3976539152,
+      "mixed_1_3_upgrade_rows": 33600753,
+      "mixed_1_4_nominal_bytes": 3976539152,
+      "mixed_1_4_upgrade_rows": 22400502,
+      "target_extra_bits_per_row": 0.42
+    }
+  ],
+  "total_rows": 160003584,
+  "trailing_unreachable_padding_rows": 498,
+  "valid_addressed_row_end": 160003086
+}
