@@ -52,7 +52,7 @@ The VM CPU benchmark was corrected to the actual q4_0 low/high-nibble layout. Wa
 | 256 | 780.1 us, measured VM control |
 | 512 | 892.0 us, measured VM control |
 
-These are synthetic randomized q4 controls on a shared Xeon VM, not Ryzen 5600 measurements and not extracted Qwen weights. Even width96 is roughly 83 us per projection on average, far above the user's 10.42 us/projection full-model allowance at 100 tok/s. VM timings are noisy because the machine is shared; they are controls, not stable hardware characterizations. The width96/128 inversion in this run is treated as noise/shape sensitivity, not as evidence that smaller width is slower.
+These are synthetic randomized q4 controls on a shared Xeon VM, not Ryzen 5600 measurements and not extracted Qwen weights. Width96 AVX2 controls measure 270.989 us per three projections at batch1 (90.33 us/projection) and 248.697 us for a four-lane batch (20.72 us/projection-token when amortized over four lanes). Even the amortized control remains above the user's 10.42 us/projection full-model allowance at 100 tok/s. VM timings are noisy because the machine is shared; they are controls, not stable hardware characterizations. The width96/128 inversion in this run is treated as noise/shape sensitivity, not as evidence that smaller width is slower.
 
 ## GPU analytical bounds and speculative break-even
 
