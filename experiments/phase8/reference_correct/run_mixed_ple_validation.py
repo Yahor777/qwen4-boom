@@ -205,9 +205,11 @@ def main():
     ref_dir = DATA / "mixed_ple/reference"
     ref_dir.mkdir(parents=True, exist_ok=True)
     gpu_wall = 0.0
+    reference_wall_current = 0.0
     runs = []
     row_dump = ref_dir / "ple_rows.csv"
     meta_path = ref_dir / "reference_meta.json"
+    ref_run_path = ref_dir / "reference_run.json"
     expected_meta = reference_meta(args.chunks)
     reference_valid = REF.exists() and row_dump.exists() and meta_path.exists()
     if reference_valid:
@@ -215,8 +217,8 @@ def main():
             reference_valid = json.loads(meta_path.read_text()) == expected_meta
         except Exception:
             reference_valid = False
-    if (REF.exists() or row_dump.exists() or meta_path.exists()) and not reference_valid:
-        for path in (REF, row_dump, meta_path):
+    if (REF.exists() or row_dump.exists() or meta_path.exists() or ref_run_path.exists()) and not reference_valid:
+        for path in (REF, row_dump, meta_path, ref_run_path):
             path.unlink(missing_ok=True)
         for name, _mode, _alloc in arms:
             arm_dir = DATA / "mixed_ple" / name
@@ -232,6 +234,11 @@ def main():
         if r["rc"] != 0:
             raise RuntimeError(f"reference generation failed: {r['log']}")
         meta_path.write_text(json.dumps(expected_meta, indent=2) + "\n")
+        reference_wall_current = r["wall_s"]
+        ref_run_path.write_text(json.dumps({"wall_s": r["wall_s"], "peak_vram_mib": r["peak_vram_mib"], "estimated_upper_bound": False}, indent=2) + "\n")
+    if not ref_run_path.exists():
+        ref_run_path.write_text(json.dumps({"wall_s": 180.0, "peak_vram_mib": None, "estimated_upper_bound": True, "note": "reference pre-existed without measured runtime metadata"}, indent=2) + "\n")
+    ref_run = json.loads(ref_run_path.read_text())
     if not allocations_current(row_dump, arms):
         for alloc in DATA.glob("ple_alloc_*.csv"):
             alloc.unlink()
@@ -302,7 +309,9 @@ def main():
         w = csv.DictWriter(f, fieldnames=tfields)
         w.writeheader(); w.writerows(existing + token_rows)
 
-    summary = {"runs": runs, "gpu_wall_total_including_reference_s": gpu_wall, "rows": len(rows_out), "corpus_sha256": file_sha256(CORPUS), "reference_sha256": file_sha256(REF)}
+    validation_runs_wall = gpu_wall - reference_wall_current
+    reference_generation_wall = float(ref_run["wall_s"])
+    summary = {"runs": runs, "validation_runs_wall_s": validation_runs_wall, "gpu_wall_total_including_reference_s": validation_runs_wall + reference_generation_wall, "reference_generation_wall_s": reference_generation_wall, "reference_generation_estimated_upper_bound": bool(ref_run.get("estimated_upper_bound")), "rows": len(rows_out), "corpus_sha256": file_sha256(CORPUS), "reference_sha256": file_sha256(REF)}
     (OUT / "MIXED_PLE_RUNS.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps({"runs": [r["name"] for r in runs], "gpu_wall_s": gpu_wall, "rows": len(rows_out)}))
 

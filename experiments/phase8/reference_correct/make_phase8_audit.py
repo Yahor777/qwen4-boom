@@ -94,7 +94,8 @@ def main():
     if router_summary_path.exists():
         rs = json.loads(router_summary_path.read_text())
         router_wall = sum(float(x["wall_s"]) for x in rs["runs"].values())
-    gpu_total = float(native_capture["wall_s"]) + float(residual_manifest["gpu_wall_s_streaming_expert_evaluation"]) + float(json.loads((OUT / "EXPERT_REPLACEMENT_RUNS.json").read_text())["gpu_wall_new_replays_s"]) + 25.821128845214844 + float(mixed_runs["gpu_wall_total_including_reference_s"]) + router_wall
+    mixed_reference_wall = float(mixed_runs["reference_generation_wall_s"])
+    gpu_total = float(native_capture["wall_s"]) + float(residual_manifest["gpu_wall_s_streaming_expert_evaluation"]) + float(json.loads((OUT / "EXPERT_REPLACEMENT_RUNS.json").read_text())["gpu_wall_new_replays_s"]) + float(mixed_runs["gpu_wall_total_including_reference_s"]) + router_wall
     gpu_env = {
         "gpu": nvidia,
         "torch_cuda_note": "PyTorch CUDA used for offline expert candidate evaluation; llama.cpp CUDA build used for controlled runtime",
@@ -104,8 +105,8 @@ def main():
             "native_capture_including_zero_control": float(native_capture["wall_s"]),
             "streaming_expert_candidate_evaluation": float(residual_manifest["gpu_wall_s_streaming_expert_evaluation"]),
             "replacement_replays_after_zero": float(json.loads((OUT / "EXPERT_REPLACEMENT_RUNS.json").read_text())["gpu_wall_new_replays_s"]),
-            "mixed_reference_generation": 25.821128845214844,
-            "mixed_validation_runs": float(mixed_runs["gpu_wall_total_including_reference_s"]),
+            "mixed_reference_generation": mixed_reference_wall,
+            "mixed_validation_runs": float(mixed_runs["validation_runs_wall_s"]),
             "router_capture": router_wall,
             "conservative_total": gpu_total,
             "cap": 900.0,
@@ -113,7 +114,7 @@ def main():
         "peak_vram_mib": {
             "native_capture": native_capture["peak_vram_mib"],
             "residual_export": residual_manifest["gpu_peak_memory_bytes"] / 1048576,
-            "mixed_reference": 3108,
+            "mixed_reference": mixed_runs.get("reference_generation_peak_vram_mib"),
         },
         "hardware_boundary": "Tesla T4 research measurements only; not RX570/Polaris performance or compatibility evidence",
     }
