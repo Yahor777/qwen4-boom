@@ -205,7 +205,7 @@ def main():
             alloc.unlink()
         (DATA / "ple_quant_reference_sample.npz").unlink(missing_ok=True)
     if not REF.exists() or not row_dump.exists():
-        r = run_process("reference", "dumponly", args.chunks, compare=False, row_dump=row_dump, timeout=180)
+        r = run_process("reference", "dumponly", args.chunks, compare=False, row_dump=row_dump, timeout=max(1.0, min(180.0, args.budget_s)))
         runs.append(r); gpu_wall += r["wall_s"]
         if r["rc"] != 0:
             raise RuntimeError(f"reference generation failed: {r['log']}")
@@ -219,8 +219,11 @@ def main():
             raise RuntimeError(f"allocation builder did not create required tables: {still_missing}")
 
     for name, mode, alloc in arms:
+        remaining = args.budget_s - gpu_wall
+        if remaining <= 0:
+            raise RuntimeError(f"GPU budget exhausted before {name}: spent {gpu_wall:.3f}s of {args.budget_s:.3f}s")
         debug = DATA / "mixed_ple" / name / "ple_debug.bin" if name == "combined10" else None
-        r = run_process(name, mode, args.chunks, compare=True, alloc=alloc, debug_out=debug, timeout=150)
+        r = run_process(name, mode, args.chunks, compare=True, alloc=alloc, debug_out=debug, timeout=max(1.0, min(150.0, remaining)))
         runs.append(r); gpu_wall += r["wall_s"]
         if r["rc"] != 0:
             raise RuntimeError(f"{name} failed rc={r['rc']}: {r['log']}")
