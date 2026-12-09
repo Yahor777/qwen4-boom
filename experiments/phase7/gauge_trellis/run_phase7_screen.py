@@ -169,7 +169,7 @@ def quantize_scalar(gate, up, down, xcov, hcov, target):
         gs, gb, _ = row_group_quant(gate, 2); us, ub, _ = row_group_quant(up, 2); ds, db, _ = row_group_quant(down, 2)
     elif target in ("scalar_mixed15", "scalar_mixed20"):
         frac = 0.375 if target.endswith("15") else 0.875
-        gm = mixed_q2_rows(gate, frac, gate @ xcov); um = mixed_q2_rows(up, frac, up @ xcov); dm = mixed_q2_rows(down, frac, down @ hcov)
+        gm = mixed_q2_rows(gate, frac, (gate * gate) @ xcov); um = mixed_q2_rows(up, frac, (up * up) @ xcov); dm = mixed_q2_rows(down, frac, (down * down) @ hcov)
         gs, gb, _ = row_group_quant(gate, 1, gm); us, ub, _ = row_group_quant(up, 1, um); ds, db, _ = row_group_quant(down, 1, dm)
     else:
         raise ValueError(target)
