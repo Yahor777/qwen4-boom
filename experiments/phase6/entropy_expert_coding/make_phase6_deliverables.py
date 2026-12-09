@@ -277,7 +277,10 @@ Frequency coverage insufficient для representative claim: validation median s
 ```bash
 # Если data/phase5_activation_dump_test отсутствует, сначала подготовьте capture.
 # Скрипт требует локальный llama.cpp checkout с activation hook patch и external
-# model shards; веса не коммитятся. Пути переопределяются LLAMA_CPP_ROOT/MODEL_FIRST/NGRAM_BF16.
+# model shards; веса не коммитятся. Пути переопределяются LLAMA_CPP_ROOT/MODEL_FIRST/NGRAM_BF16/OUT_DIR/CORPUS.
+# Capture пишет capture_manifest.json; runner читает из него corpus. Для non-default OUT_DIR
+# передайте тот же путь через --activation-dump. Tokenizer-compatible JSON автоматически
+# кешируется из pinned HF revision, если --tokenizer не задан.
 experiments/phase6/entropy_expert_coding/capture_mixed_activations.sh
 PYTHONPATH=src:. python3 experiments/phase6/entropy_expert_coding/run_phase6_screen.py --experts 32
 python3 experiments/phase6/entropy_expert_coding/make_phase6_deliverables.py

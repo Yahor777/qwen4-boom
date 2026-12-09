@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproduce the bounded mixed-domain routed activation capture used in the Phase 5 subset screen.
+# Reproduce the bounded mixed-domain routed activation capture used in the Phase 5/6 subset screens.
 # Requires a local llama.cpp checkout with experiments/llama_cpp_activation_dump.patch applied and built.
 # The hook writes slot-0 inputs because Qwen MoE expert slots share the same input hidden states.
 set -euo pipefail
@@ -85,8 +85,7 @@ manifest = {
     'activation_dump_dir': str(out_dir),
     'capture_command': 'llama-imatrix -c 512 --chunks 2 --no-ppl --fit off',
 }
-(out_dir / 'capture_manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '
-')
+(out_dir / 'capture_manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
 PYMANIFEST
 
 echo "capture complete: $OUT_DIR"
