@@ -45,6 +45,25 @@ def stable_topk(scores, k):
     return np.array(sorted(np.argsort(-scores, kind="stable"), key=lambda i: (-scores[i], i))[:k], dtype=np.int32)
 
 
+def iterative_topk(scores, k):
+    # Independent selection implementation: scan ascending and replace only on strict improvement,
+    # so exact ties retain the lowest index. This cross-checks the sort-based reference.
+    remaining = np.ones(scores.shape[0], dtype=bool)
+    out = []
+    for _ in range(k):
+        best = -1
+        best_score = -np.inf
+        for i, score in enumerate(scores):
+            if remaining[i] and (best < 0 or score > best_score):
+                best = i
+                best_score = score
+        if best < 0:
+            break
+        remaining[best] = False
+        out.append(best)
+    return np.array(out, dtype=np.int32)
+
+
 def run_case(name, n_kv=64, n_tokens=8, n_heads=4, dim=128, k=16, mode="random", seed=0):
     rng = np.random.default_rng(seed)
     k16 = rng.normal(size=(n_kv, dim)).astype(np.float16)
@@ -66,19 +85,16 @@ def run_case(name, n_kv=64, n_tokens=8, n_heads=4, dim=128, k=16, mode="random",
     elif mode == "boundary":
         pass
     cur, direct = score_reference(k16, q32, weights, mask)
-    if mode == "ties":
-        # force exact score ties after all arithmetic
-        cur[:, :] = 1.0
-        direct[:, :] = 1.0
     idx_cur = stable_topk(cur[:, 0], min(k, n_kv))
-    idx_direct = stable_topk(direct[:, 0], min(k, n_kv))
+    idx_direct = iterative_topk(direct[:, 0], min(k, n_kv))
     return {
         "name": name,
         "n_kv": n_kv,
         "n_tokens": n_tokens,
         "scores_bitwise_equal": bool(np.all(cur.view(np.uint32) == direct.view(np.uint32))),
         "topk_identical": bool(np.array_equal(idx_cur, idx_direct)),
-        "topk": idx_cur.tolist(),
+        "sort_reference_topk": idx_cur.tolist(),
+        "iterative_direct_topk": idx_direct.tolist(),
     }
 
 

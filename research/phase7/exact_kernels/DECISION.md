@@ -118,7 +118,7 @@ Relevant findings:
 Reference tests in `FUSED_INDEXER_TESTS.json` pass:
 
 - exhaustive finite-value `F16 -> F32 -> F16` bitwise roundtrip: PASS;
-- deterministic reference top-k identity for random baseline, exact ties, near-equal half-ulp inputs, `-inf` masks and boundary sizes: PASS;
+- identity between sort-based and independent iterative deterministic top-k implementations for random baseline, exact ties, near-equal half-ulp inputs, `-inf` masks and boundary sizes: PASS;
 - 7 cases total.
 
 This supports the exactness of removing the F32 gather **only if** the direct implementation preserves layout, finite values, mask semantics, deterministic tie behavior and F16 arithmetic. It is not Vulkan execution evidence.

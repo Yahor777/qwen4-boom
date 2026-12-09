@@ -67,7 +67,7 @@ Output:
 results/phase7/exact_kernels/FUSED_INDEXER_TESTS.json
 ```
 
-These tests prove the finite-value conversion invariant `F16 -> F32 -> F16` bitwise and compare deterministic reference top-k selection for ties, masks, near-equal scores and boundary sizes. They do not execute Vulkan and do not prove RX570 kernel behavior.
+These tests prove the finite-value conversion invariant `F16 -> F32 -> F16` bitwise and compare independent deterministic reference top-k implementations for ties, masks, near-equal scores and boundary sizes. They do not execute Vulkan and do not prove RX570 kernel behavior.
 
 ## Derived budgets
 
