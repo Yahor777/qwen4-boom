@@ -198,8 +198,14 @@ def main():
     with (OUT / "PLE_VALIDATION.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, fields); w.writeheader(); w.writerows(rows)
     tfields = ["sequence_id", "token_position", "domain", "reference_id", "candidate_id", "local_residual_norm", "reference_norm", "kl", "delta_nll", "same_top1"]
-    with (OUT / "TOKENWISE_LOGITS_QUALITY.csv").open("w", newline="") as f:
-        w = csv.DictWriter(f, tfields); w.writeheader(); w.writerows(tokenwise)
+    token_path = OUT / "TOKENWISE_LOGITS_QUALITY.csv"
+    existing = []
+    ple_ids = {name for name, _mode in arms}
+    if token_path.exists():
+        with token_path.open() as f:
+            existing = [row for row in csv.DictReader(f) if row.get("candidate_id") not in ple_ids]
+    with token_path.open("w", newline="") as f:
+        w = csv.DictWriter(f, tfields); w.writeheader(); w.writerows(existing + tokenwise)
 
     domain_means = {}
     for row in rows:
