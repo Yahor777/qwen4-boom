@@ -18,23 +18,23 @@ Implemented in `experiments/phase7/exact_kernels/qmoe_kernel_benchmark.cpp`:
 4. `ternary_direct_avx2` — AVX2 fixed 2-bit control kernel.
 5. `qmoe_rowdecode_avx2` — QMoE dictionary row decode into one cache-resident row plus AVX2 accumulation; never materializes the full matrix.
 
-Measured matrix: `512x2048`, synthetic control with PR #17 zero fraction `0.8752225575347742`, not real extracted Qwen weights. Full data: `KERNEL_BENCHMARK.csv`.
+Measured matrix: `512x2048`; each table entry is the median of three independent benchmark-process medians. Synthetic control with PR #17 zero fraction `0.8752225575347742`, not real extracted Qwen weights. Full data: `KERNEL_BENCHMARK.csv`. The packed dictionary entry embeds its length in bits 56..59 of one 64-bit word, matching the 8-byte static dictionary budget rather than a padded in-memory struct.
 
 Warm 6-thread medians on the VM:
 
 | kernel | batch 1 | batch 8 | input physical bytes |
 |---|---:|---:|---:|
-| QMoE dense dequant + matvec | 0.895 ms | 1.003 ms | 108,526 |
-| QMoE dictionary fused scalar | 0.677 ms | 0.673 ms | 108,526 |
-| fixed2 direct scalar | 0.429 ms | 0.432 ms | 266,240 |
-| fixed2 direct AVX2 | 0.150 ms | 0.484 ms | 266,240 |
-| QMoE rowdecode AVX2 | 0.206 ms | 0.513 ms | 108,526 |
+| QMoE dense dequant + matvec | 0.801 ms | 1.016 ms | 108,526 |
+| QMoE dictionary fused scalar | 0.595 ms | 0.721 ms | 108,526 |
+| fixed2 direct scalar | 0.405 ms | 0.437 ms | 266,240 |
+| fixed2 direct AVX2 | 0.150 ms | 0.467 ms | 266,240 |
+| QMoE rowdecode AVX2 | 0.185 ms | 0.524 ms | 108,526 |
 
 Interpretation:
 
-- Against dense dequant + matvec, QMoE scalar fusion is only about **1.32x** faster at batch 1 and **1.49x** at batch 8.
-- QMoE rowdecode AVX2 is about **4.34x** faster than dense dequant at batch 1 and **1.96x** at batch 8.
-- Fixed2 AVX2 is faster than QMoE rowdecode AVX2 at batch 1 (**0.150 vs 0.206 ms**), showing that dictionary decode still costs performance even though it reduces physical bytes from **266,240 to 108,526**.
+- Against dense dequant + matvec, QMoE scalar fusion is only about **1.35x** faster at batch 1 and **1.41x** at batch 8.
+- QMoE rowdecode AVX2 is about **4.33x** faster than dense dequant at batch 1 and **1.94x** at batch 8.
+- Fixed2 AVX2 is faster than QMoE rowdecode AVX2 at batch 1 (**0.150 vs 0.185 ms**), showing that dictionary decode still costs performance even though it reduces physical bytes from **266,240 to 108,526**.
 - These are kernel medians on a shared VM; cold-cache rows are noisy and batch-8 timings vary substantially across repeated full runs. They must not be treated as target-hardware truth.
 
 Numerical results:
@@ -47,22 +47,22 @@ Numerical results:
 
 `RUNTIME_COMPONENTS.json` substitutes the measured `qmoe_rowdecode_avx2` time into the PR20 expert-count model.
 
-Using the warm 6-thread batch-1 median `0.000205999 s` per representative projection:
+Using the warm 6-thread batch-1 median `0.000184876 s` per representative projection:
 
 | projection screen | projected expert-kernel time | kernel-only token view |
 |---|---:|---:|
-| normal batch1 main routed experts | 0.197759 s/token | **5.06 tok/s** |
-| MTP batch3 unique main experts + draft/catch-up | 0.599299 s/step | **2.25 accepted tok/s** at assumed 1.35 accepted |
+| normal batch1 main routed experts | 0.177481 s/token | **5.63 tok/s** |
+| MTP batch3 unique main experts + draft/catch-up | 0.538030 s/step | **2.51 accepted tok/s** at assumed 1.35 accepted |
 
 These first numbers are **kernel-only bottleneck screens**, not full-model predictions. `RUNTIME_COMPONENTS.json` also substitutes the measured CPU kernel into the full PR20 schedule while leaving dense GPU execution, KV/indexer traffic, GDN state, MTP draft/catch-up weights, PCIe and acceptance assumptions analytical:
 
 | PR20 scenario after CPU substitution | serialized accepted tok/s | ideal-overlap envelope |
 |---|---:|---:|
-| 8K normal batch1, no cache PCIe | 4.76 | 5.06 |
-| 8K MTP batch3, assumed 1.35 accepted, no cache PCIe | 2.28 | 2.35 |
-| 8K MTP batch3, cache over PCIe | 2.22 | 2.35 |
-| 1M normal batch1, cache over PCIe | 1.85 | 3.01 |
-| 1M MTP batch3, assumed 1.35 accepted, cache over PCIe | 1.31 | 2.35 |
+| 8K normal batch1, no cache PCIe | 5.27 | 5.63 |
+| 8K MTP batch3, assumed 1.35 accepted, no cache PCIe | 2.53 | 2.62 |
+| 8K MTP batch3, cache over PCIe | 2.45 | 2.62 |
+| 1M normal batch1, cache over PCIe | 1.92 | 3.01 |
+| 1M MTP batch3, assumed 1.35 accepted, cache over PCIe | 1.39 | 2.62 |
 
 These are not RX570 measurements. They are VM-measured CPU kernels plus PR20 analytical bandwidth/cache terms. Nevertheless they show that the current exact QMoE kernel implementation is not close to the required throughput: even perfect overlap cannot turn this kernel bottleneck into 100 tok/s.
 
@@ -154,4 +154,4 @@ Strict profile remains impossible without lossy cache compression, reduced conte
 
 ## Final answer
 
-The exact ternary algebra is valid and implementable. The best new compressed CPU kernel (`qmoe_rowdecode_avx2`) is measurably faster than dense dequant, but the projected expert-kernel-only throughput is only about **5.06 tok/s** normal or **2.25 accepted tok/s** in the MTP screen on this VM before all other model components. Therefore the current exact QMoE execution path is **NO-GO** for 100 accepted tok/s. A fundamentally better bit-parallel AVX2 kernel and real routing-aware batching evidence are required before the question can be reconsidered.
+The exact ternary algebra is valid and implementable. The best new compressed CPU kernel (`qmoe_rowdecode_avx2`) is measurably faster than dense dequant, but the projected expert-kernel-only throughput is only about **5.63 tok/s** normal or **2.51 accepted tok/s** in the MTP screen on this VM before all other model components. Therefore the current exact QMoE execution path is **NO-GO** for 100 accepted tok/s. A fundamentally better bit-parallel AVX2 kernel and real routing-aware batching evidence are required before the question can be reconsidered.

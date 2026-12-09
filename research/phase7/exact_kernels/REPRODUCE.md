@@ -40,11 +40,18 @@ The benchmark also writes `<output.csv>.meta.json` with measurement provenance. 
 $env:PHASE7_HARDWARE="Ryzen 5 5600, 6 cores, AVX2+FMA, no AVX-512"
 ```
 
-Default Phase 7 measurement:
+Default Phase 7 measurement used in this report: three independent executions, aggregated cell-by-cell to reduce shared-VM interference:
 
 ```bash
-/tmp/qmoe_kernel_benchmark 512 2048 100 results/phase7/exact_kernels/KERNEL_BENCHMARK.csv
+for i in 1 2 3; do
+  /tmp/qmoe_kernel_benchmark 512 2048 100 /tmp/qmoe_run${i}.csv
+done
+python3 experiments/phase7/exact_kernels/aggregate_kernel_benchmark_runs.py \
+  results/phase7/exact_kernels/KERNEL_BENCHMARK.csv \
+  /tmp/qmoe_run1.csv /tmp/qmoe_run2.csv /tmp/qmoe_run3.csv
 ```
+
+A single local execution is still valid for target-hardware screening; write it to a separate CSV and keep its sidecar metadata.
 
 `512x2048` is one representative expert projection shape. Qwen expert projections have the same parameter count per projection after transposition, but the benchmark does not measure the down-projection shape separately.
 
@@ -83,11 +90,11 @@ Measured in this session: `3 passed`.
 ## CSV/JSON meanings
 
 - `physical_bytes`: exact benchmark input bytes for one matrix, including row scales; for QMoE it also includes an amortized shared dictionary/header share `(512*1024 + 4096)/(256*3)` bytes per projection.
-- `logical_bytes_read`: analytical operand-load model, not hardware counter or cache-line traffic measurement. Scalar kernels charge activations only for nonzero weights; batch-1 AVX2 charges full columns because the implementation loads and masks them; batch-lane AVX2 skips zero columns. AVX2 row staging adds one row write plus one row read, never a full matrix. QMoE rows also charge one dictionary-entry load per compressed code.
+- `logical_bytes_read`: analytical operand-load model, not hardware counter or cache-line traffic measurement. Scalar kernels charge activations only for nonzero weights; batch-1 AVX2 charges full columns because the implementation loads and masks them; batch-lane AVX2 skips zero columns. AVX2 row staging adds one row write plus one row read, never a full matrix. QMoE rows also charge one 8-byte dictionary-entry load per compressed code; entry length is embedded in bits 56..59 of the packed word.
 - `numerical_error`: relative L2 against an FP64 reference for the same quantized weights.
 - `peak_rss_bytes`: process-level peak RSS at the end of that benchmark measurement, not a per-kernel allocator counter; it is primarily a full-benchmark residency upper bound.
 - `CACHE_BUDGET.csv` placement assumes the complete projected Phase 6 MTP multimodal artifact (`9,790,135,504` bytes) must be resident for performance. This is a pessimistic residency assumption compared with lazy streaming, but streaming then becomes a disk/latency problem rather than free memory.
-- `RUNTIME_COMPONENTS.json` multiplies one measured representative projection time by expert projection counts. This is a bottleneck screen, not a production scheduler prediction.
+- `RUNTIME_COMPONENTS.json` multiplies one replicated representative projection time by expert projection counts. This is a bottleneck screen, not a production scheduler prediction.
 
 ## Target hardware status
 

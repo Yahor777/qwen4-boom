@@ -31,8 +31,8 @@ static constexpr double ZEROS = 0.885;
 static constexpr int COUNT = 1 << 16;
 
 struct DEntry {
+  // Low 56 bits store up to 14 four-bit trit pairs; bits 56..59 store the pair count.
   uint64_t packed = 0;
-  uint8_t len = 0; // number of ternary pairs, 1..14
 };
 
 struct NodeCmp {
@@ -77,10 +77,14 @@ static std::vector<DEntry> build_dictionary() {
       packed |= uint64_t(pair & 0xf) << shift;
       shift += 4;
     }
+    packed |= uint64_t(seqs[i].size()) << 56;
     dict[i].packed = packed;
-    dict[i].len = (uint8_t)seqs[i].size();
   }
   return dict;
+}
+
+static inline int dentry_len(const DEntry& e) {
+  return int(e.packed >> 56);
 }
 
 struct TrieNode {
@@ -94,7 +98,7 @@ static std::vector<TrieNode> build_trie(const std::vector<DEntry>& dict) {
   std::vector<TrieNode> trie(1);
   for (int idx = 0; idx < COUNT; ++idx) {
     int node = 0;
-    for (int k = 0; k < dict[idx].len; ++k) {
+    for (int k = 0, len = dentry_len(dict[idx]); k < len; ++k) {
       int pair = (dict[idx].packed >> (4*k)) & 0xf;
       if (trie[node].child[pair] < 0) {
         trie[node].child[pair] = (int)trie.size();
@@ -171,7 +175,7 @@ static MatrixData make_matrix(int rows, int cols, double zero_fraction, uint64_t
       if (best < 0) throw std::runtime_error("no dictionary prefix");
       row_codes.push_back((uint16_t)best);
       // length of selected dictionary entry
-      pos += dict[best].len;
+      pos += dentry_len(dict[best]);
     }
     m.qmoe_codes.insert(m.qmoe_codes.end(), row_codes.begin(), row_codes.end());
     m.row_offsets.push_back((uint32_t)m.qmoe_codes.size());
@@ -212,7 +216,7 @@ static void kernel_qmoe_dense_dequant_matvec(const MatrixData& m, const float* x
     int c = 0;
     for (uint32_t ci = m.row_offsets[r]; ci < m.row_offsets[r+1]; ++ci) {
       const DEntry& e = dict[m.qmoe_codes[ci]];
-      for (int k = 0; k < e.len && c < m.cols; ++k) {
+      for (int k = 0; k < dentry_len(e) && c < m.cols; ++k) {
         int pair = (e.packed >> (4*k)) & 0xf;
         int s0 = pair % 3, s1 = pair / 3;
         if (c < m.cols) rowbuf[c++] = weight_value((uint8_t)s0, a, b);
@@ -238,7 +242,7 @@ static void kernel_qmoe_fused_scalar(const MatrixData& m, const float* x, float*
     int c = 0;
     for (uint32_t ci = m.row_offsets[r]; ci < m.row_offsets[r+1]; ++ci) {
       const DEntry& e = (*dict)[m.qmoe_codes[ci]];
-      for (int k = 0; k < e.len && c < m.cols; ++k) {
+      for (int k = 0; k < dentry_len(e) && c < m.cols; ++k) {
         int pair = (e.packed >> (4*k)) & 0xf;
         int syms[2] = {pair % 3, pair / 3};
         for (int z = 0; z < 2 && c < m.cols; ++z, ++c) {
@@ -315,7 +319,7 @@ static void kernel_qmoe_rowdecode_avx2(const MatrixData& m, const float* x, floa
     int c = 0;
     for (uint32_t ci = m.row_offsets[r]; ci < m.row_offsets[r+1]; ++ci) {
       const DEntry& e = dict[m.qmoe_codes[ci]];
-      for (int k = 0; k < e.len && c < m.cols; ++k) {
+      for (int k = 0; k < dentry_len(e) && c < m.cols; ++k) {
         int pair = (e.packed >> (4*k)) & 0xf;
         if (c < m.cols) syms[c++] = (uint8_t)(pair % 3);
         if (c < m.cols) syms[c++] = (uint8_t)(pair / 3);
@@ -559,7 +563,7 @@ int main(int argc, char** argv) {
       double logical = double(phys) + activation_loads + double(rows)*batch*4;
       if (kd.kind == 0) logical += double(rows)*cols*4*2; // decoded row write plus dense row read
       if (kd.kind == 0 || kd.kind == 1 || kd.kind == 4) {
-        logical += double(m.qmoe_payload_bytes / 2) * (sizeof(uint64_t) + sizeof(uint8_t)); // packed value plus length per compressed code
+        logical += double(m.qmoe_payload_bytes / 2) * sizeof(uint64_t); // packed value plus embedded length per compressed code
       }
       // AVX2 implementations stage one row of symbols in cache, never the whole matrix.
       if (kd.kind == 3 || kd.kind == 4) logical += double(rows)*cols*2;
