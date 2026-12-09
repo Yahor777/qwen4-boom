@@ -35,7 +35,8 @@ $rows = New-Object System.Collections.Generic.List[object]
 
 function Write-Log([string]$Message) {
   $line = "[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'),$Message
-  $line | Tee-Object -FilePath $logPath -Append | Out-Null
+  Write-Host $line
+  Add-Content -Path $logPath -Value $line
 }
 
 function Get-ObjectPropertyValue([object]$Object, [string]$Name) {
