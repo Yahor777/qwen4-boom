@@ -94,7 +94,7 @@ def main():
         else:
             audit.pop("upstream_lookatmyquant", None)
         audit["sensitivity_definition"] = "calibration-only intermediate-channel proxy: routed-weighted squared h energy times down-column squared weight mass; not a full Jacobian/Hessian"
-        audit["measured_runtime_seconds"] = 138.7164375782013
+        audit["measured_runtime_seconds"] = audit.get("wall_time_s", audit.get("measured_runtime_seconds"))
         audit_path.write_text(json.dumps(audit, indent=2, sort_keys=True) + "\n")
         if corr:
             summary_src = OUT / "CHANNEL_CORRELATIONS.csv"

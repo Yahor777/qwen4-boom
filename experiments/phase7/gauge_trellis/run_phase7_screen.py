@@ -390,6 +390,7 @@ def main():
                 corr[a][b] = float(np.corrcoef(xa, xb)[0, 1]) if xa.std() and xb.std() else 0.0
         audit["channel_pearson_correlations"] = corr
         audit["channel_summary"] = {k: {"mean": float(v.mean()), "p90": float(np.quantile(v, .9)), "max": float(v.max()), "cv": float(v.std() / max(v.mean(), 1e-12)), "max_over_mean": float(v.max() / max(v.mean(), 1e-12))} for k, v in mats.items()}
+    audit["wall_time_s"] = time.time() - t0
     write_json(OUT / "DATA_AUDIT.json", audit)
     flat = {"count": len(residuals)}
     if residuals:
