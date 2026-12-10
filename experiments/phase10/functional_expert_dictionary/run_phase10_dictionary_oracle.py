@@ -249,7 +249,7 @@ def main() -> None:
         for c in range(ids.shape[1]):
             cal_freq_all[int(ids[int(r), c])] += 1
     freq_scores_full = {e: float(cal_freq_all.get(e, 0)) for e in range(256)}
-    freq_preorder = sel_frequency(freq_scores_full, max(KS) * 2)
+    freq_preorder = sel_frequency(freq_scores_full, max(KS))
     needed = sorted(probe_routed | set(freq_preorder) | cal_routed)
     print(f"probe rows {n_rows}, probe-routed experts {len(probe_routed)}, download union {len(needed)}", flush=True)
 
@@ -314,7 +314,7 @@ def main() -> None:
     coop_order = sel_cooperative(outs_cal, ref_cal, max(KS))
     coop_experts = [cal_candidates[i] for i in coop_order]
 
-    freq_order = sel_frequency(freq_scores_full, max(KS) * 2)
+    freq_order = sel_frequency(freq_scores_full, max(KS))
     infl_order = sel_frequency({e: infl_scores.get(e, 0.0) for e in cal_routed}, max(KS) * 2)
     random_pool = sorted(cal_routed)
     random_order = list(np.random.default_rng(SEED).permutation(random_pool))[: max(KS) * 2]
