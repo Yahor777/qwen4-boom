@@ -40,8 +40,8 @@ def test_dflash_qmoe_canonical_storage_and_latency():
     r=next(x for x in rr if x["target_representation"]=="qmoe0.907_fullwidth512" and x["drafter"]=="dflash2_int8_projected" and x["routing_reuse_model"]=="aggregate_frequency_independent" and x["bandwidth_scenario"]=="rx570_assumed_145p6GBs" and x["fp32_scenario"]=="fp32_effective_sensitivity_2p55TF" and "EXTERNAL_DFLASH2_AL_T1" in x["acceptance_label"] and "SCALED" not in x["acceptance_label"])
     assert int(float(r["complete_multimodal_bytes"]))==9_698_502_096
     assert int(float(r["margin_to_10gb_bytes"]))==301_497_904
-    assert abs(float(r["required_accepted_tokens_per_step_for_100toks"])-2.93594485613273)<1e-9
-    assert abs(float(r["accepted_tok_s_at_listed_acceptance"])-148.2997880871357)<1e-6
+    assert abs(float(r["required_accepted_tokens_per_step_for_100toks"])-2.900632328660203)<1e-9
+    assert abs(float(r["accepted_tok_s_at_listed_acceptance"])-150.1052014410632)<1e-6
     lower=json.loads((R/"HARDWARE_LOWER_BOUNDS.json").read_text())
     assert lower["dflash2_artifact"]["bf16_used_storage_bytes"]==790_326_352
 

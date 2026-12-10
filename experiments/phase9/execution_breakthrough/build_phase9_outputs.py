@@ -42,7 +42,7 @@ MTP_ATTN_LAYERS=1
 ATTN_KV_HEADS=2
 ATTN_HEAD_DIM=256
 INDEXER_HEAD_DIM=128
-INDEXER_COMPRESS_RATIO=64
+INDEXER_COMPRESS_RATIO=4
 INDEXER_TOP_K=2048
 CACHE_BYTES_PER_ATTN_LAYER_TOKEN_F16=2*2*256*2 + 2*128*2
 INDEXER_POOLED_KEY_BYTES_CURRENT=INDEXER_HEAD_DIM*2 + INDEXER_HEAD_DIM*4 + INDEXER_HEAD_DIM*4
@@ -70,8 +70,13 @@ def complete_bytes(w, vision=True):
     z=width_layout(w)
     return z["experts_total_bytes"]+CORE_NO_MTP+z["adaptive_mtp_bytes"]+METADATA_BYTES+PLE_BYTES+(VISION_BYTES if vision else 0)
 
-def cache_bytes(ctx=CTX):
-    return ctx*(FULL_ATTN_LAYERS+MTP_ATTN_LAYERS)*CACHE_BYTES_PER_ATTN_LAYER_TOKEN_F16+GDN_STATE_BYTES
+def cache_bytes(ctx=CTX,drafter="native_mtp"):
+    target=ctx*FULL_ATTN_LAYERS*CACHE_BYTES_PER_ATTN_LAYER_TOKEN_F16+GDN_STATE_BYTES
+    if drafter=="native_mtp":
+        return target+ctx*MTP_ATTN_LAYERS*CACHE_BYTES_PER_ATTN_LAYER_TOKEN_F16
+    if drafter.startswith("dflash2"):
+        return target+min(ctx,DFLASH2_WINDOW)*DFLASH2_KV_BYTES_PER_TOKEN
+    return target
 
 def qsa_parts(ctx,n):
     scan=((ctx+INDEXER_COMPRESS_RATIO-1)//INDEXER_COMPRESS_RATIO)*INDEXER_POOLED_KEY_BYTES_CURRENT
@@ -142,7 +147,11 @@ def gpu_expert_step(z,unique_per_layer,positions,bw,fp32_rate=RX570_FP32):
 def step_seconds(width,n,bw,unique_per_layer,drafter,draft_cost_multiplier=1.0,rollback_multiplier=1.0,z_override=None,dflash_weight_bytes=None,dflash_acceptance_scale=1.0,fp32_rate=RX570_FP32):
     z=z_override or width_layout(width)
     expert,expert_mem,expert_comp=gpu_expert_step(z,unique_per_layer,n,bw,fp32_rate)
-    attn_bytes=sum(qsa_parts(CTX,n))
+    main_attn,native_draft_attn,native_catchup_attn=qsa_parts(CTX,n)
+    # Native MTP serial draft/catch-up scans are part of the target-side MTP route.
+    # Replacement drafters do not execute that native draft pass; their own draft KV/weights
+    # are charged separately below. Target verification still scans once per 8-wide tile.
+    attn_bytes=sum((main_attn,native_draft_attn,native_catchup_attn)) if drafter=="native_mtp" else main_attn
     attn=attn_bytes/bw
     dense_memory=(DENSE_ACTIVE_BYTES+rollback_multiplier*GDN_ROLLBACK_CATCHUP_BYTES)/bw
     dense_compute=2*DENSE_MATRIX_ELEMENTS*n/fp32_rate
@@ -376,9 +385,9 @@ def model_outputs():
                 elif drafter.startswith("dflash2"): draft_resident=dflash_bytes
                 else: draft_resident=64_000_000
                 experts_resident=z["experts_total_bytes"] if target_kind=="int4_reduced_width" else 3653793520
-                gpu_decode_resident=CORE_NO_MTP+experts_resident+cache_bytes(CTX)+draft_resident
+                gpu_decode_resident=CORE_NO_MTP+experts_resident+cache_bytes(CTX,drafter)+draft_resident
                 host_resident=PLE_BYTES+VISION_BYTES+METADATA_BYTES
-                pcie_logical=864  # Logical PLE row traffic only; target/draft activation taps remain on GPU in this residency plan.
+                pcie_logical=288*n  # Logical PLE row traffic only; target/draft activation taps remain on GPU in this residency plan.
                 row={
                     "target_representation":target_kind,"width":w,"drafter":drafter,"verification_width":n,"bandwidth_scenario":bw_name,"fp32_scenario":fp32_name,"routing_reuse_model":reuse_name,
                     "unique_experts_per_layer":u,"step_s":step,"optimistic_roofline_step_s":optimistic_step,"realistic_component_step_s":step,"total_memory_bytes":total_mem_bytes,"total_fp32_equivalent_flops":total_flops,"base_target_step_s":base,"drafter_extra_step_s":extra,
@@ -400,6 +409,10 @@ def model_outputs():
     write_csv(OUT/"GLOBAL_FEASIBILITY.csv",feas)
 
     # Hardware lower bounds and dense traffic decomposition.
+    canonical=next(r for r in feas if r["target_representation"]=="qmoe0.907_fullwidth512" and r["drafter"]=="dflash2_int8_projected" and r["acceptance_label"]=="EXTERNAL_DFLASH2_AL_T1_GB300_NOT_RX570" and r["bandwidth_scenario"]=="rx570_assumed_145p6GBs" and r["fp32_scenario"]=="fp32_effective_sensitivity_2p55TF" and r["routing_reuse_model"]=="aggregate_frequency_independent")
+    canonical_step=float(canonical["step_s"])
+    canonical_mem=float(canonical["total_memory_bytes"])
+    canonical_flops=float(canonical["total_fp32_equivalent_flops"])
     main_verification_dense=DENSE_ACTIVE_BYTES
     native_extra=2*LM_HEAD_BYTES+3*MTP_OTHER_BYTES
     dflash_extra=DFLASH2_BF16_BYTES+LM_HEAD_BYTES+DFLASH2_WINDOW*DFLASH2_KV_BYTES_PER_TOKEN+8*DFLASH2_KV_BYTES_PER_TOKEN
@@ -423,18 +436,18 @@ def model_outputs():
         "compute_rates_flops_per_second":{"rx570_effective_fp32_sensitivity":RX570_FP32,"rx570_theoretical_fp32_peak_sensitivity":RX570_FP32_THEORETICAL,"measured":"UNKNOWN"},
         "dflash2_artifact":{"repo":"RadixArk/Qwen4-35B-A3B-Dflash2","parameters":DFLASH2_PARAMS,"bf16_used_storage_bytes":DFLASH2_BF16_BYTES,"block_size":8,"target_layer_ids":[19,23,27,31,35],"external_pooled_AL_T1":4.354,"external_pooled_AL_greedy":4.664,"borrows_target_embedding_and_lm_head":True},
         "canonical_qmoe_fullwidth_dflash_int8_sensitivity":{
-            "step_ms_at_145p6GBs_effective2p55TF":29.3594485613273,
-            "accepted_tok_s_at_external_AL4p354":148.2997880871357,
-            "required_accepted_tokens_per_step":2.93594485613273,
-            "accepted_tok_s_at_75pct_external_AL":111.22484142102274,
-            "accepted_tok_s_at_50pct_external_AL":74.14989404399366,
+            "step_ms_at_145p6GBs_effective2p55TF":canonical_step*1000,
+            "accepted_tok_s_at_external_AL4p354":4.354/canonical_step,
+            "required_accepted_tokens_per_step":100*canonical_step,
+            "accepted_tok_s_at_75pct_external_AL":4.354*0.75/canonical_step,
+            "accepted_tok_s_at_50pct_external_AL":4.354*0.5/canonical_step,
             "bandwidth_at_which_external_AL_is_about100toks_GBs":"approximately 75-100; exact value depends on compute/memory overlap and unmeasured kernels",
-            "memory_floor_ms_at_145p6GBs_when_compute_not_limiting":23.128659104904137,
-            "optimistic_roofline_step_ms":26.518340869019608,
-            "realistic_component_step_ms":29.3594485613273,
-            "total_memory_bytes_per_verification_iteration":3367532765.674042,
-            "memory_bytes_per_external_accepted_token":773434259.4566013,
-            "total_fp32_equivalent_flops_per_verification_iteration":67621769216.0,
+            "memory_floor_ms_at_145p6GBs_when_compute_not_limiting":canonical_mem/RX570_ASSUMED_BW*1000,
+            "optimistic_roofline_step_ms":float(canonical["optimistic_roofline_step_s"])*1000,
+            "realistic_component_step_ms":canonical_step*1000,
+            "total_memory_bytes_per_verification_iteration":canonical_mem,
+            "memory_bytes_per_external_accepted_token":canonical_mem/4.354,
+            "total_fp32_equivalent_flops_per_verification_iteration":canonical_flops,
         },
         "timestamp":"2026-12-10",
     }
@@ -453,13 +466,13 @@ def model_outputs():
         "canonical_execution_budget_for_hardware_agents":{
             "configuration":"qmoe0.907_fullwidth512 target + projected INT8 DFlash2, verification width8, 8K context",
             "complete_multimodal_bytes":9698502096,
-            "gpu_decode_resident_bytes_projected":6198078960,
+            "gpu_decode_resident_bytes_projected":int(float(canonical["gpu_decode_resident_bytes_projected"])),
             "host_resident_bytes_projected":3794024416,
-            "memory_bytes_per_verification_iteration":3367532765.674042,
-            "fp32_equivalent_flops_per_verification_iteration":67621769216.0,
-            "required_accepted_tokens_per_step":2.93594485613273,
-            "minimum_application_bandwidth_GBs_at_external_AL4p354":77.34342594566014,
-            "minimum_fp32_equivalent_TFLOPs_at_145p6GBs_external_AL4p354":1.6615137509091155,
+            "memory_bytes_per_verification_iteration":canonical_mem,
+            "fp32_equivalent_flops_per_verification_iteration":canonical_flops,
+            "required_accepted_tokens_per_step":100*canonical_step,
+            "minimum_application_bandwidth_GBs_at_external_AL4p354":canonical_mem/(4.354/100)/1e9,
+            "minimum_fp32_equivalent_TFLOPs_at_145p6GBs_external_AL4p354":canonical_flops/(4.354/100)/1e12,
             "rx570_measurement_status":"BLOCKED until LOCAL_MICROBENCH.ps1 is run on target hardware"
         },
         "explicit_non_goals":["do not download the full BF16 checkpoint","do not treat external GB300 acceptance as RX570 evidence","do not expand production kernels before local bandwidth/compute falsification"],
