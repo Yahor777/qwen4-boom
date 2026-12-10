@@ -40,7 +40,7 @@ class BlockArchiveReader:
         row_id_off = align64(HEADER.size + manifest_len)
         self.row_ids = np.frombuffer(self.blob[row_id_off:row_id_off + rows * 4], dtype="<u4").copy()
         head_off = align64(row_id_off + rows * 4)
-        self.heads = np.frombuffer(self.blob[head_off:head_off + rows], dtype=np.uint8)
+        self.heads = np.frombuffer(self.blob[head_off:head_off + rows], dtype=np.uint8).copy()
         self.entries = [struct.unpack_from("<QQ", self.blob, dir_off + i * 16) for i in range((rows + block_size - 1) // block_size)]
         self.dctx = zstd.ZstdDecompressor()
 
@@ -144,6 +144,9 @@ def main() -> None:
                 continue
             fadvise_dontneed(ap)
             reader = BlockArchiveReader(ap)
+            # Keep the parsed index resident, then drop any payload pages that sharing
+            # a filesystem page with the header/directory may have warmed.
+            fadvise_dontneed(ap)
             compressed_payload_bytes = sum(e[1] for e in reader.entries)
             padded_compressed_payload_bytes = sum(align64(e[1]) for e in reader.entries)
             bounded_payload_ratio = compressed_payload_bytes / (len(payload) * payload_len)
