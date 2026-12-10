@@ -40,11 +40,12 @@ def test_ple_causal_value_dominance():
 
 def test_tail_prediction_schema_and_no_teacher_features():
     rows = list(csv.DictReader((OUT / "TAIL_PREDICTION.csv").open()))
-    assert rows
+    assert len(rows) == 70
     required = {"pr_auc", "precision", "recall", "false_negative_rate", "kl_capture_fraction", "budget_fraction"}
     assert required.issubset(rows[0])
     summary = json.loads((OUT / "TAIL_PREDICTION_SUMMARY.json").read_text())
-    assert "teacher" in summary["classification"] or summary["feature_names"]
+    assert "independently reset 512-token document" in summary["split"]
+    assert "quantized_embedding_rms" in summary["feature_names"]
     forbidden = {"teacher_residual", "teacher_logits", "future_kl"}
     assert forbidden.isdisjoint(summary["feature_names"])
 

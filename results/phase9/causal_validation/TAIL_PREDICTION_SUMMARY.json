@@ -1,66 +1,65 @@
 {
   "classification": "MEASURED offline tail-prediction diagnostic; deployable-input restriction enforced",
   "feature_names": [
-    "activation_rms",
-    "router_top1_prob",
-    "router_margin_prob",
-    "router_entropy_norm",
-    "router_top8_mass",
-    "local_pos_norm"
+    "quantized_embedding_rms",
+    "scalar_scale_mean",
+    "scalar_scale_std",
+    "scalar_scale_min",
+    "scalar_scale_max",
+    "quantized_key_rms",
+    "quantized_value_rms",
+    "local_pos_norm",
+    "current_token_is_boundary_marker"
   ],
-  "feature_extraction_wall_s_includes_cpu_gguf_load_and_small_gpu_matmul": 14.70950664100019,
-  "target": "top-decile downstream KLD tail for actual_qmoe_replacement against native IQ3 controlled reference; threshold fitted only on training domains",
-  "split": "leave-one-independent-domain-document-out; no validation/test positions used to fit coefficients or threshold",
+  "feature_extraction_projection_wall_s": 0.2293335919994206,
+  "target": "top-decile downstream KLD tail for Scalar1 quantized_quantized PLE against exact-PLE controlled reference; threshold fitted only on training documents",
+  "split": "leave-one-independent-document-out; each domain is one independently reset 512-token document in the Phase8 balanced corpus",
   "input_provenance_sha256": {
-    "activation_dump": "429f4167c7aa2d0fd8ccbbe4c7f56a2fe80371d72cecd91fc647188acb3c9f96",
-    "tokenwise_quality": "sha256:3f49e4d6:8e88883e:08ebe614:e56a753b:80780ca6:c3bbebea:b21f1a70:b7484c87",
-    "core_gguf": "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033"
+    "ple_gguf": "sha256:7acac59c:c1bc60d7:02b85cb9:9bee81f9:912a011b:91e6051f:836af5d4:5f70ad49",
+    "core_gguf": "sha256:6c9edd5e:e7913f23:bb571604:08b0f9c7:acf9d923:54b84dca:ba7bdbc0:a0e5b033",
+    "quantized_quantized_tokens": "sha256:28c316fd:b35ee2b2:19a0e9d3:b64d1224:013928e2:a1837125:f1fa679f:42e8b9b8"
   },
   "domains": {
     "english": {
-      "sample_count": 163,
-      "tail_threshold_from_train": 0.16311449999999997,
-      "positive_count": 26
-    },
-    "javascript": {
-      "sample_count": 215,
-      "tail_threshold_from_train": 0.1460329000000001,
-      "positive_count": 44
-    },
-    "json_tool": {
       "sample_count": 255,
-      "tail_threshold_from_train": 0.2026098,
+      "tail_threshold_from_train": 0.8197397000000011,
+      "positive_count": 55
+    },
+    "russian": {
+      "sample_count": 255,
+      "tail_threshold_from_train": 1.1304580000000002,
+      "positive_count": 3
+    },
+    "python_code": {
+      "sample_count": 255,
+      "tail_threshold_from_train": 1.140843000000001,
       "positive_count": 1
     },
     "math": {
       "sample_count": 255,
-      "tail_threshold_from_train": 0.1998359,
-      "positive_count": 4
+      "tail_threshold_from_train": 0.49400630000000056,
+      "positive_count": 120
     },
-    "other": {
-      "sample_count": 28,
-      "tail_threshold_from_train": 0.17413380000000003,
-      "positive_count": 4
+    "json_tool": {
+      "sample_count": 255,
+      "tail_threshold_from_train": 1.1066160000000034,
+      "positive_count": 6
+    },
+    "javascript": {
+      "sample_count": 255,
+      "tail_threshold_from_train": 1.0702750000000012,
+      "positive_count": 11
     },
     "polish": {
-      "sample_count": 31,
-      "tail_threshold_from_train": 0.16744660000000008,
-      "positive_count": 10
-    },
-    "python_code": {
-      "sample_count": 174,
-      "tail_threshold_from_train": 0.190962,
-      "positive_count": 4
-    },
-    "russian": {
-      "sample_count": 154,
-      "tail_threshold_from_train": 0.142352,
-      "positive_count": 42
+      "sample_count": 255,
+      "tail_threshold_from_train": 1.0231870000000032,
+      "positive_count": 19
     }
   },
+  "supersedes": "the initial QMoE leave-one-domain evaluation on the Phase6 corpus was context-contaminated because multiple domain documents share each 512-token evaluation chunk; it is not used as evidence",
   "limitations": [
-    "tail target is QMoE replacement error against native IQ3, not full BF16 autoregressive error",
-    "Phase6 corpus domains are independent documents but corpus is small",
-    "draft-confidence/final-logit-entropy features were not included because dense candidate logits were not captured for all positions"
+    "one document per domain; cross-domain generalization remains weak evidence",
+    "draft-confidence/final-logit-entropy features were not available for all positions",
+    "gate statistics are not included because raw gate dumps lack complete position attribution"
   ]
 }

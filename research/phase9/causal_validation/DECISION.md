@@ -106,21 +106,23 @@ Artifacts: `PLE_CAUSAL_ABLATIONS.csv`, `PLE_CAUSAL_SUMMARY.json`, `PLE_INTERNAL_
 
 Классификация: **MEASURED offline oracle evaluation with deployable-only inputs**.
 
-Использованы только compressed-runtime-available features: activation RMS, router top1/margin/entropy/top8 mass, local position. Teacher residuals/logits/future KL не использовались. Split: leave-one-independent-domain-document-out.
+Важное correction после review: первоначальный QMoE tail-prediction split на Phase6 corpus не является независимым document split, потому что несколько domain documents находятся внутри одного 512-token evaluation chunk и training rows могут использовать activations, вычисленные по контексту heldout document. Эти результаты **не используются как evidence**.
 
-Mean across heldout domains, 10% intervention budget:
+Заменяющая проверка использует downstream KLD tails для Scalar1 `quantized_quantized` PLE на Phase8 balanced corpus, где каждый domain является отдельным independently reset 512-token document. Использованы только compressed-runtime-available inputs: RMS quantized embedding, statistics of Scalar1 row scales, RMS quantized key/value projections, local position и current-token boundary indicator. Teacher residuals/logits/future KL не использовались. Split: leave-one-independent-document-out.
+
+Mean across heldout documents, 10% intervention budget:
 
 | method | mean PR-AUC | precision | recall | KL capture |
 |---|---:|---:|---:|---:|
-| combined deployable features | 0.268 | 0.318 | 0.185 | 0.163 |
-| low router margin | 0.156 | 0.142 | 0.059 | 0.095 |
-| high router entropy | 0.146 | 0.124 | 0.083 | 0.107 |
-| high activation RMS | 0.266 | 0.230 | 0.132 | 0.139 |
-| random | 0.141 | 0.111 | 0.052 | 0.094 |
+| combined logistic deployable features | 0.139 | 0.104 | 0.101 | 0.107 |
+| quantized value RMS, train-oriented | 0.148 | 0.115 | 0.220 | 0.142 |
+| quantized embedding RMS, train-oriented | 0.137 | 0.099 | 0.072 | 0.124 |
+| Scalar1 scale mean, train-oriented | 0.136 | 0.093 | 0.069 | 0.121 |
+| random | 0.133 | 0.115 | 0.059 | 0.099 |
 
-На domains с ≥10 tail positives mean PR-AUC combined `0.392`, activation RMS `0.391`, random `0.246`. Однако результаты highly domain-dependent, some holdouts имеют только 1–4 positives, и cross-domain generalization нестабильна.
+При 20% budget quantized value RMS capture `0.236` vs random `0.197`, recall `0.311` vs `0.123`; combined logistic capture `0.189` не лучше random. Сигнал существует только как слабый statistical association и highly unstable across documents.
 
-Вывод: deployable features содержат some signal, но **не validated reliable intervention trigger**. Нельзя использовать router margin/entropy или activation norm как доказанный selective-compression policy без более сильной independent evidence.
+Вывод: deployable features **не дают validated reliable intervention trigger**. Нельзя использовать activation/value norm или scale statistics как доказанный selective-compression policy. Для expert/QMoE tail prediction с независимыми documents нужен новый genuinely independent corpus и aligned activations; в текущих данных это остаётся unresolved.
 
 Artifacts: `TAIL_PREDICTION.csv`, `TAIL_PREDICTION_SUMMARY.json`.
 
