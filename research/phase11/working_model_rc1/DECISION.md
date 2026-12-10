@@ -36,6 +36,10 @@ PR39 handoff: лучший equal-byte PVQ diagnostic даёт только 12.20
 
 Upstream PR33695 pinned at `a659fb2e6456dc0390f723425e8516f10fdd5a1f` теперь используется как reference runtime. Он не доказывает compressed-target compatibility: embedding/LM-head reuse, feature taps и acceptance должны быть проверены именно на final compressed target. Tokenizer equality между official draft Q8 GGUF и reference target metadata уже measured, но это только tokenizer compatibility.
 
+### PR40 joint quality evidence
+
+Параллельный [PR #40](https://github.com/Yahor777/qwen4-boom/pull/40) появился после старта этой ветки и уже занял имя `devin/phase11-working-model-rc1`; эта runtime-integration ветка поэтому называется `devin/phase11-runtime-integration` и не перезаписывает чужую работу. PR40 даёт более сильное measured negative evidence: в controlled surrogate joint compressed PLE+MoE mean KLD `0.118875629` и worst-domain mean KLD `0.289450966` против gates `0.03/0.05`. Есть limited subadditive interaction relative to additive prediction, но joint хуже каждого компонента отдельно. Это подтверждает, что compensation не превращает текущие компоненты в RC1.
+
 ## Hardware evidence update
 
 User-supplied Phase11 summary сообщает local RX570 measurements:

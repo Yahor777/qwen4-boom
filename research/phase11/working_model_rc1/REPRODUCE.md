@@ -3,7 +3,7 @@
 ## Repository state
 
 Base: `devin/phase10-dflash-integration` / `b270ced4fb55080fe356c7da1788303fb55fdfef`
-Phase 11 branch: `devin/phase11-working-model-rc1`
+Phase 11 runtime branch: `devin/phase11-runtime-integration`
 
 No full BF16 checkpoint was downloaded. No GPU execution was performed on the VM. No model weights or large binary payload were committed.
 
