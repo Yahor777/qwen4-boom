@@ -74,6 +74,8 @@ def encode_stream(
     max_rows: int | None = None,
     allow_partial_raw: bool = False,
 ) -> dict:
+    if raw_path.resolve() == output_path.resolve():
+        raise ValueError("input and output paths must differ")
     size = raw_path.stat().st_size
     full_size_ok = size in (VALID_ROW_END * ROW_BYTES, TOTAL_ROWS * ROW_BYTES)
     if not full_size_ok and (not allow_partial_raw or size % ROW_BYTES != 0 or size == 0):

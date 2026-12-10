@@ -77,6 +77,8 @@ def test_phase11_direct_streaming_builder_smoke(tmp_path):
     inp = tmp_path / "rows.plenc1"
     out = tmp_path / "direct.bin"
     write_encoded_stream(inp, np.array([rid], dtype=np.uint32), [payload])
+    with pytest.raises(ValueError, match="input and output paths must differ"):
+        build_direct_container(inp, inp, [1] * 16, shape, scale, {}, require_complete=False)
     manifest = build_direct_container(inp, out, [1] * 16, shape, scale, {}, require_complete=False)
     assert manifest["file_size"] == 2721113856
     assert out.stat().st_size == manifest["file_size"]
@@ -117,6 +119,8 @@ def test_phase11_streaming_encoder_to_direct_builder_pipeline(tmp_path):
     head_config_ids, shape_bits, scale_bits, grams = load_encoding_inputs(cfg, Path("unused"))
     enc = tmp_path / "encoded.plenc1"
     out = tmp_path / "direct.bin"
+    with pytest.raises(ValueError, match="input and output paths must differ"):
+        encode_stream(tmp_path / "raw.bin", tmp_path / "raw.bin", head_config_ids, shape_bits, scale_bits, grams, chunk_rows=4, max_rows=8, allow_partial_raw=True)
     result = encode_stream(tmp_path / "raw.bin", enc, head_config_ids, shape_bits, scale_bits, grams, chunk_rows=4, max_rows=8, allow_partial_raw=True)
     manifest = build_direct_container(enc, out, head_config_ids, shape_bits, scale_bits, {}, require_complete=False)
     assert result["rows_written"] == 8

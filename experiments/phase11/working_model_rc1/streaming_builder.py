@@ -70,6 +70,8 @@ def build_direct_container(
     require_complete: bool = True,
 ) -> dict:
     """Stream encoded rows into the direct-row production file without materializing it in RAM."""
+    if input_path.resolve() == output_path.resolve():
+        raise ValueError("input and output paths must differ")
     layout = direct_layout(head_config_ids)
     metadata_offset = HEADER_BYTES
     payload_offset = metadata_offset + layout["metadata_len"]
