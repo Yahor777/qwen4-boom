@@ -83,6 +83,8 @@ def test_remote_metadata_tokenizer_and_feature_evidence():
     meta = json.loads((OUT / "REMOTE_METADATA_CHECK.json").read_text())
     assert meta["target_gsq_iq3xxs_shard1"]["architecture"] == "qwen4exp"
     assert meta["target_gsq_iq3xxs_shard1"]["tensor_count"] == 911
+    assert meta["target_gsq_iq3xxs_shard1"]["trunk_block_count"] == 40
+    assert meta["target_gsq_iq3xxs_shard1"]["expert_count"] == 256
     assert meta["draft_gufo_q4km"]["architecture"] == "dflash"
     assert meta["draft_gufo_q4km"]["dflash_target_feature_legacy"] == "hc_mixed"
     assert meta["draft_gufo_q4km"]["dflash_target_layers"] == [20, 24, 28, 32, 36]
