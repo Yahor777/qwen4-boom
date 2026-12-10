@@ -143,15 +143,23 @@ def main() -> None:
                 continue
             reader = BlockArchiveReader(ap)
             compressed_payload_bytes = sum(e[1] for e in reader.entries)
+            padded_compressed_payload_bytes = sum(align64(e[1]) for e in reader.entries)
             bounded_payload_ratio = compressed_payload_bytes / (len(payload) * payload_len)
-            payload_ratio = random_ratios.get((codec, block), bounded_payload_ratio)
+            bounded_padded_payload_ratio = padded_compressed_payload_bytes / (len(payload) * payload_len)
+            base_payload_ratio = random_ratios.get((codec, block), bounded_payload_ratio)
             ratio_source = "frozen_stratified_random_rows" if (codec, block) in random_ratios else "frequency_biased_bounded_rows_fallback"
-            archive_index_overhead = ap.stat().st_size - compressed_payload_bytes
-            # Scaling uses the measured bounded compressed-payload ratio plus exact scaling
+            # The archive writer pads every compressed frame to 64 bytes. Scale the
+            # representative per-block compressed size first, then apply the same padding.
+            compressed_bytes_per_block_estimate = block * payload_len * base_payload_ratio
+            padded_bytes_per_block_estimate = float(np.ceil(compressed_bytes_per_block_estimate / 64.0) * 64.0)
+            payload_ratio = padded_bytes_per_block_estimate / (block * payload_len)
+            compressed_padding_bytes = padded_compressed_payload_bytes - compressed_payload_bytes
+            archive_index_overhead = ap.stat().st_size - padded_compressed_payload_bytes
+            # Scaling uses the measured compressed-payload ratio plus exact scaling
             # of block-directory overhead. A full direct table is canonically ordered, so
             # unlike this bounded sparse archive it does not need per-row row-id/head arrays.
             # It remains an estimate because full-table zstd entropy need not equal the
-            # bounded sample, not a substitute for a real file.
+            # bounded/random sample, not a substitute for a real file.
             compressed_total_estimate = int(round(
                 full_layout["total_bytes"]
                 - 160_003_086 * payload_len
@@ -196,6 +204,8 @@ def main() -> None:
                 "total_physical_model_bytes_projection": full_layout["total_bytes"],
                 "compressed_total_physical_model_bytes_bounded_scaling_estimate": compressed_total_estimate,
                 "compressed_payload_ratio_bounded": bounded_payload_ratio,
+                "compressed_payload_ratio_bounded_including_frame_padding": bounded_padded_payload_ratio,
+                "compressed_frame_padding_bytes_bounded": compressed_padding_bytes,
                 "compressed_payload_ratio_used_for_projection": payload_ratio,
                 "compressed_projection_ratio_source": ratio_source,
                 "resident_ram_bytes_if_fully_preloaded_projection": compressed_total_estimate,
