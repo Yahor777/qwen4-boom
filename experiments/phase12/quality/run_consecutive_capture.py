@@ -147,7 +147,7 @@ def run_imatrix(name, student=False, timeout=180):
         })
     cmd = [
         str(BINI), "-m", str(CORE), "--ple", str(PLE), "-ngl", "99", "-cmoe",
-        "-c", "512", "-t", "4", "-tb", "4", "--seed", "20261210",
+        "-c", "512", "-b", "512", "-t", "4", "-tb", "4", "--seed", "20261210",
         "-f", str(CORPUS), "--chunks", str(CHUNKS),
         "-o", f"/tmp/phase12_{name}.gguf", "--output-frequency", "1000",
     ]
@@ -183,7 +183,7 @@ def run_perplexity(name, student=False, timeout=150):
         })
     cmd = [
         str(BINP), "-m", str(CORE), "--ple", str(PLE), "-ngl", "99", "-cmoe",
-        "-c", "512", "-t", "4", "-tb", "4", "--seed", "20261210",
+        "-c", "512", "-b", "512", "-t", "4", "-tb", "4", "--seed", "20261210",
         "-f", str(CORPUS), "--chunks", str(CHUNKS),
         "--kl-divergence", "--kl-divergence-base", str(REF),
     ]
@@ -214,13 +214,10 @@ def load_activation_dump(dump, layer):
     if len(x_raw) != len(ids_raw):
         raise RuntimeError(f"activation/id mismatch layer{layer}: {x_raw.shape} vs {ids_raw.shape}")
     raw_to_pos = []
-    for file_idx in range(len(chunks)):
-        for row in range(512):
-            if file_idx < 4:
-                seq = row // 128
-                raw_to_pos.append(seq * 512 + file_idx * 128 + (row % 128))
-            else:
-                raw_to_pos.append(2048 + (file_idx - 4) * 512 + row)
+    for file_idx, chunk_ids in enumerate(chunks):
+        if len(chunk_ids) != 512:
+            raise RuntimeError(f"expected one 512-row chunk per invocation with -b 512, file{file_idx} has {len(chunk_ids)}")
+        raw_to_pos.extend(range(file_idx * 512, (file_idx + 1) * 512))
     raw_to_pos = np.array(raw_to_pos, dtype=np.int64)
     x = np.empty_like(x_raw)
     ids = np.empty_like(ids_raw)
