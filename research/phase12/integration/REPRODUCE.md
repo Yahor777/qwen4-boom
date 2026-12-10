@@ -3,11 +3,12 @@
 From repo root:
 
 ```bash
+python3 experiments/phase12/integration/verify_remote_metadata.py
 python3 experiments/phase12/integration/build_phase12_contract.py
 python3 -m pytest -q experiments/phase12/integration/test_phase12_integration.py
 ```
 
-Expected on the authoring VM: `6 passed` for the phase12 file alone; the broader phase10/phase11/phase12 regression command used before commit reported `37 passed`.
+Expected on the authoring VM: `6 passed` for the phase12 file alone; the broader phase9/phase10/phase11/phase12/runtime regression command used before commit reported `43 passed`.
 
 Compile validation performed on the authoring VM with the generated upstream patch:
 
