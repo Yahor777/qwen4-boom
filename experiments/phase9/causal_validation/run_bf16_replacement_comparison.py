@@ -40,6 +40,39 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def expected_fingerprint(name, residual, pos):
+    pos_text = ",".join(str(x) for x in pos)
+    return {
+        "arm": name,
+        "residual_path": str(residual),
+        "residual_sha256": sha256_file(residual),
+        "corpus_sha256": sha256_file(CORPUS),
+        "reference_sha256": sha256_file(REF),
+        "positions_sha256": hashlib.sha256(pos_text.encode()).hexdigest(),
+    }
+
+
+def write_fingerprint(run_dir, name, residual, pos, wall_s=0.0, peak_vram_mib=0, legacy=False):
+    payload = expected_fingerprint(name, residual, pos)
+    payload.update({"wall_s": wall_s, "peak_vram_mib": peak_vram_mib, "legacy_posthoc_provenance": legacy})
+    (run_dir / "fingerprint.json").write_text(json.dumps(payload, indent=2) + "\n")
+
+
+def valid_capture(run_dir, name, residual, pos):
+    fp_path = run_dir / "fingerprint.json"
+    if not fp_path.exists() or not (run_dir / "selected_logits.f32").exists() or not (run_dir / "tokens.csv").exists():
+        return None
+    try:
+        fp = json.loads(fp_path.read_text())
+    except json.JSONDecodeError:
+        return None
+    expected = expected_fingerprint(name, residual, pos)
+    for key, value in expected.items():
+        if fp.get(key) != value:
+            return None
+    return fp
+
+
 def vram_used_mib():
     try:
         out = subprocess.check_output(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"], text=True, timeout=2)
@@ -107,6 +140,7 @@ def run_arm(name, residual, pos, timeout=120):
     wall = time.time() - t0
     if rc != 0:
         raise RuntimeError(f"{name} failed rc={rc}; see {log}")
+    write_fingerprint(run_dir, name, residual, pos, wall, peak, legacy=False)
     return {"name": name, "wall_s": wall, "peak_vram_mib": peak, "logits": logits, "tokens": tokens, "log": str(log)}
 
 
@@ -212,10 +246,11 @@ def main():
     for name, residual in ARMS.items():
         logits = DATA / name / "selected_logits.f32"
         tokens = DATA / name / "tokens.csv"
-        if args.skip_gpu or (logits.exists() and tokens.exists()):
-            if not logits.exists() or not tokens.exists():
-                raise RuntimeError(f"--skip-gpu requires existing capture for {name}")
-            runs[name] = {"name": name, "wall_s": 0.0, "peak_vram_mib": 0, "logits": logits, "tokens": tokens}
+        fp = valid_capture(DATA / name, name, residual, pos)
+        if fp is not None:
+            runs[name] = {"name": name, "wall_s": float(fp.get("wall_s", 0.0)), "peak_vram_mib": fp.get("peak_vram_mib", 0), "logits": logits, "tokens": tokens}
+        elif args.skip_gpu:
+            raise RuntimeError(f"--skip-gpu requires fingerprint-matched capture for {name}")
         else:
             runs[name] = run_arm(name, residual, pos)
         wall += runs[name]["wall_s"]
