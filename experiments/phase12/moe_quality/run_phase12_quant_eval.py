@@ -49,7 +49,10 @@ def load_dequantized(dirpath: Path):
         n_in, n_out, n_e = meta["dims"]
         # reshape to (e, out, in): flat layout in + n_in*out + n_in*n_out*e
         arr = buf.reshape(n_e, n_out, n_in)  # index (e,o,i) at e*nin*nout + o*nin + i — matches flat
-        key = "gate" if "gate_exps" in name else "up" if "up_exps" in name else "down"
+        role = "gate" if "gate_exps" in name else "up" if "up_exps" in name else "down"
+        key = role
+        if role in out:
+            raise RuntimeError(f"duplicate {role} tensor in {dirpath}: extraction dirs must be single-layer (got {name})")
         out[key] = torch.from_numpy(np.ascontiguousarray(arr))
         out[key + "_type"] = meta["type"]
         out[key + "_bytes"] = meta["bytes"]

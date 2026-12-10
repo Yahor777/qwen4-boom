@@ -59,7 +59,10 @@ def load_dequantized(dirpath: Path):
         buf = np.fromfile(dirpath / meta["file"].replace(".qraw", ".f32"), dtype=np.float32)
         n_in, n_out, n_e = meta["dims"]
         arr = buf.reshape(n_e, n_out, n_in)
-        key = "gate" if "gate_exps" in name else "up" if "up_exps" in name else "down"
+        role = "gate" if "gate_exps" in name else "up" if "up_exps" in name else "down"
+        key = role
+        if role in out:
+            raise RuntimeError(f"duplicate {role} tensor in {dirpath}: extraction dirs must be single-layer (got {name})")
         out[key] = torch.from_numpy(np.ascontiguousarray(arr))
         out[key + "_bytes"] = meta["bytes"]
     return out
@@ -186,7 +189,8 @@ def main():
                     protected.add(e)
                     acc += m
             rest = [e for e in infl_sorted if e not in protected]
-            kept = sorted(protected)[:k] if len(protected) >= k else sorted(set(protected) | set(rest[: k - len(protected)]))
+            fill = [e for e in range(256) if e not in protected and e not in rest]
+            kept = sorted(protected)[:k] if len(protected) >= k else sorted(set(protected) | set((rest + fill)[: k - len(protected)]))
             return sorted(kept[:k])
         raise ValueError(sel_name)
 
@@ -195,6 +199,8 @@ def main():
     for sel_name in args.selections.split(","):
         for k in [int(v) for v in args.ks.split(",")]:
             kept = select(sel_name, k)
+            if len(kept) != k:
+                raise RuntimeError(f"selection {sel_name} produced {len(kept)} experts for k={k}")
             kept_set = set(kept)
             # student routing: restricted softmax over kept rows, top8, renorm
             logits = xe_all @ router[kept].T  # rows x k
@@ -229,6 +235,9 @@ def main():
                 tot = sum(cm.values())
                 ret[dom] = sum(m for e, m in cm.items() if e in kept_set) / max(tot, 1e-12)
             domain_retention[f"{sel_name}_k{k}"] = ret
+            sel_dump = json.loads((outdir / "SELECTED_EXPERTS.json").read_text()) if (outdir / "SELECTED_EXPERTS.json").exists() else {}
+            sel_dump[f"{sel_name}_k{k}"] = {"layer": layer, "experts": kept}
+            (outdir / "SELECTED_EXPERTS.json").write_text(json.dumps(sel_dump, indent=2))
             vr = [r for r in rows_out if r["selection"] == sel_name and r["k"] == k and r["split"] == "validation"][-1]
             print(f"{sel_name} k{k}: val {vr['rel_mean']:.4f} p90 {vr['rel_p90']:.4f} ({time.time()-t0:.0f}s)", flush=True)
             keys = sorted({kk for r in rows_out for kk in r})
