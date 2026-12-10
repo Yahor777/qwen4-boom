@@ -128,7 +128,7 @@ def run_arm(name, residual_path, chunks, timeout=120):
         try:
             rc = proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            proc.kill(); rc = -999
+            proc.kill(); proc.wait(); rc = -999
     stop.set(); th.join(timeout=1)
     if rc == 0:
         (run_dir / "replay_meta.json").write_text(json.dumps(replay_meta(residual_path, chunks), indent=2) + "\n")

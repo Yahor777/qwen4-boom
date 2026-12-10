@@ -115,7 +115,7 @@ def run_process(name, mode, chunks, compare=True, alloc=None, row_dump=None, deb
         try:
             rc = proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            proc.kill(); rc = -999
+            proc.kill(); proc.wait(); rc = -999
     stop.set(); th.join(timeout=1)
     return {"name": name, "mode": mode, "rc": rc, "wall_s": time.time() - t0, "peak_vram_mib": peak, "tokens": str(token_dump), "log": str(log)}
 
