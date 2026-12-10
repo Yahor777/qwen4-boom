@@ -250,7 +250,7 @@ int main(int argc,char**argv){
             uint32_t ke=ik*128+c4*4+z;
             uint32_t qe=(t*4+h)*128+c4*4+z;
             float kvf=f32_from_fp16(kh[ke]);
-            float qvf=f32_from_fp16(fp16_from_f32(q[qe]));
+            float qvf=(mode=="qsa")?f32_from_fp16(fp16_from_f32(q[qe])):q[qe];
             qk+=kvf*qvf;
           }
           score+=std::max(qk,0.0f)*wt[t*4+h];
