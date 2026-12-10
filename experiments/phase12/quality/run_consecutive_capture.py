@@ -84,6 +84,32 @@ def save_accounting(add_wall=0.0, failed=0, peak=0, label=None):
         raise RuntimeError("Phase12 GPU cap exhausted")
 
 
+def capture_config(student=False):
+    cfg = {
+        "corpus_sha256": sha256_file(CORPUS),
+        "chunks": CHUNKS,
+        "context_tokens": 512,
+        "batch_tokens": 512,
+        "seed": 20261210,
+        "layers": LAYERS,
+        "student": bool(student),
+        "position_semantics": "sequential global_pos=chunk_index*512+local_pos",
+    }
+    residual = DATA / "qmoe_replacement_delta_l10_phase8.f32"
+    if student:
+        cfg["residual_sha256"] = sha256_file(residual) if residual.exists() else "missing"
+    return cfg
+
+
+def fingerprint_matches(path, expected):
+    if not path.exists():
+        return False
+    try:
+        return json.loads(path.read_text()) == expected
+    except Exception:
+        return False
+
+
 def run_gpu(cmd, env, log, timeout, label):
     if float(load_accounting()[1]["actual_execution_accounting"].get("cap_remaining_s", 0.0)) <= 0:
         raise RuntimeError("Phase12 GPU cap exhausted before launch")
@@ -125,14 +151,16 @@ def base_env():
 
 def run_imatrix(name, student=False, timeout=180):
     dump = DATA / name
+    expected_fp = capture_config(student)
+    fp_path = dump / "capture_fingerprint.json"
     if dump.exists():
-        ok = True
+        ok = fingerprint_matches(fp_path, expected_fp)
         for layer in LAYERS:
             path = dump / f"blk_{layer}_ffn_gate_exps_weight.bin"
             if not path.exists() or path.stat().st_size != CHUNKS * 512 * WIDTH * 4:
                 ok = False
         if ok:
-            return {"wall_s": 0.0, "peak_vram_mib": 0, "reused": True}
+            return {"wall_s": 0.0, "peak_vram_mib": 0, "reused": True, "fingerprint_valid": True}
         shutil.rmtree(dump)
     dump.mkdir(parents=True, exist_ok=True)
     env = base_env()
@@ -159,7 +187,9 @@ def run_imatrix(name, student=False, timeout=180):
         "-f", str(CORPUS), "--chunks", str(CHUNKS),
         "-o", f"/tmp/phase12_{name}.gguf", "--output-frequency", "1000",
     ]
-    return run_gpu(cmd, env, dump / "run.log", timeout, name)
+    result = run_gpu(cmd, env, dump / "run.log", timeout, name)
+    fp_path.write_text(json.dumps(expected_fp, indent=2) + "\n")
+    return result
 
 
 def run_perplexity(name, student=False, timeout=150, generate_reference=False, extra_env=None):
@@ -279,8 +309,10 @@ def compute_qmoe_residual(timeout=180):
     from gguf import GGUFReader
 
     out = DATA / "qmoe_replacement_delta_l10_phase8.f32"
-    if out.exists():
-        return {"wall_s": 0.0, "reused": True}
+    fp_path = DATA / "qmoe_replacement_delta_l10_phase8.fingerprint.json"
+    expected_fp = capture_config(False)
+    if out.exists() and fingerprint_matches(fp_path, expected_fp) and out.stat().st_size == CHUNKS * 512 * WIDTH * 4:
+        return {"wall_s": 0.0, "reused": True, "fingerprint_valid": True, "sha256": sha256_file(out)}
     torch.set_grad_enabled(False)
     torch.backends.cuda.matmul.allow_tf32 = False
     if not torch.cuda.is_available():
@@ -342,6 +374,7 @@ def compute_qmoe_residual(timeout=180):
     yq = yqmix.cpu().numpy().astype(np.float32)
     delta = (yq - native).astype(np.float32)
     delta.tofile(out)
+    fp_path.write_text(json.dumps(expected_fp, indent=2) + "\n")
     wall = time.perf_counter() - t0
     # Offline compression is GPU execution even though it is not a llama launch.
     save_accounting(wall, 0, int(torch.cuda.max_memory_allocated() / 1048576), "compute_qmoe_replacement_delta")
