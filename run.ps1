@@ -129,7 +129,13 @@ if ($MoeCacheMiB -gt 0) {
 if ($Mmproj) { $cliArgs += @('--mmproj', $Mmproj) }
 if ($Image) {
     if (-not (Test-Path $Image)) { throw "Image not found: $Image" }
-    $cliArgs += @('--image', $Image)
+    $imageArg = $Image
+    if ($imageArg.Contains(',')) {
+        $imageItem = Get-Item $Image
+        $imageArg = Join-Path ([System.IO.Path]::GetTempPath()) ("qwen4-image-" + [guid]::NewGuid().ToString('N') + $imageItem.Extension)
+        Copy-Item $Image $imageArg
+    }
+    $cliArgs += @('--image', $imageArg)
 }
 
 $logParent = Split-Path -Parent $LogPath
