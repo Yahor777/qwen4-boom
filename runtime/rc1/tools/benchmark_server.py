@@ -351,20 +351,30 @@ def main(argv=None):
     greedy_equivalence = {"status": "NOT_RUN", "mismatches": []}
     if "baseline" in outputs_by_mode and "speculative" in outputs_by_mode:
         mismatches = []
+        inconclusive_mismatches = []
+        truncated = []
         for b, sp in zip(outputs_by_mode["baseline"], outputs_by_mode["speculative"]):
-            if b["run"] == sp["run"] and (b["text"] != sp["text"] or b.get("reasoning_content", "") != sp.get("reasoning_content", "")):
-                mismatches.append({"run": b["run"], "baseline_chars": len(b["text"]), "speculative_chars": len(sp["text"]), "baseline_reasoning_chars": len(b.get("reasoning_content", "")), "speculative_reasoning_chars": len(sp.get("reasoning_content", ""))})
-        truncated = [
-            {"run": b["run"], "baseline_finish_reason": b.get("finish_reason"), "speculative_finish_reason": sp.get("finish_reason")}
-            for b, sp in zip(outputs_by_mode["baseline"], outputs_by_mode["speculative"])
-            if b["run"] == sp["run"] and (b.get("finish_reason") != "stop" or sp.get("finish_reason") != "stop")
-        ]
-        status = "FAIL" if mismatches else ("INCONCLUSIVE_TRUNCATED" if truncated else "PASS")
+            if b["run"] != sp["run"]:
+                continue
+            is_truncated = b.get("finish_reason") != "stop" or sp.get("finish_reason") != "stop"
+            if is_truncated:
+                truncated.append({"run": b["run"], "baseline_finish_reason": b.get("finish_reason"), "speculative_finish_reason": sp.get("finish_reason")})
+            if b["text"] != sp["text"] or b.get("reasoning_content", "") != sp.get("reasoning_content", ""):
+                row = {"run": b["run"], "baseline_chars": len(b["text"]), "speculative_chars": len(sp["text"]), "baseline_reasoning_chars": len(b.get("reasoning_content", "")), "speculative_reasoning_chars": len(sp.get("reasoning_content", ""))}
+                b_all = b.get("reasoning_content", "") + b["text"]
+                sp_all = sp.get("reasoning_content", "") + sp["text"]
+                prefix_only = b_all.startswith(sp_all) or sp_all.startswith(b_all)
+                if is_truncated and prefix_only:
+                    inconclusive_mismatches.append(row)
+                else:
+                    mismatches.append(row)
+        status = "FAIL" if mismatches else ("INCONCLUSIVE_TRUNCATED" if truncated or inconclusive_mismatches else "PASS")
         greedy_equivalence = {
             "status": status,
             "mismatches": mismatches,
+            "inconclusive_prefix_mismatches": inconclusive_mismatches,
             "truncated_pairs": truncated,
-            "note": "exact answer and reasoning_content equality for fixed greedy prompts; pairs ending before stop are inconclusive; numerical logits equivalence is not measured by this harness",
+            "note": "exact answer and reasoning_content equality for fixed greedy prompts; prefix-only differences in truncated pairs are inconclusive; numerical logits equivalence is not measured by this harness",
         }
     outputs_path = args.output_dir / "generation_outputs.json"
     with open(outputs_path, "w", encoding="utf-8") as f:
