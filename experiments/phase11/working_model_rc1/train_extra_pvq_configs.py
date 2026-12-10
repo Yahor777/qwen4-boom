@@ -24,6 +24,10 @@ def main() -> None:
     t0 = time.time()
     rows = collect_teacher_rows()
     grams = gram_blocks()
+    savez_deterministic(
+        OUT / "PVQ_ENCODING_GRAM_BLOCKS.npz",
+        **{f"head{h}_value_gram_f64": grams["value"][h].astype(np.float64) for h in range(16)},
+    )
     all_rows = []
     artifacts = {}
     for cfg in CONFIGS:
