@@ -229,6 +229,9 @@ def main() -> None:
     pr34_trusted = PR34_CAPTURE.exists() and sha256_file(PR34_CAPTURE) == PR34_CAPTURE_SHA256
     if PR34_CAPTURE.exists() and not pr34_trusted:
         print({"event": "phase10_pr34_capture_rejected", "reason": "sha256 mismatch; pickle-capable capture not trusted"}, flush=True)
+    pr34_report = OUT / "PR34_INDEPENDENT_DIAGNOSTICS.csv"
+    if not pr34_trusted and pr34_report.exists():
+        pr34_report.unlink()
     if pr34_trusted:
         # The object-dtype domain array requires pickle.  It is loaded only after pinning the exact
         # trusted PR34 artifact hash; a replaced/modified capture is rejected above.
@@ -291,7 +294,7 @@ def main() -> None:
                     "pvq_relative_reduction_vs_scalar1": float(1.0 - np.mean(vv["value_rel_l2"]) / (np.mean(vs["value_rel_l2"]) + 1e-30)),
                     "evidence": "MEASURED PR34 compact capture diagnostic; source embedding reduced to float16 and query tensors missing",
                 })
-        write_csv(OUT / "PR34_INDEPENDENT_DIAGNOSTICS.csv", pr34_rows)
+        write_csv(pr34_report, pr34_rows)
 
     print({"event": "phase10_functional_evaluation", "rows": len(result_rows), "best_lambda_calibration": best_lam, "lambda_scores": lam_scores, "wall_time_s": time.time() - t0})
 
