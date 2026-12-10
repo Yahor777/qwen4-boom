@@ -41,7 +41,7 @@ if (-not (Test-Path $DflashPatch)) {
 # If this script previously applied the integration patch, remove it before the
 # cleanliness check so reruns are deterministic. The reverse application is
 # expected to fail on a fresh checkout, so do not use Invoke-Checked here.
-& git -C $LlamaCppDir apply --reverse --check $DflashPatch 2>$null
+& git -C $LlamaCppDir apply --quiet --reverse --check $DflashPatch
 if ($LASTEXITCODE -eq 0) {
     Invoke-Checked git @('-C', $LlamaCppDir, 'apply', '--reverse', $DflashPatch)
 }
