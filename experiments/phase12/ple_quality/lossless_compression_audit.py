@@ -213,16 +213,20 @@ def open_block_archive(path: Path) -> dict:
     return x
 
 
-def independent_decode_row_open(x: dict, row_index: int) -> np.ndarray:
-    block = row_index // x["block_size"]
+def decode_archive_block(x: dict, block: int) -> np.ndarray:
     start = block * x["block_size"]
     rows_in_block = min(x["rows"] - start, x["block_size"])
     off, ln = x["entries"][block]
     comp = x["blob"][off:off + ln]
     rawt = x["decompressor"].decompress(comp, max_output_size=rows_in_block * x["payload_len"])
-    heads = x["heads"]
-    raw = block_transform(rawt, rows_in_block, x["payload_len"], heads[start:start + rows_in_block], x["manifest"]["transform"], inverse=True)
-    return np.frombuffer(raw, dtype=np.uint8).reshape(rows_in_block, x["payload_len"])[row_index - start].copy()
+    raw = block_transform(rawt, rows_in_block, x["payload_len"], x["heads"][start:start + rows_in_block], x["manifest"]["transform"], inverse=True)
+    return np.frombuffer(raw, dtype=np.uint8).reshape(rows_in_block, x["payload_len"])
+
+
+def independent_decode_row_open(x: dict, row_index: int) -> np.ndarray:
+    block = row_index // x["block_size"]
+    start = block * x["block_size"]
+    return decode_archive_block(x, block)[row_index - start].copy()
 
 
 def independent_decode_row(path: Path, row_index: int) -> np.ndarray:
@@ -272,6 +276,11 @@ def main() -> None:
                 got = independent_decode_row_open(archive, int(idx))
                 decode_times.append(time.perf_counter_ns() - ts)
                 mismatches += int(not np.array_equal(got, payload[idx]))
+            for block in range(len(archive["entries"])):
+                start = block * archive["block_size"]
+                got_block = decode_archive_block(archive, block)
+                expected = payload[start:start + len(got_block)]
+                mismatches += int(np.sum(np.any(got_block != expected, axis=1)))
             full_raw = 160_003_086 * payload.shape[1]
             projected_compressed = int(round(full_raw * info["compression_ratio_vs_raw_payload"]))
             rows.append({
