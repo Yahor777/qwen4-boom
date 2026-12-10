@@ -79,3 +79,21 @@ def test_scalar2_control_vectors_decode_bit_exact():
     z = np.load(p)
     dec = decode_rows("scalar_lloyd2_rms", z["scalar2_payload"], z["head"].astype(np.int8))
     assert np.array_equal(bf16_bits(dec), z["decoded_bf16_bits"])
+
+
+def test_block_archive_exact_random_access_roundtrip(tmp_path):
+    from lossless_compression_audit import decode_archive_block, independent_decode_row_open, open_block_archive, write_block_archive
+
+    rng = np.random.default_rng(4)
+    payload = rng.integers(0, 256, size=(11, 17), dtype=np.uint8)
+    row_ids = np.arange(11, dtype=np.uint32)
+    heads = (np.arange(11, dtype=np.uint8) % 2).astype(np.uint8)
+    path = tmp_path / "mini.pllz"
+    write_block_archive(path, "scalar_lloyd1_rms", payload, row_ids, heads, 4, "raw")
+    archive = open_block_archive(path)
+    for row in range(len(payload)):
+        assert np.array_equal(independent_decode_row_open(archive, row), payload[row])
+    for block in range(len(archive["entries"])):
+        start = block * archive["block_size"]
+        got = decode_archive_block(archive, block)
+        assert np.array_equal(got, payload[start:start + len(got)])
