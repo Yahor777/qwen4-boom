@@ -834,12 +834,33 @@ def main() -> None:
     else:
         np.savez_compressed(outdir / "POSITION_ALIGNED_RESIDUALS.npz", residual=np.zeros((0, 2048), dtype=np.float16))
 
+    execution_examples = {}
+    for r, bgu, bd in [(352, 2, 2), (578, 1, 2), (833, 2, 1), (1488, 1, 1)]:
+        # Top8 amortizes the shared projection over eight active experts.  MACs are
+        # multiply-accumulate operations per token per active expert; bytes read are
+        # compressed payload bytes actually touched per token per active expert.
+        shared_mac = 2048 * r / 8
+        gu_mac = 2 * 512 * r
+        down_mac = 2048 * 512
+        shared_bytes = 2048 * r * 2 / 8
+        gu_bytes = 2 * 512 * r * bgu / 8
+        down_bytes = 2048 * 512 * bd / 8
+        execution_examples[f"r{r}_gu{bgu}bit_down{bd}bit"] = {
+            "macs_per_token_per_active_expert": int(shared_mac + gu_mac + down_mac),
+            "original_bf16_macs_per_token_per_active_expert": int(2 * 512 * 2048 + 2048 * 512),
+            "amortized_compressed_bytes_read_per_token_per_active_expert": int(shared_bytes + gu_bytes + down_bytes),
+            "original_bf16_bytes_read_per_active_expert": int(3 * 2048 * 512 * 2),
+            "dense_materialization_required": False,
+            "measurement_status": "ANALYTICAL_EXECUTION_ACCOUNTING_NOT_KERNEL_MEASURED",
+        }
     physical = {
         "budget_bytes": BUDGET_BYTES,
         "expert_params_per_expert": EXPERT_PARAMS,
         "total_original_expert_params": TOTAL_EXPERT_PARAMS,
         "shared_basis_formula": "40*2048*r*2 + 40*256*2*512*r*b_gu/8 + 40*256*2048*512*b_down/8",
         "conservative_row_scale_bytes": conservative_scale_bytes(),
+        "execution_examples": execution_examples,
+        "lowbit_execution_note": "optimized low-bit controls are actual encode/decode quality measurements, but no fused CPU kernel, decode latency or peak-RSS deployment measurement is claimed",
         "metadata_not_included": ["codebooks", "block bitmaps", "entropy indexes", "alignment padding", "routing changes", "non-expert tensors"],
         "note": "oracle basis rows are not deployable models; low-bit controls have actual encode/decode bytes per expert but bounded coverage",
     }
