@@ -62,8 +62,15 @@ foreach ($job in $kernelJobs) {
         )) {
             $spv = Join-Path $spvDir "$($job.Shader).spv"
             $cmdArgs = @($job.Mode, $spv, "$($shape.Rows)", "$($shape.Cols)", "$batch", "$Iterations", "$($shape.Width)")
-            $lines = & $bench @cmdArgs 2>&1
-            if ($LASTEXITCODE -ne 0) {
+            $exitCode = 0
+            try {
+                $lines = @(& $bench @cmdArgs 2>&1 | ForEach-Object { "$_" })
+                $exitCode = $LASTEXITCODE
+            } catch {
+                $lines = @($_ | Out-String)
+                $exitCode = 1
+            }
+            if ($exitCode -ne 0) {
                 $line = "$($job.Label)-$($shape.Name),$($shape.Width),$($shape.Rows),$($shape.Cols),$batch,$Iterations,0,0,0,0,0,0,0,0,0,BLOCKED,UNKNOWN,,0,0," + ($lines -join ' ')
                 Add-Content -Encoding UTF8 $csv $line
             } else {
