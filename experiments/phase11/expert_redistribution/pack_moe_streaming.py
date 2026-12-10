@@ -63,8 +63,10 @@ def main() -> None:
             kept = raw["kept_experts"]
         else:
             cands = raw.get("candidates", {})
-            chosen = cands.get("influence_k120_B") or (next(iter(cands.values())) if cands else {})
-            kept = chosen.get("kept_experts")
+            matches = [c for k, c in cands.items() if int(c.get("k", -1)) == args.k]
+            if len(matches) != 1:
+                raise RuntimeError(f"candidate registry has {len(matches)} entries for k={args.k}; need exactly 1")
+            kept = matches[0].get("kept_experts")
 
     manifest_layers = []
     for layer in [int(x) for x in args.layers.split(",")]:

@@ -76,8 +76,10 @@ def main() -> None:
             kept = raw["kept_experts"]
         else:
             cands = raw.get("candidates", {})
-            chosen = cands.get("influence_k120_B") or (next(iter(cands.values())) if cands else {})
-            kept = chosen["kept_experts"]
+            matches = [c for c in cands.values() if int(c.get("k", -1)) == 120]
+            if len(matches) != 1:
+                raise RuntimeError(f"candidate registry has {len(matches)} entries for k=120; need exactly 1")
+            kept = matches[0]["kept_experts"]
     else:
         cal_freq = Counter()
         for r in cal_rows:

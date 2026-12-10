@@ -38,6 +38,7 @@ def quantize_rowwise(W: np.ndarray, bits: int) -> tuple[np.ndarray, np.ndarray]:
     amax = np.abs(W).max(axis=1, keepdims=True).astype(np.float32)
     amax = np.maximum(amax, 1e-12)
     scale = (amax / qmax).astype(np.float32)
+    scale = scale.astype(np.float16).astype(np.float32)  # fp16 is the stored precision; quantize against it
     q = np.round(W / scale).clip(-qmax, qmax).astype(np.int8)
     return q, scale.squeeze(1).astype(np.float16)
 

@@ -573,7 +573,7 @@ def main() -> None:
                     for e in kept:
                         if e in downs and e not in d_use:
                             d_use[e] = downs[e].clone()
-                    lam_used = lam_grid[0]
+                    lam_used = lam_init
                     history = hist
                 else:
                     raise ValueError(method)

@@ -297,7 +297,7 @@ def main() -> None:
     if pareto_path.exists():
         existing = list(csv.DictReader(open(pareto_path)))
         def rowkey(r):
-            return (r.get("layer"), r.get("selection"), r.get("k"), r.get("method"), r.get("bits"), r.get("stage"), r.get("split"))
+            return tuple(str(r.get(f)) for f in ("layer", "selection", "k", "method", "bits", "stage", "split"))
         newkeys = {rowkey(r) for r in pareto_rows}
         pareto_rows = [r for r in existing if rowkey(r) not in newkeys] + pareto_rows
     keys = sorted({kk for r in pareto_rows for kk in r.keys()})
@@ -317,10 +317,16 @@ def main() -> None:
             combined = {"format_version": "1.0", "candidates": {}}
     else:
         combined = {"format_version": "1.0", "candidates": {}}
+    if "kept_experts" in combined:
+        # legacy flat format: migrate into the nested registry so the top-level
+        # list cannot shadow freshly regenerated candidates
+        legacy = {f: combined.pop(f) for f in ("layer", "selection", "k", "method", "kept_experts", "budget_bytes_projected_40layers", "note") if f in combined}
+        lk = f"l{legacy.get('layer')}_{legacy.get('selection')}_k{legacy.get('k')}_{legacy.get('method')}"
+        combined.setdefault("candidates", {}).setdefault(lk, legacy)
     combined.setdefault("candidates", {})
     combined["note"] = "diagnostic candidates; NOT quality-validated (see DECISION.md). kept_experts are layer-10 calibration-derived."
     combined["diagnostic_baseline"] = "quantize-only control rows in MOE_PARETO.csv"
-    ckey = f"{args.selection}_k{args.k}_{args.method}"
+    ckey = f"l{layer}_{args.selection}_k{args.k}_{args.method}"
     combined["candidates"][ckey] = {
         "layer": layer, "selection": args.selection, "k": args.k, "method": args.method,
         "kept_experts": kept,

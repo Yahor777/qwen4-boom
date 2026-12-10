@@ -10,8 +10,10 @@ fetches only pinned first-dim expert slices from `Qwen/Qwen4-35B-A3B` revision
   `capture_manifest.json`; corpus/domain labels sha256-validated);
 - document-disjoint calibration/validation/test splits inherited from Phase 8
   (chunks assigned indivisibly; boundary-crossing documents excluded);
-- calibration is further split document-disjoint into calfit (85%) and
-  calhold (15%); hyperparameters use calhold only. Validation/test never fit anything.
+- calibration is further split into calfit (85%) and calhold (15%) by whole
+  512-row chunks (chunk-indivisible, so attention context cannot leak holdout
+  text into fit rows sharing a chunk); hyperparameters use calhold only.
+  Validation/test never fit anything.
 
 ## Runs
 
