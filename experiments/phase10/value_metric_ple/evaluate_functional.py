@@ -19,10 +19,11 @@ sys.path.insert(0, str(ROOT / "experiments" / "phase8" / "ple_deployment"))
 from phase5_common import SCALAR_LLOYD_CENTERS, bf16_round_np  # noqa: E402
 from phase9_common import HEADS, WIDTH, decomposed_ple_forward, load_teacher, load_weights, rel_l2  # noqa: E402
 from runtime_reference import scalar_scale  # noqa: E402
-from phase10_common import OUT, PR34_CAPTURE, collect_teacher_rows, gram_blocks, unpack_signs, value_metrics, write_csv  # noqa: E402
+from phase10_common import OUT, PR34_CAPTURE, collect_teacher_rows, gram_blocks, sha256_file, unpack_signs, value_metrics, write_csv  # noqa: E402
 from run_binary_metric_optimization import exact_scale_index, nearest_log_scale  # noqa: E402
 
 LAMBDA_KEYS = ("0.01", "0.03", "0.1")
+PR34_CAPTURE_SHA256 = "338b6fdfcf3f14c1168b632d4221a87a142fd1b38bf9905140fb5c5eb67f1c55"
 
 
 def decode_variant(codes: dict, name: str) -> np.ndarray:
@@ -225,7 +226,12 @@ def main() -> None:
     # PR34 compact independent diagnostic.  The capture is float16/reduced precision and lacks
     # query tensors, so this is a value-reconstruction diagnostic only, not full causal validation.
     pr34_rows = []
-    if PR34_CAPTURE.exists():
+    pr34_trusted = PR34_CAPTURE.exists() and sha256_file(PR34_CAPTURE) == PR34_CAPTURE_SHA256
+    if PR34_CAPTURE.exists() and not pr34_trusted:
+        print({"event": "phase10_pr34_capture_rejected", "reason": "sha256 mismatch; pickle-capable capture not trusted"}, flush=True)
+    if pr34_trusted:
+        # The object-dtype domain array requires pickle.  It is loaded only after pinning the exact
+        # trusted PR34 artifact hash; a replaced/modified capture is rejected above.
         cap = np.load(PR34_CAPTURE, allow_pickle=True)
         exact_emb = cap["selected_exact_embedding_f16"].astype(np.float32)
         scalar_emb = cap["selected_scalar1_embedding_f16"].astype(np.float32)
