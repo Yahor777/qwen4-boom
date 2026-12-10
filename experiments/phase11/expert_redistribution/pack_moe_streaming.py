@@ -65,11 +65,19 @@ def main() -> None:
         else:
             cands_all = list(raw.get("candidates", {}).values())
             kmatch = [c for c in cands_all if int(c.get("k", -1)) == args.k]
+            primary_layer = layers_req[0]
             def kept_for(layer):
                 exact = [c for c in kmatch if int(c.get("layer", -1)) == layer]
-                pool = exact or kmatch
+                if len(exact) == 1:
+                    return exact[0].get("kept_experts")
+                if len(exact) > 1:
+                    raise RuntimeError(f"candidate registry has {len(exact)} entries for k={args.k} layer={layer}; need exactly 1")
+                # no candidate for this layer: reuse the primary requested layer's
+                # candidate (documented cross-layer heuristic), else a unique k-match
+                primary = [c for c in kmatch if int(c.get("layer", -1)) == primary_layer]
+                pool = primary if len(primary) == 1 else kmatch
                 if len(pool) != 1:
-                    raise RuntimeError(f"candidate registry has {len(pool)} entries for k={args.k} layer={layer}; need exactly 1")
+                    raise RuntimeError(f"candidate registry has {len(pool)} fallback entries for k={args.k} layer={layer}; need exactly 1")
                 return pool[0].get("kept_experts")
             kept_by_layer = {l: kept_for(l) for l in layers_req}
 
