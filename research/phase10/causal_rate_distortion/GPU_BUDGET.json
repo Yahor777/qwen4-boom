@@ -11,7 +11,11 @@
   "planned_gpu_arms": [
     {
       "id": "value_alpha_perplexity_intermediate",
-      "alphas": [0.25, 0.5, 0.75],
+      "alphas": [
+        0.25,
+        0.5,
+        0.75
+      ],
       "estimated_wall_s_each": 24,
       "estimated_total_s": 72,
       "required": true,
@@ -19,7 +23,11 @@
     },
     {
       "id": "value_alpha_router_capture_intermediate",
-      "alphas": [0.25, 0.5, 0.75],
+      "alphas": [
+        0.25,
+        0.5,
+        0.75
+      ],
       "estimated_wall_s_each": 45,
       "estimated_total_s": 135,
       "required": true
@@ -31,5 +39,24 @@
   "direction_diagnostic_start_threshold_remaining_s": 450,
   "dflash_gpu_start_condition": "runtime compatibility and bounded integration proven before GPU; otherwise BLOCKED without spending GPU",
   "stop_rule": "do not launch optional arms if conservative remaining budget is insufficient; failed launches count toward actual cumulative accounting",
-  "commitment": "no full BF16 checkpoint download; no mixed-rate sweep repetition; no RX570 claims"
+  "commitment": "no full BF16 checkpoint download; no mixed-rate sweep repetition; no RX570 claims",
+  "actual_execution_accounting": {
+    "value_recovery_perplexity_wall_s": 124.69590830802917,
+    "value_recovery_router_wall_s": 137.49080061912537,
+    "value_direction_wall_s": 124.97759342193604,
+    "dflash_wall_s": 0.0,
+    "candidate_gpu_wall_s": 0.0,
+    "failed_gpu_launches": 0,
+    "total_gpu_wall_s": 526.5084788799286,
+    "total_gpu_wall_min": 8.775141314665477,
+    "cap_remaining_s": 373.4915211200714,
+    "peak_vram_mib_observed": 3188,
+    "gpu_processes_after_completion": "none observed by nvidia-smi",
+    "notes": [
+      "Initial alpha 0.25/0.5/0.75 runs used conservative 25 s each because first implementation completed valid GPU work but failed during CPU-side CSV serialization before writing per-run metadata; no GPU was re-burned for accounting.",
+      "DFlash and new candidates consumed no GPU because compatibility/screening did not justify execution.",
+      "First direction implementation rounded corrected rows to BF16; those superseded GPU runs are retained in cumulative accounting even though only unrounded corrected rerun is used as evidence."
+    ],
+    "superseded_direction_implementation_wall_s": 139.344176530838
+  }
 }

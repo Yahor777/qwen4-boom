@@ -51,3 +51,13 @@ Only genuinely new PR32/33/35 candidates with encoded/projected outputs, exact b
 - If alpha implementation fails correctness controls, stop quality interpretation and report BLOCKED.
 - Do not repeat PR30 mixed-rate sweep.
 - Do not treat oracle alpha as deployable compression.
+
+## Post-registered bounded refinement amendment (before refinement GPU execution)
+
+После завершения исходной pre-registered сетки `0/0.25/0.5/0.75/1` обнаружено, что alpha=0.75 не проходит worst-domain gate, а alpha=1 проходит. Чтобы не оставлять quantitative target только в виде широкого measured interval 75-100%, разрешается один дополнительно зарегистрированный refinement point `alpha=0.875` только для perplexity/logits stream. Это не замена исходной сетки, не повторный sweep и не model selection по validation: точка выбрана заранее как midpoint единственного незакрытого gate-crossing interval. Downstream router curve остаётся привязанной к исходной pre-registered сетке; refinement point помечается `POST_REGISTERED_REFINEMENT` и не используется для изменения gates.
+
+После измерения `alpha=0.875` worst-domain English mean KLD равен примерно 0.0516, то есть gate crossing остаётся в interval `(0.875, 1]`. До любого дополнительного GPU execution регистрируется последняя bounded bisection point `alpha=0.9375` только для perplexity/logits stream. Дальнейшие alpha refinements в этой фазе запрещены; если точка не пройдёт gate, результат будет reported как measured interval без дополнительного подбора.
+
+## Direction diagnostic amendment (before raw-projection GPU execution)
+
+Первый direction batch заранее использовал norm-matched vectors, чтобы отделить direction specificity от magnitude. После успешной реализации добавляются два дополнительных control arms с raw projections без renormalization: `dominant32_raw_projection` и `remaining96_raw_projection`. Они нужны только чтобы отделить effect of direction от effect of removed magnitude; random control остаётся norm-matched, а raw arms не сравниваются между собой как equal-norm interventions. Других direction refinements в этой фазе нет.
