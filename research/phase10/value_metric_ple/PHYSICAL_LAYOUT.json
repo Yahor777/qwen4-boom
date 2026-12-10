@@ -1,0 +1,32 @@
+{
+  "bf16_rounding": "IEEE754 float32 round-to-nearest-even truncation to high 16 bits",
+  "binary_sign_scale_layout": {
+    "byte_16": "uint8 scale index into the per-head BF16 scale codebook",
+    "bytes_0_to_15": "packed sign bits; unpack bit b of byte j corresponds to coordinate b+8*j, bit=1 means +1 and bit=0 means -1",
+    "decode": "q_bf16 = BF16_ROUND(scale_codebook[head][scale_index] * sign)",
+    "shared_metadata_bytes": 8256,
+    "total_bytes": 2720069184,
+    "total_decimal_gb": 2.720069184
+  },
+  "diagnostic_status": "local codec/runtime vectors only; no downstream KLD/PPL claim",
+  "format_version": 1,
+  "heads_per_token": 16,
+  "payload_bytes_per_row": 17,
+  "pvq_b8_k256_layout": {
+    "byte_16": "uint8 scale index into the per-head BF16 scale codebook",
+    "bytes_0_to_15": "uint8 codeword indices for sixteen consecutive width-8 blocks",
+    "decode": "concatenate BF16 shape codebook entries selected by block indices, then q_bf16 = BF16_ROUND(scale * shape)",
+    "header_bytes": 64,
+    "shared_metadata_bytes": 1056832,
+    "shared_scale_codebook_bytes": 8192,
+    "shared_shape_codebook_bytes": 1048576,
+    "total_bytes": 2721117760,
+    "total_decimal_gb": 2.72111776
+  },
+  "row_order": "token-major then head 0..15; heads 0..7 bigram, heads 8..15 trigram; same hashing/layout as Phase8 PLE_RUNTIME_SPEC.md",
+  "row_width": 128,
+  "total_rows": 160003584,
+  "trailing_unaddressed_rows": 498,
+  "valid_addressed_row_end_exclusive": 160003086,
+  "validation_policy": "validation/test rows never fit codebooks, scales, selectors or thresholds; every row is encoded from its own original value"
+}
