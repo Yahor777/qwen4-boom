@@ -55,6 +55,11 @@ $KnownSecondShardSha256 = @(
     '537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e'
 )
 
+$KnownMmprojSha256 = @(
+    'db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e',
+    '93d26db1c905ea7fe0635cd85ff7622c477b94dc5d6fbe3f9926a14ad123d69a'
+)
+
 if (-not $LlamaServer) {
     $candidates = @(
         (Join-Path $BuildDir 'bin\Release\llama-server.exe'),
@@ -85,6 +90,9 @@ if (-not $SkipHashCheck) {
     }
     if ($TargetModel -match '00001-of-00002\.gguf$') {
         Test-FileSha256Any -Path $second -Expected $KnownSecondShardSha256 -Label 'target second shard'
+    }
+    if ($Mmproj) {
+        Test-FileSha256Any -Path $Mmproj -Expected $KnownMmprojSha256 -Label 'mmproj'
     }
     if ($DraftModel) {
         if ($DraftModel.EndsWith('Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf')) { Test-FileSha256 -Path $DraftModel -Expected 'a03cca1d7211e663fd032689fe8c128c7d7e8cb47f19632747875fa75cee0cac' -Label 'draft' }
