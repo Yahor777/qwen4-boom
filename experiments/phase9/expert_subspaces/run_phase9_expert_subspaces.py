@@ -262,18 +262,19 @@ def eval_expert_projection(
                 hq = hz @ Db.T
                 gq, uq = g0, u0
             yq = hq @ dt.T
-            out["variants"][variant][r] = {
+            metrics = {
                 "g_rel": rel_rows(gq, g0),
                 "u_rel": rel_rows(uq, u0),
                 "sign_flip": ((gq * g0) < 0).float().mean(dim=1).numpy().astype(np.float64),
                 "h_rel": rel_rows(hq, h0),
                 "y_rel": rel_rows(yq, y0),
                 "x_rel": xrec.numpy().astype(np.float64),
-                "y": yq,
-                "h": hq,
-                "g_proj": gq,
-                "u_proj": uq,
             }
+            if variant == "joint_gate_up":
+                # Residual/correction diagnostics need the projected output.  Other
+                # large intermediate tensors are deliberately not retained per rank.
+                metrics["y"] = yq
+            out["variants"][variant][r] = metrics
     return out
 
 
