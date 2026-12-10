@@ -75,6 +75,7 @@ def stream_chat(url, payload, timeout):
     last_content_t = None
     intervals = []
     text_parts = []
+    reasoning_parts = []
     final = {}
     with urllib.request.urlopen(req, timeout=timeout) as r:
         for raw in r:
@@ -91,25 +92,33 @@ def stream_chat(url, payload, timeout):
             final.update({k: v for k, v in obj.items() if k in ("usage", "timings", "model", "created")})
             now = time.perf_counter()
             content = ""
+            reasoning = ""
             choices = obj.get("choices") or []
             if choices:
                 choice = choices[0]
                 delta = choice.get("delta")
-                if isinstance(delta, dict) and isinstance(delta.get("content"), str):
-                    content = delta["content"]
+                if isinstance(delta, dict):
+                    if isinstance(delta.get("content"), str):
+                        content = delta["content"]
+                    if isinstance(delta.get("reasoning_content"), str):
+                        reasoning = delta["reasoning_content"]
                 elif isinstance(choice.get("text"), str):
                     content = choice["text"]
                 elif isinstance(choice.get("message"), dict) and isinstance(choice["message"].get("content"), str):
                     content = choice["message"]["content"]
-            if content:
+            if content or reasoning:
                 if first_content_s is None:
                     first_content_s = now - started
                 if last_content_t is not None:
                     intervals.append(now - last_content_t)
                 last_content_t = now
-                text_parts.append(content)
+                if content:
+                    text_parts.append(content)
+                if reasoning:
+                    reasoning_parts.append(reasoning)
             if isinstance(obj.get("choices"), list) and obj["choices"]:
                 final["last_choice"] = obj["choices"][0]
+    final["reasoning_content"] = "".join(reasoning_parts)
     wall_s = time.perf_counter() - started
     return final, "".join(text_parts), first_content_s, intervals, wall_s
 
@@ -230,7 +239,7 @@ def run_mode(args, speculative):
             timings = data.get("timings") or {}
             if not text:
                 text = response_text(data)
-            outputs.append({"run": run, "prompt": prompt, "text": text})
+            outputs.append({"run": run, "prompt": prompt, "text": text, "reasoning_content": data.get("reasoning_content", "")})
             metric_prompt_tokens = after.get("prompt_tokens_total", 0.0) - before.get("prompt_tokens_total", 0.0)
             metric_pred_tokens = after.get("tokens_predicted_total", 0.0) - before.get("tokens_predicted_total", 0.0)
             metric_prompt_s = after.get("prompt_seconds_total", 0.0) - before.get("prompt_seconds_total", 0.0)
@@ -342,12 +351,12 @@ def main(argv=None):
     if "baseline" in outputs_by_mode and "speculative" in outputs_by_mode:
         mismatches = []
         for b, sp in zip(outputs_by_mode["baseline"], outputs_by_mode["speculative"]):
-            if b["run"] == sp["run"] and b["text"] != sp["text"]:
-                mismatches.append({"run": b["run"], "baseline_chars": len(b["text"]), "speculative_chars": len(sp["text"])})
+            if b["run"] == sp["run"] and (b["text"] != sp["text"] or b.get("reasoning_content", "") != sp.get("reasoning_content", "")):
+                mismatches.append({"run": b["run"], "baseline_chars": len(b["text"]), "speculative_chars": len(sp["text"]), "baseline_reasoning_chars": len(b.get("reasoning_content", "")), "speculative_reasoning_chars": len(sp.get("reasoning_content", ""))})
         greedy_equivalence = {
             "status": "PASS" if not mismatches else "FAIL",
             "mismatches": mismatches,
-            "note": "exact text equality for fixed greedy prompts; numerical logits equivalence is not measured by this harness",
+            "note": "exact answer and reasoning_content equality for fixed greedy prompts; numerical logits equivalence is not measured by this harness",
         }
     outputs_path = args.output_dir / "generation_outputs.json"
     with open(outputs_path, "w", encoding="utf-8") as f:
