@@ -6,8 +6,16 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-Write-Host "Phase 9 microbenchmark root: $Root"
+$ScriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+if (Test-Path (Join-Path $ScriptRoot "CMakeLists.txt")) {
+  $ProjectRoot = $ScriptRoot
+} else {
+  $ProjectRoot = [System.IO.Path]::GetFullPath((Join-Path $ScriptRoot "../../../experiments/phase9/execution_breakthrough"))
+}
+if (-not (Test-Path (Join-Path $ProjectRoot "CMakeLists.txt"))) { throw "Phase 9 benchmark project not found at $ProjectRoot" }
+$Root = $ProjectRoot
+Write-Host "Phase 9 microbenchmark project root: $ProjectRoot"
+Write-Host "Phase 9 local result root: $ScriptRoot"
 Write-Host "This script downloads no model files and no external dependencies."
 
 function Require-Command([string]$Name) {
