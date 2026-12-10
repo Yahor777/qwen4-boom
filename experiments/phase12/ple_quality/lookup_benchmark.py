@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import mmap
 import os
 import struct
 import time
@@ -27,7 +28,8 @@ def align64(x: int) -> int:
 
 class BlockArchiveReader:
     def __init__(self, path: Path):
-        self.blob = path.read_bytes()
+        self._file = path.open("rb")
+        self.blob = mmap.mmap(self._file.fileno(), 0, access=mmap.ACCESS_READ)
         magic, version, rows, payload_len, block_size, codec_id, transform_id, dir_off, payload_off, file_size, manifest_len = HEADER.unpack_from(self.blob, 0)
         if magic != MAGIC or version != 1 or file_size != len(self.blob):
             raise ValueError("bad archive")
