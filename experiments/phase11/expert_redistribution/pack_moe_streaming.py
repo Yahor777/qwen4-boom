@@ -70,7 +70,7 @@ def main() -> None:
         with open(blob_path, "wb") as fout:
             for e in kept:
                 g, u, d, hg, hd = p8.load_bf16_expert(ck, layer, e)
-                buf = moe_codec.encode_expert(g.astype(np.float32), u.astype(np.float32), d.astype(np.float32), d.astype(np.float32), args.bits)
+                buf = moe_codec.encode_expert(g.astype(np.float32), u.astype(np.float32), d.astype(np.float32), args.bits)
                 fout.write(buf)
                 total += len(buf)
                 layer_entries.append({"expert": e, "offset": total - len(buf), "bytes": len(buf)})

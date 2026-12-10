@@ -3,7 +3,7 @@
 Статус: измерения layer 10 (diagnostic canonical layer), CPU-only, exact BF16 teacher reference,
 document-disjoint splits. validation/test не использовались ни для чего кроме оценки.
 
-## Verdict (preliminary, обновляется по завершении D/E snapshots)
+## Verdict
 
 **NO-GO для bounded-calibration redistribution как quality path; формат MQE1 и packed
 bounded slices переданы как diagnostic baseline.**
@@ -18,7 +18,10 @@ D = nonlinear Adam fine-tune; E = D+router.
 | k120 A | 0.185 | 0.221/0.212(freq) | 0.217/0.215 | control |
 | k120 B | 0.148 | 0.230 | 0.226 | хуже control |
 | k120 C | 0.152 | 0.233 | 0.228 | хуже control |
-| k120 D (100 Adam steps) | **0.006** | **0.284** | — | catastrophic overfit |
+| k120 D (80 Adam steps) | **0.005** | **0.284** | 0.277 | catastrophic overfit |
+| k120 E | 0.009 | 0.284 | 0.277 | = D |
+| k64 D | 0.005 | **0.507** | 0.526 | catastrophic overfit |
+| k64 E | 0.009 | 0.508 | 0.526 | = D |
 | k64 A | 0.461 | 0.440 | 0.475 | control |
 | k64 B | 0.373 | 0.430 | 0.457 | лучше control на −0.01…−0.02 |
 | k64 C | 0.379 | 0.432 | 0.459 | ≈B |
@@ -34,9 +37,14 @@ k125 NNLS oracle 0.188 — EWU recovery при k120 не приближаетс�
    что в 4+ раза выше gate 0.05. Lambda выбрана на document-disjoint calhold — перенос
    отсутствует не из-за неправильной регуляризации, а из-за природы сигнала.
 
-2. **Nonlinear Adam recovery демонстрирует полное запоминание без переноса.**
-   Fit loss 0.006 при validation 0.284 (хуже control 0.221): 377M параметров на ~4700
-   документов — модель запоминает calibration positions, а не переносимые функции.
+2. **Nonlinear Adam recovery демонстрирует полное запоминание без переноса на всей
+   траектории обучения.** Snapshot analysis (k120, валидация): даже после ОДНОГО Adam step
+   (calfit error уже 0.054) validation сразу 0.289 — хуже control 0.221 — и остаётся плоской
+   0.289→0.284 до step 80, в то время как calfit падает 0.054→0.005. Не существует operating
+   point с переносом: весь spectrum от tiny updates (B, lam=30) через single-step до full
+   training либо нейтрален/вреден (k120), либо даёт лишь −0.01…−0.02 (k64 B). Router co-training
+   (E) не отличается от D (0.2844 vs 0.2843) — как и предсказывал Phase 10 oracle ceiling:
+   перевзвешивание неизменённых функций ограничено 0.188 даже с oracle per-token coefficients.
 
 3. **Механизм отказа — не инактивация gates.** Foreign tokens активируют expert hidden
    features с нормой 0.60–0.96 от home tokens (EXPERT_RECOVERY.csv). Features активны,
