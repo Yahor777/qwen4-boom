@@ -30,8 +30,9 @@ int main(int argc, char** argv) {
     std::vector<float> out(n_el);
     tr->to_float(buf.data(), out.data(), n_el);
     FILE* g = fopen(fout, "wb");
-    fwrite(out.data(), 4, n_el, g);
-    fclose(g);
+    if (!g) { fprintf(stderr, "open out fail\n"); return 2; }
+    if (fwrite(out.data(), 4, n_el, g) != (size_t)n_el) { fprintf(stderr, "write fail (disk full?)\n"); fclose(g); return 4; }
+    if (fclose(g) != 0) { fprintf(stderr, "close fail\n"); return 4; }
     printf("ok %s: %zu bytes -> %lld floats (type_size %zu, block %ld)\n", fin, n_bytes, (long long)n_el, tsz, (long)bs);
     return 0;
 }
