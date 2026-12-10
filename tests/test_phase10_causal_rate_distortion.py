@@ -62,6 +62,15 @@ def test_direction_effects_cover_norm_and_raw_controls():
     assert "none; raw projection" in all_rows["dominant32_raw_projection"]["norm_matching"]
 
 
+def test_direction_capture_reuse_requires_exact_fingerprint():
+    source = (ROOT / "experiments/phase10/causal_rate_distortion/run_value_directions.py").read_text()
+    assert "capture_fingerprint" in source
+    assert "candidate.get(\"capture_fingerprint\") == expected_fingerprint" in source
+    assert "--skip-gpu requires a fingerprint-valid existing capture" in source
+    summary = json.loads((OUT / "VALUE_DIRECTION_SUMMARY.json").read_text())
+    assert "exact fingerprint" in summary["capture_reuse_policy"]
+
+
 def test_blocked_or_rejected_workloads_do_not_fabricate_acceptance():
     acc = rows("DFLASH_ACCEPTANCE.csv")
     assert acc[0]["status"] == "BLOCKED"

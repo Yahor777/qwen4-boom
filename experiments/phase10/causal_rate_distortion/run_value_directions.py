@@ -3,6 +3,7 @@
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 import subprocess
@@ -23,6 +24,31 @@ ARMS = {
     "dominant32_raw_projection": {"causal": "value_dir_dominant_raw"},
     "remaining96_raw_projection": {"causal": "value_dir_remaining_raw"},
 }
+
+QWEN_SOURCE = Path("/home/ubuntu/repos/llama.cpp/src/models/qwen4exp.cpp")
+
+
+def raw_sha256_file(path):
+    h = hashlib.sha256()
+    with Path(path).open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def capture_fingerprint(causal):
+    h = hashlib.sha256()
+    h.update(causal.encode())
+    for label, path in [
+        ("directions", DIRECTIONS),
+        ("qwen_source", QWEN_SOURCE),
+        ("binary", BIN),
+        ("corpus", CORPUS),
+        ("reference", REF),
+    ]:
+        h.update(label.encode())
+        h.update(bytes.fromhex(raw_sha256_file(path)))
+    return h.hexdigest()
 
 
 def run_arm(name, causal, timeout=120):
@@ -62,7 +88,7 @@ def run_arm(name, causal, timeout=120):
     wall = time.time() - t0
     if rc != 0:
         raise RuntimeError(f"{name} failed rc={rc}; see {run_dir/'run.log'}")
-    meta = {"wall_s": wall, "peak_vram_mib": peak, "tokens": str(tokens), "source": "MEASURED new phase10 direction run"}
+    meta = {"wall_s": wall, "peak_vram_mib": peak, "tokens": str(tokens), "capture_fingerprint": capture_fingerprint(causal), "source": "MEASURED new phase10 direction run"}
     (run_dir / "run_meta.json").write_text(json.dumps(meta, indent=2) + "\n")
     return meta
 
@@ -80,16 +106,22 @@ def main():
             continue
         existing = DATA / name / "tokens.csv"
         meta_path = DATA / name / "run_meta.json"
-        if args.skip_gpu or existing.exists():
-            if not existing.exists():
-                raise RuntimeError(f"--skip-gpu requires existing capture for {name}")
-            if meta_path.exists():
-                meta = json.loads(meta_path.read_text())
-            else:
-                meta = {"wall_s": 25.0, "peak_vram_mib": 3102, "source": "MEASURED existing capture; conservative reconstructed wall"}
+        expected_fingerprint = capture_fingerprint(spec["causal"])
+        reuse = False
+        meta = None
+        if existing.exists() and meta_path.exists():
+            candidate = json.loads(meta_path.read_text())
+            if candidate.get("capture_fingerprint") == expected_fingerprint:
+                reuse = True
+                meta = candidate
+        if reuse:
             meta["tokens"] = str(existing)
             runs[name] = meta
+        elif args.skip_gpu:
+            raise RuntimeError(f"--skip-gpu requires a fingerprint-valid existing capture for {name}")
         else:
+            if existing.exists():
+                print(f"discarding stale or unfingerprinted direction capture for {name}")
             runs[name] = run_arm(name, spec["causal"])
 
     rows = []
@@ -119,6 +151,7 @@ def main():
         "all_rows": all_rows,
         "mean_kl_ratio_vs_actual_full_residual": {name: all_rows[name]["mean_kl"] / actual for name in ARMS},
         "interpretation_warning": "dominant/remaining arms are normalized to the full residual norm; they measure direction specificity, not the effect of the raw partial residual magnitude",
+        "capture_reuse_policy": "reused direction captures require exact fingerprint of causal mode, direction artifact, qwen4exp source, runtime binary, corpus and reference",
         "direction_artifact_sha256": sha256_file(DIRECTIONS),
         "corpus_sha256": sha256_file(CORPUS),
         "reference_sha256": sha256_file(REF),
