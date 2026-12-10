@@ -36,8 +36,8 @@
 | output_influence | 0.388 | 0.180 | лучший |
 | frequency | 0.378 | 0.188 | практически равен |
 | cooperative_omp (OMP-MoE-style) | 0.432 | 0.202 | хуже frequency |
-| diversity_kcenter | 0.831 | 0.640 | catastrophic |
-| random_control | 0.725 | 0.544 | намного хуже |
+| diversity_kcenter | 0.846 | 0.587 | catastrophic |
+| random_control | 0.694 | 0.429 | намного хуже |
 
 Functional-diversity selection catastrophic — разнообразие экспертов антикоррелирует с coverage routing mass. Cooperative greedy reconstruction selection не beats frequency на реальных Qwen4 функциях. Это прямая проверка premise OMP-MoE/DPMA-подобных методов на functional level: paper claims про downstream accuracy при 50% pruning не противоречат нашему результату — downstream accuracy tolerant к 0.1–0.2 relative function error, но наш target (0.05/0.10 pre-quantization) недостижим.
 
