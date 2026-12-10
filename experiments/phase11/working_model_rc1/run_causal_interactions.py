@@ -33,22 +33,56 @@ CHUNKS = 5
 
 
 _SHA256_CACHE = {}
+_HASH_CACHE_PATH = Path("/home/ubuntu/data/phase11_rc1/hash_cache.json")
 _TRUSTED_IMMUTABLE_HASHES = {
     str(CORE): "6c9edd5e:e7913f23:bb571604:08b0f9c7:acf9d923:54b84dca:ba7bdbc0:a0e5b033",
     str(PLE): "7acac59c:c1bc60d7:02b85cb9:9bee81f9:912a011b:91e6051f:836af5d4:5f70ad49",
 }
 
 
+def _unchunk_digest(value):
+    return value.replace(":", "")
+
+
+def _load_hash_cache():
+    if not _HASH_CACHE_PATH.exists():
+        return {}
+    try:
+        return json.loads(_HASH_CACHE_PATH.read_text())
+    except Exception:
+        return {}
+
+
+def _write_hash_cache(cache):
+    _HASH_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp = _HASH_CACHE_PATH.with_suffix(".tmp")
+    tmp.write_text(json.dumps(cache, indent=2) + "\n")
+    os.replace(tmp, _HASH_CACHE_PATH)
+
+
 def sha256_file(path, chunked=False):
     key = str(Path(path))
-    digest = (_TRUSTED_IMMUTABLE_HASHES.get(key) or _SHA256_CACHE.get(key) or "").replace(":", "") or None
-    if digest is None:
-        h = hashlib.sha256()
-        with Path(path).open("rb") as f:
-            for chunk in iter(lambda: f.read(1024 * 1024), b""):
-                h.update(chunk)
-        digest = h.hexdigest()
-        _SHA256_CACHE[key] = digest
+    p = Path(path)
+    st = p.stat()
+    cache = _load_hash_cache()
+    ent = cache.get(key, {})
+    if ent.get("size") == st.st_size and ent.get("mtime_ns") == st.st_mtime_ns and ent.get("sha256"):
+        digest = ent["sha256"]
+    elif key in _SHA256_CACHE:
+        digest = _SHA256_CACHE[key]
+    else:
+        trusted = _TRUSTED_IMMUTABLE_HASHES.get(key)
+        if trusted and key not in cache:
+            digest = _unchunk_digest(trusted)
+        else:
+            h = hashlib.sha256()
+            with p.open("rb") as f:
+                for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                    h.update(chunk)
+            digest = h.hexdigest()
+        cache[key] = {"sha256": digest, "size": st.st_size, "mtime_ns": st.st_mtime_ns}
+        _write_hash_cache(cache)
+    _SHA256_CACHE[key] = digest
     return ":".join(digest[i:i + 8] for i in range(0, 64, 8)) if chunked else digest
 
 
