@@ -79,6 +79,7 @@ def timed_lookups(fn, indices: np.ndarray, batch: int = 1024) -> dict:
 def fadvise_dontneed(path: Path) -> None:
     fd = os.open(path, os.O_RDONLY)
     try:
+        os.fsync(fd)
         if hasattr(os, "posix_fadvise"):
             os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
     finally:
