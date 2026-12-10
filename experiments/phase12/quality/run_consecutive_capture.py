@@ -141,7 +141,7 @@ def run_imatrix(name, student=False, timeout=180):
         "QWEN_ACT_MAX_PER_TENSOR": "5000",
         "QWEN_ACT_NAME_FILTER": "blk.9.ffn_gate_exps,blk.10.ffn_gate_exps,blk.11.ffn_gate_exps",
         "QWEN_PERTURB_CTX": "512",
-        "QWEN_PERTURB_NSEQ": "4",
+        "QWEN_PERTURB_NSEQ": "1",
     })
     if student:
         env.update({
@@ -177,7 +177,7 @@ def run_perplexity(name, student=False, timeout=150, generate_reference=False, e
         "QWEN_CAPTURE_MOE_LAYERS": "9,10,11",
         "QWEN_CAPTURE_MOE_DIR": str(run / "moe"),
         "QWEN_PERTURB_CTX": "512",
-        "QWEN_PERTURB_NSEQ": "4",
+        "QWEN_PERTURB_NSEQ": "1",
     })
     if student:
         env.update({
