@@ -81,6 +81,8 @@ def test_harness_has_fingerprint_staging_and_watchdog():
     assert "tokens.next.csv" in source
     assert "os.replace(staged_tokens, final_tokens)" in source
     assert "timeout=min(120.0, remaining)" in source
+    assert "total = base_spent + new_wall" in source
+    assert "save_accounting()" in source
     assert "--skip-gpu requires fingerprint-valid existing capture" in source
     assert "_HASH_CACHE_PATH" in source
     assert "st.st_mtime_ns" in source

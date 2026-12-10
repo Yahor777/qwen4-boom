@@ -336,7 +336,7 @@ def main():
     budget_path = RESEARCH / "GPU_ACCOUNTING.json"
     budget = json.loads(budget_path.read_text())
     cap = float(budget["phase11_conservative_cap_s"])
-    spent = float(budget.get("actual_execution_accounting", {}).get("total_gpu_wall_s", 0.0))
+    base_spent = float(budget.get("actual_execution_accounting", {}).get("total_gpu_wall_s", 0.0))
     failed = int(budget.get("actual_execution_accounting", {}).get("failed_gpu_launches", 0))
 
     validate_baseline_provenance()
@@ -362,6 +362,21 @@ def main():
 
     new_wall = 0.0
     peak = 0
+
+    def save_accounting():
+        accounting = budget.setdefault("actual_execution_accounting", {})
+        total = base_spent + new_wall
+        historical_peak = max(int(accounting.get("peak_vram_mib_observed", 0)), peak)
+        accounting.update({
+            "causal_interaction_fresh_gpu_wall_s": new_wall,
+            "total_gpu_wall_s": total,
+            "cap_remaining_s": cap - total,
+            "failed_gpu_launches": failed,
+            "peak_vram_mib_observed": historical_peak,
+            "completed_at_unix": time.time(),
+        })
+        budget_path.write_text(json.dumps(budget, indent=2) + "\n")
+
     for arm in arms:
         rdir = DATA / arm["name"]
         meta = validate_existing_meta(rdir, arm)
@@ -371,7 +386,7 @@ def main():
             continue
         if args.skip_gpu:
             raise RuntimeError(f"--skip-gpu requires fingerprint-valid existing capture for {arm['name']}")
-        remaining = cap - spent - new_wall
+        remaining = cap - base_spent - new_wall
         if remaining <= 0:
             raise RuntimeError("Phase11 GPU cap exhausted before causal interaction run")
         try:
@@ -381,6 +396,7 @@ def main():
             raise
         new_wall += meta["wall_s"]
         peak = max(peak, int(meta.get("peak_vram_mib", 0)))
+        save_accounting()
         runs[arm["name"]] = meta
 
     rows_by_arm = {name: read_tokens(meta["tokens"]) for name, meta in runs.items()}
@@ -492,23 +508,12 @@ def main():
         for arm in arms
         if runs[arm["name"]].get("source") == "MEASURED reused fingerprint-valid Phase11 capture"
     )
-    phase11_wall = new_wall + reused_phase11_wall
-    accounting = budget.get("actual_execution_accounting", {})
-    historical_total = max(float(accounting.get("total_gpu_wall_s", 0.0)), phase11_wall)
-    historical_peak = max(int(accounting.get("peak_vram_mib_observed", 0)), peak)
-    accounting.update({
-        "causal_interaction_new_gpu_wall_s": phase11_wall,
-        "causal_interaction_fresh_gpu_wall_s": new_wall,
-        "causal_interaction_reused_phase11_gpu_wall_s": reused_phase11_wall,
-        "total_gpu_wall_s": historical_total,
-        "cap_remaining_s": cap - historical_total,
-        "failed_gpu_launches": failed,
-        "peak_vram_mib_observed": historical_peak,
-        "completed_at_unix": time.time(),
-    })
-    budget["actual_execution_accounting"] = accounting
+    save_accounting()
+    accounting = budget["actual_execution_accounting"]
+    accounting["causal_interaction_reused_phase11_gpu_wall_s"] = reused_phase11_wall
     budget_path.write_text(json.dumps(budget, indent=2) + "\n")
-    print(json.dumps({"new_gpu_wall_s": new_wall, "total_gpu_wall_s": historical_total, "remaining_s": cap - historical_total, "gates": summary["quality_gate_results"]}))
+    total = float(accounting["total_gpu_wall_s"])
+    print(json.dumps({"new_gpu_wall_s": new_wall, "total_gpu_wall_s": total, "remaining_s": cap - total, "gates": summary["quality_gate_results"]}))
 
 
 if __name__ == "__main__":
