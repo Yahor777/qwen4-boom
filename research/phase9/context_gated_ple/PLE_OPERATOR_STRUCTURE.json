@@ -1,0 +1,299 @@
+{
+  "config": {
+    "hc_count": 4,
+    "hc_hidden_size": 8192,
+    "heads_per_ngram": 8,
+    "heads_total": 16,
+    "hidden_size": 2048,
+    "ngram_size": 3,
+    "physical_row_width": 128,
+    "ple_conv_dilation": 3,
+    "ple_conv_kernel_size": 4,
+    "ple_embed_dim": 2048,
+    "ple_layer_ids": [
+      2
+    ],
+    "rms_norm_eps": 1e-06
+  },
+  "evidence_class": "MEASURED exact local operator reproduction on real checkpoint tensors/rows; downstream end-to-end quality not measured here",
+  "exact_reproduction": {
+    "max_key_abs_error": 0.0,
+    "max_output_abs_error": 0.0,
+    "max_value_abs_error": 0.0,
+    "note": "Zero error is expected because the same exact local implementation generated the Phase5 artifact; this validates tensor plumbing/shapes, not downstream model quality.",
+    "per_sequence": [
+      {
+        "domain": "english",
+        "key_max_abs_error": 0.0,
+        "output_max_abs_error": 0.0,
+        "sequence": 0,
+        "split": "calibration",
+        "value_max_abs_error": 0.0
+      },
+      {
+        "domain": "english",
+        "key_max_abs_error": 0.0,
+        "output_max_abs_error": 0.0,
+        "sequence": 1,
+        "split": "validation",
+        "value_max_abs_error": 0.0
+      },
+      {
+        "domain": "russian",
+        "key_max_abs_error": 0.0,
+        "output_max_abs_error": 0.0,
+        "sequence": 2,
+        "split": "calibration",
+        "value_max_abs_error": 0.0
+      },
+      {
+        "domain": "russian",
+        "key_max_abs_error": 0.0,
+        "output_max_abs_error": 0.0,
+        "sequence": 3,
+        "split": "validation",
+        "value_max_abs_error": 0.0
+      },
+      {
+        "domain": "polish",
+        "key_max_abs_error": 0.0,
+        "output_max_abs_error": 0.0,
+        "sequence": 4,
+        "split": "calibration",
+        "value_max_abs_error": 0.0
+      },
+      {
+        "domain": "polish",
+        "key_max_abs_error": 0.0,
+        "output_max_abs_error": 0.0,
+        "sequence": 5,
+        "split": "validation",
+        "value_max_abs_error": 0.0
+      },
+      {
+        "domain": "math",
+        "key_max_abs_error": 0.0,
+        "output_max_abs_error": 0.0,
+        "sequence": 6,
+        "split": "calibration",
+        "value_max_abs_error": 0.0
+      },
+      {
+        "domain": "math",
+        "key_max_abs_error": 0.0,
+        "output_max_abs_error": 0.0,
+        "sequence": 7,
+        "split": "validation",
+        "value_max_abs_error": 0.0
+      },
+      {
+        "domain": "python",
+        "key_max_abs_error": 0.0,
+        "output_max_abs_error": 0.0,
+        "sequence": 8,
+        "split": "calibration",
+        "value_max_abs_error": 0.0
+      },
+      {
+        "domain": "python",
+        "key_max_abs_error": 0.0,
+        "output_max_abs_error": 0.0,
+        "sequence": 9,
+        "split": "validation",
+        "value_max_abs_error": 0.0
+      },
+      {
+        "domain": "javascript",
+        "key_max_abs_error": 0.0,
+        "output_max_abs_error": 0.0,
+        "sequence": 10,
+        "split": "calibration",
+        "value_max_abs_error": 0.0
+      },
+      {
+        "domain": "javascript",
+        "key_max_abs_error": 0.0,
+        "output_max_abs_error": 0.0,
+        "sequence": 11,
+        "split": "validation",
+        "value_max_abs_error": 0.0
+      },
+      {
+        "domain": "json_tool",
+        "key_max_abs_error": 0.0,
+        "output_max_abs_error": 0.0,
+        "sequence": 12,
+        "split": "calibration",
+        "value_max_abs_error": 0.0
+      },
+      {
+        "domain": "json_tool",
+        "key_max_abs_error": 0.0,
+        "output_max_abs_error": 0.0,
+        "sequence": 13,
+        "split": "validation",
+        "value_max_abs_error": 0.0
+      }
+    ],
+    "positions": 3584,
+    "sequences": 14
+  },
+  "gatereq_prior_art": {
+    "implementation_verified": "no official implementation/repository link found in the arXiv abstract/HTML; no code was copied",
+    "paper_verified": "arXiv:2610.35985v2 exists and describes residual 1-bit ladders plus gate-dependent per-lookup read depth",
+    "relevant_claim_not_assumed": "paper claims gate error negligible and value error dominant on DeepSeek-V4.1/Qwen3.8; Phase9 tests this independently on Qwen4",
+    "storage_warning": "its tiered GPU/host read memory is not serialized total-model storage; deeper bitplanes count in local model bytes here"
+  },
+  "low_rank_physical_implications": {
+    "fp16_coefficient_bytes_per_row_at_rank_r": "2*r bytes plus shared basis bytes; exact basis cost depends on rank/head and is counted in PHYSICAL_LAYOUT.json when evaluated",
+    "input_width_per_row": 128,
+    "interpretation": "ranks near 128 mean naive independent per-head low-rank projection cannot materially reduce unquantized row payload.",
+    "max_rank999_context_joint": 128,
+    "mean_rank999_context_joint": 127.8125
+  },
+  "operator": {
+    "convolution": "depthwise causal conv over 8192 channels, kernel=4, dilation=ngram_size=3, SiLU; zero/padded history at sequence start and recurrent state in chunked runtime",
+    "gate": "per hyper-connection stream dot(key_normed,query_normed)/sqrt(2048), then sign(x)*sqrt(max(abs(x),1e-6)), then sigmoid",
+    "gated_value": "sigmoid(gate)[seq,4,1] * value[seq,1,2048], flattened to [seq,8192]",
+    "input": "16 width-128 rows concatenated as emb[seq,2048]; 8 bigram heads then 8 trigram heads",
+    "key": "key[seq,8192] = emb @ key_proj.T, key_proj shape [8192,2048]",
+    "layer_placement": "PLE layer id 2, injected at the start of decoder layer index 1 after complete layer0 attention+MLP; checkpoint tensors are layers.1.ple.*",
+    "output": "delta[seq,8192] = gated_value + conv(norm_conv(gated_value)); decoder adds this delta to the 4x2048 hyper-connected residual input",
+    "precision": "checkpoint tensors BF16 fetched as exact values; bounded CPU reference evaluates float32",
+    "rms_norm": "group RMS over each hidden_size=2048 stream, eps=1e-6, output multiplied by (1+weight) as in HF zero-centered RMSNorm weights",
+    "value": "value[seq,2048] = emb @ value_proj.T, value_proj shape [2048,2048]"
+  },
+  "operator_spectra_summary": {
+    "context_weighting_definition": "calibration-only first-order row scaling: key rows weighted by RMS(sigmoid'(gate)*signed-sqrt derivative*abs(normed_query)/sqrt(2048)); value rows weighted by RMS(sigmoid(gate)) before norm/conv. This is a functional approximation, not exact nonlinear Jacobian.",
+    "crosshead": {
+      "context_joint_crosshead_gram_frobenius": {
+        "cross_head_share": 0.9252616539267942,
+        "mean_offdiag_over_diag": 0.8253341624842349,
+        "within_head_share_of_crossgram_frobenius_sum": 0.07473834607320587
+      },
+      "joint_crosshead_gram_frobenius": {
+        "cross_head_share": 0.9224197069902523,
+        "mean_offdiag_over_diag": 0.7926580932732091,
+        "within_head_share_of_crossgram_frobenius_sum": 0.0775802930097477
+      },
+      "key_crosshead_gram_frobenius": {
+        "cross_head_share": 0.9144742725023909,
+        "mean_offdiag_over_diag": 0.7128258745517679,
+        "within_head_share_of_crossgram_frobenius_sum": 0.0855257274976091
+      },
+      "value_crosshead_gram_frobenius": {
+        "cross_head_share": 0.9345177957695281,
+        "mean_offdiag_over_diag": 0.9514216437394087,
+        "within_head_share_of_crossgram_frobenius_sum": 0.06548220423047188
+      }
+    },
+    "max_rank99": {
+      "context_joint": 123,
+      "context_key": 124,
+      "context_value": 123,
+      "joint": 127,
+      "key": 126,
+      "value": 126
+    },
+    "max_rank999": {
+      "context_joint": 128,
+      "context_key": 128,
+      "context_value": 128,
+      "joint": 128,
+      "key": 128,
+      "value": 128
+    },
+    "mean_effective_rank": {
+      "context_joint": 88.35131087951352,
+      "context_key": 4.92844645047526,
+      "context_value": 88.32565090817525,
+      "joint": 80.54908375778567,
+      "key": 65.09408402556079,
+      "value": 120.13109526121094
+    },
+    "mean_rank99": {
+      "context_joint": 121.5,
+      "context_key": 122.875,
+      "context_value": 121.5,
+      "joint": 127.0,
+      "key": 126.0,
+      "value": 125.5
+    },
+    "mean_rank999": {
+      "context_joint": 127.8125,
+      "context_key": 128.0,
+      "context_value": 127.8125,
+      "joint": 128.0,
+      "key": 128.0,
+      "value": 128.0
+    }
+  },
+  "source_references": {
+    "hf_modeling": "huggingface/transformers main src/transformers/models/qwen4_exp/modeling_qwen4_exp.py, Qwen4ExpTextPLELayer",
+    "llama_cpp_reference": "ggml-org/llama.cpp 017c3a785bf2118947b3593f5f7696d4225f0306 src/models/qwen4exp.cpp build_inp_ple/build_ple",
+    "local_exact_reference": "experiments/phase5/ple_compensation/phase5_common.py::ple_forward"
+  },
+  "wall_time_s": 4.91841721534729,
+  "weight_shapes": {
+    "conv1d": [
+      8192,
+      1,
+      4
+    ],
+    "key_proj": [
+      8192,
+      2048
+    ],
+    "norm_conv": [
+      8192
+    ],
+    "norm_key": [
+      8192
+    ],
+    "norm_query": [
+      8192
+    ],
+    "value_proj": [
+      2048,
+      2048
+    ]
+  },
+  "weight_stats": {
+    "conv1d": {
+      "max": 0.05419921875,
+      "mean": -0.0017826345283538103,
+      "min": -0.318359375,
+      "std": 0.006496038753539324
+    },
+    "key_proj": {
+      "max": 0.9921875,
+      "mean": -4.368689587863628e-06,
+      "min": -0.98046875,
+      "std": 0.018735213205218315
+    },
+    "norm_conv": {
+      "max": 0.24609375,
+      "mean": -0.14650791883468628,
+      "min": -0.50390625,
+      "std": 0.0749393105506897
+    },
+    "norm_key": {
+      "max": 1.4765625,
+      "mean": -0.07750649005174637,
+      "min": -0.35546875,
+      "std": 0.1590149849653244
+    },
+    "norm_query": {
+      "max": 1.4765625,
+      "mean": -0.07750315964221954,
+      "min": -0.35546875,
+      "std": 0.15901201963424683
+    },
+    "value_proj": {
+      "max": 0.224609375,
+      "mean": -7.360096788033843e-06,
+      "min": -0.216796875,
+      "std": 0.01988266035914421
+    }
+  }
+}

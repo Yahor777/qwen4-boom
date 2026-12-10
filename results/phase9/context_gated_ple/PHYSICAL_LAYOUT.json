@@ -1,0 +1,40 @@
+{
+  "artifacts": {
+    "COMPACT_MIXED6_SELECTOR.json": {
+      "bytes": 973,
+      "sha256": "43b99993bd30280cab1239b3f442e79a79be76381b076bbbe04338cc8f67b0eb"
+    },
+    "COMPACT_MIXED6_TEST_VECTORS.npz": {
+      "bytes": 192300,
+      "sha256": "6966778d0a175d41c694497ba31273c718170e0a3955cce3a07b6081b79a8989"
+    },
+    "COMPACT_SCALE_CODEBOOKS_BF16.bin": {
+      "bytes": 8192,
+      "sha256": "07b1c5c44f57412b32ba711070b664233978d488aaa9838b138049ce9bf2709a"
+    }
+  },
+  "base_payload_breakdown": {
+    "scale_codebook_index": 1,
+    "sign_bitplane_indices": 16
+  },
+  "base_payload_bytes_per_row": 17,
+  "evidence_class": "ANALYTICAL exact serialized accounting plus MEASURED compact artifact sizes; full-table quality not measured",
+  "exact_nominal_total_bytes": 2894923104,
+  "exact_nominal_total_decimal_gb": 2.894923104,
+  "format": "qwen4-ple-compactscale-mixed6-v1",
+  "layout_order": [
+    "64-byte header",
+    "8192-byte scale codebook",
+    "20,000,448-byte LSB-first allocation bitmap",
+    "1,250,032 bytes of uint32 prefix rank counters at 512-row boundaries plus final total",
+    "variable-length row payloads in row-id order"
+  ],
+  "nested_codec_note": "first bitplane is Scalar2 sign; Scalar1 rows decode sign-only centers. This exact nested form differs from independently optimized Scalar1 only in the tiny sign-boundary overlap interval.",
+  "nominal_upgrade_rows": 9600215,
+  "offset_formula": "21258736 + row_id*17 + rank_before(row_id)*16",
+  "payload_start_bytes": 21258736,
+  "random_access": "O(1): bitmap bit plus uint32 prefix rank interpolation/exact counter walk within 512-row block; no full-table materialization",
+  "rows": 160003584,
+  "upgrade_payload_bytes_per_selected_row": 16,
+  "upgrade_payload_meaning": "magnitude bitplane; together with sign bitplane it forms nested Scalar2"
+}
