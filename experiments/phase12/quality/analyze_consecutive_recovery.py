@@ -15,7 +15,7 @@ OUT = ROOT / "results/phase12/quality"
 RESEARCH = ROOT / "research/phase12/quality"
 DATA = Path("/home/ubuntu/data/phase12_quality")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from run_consecutive_capture import load_activation_dump, load_moe_capture, sha256_file, save_accounting, CHUNKS, WIDTH, LAYERS, CORPUS
+from run_consecutive_capture import load_activation_dump, load_moe_capture, sha256_file, save_accounting, require_budget, CHUNKS, WIDTH, LAYERS, CORPUS
 
 HIDDEN_WIDTH = 8192
 NPOS = CHUNKS * 512
@@ -146,6 +146,7 @@ def propagation_stats():
 
 
 def train_lowrank(x, target, rank=RANK, epochs=EPOCHS, lr=LR):
+    require_budget(1.0)
     import torch
     torch.manual_seed(SEED)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
