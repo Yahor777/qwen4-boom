@@ -84,8 +84,7 @@ def main():
     outdir = Path(args.outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     sel_path = outdir / "SELECTED_EXPERTS.json"
-    if sel_path.exists():
-        sel_path.unlink()  # fresh per invocation: stale entries must not survive reruns with fewer configs
+    sel_dump = {}  # written once after successful completion
     layer = args.layer
 
     dump = Path(args.dump)
@@ -238,9 +237,7 @@ def main():
                 tot = sum(cm.values())
                 ret[dom] = sum(m for e, m in cm.items() if e in kept_set) / max(tot, 1e-12)
             domain_retention[f"{sel_name}_k{k}"] = ret
-            sel_dump = json.loads(sel_path.read_text()) if sel_path.exists() else {}
             sel_dump[f"{sel_name}_k{k}"] = {"layer": layer, "experts": kept}
-            sel_path.write_text(json.dumps(sel_dump, indent=2))
             vr = [r for r in rows_out if r["selection"] == sel_name and r["k"] == k and r["split"] == "validation"][-1]
             print(f"{sel_name} k{k}: val {vr['rel_mean']:.4f} p90 {vr['rel_p90']:.4f} ({time.time()-t0:.0f}s)", flush=True)
             keys = sorted({kk for r in rows_out for kk in r})
@@ -250,6 +247,7 @@ def main():
                 for r in rows_out:
                     w.writerow(r)
             (outdir / "DOMAIN_RETENTION.json").write_text(json.dumps(domain_retention, indent=2))
+    sel_path.write_text(json.dumps(sel_dump, indent=2))
 
     print(f"done in {time.time()-t0:.0f}s", flush=True)
 
