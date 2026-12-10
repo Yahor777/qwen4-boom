@@ -109,6 +109,9 @@ def main():
         'draft_gufo_q4km': fetch_head(
             'gufo-org/Qwen4-35B-A3B-DFlash2-GGUF', '66d7eb473e4a26ce6331e7cf78a2551b439e341a',
             'Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf', 'gufo-dflash2-q4km.head', 10_950_907),
+        'draft_gufo_bf16': fetch_head(
+            'gufo-org/Qwen4-35B-A3B-DFlash2-GGUF', '66d7eb473e4a26ce6331e7cf78a2551b439e341a',
+            'Qwen4-35B-A3B-DFlash2-BF16.gguf', 'gufo-dflash2-bf16.head', 10_950_907),
     }
     out = {k: parse_gguf_head(v) for k, v in items.items()}
     t = out['target_gsq_iq3xxs_shard1']['tokenizer_digests']
@@ -117,6 +120,10 @@ def main():
         key.replace('tokenizer.ggml.', '').replace('.', '_') + '_sha256_equal': t.get(key, {}).get('sha256') == d.get(key, {}).get('sha256')
         for key in ['tokenizer.ggml.tokens', 'tokenizer.ggml.token_type', 'tokenizer.ggml.merges']
     }
+    db = out['draft_gufo_bf16']['tokenizer_digests']
+    for key in ['tokenizer.ggml.tokens', 'tokenizer.ggml.token_type', 'tokenizer.ggml.merges']:
+        name = 'bf16_' + key.replace('tokenizer.ggml.', '').replace('.', '_') + '_sha256_equal'
+        out['cross_artifact'][name] = t.get(key, {}).get('sha256') == db.get(key, {}).get('sha256')
     shard1 = out['target_gsq_iq3xxs_shard1']
     shard2 = out['target_gsq_iq3xxs_shard2_ple']
     complete_count = shard1['tensor_count'] + shard2['tensor_count']

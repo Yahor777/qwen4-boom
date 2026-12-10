@@ -24,6 +24,8 @@ def test_contract_and_budget_are_fail_closed():
     assert "does not by itself contain" in contract["model_revisions"]["llama_cpp_master"]["evidence"]
 
     expected = {
+        "alpha_quality_reference_gsq_iq3xxs_bf16ple_dflash2bf16": 58203137920,
+        "alpha_standard_gsq_iq3xxs_q8ple_dflash2": 38441580416,
         "alpha_standard_gsq_iq3xxs_dflash2": 28201351136,
         "alpha_compact_reference_ud_iq1s_dflash2": 22415513376,
         "flash2_engine_diagnostic": 29575984284,
@@ -94,6 +96,8 @@ def test_remote_metadata_tokenizer_and_feature_evidence():
     assert meta["target_gsq_iq3xxs_shard1"]["trunk_block_count"] == 40
     assert meta["target_gsq_iq3xxs_shard1"]["expert_count"] == 256
     assert meta["draft_gufo_q4km"]["architecture"] == "dflash"
+    assert meta["draft_gufo_bf16"]["tensor_count"] == 81
+    assert meta["draft_gufo_bf16"]["tensor_type_counts"] == {"bf16": 49, "f32": 32}
     assert meta["draft_gufo_q4km"]["dflash_target_feature_legacy"] == "hc_mixed"
     assert meta["draft_gufo_q4km"]["dflash_target_layers"] == [20, 24, 28, 32, 36]
     assert all(meta["cross_artifact"].values())

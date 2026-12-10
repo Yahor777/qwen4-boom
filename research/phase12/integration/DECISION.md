@@ -41,14 +41,14 @@ Integration deadlock разорван: теперь есть воспроизв�
 
 ## Remote GGUF metadata verification
 
-Скачаны только exact leading metadata ranges без weight payload: GSQ target shard1 `11,006,722` bytes, mandatory shard2/PLE `173` bytes и Q4_K_M draft `10,950,907` bytes. Measured результат:
+Скачаны только exact leading metadata ranges без weight payload: GSQ target shard1 `11,006,722` bytes, mandatory shard2/PLE `173` bytes, Q4_K_M draft `10,950,907` bytes и BF16 draft `10,950,907` bytes. Measured результат:
 
 - target architecture `qwen4exp`: shard1 tensor count `911` total in first shard: `881` main-trunk tensors plus `30` NextN prediction-block tensors; shard2 contains exactly one IQ4_NL `per_layer_token_embd.weight`; complete split tensor count is exactly `912`;
 - draft architecture `dflash`, tensor count `81`;
 - draft declared target layers `[20,24,28,32,36]`;
-- tokenizer tokens/token_type/merges SHA256 совпадают между GSQ IQ3_XXS target и Gufo Q4_K_M draft;
+- tokenizer tokens/token_type/merges SHA256 совпадают между GSQ IQ3_XXS target и обоими Gufo Q4_K_M/BF16 drafts;
 - target metadata contains `block_count=41`, `nextn_predict_layers=1`, therefore trunk block count is exactly `40`; expert count is `256`;
-- draft использует legacy key `dflash.target_feature=hc_mixed`, но не newer `dflash.target.feature_source`; patched runtime поэтому использует upstream PR33695 fallback `attn_mix`; это не independently validated feature-correctness evidence до real greedy generation.
+- оба drafts используют legacy key `dflash.target_feature=hc_mixed`, но не newer `dflash.target.feature_source`; patched runtime поэтому использует upstream PR33695 fallback `attn_mix`; это не independently validated feature-correctness evidence до real greedy generation.
 
 SuperLogic README называет `expert-profile-40x256.bin` `84 MB`, но actual published file is `81,944` bytes. Это не сглаживается в contract: ledger использует measured file size `81,944` bytes и считает README claim несоответствием документации.
 
@@ -57,10 +57,12 @@ SuperLogic README называет `expert-profile-40x256.bin` `84 MB`, но act
 | candidate | complete diagnostic bytes | vision included | draft included | verdict |
 |---|---:|---:|---:|---|
 | `alpha_compact_reference_ud_iq1s_dflash2` | 22,415,513,376 | yes | Q4_K_M | smaller diagnostic, quality unverified |
-| `alpha_standard_gsq_iq3xxs_dflash2` | 28,201,351,136 | yes | Q4_K_M | quality-first diagnostic, external quality evidence strongest |
+| `alpha_standard_gsq_iq3xxs_dflash2` | 28,201,351,136 | yes | Q4_K_M | practical IQ4_NL PLE diagnostic, PLE quality delta unverified |
 | `flash2_engine_diagnostic` | 29,575,984,284 | yes | engine `.pack` | external CUDA-oriented engine path, not RX570 evidence |
+| `alpha_standard_gsq_iq3xxs_q8ple_dflash2` | 38,441,580,416 | yes | Q4_K_M | Q8 PLE diagnostic, PLE quality delta unverified |
+| `alpha_quality_reference_gsq_iq3xxs_bf16ple_dflash2bf16` | 58,203,137,920 | yes | BF16 | closest quality-reference diagnostic to ISTA measurement |
 
-Все три значительно превышают decimal limit `10,000,000,000` bytes. `alpha_standard` выбран как рекомендуемый quality-first runnable diagnostic потому, что ISTA публикует measured benchmark recovery для IQ3_XXS (`100.2%` task average на пяти внешних задачах по model card). Это external publisher evidence, не independent reproduction.
+Все candidates значительно превышают decimal limit `10,000,000,000` bytes. ISTA explicitly states that all model-card results were measured with the **BF16 n-gram/PLE table**. Поэтому `alpha_quality_reference` является первым quality-first diagnostic, несмотря на больший размер. IQ4_NL/Q8 PLE variants остаются compression diagnostics с неизвестной quality delta; нельзя переносить `100.2%` recovery на них без нового measurement.
 
 `alpha_compact` имеет меньший trunk, но у него нет quality approval и он не может считаться лучшим quality-first candidate только из-за размера.
 
@@ -70,8 +72,10 @@ SuperLogic README называет `expert-profile-40x256.bin` `84 MB`, но act
 |---|---:|---|---|---|
 | internal mixed6+QMoE+Q4 draft concept | 9,558,427,312 | NO-GO/catastrophic joint surrogate evidence | no working production loader/runtime | not deployable |
 | compact UD-IQ1 diagnostic | 22,415,513,376 | unverified | runnable candidate, not yet measured | alpha diagnostic |
-| GSQ IQ3_XXS standard diagnostic | 28,201,351,136 | strongest external publisher evidence | runnable candidate, not yet measured | recommended alpha diagnostic |
-| Flash2 engine diagnostic | 29,575,984,284 | same external publisher evidence | RTX4060/CUDA external claim only | hardware-incompatible proof for RX570 |
+| GSQ IQ3_XXS IQ4_PLE diagnostic | 28,201,351,136 | trunk-only external evidence; PLE delta unverified | runnable candidate, not yet measured | smaller practical alpha diagnostic |
+| Flash2 engine diagnostic | 29,575,984,284 | external publisher evidence only | RTX4060/CUDA external claim only | hardware-incompatible proof for RX570 |
+| GSQ IQ3_XXS Q8_PLE diagnostic | 38,441,580,416 | PLE delta unverified | runnable candidate, not yet measured | intermediate quality/size diagnostic |
+| GSQ IQ3_XXS BF16_PLE+BF16 draft reference | 58,203,137,920 | closest to publisher-measured configuration | runnable candidate, not yet measured | quality-first reference diagnostic |
 
 Таким образом, byte target и quality target сейчас не пересекаются. Внутренний ≤10GB concept находится в области bytes-pass/quality-fail; external real GGUF candidates — в области quality-stronger/bytes-fail.
 
@@ -144,7 +148,7 @@ PR42 PLE/PVQ и PR44 MQE1 не интегрированы как runtime compone
 
 ## Решение
 
-Продолжать от `alpha_standard_gsq_iq3xxs_dflash2` как первого real end-to-end diagnostic на пользовательской RX570 или у GPU agent. Параллельно compression work должна использовать `PHASE12_CONTRACT.json` как единый ledger, но MQE1/PLENC1 нельзя считать deployable до нового quality evidence.
+Продолжать от `alpha_quality_reference_gsq_iq3xxs_bf16ple_dflash2bf16` как первого real end-to-end quality-reference diagnostic на пользовательской RX570 или у GPU agent. Параллельно compression work должна использовать `PHASE12_CONTRACT.json` как единый ledger, но MQE1/PLENC1 нельзя считать deployable до нового quality evidence.
 
 **GO запрещён** до тех пор, пока не будут одновременно получены:
 

@@ -59,6 +59,7 @@ def main():
         artifact("ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF", ista, "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf", 15537914144, "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033", "quality-best measured GSQ-RCO trunk"),
         artifact("ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF", ista, "ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf", 21760487616, "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e", "Q8 PLE/ngram table"),
         artifact("ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF", ista, "ngram/Qwen4-35B-A3B-ngram-BF16.gguf", 40960917696, "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49", "BF16 PLE/ngram table"),
+        artifact("ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF", ista, "mmproj-Qwen4-35B-A3B-BF16.gguf", 902822048, "93d26db1c905ea7fe0635cd85ff7622c477b94dc5d6fbe3f9926a14ad123d69a", "ISTA vision projector"),
         artifact("unsloth/Qwen4-35B-A3B-GGUF", unsloth, "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf", 9752076384, "4356054864a5999aabbf931e13198f0c05bc3e9a65f95ab625caa412a2ce25ee", "compact reference trunk"),
         artifact("unsloth/Qwen4-35B-A3B-GGUF", unsloth, "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf", 11520258240, "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4", "compact reference PLE/ngram table"),
         artifact("unsloth/Qwen4-35B-A3B-GGUF", unsloth, "mmproj-BF16.gguf", 902822144, "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e", "vision projector"),
@@ -81,9 +82,43 @@ def main():
         return out
 
     candidates = {
+        "alpha_quality_reference_gsq_iq3xxs_bf16ple_dflash2bf16": {
+            "status": "ALPHA_QUALITY_REFERENCE_REAL_WEIGHTS_NOT_FINAL_SIZE",
+            "quality_evidence": "closest available diagnostic to the ISTA model-card measurement: IQ3_XXS trunk plus the BF16 ngram/PLE table that the card says was used for all results; still not independently reproduced here",
+            "runtime_layout_note": "download.ps1 hard-links or copies the ngram BF16 artifact to Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf beside shard1 because GGUF split loading expects that filename",
+            "storage_bytes": total([
+                "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+                "ngram/Qwen4-35B-A3B-ngram-BF16.gguf",
+                "mmproj-Qwen4-35B-A3B-BF16.gguf",
+                "Qwen4-35B-A3B-DFlash2-BF16.gguf",
+            ]),
+            "files": [
+                "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+                "ngram/Qwen4-35B-A3B-ngram-BF16.gguf",
+                "mmproj-Qwen4-35B-A3B-BF16.gguf",
+                "Qwen4-35B-A3B-DFlash2-BF16.gguf",
+            ],
+        },
+        "alpha_standard_gsq_iq3xxs_q8ple_dflash2": {
+            "status": "ALPHA_DIAGNOSTIC_REAL_WEIGHTS_NOT_FINAL_SIZE_PLE_QUALITY_UNVERIFIED",
+            "quality_evidence": "IQ3_XXS trunk publisher evidence was measured with BF16 PLE, not Q8_0 PLE; this is a smaller diagnostic tier with unverified quality delta",
+            "runtime_layout_note": "download.ps1 hard-links or copies the ngram Q8_0 artifact to Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf beside shard1 because GGUF split loading expects that filename",
+            "storage_bytes": total([
+                "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+                "ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf",
+                "mmproj-Qwen4-35B-A3B-BF16.gguf",
+                "Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf",
+            ]),
+            "files": [
+                "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+                "ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf",
+                "mmproj-Qwen4-35B-A3B-BF16.gguf",
+                "Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf",
+            ],
+        },
         "alpha_standard_gsq_iq3xxs_dflash2": {
             "status": "ALPHA_DIAGNOSTIC_REAL_WEIGHTS_NOT_FINAL_SIZE",
-            "quality_evidence": "ISTA reports IQ3_XXS task-average recovery 100.2% on five benchmarks; not independently reproduced here",
+            "quality_evidence": "ISTA reports IQ3_XXS task-average recovery 100.2%, but explicitly measured it with the BF16 PLE table; this candidate substitutes IQ4_NL PLE, so that evidence does not directly validate this pairing",
             "storage_bytes": total([
                 "standard/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
                 "standard/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
@@ -154,6 +189,14 @@ def main():
     }
 
     candidate_repo_rules = {
+        "alpha_quality_reference_gsq_iq3xxs_bf16ple_dflash2bf16": [
+            ("Qwen4-35B-A3B-DFlash2-", "gufo-org/Qwen4-35B-A3B-DFlash2-GGUF"),
+            ("", "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"),
+        ],
+        "alpha_standard_gsq_iq3xxs_q8ple_dflash2": [
+            ("Qwen4-35B-A3B-DFlash2-", "gufo-org/Qwen4-35B-A3B-DFlash2-GGUF"),
+            ("", "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"),
+        ],
         "alpha_standard_gsq_iq3xxs_dflash2": [
             ("Qwen4-35B-A3B-DFlash2-", "gufo-org/Qwen4-35B-A3B-DFlash2-GGUF"),
             ("", "SuperLogic/Qwen4-35B-A3B-Dflash2-GGUF"),
@@ -249,9 +292,9 @@ def main():
         "remote_metadata_verification": {
             "artifact": "research/phase12/integration/REMOTE_METADATA_CHECK.json",
             "evidence": "MEASURED_REMOTE_GGUF_METADATA_RANGE_ONLY_NO_WEIGHT_PAYLOAD",
-            "gsq_iq3xxs_vs_gufo_q4km_tokenizer": "tokens, token_type and merges SHA256 all equal",
+            "gsq_iq3xxs_vs_gufo_draft_tokenizer": "tokens, token_type and merges SHA256 all equal for both Q4_K_M and BF16 Gufo drafts",
             "target_split_inventory": "shard1 has 911 tensors: 881 main-trunk tensors plus 30 NextN prediction-block tensors; shard2 has exactly one IQ4_NL per_layer_token_embd.weight tensor; complete split metadata count is 912",
-            "draft_feature_metadata": "Q4_K_M has legacy dflash.target_feature=hc_mixed but no dflash.target_feature_source key; patched runtime fallback selects attn_mix for 40-layer Qwen4Exp target according to upstream PR33695 semantics; end-to-end correctness remains unverified",
+            "draft_feature_metadata": "both Q4_K_M and BF16 drafts have legacy dflash.target_feature=hc_mixed but no dflash.target_feature_source key; patched runtime fallback selects attn_mix for 40-layer Qwen4Exp target according to upstream PR33695 semantics; end-to-end correctness remains unverified",
         },
         "quality_gates": {
             "pr42_ple": "uniform PVQ17 format works on bounded slice but quality NO-GO: validation mean relL2 0.373953, unseen 0.398287",
@@ -273,7 +316,8 @@ def main():
         "size_verdicts": {k: {"bytes": v["storage_bytes"], "over_limit_bytes": v["storage_bytes"] - 10_000_000_000, "final_size_pass": False} for k, v in candidates.items()},
         "pareto_interpretation": [
             "alpha_compact_reference_ud_iq1s_dflash2 is the smaller diagnostic but has no quality approval",
-            "alpha_standard_gsq_iq3xxs_dflash2 is the quality-first diagnostic because publisher benchmark evidence is stronger, but it is 28.201 GB with vision+draft",
+            "alpha_standard_gsq_iq3xxs_dflash2 is the smaller GGUF diagnostic, but its IQ4_NL PLE pairing is not the configuration measured in the ISTA model card",
+            "alpha_quality_reference_gsq_iq3xxs_bf16ple_dflash2bf16 is the quality-first reference diagnostic because it uses the BF16 PLE table explicitly used for the publisher measurements",
             "no current candidate approaches the decimal 10GB complete-artifact budget",
         ],
     }
