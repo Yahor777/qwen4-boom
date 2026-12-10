@@ -203,25 +203,30 @@ def read_block_archive_header(path: Path) -> dict:
     return {"blob": blob, "rows": rows, "payload_len": payload_len, "block_size": block_size, "codec_id": codec_id, "transform_id": transform_id, "payload_off": payload_off, "entries": entries, "manifest": manifest}
 
 
-def independent_decode_row(path: Path, row_index: int) -> np.ndarray:
+def open_block_archive(path: Path) -> dict:
     x = read_block_archive_header(path)
+    manifest_bytes = json.dumps(x["manifest"], sort_keys=True, separators=(",", ":")).encode("ascii")
+    row_id_off = align64(HEADER.size + len(manifest_bytes))
+    head_off = align64(row_id_off + x["rows"] * 4)
+    x["heads"] = np.frombuffer(x["blob"][head_off:head_off + x["rows"]], dtype=np.uint8)
+    x["decompressor"] = zstd.ZstdDecompressor()
+    return x
+
+
+def independent_decode_row_open(x: dict, row_index: int) -> np.ndarray:
     block = row_index // x["block_size"]
     start = block * x["block_size"]
     rows_in_block = min(x["rows"] - start, x["block_size"])
     off, ln = x["entries"][block]
     comp = x["blob"][off:off + ln]
-    rawt = zstd.ZstdDecompressor().decompress(comp, max_output_size=rows_in_block * x["payload_len"])
-    heads_blob_off = align64(align64(HEADER.size + len(json.dumps(x["manifest"], sort_keys=True, separators=(",", ":")).encode("ascii"))) + x["rows"] * 4)
-    heads = np.frombuffer(x["blob"][heads_blob_off:heads_blob_off + x["rows"]], dtype=np.uint8)
-    # The written head section offset is recomputed by layout rather than stored in manifest.
-    # For the audit decoder validate by scanning the exact offset used by the writer.
-    # writer: align64(header+manifest) -> row ids -> align64 -> heads
-    # recompute exactly:
-    row_id_off = align64(HEADER.size + len(json.dumps(x["manifest"], sort_keys=True, separators=(",", ":")).encode("ascii")))
-    head_off = align64(row_id_off + x["rows"] * 4)
-    heads = np.frombuffer(x["blob"][head_off:head_off + x["rows"]], dtype=np.uint8)
+    rawt = x["decompressor"].decompress(comp, max_output_size=rows_in_block * x["payload_len"])
+    heads = x["heads"]
     raw = block_transform(rawt, rows_in_block, x["payload_len"], heads[start:start + rows_in_block], x["manifest"]["transform"], inverse=True)
     return np.frombuffer(raw, dtype=np.uint8).reshape(rows_in_block, x["payload_len"])[row_index - start].copy()
+
+
+def independent_decode_row(path: Path, row_index: int) -> np.ndarray:
+    return independent_decode_row_open(open_block_archive(path), row_index)
 
 
 def main() -> None:
@@ -260,9 +265,11 @@ def main() -> None:
             sample = np.sort(rng.choice(len(payload), size=64, replace=False))
             mismatches = 0
             decode_times = []
+            archive = open_block_archive(path)
+            independent_decode_row_open(archive, int(sample[0]))
             for idx in sample:
                 ts = time.perf_counter_ns()
-                got = independent_decode_row(path, int(idx))
+                got = independent_decode_row_open(archive, int(idx))
                 decode_times.append(time.perf_counter_ns() - ts)
                 mismatches += int(not np.array_equal(got, payload[idx]))
             full_raw = 160_003_086 * payload.shape[1]
