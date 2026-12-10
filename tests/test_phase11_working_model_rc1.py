@@ -32,13 +32,14 @@ def test_causal_interaction_measured_matrix_and_gate_failure():
     assert float(all_rows["compressed_ple_moe_joint"]["mean_kl"]) > 0.03
     summary = json.loads((OUT / "CAUSAL_INTERACTION_SUMMARY.json").read_text())
     assert summary["quality_gate_results"]["compressed_ple_moe_joint"]["passes_causal_surrogate_gates"] is False
+    assert summary["quality_gate_results"]["compressed_ple_moe_joint"]["mean_domain_kl"] > summary["quality_gate_results"]["compressed_ple_moe_joint"]["pooled_all_mean_kl"]
 
 
 def test_interaction_is_subadditive_but_not_recovery():
     data = rows(OUT / "CAUSAL_INTERACTIONS.csv")
-    all_row = next(r for r in data if r["domain"] == "ALL")
+    all_row = next(r for r in data if r["domain"] == "MEAN_OF_DOMAINS")
     assert float(all_row["interaction_excess_mean_kl"]) < 0.0
-    assert 0.75 < float(all_row["joint_over_additive_ratio"]) < 0.9
+    assert 0.75 < float(all_row["joint_over_additive_ratio"]) < 0.85
     assert float(all_row["joint_mean_kl"]) > 0.1
     text = (RESEARCH / "RELEASE_DECISION.md").read_text()
     assert "не recovery" in text or "not a usable recovery" in (RESEARCH / "PROGRESSIVE_RECOVERY.md").read_text()

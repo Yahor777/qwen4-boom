@@ -431,6 +431,25 @@ def main():
             "joint_over_additive_ratio": joint / (ple + moe - exact) if (ple + moe - exact) else "",
             "evidence": "MEASURED isolated interaction diagnostic; negative excess means partial compensation, positive excess means amplification",
         })
+    domain_names = sorted({r["domain"] for r in quality_rows if r["domain"] != "ALL"})
+    def mean_of_domains(arm):
+        vals = [r["mean_kl"] for r in quality_rows if r["component_set"] == arm and r["domain"] in domain_names]
+        return sum(vals) / len(vals)
+    md_exact = mean_of_domains("exact_reference")
+    md_ple = mean_of_domains("compressed_ple_only")
+    md_moe = mean_of_domains("compressed_moe_only")
+    md_joint = mean_of_domains("compressed_ple_moe_joint")
+    interaction_rows.insert(0, {
+        "domain": "MEAN_OF_DOMAINS",
+        "exact_reference_mean_kl": md_exact,
+        "compressed_ple_only_mean_kl": md_ple,
+        "compressed_moe_only_mean_kl": md_moe,
+        "joint_mean_kl": md_joint,
+        "additive_prediction_mean_kl": md_ple + md_moe - md_exact,
+        "interaction_excess_mean_kl": md_joint - (md_ple + md_moe - md_exact),
+        "joint_over_additive_ratio": md_joint / (md_ple + md_moe - md_exact) if (md_ple + md_moe - md_exact) else "",
+        "evidence": "MEASURED isolated interaction diagnostic; unweighted mean of domain means used for causal gates",
+    })
     with (OUT / "CAUSAL_INTERACTIONS.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(interaction_rows[0].keys()), lineterminator="\n")
         w.writeheader(); w.writerows(interaction_rows)
@@ -449,9 +468,10 @@ def main():
         },
         "quality_gate_results": {
             name: {
-                "all_mean_kl": next(r["mean_kl"] for r in summaries[name] if r["domain"] == "ALL"),
+                "pooled_all_mean_kl": next(r["mean_kl"] for r in summaries[name] if r["domain"] == "ALL"),
+                "mean_domain_kl": sum(r["mean_kl"] for r in summaries[name] if r["domain"] != "ALL") / len([r for r in summaries[name] if r["domain"] != "ALL"]),
                 "worst_domain_mean_kl": max(r["mean_kl"] for r in summaries[name] if r["domain"] != "ALL"),
-                "passes_causal_surrogate_gates": next(r["mean_kl"] for r in summaries[name] if r["domain"] == "ALL") <= 0.03 and max(r["mean_kl"] for r in summaries[name] if r["domain"] != "ALL") <= 0.05,
+                "passes_causal_surrogate_gates": (sum(r["mean_kl"] for r in summaries[name] if r["domain"] != "ALL") / len([r for r in summaries[name] if r["domain"] != "ALL"])) <= 0.03 and max(r["mean_kl"] for r in summaries[name] if r["domain"] != "ALL") <= 0.05,
             }
             for name in summaries
         },

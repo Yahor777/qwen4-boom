@@ -4,7 +4,7 @@
 
 Phase11 does not fabricate student hidden states or lightweight functional updates. Agent2/Agent3 did not provide a joint recovery artifact with packed weights, correction parameters, training/calibration provenance and runtime semantics.
 
-The measured interaction screen gives limited evidence of subadditive interaction: joint mean KLD `0.118876` vs additive prediction `0.144957`. This means errors are not simply additive and some partial compensation exists, but it is not a usable recovery mechanism:
+The measured interaction screen gives limited evidence of subadditive interaction: joint mean domain KLD `0.144842` vs additive prediction `0.181182`. This means errors are not simply additive and some partial compensation exists, but it is not a usable recovery mechanism:
 
 - joint is worse than either component alone;
 - joint fails mean/worst-domain gates by large margins;

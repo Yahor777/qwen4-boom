@@ -10,7 +10,7 @@
 |---|---|---|
 | RUNNABLE | **FAIL** | нет integrated packed loader/model artifact от Agent1+Agent2+Agent3; controlled research runtime — surrogate, не RC1 |
 | SIZE_PASS | **UNVERIFIED** | hypothetical mixed6+QMoE+Q4_K_M DFlash2 ledger = 9,558,427,312 bytes, но exact integrated artifact отсутствует |
-| QUALITY_SCREEN_PASS | **FAIL** | joint surrogate mean KLD 0.118876 >0.03, worst-domain mean KLD 0.289451 >0.05 |
+| QUALITY_SCREEN_PASS | **FAIL** | joint surrogate mean domain KLD 0.144842 >0.03, worst-domain mean KLD 0.289451 >0.05 |
 | ORIGINAL_PARITY_PASS | **UNVERIFIED** | полный BF16 checkpoint не скачан/не использован; surrogate KLD не доказывает parity |
 | SPEED_PASS | **UNVERIFIED** | нет end-to-end accepted tokens/s на Ryzen5600+RX570; T4 не является RX570 evidence |
 | VISION_PASS | **UNVERIFIED** | интегрированный vision runtime/artifact не проверен |
@@ -20,14 +20,14 @@
 
 В одном aligned controlled surrogate stream:
 
-| arm | ALL mean KLD | worst-domain mean KLD | top1 | PPL ratio |
+| arm | mean domain KLD | worst-domain mean KLD | top1 | PPL ratio |
 |---|---:|---:|---:|---:|
-| exact reference | 0.000000869 | 0.000003425 | 1.000000 | 0.9999997 |
-| compressed PLE only | 0.081654718 | 0.196872641 | 0.905882 | 1.012420 |
-| compressed MoE only | 0.063303020 | 0.173105069 | 0.910588 | 1.031092 |
-| compressed PLE + MoE | 0.118875629 | 0.289450966 | 0.895686 | 1.046497 |
+| exact reference | 0.000001258 | 0.000003425 | 1.000000 | 0.9999997 |
+| compressed PLE only | 0.099274731 | 0.196872641 | 0.905882 | 1.012420 |
+| compressed MoE only | 0.081908692 | 0.173105069 | 0.910588 | 1.031092 |
+| compressed PLE + MoE | 0.144841535 | 0.289450966 | 0.895686 | 1.046497 |
 
-Joint error ниже additive prediction (`0.144956868`) на `0.026081240` mean KLD: joint/additive ratio `0.820076`. Это limited evidence частичной subadditive compensation, но **не recovery**: joint всё равно хуже каждого компонента отдельно и на порядок хуже gates. Paired block-bootstrap differences joint-vs-PLE и joint-vs-MoE положительны даже при широких интервалах из-за только пяти chunks.
+Joint error ниже additive prediction (`0.181182165`) на `0.036340630` mean domain KLD: joint/additive ratio `0.799425`. Это limited evidence частичной subadditive compensation, но **не recovery**: joint всё равно хуже каждого компонента отдельно и на порядок хуже gates. Paired block-bootstrap differences joint-vs-PLE и joint-vs-MoE положительны даже при широких интервалах из-за только пяти chunks.
 
 Cross-layer propagation подтверждает отсутствие самовосстановления: joint mean hidden relative L2 `0.253831` на layer11, `0.339618` на layer20 и `0.330944` на layer30. Ошибка доходит до downstream layers и не исчезает.
 
