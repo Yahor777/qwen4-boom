@@ -216,7 +216,10 @@ def forward_student(rows_x, slots, gates, ups, downs, augment_bias):
 
 
 def adam_finetune(fit_x, fit_ref, fit_slots, gates, ups, downs_init, kept, steps, lr,
-                  train_router, router=None, kept_order=None, slot_cols=None):
+                  train_router, router=None, kept_order=None, slot_cols=None, snap_eval_fn=None):
+    # snap_eval_fn(step, pg, pu, pd, rkw) -> None: evaluated at capture time so
+    # snapshot tensors never accumulate in memory (7 snapshots x k120 x 3 matrices
+    # fp32 ~10 GB OOMed the canonical run).
     """Full-batch Adam fine-tune of gate/up/down for kept experts (method D).
 
     When train_router (method E), kept-expert router rows are co-trained:
@@ -237,7 +240,6 @@ def adam_finetune(fit_x, fit_ref, fit_slots, gates, ups, downs_init, kept, steps
         rkw = torch.nn.Parameter(router[torch.tensor(kept_order, dtype=torch.long)].clone())
         params.append(rkw)
     opt = torch.optim.Adam(params, lr=lr)
-    snapshots = {}
     snap_steps = sorted({1, 5, 10, 20, 40, steps // 2, steps})
     XE = {e: fit_x[sl["pos"]] for e, sl in fit_slots.items()}
     n_rows = len(fit_x)
@@ -272,20 +274,16 @@ def adam_finetune(fit_x, fit_ref, fit_slots, gates, ups, downs_init, kept, steps
         loss.backward()
         opt.step()
         history.append(float(loss.detach()))
-        if (step + 1) in snap_steps:
-            snapshots[step + 1] = (
-                {e: pg[e].detach().clone() for e in pg},
-                {e: pu[e].detach().clone() for e in pu},
-                {e: pd[e].detach().clone() for e in pd},
-                rkw.detach().clone() if train_router else None,
-            )
+        if (step + 1) in snap_steps and snap_eval_fn is not None:
+            with torch.no_grad():
+                snap_eval_fn(step + 1, pg, pu, pd, rkw if train_router else None)
         if (step + 1) % 25 == 0:
             print(f"  adam step {step+1}/{steps} loss {float(loss):.4f}", flush=True)
     newg = {e: pg[e].detach().clone() for e in pg}
     newu = {e: pu[e].detach().clone() for e in pu}
     newd = {e: pd[e].detach().clone() for e in pd}
     newrouter = rkw.detach().clone() if train_router else None
-    return newg, newu, newd, history, newrouter, snapshots
+    return newg, newu, newd, history, newrouter, None
 
 
 # ---------------- quantization ----------------
@@ -531,7 +529,6 @@ def main() -> None:
             for method in methods:
                 t_m = time.time()
                 newrouter = None
-                snapshots = {}
                 augment = method == "C"
                 g_use = gates
                 u_use = ups
@@ -562,10 +559,47 @@ def main() -> None:
                     d_use, lam_used, history = best_d, best_lam, best_hist
                 elif method in ("D", "E"):
                     d0, hist = cd_fit_down(fit_x, fit_ref, fit_slots_all, gates, ups, downs, lam_init, args.sweeps, False)
-                    newg, newu, newd, adam_hist, newrouter, snapshots = adam_finetune(
+                    snap_evals = {}
+                    kindex_s = {e: i for i, e in enumerate(sorted(kept))}
+                    rows8s = torch.zeros(len(eval_rows), 8, dtype=torch.long)
+                    for e, sl in slots.items():
+                        if e in kindex_s:
+                            rows8s[sl["pos"], sl["col"]] = kindex_s[e]
+
+                    def make_snap_eval():
+                        def snap_eval(ns, pg, pu, pd, sr):
+                            sg = {e: pg[e].detach() for e in pg}
+                            su = {e: pu[e].detach() for e in pu}
+                            sd = {e: pd[e].detach() for e in pd}
+                            g_s = {**gates, **sg}
+                            u_s = {**ups, **su}
+                            snap_w = {}
+                            if sr is not None:
+                                w8s = torch.softmax(torch.gather(xe_all @ sr.detach().T, 1, rows8s), dim=1)
+                                for e, sl in slots.items():
+                                    if e in kindex_s:
+                                        snap_w[e] = w8s[sl["pos"], sl["col"]]
+                            est_s = torch.zeros(len(eval_rows), HID)
+                            for e, sl in slots.items():
+                                if e not in sd or e not in g_s:
+                                    continue
+                                xe = xe_all[sl["pos"]]
+                                h = expert_h(xe, g_s[e], u_s[e])
+                                pw = snap_w.get(e, sl["p"])
+                                c = (h @ sd[e].T) * pw.unsqueeze(1)
+                                est_s.index_add_(0, sl["pos"], c)
+                            per_split = {}
+                            for split in ("calfit", "calhold", "validation", "test"):
+                                idx = pos_by_split[split]
+                                err = rel_errors(est_s[idx], ref[idx])
+                                per_split[split] = summarize(err)
+                            snap_evals[ns] = per_split
+                        return snap_eval
+
+                    newg, newu, newd, adam_hist, newrouter, _unused = adam_finetune(
                         fit_x, fit_ref, fit_slots_all, gates, ups, d0, kept,
                         steps=args.adam_steps, lr=args.adam_lr, train_router=(method == "E"),
-                        router=router, kept_order=sorted(kept),
+                        router=router, kept_order=sorted(kept), snap_eval_fn=make_snap_eval(),
                     )
                     g_use = {**gates, **newg}
                     u_use = {**ups, **newu}
@@ -616,34 +650,9 @@ def main() -> None:
                         "runtime_s": round(time.time() - t_m, 2),
                         "evidence_type": "MEASURED_EWU_RECOVERY",
                     })
-                if method in ("D", "E") and snapshots:
-                    kindex_s = {e: i for i, e in enumerate(sorted(kept))}
-                    rows8s = torch.zeros(len(eval_rows), 8, dtype=torch.long)
-                    for e, sl in slots.items():
-                        if e in kindex_s:
-                            rows8s[sl["pos"], sl["col"]] = kindex_s[e]
-                    for ns, (sg, su, sd, sr) in sorted(snapshots.items()):
-                        g_s = {**gates, **sg}
-                        u_s = {**ups, **su}
-                        snap_w = {}
-                        if sr is not None:
-                            w8s = torch.softmax(torch.gather(xe_all @ sr.T, 1, rows8s), dim=1)
-                            for e, sl in slots.items():
-                                if e in kindex_s:
-                                    snap_w[e] = w8s[sl["pos"], sl["col"]]
-                        est_s = torch.zeros(len(eval_rows), HID)
-                        for e, sl in slots.items():
-                            if e not in sd or e not in g_s:
-                                continue
-                            xe = xe_all[sl["pos"]]
-                            h = expert_h(xe, g_s[e], u_s[e])
-                            pw = snap_w.get(e, sl["p"])
-                            c = (h @ sd[e].T) * pw.unsqueeze(1)
-                            est_s.index_add_(0, sl["pos"], c)
-                        for split in ("calfit", "calhold", "validation", "test"):
-                            idx = pos_by_split[split]
-                            err = rel_errors(est_s[idx], ref[idx])
-                            summ = summarize(err)
+                if method in ("D", "E") and snap_evals:
+                    for ns, per_split in sorted(snap_evals.items()):
+                        for split, summ in per_split.items():
                             recovery_rows.append({
                                 "layer": layer, "selection": sel_name, "k": k, "method": f"{method}_snap{ns}",
                                 "routing": "refill", "split": split, "lambda": lam_used,
