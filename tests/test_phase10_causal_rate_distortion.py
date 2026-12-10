@@ -70,6 +70,10 @@ def test_direction_capture_reuse_requires_exact_fingerprint():
     summary = json.loads((OUT / "VALUE_DIRECTION_SUMMARY.json").read_text())
     assert "exact fingerprint" in summary["capture_reuse_policy"]
 
+    assert "tokens.next.csv" in source
+    assert "os.replace(staged_tokens, tokens)" in source
+    assert "preserving previous capture" in source
+
 
 def test_router_load_only_never_launches_gpu_capture():
     source = (ROOT / "experiments/phase10/causal_rate_distortion/capture_value_recovery_router.py").read_text()

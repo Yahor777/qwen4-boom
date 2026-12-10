@@ -55,13 +55,14 @@ def run_arm(name, causal, timeout=120):
     run_dir = DATA / name
     run_dir.mkdir(parents=True, exist_ok=True)
     tokens = run_dir / "tokens.csv"
-    tokens.unlink(missing_ok=True)
+    staged_tokens = run_dir / "tokens.next.csv"
+    staged_tokens.unlink(missing_ok=True)
     env = os.environ.copy()
     env.update({
         "QWEN_PLE_MODE": "scalar1",
         "QWEN_PLE_CAUSAL_MODE": causal,
         "QWEN_PLE_DIRECTION_PATH": str(DIRECTIONS),
-        "KLD_TOKEN_DUMP_PATH": str(tokens),
+        "KLD_TOKEN_DUMP_PATH": str(staged_tokens),
     })
     for key in ("QWEN_PLE_VALUE_ALPHA", "QWEN_PLE_ALLOC_PATH", "QWEN_PLE_ROW_DUMP_PATH", "QWEN_PERTURB_LAYER", "QWEN_PLE_GATE_DUMP_PATH"):
         env.pop(key, None)
@@ -87,7 +88,11 @@ def run_arm(name, causal, timeout=120):
     stop.set(); th.join(timeout=1)
     wall = time.time() - t0
     if rc != 0:
+        staged_tokens.unlink(missing_ok=True)
         raise RuntimeError(f"{name} failed rc={rc}; see {run_dir/'run.log'}")
+    if not staged_tokens.exists():
+        raise RuntimeError(f"{name} completed without token dump; preserving previous capture")
+    os.replace(staged_tokens, tokens)
     meta = {"wall_s": wall, "peak_vram_mib": peak, "tokens": str(tokens), "capture_fingerprint": capture_fingerprint(causal), "source": "MEASURED new phase10 direction run"}
     (run_dir / "run_meta.json").write_text(json.dumps(meta, indent=2) + "\n")
     return meta
