@@ -1,0 +1,35 @@
+{
+  "created_before_gpu_execution": true,
+  "cap_s": 900,
+  "hardware": "NVIDIA Tesla T4 research VM; not RX570 evidence",
+  "priority_order": [
+    "value_recovery_response",
+    "value_direction_diagnostic_if_position_correct",
+    "dflash_acceptance_only_if_cpu_compatibility_established",
+    "new_strong_cpu_candidates_only_if_runtime_semantics_verified"
+  ],
+  "planned_gpu_arms": [
+    {
+      "id": "value_alpha_perplexity_intermediate",
+      "alphas": [0.25, 0.5, 0.75],
+      "estimated_wall_s_each": 24,
+      "estimated_total_s": 72,
+      "required": true,
+      "note": "alpha 0/1 reuse Phase9 quantized_quantized/quantized_exact captures because their causal code path is unchanged"
+    },
+    {
+      "id": "value_alpha_router_capture_intermediate",
+      "alphas": [0.25, 0.5, 0.75],
+      "estimated_wall_s_each": 45,
+      "estimated_total_s": 135,
+      "required": true
+    }
+  ],
+  "estimated_core_total_s": 207,
+  "reserve_for_failed_launches_s": 90,
+  "conservative_total_with_reserve_s": 297,
+  "direction_diagnostic_start_threshold_remaining_s": 450,
+  "dflash_gpu_start_condition": "runtime compatibility and bounded integration proven before GPU; otherwise BLOCKED without spending GPU",
+  "stop_rule": "do not launch optional arms if conservative remaining budget is insufficient; failed launches count toward actual cumulative accounting",
+  "commitment": "no full BF16 checkpoint download; no mixed-rate sweep repetition; no RX570 claims"
+}
