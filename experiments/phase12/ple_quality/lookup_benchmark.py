@@ -141,6 +141,7 @@ def main() -> None:
             ap = OUT / "lossless_archives" / f"{codec}.b{block}.raw.pllz"
             if not ap.exists():
                 continue
+            fadvise_dontneed(ap)
             reader = BlockArchiveReader(ap)
             compressed_payload_bytes = sum(e[1] for e in reader.entries)
             padded_compressed_payload_bytes = sum(align64(e[1]) for e in reader.entries)
