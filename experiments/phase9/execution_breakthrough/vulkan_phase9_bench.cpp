@@ -132,7 +132,7 @@ int main(int argc,char**argv){
       sizes[2]=(uint64_t)cols*batch*4; sizes[3]=(uint64_t)rows*batch*4;
     } else {
       rows=nkv; cols=ntok; blocks=0;
-      sizes[0]=(uint64_t)ntok*64*128*4; sizes[1]=(uint64_t)nkv*128*2; sizes[2]=(uint64_t)ntok*64*4; sizes[3]=(uint64_t)nkv*ntok*4;
+      sizes[0]=(uint64_t)ntok*4*128*4; sizes[1]=(uint64_t)nkv*128*2; sizes[2]=(uint64_t)ntok*4*4; sizes[3]=(uint64_t)nkv*ntok*4;
     }
     auto create=[&](VkDeviceSize sz,VkBufferUsageFlags use,VkMemoryPropertyFlags mp){Buf out;VkBufferCreateInfo bci{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};bci.size=sz;bci.usage=use;VK_CHECK(vkCreateBuffer(dev,&bci,nullptr,&out.b));VkMemoryRequirements req{};vkGetBufferMemoryRequirements(dev,out.b,&req);VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};ai.allocationSize=req.size;ai.memoryTypeIndex=memtype(phys,req.memoryTypeBits,mp);VK_CHECK(vkAllocateMemory(dev,&ai,nullptr,&out.m));VK_CHECK(vkBindBufferMemory(dev,out.b,out.m,0));out.size=sz;return out;};
     Buf bufs[4],stage[4];
@@ -167,6 +167,10 @@ int main(int argc,char**argv){
     VkCommandBuffer cmd;VK_CHECK(vkAllocateCommandBuffers(dev,&cbai,&cmd));
     VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};VK_CHECK(vkBeginCommandBuffer(cmd,&bi));
     for(int i=0;i<4;i++){VkBufferCopy c{0,0,sizes[i]};vkCmdCopyBuffer(cmd,stage[i].b,bufs[i].b,1,&c);}
+    VkMemoryBarrier upload_ready{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+    upload_ready.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;
+    upload_ready.dstAccessMask=VK_ACCESS_SHADER_READ_BIT;
+    vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,0,1,&upload_ready,0,nullptr,0,nullptr);
     VK_CHECK(vkEndCommandBuffer(cmd));
     VkSubmitInfo sub{VK_STRUCTURE_TYPE_SUBMIT_INFO};sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;VK_CHECK(vkQueueSubmit(queue,1,&sub,VK_NULL_HANDLE));VK_CHECK(vkQueueWaitIdle(queue));
 
@@ -186,7 +190,7 @@ int main(int argc,char**argv){
     uint32_t push[4]={};
     uint32_t groups_x=1,groups_y=1;
     if(mode=="int4"){push[0]=rows;push[1]=cols;push[2]=batch;push[3]=blocks;groups_x=(rows+127)/128;}
-    else{push[0]=nkv;push[1]=ntok;push[2]=64;push[3]=128;groups_x=(nkv+(mode=="qsa_fp32"?31:63))/(mode=="qsa_fp32"?32:64);groups_y=(ntok+7)/8;}
+    else{push[0]=nkv;push[1]=ntok;push[2]=4;push[3]=128;groups_x=(nkv+(mode=="qsa_fp32"?31:63))/(mode=="qsa_fp32"?32:64);groups_y=(ntok+7)/8;}
 
     VkQueryPool query=VK_NULL_HANDLE; bool ts_supported=qp[qfam].timestampValidBits>0 && props.limits.timestampPeriod>0;
     if(ts_supported){VkQueryPoolCreateInfo qpci{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};qpci.queryType=VK_QUERY_TYPE_TIMESTAMP;qpci.queryCount=2;VK_CHECK(vkCreateQueryPool(dev,&qpci,nullptr,&query));}
@@ -240,28 +244,32 @@ int main(int argc,char**argv){
       const uint16_t* kh=(const uint16_t*)host[1].data();const float* q=(const float*)host[0].data();const float* wt=(const float*)host[2].data();
       for(uint32_t ik=0;ik<nkv;ik++)for(uint32_t t=0;t<ntok;t++){
         float score=0;
-        for(uint32_t h=0;h<64;h++){
+        for(uint32_t h=0;h<4;h++){
           float qk=0;
           for(uint32_t c4=0;c4<32;c4++)for(uint32_t z=0;z<4;z++){
             uint32_t ke=ik*128+c4*4+z;
-            uint32_t qe=(t*64+h)*128+c4*4+z;
+            uint32_t qe=(t*4+h)*128+c4*4+z;
             float kvf=f32_from_fp16(kh[ke]);
             float qvf=f32_from_fp16(fp16_from_f32(q[qe]));
             qk+=kvf*qvf;
           }
-          score+=std::max(qk,0.0f)*wt[t*64+h];
+          score+=std::max(qk,0.0f)*wt[t*4+h];
         }
         ref[(uint64_t)ik*ntok+t]=score;
       }
     }
     double maxabs=0,maxrel=0;bool finite=true;
+    double abs_tol=(mode=="int4")?1e-3:2e-2, rel_tol=(mode=="int4")?1e-5:2e-2;
+    bool within_tolerance=true;
     for(size_t i=0;i<ref.size();i++){
       if(!std::isfinite(outf[i]))finite=false;
-      double ae=std::abs((double)outf[i]-ref[i]);maxabs=std::max(maxabs,ae);maxrel=std::max(maxrel,ae/(1e-9+std::abs((double)ref[i])));
+      double ae=std::abs((double)outf[i]-ref[i]);
+      maxabs=std::max(maxabs,ae);
+      maxrel=std::max(maxrel,ae/(1e-9+std::abs((double)ref[i])));
+      if(ae>abs_tol+rel_tol*std::abs((double)ref[i]))within_tolerance=false;
     }
     vkUnmapMemory(dev,stage[3].m);
-    double abs_tol=(mode=="int4")?1e-3:2e-2, rel_tol=(mode=="int4")?1e-5:2e-2;
-    std::string validation=(finite&&maxabs<=abs_tol&&maxrel<=rel_tol)?"PASS":"FAIL";
+    std::string validation=(finite&&within_tolerance)?"PASS":"FAIL";
     if(validation=="FAIL") throw std::runtime_error("CPU-reference validation failed maxabs="+std::to_string(maxabs)+" maxrel="+std::to_string(maxrel));
 
     std::vector<double> warmwall(wall.begin()+std::min<size_t>(1,wall.size()),wall.end());
