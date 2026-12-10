@@ -162,7 +162,7 @@ def run_imatrix(name, student=False, timeout=180):
     return run_gpu(cmd, env, dump / "run.log", timeout, name)
 
 
-def run_perplexity(name, student=False, timeout=150, generate_reference=False):
+def run_perplexity(name, student=False, timeout=150, generate_reference=False, extra_env=None):
     run = DATA / name
     if run.exists():
         shutil.rmtree(run)
@@ -189,6 +189,8 @@ def run_perplexity(name, student=False, timeout=150, generate_reference=False):
             "QWEN_PERTURB_SEED": "20261210",
             "QWEN_PERTURB_FILE": str(DATA / "qmoe_replacement_delta_l10_phase8.f32"),
         })
+    if extra_env:
+        env.update({str(k): str(v) for k, v in extra_env.items()})
     cmd = [
         str(BINP), "-m", str(CORE), "--ple", str(PLE), "-ngl", "99", "-cmoe",
         "-c", "512", "-b", "512", "-t", "4", "-tb", "4", "--seed", "20261210",
