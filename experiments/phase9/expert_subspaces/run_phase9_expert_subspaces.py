@@ -770,7 +770,6 @@ def main() -> None:
                     "mixture_relative_error_mean": float(np.mean(mix_rel)),
                     "mixture_relative_error_p90": float(np.quantile(mix_rel, 0.9)),
                     "individual_weighted_relative_error_mean": float(np.mean(ind_rel)),
-                    "cancellation_ratio_mixture_over_individual": float(np.mean(mix_rel) / max(np.mean(ind_rel), 1e-300)),
                     "per_row_residual_cancellation_mean": float(np.mean(cancel_rows)),
                     "per_row_residual_cancellation_note": "||sum p r_e|| / sum p||r_e|| per row; pure cancellation measure without reference normalization",
                     "mean_bias_corrected_mixture_error_mean": float(np.mean(rem_mean)),
