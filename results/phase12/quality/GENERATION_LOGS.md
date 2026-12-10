@@ -26,7 +26,7 @@ def fibonacci(n):
 
 Prompt speed `20.1 t/s`, generation `11.9 t/s` on T4.
 
-## Joint compressed diagnostic, reasoning off, 96 tokens
+## Joint residual-replay diagnostic, reasoning off, 96 tokens
 
 ~~~text
 # Nth Fibonacci Number
@@ -48,4 +48,4 @@ Prompt speed `20.8 t/s`, generation `12.0 t/s` on T4.
 
 ## Interpretation
 
-Generation works and remains superficially coherent on this short prompt, including in the joint diagnostic. Это не доказывает parity: sample слишком мал, output truncated, downstream paired KLD catastrophic, а physical storage controlled surrogate около 56.5GB. Полные logs находятся вне git в `/home/ubuntu/data/phase12_quality/generation_*_code/run.log`.
+Generation works and remains superficially coherent on this short prompt, including in the joint residual-replay diagnostic. Это не доказывает parity: sample слишком мал, output truncated, downstream paired KLD catastrophic, residual replay is corpus-position-specific rather than a packed compressed model, а physical storage controlled surrogate около 56.5GB. Полные logs находятся вне git в `/home/ubuntu/data/phase12_quality/generation_*_code/run.log`.

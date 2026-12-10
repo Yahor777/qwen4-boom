@@ -57,9 +57,9 @@ Outputs:
 
 Compact exact fp32 package uploaded as session attachment:
 
-`https://app.devin.ai/attachments/3072a2c5-ff24-4aec-ab5a-605625ed346f/phase12_layer10_handoff.tar.zst`
+`https://app.devin.ai/attachments/059267c9-4c71-4d87-87ad-1cba7cd58b1e/phase12_layer10_handoff_corrected.tar.zst`
 
-SHA256: `5491ed4c045747ce1bd38fed539d2626fcb8f6aa35726414cd772f0ace91734d`
+SHA256: `89b11be54adbe472d56c0abf6d3f0cba92c89a85acd279a1ce69105355320e7e`
 
 Он содержит layer10 reference/student inputs, selected-id chunks, reference/student mixture outputs, QMoE replacement delta, router matrices и failed rank16 adapters. Полные hidden states 9/10/11 слишком велики для git; их positions/schema/hashes зафиксированы в `results/phase12/quality/CONSECUTIVE_LAYER_CAPTURES.json`, а regeneration выполняется командами выше.
 

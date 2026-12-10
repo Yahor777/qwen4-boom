@@ -62,3 +62,12 @@ def test_capture_manifest_and_accounting_constraints():
     actual = accounting["actual_execution_accounting"]
     assert actual["total_gpu_wall_s"] <= accounting["phase12_conservative_cap_s"]
     assert actual["failed_gpu_launches"] == 0
+
+
+def test_sequential_residual_stride_and_capture_correctness():
+    src = (ROOT / "experiments/phase12/quality/run_consecutive_capture.py").read_text()
+    assert '"QWEN_PERTURB_NSEQ": "1"' in src
+    assert '"QWEN_PERTURB_NSEQ": "4"' not in src
+    correctness = json.loads((OUT / "CAPTURE_CORRECTNESS.json").read_text())
+    assert correctness["reference_generation_vs_exact_kld_hidden_layers_9_10_11"] == "bitexact"
+    assert "every chunk 0..6" in correctness["corrected_residual_intervention"]
