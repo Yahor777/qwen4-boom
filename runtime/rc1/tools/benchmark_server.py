@@ -402,10 +402,13 @@ def main(argv=None):
     ap.add_argument("--temperature", type=float, default=0.0)
     ap.add_argument("--greedy", action="store_true", default=True)
     ap.add_argument("--prompt", default="Run {run}: explain in detail how a compression algorithm works.")
+    ap.add_argument("--prompt-repeat", type=int, default=1, help="repeat the prompt unit for long-context performance inputs; measured prompt_tokens remain authoritative")
     ap.add_argument("--modes", default="baseline,speculative")
     ap.add_argument("--startup-timeout", type=float, default=300)
     ap.add_argument("--request-timeout", type=float, default=600)
     args = ap.parse_args(argv)
+    if args.prompt_repeat < 1:
+        raise RuntimeError("--prompt-repeat must be at least 1")
     args.output_dir = Path(args.output_dir)
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
