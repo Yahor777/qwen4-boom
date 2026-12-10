@@ -106,7 +106,7 @@ def fit_omp8(A: np.ndarray, y: np.ndarray, max_atoms: int = 8) -> np.ndarray:
     coef = np.zeros(k)
     norms = np.maximum((A ** 2).sum(axis=0), 1e-30)
     for _ in range(min(max_atoms, k)):
-        corr = (A.T @ residual) / norms
+        corr = (A.T @ residual) / np.sqrt(norms)
         if selected:
             corr[selected] = -np.inf
         j = int(np.argmax(corr))
@@ -204,7 +204,11 @@ def main() -> None:
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             if digest != manifest[key]:
                 raise RuntimeError(f"{path} sha256 {digest} does not match capture manifest {manifest[key]}")
-    tokenizer_path = ROOT / "data/phase5_hf_cache/small/tokenizer-compat/tokenizer.json"
+    tokenizer_path = dump / "capture_tokenizer.json"
+    if not tokenizer_path.exists():
+        ck_tok = HfStreamingCheckpoint(p8.REPO_ID, p8.REVISION, args.hf_cache)
+        ck_tok.fetch_small_file("tokenizer-compat/tokenizer.json")
+        tokenizer_path = ck_tok.cache_dir / "small/tokenizer-compat/tokenizer.json"
 
     x, ids = load_layer_activation(dump, LAYER)
     rows_total = len(x)
@@ -229,12 +233,25 @@ def main() -> None:
     router = torch.tensor(p8.tensor_bytes_to_float32(router_bytes, "BF16").reshape(256, 2048), dtype=torch.float32)
     probs = routing_probs(x, ids, router)
 
-    # Union of experts needed: everything routed in probe rows.
-    needed = set()
+    # Reference evaluation needs every expert routed in probe rows.  Dictionary
+    # selection must not depend on held-out routes, so the selection candidate
+    # pool is built from calibration rows only; the download set additionally
+    # includes calibration-derived frequency candidates that may never route in
+    # probe rows.
+    probe_routed = set()
+    cal_routed = set()
     for r in probe_order:
-        needed.update(int(e) for e in ids[int(r)].tolist())
-    needed = sorted(needed)
-    print(f"probe rows {n_rows}, union experts {len(needed)}", flush=True)
+        probe_routed.update(int(e) for e in ids[int(r)].tolist())
+    for r in probe["calibration"]:
+        cal_routed.update(int(e) for e in ids[int(r)].tolist())
+    cal_freq_all = Counter()
+    for r in rows_by_split["calibration"]:
+        for c in range(ids.shape[1]):
+            cal_freq_all[int(ids[int(r), c])] += 1
+    freq_scores_full = {e: float(cal_freq_all.get(e, 0)) for e in range(256)}
+    freq_preorder = sel_frequency(freq_scores_full, max(KS) * 2)
+    needed = sorted(probe_routed | set(freq_preorder) | cal_routed)
+    print(f"probe rows {n_rows}, probe-routed experts {len(probe_routed)}, download union {len(needed)}", flush=True)
 
     # Download and evaluate.
     xe = x[torch.tensor(probe_order, dtype=torch.long)].numpy().astype(np.float32)  # (R, 2048)
@@ -268,11 +285,8 @@ def main() -> None:
 
     # Calibration statistics for selection.
     cal_pos = np.arange(0, len(probe["calibration"]))
-    # frequency over ALL calibration rows (cheap, ids already in memory).
-    freq = Counter()
-    for r in rows_by_split["calibration"]:
-        for c in range(ids.shape[1]):
-            freq[int(ids[int(r), c])] += 1
+    # frequency over ALL calibration rows (cheap, ids already in memory); computed above.
+    freq = cal_freq_all
     freq_scores = {e: float(freq.get(e, 0)) for e in needed}
 
     # output influence: frequency times mean routed output norm on calibration probe rows.
@@ -294,21 +308,22 @@ def main() -> None:
         fingerprints[e] = fp / max(n, 1e-30)
 
     # cooperative greedy on calibration rows (candidates restricted to `needed`).
-    outs_cal = np.stack([outputs[e][cal_pos] for e in needed]).astype(np.float64)  # (E, Rcal, 2048)
+    cal_candidates = sorted(cal_routed)
+    outs_cal = np.stack([outputs[e][cal_pos] for e in cal_candidates]).astype(np.float64)  # (E, Rcal, 2048)
     ref_cal = ref[cal_pos].astype(np.float64)
     coop_order = sel_cooperative(outs_cal, ref_cal, max(KS))
-    coop_experts = [needed[i] for i in coop_order]
+    coop_experts = [cal_candidates[i] for i in coop_order]
 
-    freq_order = sel_frequency(freq_scores, max(KS) * 2)
-    infl_order = sel_frequency(infl_scores, max(KS) * 2)
-    rng = np.random.default_rng(SEED)
-    random_order = list(np.random.default_rng(SEED).permutation(needed))[: max(KS) * 2]
+    freq_order = sel_frequency(freq_scores_full, max(KS) * 2)
+    infl_order = sel_frequency({e: infl_scores.get(e, 0.0) for e in cal_routed}, max(KS) * 2)
+    random_pool = sorted(cal_routed)
+    random_order = list(np.random.default_rng(SEED).permutation(random_pool))[: max(KS) * 2]
 
     selections = {
         "frequency": freq_order,
         "output_influence": infl_order,
         "cooperative_omp": coop_experts,
-        "diversity_kcenter": sel_diversity(fingerprints, max(KS), SEED),
+        "diversity_kcenter": sel_diversity({e: fingerprints[e] for e in cal_routed if e in fingerprints}, max(KS), SEED),
         "random_control": [int(x) for x in random_order],
     }
 
@@ -448,6 +463,7 @@ def main() -> None:
         "split_counts": {s: len(rows_by_split[s]) for s in rows_by_split},
         "split_metadata": split_meta,
         "union_experts": len(needed), "needed_experts": needed,
+        "selection_candidate_rule": "dictionary candidates derive from calibration rows only; validation/test routes never influence selection",
         "weight_hashes": weight_hashes,
         "router_sha256": sha(router_bytes),
         "capture_manifest": manifest, "corpus_sha256": corpus_sha, "domain_labels_sha256": labels_sha,
