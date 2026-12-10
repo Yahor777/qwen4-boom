@@ -62,6 +62,14 @@ def main() -> None:
     check("lossless_random_bf16_ratio", len(bf16) == 1 and 0.77 < float(bf16[0]["compression_ratio_vs_raw_payload"]) < 0.79)
     bounded = [r for r in lossless if r.get("sample_population") == "phase5_bounded_teacher_unique_rows_frequency_biased"]
     check("lossless_roundtrips", bounded and all(int(r["exact_roundtrip_mismatches"]) == 0 for r in lossless))
+    check(
+        "lossless_archive_byte_closure",
+        all(
+            int(r["bounded_archive_file_bytes"])
+            == int(r["bounded_compressed_payload_bytes"]) + int(r["bounded_compressed_frame_padding_bytes"]) + int(r["bounded_index_metadata_bytes"])
+            for r in bounded
+        ),
+    )
 
     pareto = readcsv("PLE_PARETO.csv")
     uniform = [r for r in pareto if r.get("selector") == "uniform_pvq17_reference"]
