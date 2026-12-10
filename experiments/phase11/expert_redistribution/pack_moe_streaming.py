@@ -58,7 +58,13 @@ def main() -> None:
     ck = HfStreamingCheckpoint(p8.REPO_ID, p8.REVISION, args.hf_cache)
     kept = None
     if Path(args.candidate).exists():
-        kept = json.loads(Path(args.candidate).read_text()).get("kept_experts")
+        raw = json.loads(Path(args.candidate).read_text())
+        if "kept_experts" in raw:
+            kept = raw["kept_experts"]
+        else:
+            cands = raw.get("candidates", {})
+            chosen = cands.get("influence_k120_B") or (next(iter(cands.values())) if cands else {})
+            kept = chosen.get("kept_experts")
 
     manifest_layers = []
     for layer in [int(x) for x in args.layers.split(",")]:

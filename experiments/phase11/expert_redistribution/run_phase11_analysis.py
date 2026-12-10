@@ -71,7 +71,13 @@ def main() -> None:
     # reuse candidate kept list if available
     cand_path = outdir / "MOE_CANDIDATE.json"
     if cand_path.exists():
-        kept = json.loads(cand_path.read_text())["kept_experts"]
+        raw = json.loads(cand_path.read_text())
+        if "kept_experts" in raw:
+            kept = raw["kept_experts"]
+        else:
+            cands = raw.get("candidates", {})
+            chosen = cands.get("influence_k120_B") or (next(iter(cands.values())) if cands else {})
+            kept = chosen["kept_experts"]
     else:
         cal_freq = Counter()
         for r in cal_rows:
