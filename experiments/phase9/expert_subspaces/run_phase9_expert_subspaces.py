@@ -262,13 +262,16 @@ def eval_expert_projection(
                 hq = hz @ Db.T
                 gq, uq = g0, u0
             yq = hq @ dt.T
+            # down_only_intermediate never projects the input, so its input loss
+            # is exactly zero rather than the shared-basis reconstruction error.
+            xrel = torch.zeros_like(xrec) if variant == "down_only_intermediate" else xrec
             metrics = {
                 "g_rel": rel_rows(gq, g0),
                 "u_rel": rel_rows(uq, u0),
                 "sign_flip": ((gq * g0) < 0).float().mean(dim=1).numpy().astype(np.float64),
                 "h_rel": rel_rows(hq, h0),
                 "y_rel": rel_rows(yq, y0),
-                "x_rel": xrec.numpy().astype(np.float64),
+                "x_rel": xrel.numpy().astype(np.float64),
             }
             if variant == "joint_gate_up":
                 # Residual/correction diagnostics need the projected output.  Other
@@ -609,8 +612,9 @@ def main() -> None:
                                     "corrected_relative_error_mean": float(np.mean(relc)),
                                     "corrected_relative_error_p90": float(np.quantile(relc, 0.9)),
                                     "residual_reduction_fraction": float(1.0 - np.mean(relc) / max(np.mean(base_rel), 1e-300)),
-                                    "extra_bytes_per_layer_measured": extra_bytes,
-                                    "extra_bytes_projected_40_layers": extra_bytes * 40,
+                                    "extra_bytes_per_expert_measured": extra_bytes,
+                                    "extra_bytes_shared_per_layer_measured": 0,
+                                    "extra_bytes_projected_40_layers": extra_bytes * 256 * 40,
                                     "deployable_inputs": "runtime_hidden_x_and_fixed_trained_coefficients" if cname != "none" else "none",
                                     "full_top8_status": "BLOCKED_PARTIAL_SELECTED_EXPERTS_ONLY",
                                     "evidence_type": "MEASURED_BOUNDED_CORRECTION_DIAGNOSTIC",
@@ -735,11 +739,13 @@ def main() -> None:
             for split in ["calibration", "validation", "test"]:
                 mix_rel, ind_rel, rem_mean, rem_p90 = [], [], [], []
                 domains = []
+                cancel_rows = []
                 for e in probe_outputs[split]:
                     residual = e["exact"] - e["proj"][r]
                     rel = float(residual.norm() / e["exact"].norm().clamp_min(1e-20))
                     mix_rel.append(rel)
                     ind_rel.append(e["individual_weighted"][r] / max(e["individual_reference"], 1e-20))
+                    cancel_rows.append(float(residual.norm()) / max(e["individual_weighted"][r], 1e-20))
                     corrected = residual - mean_bias[r]
                     rem = float(corrected.norm() / e["exact"].norm().clamp_min(1e-20))
                     rem_mean.append(rem)
@@ -765,6 +771,8 @@ def main() -> None:
                     "mixture_relative_error_p90": float(np.quantile(mix_rel, 0.9)),
                     "individual_weighted_relative_error_mean": float(np.mean(ind_rel)),
                     "cancellation_ratio_mixture_over_individual": float(np.mean(mix_rel) / max(np.mean(ind_rel), 1e-300)),
+                    "per_row_residual_cancellation_mean": float(np.mean(cancel_rows)),
+                    "per_row_residual_cancellation_note": "||sum p r_e|| / sum p||r_e|| per row; pure cancellation measure without reference normalization",
                     "mean_bias_corrected_mixture_error_mean": float(np.mean(rem_mean)),
                     "mean_bias_corrected_mixture_error_p90": float(np.quantile(rem_mean, 0.9)),
                     "unique_experts_in_probe": len(unique_experts),
@@ -783,7 +791,8 @@ def main() -> None:
                     "corrected_relative_error_mean": float(np.mean(rem_mean)),
                     "corrected_relative_error_p90": float(np.quantile(rem_mean, 0.9)),
                     "residual_reduction_fraction": float(1.0 - np.mean(rem_mean) / max(np.mean(mix_rel), 1e-300)),
-                    "extra_bytes_per_layer_measured": 2048 * 2,
+                    "extra_bytes_per_expert_measured": 0,
+                    "extra_bytes_shared_per_layer_measured": 2048 * 2,
                     "extra_bytes_projected_40_layers": 2048 * 2 * 40,
                     "deployable_inputs": "fixed_trained_bias_only",
                     "full_top8_status": "MEASURED_TINY_PROBE_NOT_REPRESENTATIVE",
@@ -831,6 +840,9 @@ def main() -> None:
     )
 
     if compact_residuals:
+        # The bounded exact full-top8 probe rows (expert -1) are the scarcest and
+        # most valuable evidence; never let per-expert rows crowd them out of the cap.
+        compact_residuals.sort(key=lambda r: 0 if r["expert"] == -1 else 1)
         max_len = min(len(compact_residuals), 4096)
         compact_residuals = compact_residuals[:max_len]
         np.savez_compressed(
