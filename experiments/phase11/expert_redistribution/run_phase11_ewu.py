@@ -258,13 +258,16 @@ def adam_finetune(fit_x, fit_ref, fit_slots, gates, ups, downs_init, kept, steps
             for e, sl in fit_slots.items():
                 if e in kindex:
                     slot_w[e] = w8[sl["pos"], sl["col"]]
-        out = torch.zeros(n_rows, HID)
+        contrib_pos = []
+        contrib_val = []
         for e, sl in fit_slots.items():
             z = XE[e] @ torch.cat([pg[e], pu[e]], 0).T
             h = TF.silu(z[:, :INTER]) * z[:, INTER:]
             p = slot_w[e] if train_router and e in slot_w else sl["p"]
             c = (h @ pd[e].T) * p.unsqueeze(1)
-            out = out.index_add(0, sl["pos"], c)
+            contrib_pos.append(sl["pos"])
+            contrib_val.append(c)
+        out = torch.zeros(n_rows, HID).index_add(0, torch.cat(contrib_pos), torch.cat(contrib_val))
         loss = ((out - fit_ref).norm(dim=1) / fit_ref.norm(dim=1).clamp_min(1e-20)).mean()
         loss.backward()
         opt.step()
@@ -530,6 +533,9 @@ def main() -> None:
                             best_score, best_d, best_lam, best_hist = err_ch, d_try, lam, hist
                     d_use, lam_used, history = best_d, best_lam, best_hist
                 elif method in ("D", "E"):
+                    for e in list(gates):
+                        if e not in kept:
+                            del gates[e], ups[e], downs[e]
                     d0, hist = cd_fit_down(fit_x, fit_ref, fit_slots_all, gates, ups, downs, lam_grid[0], args.sweeps, False)
                     newg, newu, newd, adam_hist, newrouter, snapshots = adam_finetune(
                         fit_x, fit_ref, fit_slots_all, gates, ups, d0, kept,
