@@ -48,7 +48,7 @@ Integration deadlock разорван: теперь есть воспроизв�
 - draft declared target layers `[20,24,28,32,36]`;
 - tokenizer tokens/token_type/merges SHA256 совпадают между GSQ IQ3_XXS target и Gufo Q4_K_M draft;
 - target metadata contains `block_count=41`, `nextn_predict_layers=1`, therefore trunk block count is exactly `40`; expert count is `256`;
-- draft использует legacy key `dflash.target_feature=hc_mixed`, но не newer `dflash.target.feature_source`; patched runtime поэтому зависит от validated Qwen4 fallback `attn_mix`.
+- draft использует legacy key `dflash.target_feature=hc_mixed`, но не newer `dflash.target.feature_source`; patched runtime поэтому использует upstream PR33695 fallback `attn_mix`; это не independently validated feature-correctness evidence до real greedy generation.
 
 SuperLogic README называет `expert-profile-40x256.bin` `84 MB`, но actual published file is `81,944` bytes. Это не сглаживается в contract: ledger использует measured file size `81,944` bytes и считает README claim несоответствием документации.
 

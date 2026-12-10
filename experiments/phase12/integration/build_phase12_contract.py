@@ -233,7 +233,7 @@ def main():
             "artifact": "research/phase12/integration/REMOTE_METADATA_CHECK.json",
             "evidence": "MEASURED_REMOTE_GGUF_METADATA_RANGE_ONLY_NO_WEIGHT_PAYLOAD",
             "gsq_iq3xxs_vs_gufo_q4km_tokenizer": "tokens, token_type and merges SHA256 all equal",
-            "draft_feature_metadata": "Q4_K_M has legacy dflash.target_feature=hc_mixed but no dflash.target_feature_source key; patched runtime fallback selects attn_mix for 40-layer Qwen4Exp 35B_A3B target",
+            "draft_feature_metadata": "Q4_K_M has legacy dflash.target_feature=hc_mixed but no dflash.target_feature_source key; patched runtime fallback selects attn_mix for 40-layer Qwen4Exp target according to upstream PR33695 semantics; end-to-end correctness remains unverified",
         },
         "quality_gates": {
             "pr42_ple": "uniform PVQ17 format works on bounded slice but quality NO-GO: validation mean relL2 0.373953, unseen 0.398287",
