@@ -104,6 +104,23 @@ PR42 PLE/PVQ и PR44 MQE1 не интегрированы как runtime compone
 
 Это не device execution evidence. User-reported prior Vulkan numbers не использовались как verified measurements и не смешивались с новыми rows.
 
+## RX570 optimization investigation status
+
+| area | current verified status |
+|---|---|
+| optimized llama.cpp Vulkan kernels | upstream `GGML_VULKAN` path used, but build requires `glslc`; no RX570 kernel timing |
+| expert residency/cache/prefetch | `-cmoe`, `--moe-cache-mib`, `--moe-cache-cpu-share` are integrated; cache-hit/prefetch behavior unmeasured |
+| CPU AVX2 | native ggml CPU build should use host SIMD on Ryzen, но Ryzen measurement absent |
+| hybrid inference | intended diagnostic path is CPU-resident experts + GPU-resident non-expert compute |
+| memory-mapped lazy PLE | `--load-mode mmap --lazy-mode on` integrated for large per-layer embedding rows |
+| lazy vision loading | no separate lazy vision mechanism found; `mmproj` loads when supplied, otherwise vision unavailable |
+| persistent GPU buffers/fused expert operations | upstream ggml implementation not yet benchmarked on Polaris; custom fused expert kernel claims not made |
+| subgroup/wave64 | custom q4p20 wave64 shader compile-checked and subgroup-size guarded; tiled fallback exists |
+| PCIe/synchronization minimization | MoE cache is intended mechanism, but no PCIe traffic/sync measurement exists |
+| adaptive speculative width | upstream exposes fixed draft width controls, not a proven adaptive-width policy; first benchmark must sweep fixed widths `1/2/4/8` before adaptive policy design |
+
+Это investigation status, не performance evidence. Ни один пункт нельзя использовать как RX570 speed claim до local measurements.
+
 ## Matched kernel methodology
 
 Исправленная методология разделяет:

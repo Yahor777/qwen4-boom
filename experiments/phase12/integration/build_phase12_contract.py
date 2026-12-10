@@ -214,6 +214,17 @@ def main():
         "runtime_abi": {
             "required_master_flags": ["--lazy-mode on", "--load-mode mmap", "-cmoe", "--moe-cache-mib", "--moe-cache-cpu-share", "--spec-type draft-dflash2", "--reasoning-effort"],
             "attention_mix_patch_required": True,
+            "rx570_optimization_surface": {
+                "upstream_vulkan_kernels": "GGML_VULKAN build path exists but requires glslc; no RX570 execution evidence",
+                "expert_residency_cache": "-cmoe/--n-cpu-moe plus --moe-cache-mib/--moe-cache-cpu-share control expert residency and cache-miss policy; hit rate/prefetch not measured",
+                "cpu_avx2": "native ggml CPU build can use host SIMD on Ryzen, but no Ryzen measurement is claimed",
+                "hybrid_inference": "CPU-resident experts plus GPU-resident non-expert work is the intended hybrid diagnostic path",
+                "memory_mapped_ple": "--load-mode mmap --lazy-mode on enables lazy row reads for large per-layer embedding tensors",
+                "lazy_vision_loading": "no separate lazy vision runtime mechanism identified; mmproj loads when supplied and can only be omitted for text-only diagnostics",
+                "wave64": "custom q4p20 wave64 shader is compile-checked and guarded by subgroup-size 64; portable tiled shader is fallback",
+                "adaptive_speculative_width": "upstream runtime exposes fixed draft width controls, not a measured adaptive-width policy; benchmark.ps1 can sweep fixed widths before adaptive policy work",
+                "pcie_synchronization": "MoE cache controls are the upstream mechanism intended to reduce repeated PCIe expert traffic; no traffic or synchronization measurement exists",
+            },
             "forbidden_claims": ["reference GGUF is Qwen4-Boom compression", "CUDA/RTX measurements are RX570 evidence", "backbone-only size is complete model size"],
         },
         "integration_validation": {
