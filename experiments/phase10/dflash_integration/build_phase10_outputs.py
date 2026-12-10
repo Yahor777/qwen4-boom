@@ -134,7 +134,7 @@ def routing_rows():
                 prev=counts
             seq_means.append(float(np.mean(sv)))
         sd=float(np.std(seq_means,ddof=1)) if width>1 else 0.0
-        ci=1.96*sd/math.sqrt(nseq) if width>1 else 0.0
+        ci=2.7764451051977987*sd/math.sqrt(nseq) if width>1 else 0.0  # Student-t df=4 two-sided 95% for 5 documents
         independent=sum(1-(1-min(1.0,TOPK*p))**width for p in freq)
         uniform=uniform_unique(width)
         ind_overlap=expected_adjacent_window_overlap([min(1.0,TOPK*p) for p in freq],width)
@@ -186,7 +186,8 @@ def build():
 
     # Adaptive/break-even surface. Width-dependent target and draft cost; no invented acceptance.
     rows=[]
-    routing={'uniform':lambda n:uniform_unique(n),'layer10_measured_upperci':lambda n:{1:8,2:12.375,4:18.782,8:27.943,16:41.241}.get(n,uniform_unique(n))}
+    upperci={int(r['window']):float(r['unique_experts_mean'])+float(r['sequence_mean_ci95_halfwidth']) for r in rr}
+    routing={'uniform':lambda n:uniform_unique(n),'layer10_measured_upperci':lambda n:upperci.get(n,uniform_unique(n))}
     for model,ufn in routing.items():
       for w in [1,2,4,8]:
         tc=target_components(w,ufn(w))
