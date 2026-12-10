@@ -274,8 +274,7 @@ def run_mode(args, speculative):
                 prompt_ms = metric_prompt_s * 1000.0
             decode_output_tokens = max(completion_tokens - 1, 0)
             accepted_output_tps = decode_output_tokens / (predicted_ms / 1000.0) if predicted_ms > 0 else None
-            client_decode_wall_s = wall_s - ttft_s if ttft_s is not None else None
-            client_wall_output_tps = decode_output_tokens / client_decode_wall_s if client_decode_wall_s and client_decode_wall_s > 0 else None
+            whole_request_output_tps = completion_tokens / wall_s if wall_s > 0 else None
             sorted_intervals = sorted(output_event_intervals)
             p50_step = median(sorted_intervals)
             p95_step = sorted_intervals[min(len(sorted_intervals) - 1, int(len(sorted_intervals) * 0.95))] if sorted_intervals else None
@@ -290,7 +289,7 @@ def run_mode(args, speculative):
                 "predicted_ms": predicted_ms or None,
                 "prompt_tokens_per_second": prompt_tokens / (prompt_ms / 1000.0) if prompt_ms > 0 else None,
                 "accepted_output_tokens_per_second": accepted_output_tps,
-                "accepted_output_tokens_per_second_client_decode_wall": client_wall_output_tps,
+                "output_tokens_per_second_whole_request_client_wall": whole_request_output_tps,
                 "draft_tokens_proposed_not_output": draft_tokens or None,
                 "draft_tokens_accepted": accepted_draft or None,
                 "draft_acceptance_rate": (accepted_draft / draft_tokens) if draft_tokens else None,
@@ -314,7 +313,7 @@ def run_mode(args, speculative):
         "peak_vram_bytes": None,
         "peak_vram_status": "NOT_MEASURED_BY_PORTABLE_HARNESS",
         "median_accepted_output_tokens_per_second": median([r["accepted_output_tokens_per_second"] for r in rows if r["accepted_output_tokens_per_second"]]),
-        "median_accepted_output_tokens_per_second_client_decode_wall": median([r["accepted_output_tokens_per_second_client_decode_wall"] for r in rows if r["accepted_output_tokens_per_second_client_decode_wall"]]),
+        "median_output_tokens_per_second_whole_request_client_wall": median([r["output_tokens_per_second_whole_request_client_wall"] for r in rows if r["output_tokens_per_second_whole_request_client_wall"]]),
         "median_prompt_tokens_per_second": median([r["prompt_tokens_per_second"] for r in rows if r["prompt_tokens_per_second"]]),
         "median_mean_len_upstream_estimate": median([r["mean_len_upstream_estimate"] for r in rows if r["mean_len_upstream_estimate"]]),
         "median_draft_acceptance_rate": median([r["draft_acceptance_rate"] for r in rows if r["draft_acceptance_rate"] is not None]),
@@ -423,6 +422,7 @@ def main(argv=None):
         "notes": [
             "completion_tokens_accepted_output excludes rejected speculative draft tokens",
             "accepted_output_tokens_per_second excludes the first token because its latency is part of TTFT/prefill and uses server-side generation timing",
+            "whole-request client wall throughput is reported separately because SSE chunks are not token boundaries",
             "mean_len_upstream_estimate uses the same 1 + accepted_draft/verification_steps estimator as llama.cpp logs; raw counters are also reported",
             "peak_vram_bytes is null unless a platform-specific external measurement is added",
             "baseline/speculative output equivalence must be checked separately with fixed prompts and greedy decoding",
