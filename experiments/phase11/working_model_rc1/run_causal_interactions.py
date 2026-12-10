@@ -24,11 +24,12 @@ PLE = Path("/home/ubuntu/models/qwen4-ista/ngram/Qwen4-35B-A3B-ngram-BF16.gguf")
 CORPUS = ROOT / "results/phase6/downstream_aware/phase6_test_corpus.txt"
 MANIFEST = ROOT / "results/phase6/downstream_aware/TEST_CORPUS_MANIFEST.json"
 REF = Path("/home/ubuntu/data/phase6_downstream/ref_l10.kld")
-QMoeE_RESIDUAL = P8DATA / "actual_qmoe_replacement_delta_l10.f32"
+QMOE_RESIDUAL = P8DATA / "actual_qmoe_replacement_delta_l10.f32"
 EXACT_TOKENS = P8DATA / "native_capture/tokens.csv"
 EXPERT_TOKENS = P8DATA / "replacement_replay/actual_qmoe_replacement/tokens.csv"
 EXACT_PROBE = P8DATA / "native_capture/probe_stats.csv"
 EXPERT_PROBE = P8DATA / "replacement_replay/actual_qmoe_replacement/probe_stats.csv"
+BASELINE_PROVENANCE = OUT / "BASELINE_PROVENANCE.json"
 CHUNKS = 5
 
 
@@ -173,6 +174,30 @@ def summarize_probe(path):
     return out
 
 
+def validate_baseline_provenance():
+    provenance = json.loads(BASELINE_PROVENANCE.read_text())
+    common = provenance["common"]
+    checks = [
+        ("corpus", CORPUS, common["corpus_sha256"]),
+        ("reference", REF, common["reference_kld_sha256"]),
+        ("core", CORE, common["core_sha256"]),
+        ("ple", PLE, common["ple_sha256"]),
+        ("exact reference tokens", EXACT_TOKENS, provenance["exact_reference"]["tokens_sha256"]),
+        ("exact reference probes", EXACT_PROBE, provenance["exact_reference"]["probe_stats_sha256"]),
+        ("compressed MoE tokens", EXPERT_TOKENS, provenance["compressed_moe_only"]["tokens_sha256"]),
+        ("compressed MoE probes", EXPERT_PROBE, provenance["compressed_moe_only"]["probe_stats_sha256"]),
+        ("QMoE residual", QMOE_RESIDUAL, provenance["compressed_moe_only"]["residual_sha256"]),
+    ]
+    mismatches = []
+    for label, path, expected in checks:
+        if sha256_file(path, chunked=True) != expected:
+            mismatches.append(label)
+    if int(common["chunks"]) != CHUNKS or int(common["context_tokens"]) != 512 or int(common["seed"]) != 20261209:
+        mismatches.append("common evaluation configuration")
+    if mismatches:
+        raise RuntimeError("baseline provenance mismatch: " + ", ".join(mismatches))
+
+
 def config_fingerprint(arm):
     h = hashlib.sha256()
     h.update(arm["name"].encode())
@@ -314,10 +339,11 @@ def main():
     spent = float(budget.get("actual_execution_accounting", {}).get("total_gpu_wall_s", 0.0))
     failed = int(budget.get("actual_execution_accounting", {}).get("failed_gpu_launches", 0))
 
+    validate_baseline_provenance()
     manifest = json.loads(MANIFEST.read_text())
     arms = [
         {"name": "compressed_ple_only", "perturb_kind": "zero", "residual": None},
-        {"name": "compressed_ple_moe_joint", "perturb_kind": "residual", "residual": QMoeE_RESIDUAL},
+        {"name": "compressed_ple_moe_joint", "perturb_kind": "residual", "residual": QMOE_RESIDUAL},
     ]
     runs = {
         "exact_reference": {
@@ -331,7 +357,7 @@ def main():
     }
 
     replay_meta = json.loads((P8DATA / "replacement_replay/actual_qmoe_replacement/replay_meta.json").read_text())
-    if replay_meta["corpus_sha256"] != sha256_file(CORPUS) or replay_meta["residual_sha256"] != sha256_file(QMoeE_RESIDUAL) or int(replay_meta["chunks"]) != CHUNKS:
+    if replay_meta["corpus_sha256"] != sha256_file(CORPUS) or replay_meta["residual_sha256"] != sha256_file(QMOE_RESIDUAL) or int(replay_meta["chunks"]) != CHUNKS:
         raise RuntimeError("existing compressed-MoE capture fingerprint mismatch")
 
     new_wall = 0.0
@@ -433,7 +459,7 @@ def main():
         "input_hashes": {
             "corpus_sha256": sha256_file(CORPUS, chunked=True),
             "reference_sha256": sha256_file(REF, chunked=True),
-            "qmoe_residual_sha256": sha256_file(QMoeE_RESIDUAL, chunked=True),
+            "qmoe_residual_sha256": sha256_file(QMOE_RESIDUAL, chunked=True),
             "core_sha256": sha256_file(CORE, chunked=True),
             "ple_sha256": sha256_file(PLE, chunked=True),
         },

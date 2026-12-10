@@ -15,7 +15,7 @@ def rows(path):
 def test_required_phase11_deliverables_exist():
     for name in ["EVAL_PROTOCOL.md", "GPU_ACCOUNTING.json", "RELEASE_DECISION.md", "LOCAL_TEST.md", "REPRODUCE.md", "AGENT1_HANDOFF.md", "AGENT2_HANDOFF.md", "AGENT3_HANDOFF.md", "PROGRESSIVE_RECOVERY.md", "SPEED_SPECULATION.md"]:
         assert (RESEARCH / name).exists(), name
-    for name in ["QUALITY_MATRIX.csv", "CAUSAL_INTERACTIONS.csv", "CAUSAL_INTERACTION_SUMMARY.json", "CANDIDATE_HASHES.json", "GENERATION_LOGS.md", "ABILITY_MATRIX.csv"]:
+    for name in ["QUALITY_MATRIX.csv", "CAUSAL_INTERACTIONS.csv", "CAUSAL_INTERACTION_SUMMARY.json", "CANDIDATE_HASHES.json", "GENERATION_LOGS.md", "ABILITY_MATRIX.csv", "BASELINE_PROVENANCE.json", "DATA_AUDIT.json"]:
         assert (OUT / name).exists(), name
     assert len(list((OUT / "generation_logs").glob("*.stdout.txt"))) >= 4
 
@@ -84,3 +84,5 @@ def test_harness_has_fingerprint_staging_and_watchdog():
     assert "_HASH_CACHE_PATH" in source
     assert "st.st_mtime_ns" in source
     assert "_write_hash_cache" in source
+    assert "validate_baseline_provenance" in source
+    assert "baseline provenance mismatch" in source
