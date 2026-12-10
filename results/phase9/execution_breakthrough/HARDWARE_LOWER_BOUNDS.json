@@ -1,0 +1,111 @@
+{
+  "evidence": "ANALYTICAL lower bounds from measured GGUF tensor bytes and Phase8 execution decomposition; RX570 bandwidth/application bandwidth UNKNOWN",
+  "bandwidth_bytes_per_second": {
+    "rx570_theoretical_max": 224000000000.0,
+    "coordinator_assumed_effective": 145600000000.0,
+    "measured_application_bandwidth": "UNKNOWN"
+  },
+  "dense_verification_traffic_bytes": 1569460736,
+  "dense_components_unsloth_UD_IQ1_S": {
+    "routers": {
+      "physical_bytes": 83886080,
+      "batch3_read_bytes": 83886080.0,
+      "tensors": 40
+    },
+    "shared_experts": {
+      "physical_bytes": 86835200,
+      "batch3_read_bytes": 86835200.0,
+      "tensors": 160
+    },
+    "hyper_connections": {
+      "physical_bytes": 278036480,
+      "batch3_read_bytes": 278036480.0,
+      "tensors": 240
+    },
+    "gated_deltanet": {
+      "physical_bytes": 574364160,
+      "batch3_read_bytes": 574364160.0,
+      "tensors": 210
+    },
+    "ple_projections": {
+      "physical_bytes": 42106880,
+      "batch3_read_bytes": 42106880.0,
+      "tensors": 6
+    },
+    "sparse_attention": {
+      "physical_bytes": 213678080,
+      "batch3_read_bytes": 213678080.0,
+      "tensors": 100
+    },
+    "lm_head": {
+      "physical_bytes": 290553856,
+      "batch3_read_bytes": 290553856.0,
+      "tensors": 4
+    },
+    "mtp_other": {
+      "physical_bytes": 33807360,
+      "batch3_read_bytes": 0.0,
+      "tensors": 27
+    },
+    "token_embedding": {
+      "physical_bytes": 286064640,
+      "batch3_read_bytes": 3456.0,
+      "tensors": 1
+    },
+    "ple_table": {
+      "physical_bytes": 2880195712,
+      "batch3_read_bytes": 864.0,
+      "tensors": 1
+    }
+  },
+  "native_mtp_additional_dense_traffic_bytes_batch3": 673551360,
+  "native_mtp_lm_head_draft_rereads_bytes_batch3": 572129280,
+  "dflash2_additional_traffic_bytes_estimate": 1086917712,
+  "dflash2_exact_serialized_bytes_measured_hf_api": 790326352,
+  "fusion_removable_intermediate_traffic_upper_bound_bytes_estimate": 1572864,
+  "fusion_upper_bound_fraction_of_dense_step": 0.0010021684288889403,
+  "exact_dense_weight_traffic_lower_bound_bytes_per_verification_step": 1569460736,
+  "lower_bound_reason": "exact execution cannot discard unchanged dense weights that are mathematically used; batching already amortizes them across verification positions; fusion removes activations, not required weight reads",
+  "lm_head_exactness_note": "hierarchical vocabulary screening can reduce compute or memory hierarchy traffic only with exact indices/fallback; approximate vocabulary pruning is not lossless and full worst-case weight bytes remain required without a quality-changing compression",
+  "dense_matrix_elements": 2316009472,
+  "dense_fp32_equivalent_flops": {
+    "batch3": 13896056832,
+    "batch8": 37056151552
+  },
+  "compute_rates_flops_per_second": {
+    "rx570_effective_fp32_sensitivity": 2550000000000.0,
+    "rx570_theoretical_fp32_peak_sensitivity": 5100000000000.0,
+    "measured": "UNKNOWN"
+  },
+  "dflash2_artifact": {
+    "repo": "RadixArk/Qwen4-35B-A3B-Dflash2",
+    "parameters": 395158784,
+    "bf16_used_storage_bytes": 790326352,
+    "block_size": 8,
+    "target_layer_ids": [
+      19,
+      23,
+      27,
+      31,
+      35
+    ],
+    "external_pooled_AL_T1": 4.354,
+    "external_pooled_AL_greedy": 4.664,
+    "borrows_target_embedding_and_lm_head": true
+  },
+  "canonical_qmoe_fullwidth_dflash_int8_sensitivity": {
+    "step_ms_at_145p6GBs_effective2p55TF": 29.3594485613273,
+    "accepted_tok_s_at_external_AL4p354": 148.2997880871357,
+    "required_accepted_tokens_per_step": 2.93594485613273,
+    "accepted_tok_s_at_75pct_external_AL": 111.22484142102275,
+    "accepted_tok_s_at_50pct_external_AL": 74.14989404399365,
+    "bandwidth_at_which_external_AL_is_about100toks_GBs": "approximately 75-100; exact value depends on compute/memory overlap and unmeasured kernels",
+    "memory_floor_ms_at_145p6GBs_when_compute_not_limiting": 23.128659104904138,
+    "optimistic_roofline_step_ms": 26.518340869019607,
+    "realistic_component_step_ms": 29.3594485613273,
+    "total_memory_bytes_per_verification_iteration": 3367532765.674042,
+    "memory_bytes_per_external_accepted_token": 773434259.4566013,
+    "total_fp32_equivalent_flops_per_verification_iteration": 67621769216.0
+  },
+  "timestamp": "2026-12-10"
+}

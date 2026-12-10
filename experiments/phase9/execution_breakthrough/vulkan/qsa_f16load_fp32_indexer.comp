@@ -1,0 +1,93 @@
+#version 450
+#extension GL_EXT_control_flow_attributes : require
+
+// FP32-arithmetic fallback indexer. K remains serialized as packed FP16 pairs;
+// no shaderFloat16 or 16-bit-storage feature is required.
+#define HEAD_SIZE 128
+#define WG_SIZE 128
+#define BK 32
+#define BT 8
+#define TS (WG_SIZE / BK)
+#define TPI (BT / TS)
+
+layout(local_size_x = WG_SIZE, local_size_y = 1, local_size_z = 1) in;
+
+layout(binding = 0) readonly buffer QBuf { float q[]; };
+layout(binding = 1) readonly buffer KBuf { uint kpacked[]; };
+layout(binding = 2) readonly buffer WBuf { float weights[]; };
+layout(binding = 3) writeonly buffer ScoreBuf { float scores[]; };
+
+layout(push_constant) uniform Push {
+    uint n_kv;
+    uint n_tokens;
+    uint n_heads;
+    uint dim;
+} pc;
+
+shared vec4 k_tile[BK][HEAD_SIZE / 4 + 1];
+shared vec4 q_tile[BT][HEAD_SIZE / 4];
+shared float w_tile[BT];
+
+vec4 load_k4(uint element_index) {
+    uint word_index = element_index / 2u;
+    vec2 lo = unpackHalf2x16(kpacked[word_index]);
+    vec2 hi = unpackHalf2x16(kpacked[word_index + 1u]);
+    return vec4(lo.x, lo.y, hi.x, hi.y);
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint ik0 = gl_WorkGroupID.x * BK;
+    uint t0 = gl_WorkGroupID.y * BT;
+
+    [[unroll]] for (uint i = tid; i < BK * HEAD_SIZE / 4; i += WG_SIZE) {
+        uint r = i / (HEAD_SIZE / 4);
+        uint c4 = i % (HEAD_SIZE / 4);
+        vec4 v = vec4(0.0);
+        if (ik0 + r < pc.n_kv) v = load_k4((ik0 + r) * HEAD_SIZE + c4 * 4);
+        k_tile[r][c4] = v;
+    }
+
+    uint kl = tid % BK;
+    uint tl = tid / BK;
+    float score[TPI];
+    [[unroll]] for (uint j = 0; j < TPI; ++j) score[j] = 0.0;
+
+    for (uint h = 0; h < pc.n_heads; ++h) {
+        barrier();
+        [[unroll]] for (uint i = tid; i < BT * HEAD_SIZE / 4; i += WG_SIZE) {
+            uint r = i / (HEAD_SIZE / 4);
+            uint c4 = i % (HEAD_SIZE / 4);
+            uint t = t0 + r;
+            vec4 v = vec4(0.0);
+            if (t < pc.n_tokens) {
+                uint e = (t * pc.n_heads + h) * HEAD_SIZE + c4 * 4;
+                v = vec4(q[e], q[e + 1], q[e + 2], q[e + 3]);
+            }
+            q_tile[r][c4] = v;
+        }
+        if (tid < BT) {
+            uint t = t0 + tid;
+            w_tile[tid] = t < pc.n_tokens ? weights[t * pc.n_heads + h] : 0.0;
+        }
+        barrier();
+
+        float qk[TPI];
+        [[unroll]] for (uint j = 0; j < TPI; ++j) qk[j] = 0.0;
+        [[unroll]] for (uint c4 = 0; c4 < HEAD_SIZE / 4; ++c4) {
+            vec4 kv = k_tile[kl][c4];
+            [[unroll]] for (uint j = 0; j < TPI; ++j) {
+                vec4 qv = q_tile[tl + j * TS][c4];
+                qk[j] += dot(kv, qv);
+            }
+        }
+        [[unroll]] for (uint j = 0; j < TPI; ++j) score[j] += max(qk[j], 0.0) * w_tile[tl + j * TS];
+    }
+
+    uint ik = ik0 + kl;
+    if (ik >= pc.n_kv) return;
+    [[unroll]] for (uint j = 0; j < TPI; ++j) {
+        uint t = t0 + tl + j * TS;
+        if (t < pc.n_tokens) scores[ik * pc.n_tokens + t] = score[j];
+    }
+}
