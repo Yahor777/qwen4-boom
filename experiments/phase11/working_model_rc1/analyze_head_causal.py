@@ -181,8 +181,8 @@ def main() -> None:
             "mean ablation uses calibration-only per-head mean replacement and is the allocation importance signal",
             "pair interaction uses zero ablation and exact causal convolution; it is not a frequency importance proxy",
         ],
-        "wall_time_s": time.time() - t0,
     })
+    json_dump(OUT / "HEAD_CAUSAL_AUDIT.json", {"wall_time_s": time.time() - t0})
     print({"event": "phase11_head_causal", "rows": len(out_rows), "forwards": forward_count, "wall_time_s": time.time() - t0})
 
 
