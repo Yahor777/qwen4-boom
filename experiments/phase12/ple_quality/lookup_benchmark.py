@@ -182,7 +182,7 @@ def main() -> None:
                     hits += 1
                     hot.move_to_end(x)
                 else:
-                    hot[x] = reader.row_payload(x)
+                    hot[x] = reader.row_payload(x).copy()
                     if len(hot) > cache_capacity:
                         hot.popitem(last=False)
             hot_ns = (time.perf_counter_ns() - t0) / count
