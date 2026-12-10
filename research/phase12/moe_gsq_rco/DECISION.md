@@ -75,3 +75,40 @@ RCO распределяет precision highly non-uniform: per-layer expert byte
    + quant-only control k256.
 3. n-gram стратегия — эскалация к user/Agent3: без неё бюджет невыполним.
 4. Progressive recovery после capture jobs.
+
+## Multi-layer measurements (MEASURED, финал фазы)
+
+Quant-only floor и prune cost по слоям (validation relL2, IQ2_S allocation):
+
+| layer | allocation | floor k256 | k224 | k192 | prune cost k192 |
+|---:|---|---:|---:|---:|---:|
+| 0 | IQ1_M gate/up, IQ2_XS down | 0.245 | 0.2453 | 0.2507 | +0.006 |
+| 10 | IQ2_XS/IQ3_S | 0.247 | 0.253 | 0.2645 | +0.018 |
+| 20 | IQ3_S all | 0.174 | 0.194 | 0.210 | +0.036 |
+| 39 | IQ3_S all | 0.128 | 0.129 | 0.137 | +0.009 |
+
+**Layer sensitivity к pruning неоднородна в 6 раз**: средние слои (20) дороже всего,
+крайние (0/39) почти бесплатны. Это первое measured обоснование non-uniform expert count:
+равномерное k192 тратит качество в middle layers, где pruning дорог, и недоиспользует
+cheap pruning в ранних/поздних. LAYER_ALLOCATION.json содержит RCO precision allocation;
+объединённый бюджет precision×count остаётся работой для совместной оптимизации с Agent3
+(validation captures есть только для слоёв 0/10/20/39 — non-uniform count по остальным
+36 слоям не проверяем локально).
+
+Zero-copy pruning verified: per-expert contiguous block-aligned byte ranges в GGUF expert
+tensors позволяют вырезать экспертов без реквантизации — conformance: все 192 эксперта
+byte-exact против full dequant (build_pruned_gguf.py).
+
+## Финальный verdict
+
+**NO-GO для цели ≤10GB полной модели при сохранении интеллекта — по бюджетной арифметике,
+не по качеству quantization.** Quality-first подход фазы успешен: production GSQ-RCO
+измерен, quant floor установлен, pruning cheap-to-moderate при правильном allocation.
+Но: experts-only 10.08GB (лучший published allocation) уже превышает весь бюджет,
+а n-gram table (21.76GB минимум) делает полную модель физически невозможной в ≤10GB
+без принципиально нового решения n-gram компонента. Единственный путь внутри бюджета —
+агрессивный pruning (k96-128) с non-uniform allocation, чья downstream цена неизвестна
+и требует Agent4 KLD/PPL — progressive recovery остаётся BLOCKED за отсутствием
+consecutive-layer captures (GPU_TASKS.json подготовлен).
+
+Все числа MEASURED если не указано PROJECTED. Полный pareto: results/phase12/moe_quality/MOE_PARETO.csv.
