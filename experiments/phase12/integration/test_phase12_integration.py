@@ -12,7 +12,9 @@ def test_contract_and_budget_are_fail_closed():
     budget = json.loads((OUT / "GLOBAL_BUDGET.json").read_text())
     assert contract["schema_version"] == "qwen4-boom.phase12-contract.v1"
     assert contract["status"].startswith("ACTIVE_INTEGRATION_CONTRACT_ALPHA")
-    assert contract["tensor_inventory"]["target_trunk_tensor_count"] == 911
+    assert contract["tensor_inventory"]["target_main_trunk_tensor_count"] == 881
+    assert contract["tensor_inventory"]["target_nextn_prediction_tensor_count"] == 30
+    assert contract["tensor_inventory"]["target_shard1_tensor_count"] == 911
     assert contract["tensor_inventory"]["target_ple_tensor_count"] == 1
     assert contract["tensor_inventory"]["target_complete_tensor_count"] == 912
     assert contract["tensor_inventory"]["draft_tensor_count"] == 81
