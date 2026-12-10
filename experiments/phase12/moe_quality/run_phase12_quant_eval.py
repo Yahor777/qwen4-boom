@@ -32,7 +32,7 @@ from qwen4boom.hf_stream import HfStreamingCheckpoint  # noqa: E402
 
 HID = 2048
 INTER = 512
-TYPE_NAMES = {16: "IQ2_XXS", 17: "IQ2_XS", 18: "IQ3_XXS", 19: "IQ1_S", 21: "IQ3_S", 22: "IQ2_S", 24: "IQ1_M", 12: "Q4_K", 13: "Q5_K", 14: "Q6_K"}
+TYPE_NAMES = {16: "IQ2_XXS", 17: "IQ2_XS", 18: "IQ3_XXS", 19: "IQ1_S", 20: "IQ4_NL", 21: "IQ3_S", 22: "IQ2_S", 23: "IQ4_XS", 29: "IQ1_M", 12: "Q4_K", 13: "Q5_K", 14: "Q6_K", 8: "Q8_0"}
 
 
 def load_dequantized(dirpath: Path):

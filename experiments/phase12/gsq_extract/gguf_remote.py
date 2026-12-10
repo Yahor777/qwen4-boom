@@ -19,11 +19,11 @@ GGML_TYPE_SIZE = {  # ggml_type enum -> (block_size, type_size_bytes), exact fro
     17: (256, 74),  # IQ2_XS: 2 + 64 + 8
     18: (256, 98),  # IQ3_XXS: 2 + 96
     19: (256, 50),  # IQ1_S: 2 + 32 + 16
-    20: (32, 20),   # IQ4_NL approx (unused here)
+    20: (32, 18),   # IQ4_NL: 2 + 16
     21: (256, 110), # IQ3_S: 2 + 64 + 8 + 32 + 4
     22: (256, 82),  # IQ2_S: 2 + 64 + 16
     23: (32, 19),   # IQ4_XS approx (unused here)
-    24: (256, 56),  # IQ1_M: 2 + 32 + 16 + scales
+    29: (256, 56),  # IQ1_M: 32 + 16 + 8
     12: (256, 144), # Q4_K
     13: (256, 176), # Q5_K
     14: (256, 210), # Q6_K
