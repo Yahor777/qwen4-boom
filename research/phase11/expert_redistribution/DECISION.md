@@ -13,18 +13,24 @@ bounded slices переданы как diagnostic baseline.**
 Control A = prune + refill routing, без recovery. B = ridge down-update; C = B+output bias;
 D = nonlinear Adam fine-tune; E = D+router.
 
-| config | calfit | validation | test | вывод |
-|---|---|---|---|---|
-| k120 A | 0.185 | 0.221/0.212(freq) | 0.217/0.215 | control |
-| k120 B | 0.148 | 0.230 | 0.226 | хуже control |
-| k120 C | 0.152 | 0.233 | 0.228 | хуже control |
-| k120 D (80 Adam steps) | **0.005** | **0.284** | 0.277 | catastrophic overfit |
-| k120 E | 0.009 | 0.284 | 0.277 | = D |
-| k64 D | 0.005 | **0.507** | 0.526 | catastrophic overfit |
-| k64 E | 0.009 | 0.508 | 0.526 | = D |
-| k64 A | 0.461 | 0.440 | 0.475 | control |
-| k64 B | 0.373 | 0.430 | 0.457 | лучше control на −0.01…−0.02 |
-| k64 C | 0.379 | 0.432 | 0.459 | ≈B |
+| config | validation | test | вывод |
+|---|---|---|---|
+| k120 A | 0.221/0.212(freq) | 0.217/0.215 | control |
+| k120 B | 0.230 | 0.225 | хуже control |
+| k120 C | 0.233 | 0.228 | хуже control |
+| k120 D (100 Adam steps) | **0.256** | 0.248 | хуже control, overfit |
+| k120 E | 0.255 | 0.248 | = D |
+| k64 D | **0.466** | 0.487 | хуже control, overfit |
+| k64 E | 0.466 | 0.487 | = D |
+| k64 A | 0.440 | 0.475 | control |
+| k64 B | 0.441 | 0.465 | нейтрально (не лучше control) |
+| k64 C | 0.441 | 0.464 | нейтрально |
+
+Числа — после review-driven исправлений pipeline: calfit/calhold split стал chunk-indivisible
+(устранена утечка attention context между документами одного chunk), lambda для B/C/D/E
+выбирается на calhold, измеренный кандидат в точности равен packed fp16-scale модели.
+Важно: небольшое улучшение k64 B (−0.01…−0.02), видимое в первой версии измерений,
+не воспроизвелось на leak-free split — оно было частично артефактом утечки.
 
 Сравнение с Phase 10 fixed-dictionary при сопоставимых k (другой subsample, ориентировочно):
 k125 NNLS oracle 0.188 — EWU recovery при k120 не приближается даже к non-deployable oracle
@@ -33,27 +39,27 @@ k125 NNLS oracle 0.188 — EWU recovery при k120 не приближаетс�
 ## Ключевые измеренные факты
 
 1. **Down-only аналитическое recovery (B) не переносится на heldout documents.**
-   На k120 делает хуже control; на k64 даёт только −0.01…−0.02 mean (0.440→0.430),
-   что в 4+ раза выше gate 0.05. Lambda выбрана на document-disjoint calhold — перенос
-   отсутствует не из-за неправильной регуляризации, а из-за природы сигнала.
+   На k120 делает хуже control (0.230 vs 0.221); на k64 нейтрально (0.441 vs 0.440) —
+   никакого улучшения нигде, а gate 0.05 в 8+ раз ниже даже control. Lambda выбрана на
+   document-disjoint calhold — перенос отсутствует не из-за неправильной регуляризации,
+   а из-за природы сигнала.
 
 2. **Nonlinear Adam recovery демонстрирует полное запоминание без переноса на всей
-   траектории обучения.** Snapshot analysis (k120, валидация): даже после ОДНОГО Adam step
-   (calfit error уже 0.054) validation сразу 0.289 — хуже control 0.221 — и остаётся плоской
-   0.289→0.284 до step 80, в то время как calfit падает 0.054→0.005. Не существует operating
-   point с переносом: весь spectrum от tiny updates (B, lam=30) через single-step до full
-   training либо нейтрален/вреден (k120), либо даёт лишь −0.01…−0.02 (k64 B). Router co-training
-   (E) не отличается от D (0.2844 vs 0.2843) — как и предсказывал Phase 10 oracle ceiling:
+   траектории обучения.** Snapshot analysis (k120): уже после ОДНОГО Adam step
+   validation 0.248 — хуже control 0.221 — и монотонно УХУДШАЕТСЯ 0.248→0.256 до step 100,
+   в то время как calfit падает 0.168→0.008. Не существует operating point с переносом:
+   весь spectrum от tiny updates через single-step до full training нейтрален или вреден.
+   Router co-training (E) не отличается от D — как и предсказывал Phase 10 oracle ceiling:
    перевзвешивание неизменённых функций ограничено 0.188 даже с oracle per-token coefficients.
 
 3. **Механизм отказа — не инактивация gates.** Foreign tokens активируют expert hidden
-   features с нормой 0.60–0.96 от home tokens (EXPERT_RECOVERY.csv). Features активны,
+   features с нормой 0.64–1.15 от home tokens (EXPERT_RECOVERY.csv). Features активны,
    но их remapping на чужие функции не является document-transferable.
 
 4. **Квантизация добивает остаточное качество** (k120, influence, method B):
-   - unquantized: 0.230/0.546 (mean/p90 validation);
-   - 2-bit QA-refit: **0.929/1.028** — catastrophic (control без recovery 0.999);
-   - 4-bit QA-refit: **0.338/0.584** (control 0.348);
+   - unquantized: 0.230/0.542 (mean/p90 validation);
+   - 2-bit QA-refit: **0.928/1.025** — catastrophic (control без recovery 0.999);
+   - 4-bit QA-refit: **0.337/0.582** (control 0.347);
    - QA-refit стабильно чуть лучше control, но эффект small против catastrophic базы.
 
 5. **Физический бюджет:** k120@2bit = 3.82 GB с router (в бюджете 3.94 GB), но качество

@@ -219,7 +219,7 @@ def main() -> None:
             "bytes_per_expert": 3 * HID * INTER * 2, "evidence_type": "MEASURED_UNQUANTIZED",
         })
 
-    packed_dir = outdir / f"packed_l{layer}_k{args.k}_{args.method}"
+    packed_dir = outdir / f"packed_l{layer}_{args.selection}_k{args.k}_{args.method}"
     codec_vectors: dict[str, np.ndarray] = {}
     for bits in [int(b) for b in args.bits_list.split(",")]:
         # stage 1: quantize gate/up, QA-refit down, quantize down

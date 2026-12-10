@@ -5,7 +5,7 @@
 1. **Physical format MQE1** — rowwise-symmetric scalar quantized experts, fp16 per-row scales,
    deterministic packed layout. Спецификация: `experiments/phase11/expert_redistribution/moe_codec.py`
    docstring; conformance vectors: `results/phase11/expert_redistribution/CODEC_TEST_VECTORS.npz`;
-   реально упакованные bounded slices: `results/phase11/expert_redistribution/packed_l10_k120_B/`.
+   реально упакованные bounded slices: `results/phase11/expert_redistribution/packed_l10_influence_k120_B/`.
 
 2. **Student routing semantics** (deployable, deterministic):
    router matrix restricted to kept rows (subset indices в MOE_CANDIDATE.json),
