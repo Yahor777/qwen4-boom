@@ -97,8 +97,11 @@ def draft_components(n,variant,kv_mode='low'):
     mem=v['dense_read_bytes']+selector+LM_HEAD_BYTES+kv+feature+logits
     attn_flops=n*5*2*2*16*DFLASH_WINDOW*128
     transition_flops=2*256*16*((1 if n>1 else 0)+16*max(0,n-2))
+    # Injection is a separate graph pass: fused target features are projected to K and V for each layer.
+    # Width8: 5 layers x 2 matrices x 2 flop x 2048x256 x 8 positions = 83,886,080.
+    inject_kv_flops=n*5*2*2*HIDDEN*256
     # selector_hidden is already included in DFLASH_LINEAR_ELEMS; only the pairwise transition lattice is extra here.
-    flops=2*DFLASH_LINEAR_ELEMS*n+2*LM_HEAD_MATRIX_ELEMENTS*n+attn_flops+transition_flops
+    flops=2*DFLASH_LINEAR_ELEMS*n+2*LM_HEAD_MATRIX_ELEMENTS*n+attn_flops+transition_flops+inject_kv_flops
     return dict(memory_bytes=mem,memory_s=mem/BW,flops=flops,compute_s=flops/FP32,
                 step_s=max(mem/BW,flops/FP32),kv_bytes=kv,selector_gather_bytes=selector,
                 activation_logits_bytes=logits,target_feature_bytes=feature)
@@ -172,6 +175,7 @@ def build():
     grow('target LM-head reuse by draft','one additional full head read + compute per block',LM_HEAD_BYTES,2*LM_HEAD_MATRIX_ELEMENTS*8,'unchanged: borrowed target head is reread; sharing cache residency does not make HBM traffic zero',LM_HEAD_BYTES,2*LM_HEAD_MATRIX_ELEMENTS*8,'after draft final norm,before selector','ANALYTICAL graph audit')
     grow('draft attention and sliding KV history','single 2048-token cache read plus width writes',10526720,0,'low/high bounds: one-pass tiled read vs per-position reread; qk+av FLOPs added',d8['kv_bytes'],8*5*2*2*16*DFLASH_WINDOW*128,'inside 5 draft layers','ANALYTICAL backend-dependent bound')
     grow('target feature capture + fc injection','not separately itemized',0,0,'fc weight read once plus 5 hidden taps x width positions; small but nonzero',gguf_payload_sum('q8_0',lambda n:n=='fc.weight')+d8['target_feature_bytes'],2*DFLASH_FC_ELEMS*8,'after target forward,before draft KV injection','MEASURED_REMOTE_GGUF_METADATA + ANALYTICAL source audit')
+    grow('injected draft K/V projections','not separately itemized',0,0,'separate injection graph reapplies layer wk/wv to fused target features; weights may be cache-resident but compute is additional',0,8*5*2*2*HIDDEN*256,'after fc injection,before draft KV cache write','ANALYTICAL upstream graph audit')
     grow('draft norm and conv-base tensors','not itemized',0,0,'small F32 norm/conv-base tensors read once per block; elementwise ops not represented as matmul FLOPs',gguf_payload_sum('q8_0',lambda n:(n.startswith('blk.') and (('conv_base' in n) or ('norm' in n))) or n in ['enc.output_norm.weight','output_norm.weight']),0,'inside draft token block','MEASURED_REMOTE_GGUF_METADATA + ANALYTICAL graph audit')
     grow('draft logits activation traffic for top-k','not itemized',0,0,'248320 fp32 logits per position are materialized/read by top-k',d8['activation_logits_bytes'],0,'after draft LM head','ANALYTICAL activation audit')
     grow('GDN recurrent state update','state read+write bytes included but recurrence FLOPs omitted',GDN_STATE_IO_BYTES,0,'three 128x128-state multiply/add passes/token/head/layer added; replay of rejected suffix adds up to width extra token recurrences',GDN_STATE_IO_BYTES,8*30*32*3*2*128*128,'inside every target GDN layer','ANALYTICAL Vulkan shader audit')
