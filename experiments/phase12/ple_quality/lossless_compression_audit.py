@@ -182,14 +182,17 @@ def write_block_archive(path: Path, codec: str, payload: np.ndarray, row_ids: np
             f.write(struct.pack("<QQ", *entry))
         f.write(b"\0" * (payload_off - f.tell()))
         f.write(blob)
+    compressed_bytes = sum(len(x) for x in compressed)
+    frame_padding_bytes = (file_size - payload_off) - compressed_bytes
     return {
         "path": path,
         "file_size": file_size,
         "raw_payload_bytes": rows * payload_len,
-        "compressed_payload_bytes": sum(len(x) for x in compressed),
-        "index_metadata_bytes": file_size - sum(len(x) for x in compressed),
+        "compressed_payload_bytes": compressed_bytes,
+        "compressed_frame_padding_bytes": frame_padding_bytes,
+        "index_metadata_bytes": payload_off,
         "blocks": nblocks,
-        "compression_ratio_vs_raw_payload": sum(len(x) for x in compressed) / (rows * payload_len),
+        "compression_ratio_vs_raw_payload": compressed_bytes / (rows * payload_len),
     }
 
 
@@ -299,6 +302,7 @@ def main() -> None:
                 "bounded_compressed_payload_bytes": info["compressed_payload_bytes"],
                 "bounded_archive_file_bytes": info["file_size"],
                 "bounded_index_metadata_bytes": info["index_metadata_bytes"],
+                "bounded_compressed_frame_padding_bytes": info["compressed_frame_padding_bytes"],
                 "compression_ratio_vs_raw_payload": info["compression_ratio_vs_raw_payload"],
                 "projected_fulltable_compressed_payload_bytes": projected_compressed,
                 "projected_fulltable_effective_bytes_per_row": projected_compressed / 160_003_086,
@@ -309,7 +313,7 @@ def main() -> None:
                 "pack_wall_time_s": pack_s,
                 "evidence": "MEASURED real bounded block-zstd archive with exact roundtrip; full-table compressed size is ANALYTICAL ratio projection, not an existing full file",
             })
-            files[f"{codec}.b{block_size}.{transform}"] = {"path": str(path), **{k: info[k] for k in ["file_size", "raw_payload_bytes", "compressed_payload_bytes", "index_metadata_bytes", "compression_ratio_vs_raw_payload"]}}
+            files[f"{codec}.b{block_size}.{transform}"] = {"path": str(path), **{k: info[k] for k in ["file_size", "raw_payload_bytes", "compressed_payload_bytes", "compressed_frame_padding_bytes", "index_metadata_bytes", "compression_ratio_vs_raw_payload"]}}
             print(json.dumps({"event": "phase12_lossless", "codec": codec, "block": block_size, "transform": transform, "ratio": info["compression_ratio_vs_raw_payload"], "mismatch": mismatches}))
     write_csv(OUT / "LOSSLESS_COMPRESSION_AUDIT.csv", rows)
     json_dump(OUT / "LOSSLESS_ARCHIVE_FILES.json", files)
