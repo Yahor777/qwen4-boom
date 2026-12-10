@@ -295,8 +295,9 @@ def run_mode(args, speculative):
                 "draft_tokens_accepted": accepted_draft or None,
                 "draft_acceptance_rate": (accepted_draft / draft_tokens) if draft_tokens else None,
                 "verification_steps": int(verif_steps) if verif_steps else None,
-                "mean_output_tokens_per_verification_step": (decode_output_tokens / verif_steps) if verif_steps else None,
+                "mean_len_upstream_estimate": (1.0 + accepted_draft / verif_steps) if verif_steps else None,
                 "mean_accepted_draft_tokens_per_verification_step": (accepted_draft / verif_steps) if verif_steps else None,
+                "output_tokens_after_first": decode_output_tokens,
                 "client_output_event_p50_seconds": p50_step,
                 "client_output_event_p95_seconds": p95_step,
                 "finish_reason": finish_reason,
@@ -315,7 +316,7 @@ def run_mode(args, speculative):
         "median_accepted_output_tokens_per_second": median([r["accepted_output_tokens_per_second"] for r in rows if r["accepted_output_tokens_per_second"]]),
         "median_accepted_output_tokens_per_second_client_decode_wall": median([r["accepted_output_tokens_per_second_client_decode_wall"] for r in rows if r["accepted_output_tokens_per_second_client_decode_wall"]]),
         "median_prompt_tokens_per_second": median([r["prompt_tokens_per_second"] for r in rows if r["prompt_tokens_per_second"]]),
-        "median_mean_output_tokens_per_verification_step": median([r["mean_output_tokens_per_verification_step"] for r in rows if r["mean_output_tokens_per_verification_step"]]),
+        "median_mean_len_upstream_estimate": median([r["mean_len_upstream_estimate"] for r in rows if r["mean_len_upstream_estimate"]]),
         "median_draft_acceptance_rate": median([r["draft_acceptance_rate"] for r in rows if r["draft_acceptance_rate"] is not None]),
     }
     return rows, summary, outputs
@@ -421,7 +422,8 @@ def main(argv=None):
         "summaries": summaries,
         "notes": [
             "completion_tokens_accepted_output excludes rejected speculative draft tokens",
-            "accepted_output_tokens_per_second excludes the first token because its latency is part of TTFT/prefill; client_decode_wall variant uses measured client wall time",
+            "accepted_output_tokens_per_second excludes the first token because its latency is part of TTFT/prefill and uses server-side generation timing",
+            "mean_len_upstream_estimate uses the same 1 + accepted_draft/verification_steps estimator as llama.cpp logs; raw counters are also reported",
             "peak_vram_bytes is null unless a platform-specific external measurement is added",
             "baseline/speculative output equivalence must be checked separately with fixed prompts and greedy decoding",
         ],
