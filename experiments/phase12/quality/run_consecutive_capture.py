@@ -407,16 +407,38 @@ def compute_qmoe_residual(timeout=180):
 def artifact_manifest():
     OUT.mkdir(parents=True, exist_ok=True)
     entries = {}
-    for path in sorted(DATA.rglob("*")):
-        if path.is_file() and path.stat().st_size < 1024 * 1024 * 1024:
+    key_files = [
+        REFSEQ,
+        DATA / "qmoe_replacement_delta_l10_phase8.f32",
+        DATA / "qmoe_replacement_delta_l10_phase8.fingerprint.json",
+    ]
+    for run in ("reference_imatrix", "student_imatrix"):
+        for layer in LAYERS:
+            key_files.append(DATA / run / f"blk_{layer}_ffn_gate_exps_weight.bin")
+        key_files.append(DATA / run / "capture_fingerprint.json")
+    for run in ("reference_perplexity", "exact_control", "student_perplexity"):
+        for layer in LAYERS:
+            key_files.append(DATA / run / "hidden" / f"probe_layer{layer}.f32")
+            key_files.append(DATA / run / "moe" / f"moe_out_layer{layer}.f32")
+            key_files.append(DATA / run / "moe" / f"moe_out_layer{layer}.f32.csv")
+        key_files.append(DATA / run / "tokens.csv")
+    for stem in ("recovery_independent", "recovery_progressive"):
+        for part in ("v", "u", "bias"):
+            key_files.append(DATA / f"{stem}_{part}.f32")
+    for path in key_files:
+        if path.exists() and path.is_file():
             entries[str(path)] = {"size": path.stat().st_size, "sha256": sha256_file(path)}
     manifest = {
         "corpus": str(CORPUS), "corpus_sha256": sha256_file(CORPUS),
-        "reference_kld": str(REFSEQ), "reference_kld_sha256": sha256_file(REFSEQ) if REFSEQ.exists() else "missing", "original_parallel_reference_kld_sha256": sha256_file(REF),
+        "reference_kld": str(REFSEQ),
+        "reference_kld_sha256": sha256_file(REFSEQ) if REFSEQ.exists() else "missing",
+        "original_parallel_reference_kld_sha256": sha256_file(REF) if REF.exists() else "unavailable_not_required",
         "core_sha256": sha256_file(CORE), "ple_sha256": sha256_file(PLE),
-        "chunks": CHUNKS, "context_tokens": 512, "seed": 20261210,
-        "layers": LAYERS, "files": entries,
-        "position_mapping": "imatrix raw parallel-microbatch order corrected into corpus order; files 0-3 interleave first four domain chunks, later files map directly to remaining chunks",
+        "chunks": CHUNKS, "context_tokens": 512, "batch_tokens": 512, "seed": 20261210,
+        "layers": LAYERS, "positions": CHUNKS * 512, "hidden_width": 8192, "ffn_width": WIDTH,
+        "split": {"calibration_chunks": [0, 1, 2, 3], "validation_chunks": [4, 5, 6], "domains": DOMAINS},
+        "files": entries,
+        "position_mapping": "sequential -b 512; global_pos=chunk_index*512+local_pos",
         "evidence": "MEASURED controlled surrogate captures; not original BF16 parity evidence",
     }
     (OUT / "CONSECUTIVE_LAYER_CAPTURES.json").write_text(json.dumps(manifest, indent=2) + "\n")
