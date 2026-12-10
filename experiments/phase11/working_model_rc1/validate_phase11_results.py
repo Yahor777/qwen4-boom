@@ -32,6 +32,8 @@ REQUIRED = [
     "FUNCTIONAL_ADAPTER_BF16.npz",
     "PVQ_ENCODING_GRAM_BLOCKS.npz",
     "STREAMING_ENCODER_BENCH.json",
+    "HEAD_CAUSAL_SUMMARY.json",
+    "RC1_CONTRACT_STATUS.json",
 ]
 
 
@@ -124,10 +126,21 @@ def main() -> None:
         mismatches += int(not np.array_equal(got_bits, vectors["decoded_bf16_bits"][i]))
     check("independent_test_vector_decode", mismatches == 0, f"mismatches={mismatches}")
 
+    contract_vectors_path = ROOT / "research" / "phase10" / "value_metric_ple" / "EXACT_CODEC_TEST_VECTORS.npz"
+    check("agent1_contract_conformance_vectors_sha256", sha256_file(contract_vectors_path) == "9260006903893493838c909a8c158b1deb279170d6cbc1992572c35fab590088")
+    contract_vectors = np.load(contract_vectors_path)
+    contract_mismatches = 0
+    for i, rid in enumerate(contract_vectors["row_id"].astype(int)):
+        got = independent_decode_sparse_row(blob, manifest, rid)
+        got_bits = (got.view(np.uint32) >> 16).astype(np.uint16)
+        contract_mismatches += int(not np.array_equal(got_bits, contract_vectors["pvq_b8_k256_decoded_bf16_bits"][i]))
+    check("agent1_contract_pvq_conformance", contract_mismatches == 0, f"mismatches={contract_mismatches}")
+
     ledger = json.loads((RESEARCH / "PHYSICAL_BYTE_LEDGER.json").read_text())
-    check("ledger_uniform_exact_bytes", ledger["direct_layouts"]["uniform_pvq17"]["total_bytes_exact_logical_direct_layout"] == 2721113856)
+    check("ledger_uniform_exact_bytes", ledger["direct_layouts"]["uniform_pvq17"]["total_bytes_exact_logical_direct_layout"] == 2721198080)
     check("ledger_sparse_bytes_exact", ledger["bounded_sparse_packed_artifact"]["bytes"] == (RESEARCH / "PLE_RC1_BOUNDED_SPARSE.bin").stat().st_size)
-    check("ledger_global_fits_but_not_quality", ledger["complete_model_projection_with_pr38_components"]["uniform_pvq17_direct"]["fits_decimal_10gb"] is True and ledger["complete_model_projection_with_pr38_components"]["uniform_pvq17_direct"]["quality_status"] == "NOT_QUALITY_APPROVED")
+    check("ledger_global_fits_but_not_quality", ledger["complete_model_projection_with_rc1_contract_components"]["uniform_pvq17_direct"]["fits_decimal_10gb"] is True and ledger["complete_model_projection_with_rc1_contract_components"]["uniform_pvq17_direct"]["quality_status"] == "NOT_QUALITY_APPROVED")
+    check("rc1_contract_pinned", ledger["rc1_contract_reference"]["sha256"] == "8ab3c1b9bc5f29bc48f61fad5be006ae4c32053325d6447bd1037701fff9fec5")
 
     candidate = json.loads((RESEARCH / "PLE_CANDIDATE.json").read_text())
     check("candidate_status_no_quality_go", candidate["status"] == "ENGINEERING_FORMAT_GO__QUALITY_NO_GO" and candidate["quality_approved"] is False and candidate["production_inference_ready"] is False)
@@ -142,6 +155,8 @@ def main() -> None:
     check("pareto_small13_causal_gain", row("causal_small13_p8") < row("uniform_pvq13") < row("reverse_causal_small13"))
     check("pareto_h33_still_nonexact", row("diagnostic_uniform_h33_overbudget") > 0.20)
 
+    causal_summary = json.loads((RESEARCH / "HEAD_CAUSAL_SUMMARY.json").read_text())
+    check("causal_summary_deterministic", "wall_time_s" not in causal_summary)
     causal = list(csv.DictReader((RESEARCH / "HEAD_CAUSAL.csv").open()))
     types = {r["subject_type"] for r in causal}
     check("causal_coverage", {"component", "group_mean", "group_zero", "head_mean", "head_zero", "pair_zero_interaction"}.issubset(types))

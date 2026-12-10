@@ -20,6 +20,15 @@ from build_adaptive_candidates import build_assignments  # noqa: E402
 PR38_BASE_TOTAL = 9_944_700_816
 PR38_BASE17_FIXEDROW = 2_720_069_184
 TEN_GB = 10_000_000_000
+AGENT1_CONTRACT = {
+    "schema_version": "qwen4-boom.rc1-contract.v1",
+    "pr": 41,
+    "branch": "devin/phase11-runtime-integration",
+    "inspected_revision": "10a8e64cff9f71e986bcfd668f7fae87e850e713",
+    "path": "research/phase11/working_model_rc1/RC1_CONTRACT.json",
+    "git_blob": "7e092363a91c4d25e2d0bdbe168785e0e0b5c766",
+    "sha256": "8ab3c1b9bc5f29bc48f61fad5be006ae4c32053325d6447bd1037701fff9fec5",
+}
 
 
 def read_csv(path: Path) -> list[dict]:
@@ -129,10 +138,11 @@ def main() -> None:
     global_small = PR38_BASE_TOTAL - PR38_BASE17_FIXEDROW + direct_small
 
     ledger = {
-        "ledger_basis": "decimal bytes; row payloads, codebooks, scales, fixed header, per-head metadata, 64-byte alignment/padding and collision semantics accounted; no unavailable memory counted as free",
-        "rc1_contract_status": "NOT FOUND in repository/open PRs at analysis time; PR38 exact GLOBAL_BUDGET.json used as explicit substitute baseline",
-        "pr38_substitute_baseline": {
+        "ledger_basis": "decimal bytes; row payloads, codebooks, scales, fixed header, per-head metadata, 4096-byte section alignment/padding and collision semantics accounted; no unavailable memory counted as free",
+        "rc1_contract_reference": AGENT1_CONTRACT,
+        "budget_baseline": {
             "configuration": "base17_fixedrow_minimal_qmoe_experts_bf16_gguf_dflash2",
+            "source": "Agent1 RC1_CONTRACT physical_byte_budget; numerically identical to PR38 GLOBAL_BUDGET.json constants",
             "total_bytes": PR38_BASE_TOTAL,
             "base17_fixedrow_minimal_ple_bytes": PR38_BASE17_FIXEDROW,
             "quality_status": "NOT_QUALITY_APPROVED",
@@ -146,20 +156,20 @@ def main() -> None:
             "rows": 43024,
             "coverage": "bounded teacher unique row-head entries only; not a production-complete table",
         },
-        "complete_model_projection_with_pr38_components": {
+        "complete_model_projection_with_rc1_contract_components": {
             "uniform_pvq17_direct": {
                 "total_bytes": global_uniform,
                 "margin_to_10gb_bytes": TEN_GB - global_uniform,
                 "fits_decimal_10gb": global_uniform <= TEN_GB,
                 "quality_status": "NOT_QUALITY_APPROVED",
-                "evidence": "ANALYTICAL substitution of exact Phase11 direct PLE layout into PR38 ledger; no end-to-end quality claim",
+                "evidence": "ANALYTICAL substitution of exact Phase11 direct PLE layout into Agent1 RC1 contract budget; no end-to-end quality claim",
             },
             "causal_small13_p8_direct": {
                 "total_bytes": global_small,
                 "margin_to_10gb_bytes": TEN_GB - global_small,
                 "fits_decimal_10gb": global_small <= TEN_GB,
                 "quality_status": "NOT_QUALITY_APPROVED",
-                "evidence": "ANALYTICAL substitution of exact Phase11 direct PLE layout into PR38 ledger; no end-to-end quality claim",
+                "evidence": "ANALYTICAL substitution of exact Phase11 direct PLE layout into Agent1 RC1 contract budget; no end-to-end quality claim",
             },
         },
         "diagnostic_adapter_accounting_if_deployed": {
@@ -188,7 +198,7 @@ def main() -> None:
         "validation_majority_unseen_output": uniform_unseen,
         "validation_worst_domain": {"domain": worst_domain("uniform_pvq17")[0], "output_mean": worst_domain("uniform_pvq17")[1]},
         "direct_layout_bytes": direct_uniform,
-        "complete_model_projection_bytes_using_pr38_substitute": global_uniform,
+        "complete_model_projection_bytes_using_rc1_contract": global_uniform,
         "packed_bounded_artifact": ledger["bounded_sparse_packed_artifact"],
         "test_vectors": {"file": "PLE_RC1_TEST_VECTORS.npz", "sha256": artifact_hashes["PLE_RC1_TEST_VECTORS.npz"], "rows": 128},
         "codebooks": {"file": "PLE_RC1_CODEBOOKS_BF16.npz", "sha256": artifact_hashes["PLE_RC1_CODEBOOKS_BF16.npz"]},
@@ -205,6 +215,8 @@ def main() -> None:
             "validation_all_relative_reduction": float(ae16["relative_reduction"]),
             "validation_unseen_relative_reduction": float(ae16u["relative_reduction"]),
         },
+        "random_access_api": "decode_ple_rows(container, row_indices) in experiments/phase11/working_model_rc1/ple_rc1_format.py; direct layout is memory-mapped O(1) row access",
+        "rc1_contract_reference": AGENT1_CONTRACT,
         "evidence": "MEASURED bounded local functional metrics and packed decode; ANALYTICAL full-size byte layout; NOT MEASURED downstream quality",
     }
     json_dump(RESEARCH / "PLE_CANDIDATE.json", candidate)
@@ -230,8 +242,23 @@ def main() -> None:
     json_dump(RESEARCH / "SOURCE_HASHES.json", source_hashes)
 
     rc1_status = {
-        "status": "BLOCKED_SUBSTITUTE_USED",
-        "detail": "RC1_CONTRACT от Agent1 не найден в checkout/open PR artifacts. Использован exact GLOBAL_BUDGET.json из PR38 как лучший доступный substitute; это не эквивалент формального контракта Agent1.",
+        "status": "FOUND_AND_USED__QUALITY_BLOCKED",
+        "detail": "Формальный RC1_CONTRACT Agent1 найден в PR41 и использован как источник tensor/budget/loader constraints. PR38 ledger больше не substitute: его constants numerically совпадают с physical_byte_budget контракта.",
+        "contract": AGENT1_CONTRACT,
+        "compatibility": {
+            "little_endian": True,
+            "section_alignment_bytes": 4096,
+            "random_access_required": True,
+            "batch_lookup_reference_api": "decode_ple_rows(container, row_indices)",
+            "contract_pvq_conformance_vectors_sha256": "9260006903893493838c909a8c158b1deb279170d6cbc1992572c35fab590088",
+            "contract_pvq_conformance": "MEASURED independent decode: 128/128 rows bit-exact against Phase10/Agent1 contract PVQ vectors",
+            "forbidden_full_decompression": "not used by direct decoder; rows are decoded individually from mmap/container bytes",
+        },
+        "remaining_integration_gaps": [
+            "full direct production PLE file is absent on this VM",
+            "Agent1 bundle-level open_bundle/read_tensor_slice adapter is not implemented in this Agent3 branch",
+            "quality remains NOT_APPROVED regardless of byte feasibility",
+        ],
     }
     json_dump(RESEARCH / "RC1_CONTRACT_STATUS.json", rc1_status)
 
@@ -285,7 +312,7 @@ Bit packing for 4/6-bit indices is little-endian bit order: coefficient/block in
 
 ## Metadata region
 
-Metadata starts at byte4096. Each head metadata block is 64-byte aligned and stores:
+Metadata starts at byte4096. Each head metadata block is 4096-byte aligned for Agent1 RC1 bundle-section compatibility and stores:
 
 1. 256 BF16 scale entries =512 bytes;
 2. shape codebook as BF16 bits in fixed order `(block, codeword, coordinate)`.
@@ -303,7 +330,7 @@ u8  payload_len
 
 Lookup is binary search. Missing row id raises `KeyError`; this artifact covers only bounded teacher rows and must not be used as a complete production table.
 
-Measured artifact: `PLE_RC1_BOUNDED_SPARSE.bin`, 43,024 rows, **2,480,704 bytes**, SHA256 `{artifact_hashes['PLE_RC1_BOUNDED_SPARSE.bin']}`. Independent decode mismatches: **0**.
+Measured artifact: `PLE_RC1_BOUNDED_SPARSE.bin`, 43,024 rows, **{(RESEARCH / 'PLE_RC1_BOUNDED_SPARSE.bin').stat().st_size:,} bytes**, SHA256 `{artifact_hashes['PLE_RC1_BOUNDED_SPARSE.bin']}`. Independent decode mismatches: **0**.
 
 ## Direct production layout
 
@@ -313,7 +340,7 @@ Direct format stores fixed-size rows by head segment:
 payload_position = payload_offset + payload_offsets[head] + local_row * payload_bytes_per_row
 ```
 
-Segments and metadata blocks are 64-byte aligned. Direct lookup is O(1), memory-mappable and does not require teacher data or original PLE after packing.
+Segments and metadata blocks are 4096-byte aligned. Direct lookup is O(1), memory-mappable and does not require teacher data or original PLE after packing. Reference batch API: `decode_ple_rows(container, row_indices)`.
 
 Exact logical sizes:
 
@@ -377,12 +404,16 @@ Adapter не включён в candidate: gain слишком мал, downstream
 
 ## Byte budget
 
-`RC1_CONTRACT` от Agent1 не найден. Использован substitute: exact PR38 `GLOBAL_BUDGET.json` configuration `base17_fixedrow_minimal_qmoe_experts_bf16_gguf_dflash2` total **9,944,700,816 bytes**, replacing its base17 PLE bytes **2,720,069,184** with exact Phase11 direct layout.
+Использован формальный `RC1_CONTRACT` Agent1 из [PR #41](https://github.com/Yahor777/qwen4-boom/pull/41), pinned SHA256 `{AGENT1_CONTRACT['sha256']}`. Его configuration `base17_fixedrow_minimal_qmoe_experts_bf16_gguf_dflash2` имеет total **9,944,700,816 bytes** и numerically совпадает с ранее использованным PR38 ledger; replacing its base17 PLE bytes **2,720,069,184** with exact Phase11 direct layout.
 
 - uniform PVQ17 direct PLE: **{direct_uniform:,} bytes**; complete projection **{global_uniform:,} bytes**, margin **{TEN_GB-global_uniform:,}**;
 - causal small13 p8 direct PLE: **{direct_small:,} bytes**; complete projection **{global_small:,} bytes**, margin **{TEN_GB-global_small:,}**.
 
 Оба fit decimal10GB analytically, но оба **NOT_QUALITY_APPROVED**. Full direct file не существует на этой VM; существует только bounded sparse artifact плюс streaming builder.
+
+## Внешняя Agent4/RC1 граница доказательства
+
+Agent1 contract фиксирует measured parallel PR40 surrogate: compressed-PLE-only mean KLD **0.081654718**, compressed-MoE-only **0.063303020**, joint **0.118875629**, worst-domain joint **0.289450966** против gates **0.03/0.05**. Это **не измерение exact uniform PVQ17 candidate из этого PR** и не может заменить его controlled evaluation. Но это независимое подтверждение, что byte feasibility без quality-passed components недостаточна и что joint interaction может ухудшать, а не спасать compressed components.
 
 ## Практический вывод
 
@@ -417,12 +448,12 @@ Candidate не quality-approved. Передавать его Agent1/4 тольк
 
 ## Agent1 integration
 
-`RC1_CONTRACT` не найден. Integration compatibility основана на deterministic self-contained format spec и PR38 byte ledger substitute. Нужно либо предоставить formal RC1_CONTRACT, либо принять этот spec как candidate contract. Direct decoder O(1), little-endian, BF16 bit-exact, memory-mappable. Sparse artifact не является complete production table.
+Использован formal `RC1_CONTRACT` Agent1 из [PR #41](https://github.com/Yahor777/qwen4-boom/pull/41), pinned SHA256 `{AGENT1_CONTRACT['sha256']}`. PLE-RC1 layout соответствует его little-endian/random-access constraints и использует 4096-byte section alignment. Reference batch row API — `decode_ple_rows(container, row_indices)`; direct decoder O(1), BF16 bit-exact, memory-mappable и не выполняет forbidden full decompression. Оставшийся integration gap: bundle-level `open_bundle/read_tensor_slice` adapter находится в стороне Agent1, а sparse artifact не является complete production table.
 
 ## Agent4 falsification protocol
 
-1. Проверить `PLE_RC1_TEST_VECTORS.npz` независимым decoder до model evaluation; row ids/payload/decoded BF16 bits должны совпасть exactly.
-2. Один раз streaming-encode canonical raw BF16 PLE через `streaming_encoder.py` в PLENC1, затем собрать full direct artifact через `streaming_builder.py`. После сборки inference не должен обращаться к original PLE/teacher.
+1. Проверить `PLE_RC1_TEST_VECTORS.npz` независимым decoder до model evaluation; row ids/payload/decoded BF16 bits должны совпасть exactly. Дополнительно проверены Agent1/Phase10 PVQ conformance vectors SHA256 `9260006903893493838c909a8c158b1deb279170d6cbc1992572c35fab590088`: 128/128 rows bit-exact.
+2. Один раз streaming-encode canonical raw BF16 PLE через `streaming_encoder.py` в PLENC1, затем собрать full direct artifact через `streaming_builder.py`. После сборки inference не должен обращаться к original PLE/teacher. Не подменять этот candidate результатами PR40: PR40 measured parallel surrogate failed gates, но не является evaluation exact uniform PVQ17 artifact из этого handoff.
 3. Сравнить minimum three conditions: exact PLE, optimized Scalar1 baseline, uniform PVQ17. Optional diagnostic: causal small13 p8.
 4. Измерить downstream logits KLD/PPL, router drift и real generation на document-disjoint heldout, multilingual/math/code. Не использовать validation для tuning.
 5. Не объявлять GO даже при улучшении local metrics без end-to-end gates. PR37 oracle curve указывает conservative target near alpha0.9375 residual removal; uniform PVQ17 локально далёк от этого.
@@ -450,7 +481,7 @@ python3 experiments/phase11/working_model_rc1/validate_phase11_results.py
 pytest -q tests/test_phase11_working_model_rc1.py
 ```
 
-Порядок важен: causal ranking используется только как calibration-derived allocation signal; validation/test не используются для fitting selectors, thresholds, codebooks, adapter или model selection. Encoding each row использует только собственное original value.
+Порядок важен: causal ranking используется только как calibration-derived allocation signal; validation/test не используются для fitting selectors, thresholds, codebooks, adapter или model selection. Encoding each row использует только собственное original value. `train_extra_pvq_configs.py` также детерминированно экспортирует `PVQ_ENCODING_GRAM_BLOCKS.npz`, необходимый streaming encoder. Layout использует 4096-byte section alignment для совместимости с Agent1 `RC1_CONTRACT` из PR41.
 
 `pack_bounded_candidate.py` создает deterministic sparse bounded artifact и exact vectors. `streaming_encoder.py` — offline one-time encoder canonical raw BF16 rows; `streaming_builder.py` — production direct builder для машины, где есть full encoded rows. Команды:
 

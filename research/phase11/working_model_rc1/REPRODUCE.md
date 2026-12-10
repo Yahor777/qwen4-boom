@@ -15,7 +15,7 @@ python3 experiments/phase11/working_model_rc1/validate_phase11_results.py
 pytest -q tests/test_phase11_working_model_rc1.py
 ```
 
-Порядок важен: causal ranking используется только как calibration-derived allocation signal; validation/test не используются для fitting selectors, thresholds, codebooks, adapter или model selection. Encoding each row использует только собственное original value.
+Порядок важен: causal ranking используется только как calibration-derived allocation signal; validation/test не используются для fitting selectors, thresholds, codebooks, adapter или model selection. Encoding each row использует только собственное original value. `train_extra_pvq_configs.py` также детерминированно экспортирует `PVQ_ENCODING_GRAM_BLOCKS.npz`, необходимый streaming encoder. Layout использует 4096-byte section alignment для совместимости с Agent1 `RC1_CONTRACT` из PR41.
 
 `pack_bounded_candidate.py` создает deterministic sparse bounded artifact и exact vectors. `streaming_encoder.py` — offline one-time encoder canonical raw BF16 rows; `streaming_builder.py` — production direct builder для машины, где есть full encoded rows. Команды:
 

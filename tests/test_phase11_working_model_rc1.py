@@ -63,7 +63,7 @@ def test_phase11_direct_streaming_builder_smoke(tmp_path):
     import sys
 
     sys.path.insert(0, str(ROOT / "experiments" / "phase11" / "working_model_rc1"))
-    from ple_rc1_format import bf16_bits, decode_row_direct, pack_row_payload, read_direct_container
+    from ple_rc1_format import bf16_bits, decode_ple_rows, decode_row_direct, pack_row_payload, read_direct_container
     from streaming_builder import build_direct_container, direct_layout, write_encoded_stream
 
     shape = []
@@ -80,12 +80,14 @@ def test_phase11_direct_streaming_builder_smoke(tmp_path):
     with pytest.raises(ValueError, match="input and output paths must differ"):
         build_direct_container(inp, inp, [1] * 16, shape, scale, {}, require_complete=False)
     manifest = build_direct_container(inp, out, [1] * 16, shape, scale, {}, require_complete=False)
-    assert manifest["file_size"] == 2721113856
+    assert manifest["file_size"] == 2721198080
     assert out.stat().st_size == manifest["file_size"]
     container = read_direct_container(out)
     decoded = decode_row_direct(container, rid)
     assert decoded.shape == (128,)
     assert np.isfinite(decoded).all()
+    batch = decode_ple_rows(container, [rid])
+    assert np.array_equal(batch[0], decoded)
     container["raw"].close()
     container["file"].close()
 
@@ -94,7 +96,7 @@ def test_phase11_test_vectors_match_sparse_container():
     import sys
 
     sys.path.insert(0, str(ROOT / "experiments" / "phase11" / "working_model_rc1"))
-    from ple_rc1_format import bf16_bits, decode_row, read_sparse_container
+    from ple_rc1_format import bf16_bits, decode_ple_rows, decode_row, read_sparse_container
 
     container = read_sparse_container(RESEARCH / "PLE_RC1_BOUNDED_SPARSE.bin")
     vectors = np.load(RESEARCH / "PLE_RC1_TEST_VECTORS.npz")
@@ -102,6 +104,20 @@ def test_phase11_test_vectors_match_sparse_container():
     for i in range(0, 128, 17):
         decoded = decode_row(container, int(vectors["row_id"][i]))
         assert np.array_equal(bf16_bits(decoded), vectors["decoded_bf16_bits"][i])
+        assert np.array_equal(decode_ple_rows(container, [int(vectors["row_id"][i])])[0], decoded)
+
+
+def test_phase11_agent1_contract_pvq_conformance_vectors():
+    import sys
+
+    sys.path.insert(0, str(ROOT / "experiments" / "phase11" / "working_model_rc1"))
+    from ple_rc1_format import bf16_bits, decode_ple_rows, read_sparse_container
+
+    vectors = np.load(ROOT / "research" / "phase10" / "value_metric_ple" / "EXACT_CODEC_TEST_VECTORS.npz")
+    container = read_sparse_container(RESEARCH / "PLE_RC1_BOUNDED_SPARSE.bin")
+    decoded = decode_ple_rows(container, vectors["row_id"].astype(int))
+    got_bits = (np.ascontiguousarray(decoded, dtype=np.float32).view(np.uint32) >> 16).astype(np.uint16)
+    assert np.array_equal(got_bits, vectors["pvq_b8_k256_decoded_bf16_bits"])
 
 
 def test_phase11_streaming_encoder_to_direct_builder_pipeline(tmp_path):
@@ -141,9 +157,10 @@ def test_phase11_candidate_and_ledger_do_not_claim_quality_or_full_file():
     assert candidate["status"] == "ENGINEERING_FORMAT_GO__QUALITY_NO_GO"
     assert candidate["quality_approved"] is False
     assert candidate["production_inference_ready"] is False
-    assert ledger["direct_layouts"]["uniform_pvq17"]["total_bytes_exact_logical_direct_layout"] == 2721113856
+    assert ledger["direct_layouts"]["uniform_pvq17"]["total_bytes_exact_logical_direct_layout"] == 2721198080
     assert ledger["direct_layouts"]["uniform_pvq17"]["file_exists_on_this_vm"] is False
-    assert ledger["complete_model_projection_with_pr38_components"]["uniform_pvq17_direct"]["quality_status"] == "NOT_QUALITY_APPROVED"
+    assert ledger["complete_model_projection_with_rc1_contract_components"]["uniform_pvq17_direct"]["quality_status"] == "NOT_QUALITY_APPROVED"
+    assert ledger["rc1_contract_reference"]["sha256"] == "8ab3c1b9bc5f29bc48f61fad5be006ae4c32053325d6447bd1037701fff9fec5"
 
 
 def test_phase11_adapter_is_small_positive_but_unapproved():
@@ -155,7 +172,7 @@ def test_phase11_adapter_is_small_positive_but_unapproved():
     assert 0.0 < float(hit[0]["relative_reduction"]) < 0.05
 
 
-def test_phase11_decision_documents_no_go_and_missing_contract():
+def test_phase11_decision_documents_no_go_and_rc1_contract():
     text = (RESEARCH / "DECISION.md").read_text(encoding="utf-8")
     assert "QUALITY NO-GO" in text
     assert "INCONCLUSIVE/BLOCKED" in text

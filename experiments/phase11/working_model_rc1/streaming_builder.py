@@ -18,7 +18,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ple_rc1_format import CONFIGS, HEADER_BYTES, MAGIC, VERSION, WIDTH, align64, head_for_row, manifest_json  # noqa: E402
+from ple_rc1_format import CONFIGS, HEADER_BYTES, MAGIC, VERSION, WIDTH, align_section, head_for_row, manifest_json  # noqa: E402
 from ngram_trace_analysis import PLE_HEAD_OFFSETS, PLE_HEAD_VOCAB_SIZES  # noqa: E402
 
 INPUT_MAGIC = b"PLENC1\0\0"
@@ -46,17 +46,17 @@ def direct_layout(head_config_ids: list[int]) -> dict:
     off = 0
     for h, cfg_id in enumerate(head_config_ids):
         cfg = CONFIGS[cfg_id]
-        off = align64(off)
+        off = align_section(off)
         metadata_offsets.append(off)
         off += 512 + (WIDTH // cfg["block"]) * cfg["k"] * cfg["block"] * 2
-    metadata_len = align64(off)
+    metadata_len = align_section(off)
     payload_offsets = []
     poff = 0
     for h, cfg_id in enumerate(head_config_ids):
-        poff = align64(poff)
+        poff = align_section(poff)
         payload_offsets.append(poff)
         poff += int(PLE_HEAD_VOCAB_SIZES[h]) * CONFIGS[cfg_id]["payload"]
-    payload_len = align64(poff)
+    payload_len = align_section(poff)
     return {"metadata_offsets": metadata_offsets, "metadata_len": metadata_len, "payload_offsets": payload_offsets, "payload_len": payload_len}
 
 

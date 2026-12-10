@@ -48,7 +48,7 @@ Bit packing for 4/6-bit indices is little-endian bit order: coefficient/block in
 
 ## Metadata region
 
-Metadata starts at byte4096. Each head metadata block is 64-byte aligned and stores:
+Metadata starts at byte4096. Each head metadata block is 4096-byte aligned for Agent1 RC1 bundle-section compatibility and stores:
 
 1. 256 BF16 scale entries =512 bytes;
 2. shape codebook as BF16 bits in fixed order `(block, codeword, coordinate)`.
@@ -66,7 +66,7 @@ u8  payload_len
 
 Lookup is binary search. Missing row id raises `KeyError`; this artifact covers only bounded teacher rows and must not be used as a complete production table.
 
-Measured artifact: `PLE_RC1_BOUNDED_SPARSE.bin`, 43,024 rows, **2,480,704 bytes**, SHA256 `118f18e1bdb41c1fabb9d0393b90b12be09a822d90484dbdc49dc8f406513dab`. Independent decode mismatches: **0**.
+Measured artifact: `PLE_RC1_BOUNDED_SPARSE.bin`, 43,024 rows, **2,543,616 bytes**, SHA256 `0d96887e5da7e082e23df0a42c994a2c707ed873e6ba721ec09c61977e459d70`. Independent decode mismatches: **0**.
 
 ## Direct production layout
 
@@ -76,14 +76,14 @@ Direct format stores fixed-size rows by head segment:
 payload_position = payload_offset + payload_offsets[head] + local_row * payload_bytes_per_row
 ```
 
-Segments and metadata blocks are 64-byte aligned. Direct lookup is O(1), memory-mappable and does not require teacher data or original PLE after packing.
+Segments and metadata blocks are 4096-byte aligned. Direct lookup is O(1), memory-mappable and does not require teacher data or original PLE after packing. Reference batch API: `decode_ple_rows(container, row_indices)`.
 
 Exact logical sizes:
 
 | layout | direct bytes | decimal GB |
 |---|---:|---:|
-| uniform M17/PVQ17 | 2,721,113,856 | 2.721113856 |
-| causal small13 p8 | 2,080,605,312 | 2.080605312 |
-| causal eq17 | 2,720,717,120 | 2.720717120 |
+| uniform M17/PVQ17 | 2,721,198,080 | 2.721198080 |
+| causal small13 p8 | 2,080,702,464 | 2.080702464 |
+| causal eq17 | 2,720,813,056 | 2.720813056 |
 
-`streaming_encoder.py` consumes canonical row-major raw BF16 PLE once and emits PLENC1 rows. Exactness on 1024 real bounded head0 rows: assignment/scale mismatches **0**; measured best rate **5013.2 rows/s**. Linear full-table projection is **8.87 hours** on this VM class, marked ANALYTICAL rather than measured full-table time. `streaming_builder.py` consumes `PLENC1` encoded-row streams, rejects duplicates/truncation/trailing bytes, supports `require_complete=True`, and memory-streams rows without materializing the full table in RAM. Builder was smoke-tested on a partial direct file; complete production build is BLOCKED by absence of the full raw/encoded rows on this VM.
+`streaming_encoder.py` consumes canonical row-major raw BF16 PLE once and emits PLENC1 rows. Exactness on 1024 real bounded head0 rows: assignment/scale mismatches **0**; measured best rate **5145.3 rows/s**. Linear full-table projection is **8.64 hours** on this VM class, marked ANALYTICAL rather than measured full-table time. `streaming_builder.py` consumes `PLENC1` encoded-row streams, rejects duplicates/truncation/trailing bytes, supports `require_complete=True`, and memory-streams rows without materializing the full table in RAM. Builder was smoke-tested on a partial direct file; complete production build is BLOCKED by absence of the full raw/encoded rows on this VM.

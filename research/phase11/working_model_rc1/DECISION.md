@@ -27,12 +27,12 @@ Causal ordering информативен, но не делает equal-2.72GB al
 
 | candidate | exact/logical layout | validation mean | majority-unseen | вывод |
 |---|---:|---:|---:|---|
-| uniform PVQ17 | 2,721,113,856 B | **0.373953** | **0.398287** | лучший в бюджете |
-| causal eq17 h2 | 2,720,717,120 B | 0.380310 | — | хуже uniform на1.70% |
+| uniform PVQ17 | 2,721,198,080 B | **0.373953** | **0.398287** | лучший в бюджете |
+| causal eq17 h2 | 2,720,813,056 B | 0.380310 | — | хуже uniform на1.70% |
 | reverse causal eq17 | — | 0.415917 | — | сильно хуже, causal ordering не случаен |
 | uniform control C17 | — | 0.399590 | — | хуже PVQ17 |
-| causal small13 p8 | 2,080,605,312 B | 0.440712 | 0.461230 | лучший small13, но не quality candidate |
-| uniform PVQ13 | 2,080,315,136 B | 0.454993 | — | хуже causal small13 p8 |
+| causal small13 p8 | 2,080,702,464 B | 0.440712 | 0.461230 | лучший small13, но не quality candidate |
+| uniform PVQ13 | 2,080,407,552 B | 0.454993 | — | хуже causal small13 p8 |
 | reverse small13 | — | 0.465560 | — | хуже uniform small13 |
 | uniform H33 diagnostic | 5,281,158,670 B nominal | 0.203177 | — | вне бюджета и всё равно ошибка20% |
 
@@ -48,12 +48,16 @@ Adapter не включён в candidate: gain слишком мал, downstream
 
 ## Byte budget
 
-`RC1_CONTRACT` от Agent1 не найден. Использован substitute: exact PR38 `GLOBAL_BUDGET.json` configuration `base17_fixedrow_minimal_qmoe_experts_bf16_gguf_dflash2` total **9,944,700,816 bytes**, replacing its base17 PLE bytes **2,720,069,184** with exact Phase11 direct layout.
+Использован формальный `RC1_CONTRACT` Agent1 из [PR #41](https://github.com/Yahor777/qwen4-boom/pull/41), pinned SHA256 `8ab3c1b9bc5f29bc48f61fad5be006ae4c32053325d6447bd1037701fff9fec5`. Его configuration `base17_fixedrow_minimal_qmoe_experts_bf16_gguf_dflash2` имеет total **9,944,700,816 bytes** и numerically совпадает с ранее использованным PR38 ledger; replacing its base17 PLE bytes **2,720,069,184** with exact Phase11 direct layout.
 
-- uniform PVQ17 direct PLE: **2,721,113,856 bytes**; complete projection **9,945,745,488 bytes**, margin **54,254,512**;
-- causal small13 p8 direct PLE: **2,080,605,312 bytes**; complete projection **9,305,236,944 bytes**, margin **694,763,056**.
+- uniform PVQ17 direct PLE: **2,721,198,080 bytes**; complete projection **9,945,829,712 bytes**, margin **54,170,288**;
+- causal small13 p8 direct PLE: **2,080,702,464 bytes**; complete projection **9,305,334,096 bytes**, margin **694,665,904**.
 
 Оба fit decimal10GB analytically, но оба **NOT_QUALITY_APPROVED**. Full direct file не существует на этой VM; существует только bounded sparse artifact плюс streaming builder.
+
+## Внешняя Agent4/RC1 граница доказательства
+
+Agent1 contract фиксирует measured parallel PR40 surrogate: compressed-PLE-only mean KLD **0.081654718**, compressed-MoE-only **0.063303020**, joint **0.118875629**, worst-domain joint **0.289450966** против gates **0.03/0.05**. Это **не измерение exact uniform PVQ17 candidate из этого PR** и не может заменить его controlled evaluation. Но это независимое подтверждение, что byte feasibility без quality-passed components недостаточна и что joint interaction может ухудшать, а не спасать compressed components.
 
 ## Практический вывод
 
@@ -61,5 +65,5 @@ Adapter не включён в candidate: gain слишком мал, downstream
 2. Adaptive causal allocation полезен только в smaller-rate regime; при 2.72GB он проигрывает uniform.
 3. Functional adapter даёт лишь 1–3% local improvement; nonlinear interaction overfits, downstream risk не оправдан, поэтому adapter не одобрен.
 4. H33 за5.28GB всё ещё имеет output mean около0.203, поэтому простое увеличение scalar/PVQ rate вряд ли достигнет near-exact quality в пределах бюджета.
-5. Streaming encoding exactness подтверждена на1024 real rows (mismatches0). Measured best throughput 5013.2 rows/s; linear projection full-table encode около8.87ч на этом CPU VM, но full raw PLE отсутствует, поэтому production build не выполнен.
+5. Streaming encoding exactness подтверждена на1024 real rows (mismatches0). Measured best throughput 5145.3 rows/s; linear projection full-table encode около8.64ч на этом CPU VM, но full raw PLE отсутствует, поэтому production build не выполнен.
 6. Следующий полезный шаг — не ещё один local tweak, а controlled Agent4 falsification лучшего candidate/baseline и/или принципиально другая representation с byte-exact downstream objective.

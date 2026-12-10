@@ -35,8 +35,11 @@ CONFIGS = {
 CONFIG_BY_NAME = {v["name"]: (k, v) for k, v in CONFIGS.items()}
 
 
-def align64(x: int) -> int:
-    return (x + 63) & ~63
+SECTION_ALIGNMENT_BYTES = 4096
+
+
+def align_section(x: int) -> int:
+    return (x + SECTION_ALIGNMENT_BYTES - 1) & ~(SECTION_ALIGNMENT_BYTES - 1)
 
 
 def bf16_bits(x: np.ndarray) -> np.ndarray:
@@ -149,7 +152,7 @@ def write_sparse_container(
     metadata_offsets = []
     off = 0
     for h in range(HEADS):
-        off = align64(off)
+        off = align_section(off)
         metadata_offsets.append(off)
         cfg = CONFIGS[head_config_ids[h]]
         nb = WIDTH // cfg["block"]
@@ -162,10 +165,10 @@ def write_sparse_container(
         blob = cb.astype("<u2").tobytes() + sb.astype("<u2").tobytes()
         metadata_parts.append((off, blob))
         off += len(blob)
-    metadata_len = align64(off)
+    metadata_len = align_section(off)
 
     entry_count = len(row_ids)
-    directory_len = align64(entry_count * 16)
+    directory_len = align_section(entry_count * 16)
     payload_offsets = np.zeros(entry_count, dtype=np.uint64)
     payload_blob_parts = []
     poff = 0
@@ -174,7 +177,7 @@ def write_sparse_container(
         payload_blob_parts.append(payload)
         poff += len(payload)
     payload_blob = b"".join(payload_blob_parts)
-    payload_len = align64(len(payload_blob))
+    payload_len = align_section(len(payload_blob))
 
     header_len = HEADER_BYTES
     metadata_offset = header_len
@@ -299,6 +302,10 @@ def decode_row_direct(container: dict, row_id: int) -> np.ndarray:
     return decode_payload(lookup_direct_payload(container, row_id), cfg_id, shape, scale)
 
 
+def decode_rows_direct(container: dict, row_indices: np.ndarray | list[int]) -> np.ndarray:
+    return np.stack([decode_row_direct(container, int(r)) for r in np.asarray(row_indices).reshape(-1)])
+
+
 def load_head_codebooks(container: dict, head: int) -> tuple[np.ndarray, np.ndarray]:
     cache = container.setdefault("_codebook_cache", {})
     if head in cache:
@@ -332,8 +339,22 @@ def decode_row(container: dict, row_id: int) -> np.ndarray:
     return decode_payload(lookup_payload(container, row_id), cfg_id, shape, scale)
 
 
+def decode_rows_sparse(container: dict, row_indices: np.ndarray | list[int]) -> np.ndarray:
+    return np.stack([decode_row(container, int(r)) for r in np.asarray(row_indices).reshape(-1)])
+
+
+def decode_ple_rows(container: dict, row_indices: np.ndarray | list[int]) -> np.ndarray:
+    """Batch row lookup API matching the RC1 contract's decode_ple_rows semantics."""
+    fmt = container.get("manifest", {}).get("format")
+    if fmt == "PLE_RC1_DIRECT":
+        return decode_rows_direct(container, row_indices)
+    if fmt == "PLE_RC1_SPARSE_BOUNDED":
+        return decode_rows_sparse(container, row_indices)
+    raise ValueError(f"unsupported PLE_RC1 container format {fmt!r}")
+
+
 __all__ = [
-    "CONFIGS", "CONFIG_BY_NAME", "decode_row", "decode_payload", "head_for_row", "load_head_codebooks",
+    "CONFIGS", "CONFIG_BY_NAME", "decode_row", "decode_rows_direct", "decode_rows_sparse", "decode_ple_rows", "decode_payload", "head_for_row", "load_head_codebooks",
     "lookup_payload", "read_direct_container", "lookup_direct_payload", "decode_row_direct", "pack_indices", "pack_row_payload", "ple_rows_for_tokens", "read_sparse_container",
     "unpack_indices", "unpack_row_payload", "write_sparse_container", "bf16_bits", "bf16_from_bits",
 ]
