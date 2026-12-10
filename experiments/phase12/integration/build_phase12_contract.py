@@ -209,6 +209,38 @@ def main():
             ("", "SuperLogic/Qwen4-35B-A3B-Dflash2-GGUF"),
         ],
     }
+    runtime_layouts = {
+        "alpha_quality_reference_gsq_iq3xxs_bf16ple_dflash2bf16": {
+            "target_model": "ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF/runtime-bf16-ple/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+            "target_second_shard": "ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF/runtime-bf16-ple/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
+            "draft_model": "gufo-org__Qwen4-35B-A3B-DFlash2-GGUF/Qwen4-35B-A3B-DFlash2-BF16.gguf",
+            "mmproj": "ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF/mmproj-Qwen4-35B-A3B-BF16.gguf",
+        },
+        "alpha_standard_gsq_iq3xxs_q8ple_dflash2": {
+            "target_model": "ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF/runtime-q8-ple/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+            "target_second_shard": "ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF/runtime-q8-ple/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
+            "draft_model": "gufo-org__Qwen4-35B-A3B-DFlash2-GGUF/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf",
+            "mmproj": "ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF/mmproj-Qwen4-35B-A3B-BF16.gguf",
+        },
+        "alpha_standard_gsq_iq3xxs_dflash2": {
+            "target_model": "SuperLogic__Qwen4-35B-A3B-Dflash2-GGUF/standard/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+            "target_second_shard": "SuperLogic__Qwen4-35B-A3B-Dflash2-GGUF/standard/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
+            "draft_model": "gufo-org__Qwen4-35B-A3B-DFlash2-GGUF/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf",
+            "mmproj": "SuperLogic__Qwen4-35B-A3B-Dflash2-GGUF/mmproj-BF16.gguf",
+        },
+        "alpha_compact_reference_ud_iq1s_dflash2": {
+            "target_model": "unsloth__Qwen4-35B-A3B-GGUF/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+            "target_second_shard": "unsloth__Qwen4-35B-A3B-GGUF/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf",
+            "draft_model": "gufo-org__Qwen4-35B-A3B-DFlash2-GGUF/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf",
+            "mmproj": "unsloth__Qwen4-35B-A3B-GGUF/mmproj-BF16.gguf",
+        },
+    }
+    for cname, layout in runtime_layouts.items():
+        candidates[cname]["runtime_layout"] = {
+            "path_semantics": "relative to download.ps1 Destination; repository slashes are normalized to the local filesystem separator",
+            **layout,
+        }
+
     for cname, candidate in candidates.items():
         refs = []
         for path in candidate["files"]:
