@@ -84,6 +84,15 @@ def save_accounting(add_wall=0.0, failed=0, peak=0, label=None):
         raise RuntimeError("Phase12 GPU cap exhausted")
 
 
+def budget_remaining():
+    return float(load_accounting()[1]["actual_execution_accounting"].get("cap_remaining_s", 0.0))
+
+
+def require_budget(estimated_s=1.0):
+    if budget_remaining() <= float(estimated_s):
+        raise RuntimeError("Phase12 GPU cap exhausted before launch")
+
+
 def capture_config(student=False):
     cfg = {
         "corpus_sha256": sha256_file(CORPUS),
@@ -111,8 +120,10 @@ def fingerprint_matches(path, expected):
 
 
 def run_gpu(cmd, env, log, timeout, label):
-    if float(load_accounting()[1]["actual_execution_accounting"].get("cap_remaining_s", 0.0)) <= 0:
+    remaining = budget_remaining()
+    if remaining <= 1.0:
         raise RuntimeError("Phase12 GPU cap exhausted before launch")
+    timeout = min(float(timeout), max(1.0, remaining * 0.95))
     peak = vram_used_mib()
     stop = threading.Event()
     def poll():
@@ -150,6 +161,7 @@ def base_env():
 
 
 def run_imatrix(name, student=False, timeout=180):
+    require_budget(1.0)
     dump = DATA / name
     expected_fp = capture_config(student)
     fp_path = dump / "capture_fingerprint.json"
@@ -193,6 +205,7 @@ def run_imatrix(name, student=False, timeout=180):
 
 
 def run_perplexity(name, student=False, timeout=150, generate_reference=False, extra_env=None):
+    require_budget(1.0)
     run = DATA / name
     if run.exists():
         shutil.rmtree(run)
@@ -313,6 +326,7 @@ def compute_qmoe_residual(timeout=180):
     expected_fp = capture_config(False)
     if out.exists() and fingerprint_matches(fp_path, expected_fp) and out.stat().st_size == CHUNKS * 512 * WIDTH * 4:
         return {"wall_s": 0.0, "reused": True, "fingerprint_valid": True, "sha256": sha256_file(out)}
+    require_budget(5.0)
     torch.set_grad_enabled(False)
     torch.backends.cuda.matmul.allow_tf32 = False
     if not torch.cuda.is_available():
