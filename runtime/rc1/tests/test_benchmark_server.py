@@ -29,3 +29,20 @@ def test_median():
     mod = load_module()
     assert mod.median([3.0, 1.0, 2.0]) == 2.0
     assert mod.median([]) is None
+
+
+def test_output_sequence_preserves_reasoning_boundary():
+    mod = load_module()
+    first = {"reasoning_content": "abc", "text": "def", "finish_reason": "stop"}
+    second = {"reasoning_content": "ab", "text": "cdef", "finish_reason": "stop"}
+    first_seq = mod.output_sequence_for_prefix(first)
+    second_seq = mod.output_sequence_for_prefix(second)
+    assert not first_seq.startswith(second_seq)
+    assert not second_seq.startswith(first_seq)
+
+
+def test_output_sequence_allows_truncated_reasoning_prefix():
+    mod = load_module()
+    short = {"reasoning_content": "abc", "text": "", "finish_reason": "length"}
+    long = {"reasoning_content": "abcdef", "text": "", "finish_reason": "length"}
+    assert mod.output_sequence_for_prefix(long).startswith(mod.output_sequence_for_prefix(short))

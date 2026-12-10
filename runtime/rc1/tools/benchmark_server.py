@@ -123,6 +123,13 @@ def stream_chat(url, payload, timeout):
     return final, "".join(text_parts), first_content_s, intervals, wall_s
 
 
+def output_sequence_for_prefix(output):
+    seq = "\x00R\x00" + output.get("reasoning_content", "")
+    if output.get("text") or output.get("finish_reason") == "stop":
+        seq += "\x00A\x00" + output.get("text", "")
+    return seq
+
+
 def response_text(data):
     choices = data.get("choices") or []
     if not choices:
@@ -361,10 +368,12 @@ def main(argv=None):
                 truncated.append({"run": b["run"], "baseline_finish_reason": b.get("finish_reason"), "speculative_finish_reason": sp.get("finish_reason")})
             if b["text"] != sp["text"] or b.get("reasoning_content", "") != sp.get("reasoning_content", ""):
                 row = {"run": b["run"], "baseline_chars": len(b["text"]), "speculative_chars": len(sp["text"]), "baseline_reasoning_chars": len(b.get("reasoning_content", "")), "speculative_reasoning_chars": len(sp.get("reasoning_content", ""))}
-                b_all = b.get("reasoning_content", "") + b["text"]
-                sp_all = sp.get("reasoning_content", "") + sp["text"]
+                b_all = output_sequence_for_prefix(b)
+                sp_all = output_sequence_for_prefix(sp)
                 prefix_only = b_all.startswith(sp_all) or sp_all.startswith(b_all)
-                if is_truncated and prefix_only:
+                shorter = b if len(b_all) < len(sp_all) else sp
+                shorter_stopped = len(b_all) != len(sp_all) and shorter.get("finish_reason") == "stop"
+                if is_truncated and prefix_only and not shorter_stopped:
                     inconclusive_mismatches.append(row)
                 else:
                     mismatches.append(row)
