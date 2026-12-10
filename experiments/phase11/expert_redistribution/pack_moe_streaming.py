@@ -56,27 +56,28 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
 
     ck = HfStreamingCheckpoint(p8.REPO_ID, p8.REVISION, args.hf_cache)
-    kept = None
+    layers_req = [int(x) for x in args.layers.split(",")]
+    kept_by_layer = None
     if Path(args.candidate).exists():
         raw = json.loads(Path(args.candidate).read_text())
         if "kept_experts" in raw:
-            kept = raw["kept_experts"]
+            kept_by_layer = {l: raw["kept_experts"] for l in layers_req}
         else:
-            cands = raw.get("candidates", {})
-            matches = [c for c in cands.values() if int(c.get("k", -1)) == args.k]
-            if len(matches) > 1:
-                first_layer = int(str(args.layers).split(",")[0])
-                layered = [c for c in matches if int(c.get("layer", -1)) == first_layer]
-                if len(layered) == 1:
-                    matches = layered
-            if len(matches) != 1:
-                raise RuntimeError(f"candidate registry has {len(matches)} entries for k={args.k}; need exactly 1")
-            kept = matches[0].get("kept_experts")
+            cands_all = list(raw.get("candidates", {}).values())
+            kmatch = [c for c in cands_all if int(c.get("k", -1)) == args.k]
+            def kept_for(layer):
+                exact = [c for c in kmatch if int(c.get("layer", -1)) == layer]
+                pool = exact or kmatch
+                if len(pool) != 1:
+                    raise RuntimeError(f"candidate registry has {len(pool)} entries for k={args.k} layer={layer}; need exactly 1")
+                return pool[0].get("kept_experts")
+            kept_by_layer = {l: kept_for(l) for l in layers_req}
 
     manifest_layers = []
-    for layer in [int(x) for x in args.layers.split(",")]:
-        if kept is None:
+    for layer in layers_req:
+        if kept_by_layer is None:
             raise RuntimeError("kept expert list required: run run_phase11_physical.py --pack first or pass --candidate")
+        kept = kept_by_layer[layer]
         layer_entries = []
         total = 0
         blob_path = out / f"moe_l{layer}.mqepack"

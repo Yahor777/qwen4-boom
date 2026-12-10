@@ -78,7 +78,7 @@ def main() -> None:
             cands = raw.get("candidates", {})
             matches = [c for c in cands.values() if int(c.get("k", -1)) == args.k]
             if len(matches) > 1:
-                layered = [c for c in matches if int(c.get("layer", -1)) == 10]
+                layered = [c for c in matches if int(c.get("layer", -1)) == args.layer]
                 if len(layered) == 1:
                     matches = layered
             if len(matches) != 1:
