@@ -345,7 +345,7 @@ def compute_qmoe_residual(timeout=180):
     expected_fp = capture_config(False)
     if out.exists() and fingerprint_matches(fp_path, expected_fp) and out.stat().st_size == CHUNKS * 512 * WIDTH * 4:
         return {"wall_s": 0.0, "reused": True, "fingerprint_valid": True, "sha256": sha256_file(out)}
-    require_budget(5.0)
+    require_budget(45.0)
     torch.set_grad_enabled(False)
     torch.backends.cuda.matmul.allow_tf32 = False
     if not torch.cuda.is_available():

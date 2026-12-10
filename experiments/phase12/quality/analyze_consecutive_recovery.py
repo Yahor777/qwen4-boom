@@ -146,7 +146,7 @@ def propagation_stats():
 
 
 def train_lowrank(x, target, rank=RANK, epochs=EPOCHS, lr=LR):
-    require_budget(1.0)
+    require_budget(2.0)
     import torch
     torch.manual_seed(SEED)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
