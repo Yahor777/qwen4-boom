@@ -34,7 +34,7 @@ Causal ordering информативен, но не делает equal-2.72GB al
 | causal small13 p8 | 2,080,702,464 B | 0.440712 | 0.461230 | лучший small13, но не quality candidate |
 | uniform PVQ13 | 2,080,407,552 B | 0.454993 | — | хуже causal small13 p8 |
 | reverse small13 | — | 0.465560 | — | хуже uniform small13 |
-| uniform H33 diagnostic | 5,281,158,670 B nominal | 0.203177 | — | вне бюджета и всё равно ошибка20% |
+| uniform H33 diagnostic | 5,281,255,424 B exact direct | 0.203177 | — | вне бюджета и всё равно ошибка20% |
 
 Интерпретация: upgrade M17→H33 уменьшает calibration value error примерно на0.198 за +16 bytes/row, а downgrade M17→L13 увеличивает error примерно на0.158 всего за −4 bytes/row. Для компенсации такой асимметрии importance ratio должен быть намного больше наблюдаемого bigram/trigram ratio (~1.35). Поэтому uniform PVQ17 побеждает при равных bytes. В small13 режиме upgrade/downgrade symmetric 4 bytes, и causal allocation действительно улучшает uniform13: **0.454993 → 0.440712** mean и unseen до **0.461230**, но абсолютная ошибка остаётся неприемлемо высокой.
 

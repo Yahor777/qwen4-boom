@@ -112,7 +112,8 @@ def main() -> None:
     reverse_eq = nums(metric_row(pareto, "reverse_causal_eq17"))
     uniform13 = nums(metric_row(pareto, "uniform_pvq13"))
     reverse_small = nums(metric_row(pareto, "reverse_causal_small13"))
-    h33 = nums(metric_row(pareto, "diagnostic_uniform_h33_overbudget"))
+    h33_row = metric_row(pareto, "diagnostic_uniform_h33_overbudget")
+    h33 = nums(h33_row)
     c17 = nums(metric_row(pareto, "uniform_control_c17"))
 
     def worst_domain(candidate: str) -> tuple[str, float]:
@@ -390,7 +391,7 @@ Causal ordering информативен, но не делает equal-2.72GB al
 | causal small13 p8 | {layout_entries['causal_small13_p8']['total_bytes_exact_logical_direct_layout']:,} B | {small_val['mean']:.6f} | {small_unseen['mean']:.6f} | лучший small13, но не quality candidate |
 | uniform PVQ13 | {layout_entries['uniform_pvq13']['total_bytes_exact_logical_direct_layout']:,} B | {uniform13['mean']:.6f} | — | хуже causal small13 p8 |
 | reverse small13 | — | {reverse_small['mean']:.6f} | — | хуже uniform small13 |
-| uniform H33 diagnostic | 5,281,158,670 B nominal | {h33['mean']:.6f} | — | вне бюджета и всё равно ошибка20% |
+| uniform H33 diagnostic | {int(float(h33_row['total_bytes'])):,} B exact direct | {h33['mean']:.6f} | — | вне бюджета и всё равно ошибка20% |
 
 Интерпретация: upgrade M17→H33 уменьшает calibration value error примерно на0.198 за +16 bytes/row, а downgrade M17→L13 увеличивает error примерно на0.158 всего за −4 bytes/row. Для компенсации такой асимметрии importance ratio должен быть намного больше наблюдаемого bigram/trigram ratio (~1.35). Поэтому uniform PVQ17 побеждает при равных bytes. В small13 режиме upgrade/downgrade symmetric 4 bytes, и causal allocation действительно улучшает uniform13: **{uniform13['mean']:.6f} → {small_val['mean']:.6f}** mean и unseen до **{small_unseen['mean']:.6f}**, но абсолютная ошибка остаётся неприемлемо высокой.
 

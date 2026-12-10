@@ -43,7 +43,8 @@ def align_section(x: int) -> int:
 
 
 def bf16_bits(x: np.ndarray) -> np.ndarray:
-    return (np.asarray(x, dtype=np.float32).view(np.uint32) >> 16).astype(np.uint16)
+    y = bf16_round_np(np.asarray(x, dtype=np.float32)).astype(np.float32)
+    return (y.view(np.uint32) >> 16).astype(np.uint16)
 
 
 def bf16_from_bits(x: np.ndarray) -> np.ndarray:

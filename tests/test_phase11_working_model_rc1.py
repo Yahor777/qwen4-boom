@@ -31,8 +31,9 @@ def test_phase11_index_and_payload_roundtrip():
     import sys
 
     sys.path.insert(0, str(ROOT / "experiments" / "phase11" / "working_model_rc1"))
-    from ple_rc1_format import pack_indices, pack_row_payload, unpack_indices, unpack_row_payload
+    from ple_rc1_format import bf16_bits, pack_indices, pack_row_payload, unpack_indices, unpack_row_payload
 
+    assert int(bf16_bits(np.array([1.005], dtype=np.float32))[0]) == 0x3F81
     rng = np.random.default_rng(11)
     for bits, count in [(8, 16), (6, 16), (4, 32)]:
         a = rng.integers(0, 2**bits, size=count, dtype=np.uint8)

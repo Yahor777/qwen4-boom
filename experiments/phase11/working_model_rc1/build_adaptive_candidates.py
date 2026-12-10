@@ -18,6 +18,8 @@ sys.path.insert(0, str(ROOT / "experiments" / "phase9" / "context_gated_ple"))
 from phase11_common import HEADS, OUT, P10_OUT, WIDTH, json_dump, load_all, nominal_layout_bytes, summarize, write_csv  # noqa: E402
 from phase9_common import decomposed_ple_forward  # noqa: E402
 from evaluate_functional import eval_embedding  # noqa: E402
+from ple_rc1_format import CONFIG_BY_NAME  # noqa: E402
+from streaming_builder import direct_layout  # noqa: E402
 
 CONFIG_INFO = {
     "pvq_b8_k256_exact_fullgram": {"short": "M17", "payload": 17, "shape_bytes_per_head": 16 * 256 * 8 * 2},
@@ -65,7 +67,19 @@ def compose(rows: dict, q_by_config: dict, assignment: list[str]) -> np.ndarray:
 
 
 def layout_for_assignment(assignment: list[str]) -> dict:
-    return nominal_layout_bytes([CONFIG_INFO[c]["payload"] for c in assignment], [metadata_per_head(c) for c in assignment])
+    nominal = nominal_layout_bytes([CONFIG_INFO[c]["payload"] for c in assignment], [metadata_per_head(c) for c in assignment])
+    ids = [CONFIG_BY_NAME[c][0] for c in assignment]
+    direct = direct_layout(ids)
+    exact = 4096 + direct["metadata_len"] + direct["payload_len"]
+    return {
+        **nominal,
+        "nominal_total_bytes_unaligned": nominal["total_bytes"],
+        "total_bytes": exact,
+        "total_decimal_gb": exact / 1e9,
+        "metadata_bytes_including_alignment": direct["metadata_len"],
+        "payload_bytes_including_alignment": direct["payload_len"],
+        "layout_semantics": "exact PLE_RC1_DIRECT logical bytes with 4096-byte section alignment; nominal_total_bytes_unaligned retained only as diagnostic",
+    }
 
 
 def assignment_name(assignment: list[str]) -> str:
@@ -149,6 +163,7 @@ def main() -> None:
     pareto_rows = []
     sequence_metrics = {}
     layouts = {}
+    uniform_pvq17_exact_bytes = layout_for_assignment(assignments["uniform_pvq17"])["total_bytes"]
     for name, assignment in assignments.items():
         layout = layout_for_assignment(assignment)
         layouts[name] = {"assignment": assignment, "assignment_compact": assignment_name(assignment), **layout}
@@ -182,8 +197,12 @@ def main() -> None:
                             **summarize(vals),
                             "total_bytes": layout["total_bytes"],
                             "total_decimal_gb": layout["total_decimal_gb"],
+                            "nominal_total_bytes_unaligned": layout["nominal_total_bytes_unaligned"],
+                            "metadata_bytes_including_alignment": layout["metadata_bytes_including_alignment"],
+                            "payload_bytes_including_alignment": layout["payload_bytes_including_alignment"],
+                            "layout_semantics": layout["layout_semantics"],
                             "mean_payload_bytes_per_row": layout["mean_payload_bytes_per_row_weighted"],
-                            "fits_pvq17_reference_budget": layout["total_bytes"] <= 2_721_117_760,
+                            "fits_pvq17_reference_budget": layout["total_bytes"] <= uniform_pvq17_exact_bytes,
                             "evidence": "MEASURED bounded exact PLE functional metrics; causal allocation fitted only on calibration; no downstream logits/KLD claim",
                         })
 
@@ -204,6 +223,7 @@ def main() -> None:
             "validation_majority_unseen_output_mean": float(np.mean(vals_unseen)),
             "total_bytes": layouts[name]["total_bytes"],
             "total_decimal_gb": layouts[name]["total_decimal_gb"],
+            "nominal_total_bytes_unaligned": layouts[name]["nominal_total_bytes_unaligned"],
         })
     base = next(r for r in compact if r["candidate"] == "uniform_pvq17")
     for r in compact:

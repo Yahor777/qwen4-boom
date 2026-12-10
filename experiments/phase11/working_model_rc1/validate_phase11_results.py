@@ -151,6 +151,8 @@ def main() -> None:
         hits = [r for r in pareto if r["candidate"] == cand and r["split"] == "validation" and r["domain"] == "all" and r["stratum"] == "all" and r["metric"] == "output_rel"]
         assert len(hits) == 1
         return float(hits[0]["mean"])
+    uniform_rows = [r for r in pareto if r["candidate"] == "uniform_pvq17" and r["split"] == "validation" and r["domain"] == "all" and r["stratum"] == "all" and r["metric"] == "output_rel"]
+    check("pareto_exact_direct_bytes", len(uniform_rows) == 1 and int(uniform_rows[0]["total_bytes"]) == 2721198080 and int(uniform_rows[0]["nominal_total_bytes_unaligned"]) == 2721109294)
     check("pareto_ordering", row("uniform_pvq17") < row("causal_eq17") < row("reverse_causal_eq17"))
     check("pareto_small13_causal_gain", row("causal_small13_p8") < row("uniform_pvq13") < row("reverse_causal_small13"))
     check("pareto_h33_still_nonexact", row("diagnostic_uniform_h33_overbudget") > 0.20)
