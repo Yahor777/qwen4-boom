@@ -110,9 +110,9 @@ def unseen_masks(seqs: list[dict]) -> dict:
         unseen = np.array([[int(r) not in cal_union for r in rr] for rr in s["rows"]], dtype=bool)
         out[s["index"]] = {
             "per_head": unseen,
-            "majority": unseen.mean(axis=1) >= 0.5,
-            "bigram_majority": unseen[:, :8].mean(axis=1) >= 0.5,
-            "trigram_majority": unseen[:, 8:].mean(axis=1) >= 0.5,
+            "majority": unseen.mean(axis=1) > 0.5,
+            "bigram_majority": unseen[:, :8].mean(axis=1) > 0.5,
+            "trigram_majority": unseen[:, 8:].mean(axis=1) > 0.5,
         }
     return out
 
