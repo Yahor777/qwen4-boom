@@ -9,7 +9,7 @@
 
 Что внутри:
 
-- `ordered_routing_sequence_ids_all_positions`: полный corrected corpus-order stream top8 expert IDs, shape `(2560,8)`.
+- `ordered_routing_sequence_ids_all_positions`: полный corrected corpus-order stream фактических captured runtime top8 expert IDs, shape `(2560,8)`; recomputed IDs сохранены отдельным массивом.
 - `ordered_routing_sequence_probs_normalized_f16`: normalized selected router weights.
 - `positions`, `sequence_id`, `local_position`, `domain` для compact downstream subset.
 - `router_stats_top1_margin_entropy_top8mass`: top1 probability, top1-top2 margin, normalized entropy, top8 mass.

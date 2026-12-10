@@ -55,6 +55,7 @@ def test_compact_capture_manifest_and_arrays():
     assert manifest["artifacts"]["ple_independent_compact_capture_npz"]["bytes"] < 20_000_000
     expert = np.load(OUT / "compact_capture/layer10_expert_compact_capture.npz", allow_pickle=True)
     assert expert["ordered_routing_sequence_ids_all_positions"].shape == (2560, 8)
+    assert expert["ordered_routing_sequence_ids_recomputed_all_positions"].shape == (2560, 8)
     assert expert["positions"].ndim == 1
     assert expert["hidden_inputs_to_routed_experts_f16"].shape[1] == 2048
     ple = np.load(OUT / "compact_capture/ple_independent_compact_capture.npz", allow_pickle=True)

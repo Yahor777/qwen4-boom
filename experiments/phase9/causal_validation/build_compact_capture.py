@@ -267,7 +267,8 @@ def main():
         recomputed_top8_probs_raw_f16=full_order_probs_raw[pos].astype(np.float16),
         recomputed_top8_probs_normalized_f16=full_order_probs_norm[pos],
         router_stats_top1_margin_entropy_top8mass=router_stats[pos],
-        ordered_routing_sequence_ids_all_positions=full_order_ids,
+        ordered_routing_sequence_ids_all_positions=ids.astype(np.int16),
+        ordered_routing_sequence_ids_recomputed_all_positions=full_order_ids,
         ordered_routing_sequence_probs_normalized_f16=full_order_probs_norm,
         native_iq3_mixture_output_f16=native[pos].astype(np.float16),
         bf16_mixture_output_f16=(native[pos] + deltas["bf16_expert"][pos]).astype(np.float16),
@@ -371,7 +372,7 @@ def main():
     )
 
     manifest = {
-        "classification": "MEASURED compact aligned capture; subsets are exact/provenance-preserving but not complete model data",
+        "classification": "MEASURED compact aligned capture; positions and provenance are exact, but tensors stored with f16 suffix are dtype-converted analysis copies rather than bit-exact FP32/BF16 values; this is not complete model data",
         "artifacts": {
             "layer10_expert_compact_capture_npz": {"path": str(capture_path), "sha256": sha256_file(capture_path), "bytes": capture_path.stat().st_size},
             "ple_independent_compact_capture_npz": {"path": str(ple_capture), "sha256": sha256_file(ple_capture), "bytes": ple_capture.stat().st_size},
