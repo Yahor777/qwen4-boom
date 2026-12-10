@@ -74,8 +74,8 @@ def target_components(n,unique):
     attn_bytes=((n+7)//8)*FULL_ATTN_LAYERS*INDEXER_SCAN_BYTES+n*FULL_ATTN_LAYERS*SELECTED_KV_BYTES
     dense_mem=(DENSE_ACTIVE_BYTES+GDN_STATE_IO_BYTES)/BW
     # Delta-net recurrence operations are separate from weight matmuls. Derived from the Vulkan shader loop:
-    # three state-sized multiply/add passes per token/head/layer, 128x128 state, 32 value heads, 30 layers.
-    gdn_recur_flops=n*30*32*3*2*128*128
+    # per state element: kv reduction is two multiplies plus an add (3), state update is two multiplies plus an add (3), attention output is multiply plus add (2). Exponent/scalar/reduction work is additional backend-dependent cost.
+    gdn_recur_flops=n*30*32*8*128*128
     dense_comp=(2*DENSE_MATRIX_ELEMENTS*n+gdn_recur_flops)/FP32
     expert_mem=unique*LAYERS*QMOE_EXPERT_BYTES_PER_LAYER/BW
     expert_comp=n*TOPK*LAYERS*QMOE_WIDTH512_ROUTE_FLOPS/FP32
@@ -178,8 +178,8 @@ def build():
     grow('injected draft K/V projections','not separately itemized',0,0,'separate injection graph reapplies layer wk/wv to fused target features; weights may be cache-resident but compute is additional',0,8*5*2*2*HIDDEN*256,'after fc injection,before draft KV cache write','ANALYTICAL upstream graph audit')
     grow('draft norm and conv-base tensors','not itemized',0,0,'small F32 norm/conv-base tensors read once per block; elementwise ops not represented as matmul FLOPs',gguf_payload_sum('q8_0',lambda n:(n.startswith('blk.') and (('conv_base' in n) or ('norm' in n))) or n in ['enc.output_norm.weight','output_norm.weight']),0,'inside draft token block','MEASURED_REMOTE_GGUF_METADATA + ANALYTICAL graph audit')
     grow('draft logits activation traffic for top-k','not itemized',0,0,'248320 fp32 logits per position are materialized/read by top-k',d8['activation_logits_bytes'],0,'after draft LM head','ANALYTICAL activation audit')
-    grow('GDN recurrent state update','state read+write bytes included but recurrence FLOPs omitted',GDN_STATE_IO_BYTES,0,'three 128x128-state multiply/add passes/token/head/layer added; replay of rejected suffix adds up to width extra token recurrences',GDN_STATE_IO_BYTES,8*30*32*3*2*128*128,'inside every target GDN layer','ANALYTICAL Vulkan shader audit')
-    grow('GDN rollback/catch-up','lumped as 2x state traffic without semantic split',GDN_STATE_IO_BYTES,0,'Qwen4 uses replay mode, not 7 full state snapshot planes; pending input storage is small, but up to width extra recurrence work may be incurred','backend-dependent','up to width*62,914,560 extra FLOPs','verification rejection rollback','ANALYTICAL source audit')
+    grow('GDN recurrent state update','state read+write bytes included but recurrence FLOPs omitted',GDN_STATE_IO_BYTES,0,'eight logical FP32 operations per state element/token added; replay of rejected suffix adds up to width extra token recurrences',GDN_STATE_IO_BYTES,8*30*32*8*128*128,'inside every target GDN layer','ANALYTICAL Vulkan shader audit')
+    grow('GDN rollback/catch-up','lumped as 2x state traffic without semantic split',GDN_STATE_IO_BYTES,0,'Qwen4 uses replay mode, not 7 full state snapshot planes; pending input storage is small, but up to width extra recurrence work may be incurred','backend-dependent','up to width*94,371,840 extra FLOPs','verification rejection rollback','ANALYTICAL source audit')
     grow('synchronization/dequantization','not measured',0,0,'no RX570 measurement; q4/q8 dequantization cost cannot be represented by logical FP32 FLOPs',0,0,'every quantized matmul','BLOCKED hardware evidence')
     grow('accepted-token accounting','external benchmark AL reused with caveat',0,0,'AL values are domain-dependent BF16/NVFP4/GB300/concurrency64; exact greedy output does not imply same AL on compressed target',0,0,'server verification loop','EXTERNAL non-target evidence')
     write_csv(OUT/'DFLASH_GRAPH_LEDGER.csv',graph)

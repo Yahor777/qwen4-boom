@@ -41,8 +41,8 @@ def test_routing_width8_measured_controls():
 def test_adaptive_width8_corrected_step_and_blocked_measurements():
     rows=list(csv.DictReader((OUT/'ADAPTIVE_VERIFICATION.csv').open()))
     r=next(x for x in rows if x['policy']=='fixed_dflash2_width8_q8_0_gguf' and x['routing_model']=='uniform')
-    assert abs(float(r['step_s'])-0.0288003555250334)<1e-12
-    assert abs(float(r['required_accepted_tokens_per_step_for_100'])-2.88003555250334)<1e-9
+    assert abs(float(r['step_s'])-0.028899045030915747)<1e-12
+    assert abs(float(r['required_accepted_tokens_per_step_for_100'])-2.8899045030915747)<1e-9
     assert r['accepted_tokens_divided_by_total_wall_time']=='BLOCKED_NO_E2E_RUNTIME'
 
 
