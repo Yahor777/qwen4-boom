@@ -22,7 +22,7 @@ def test_contract_and_budget_are_fail_closed():
     expected = {
         "alpha_standard_gsq_iq3xxs_dflash2": 28201351136,
         "alpha_compact_reference_ud_iq1s_dflash2": 22415513376,
-        "flash2_engine_diagnostic": 29565660440,
+        "flash2_engine_diagnostic": 29575984284,
     }
     for name, size in expected.items():
         assert contract["candidates"][name]["storage_bytes"] == size

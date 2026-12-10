@@ -39,13 +39,25 @@ Integration deadlock разорван: теперь есть воспроизв�
 
 Поэтому старый pinned PR33695 branch нельзя просто сохранить как единственное решение: он не даёт current lazy PLE/MoE-cache improvements. Выбранный integration path — pinned master + минимальный backport correct capture semantics. Это не upstream contribution и не собственная переработка DFlash2 с нуля.
 
+## Remote GGUF metadata verification
+
+Скачаны только exact leading metadata ranges без weight payload: GSQ target `11,006,722` bytes и Q4_K_M draft `10,950,907` bytes. Measured результат:
+
+- target architecture `qwen4exp`, tensor count `911`;
+- draft architecture `dflash`, tensor count `81`;
+- draft declared target layers `[20,24,28,32,36]`;
+- tokenizer tokens/token_type/merges SHA256 совпадают между GSQ IQ3_XXS target и Gufo Q4_K_M draft;
+- draft использует legacy key `dflash.target_feature=hc_mixed`, но не newer `dflash.target.feature_source`; patched runtime поэтому зависит от validated Qwen4 fallback `attn_mix`.
+
+SuperLogic README называет `expert-profile-40x256.bin` `84 MB`, но actual published file is `81,944` bytes. Это не сглаживается в contract: ledger использует measured file size `81,944` bytes и считает README claim несоответствием документации.
+
 ## Доступные real-weight diagnostic candidates
 
 | candidate | complete diagnostic bytes | vision included | draft included | verdict |
 |---|---:|---:|---:|---|
 | `alpha_compact_reference_ud_iq1s_dflash2` | 22,415,513,376 | yes | Q4_K_M | smaller diagnostic, quality unverified |
 | `alpha_standard_gsq_iq3xxs_dflash2` | 28,201,351,136 | yes | Q4_K_M | quality-first diagnostic, external quality evidence strongest |
-| `flash2_engine_diagnostic` | 29,565,660,440 | yes | engine `.pack` | external CUDA-oriented engine path, not RX570 evidence |
+| `flash2_engine_diagnostic` | 29,575,984,284 | yes | engine `.pack` | external CUDA-oriented engine path, not RX570 evidence |
 
 Все три значительно превышают decimal limit `10,000,000,000` bytes. `alpha_standard` выбран как рекомендуемый quality-first runnable diagnostic потому, что ISTA публикует measured benchmark recovery для IQ3_XXS (`100.2%` task average на пяти внешних задачах по model card). Это external publisher evidence, не independent reproduction.
 
@@ -58,7 +70,7 @@ Integration deadlock разорван: теперь есть воспроизв�
 | internal mixed6+QMoE+Q4 draft concept | 9,558,427,312 | NO-GO/catastrophic joint surrogate evidence | no working production loader/runtime | not deployable |
 | compact UD-IQ1 diagnostic | 22,415,513,376 | unverified | runnable candidate, not yet measured | alpha diagnostic |
 | GSQ IQ3_XXS standard diagnostic | 28,201,351,136 | strongest external publisher evidence | runnable candidate, not yet measured | recommended alpha diagnostic |
-| Flash2 engine diagnostic | 29,565,660,440 | same external publisher evidence | RTX4060/CUDA external claim only | hardware-incompatible proof for RX570 |
+| Flash2 engine diagnostic | 29,575,984,284 | same external publisher evidence | RTX4060/CUDA external claim only | hardware-incompatible proof for RX570 |
 
 Таким образом, byte target и quality target сейчас не пересекаются. Внутренний ≤10GB concept находится в области bytes-pass/quality-fail; external real GGUF candidates — в области quality-stronger/bytes-fail.
 

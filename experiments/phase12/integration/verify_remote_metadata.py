@@ -78,7 +78,7 @@ def parse_gguf_head(path):
         'last_tensor': tensor_names[-1] if tensor_names else None,
     }
 
-def fetch_head(repo, revision, filename, cache_name, nbytes=12_000_000):
+def fetch_head(repo, revision, filename, cache_name, nbytes):
     CACHE.mkdir(parents=True, exist_ok=True)
     path = CACHE / cache_name
     if not path.exists() or path.stat().st_size != nbytes:
@@ -94,10 +94,10 @@ def main():
     items = {
         'target_gsq_iq3xxs_shard1': fetch_head(
             'SuperLogic/Qwen4-35B-A3B-Dflash2-GGUF', '2fd6dc3541d7c673ece1be452d4decac9208bd55',
-            'standard/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf', 'gsq-iq3xxs-shard1.head'),
+            'standard/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf', 'gsq-iq3xxs-shard1.head', 11_006_722),
         'draft_gufo_q4km': fetch_head(
             'gufo-org/Qwen4-35B-A3B-DFlash2-GGUF', '66d7eb473e4a26ce6331e7cf78a2551b439e341a',
-            'Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf', 'gufo-dflash2-q4km.head'),
+            'Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf', 'gufo-dflash2-q4km.head', 10_950_907),
     }
     out = {k: parse_gguf_head(v) for k, v in items.items()}
     t = out['target_gsq_iq3xxs_shard1']['tokenizer_digests']
