@@ -62,6 +62,7 @@ def parse_gguf_head(path):
         if key in kv:
             raw = json.dumps(kv[key], ensure_ascii=False, separators=(',', ':')).encode()
             digest[key] = {'sha256': hashlib.sha256(raw).hexdigest(), 'length': len(kv[key])}
+    chat_template = kv.get('tokenizer.chat_template')
     return {
         'gguf_version': version,
         'tensor_count': nt,
@@ -81,6 +82,8 @@ def parse_gguf_head(path):
         'dflash_target_feature_legacy': kv.get('dflash.target_feature'),
         'dflash_target_layers': kv.get('dflash.target_layers'),
         'tokenizer_digests': digest,
+        'chat_template_sha256': hashlib.sha256(chat_template.encode()).hexdigest() if isinstance(chat_template, str) else None,
+        'chat_template_length': len(chat_template) if isinstance(chat_template, str) else 0,
         'tensor_type_counts': dict(sorted(tensor_types.items())),
         'first_tensor': tensor_names[0] if tensor_names else None,
         'last_tensor': tensor_names[-1] if tensor_names else None,

@@ -94,6 +94,8 @@ def test_remote_metadata_tokenizer_and_feature_evidence():
     assert meta["target_split_inventory"]["complete_count_matches_split_metadata"] is True
     assert meta["target_split_inventory"]["ple_tensor_name"] == "per_layer_token_embd.weight"
     assert meta["target_gsq_iq3xxs_shard1"]["trunk_block_count"] == 40
+    assert meta["target_gsq_iq3xxs_shard1"]["chat_template_sha256"] == "fa5c7fb06ab489f810663114f507c0473460162d89721c3b6b85081a1b65da4f"
+    assert meta["draft_gufo_q4km"]["chat_template_sha256"] == "50383841da44f207c2963a785171af043576cd160e905140878537cf72dd4e78"
     assert meta["target_gsq_iq3xxs_shard1"]["expert_count"] == 256
     assert meta["draft_gufo_q4km"]["architecture"] == "dflash"
     assert meta["draft_gufo_bf16"]["tensor_count"] == 81

@@ -46,7 +46,7 @@ Integration deadlock разорван: теперь есть воспроизв�
 - target architecture `qwen4exp`: shard1 tensor count `911` total in first shard: `881` main-trunk tensors plus `30` NextN prediction-block tensors; SuperLogic shard2 contains exactly one IQ4_NL `per_layer_token_embd.weight`; ISTA BF16/Q8 ngram files also carry correct split shard2 metadata (`split.no=1`, `split.count=2`, `split.tensors.count=912`); complete split tensor count is exactly `912`;
 - draft architecture `dflash`, tensor count `81`;
 - draft declared target layers `[20,24,28,32,36]`;
-- tokenizer tokens/token_type/merges SHA256 совпадают между GSQ IQ3_XXS target и обоими Gufo Q4_K_M/BF16 drafts;
+- tokenizer tokens/token_type/merges SHA256 совпадают между GSQ IQ3_XXS target и обоими Gufo Q4_K_M/BF16 drafts; target embedded chat template SHA256 exactly matches published pack `chat_template.jinja` (`fa5c7fb0...`), while the draft template differs and is not the serving template source;
 - target metadata contains `block_count=41`, `nextn_predict_layers=1`, therefore trunk block count is exactly `40`; expert count is `256`;
 - оба drafts используют legacy key `dflash.target_feature=hc_mixed`, но не newer `dflash.target.feature_source`; patched runtime поэтому использует upstream PR33695 fallback `attn_mix`; это не independently validated feature-correctness evidence до real greedy generation.
 
@@ -112,7 +112,7 @@ PR42 PLE/PVQ и PR44 MQE1 не интегрированы как runtime compone
 
 | area | current verified status |
 |---|---|
-| optimized llama.cpp Vulkan kernels | upstream `GGML_VULKAN` path used, but build requires `glslc`; no RX570 kernel timing |
+| optimized llama.cpp Vulkan kernels | static master audit has qwen4exp-relevant `LIGHTNING_INDEXER`, `TOP_K/TOP_K_MASK`, `GATED_DELTA_NET`, `SSM_CONV`, `CONV_2D_DW` implementations/fusion paths; row-list QSA has mask fallback when unsupported; support remains conditional on shapes/types/device limits, build requires `glslc`, no RX570 timing |
 | expert residency/cache/prefetch | `-cmoe`, `--moe-cache-mib`, `--moe-cache-cpu-share` are integrated; cache-hit/prefetch behavior unmeasured |
 | CPU AVX2 | native ggml CPU build should use host SIMD on Ryzen, но Ryzen measurement absent |
 | hybrid inference | intended diagnostic path is CPU-resident experts + GPU-resident non-expert compute |
