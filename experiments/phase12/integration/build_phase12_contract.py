@@ -192,10 +192,13 @@ def main():
             "qwen4_support_pr33626": {"merged": True, "url": "https://github.com/ggml-org/llama.cpp/pull/33626"},
         },
         "tensor_inventory": {
-            "target_tensor_count": len(rc1.get("target_model", {}).get("tensors", [])),
+            "target_trunk_tensor_count": len(rc1.get("target_model", {}).get("tensors", [])),
+            "target_ple_tensor_count": 1,
+            "target_complete_tensor_count": len(rc1.get("target_model", {}).get("tensors", [])) + 1,
+            "target_ple_tensor_name": "per_layer_token_embd.weight",
             "draft_tensor_count": len(rc1.get("dflash2_draft", {}).get("tensors_q8_reference", [])),
-            "target_inventory_source": "research/phase11/working_model_rc1/RC1_CONTRACT.json target_model.reference_gguf_inventory",
-            "target_tensors": rc1.get("target_model", {}).get("tensors", []),
+            "target_inventory_source": "research/phase11/working_model_rc1/RC1_CONTRACT.json target_model.reference_gguf_inventory for the 911 trunk tensors plus REMOTE_METADATA_CHECK.json for the separate PLE tensor",
+            "target_trunk_tensors": rc1.get("target_model", {}).get("tensors", []),
             "draft_tensors_q8": rc1.get("dflash2_draft", {}).get("tensors_q8_reference", []),
         },
         "representations": {
@@ -233,6 +236,7 @@ def main():
             "artifact": "research/phase12/integration/REMOTE_METADATA_CHECK.json",
             "evidence": "MEASURED_REMOTE_GGUF_METADATA_RANGE_ONLY_NO_WEIGHT_PAYLOAD",
             "gsq_iq3xxs_vs_gufo_q4km_tokenizer": "tokens, token_type and merges SHA256 all equal",
+            "target_split_inventory": "shard1 has 911 trunk tensors; shard2 has exactly one IQ4_NL per_layer_token_embd.weight tensor; complete split metadata count is 912",
             "draft_feature_metadata": "Q4_K_M has legacy dflash.target_feature=hc_mixed but no dflash.target_feature_source key; patched runtime fallback selects attn_mix for 40-layer Qwen4Exp target according to upstream PR33695 semantics; end-to-end correctness remains unverified",
         },
         "quality_gates": {

@@ -12,7 +12,9 @@ def test_contract_and_budget_are_fail_closed():
     budget = json.loads((OUT / "GLOBAL_BUDGET.json").read_text())
     assert contract["schema_version"] == "qwen4-boom.phase12-contract.v1"
     assert contract["status"].startswith("ACTIVE_INTEGRATION_CONTRACT_ALPHA")
-    assert contract["tensor_inventory"]["target_tensor_count"] == 911
+    assert contract["tensor_inventory"]["target_trunk_tensor_count"] == 911
+    assert contract["tensor_inventory"]["target_ple_tensor_count"] == 1
+    assert contract["tensor_inventory"]["target_complete_tensor_count"] == 912
     assert contract["tensor_inventory"]["draft_tensor_count"] == 81
     assert contract["gpu_ownership"]["this_vm"]["gpu_present"] is False
     assert contract["representations"]["ple"].startswith("separate ngram/PLE")
@@ -83,6 +85,10 @@ def test_remote_metadata_tokenizer_and_feature_evidence():
     meta = json.loads((OUT / "REMOTE_METADATA_CHECK.json").read_text())
     assert meta["target_gsq_iq3xxs_shard1"]["architecture"] == "qwen4exp"
     assert meta["target_gsq_iq3xxs_shard1"]["tensor_count"] == 911
+    assert meta["target_gsq_iq3xxs_shard2_ple"]["tensor_count"] == 1
+    assert meta["target_split_inventory"]["complete_split_tensor_count"] == 912
+    assert meta["target_split_inventory"]["complete_count_matches_split_metadata"] is True
+    assert meta["target_split_inventory"]["ple_tensor_name"] == "per_layer_token_embd.weight"
     assert meta["target_gsq_iq3xxs_shard1"]["trunk_block_count"] == 40
     assert meta["target_gsq_iq3xxs_shard1"]["expert_count"] == 256
     assert meta["draft_gufo_q4km"]["architecture"] == "dflash"

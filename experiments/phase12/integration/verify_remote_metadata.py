@@ -67,6 +67,9 @@ def parse_gguf_head(path):
         'tensor_count': nt,
         'kv_count': nkv,
         'metadata_end_offset': o,
+        'split_no': kv.get('split.no'),
+        'split_count': kv.get('split.count'),
+        'split_tensors_count': kv.get('split.tensors.count'),
         'architecture': kv.get('general.architecture'),
         'model_type': kv.get('general.type'),
         'general_size_label': kv.get('general.size_label'),
@@ -100,6 +103,9 @@ def main():
         'target_gsq_iq3xxs_shard1': fetch_head(
             'SuperLogic/Qwen4-35B-A3B-Dflash2-GGUF', '2fd6dc3541d7c673ece1be452d4decac9208bd55',
             'standard/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf', 'gsq-iq3xxs-shard1.head', 11_006_722),
+        'target_gsq_iq3xxs_shard2_ple': fetch_head(
+            'SuperLogic/Qwen4-35B-A3B-Dflash2-GGUF', '2fd6dc3541d7c673ece1be452d4decac9208bd55',
+            'standard/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf', 'gsq-iq3xxs-shard2.head', 173),
         'draft_gufo_q4km': fetch_head(
             'gufo-org/Qwen4-35B-A3B-DFlash2-GGUF', '66d7eb473e4a26ce6331e7cf78a2551b439e341a',
             'Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf', 'gufo-dflash2-q4km.head', 10_950_907),
@@ -110,6 +116,20 @@ def main():
     out['cross_artifact'] = {
         key.replace('tokenizer.ggml.', '').replace('.', '_') + '_sha256_equal': t.get(key, {}).get('sha256') == d.get(key, {}).get('sha256')
         for key in ['tokenizer.ggml.tokens', 'tokenizer.ggml.token_type', 'tokenizer.ggml.merges']
+    }
+    shard1 = out['target_gsq_iq3xxs_shard1']
+    shard2 = out['target_gsq_iq3xxs_shard2_ple']
+    complete_count = shard1['tensor_count'] + shard2['tensor_count']
+    out['target_split_inventory'] = {
+        'shard1_tensor_count': shard1['tensor_count'],
+        'shard2_ple_tensor_count': shard2['tensor_count'],
+        'complete_split_tensor_count': complete_count,
+        'split_tensors_count_shard1': shard1['split_tensors_count'],
+        'split_tensors_count_shard2': shard2['split_tensors_count'],
+        'complete_count_matches_split_metadata': complete_count == shard1['split_tensors_count'] == shard2['split_tensors_count'],
+        'ple_tensor_name': shard2['first_tensor'],
+        'ple_tensor_type_counts': shard2['tensor_type_counts'],
+        'shard2_metadata_end_offset': shard2['metadata_end_offset'],
     }
     out['evidence_type'] = 'MEASURED_REMOTE_GGUF_METADATA_RANGE_ONLY_NO_WEIGHT_PAYLOAD'
     OUT.write_text(json.dumps(out, indent=2, ensure_ascii=False) + '\n')
