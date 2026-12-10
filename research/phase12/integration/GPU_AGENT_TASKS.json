@@ -1,0 +1,72 @@
+{
+  "schema_version": "qwen4-boom.phase12-gpu-agent-tasks.v1",
+  "ownership_status": "NO_GPU_VISIBLE_TO_THIS_SESSION; these are reproducible tasks for an external GPU agent, not assumptions of available GPU time",
+  "global_constraints": {
+    "do_not_download_full_bf16_checkpoint": true,
+    "do_not_use_paid_resources_without_user_approval": true,
+    "do_not_claim_rtx_or_cuda_results_as_rx570_results": true,
+    "record_exact_gpu_driver_os_and_git_shas": true
+  },
+  "tasks": [
+    {
+      "id": "GPU01_BUILD_PATCHED_MASTER",
+      "purpose": "validate compile and server startup path on any GPU agent machine",
+      "commands": [
+        "powershell -ExecutionPolicy Bypass -File .\\build.ps1 -Clean"
+      ],
+      "success_criteria": [
+        "qwen4-boom-build-info.json exists",
+        "pinned_sha is 39e0748777b8a47d1cf513f5f094fe7fc27f62df",
+        "llama-cli.exe and llama-server.exe exist"
+      ],
+      "estimated_time_minutes": 20,
+      "model_download_required": false
+    },
+    {
+      "id": "GPU02_KERNEL_COMPARISON",
+      "purpose": "matched Vulkan kernel comparison on the same host/format/shapes/batch/working set",
+      "commands": [
+        "powershell -ExecutionPolicy Bypass -File .\\runtime\\rc1\\LOCAL_KERNEL_COMPARISON.ps1 -Iterations 20 -Batch 4 -ExpertReplicas 1,64 -OutDir .\\gpu02-kernel-results"
+      ],
+      "success_criteria": [
+        "KERNEL_COMPARISON.csv exists",
+        "validation is PASS or an explicit BLOCKED row with stderr",
+        "device name, memory heaps and driver version are recorded"
+      ],
+      "estimated_time_minutes": 30,
+      "model_download_required": false
+    },
+    {
+      "id": "GPU03_ALPHA_STANDARD_END_TO_END",
+      "purpose": "real-weight diagnostic end-to-end inference and greedy equivalence; this is not final <=10GB evidence",
+      "commands": [
+        "powershell -ExecutionPolicy Bypass -File .\\download.ps1 -Profile alpha_standard_gsq_iq3xxs_dflash2",
+        "powershell -ExecutionPolicy Bypass -File .\\run.ps1 -TargetModel \"$env:USERPROFILE\\qwen4-boom-models\\SuperLogic__Qwen4-35B-A3B-Dflash2-GGUF\\standard\\Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf\" -DraftModel \"$env:USERPROFILE\\qwen4-boom-models\\gufo-org__Qwen4-35B-A3B-DFlash2-GGUF\\Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf\" -Mmproj \"$env:USERPROFILE\\qwen4-boom-models\\SuperLogic__Qwen4-35B-A3B-Dflash2-GGUF\\mmproj-BF16.gguf\" -ContextSize 8192 -Threads 6 -MoeCacheMiB 2048 -MaxTokens 128 -LogPath .\\logs\\gpu03-generation.log",
+        "powershell -ExecutionPolicy Bypass -File .\\benchmark.ps1 -TargetModel \"$env:USERPROFILE\\qwen4-boom-models\\SuperLogic__Qwen4-35B-A3B-Dflash2-GGUF\\standard\\Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf\" -DraftModel \"$env:USERPROFILE\\qwen4-boom-models\\gufo-org__Qwen4-35B-A3B-DFlash2-GGUF\\Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf\" -Mmproj \"$env:USERPROFILE\\qwen4-boom-models\\SuperLogic__Qwen4-35B-A3B-Dflash2-GGUF\\mmproj-BF16.gguf\" -OutputDir .\\gpu03-benchmark-8k -Runs 3 -MaxTokens 128 -ContextSize 8192 -Threads 6 -MoeCacheMiB 2048"
+      ],
+      "success_criteria": [
+        "generation log contains real accepted output text",
+        "benchmark_summary.json exists",
+        "greedy_equivalence.status is PASS or a precise FAIL/INCONCLUSIVE status",
+        "accepted output tok/s, TTFT, p50/p95 output event latency, acceptance length and peak host RSS are recorded"
+      ],
+      "estimated_time_minutes": 180,
+      "model_download_required": true,
+      "download_bytes": 28201351136
+    },
+    {
+      "id": "GPU04_VISION_SMOKE",
+      "purpose": "verify mmproj is loaded and a real image path reaches inference; user supplies a local image",
+      "commands": [
+        "powershell -ExecutionPolicy Bypass -File .\\run.ps1 -TargetModel <same-alpha-target> -DraftModel <same-q4km-draft> -Mmproj <same-mmproj> -Image .\\test-image.png -Prompt 'Describe the image.' -MaxTokens 64 -LogPath .\\logs\\gpu04-vision.log"
+      ],
+      "success_criteria": [
+        "server/cli log shows multimodal/mmproj initialization",
+        "output text refers to the supplied image",
+        "no placeholder or text-only answer is accepted as proof"
+      ],
+      "estimated_time_minutes": 30,
+      "model_download_required": true
+    }
+  ]
+}

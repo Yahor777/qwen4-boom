@@ -200,7 +200,14 @@ def launch_server(args, speculative):
         "--metrics",
         "-t", str(args.threads),
         "-ngl", str(args.gpu_layers),
+        "--lazy-mode", str(args.lazy_mode),
+        "--load-mode", "mmap",
+        "--reasoning-effort", str(args.reasoning_effort),
     ]
+    if args.cpu_moe:
+        cmd.append("-cmoe")
+    if args.moe_cache_mib > 0:
+        cmd += ["--moe-cache-mib", str(args.moe_cache_mib), "--moe-cache-cpu-share", str(args.moe_cache_cpu_share)]
     if args.mmproj:
         cmd += ["--mmproj", str(args.mmproj)]
     if speculative:
@@ -324,6 +331,11 @@ def main(argv=None):
     ap.add_argument("--gpu-layers", default="99")
     ap.add_argument("--draft-gpu-layers", default="99")
     ap.add_argument("--draft-width", type=int, default=8)
+    ap.add_argument("--cpu-moe", action=argparse.BooleanOptionalAction, default=True)
+    ap.add_argument("--moe-cache-mib", type=int, default=2048)
+    ap.add_argument("--moe-cache-cpu-share", type=float, default=0.0)
+    ap.add_argument("--lazy-mode", choices=["on", "auto", "off"], default="on")
+    ap.add_argument("--reasoning-effort", default="xhigh")
     ap.add_argument("--max-tokens", type=int, default=128)
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--temperature", type=float, default=0.0)

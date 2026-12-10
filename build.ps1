@@ -6,7 +6,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$UpstreamSha = 'a659fb2e6456dc0390f723425e8516f10fdd5a1f'
+$UpstreamSha = '39e0748777b8a47d1cf513f5f094fe7fc27f62df'
+$DflashPatch = Join-Path $PSScriptRoot 'experiments\phase12\integration\patches\llama-master-39e074877-dflash2-backport.patch'
 
 function Invoke-Checked {
     param(
@@ -33,13 +34,26 @@ if (-not (Test-Path $LlamaCppDir)) {
     Invoke-Checked git @('clone', '--filter=blob:none', 'https://github.com/ggml-org/llama.cpp.git', $LlamaCppDir)
 }
 
+if (-not (Test-Path $DflashPatch)) {
+    throw "Required Qwen4 DFlash2 backport patch missing: $DflashPatch"
+}
+
+# If this script previously applied the integration patch, remove it before the
+# cleanliness check so reruns are deterministic. The reverse application is
+# expected to fail on a fresh checkout, so do not use Invoke-Checked here.
+& git -C $LlamaCppDir apply --reverse --check $DflashPatch 2>$null
+if ($LASTEXITCODE -eq 0) {
+    Invoke-Checked git @('-C', $LlamaCppDir, 'apply', '--reverse', $DflashPatch)
+}
+
 $dirty = (& git -C $LlamaCppDir status --porcelain)
 if ($dirty) {
     throw "llama.cpp checkout has local changes; refusing to modify it: $LlamaCppDir"
 }
 
-Invoke-Checked git @('-C', $LlamaCppDir, 'fetch', 'origin', 'pull/33695/head')
+Invoke-Checked git @('-C', $LlamaCppDir, 'fetch', 'origin', 'master')
 Invoke-Checked git @('-C', $LlamaCppDir, 'checkout', '--detach', $UpstreamSha)
+Invoke-Checked git @('-C', $LlamaCppDir, 'apply', '--whitespace=nowarn', $DflashPatch)
 $actualSha = (& git -C $LlamaCppDir rev-parse HEAD).Trim()
 if ($actualSha -ne $UpstreamSha) {
     throw "Unexpected llama.cpp revision: $actualSha"
@@ -65,10 +79,11 @@ if (-not $cli -or -not $server) {
 }
 
 $info = [ordered]@{
-    schema_version = 'qwen4-boom.rc1-build-info.v1'
-    upstream = 'https://github.com/ggml-org/llama.cpp/pull/33695'
+    schema_version = 'qwen4-boom.phase12-build-info.v1'
+    upstream = 'https://github.com/ggml-org/llama.cpp master + local qwen4exp DFlash2 backport integration patch'
     pinned_sha = $UpstreamSha
     actual_sha = $actualSha
+    dflash2_backport_patch = $DflashPatch
     llama_cpp_dir = $LlamaCppDir
     build_dir = $BuildDir
     llama_cli = $cli

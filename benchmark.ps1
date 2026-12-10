@@ -12,6 +12,11 @@ param(
     [string]$GpuLayers = '99',
     [string]$DraftGpuLayers = '99',
     [int]$DraftWidth = 8,
+    [bool]$CpuMoe = $true,
+    [int]$MoeCacheMiB = 2048,
+    [double]$MoeCacheCpuShare = 0.0,
+    [string]$LazyMode = 'on',
+    [string]$ReasoningEffort = 'xhigh',
     [string]$Modes = 'baseline,speculative',
     [switch]$SkipHashCheck
 )
@@ -59,6 +64,12 @@ if ($TargetModel -match '00001-of-00002\.gguf$') {
 if (-not $SkipHashCheck) {
     if ($TargetModel.EndsWith('Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf')) {
         Test-FileSha256 -Path $TargetModel -Expected '4356054864a5999aabbf931e13198f0c05bc3e9a65f95ab625caa412a2ce25ee' -Label 'target first shard'
+    } elseif ($TargetModel.EndsWith('Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf')) {
+        Test-FileSha256 -Path $TargetModel -Expected '6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033' -Label 'target first shard'
+    } elseif ($TargetModel.EndsWith('Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf')) {
+        Test-FileSha256 -Path $TargetModel -Expected 'd7d93422aa6c6dc9b98aec2e641f4d623c01345e51a7252056694c794e09af11' -Label 'target first shard'
+    }
+    if ($TargetModel -match '00001-of-00002\.gguf$') {
         Test-FileSha256 -Path $second -Expected '419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4' -Label 'target second shard'
     }
     if ($DraftModel) {
@@ -74,6 +85,8 @@ elseif (Get-Command python -ErrorAction SilentlyContinue) { $python = 'python'; 
 else { throw 'Python 3 not found in PATH' }
 
 $script = Join-Path $PSScriptRoot 'runtime\rc1\tools\benchmark_server.py'
+$MoeCacheCpuShareText = $MoeCacheCpuShare.ToString([System.Globalization.CultureInfo]::InvariantCulture)
+
 $benchArgs = $pythonArgs + @(
     $script,
     '--server-exe', $LlamaServer,
@@ -86,8 +99,13 @@ $benchArgs = $pythonArgs + @(
     '--gpu-layers', $GpuLayers,
     '--draft-gpu-layers', $DraftGpuLayers,
     '--draft-width', "$DraftWidth",
+    '--moe-cache-mib', "$MoeCacheMiB",
+    '--moe-cache-cpu-share', $MoeCacheCpuShareText,
+    '--lazy-mode', $LazyMode,
+    '--reasoning-effort', $ReasoningEffort,
     '--modes', $Modes
 )
+if ($CpuMoe) { $benchArgs += '--cpu-moe' } else { $benchArgs += '--no-cpu-moe' }
 if ($DraftModel) { $benchArgs += @('--draft-model', $DraftModel) }
 if ($Mmproj) { $benchArgs += @('--mmproj', $Mmproj) }
 

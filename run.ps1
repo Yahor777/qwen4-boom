@@ -4,6 +4,7 @@ param(
     [string]$LlamaCli,
     [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
     [string]$Mmproj,
+    [string]$Image,
     [string]$Prompt = 'Explain in detail how a mixture-of-experts model can be compressed without losing quality.',
     [int]$MaxTokens = 128,
     [int]$ContextSize = 8192,
@@ -11,6 +12,11 @@ param(
     [string]$GpuLayers = '99',
     [string]$DraftGpuLayers = '99',
     [int]$DraftWidth = 8,
+    [bool]$CpuMoe = $true,
+    [int]$MoeCacheMiB = 2048,
+    [double]$MoeCacheCpuShare = 0.0,
+    [string]$LazyMode = 'on',
+    [string]$ReasoningEffort = 'xhigh',
     [string]$LogPath = '.\qwen4-boom-generation.log',
     [string]$TargetExpectedSha256,
     [string]$DraftExpectedSha256,
@@ -62,8 +68,10 @@ if ($TargetModel -match '00001-of-00002\.gguf$') {
     if (-not (Test-Path $second)) { throw "Required second target shard missing: $second" }
 }
 
-if (-not $TargetExpectedSha256 -and $TargetModel.EndsWith('Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf')) {
-    $TargetExpectedSha256 = '4356054864a5999aabbf931e13198f0c05bc3e9a65f95ab625caa412a2ce25ee'
+if (-not $TargetExpectedSha256) {
+    if ($TargetModel.EndsWith('Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf')) { $TargetExpectedSha256 = '4356054864a5999aabbf931e13198f0c05bc3e9a65f95ab625caa412a2ce25ee' }
+    elseif ($TargetModel.EndsWith('Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf')) { $TargetExpectedSha256 = '6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033' }
+    elseif ($TargetModel.EndsWith('Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf')) { $TargetExpectedSha256 = 'd7d93422aa6c6dc9b98aec2e641f4d623c01345e51a7252056694c794e09af11' }
 }
 if (-not $DraftExpectedSha256) {
     if ($DraftModel.EndsWith('Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf')) { $DraftExpectedSha256 = 'a03cca1d7211e663fd032689fe8c128c7d7e8cb47f19632747875fa75cee0cac' }
@@ -79,6 +87,8 @@ if (-not $SkipHashCheck) {
     }
 }
 
+$MoeCacheCpuShareText = $MoeCacheCpuShare.ToString([System.Globalization.CultureInfo]::InvariantCulture)
+
 $cliArgs = @(
     '-m', $TargetModel,
     '-md', $DraftModel,
@@ -89,13 +99,24 @@ $cliArgs = @(
     '-t', "$Threads",
     '-ngl', $GpuLayers,
     '-ngld', $DraftGpuLayers,
+    '--lazy-mode', $LazyMode,
+    '--load-mode', 'mmap',
+    '--reasoning-effort', $ReasoningEffort,
     '--temp', '0',
     '--seed', '1',
     '--jinja',
     '--single-turn',
     '-p', $Prompt
 )
+if ($CpuMoe) { $cliArgs += '-cmoe' }
+if ($MoeCacheMiB -gt 0) {
+    $cliArgs += @('--moe-cache-mib', "$MoeCacheMiB", '--moe-cache-cpu-share', $MoeCacheCpuShareText)
+}
 if ($Mmproj) { $cliArgs += @('--mmproj', $Mmproj) }
+if ($Image) {
+    if (-not (Test-Path $Image)) { throw "Image not found: $Image" }
+    $cliArgs += @('--image', $Image)
+}
 
 $logParent = Split-Path -Parent $LogPath
 if ($logParent) { New-Item -ItemType Directory -Force $logParent | Out-Null }

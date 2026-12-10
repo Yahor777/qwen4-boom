@@ -210,7 +210,9 @@ int main(int argc,char**argv){
     if(is_int4){
       push[0]=rows;push[1]=cols;push[2]=batch;push[3]=blocks;
       uint32_t rows_per_group=4;
-      if(spvpath.find("wave64")==std::string::npos){
+      if(spvpath.find("int4_routed_matvec")!=std::string::npos){
+        rows_per_group=128;
+      } else if(spvpath.find("wave64")==std::string::npos){
         uint32_t lane_count=1;while(lane_count<blocks && lane_count<64)lane_count <<= 1;
         rows_per_group=256/lane_count;
       }
