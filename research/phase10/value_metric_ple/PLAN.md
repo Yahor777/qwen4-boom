@@ -57,7 +57,7 @@ Flip принимается только при \(\Delta L<0\). Аналитич
 - 1 byte/row scale index;
 - total **17 bytes/row** plus shared BF16 codebooks.
 
-Кодовые книги обучаются только на calibration-observed unique rows. Initial assignment — block-diagonal Mahalanobis nearest centroid; затем exact full-Gram block coordinate refinement. Scale выбирается exhaustive search по calibration-fitted 256-entry log-scale codebook. Controls: block4/K16 equal-byte, block8/K64 lower-rate, block-diagonal assignment without full-Gram refinement.
+Кодовые книги обучаются только на calibration-observed unique rows. Initial assignment — block-diagonal Mahalanobis nearest centroid; затем exact full-Gram block coordinate refinement. Scale выбирается exact exhaustive search по calibration-fitted 256-entry log-scale codebook под фактическим BF16-rounded decode `BF16(scale*shape)`, а не по unrounded continuous product. Controls: block4/K16 equal-byte, block8/K64 lower-rate, block-diagonal assignment without full-Gram refinement.
 
 ## Experiment 3 — cross-head error decomposition
 

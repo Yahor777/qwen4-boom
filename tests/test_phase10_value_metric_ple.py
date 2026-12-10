@@ -96,3 +96,18 @@ def test_phase10_decision_has_failed_gate_and_no_quality_claim():
     assert "20%" in text
     assert "NOT MEASURED" in text
     assert "quality GO" in text
+
+
+def test_phase10_pvq_scale_search_uses_bf16_decoded_objective():
+    import sys
+
+    sys.path.insert(0, str(ROOT / "experiments" / "phase10" / "value_metric_ple"))
+    from explore_metric_vector_codebooks import exact_scale_index
+
+    rng = np.random.default_rng(3)
+    shape = rng.normal(size=(1, 128)).astype(np.float32)
+    x = (1.2 * shape + 0.03 * rng.normal(size=(1, 128))).astype(np.float64)
+    cb = np.array([1.1988347, 1.1990346], dtype=np.float32)
+    idx, _scale = exact_scale_index(x, shape, np.eye(128), cb)
+    # Unrounded errors favor index0, but deployed BF16-rounded products favor index1.
+    assert int(idx[0]) == 1

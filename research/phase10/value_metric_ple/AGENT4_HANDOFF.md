@@ -2,16 +2,16 @@
 
 ## Status
 
-**Не рекомендуется full GPU rollout по умолчанию.** Phase10 failed predetermined intermediate gate: лучший physical equal-byte candidate `pvq_b8_k256_exact_fullgram` даёт только **12.19% validation output-error reduction** и **7.39% majority-unseen reduction**, ниже required **20%**. Этот handoff предназначен для cheap controlled falsification/bitwise runtime verification, если Agent4 уже имеет harness. Это не quality GO request.
+**Не рекомендуется full GPU rollout по умолчанию.** Phase10 failed predetermined intermediate gate: лучший physical equal-byte candidate `pvq_b8_k256_exact_fullgram` даёт только **12.20% validation output-error reduction** и **7.41% majority-unseen reduction**, ниже required **20%**. Этот handoff предназначен для cheap controlled falsification/bitwise runtime verification, если Agent4 уже имеет harness. Это не quality GO request.
 
 ## Compact artifacts
 
 | artifact | bytes | SHA256 | purpose |
 |---|---:|---|---|
-| `EXACT_CODEC_TEST_VECTORS.npz` | 2,605,369 | `fa0d2441c4da9789dae967d7ec3056017dd89b8302f89d0dedd2bf7ae89a6ef9` | exact codec rows/codebooks/Gram blocks/test vectors |
+| `EXACT_CODEC_TEST_VECTORS.npz` | 2,622,624 | `9260006903893493838c909a8c158b1deb279170d6cbc1992572c35fab590088` | exact codec rows/codebooks/Gram blocks/test vectors |
 | `PHYSICAL_LAYOUT.json` | 1,629 | `2739f26fa624be6d6386a2cf53b5104b4d88ea669d24250f5e978d73f7c28dd3` | byte layout and totals |
-| `VALUE_FUNCTIONAL_PARETO.csv` | 379,392 | `9d094fa132fc43a8c045ec91e87b054719243a6da3d7df23b5072df115ceb744` | local functional evidence |
-| `METRIC_VECTOR_CODEBOOKS.csv` | 71,294 | `a0e1467c79b8cc34d2bfeb36e4eadd55b20a5bf3afb0f57635076a6ffc5b4c88` | vector codebook rate-distortion rows |
+| `VALUE_FUNCTIONAL_PARETO.csv` | 379,428 | `ba25b95a680a782cf6c6ad1616dba62ff770a5445283c9220e0965b362ffbebc` | local functional evidence |
+| `METRIC_VECTOR_CODEBOOKS.csv` | 71,285 | `970ece8259161566f22379768a0a031c64afabb0b1e45392491a8b867cad3bfa` | vector codebook rate-distortion rows |
 | `BINARY_METRIC_OPTIMIZATION.csv` | 177,342 | `56bde543e23d82de6629c337e448a7cb692d6832dbb6b43a6954d6a9e2ec4863` | binary candidate row evidence |
 
 Hashes выше относятся к committed copies в `research/phase10/value_metric_ple/`. После любого regeneration обязан совпасть SHA256 test-vector artifact или mismatch должен быть объяснён изменением encoder.
@@ -77,7 +77,7 @@ Shared metadata exact size is 1,056,832 bytes: 1,048,576 shape codebook bytes + 
 
 Before any runtime/KLD experiment, verify without model inference:
 
-1. artifact SHA256 equals `fa0d2441c4da9789dae967d7ec3056017dd89b8302f89d0dedd2bf7ae89a6ef9`;
+1. artifact SHA256 equals `9260006903893493838c909a8c158b1deb279170d6cbc1992572c35fab590088`;
 2. row IDs and heads match the Phase8 PLE row mapping for sample rows;
 3. independent decode of binary E exactly reproduces `binary_metric_decoded_bf16_bits` for all128 rows;
 4. independent decode of joint λ0.1 exactly reproduces `joint_lambda_0p1_decoded_bf16_bits`;
@@ -100,10 +100,10 @@ If Agent4 nevertheless performs cheap falsification:
 
 ## Negative results that must not be reinterpreted as GO
 
-- PVQ validation output mean `0.374026` vs optimized Scalar1 `0.425929`: **12.19% reduction**, below20% gate.
-- PVQ majority-unseen output mean `0.398366` vs `0.430159`: **7.39% reduction**.
-- PVQ truly unseen unique-row Value relL2 `0.569144` vs `0.602506`: **5.54% reduction**.
-- PR34 independent reduced-precision Value diagnostic reduction: **7.89%**.
+- PVQ validation output mean `0.373953` vs optimized Scalar1 `0.425929`: **12.20% reduction**, below20% gate.
+- PVQ majority-unseen output mean `0.398287` vs `0.430159`: **7.41% reduction**.
+- PVQ truly unseen unique-row Value relL2 `0.569034` vs `0.602506`: **5.56% reduction**.
+- PR34 independent reduced-precision Value diagnostic reduction: **7.91%**.
 - Pure binary metric coding improves isolated Value error only~2.25% and worsens bounded full output error.
 
 Therefore any downstream improvement, if measured, should be treated as unexpected falsification evidence requiring review, not as assumed quality validation.

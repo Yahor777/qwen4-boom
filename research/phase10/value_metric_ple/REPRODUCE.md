@@ -62,7 +62,7 @@ The binary optimizer writes `BINARY_OPTIMIZATION_AUDIT.json` with:
 - winner/flips by initialization;
 - explicit local-optimality warning.
 
-`validate_phase10_results.py` independently checks:
+`validate_phase10_results.py` automatically validates regenerated `results/phase10/value_metric_ple/` outputs when that directory exists and fails on a partial regeneration; in a clean committed checkout without regenerated results it validates committed research artifacts. The trusted PR34 capture is loaded only after pinning its SHA256 because its object-dtype domain array requires pickle. It independently checks:
 
 - required deliverables;
 - physical byte arithmetic;
@@ -73,7 +73,7 @@ The binary optimizer writes `BINARY_OPTIMIZATION_AUDIT.json` with:
 
 Expected test-vector SHA256 in this commit:
 
-`fa0d2441c4da9789dae967d7ec3056017dd89b8302f89d0dedd2bf7ae89a6ef9`
+`9260006903893493838c909a8c158b1deb279170d6cbc1992572c35fab590088`
 
 ## Validation-policy invariant
 

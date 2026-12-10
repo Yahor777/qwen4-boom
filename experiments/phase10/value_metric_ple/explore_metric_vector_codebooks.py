@@ -145,14 +145,21 @@ def continuous_scale_for_shape(x: np.ndarray, shape: np.ndarray, g: np.ndarray) 
 
 
 def exact_scale_index(x: np.ndarray, shape: np.ndarray, g: np.ndarray, cb: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    cb = cb.astype(np.float64)
-    gx = x @ g.T
-    xgx = np.sum(x * gx, axis=1)
-    num = np.sum((shape @ g) * x, axis=1)
-    den = np.sum((shape @ g) * shape, axis=1)
-    vals = xgx[:, None] - 2.0 * num[:, None] * cb[None, :] + den[:, None] * cb[None, :] ** 2
+    """Exact exhaustive scale-index search under the deployed BF16 decode.
+
+    PVQ shape entries are arbitrary BF16 values, so scale*shape is rounded again at decode time.
+    Ranking scales by the unrounded product can select the wrong index; evaluate the actual decoded
+    row for every one of the 256 scale entries instead.
+    """
+    x64 = x.astype(np.float64)
+    shape32 = shape.astype(np.float32)
+    vals = np.empty((len(x64), len(cb)), dtype=np.float64)
+    for j, sc in enumerate(cb.astype(np.float32)):
+        q = bf16_round_np(sc * shape32).astype(np.float64)
+        r = q - x64
+        vals[:, j] = np.sum((r @ g) * r, axis=1)
     idx = np.argmin(vals, axis=1)
-    return idx.astype(np.uint8), cb[idx]
+    return idx.astype(np.uint8), cb[idx].astype(np.float64)
 
 
 def evaluate_config(rows: dict, grams: dict, cfg: dict) -> tuple[list[dict], dict]:
