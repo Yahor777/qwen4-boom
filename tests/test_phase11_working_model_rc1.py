@@ -83,6 +83,9 @@ def test_harness_has_fingerprint_staging_and_watchdog():
     assert "timeout=min(120.0, remaining)" in source
     assert "total = base_spent + new_wall" in source
     assert "save_accounting()" in source
+    assert "class GPUExecutionError" in source
+    assert "new_wall += exc.wall_s" in source
+    assert "post-run processing failed after GPU execution" in source
     assert "--skip-gpu requires fingerprint-valid existing capture" in source
     assert "_HASH_CACHE_PATH" in source
     assert "st.st_mtime_ns" in source

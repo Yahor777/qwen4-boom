@@ -210,6 +210,12 @@ def config_fingerprint(arm):
     return h.hexdigest()
 
 
+class GPUExecutionError(RuntimeError):
+    def __init__(self, message, wall_s):
+        super().__init__(message)
+        self.wall_s = wall_s
+
+
 def run_arm(arm, timeout):
     run_dir = DATA / arm["name"]
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -266,25 +272,30 @@ def run_arm(arm, timeout):
             proc.kill(); proc.wait(); rc = -999
     stop.set(); th.join(timeout=1)
     wall = time.time() - t0
-    if rc != 0:
-        raise RuntimeError(f"{arm['name']} failed rc={rc}; see {log}")
-    if not staged_tokens.exists():
-        raise RuntimeError(f"{arm['name']} completed without token dump; preserving prior capture")
-    os.replace(staged_tokens, final_tokens)
-    if staged_probe.exists():
-        os.replace(staged_probe, probe_stats)
-    if staged_perturb.exists():
-        os.replace(staged_perturb, perturb_stats)
-    meta = {
-        "wall_s": wall,
-        "peak_vram_mib": peak,
-        "fingerprint": config_fingerprint(arm),
-        "tokens": str(final_tokens),
-        "probe_stats": str(probe_stats),
-        "source": "MEASURED new Phase11 causal interaction run",
-    }
-    (run_dir / "run_meta.json").write_text(json.dumps(meta, indent=2) + "\n")
-    return meta
+    try:
+        if rc != 0:
+            raise GPUExecutionError(f"{arm['name']} failed rc={rc}; see {log}", wall)
+        if not staged_tokens.exists():
+            raise GPUExecutionError(f"{arm['name']} completed without token dump; preserving prior capture", wall)
+        os.replace(staged_tokens, final_tokens)
+        if staged_probe.exists():
+            os.replace(staged_probe, probe_stats)
+        if staged_perturb.exists():
+            os.replace(staged_perturb, perturb_stats)
+        meta = {
+            "wall_s": wall,
+            "peak_vram_mib": peak,
+            "fingerprint": config_fingerprint(arm),
+            "tokens": str(final_tokens),
+            "probe_stats": str(probe_stats),
+            "source": "MEASURED new Phase11 causal interaction run",
+        }
+        (run_dir / "run_meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+        return meta
+    except GPUExecutionError:
+        raise
+    except Exception as exc:
+        raise GPUExecutionError(f"{arm['name']} post-run processing failed after GPU execution: {exc}", wall) from exc
 
 
 def validate_existing_meta(path, arm):
@@ -391,8 +402,10 @@ def main():
             raise RuntimeError("Phase11 GPU cap exhausted before causal interaction run")
         try:
             meta = run_arm(arm, timeout=min(120.0, remaining))
-        except Exception:
+        except GPUExecutionError as exc:
             failed += 1
+            new_wall += exc.wall_s
+            save_accounting()
             raise
         new_wall += meta["wall_s"]
         peak = max(peak, int(meta.get("peak_vram_mib", 0)))
