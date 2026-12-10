@@ -1,0 +1,102 @@
+param(
+    [Parameter(Mandatory=$true)][string]$TargetModel,
+    [Parameter(Mandatory=$true)][string]$DraftModel,
+    [string]$LlamaCli,
+    [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
+    [string]$Mmproj,
+    [string]$Prompt = 'Explain in detail how a mixture-of-experts model can be compressed without losing quality.',
+    [int]$MaxTokens = 128,
+    [int]$ContextSize = 8192,
+    [int]$Threads = 6,
+    [string]$GpuLayers = '99',
+    [string]$DraftGpuLayers = '99',
+    [int]$DraftWidth = 8,
+    [string]$LogPath = '.\qwen4-boom-generation.log',
+    [string]$TargetExpectedSha256,
+    [string]$DraftExpectedSha256,
+    [switch]$SkipHashCheck
+)
+
+$ErrorActionPreference = 'Stop'
+
+function Invoke-CheckedToLog {
+    param(
+        [string]$File,
+        [string[]]$CommandArgs,
+        [string]$Log
+    )
+    & $File @CommandArgs *> $Log
+    if ($LASTEXITCODE -ne 0) {
+        throw "Command failed with exit code ${LASTEXITCODE}: $File $($CommandArgs -join ' '); log: $Log"
+    }
+}
+
+function Test-FileSha256 {
+    param(
+        [string]$Path,
+        [string]$Expected,
+        [string]$Label
+    )
+    if (-not $Expected) { return }
+    $actual = (Get-FileHash -Algorithm SHA256 $Path).Hash.ToLowerInvariant()
+    if ($actual -ne $Expected.ToLowerInvariant()) {
+        throw "$Label sha256 mismatch: $actual != $Expected"
+    }
+}
+
+if (-not $LlamaCli) {
+    $candidates = @(
+        (Join-Path $BuildDir 'bin\Release\llama-cli.exe'),
+        (Join-Path $BuildDir 'bin\llama-cli.exe'),
+        (Join-Path $BuildDir 'llama-cli.exe')
+    )
+    $LlamaCli = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+if (-not $LlamaCli -or -not (Test-Path $LlamaCli)) { throw "llama-cli not found; run .\build.ps1 first or pass -LlamaCli" }
+if (-not (Test-Path $TargetModel)) { throw "Target model not found: $TargetModel" }
+if (-not (Test-Path $DraftModel)) { throw "Draft model not found: $DraftModel" }
+if ($Mmproj -and -not (Test-Path $Mmproj)) { throw "mmproj not found: $Mmproj" }
+
+if ($TargetModel -match '00001-of-00002\.gguf$') {
+    $second = $TargetModel -replace '00001-of-00002\.gguf$', '00002-of-00002.gguf'
+    if (-not (Test-Path $second)) { throw "Required second target shard missing: $second" }
+}
+
+if (-not $TargetExpectedSha256 -and $TargetModel.EndsWith('Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf')) {
+    $TargetExpectedSha256 = '4356054864a5999aabbf931e13198f0c05bc3e9a65f95ab625caa412a2ce25ee'
+}
+if (-not $DraftExpectedSha256) {
+    if ($DraftModel.EndsWith('Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf')) { $DraftExpectedSha256 = 'a03cca1d7211e663fd032689fe8c128c7d7e8cb47f19632747875fa75cee0cac' }
+    elseif ($DraftModel.EndsWith('dflash2-Qwen4-35B-A3B-Q8_0.gguf')) { $DraftExpectedSha256 = '1e439e77bc50babc765e0797434f5b30856005e05d64ad2ce21759bc5409704a' }
+    elseif ($DraftModel.EndsWith('Qwen4-35B-A3B-DFlash2-BF16.gguf')) { $DraftExpectedSha256 = 'f06ee2892f8fb7c7124eb8487c1c36a7739dce41fb295cc6e29f3fe4941b7d5b' }
+}
+
+if (-not $SkipHashCheck) {
+    Test-FileSha256 -Path $TargetModel -Expected $TargetExpectedSha256 -Label 'target first shard'
+    Test-FileSha256 -Path $DraftModel -Expected $DraftExpectedSha256 -Label 'draft'
+    if ($TargetModel -match '00001-of-00002\.gguf$') {
+        Test-FileSha256 -Path $second -Expected '419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4' -Label 'target second shard'
+    }
+}
+
+$cliArgs = @(
+    '-m', $TargetModel,
+    '-md', $DraftModel,
+    '--spec-type', 'draft-dflash2',
+    '--spec-draft-n-max', "$DraftWidth",
+    '-c', "$ContextSize",
+    '-n', "$MaxTokens",
+    '-t', "$Threads",
+    '-ngl', $GpuLayers,
+    '-ngld', $DraftGpuLayers,
+    '--temp', '0',
+    '--seed', '1',
+    '--jinja',
+    '--single-turn',
+    '-p', $Prompt
+)
+if ($Mmproj) { $cliArgs += @('--mmproj', $Mmproj) }
+
+Invoke-CheckedToLog -File $LlamaCli -CommandArgs $cliArgs -Log $LogPath
+Write-Output "MODEL_GENERATES_REFERENCE_RUNTIME_LOG $LogPath"
+Write-Output 'NOTE: this validates the upstream reference runtime with real external GGUF files; it is not proof that the final compressed <=10GB RC1 exists.'

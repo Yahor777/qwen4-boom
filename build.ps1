@@ -1,0 +1,83 @@
+param(
+    [string]$LlamaCppDir = "$env:USERPROFILE\qwen4-boom-llama.cpp",
+    [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
+    [int]$Jobs = 6,
+    [switch]$Clean
+)
+
+$ErrorActionPreference = 'Stop'
+$UpstreamSha = 'a659fb2e6456dc0390f723425e8516f10fdd5a1f'
+
+function Invoke-Checked {
+    param(
+        [string]$File,
+        [string[]]$CommandArgs
+    )
+    & $File @CommandArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "Command failed with exit code ${LASTEXITCODE}: $File $($CommandArgs -join ' ')"
+    }
+}
+
+foreach ($tool in @('git', 'cmake')) {
+    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+        throw "Required tool not found in PATH: $tool"
+    }
+}
+
+if ($Clean -and (Test-Path $BuildDir)) {
+    Remove-Item -Recurse -Force $BuildDir
+}
+
+if (-not (Test-Path $LlamaCppDir)) {
+    Invoke-Checked git @('clone', '--filter=blob:none', 'https://github.com/ggml-org/llama.cpp.git', $LlamaCppDir)
+}
+
+$dirty = (& git -C $LlamaCppDir status --porcelain)
+if ($dirty) {
+    throw "llama.cpp checkout has local changes; refusing to modify it: $LlamaCppDir"
+}
+
+Invoke-Checked git @('-C', $LlamaCppDir, 'fetch', 'origin', 'pull/33695/head')
+Invoke-Checked git @('-C', $LlamaCppDir, 'checkout', '--detach', $UpstreamSha)
+$actualSha = (& git -C $LlamaCppDir rev-parse HEAD).Trim()
+if ($actualSha -ne $UpstreamSha) {
+    throw "Unexpected llama.cpp revision: $actualSha"
+}
+
+Invoke-Checked cmake @('-S', $LlamaCppDir, '-B', $BuildDir, '-DGGML_VULKAN=ON', '-DCMAKE_BUILD_TYPE=Release')
+Invoke-Checked cmake @('--build', $BuildDir, '--config', 'Release', '--parallel', "$Jobs", '--target', 'llama-cli', 'llama-server')
+
+$cliCandidates = @(
+    (Join-Path $BuildDir 'bin\Release\llama-cli.exe'),
+    (Join-Path $BuildDir 'bin\llama-cli.exe'),
+    (Join-Path $BuildDir 'llama-cli.exe')
+)
+$serverCandidates = @(
+    (Join-Path $BuildDir 'bin\Release\llama-server.exe'),
+    (Join-Path $BuildDir 'bin\llama-server.exe'),
+    (Join-Path $BuildDir 'llama-server.exe')
+)
+$cli = $cliCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+$server = $serverCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $cli -or -not $server) {
+    throw "Build finished but llama-cli/llama-server were not found in $BuildDir"
+}
+
+$info = [ordered]@{
+    schema_version = 'qwen4-boom.rc1-build-info.v1'
+    upstream = 'https://github.com/ggml-org/llama.cpp/pull/33695'
+    pinned_sha = $UpstreamSha
+    actual_sha = $actualSha
+    llama_cpp_dir = $LlamaCppDir
+    build_dir = $BuildDir
+    llama_cli = $cli
+    llama_server = $server
+    vulkan_requested = $true
+    created_utc = (Get-Date).ToUniversalTime().ToString('o')
+}
+$infoPath = Join-Path $BuildDir 'qwen4-boom-build-info.json'
+$info | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 $infoPath
+Write-Output "BUILD_READY_UPSTREAM_REFERENCE $infoPath"
+Write-Output "llama-cli: $cli"
+Write-Output "llama-server: $server"
