@@ -80,7 +80,8 @@ foreach ($job in $jobs) {
             }
             $prefix = "$($job.Engine),$($job.Shader).comp,$($job.Mode),$($shape.RowsPerMatrix),$replicas,$($shape.Name),"
             if ($exitCode -ne 0) {
-                Add-Content -Encoding UTF8 $csv ($prefix + "$($job.Mode),512,$effectiveRows,$($shape.Cols),$Batch,$Iterations,0,0,0,0,0,0,0,0,0,BLOCKED,UNKNOWN,,0,0,,BLOCKED," + (($lines -join ' ') -replace ',', ';'))
+                $evidence = (($lines -join ' ') -replace '[\r\n]+', ' ') -replace ',', ';'
+                Add-Content -Encoding UTF8 $csv ($prefix + "$($job.Mode),512,$effectiveRows,$($shape.Cols),$Batch,$Iterations,0,0,0,0,0,0,0,0,0,BLOCKED,UNKNOWN,,0,0,,BLOCKED," + $evidence)
             } else {
                 foreach ($line in $lines) {
                     if ($line -match "^$($job.Mode),") { Add-Content -Encoding UTF8 $csv ($prefix + $line + ",MEASURED_LOCAL_DEVICE,matched host format shape batch working set") }
