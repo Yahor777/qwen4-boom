@@ -209,8 +209,11 @@ int main(int argc,char**argv){
     uint32_t groups_x=1,groups_y=1;
     if(is_int4){
       push[0]=rows;push[1]=cols;push[2]=batch;push[3]=blocks;
-      uint32_t lane_count=1;while(lane_count<blocks && lane_count<64)lane_count <<= 1;
-      uint32_t rows_per_group=256/lane_count;
+      uint32_t rows_per_group=4;
+      if(spvpath.find("wave64")==std::string::npos){
+        uint32_t lane_count=1;while(lane_count<blocks && lane_count<64)lane_count <<= 1;
+        rows_per_group=256/lane_count;
+      }
       groups_x=(rows+rows_per_group-1)/rows_per_group;
     }
     else{push[0]=nkv;push[1]=ntok;push[2]=4;push[3]=128;groups_x=(nkv+(mode=="qsa_fp32"?31:63))/(mode=="qsa_fp32"?32:64);groups_y=(ntok+7)/8;}
