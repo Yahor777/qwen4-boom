@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -58,6 +59,7 @@ def unpack_bits(raw: np.ndarray, count: int, bits: int) -> np.ndarray:
     return out
 
 
+@lru_cache(maxsize=1)
 def load_phase2_scalar_centers() -> dict[int, np.ndarray]:
     x = json.loads((ROOT / "results" / "phase2" / "ngram_quantization_screen.json").read_text())
     out = {}
@@ -253,6 +255,7 @@ def decode_bf16(payload: np.ndarray) -> np.ndarray:
     return (bits.astype(np.uint32) << 16).view(np.float32)
 
 
+@lru_cache(maxsize=1)
 def pvq_codec_state() -> tuple[np.ndarray, dict]:
     base = np.load(P10_OUT / "METRIC_VECTOR_CODEC_STATE.npz")
     extra = np.load(ROOT / "results" / "phase11" / "working_model_rc1" / "EXTRA_PVQ_CODEC_STATE.npz")
