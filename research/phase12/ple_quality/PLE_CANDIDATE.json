@@ -1,0 +1,81 @@
+{
+  "adaptive_result": "NO-GO: best measured equal-byte row-adaptive configuration remains worse than uniform PVQ17",
+  "available_ple_budget_bytes_before_margin": 2775368368,
+  "best_compact_candidate": {
+    "codec": "uniform_pvq17_m17",
+    "complete_model_projection_bytes_with_rc1_components": 9945829712,
+    "controlled_downstream_status": "NOT_MEASURED for uniform PVQ17; do not extrapolate from Scalar1",
+    "controlled_mean_domain_kl": null,
+    "controlled_mean_kl_all_rows": null,
+    "controlled_ppl_ratio": null,
+    "controlled_worst_domain_mean_kl": null,
+    "exact_direct_projection_bytes": 2721198080,
+    "margin_to_10gb_bytes": 54170288,
+    "nearest_measured_control_scalar1": {
+      "mean_domain_kl_controlled": 0.09927473073778703,
+      "mean_kl_all_rows_controlled": 0.08165471780461518,
+      "note": "PR40 compressed_ple_only arm is Scalar1 quantized K+V, not PVQ17",
+      "ppl_ratio_controlled": 1.0124195018671318,
+      "worst_domain_mean_kl_controlled": 0.19687264105136368
+    },
+    "production_artifact": {
+      "bounded_sparse_file": "research/phase11/working_model_rc1/PLE_RC1_BOUNDED_SPARSE.bin",
+      "bytes": 2543616,
+      "decoder": "experiments/phase11/working_model_rc1/ple_rc1_format.py",
+      "limitation": "bounded artifact only; full table absent on VM, but deterministic streaming builder exists",
+      "rows": 43024,
+      "sha256": "0d96887e5da7e082e23df0a42c994a2c707ed873e6ba721ec09c61977e459d70",
+      "streaming_builder": "experiments/phase11/working_model_rc1/streaming_builder.py",
+      "streaming_encoder": "experiments/phase11/working_model_rc1/streaming_encoder.py",
+      "test_vectors": "research/phase11/working_model_rc1/PLE_RC1_TEST_VECTORS.npz",
+      "test_vectors_sha256": "d75a2b26487739999e0786f52cb8005210b599f87f14e885d5e254d11ad70c93"
+    },
+    "quality_gate_status": "NOT_APPROVED: uniform PVQ17 downstream KLD/PPL unmeasured and Phase10/11 intermediate output-improvement gate failed; nearest Scalar1 surrogate control already fails KLD gates but is not a PVQ17 measurement",
+    "validation_majority_unseen_output_mean": 0.39828688821192254,
+    "validation_output_mean": 0.37395291275294895
+  },
+  "control_candidate": {
+    "codec": "scalar_lloyd2_rms",
+    "complete_model_projection_bytes_with_rc1_components": 12664828240,
+    "decoder": "experiments/phase12/ple_quality/ple_codecs.py",
+    "exact_direct_projection_bytes": 5440196608,
+    "heldout_ppl_relative_increase_vs_bf16": 0.01206926476282022,
+    "heldout_ppl_wikitext": 7.5805,
+    "over_10gb_bytes": 2664828240,
+    "status": "QUALITY_CONTROL_ONLY: better local error and measured narrow-corpus PPL, but physically over budget and controlled KLD unmeasured",
+    "test_vectors": "research/phase12/ple_quality/SCALAR2_CONTROL_TEST_VECTORS.npz",
+    "test_vectors_sha256": "51a230d1c7cd8cbacb3f4f4883237f5a66b9684db6ffb0347da52dd5b4ef694c",
+    "validation_majority_unseen_output_mean": 0.22917162495817112,
+    "validation_output_mean": 0.2255800405109767,
+    "validation_ppl_wikitext": 4.5161
+  },
+  "decision": "BEST_COMPACT_CANDIDATE_QUALITY_NO_GO__CONTROL_OVER_BUDGET",
+  "lossless_result": "NO-GO for meaningful savings: representative random-row PVQ17 zstd ratio >=1.00; other quantized formats save only about 2-5% payload before index overhead and less after it; BF16 compresses but remains huge",
+  "non_ple_component_bytes_rc1_reference": 7224631632,
+  "quality_intermediate_candidate": {
+    "codec": "uniform_pvq33_h33",
+    "complete_model_projection_bytes_with_rc1_components": 12505887056,
+    "decoder": "experiments/phase12/ple_quality/ple_codecs.py plus Phase11 PLENC1-compatible pack/unpack helpers",
+    "exact_direct_projection_bytes": 5281255424,
+    "over_10gb_bytes": 2505887056,
+    "status": "INTERMEDIATE_QUALITY_REFERENCE_ONLY: smaller and locally better than scalar2, still far above the PLE budget and not quality-approved",
+    "validation_majority_unseen_output_mean": 0.2182467310954138,
+    "validation_output_mean": 0.2031771690464146
+  },
+  "quality_reference_points": {
+    "gguf_iq4_nl": {
+      "bytes": 11520262144,
+      "validation_output_mean": 0.04912456678409528,
+      "validation_ppl_wikitext": 4.4142
+    },
+    "gguf_q8_0": {
+      "bytes": 21760446464,
+      "validation_output_mean": 0.0034484858184181837
+    },
+    "pvq33_h33": {
+      "bytes": 5281255424,
+      "validation_output_mean": 0.2031771690464146
+    }
+  },
+  "schema": "qwen4boom.phase12.ple-candidate.v1"
+}
