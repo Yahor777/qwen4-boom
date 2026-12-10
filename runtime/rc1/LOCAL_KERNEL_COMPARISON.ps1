@@ -3,11 +3,23 @@ param(
     [string]$OutDir = '.\qwen4-boom-kernel-comparison',
     [int]$Iterations = 10,
     [int]$Batch = 4,
-    [int[]]$ExpertReplicas = @(1),
+    [object]$ExpertReplicas = @(1),
     [switch]$Clean
 )
 
 $ErrorActionPreference = 'Stop'
+
+$replicaList = @()
+foreach ($replicaInput in @($ExpertReplicas)) {
+    foreach ($piece in (("$replicaInput" -split '[,\s]+') | Where-Object { $_ -ne '' })) {
+        $replicaValue = 0
+        if (-not [int]::TryParse($piece, [ref]$replicaValue) -or $replicaValue -lt 1) {
+            throw "Invalid ExpertReplicas value: $replicaInput"
+        }
+        $replicaList += $replicaValue
+    }
+}
+if ($replicaList.Count -eq 0) { throw 'ExpertReplicas must contain at least one positive integer' }
 
 function Invoke-Checked {
     param([string]$File, [string[]]$CommandArgs)
@@ -50,7 +62,7 @@ $rawHeader = 'mode,width,effective_rows,cols,batch,iters,wall_first_ns,wall_medi
 "engine,shader,format,rows_per_matrix,expert_replicas,shape,$rawHeader,status,evidence" | Set-Content -Encoding UTF8 $csv
 
 foreach ($job in $jobs) {
-    foreach ($replicas in $ExpertReplicas) {
+    foreach ($replicas in $replicaList) {
         foreach ($shape in @(
             @{RowsPerMatrix=512; Cols=2048; Name='up'},
             @{RowsPerMatrix=2048; Cols=512; Name='down'}
