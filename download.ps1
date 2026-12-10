@@ -20,43 +20,36 @@ function Invoke-Checked {
 }
 
 
-function Ensure-IstaSecondShard {
+function Ensure-HardLinkedOrCopied {
     param(
+        [string]$Source,
         [string]$Destination,
-        [string]$SourceRelativePath,
         [string]$ExpectedSha256,
         [string]$Label
     )
-    $repoDir = Join-Path $Destination 'ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF'
-    $source = Join-Path $repoDir ($SourceRelativePath -replace '/', [System.IO.Path]::DirectorySeparatorChar)
-    $dest = Join-Path $repoDir 'Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf'
-    if (-not (Test-Path $source)) { throw "PLE source missing for split layout: $source" }
+    if (-not (Test-Path $Source)) { throw "$Label source missing: $Source" }
     $method = 'existing'
-    if (Test-Path $dest) {
-        $existingSha = (Get-FileHash -Algorithm SHA256 $dest).Hash.ToLowerInvariant()
+    if (Test-Path $Destination) {
+        $existingSha = (Get-FileHash -Algorithm SHA256 $Destination).Hash.ToLowerInvariant()
         if ($existingSha -ne $ExpectedSha256.ToLowerInvariant()) {
-            Remove-Item -Force $dest
+            Remove-Item -Force $Destination
         }
     }
-    if (-not (Test-Path $dest)) {
+    if (-not (Test-Path $Destination)) {
         try {
-            New-Item -ItemType HardLink -Path $dest -Target $source -ErrorAction Stop | Out-Null
+            New-Item -ItemType HardLink -Path $Destination -Target $Source -ErrorAction Stop | Out-Null
             $method = 'hardlink'
         } catch {
-            Copy-Item $source $dest
+            Copy-Item $Source $Destination
             $method = 'copy'
         }
     }
-    $item = Get-Item $dest
+    $item = Get-Item $Destination
     $actualSha = (Get-FileHash -Algorithm SHA256 $item.FullName).Hash.ToLowerInvariant()
     if ($actualSha -ne $ExpectedSha256.ToLowerInvariant()) {
-        throw "Runtime split shard verification failed for ${Label}: expected $ExpectedSha256, got $actualSha"
+        throw "$Label verification failed: expected $ExpectedSha256, got $actualSha"
     }
     return [ordered]@{
-        repo = 'ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF'
-        revision = '5ad37d0645bfce69cab202c1077fad1243e25bed'
-        path = $SourceRelativePath
-        role = "runtime split shard2 layout for $Label"
         local_path = $item.FullName
         layout_method = $method
         expected_size_bytes = [int64]$item.Length
@@ -65,6 +58,35 @@ function Ensure-IstaSecondShard {
         actual_sha256 = $actualSha
         status = 'VERIFIED_RUNTIME_LAYOUT'
     }
+}
+
+function Ensure-IstaRuntimeSplit {
+    param(
+        [string]$Destination,
+        [string]$SourceRelativePath,
+        [string]$ExpectedSha256,
+        [string]$VariantName,
+        [string]$Label
+    )
+    $repoDir = Join-Path $Destination 'ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF'
+    $variantDir = Join-Path $repoDir $VariantName
+    New-Item -ItemType Directory -Force $variantDir | Out-Null
+
+    $firstName = 'Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf'
+    $secondName = 'Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf'
+    $firstSha = '6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033'
+    $firstSource = Join-Path $repoDir $firstName
+    $secondSource = Join-Path $repoDir ($SourceRelativePath -replace '/', [System.IO.Path]::DirectorySeparatorChar)
+
+    $first = Ensure-HardLinkedOrCopied -Source $firstSource -Destination (Join-Path $variantDir $firstName) -ExpectedSha256 $firstSha -Label 'runtime split shard1 layout'
+    $second = Ensure-HardLinkedOrCopied -Source $secondSource -Destination (Join-Path $variantDir $secondName) -ExpectedSha256 $ExpectedSha256 -Label "runtime split shard2 layout for $Label"
+    foreach ($entry in @($first, $second)) {
+        $entry.repo = 'ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF'
+        $entry.revision = '5ad37d0645bfce69cab202c1077fad1243e25bed'
+        $entry.path = if ($entry.local_path.EndsWith($firstName)) { $firstName } else { $SourceRelativePath }
+        $entry.role = if ($entry.local_path.EndsWith($firstName)) { "runtime split shard1 layout for $Label" } else { "runtime split shard2 layout for $Label" }
+    }
+    return @($first, $second)
 }
 
 if (-not (Test-Path $ContractPath)) {
@@ -124,10 +146,10 @@ foreach ($ref in $candidate.file_refs) {
 }
 
 if ($Profile -eq 'alpha_quality_reference_gsq_iq3xxs_bf16ple_dflash2bf16') {
-    $results += Ensure-IstaSecondShard -Destination $Destination -SourceRelativePath 'ngram/Qwen4-35B-A3B-ngram-BF16.gguf' -ExpectedSha256 '7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49' -Label 'BF16 PLE'
+    $results += Ensure-IstaRuntimeSplit -Destination $Destination -SourceRelativePath 'ngram/Qwen4-35B-A3B-ngram-BF16.gguf' -ExpectedSha256 '7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49' -VariantName 'runtime-bf16-ple' -Label 'BF16 PLE'
     Write-Output 'VERIFIED runtime split shard2 layout (BF16 PLE)'
 } elseif ($Profile -eq 'alpha_standard_gsq_iq3xxs_q8ple_dflash2') {
-    $results += Ensure-IstaSecondShard -Destination $Destination -SourceRelativePath 'ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf' -ExpectedSha256 '537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e' -Label 'Q8 PLE'
+    $results += Ensure-IstaRuntimeSplit -Destination $Destination -SourceRelativePath 'ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf' -ExpectedSha256 '537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e' -VariantName 'runtime-q8-ple' -Label 'Q8 PLE'
     Write-Output 'VERIFIED runtime split shard2 layout (Q8 PLE)'
 }
 

@@ -6,7 +6,7 @@
 
 - Windows PowerShell, Git, CMake, Python 3, Vulkan SDK/toolchain with `glslc` for llama.cpp `GGML_VULKAN=ON`; `glslangValidator` for the standalone kernel microbenchmarks.
 - `hf` или `huggingface-cli` в PATH.
-- Достаточно диска: выбранный quality-reference профиль занимает `58,203,137,920` bytes до temporary/runtime файлов. `download.ps1` tries a hardlink for the renamed PLE shard; если hardlink недоступен и используется copy, BF16 PLE может временно занять дополнительное место.
+- Достаточно диска: выбранный quality-reference профиль занимает `58,203,137,920` bytes до temporary/runtime файлов. `download.ps1` tries hardlinks for the isolated runtime split layout; если hardlink недоступен и используется copy, shard1+PLE могут временно занять дополнительное место.
 - Для RX570: реальный Polaris/Vulkan driver. CUDA/RTX/Strix Halo результаты нельзя называть RX570 evidence.
 
 `glslangValidator` недостаточен для upstream Vulkan build: current CMake ищет `glslc`. На authoring VM CPU compile passed, но Vulkan compile остановлен именно на missing `glslc` после установки SPIRV-Headers; это environment prerequisite, не code failure.
@@ -36,7 +36,7 @@ powershell -ExecutionPolicy Bypass -File .\download.ps1 -Profile alpha_quality_r
 Он скачивает и проверяет SHA256:
 
 - ISTA GSQ-RCO IQ3_XXS shard1;
-- original BF16 PLE/ngram table, hard-linked/copied into the exact GGUF split shard2 filename;
+- original BF16 PLE/ngram table, hard-linked/copied beside a shard1 hardlink/copy in the isolated `runtime-bf16-ple` split layout;
 - ISTA BF16 mmproj;
 - official-style DFlash2 BF16 reference GGUF from `gufo-org`.
 
@@ -54,7 +54,7 @@ powershell -ExecutionPolicy Bypass -File .\download.ps1 -Profile alpha_compact_r
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run.ps1 `
-  -TargetModel "$env:USERPROFILE\qwen4-boom-models\ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF\Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf" `
+  -TargetModel "$env:USERPROFILE\qwen4-boom-models\ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF\runtime-bf16-ple\Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf" `
   -DraftModel "$env:USERPROFILE\qwen4-boom-models\gufo-org__Qwen4-35B-A3B-DFlash2-GGUF\Qwen4-35B-A3B-DFlash2-BF16.gguf" `
   -Mmproj "$env:USERPROFILE\qwen4-boom-models\ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF\mmproj-Qwen4-35B-A3B-BF16.gguf" `
   -ContextSize 8192 `
@@ -81,7 +81,7 @@ Pass criteria:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run.ps1 `
-  -TargetModel "$env:USERPROFILE\qwen4-boom-models\ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF\Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf" `
+  -TargetModel "$env:USERPROFILE\qwen4-boom-models\ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF\runtime-bf16-ple\Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf" `
   -DraftModel "$env:USERPROFILE\qwen4-boom-models\gufo-org__Qwen4-35B-A3B-DFlash2-GGUF\Qwen4-35B-A3B-DFlash2-BF16.gguf" `
   -Mmproj "$env:USERPROFILE\qwen4-boom-models\ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF\mmproj-Qwen4-35B-A3B-BF16.gguf" `
   -Image ".\test-image.png" `
@@ -102,7 +102,7 @@ Text-only answer без загруженного image не считается v
 ```powershell
 foreach ($spec in @(@{Ctx=2048; Repeat=64}, @{Ctx=8192; Repeat=256}, @{Ctx=32768; Repeat=1024})) {
   powershell -ExecutionPolicy Bypass -File .\benchmark.ps1 `
-    -TargetModel "$env:USERPROFILE\qwen4-boom-models\ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF\Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf" `
+    -TargetModel "$env:USERPROFILE\qwen4-boom-models\ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF\runtime-bf16-ple\Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf" `
     -DraftModel "$env:USERPROFILE\qwen4-boom-models\gufo-org__Qwen4-35B-A3B-DFlash2-GGUF\Qwen4-35B-A3B-DFlash2-BF16.gguf" `
     -Mmproj "$env:USERPROFILE\qwen4-boom-models\ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF\mmproj-Qwen4-35B-A3B-BF16.gguf" `
     -OutputDir ".\phase12-benchmark-$($spec.Ctx)" `
