@@ -1,0 +1,22 @@
+# Phase 10 GPU handoff — none justified
+
+No structural candidate survived the pre-registered STOP gate, so there is no
+position-aligned handoff for GPU evaluation and Experiment 5 quantization was
+not run.
+
+Binding evidence (layer 10, validation, frequency selection, per-token oracle
+coefficients — a ceiling no deployable router can exceed):
+
+- k=62 (~4bpw budget): mean relative L2 0.378, p90 0.703
+- k=125 (~2bpw budget): mean 0.188, p90 0.557
+- k=172 (over budget): mean 0.095, p90 0.330
+
+Oracle coefficients improve trivial dropping by only 2-6% relative, so the
+error is irreducible missing expert coverage, not routing. A deployable router
+can only be worse than this oracle. Quantization would add further error.
+
+If a future phase wants to test cross-layer allocation or DPMA-style learned
+merge/absorb, reuse `results/phase10/functional_expert_dictionary/MIXTURE_ORACLE.csv`
+as the layer-10 baseline ceiling. The PR34 BF16 replacement comparator remains
+the correct downstream comparator IF any candidate ever passes pre-quantization
+gates; none did here.
