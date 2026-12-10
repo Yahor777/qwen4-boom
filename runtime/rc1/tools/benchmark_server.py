@@ -283,7 +283,10 @@ def run_mode(args, speculative):
         peak_rss = max(peak_rss, process_rss_bytes(proc.pid) or 0)
         for run in range(args.runs):
             before = get_metrics(base)
-            prompt = args.prompt.replace("{run}", str(run))
+            prompt_unit = args.prompt.replace("{run}", str(run))
+            prompt = "\n".join([prompt_unit] * args.prompt_repeat)
+            if args.prompt_repeat > 1:
+                prompt += "\nAnswer the final question concisely."
             payload = {
                 "messages": [{"role": "user", "content": prompt}],
                 "max_tokens": args.max_tokens,
@@ -302,7 +305,7 @@ def run_mode(args, speculative):
             if not text:
                 text = response_text(data)
             finish_reason = ((data.get("choices") or [data.get("last_choice", {})])[0].get("finish_reason"))
-            outputs.append({"run": run, "prompt": prompt, "text": text, "reasoning_content": data.get("reasoning_content", ""), "finish_reason": finish_reason})
+            outputs.append({"run": run, "prompt_unit": prompt_unit, "prompt_repeat": args.prompt_repeat, "text": text, "reasoning_content": data.get("reasoning_content", ""), "finish_reason": finish_reason})
             metric_prompt_tokens = after.get("prompt_tokens_total", 0.0) - before.get("prompt_tokens_total", 0.0)
             metric_pred_tokens = after.get("tokens_predicted_total", 0.0) - before.get("tokens_predicted_total", 0.0)
             metric_prompt_s = after.get("prompt_seconds_total", 0.0) - before.get("prompt_seconds_total", 0.0)

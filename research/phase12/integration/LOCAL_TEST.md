@@ -98,15 +98,16 @@ Text-only answer без загруженного image не считается v
 Минимум 3 runs, один context за invocation:
 
 ```powershell
-foreach ($ctx in @(2048,8192,32768)) {
+foreach ($spec in @(@{Ctx=2048; Repeat=64}, @{Ctx=8192; Repeat=256}, @{Ctx=32768; Repeat=1024})) {
   powershell -ExecutionPolicy Bypass -File .\benchmark.ps1 `
     -TargetModel "$env:USERPROFILE\qwen4-boom-models\SuperLogic__Qwen4-35B-A3B-Dflash2-GGUF\standard\Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf" `
     -DraftModel "$env:USERPROFILE\qwen4-boom-models\gufo-org__Qwen4-35B-A3B-DFlash2-GGUF\Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf" `
     -Mmproj "$env:USERPROFILE\qwen4-boom-models\SuperLogic__Qwen4-35B-A3B-Dflash2-GGUF\mmproj-BF16.gguf" `
-    -OutputDir ".\phase12-benchmark-$ctx" `
+    -OutputDir ".\phase12-benchmark-$($spec.Ctx)" `
     -Runs 3 `
     -MaxTokens 128 `
-    -ContextSize $ctx `
+    -ContextSize $spec.Ctx `
+    -PromptRepeat $spec.Repeat `
     -Threads 6 `
     -DraftWidth 8 `
     -MoeCacheMiB 2048
@@ -121,7 +122,7 @@ foreach ($ctx in @(2048,8192,32768)) {
 - `server_baseline.log`;
 - `server_speculative.log`.
 
-Harness считает только completion/accepted output tokens. Rejected draft tokens не считаются output throughput. `peak_vram_bytes` в текущем harness может быть `null`; нельзя заменять его выдуманным числом. Если доступен vendor tool для AMD VRAM, записывать его output отдельно с command и timestamp.
+Harness считает только completion/accepted output tokens. Rejected draft tokens не считаются output throughput. `PromptRepeat` нужен для long-context performance input: это performance prompt, не long-context quality evaluation; фактический `prompt_tokens` в CSV/JSON authoritative, а repeat counts выше являются starting point. `peak_vram_bytes` в текущем harness может быть `null`; нельзя заменять его выдуманным числом. Если доступен vendor tool для AMD VRAM, записывать его output отдельно с command и timestamp.
 
 ## 7. Matched kernel comparison
 
