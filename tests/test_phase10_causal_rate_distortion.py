@@ -71,6 +71,14 @@ def test_direction_capture_reuse_requires_exact_fingerprint():
     assert "exact fingerprint" in summary["capture_reuse_policy"]
 
 
+def test_router_load_only_never_launches_gpu_capture():
+    source = (ROOT / "experiments/phase10/causal_rate_distortion/capture_value_recovery_router.py").read_text()
+    assert "if load_only:" in source
+    assert "--load-only requires existing router capture" in source
+    load_branch = source.split("if load_only:", 1)[1].split("else:", 1)[0]
+    assert "run_capture" not in load_branch
+
+
 def test_blocked_or_rejected_workloads_do_not_fabricate_acceptance():
     acc = rows("DFLASH_ACCEPTANCE.csv")
     assert acc[0]["status"] == "BLOCKED"

@@ -141,7 +141,9 @@ def main():
             runs[name] = {"wall_s": 0.0, "peak_vram_mib": 0, "source": "MEASURED reused Phase9 endpoint capture"}
         else:
             dumps[name] = DATA / name
-            if load_only and (DATA / name).exists():
+            if load_only:
+                if not (DATA / name).exists():
+                    raise RuntimeError(f"--load-only requires existing router capture for {name}")
                 runs[name] = {"wall_s": 0.0, "peak_vram_mib": 0, "source": "MEASURED existing phase10 capture"}
             else:
                 runs[name] = run_capture(alpha)
