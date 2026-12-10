@@ -301,11 +301,13 @@ int main(int argc,char**argv){
     }
     vkUnmapMemory(dev,stage[3].m);
     std::string validation=(finite&&within_tolerance)?"PASS":"FAIL";
-    if(validation=="FAIL") throw std::runtime_error("CPU-reference validation failed maxabs="+std::to_string(maxabs)+" maxrel="+std::to_string(maxrel));
 
-    std::vector<double> warmwall(wall.begin()+std::min<size_t>(1,wall.size()),wall.end());
+    std::vector<double> warmwall;
+    if(wall.size()>1)warmwall.assign(wall.begin()+1,wall.end());
+    else warmwall=wall;
     std::vector<double> warmgpu;
-    if(!gpu.empty())warmgpu.assign(gpu.begin()+std::min<size_t>(1,gpu.size()),gpu.end());
+    if(gpu.size()>1)warmgpu.assign(gpu.begin()+1,gpu.end());
+    else warmgpu=gpu;
     uint64_t logical=(is_int4?(uint64_t)rows*blocks*(packed20?20u:18u):sizes[1]);
     VkPhysicalDeviceMemoryProperties mp{};vkGetPhysicalDeviceMemoryProperties(phys,&mp);
     std::ostringstream heaps;for(uint32_t i=0;i<mp.memoryHeapCount;i++){if(i)heaps<<";";heaps<<i<<":"<<(mp.memoryHeaps[i].size/(1024*1024))<<"MiB:0x"<<std::hex<<mp.memoryHeaps[i].flags<<std::dec;}
@@ -315,6 +317,6 @@ int main(int argc,char**argv){
       <<","<<(gpu.empty()?0:(uint64_t)gpu[0])<<","<<(gpu.empty()?0:(uint64_t)median(warmgpu))<<","<<(gpu.empty()?0:(uint64_t)p95(warmgpu))
       <<","<<logical<<","<<maxabs<<","<<maxrel<<","<<validation<<","<<(ts_supported?"TIMESTAMP_OK":"TIMESTAMP_UNSUPPORTED")
       <<","<<csvq(props.deviceName)<<","<<props.driverVersion<<","<<props.apiVersion<<","<<csvq(heaps.str())<<"\n";
-    return 0;
+    return validation=="PASS"?0:4;
   }catch(const std::exception&e){std::cerr<<"VULKAN_BENCH_BLOCKED: "<<e.what()<<"\n";return 3;}
 }
