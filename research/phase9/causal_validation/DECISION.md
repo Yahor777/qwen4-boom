@@ -94,9 +94,9 @@ Downstream layer11 routing changes:
 
 | comparison | top1 changed | mean top8 overlap | mean routing weight L1 |
 |---|---:|---:|---:|
-| exact vs quantized K only | 5.106% | 0.9586 | 0.01445 |
-| exact vs quantized V only | 18.025% | 0.8459 | 0.04868 |
-| exact vs quantized K+V | 17.606% | 0.8468 | 0.04863 |
+| exact vs quantized K only | 5.106% | 0.9586 | 0.07961 |
+| exact vs quantized V only | 18.025% | 0.8459 | 0.30310 |
+| exact vs quantized K+V | 17.606% | 0.8468 | 0.30156 |
 
 Это независимо подтверждает causal dominance value corruption: value-only damage почти полностью воспроизводит downstream routing disruption joint arm.
 

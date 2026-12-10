@@ -49,6 +49,16 @@ def test_tail_prediction_schema_and_no_teacher_features():
     assert forbidden.isdisjoint(summary["feature_names"])
 
 
+def test_router_weight_l1_is_expert_id_aligned():
+    rows = list(csv.DictReader((OUT / "CAUSAL_ROUTER_CHANGES.csv").open()))
+    by_comparison = {r["comparison"]: r for r in rows}
+    key = float(by_comparison["exact_exact_vs_quantized_exact"]["routing_weight_l1_mean"])
+    value = float(by_comparison["exact_exact_vs_exact_quantized"]["routing_weight_l1_mean"])
+    assert 0.07 < key < 0.09
+    assert 0.28 < value < 0.33
+    assert value > 3 * key
+
+
 def test_compact_capture_manifest_and_arrays():
     manifest = json.loads((OUT / "compact_capture/CAPTURE_MANIFEST.json").read_text())
     assert manifest["artifacts"]["layer10_expert_compact_capture_npz"]["bytes"] < 20_000_000

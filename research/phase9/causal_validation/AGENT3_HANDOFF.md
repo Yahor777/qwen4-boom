@@ -18,7 +18,7 @@ Interpretation:
 - Additive key+value approximation exceeds joint only by `0.0189` mean KL; interaction is small relative to value main effect, but not zero.
 - Internal metrics: mean relative error exact-vs-Scalar1 embedding `0.600`, key projection `0.420`, value projection `0.562`. Despite large key error, final key-only damage is small; gate is nonlinear/saturating and cannot be inferred from local error magnitude alone.
 - Gate dump exact-vs-quantized-key: mean absolute change `0.003307`, p99 `0.029470`, max `0.501947`; rare tail gate flips exist.
-- Downstream layer11 router: key-only changes top1 at `5.11%` positions, value-only at `18.02%`, joint at `17.61%`; value-only mean top8 overlap `0.8459` vs key-only `0.9586`.
+- Downstream layer11 router: key-only changes top1 at `5.11%` positions, value-only at `18.02%`, joint at `17.61%`; value-only mean top8 overlap `0.8459` vs key-only `0.9586`; expert-ID-aligned routing weight L1 mean is `0.3031` value-only vs `0.0796` key-only.
 
 Artifacts:
 

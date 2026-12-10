@@ -158,7 +158,11 @@ def main():
         pert_ids = arrays[arm][1]
         top1_same = (base_ids[:, 0] == pert_ids[:, 0]).astype(np.int8)
         overlap = np.array([len(set(base_ids[i]) & set(pert_ids[i])) / 8 for i in range(n)], dtype=np.float32)
-        weight_l1 = np.abs(weights["exact_exact"] - weights[arm]).sum(axis=1)
+        weight_l1 = np.empty(n, dtype=np.float32)
+        for i in range(n):
+            wa = {int(expert): float(weight) for expert, weight in zip(base_ids[i], weights["exact_exact"][i])}
+            wb = {int(expert): float(weight) for expert, weight in zip(pert_ids[i], weights[arm][i])}
+            weight_l1[i] = sum(abs(wa.get(expert, 0.0) - wb.get(expert, 0.0)) for expert in set(wa) | set(wb))
         rows.append({
             "comparison": f"exact_exact_vs_{arm}",
             "positions": int(n),
