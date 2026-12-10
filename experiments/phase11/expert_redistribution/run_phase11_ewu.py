@@ -277,6 +277,7 @@ def adam_finetune(fit_x, fit_ref, fit_slots, gates, ups, downs_init, kept, steps
                 {e: pg[e].detach().clone() for e in pg},
                 {e: pu[e].detach().clone() for e in pu},
                 {e: pd[e].detach().clone() for e in pd},
+                rkw.detach().clone() if train_router else None,
             )
         if (step + 1) % 25 == 0:
             print(f"  adam step {step+1}/{steps} loss {float(loss):.4f}", flush=True)
@@ -294,6 +295,7 @@ def quantize_matrix_rows(W: torch.Tensor, bits: int):
     qmax = (2 ** (bits - 1)) - 1  # bits4->7, bits2->1
     amax = W.abs().amax(dim=1, keepdim=True).clamp_min(1e-12)
     scale = amax / qmax
+    scale = scale.half().float()  # MQE1 stores fp16 scales; measure the packed model, not a fp16-inexact one
     q = torch.round(W / scale).clamp(-qmax, qmax).to(torch.int8)
     deq = q.float() * scale
     return deq, scale.squeeze(1), q
@@ -351,13 +353,21 @@ def main() -> None:
             rows_by_split[s] = rows_by_split[s][: args.max_rows]
 
     cal_rows = rows_by_split["calibration"]
-    cal_docs = list(rng.permutation(sorted({int(doc_ids[r]) for r in cal_rows})))
-    n_hold = max(1, int(round(0.15 * len(cal_docs))))
-    if len(cal_docs) > 1:
-        n_hold = min(n_hold, len(cal_docs) - 1)
-    hold_docs = set(int(d) for d in cal_docs[:n_hold])
-    fit_rows = sorted(int(r) for r in cal_rows if int(doc_ids[r]) not in hold_docs)
-    calhold_rows = sorted(int(r) for r in cal_rows if int(doc_ids[r]) in hold_docs)
+    # calibration subsplit must be chunk-indivisible: attention within a chunk means
+    # hidden states encode earlier text of the same chunk, so splitting by document
+    # alone leaks holdout text into fit rows sharing the chunk.
+    cal_chunks = list(rng.permutation(sorted({int(r) // 512 for r in cal_rows})))
+    n_hold = max(1, int(round(0.15 * len(cal_chunks))))
+    if len(cal_chunks) > 1:
+        n_hold = min(n_hold, len(cal_chunks) - 1)
+    hold_chunks = set(int(c) for c in cal_chunks[:n_hold])
+    fit_rows = sorted(int(r) for r in cal_rows if (int(r) // 512) not in hold_chunks)
+    calhold_rows = sorted(int(r) for r in cal_rows if (int(r) // 512) in hold_chunks)
+    if not fit_rows:
+        # degenerate tiny-capture case: a single calibration chunk cannot split;
+        # fall back to fitting on it with lambda selection disabled downstream
+        fit_rows = sorted(int(r) for r in cal_rows)
+        calhold_rows = []
     val_rows = rows_by_split["validation"]
     test_rows = rows_by_split["test"]
     eval_rows = sorted(set(fit_rows) | set(calhold_rows) | set(val_rows) | set(test_rows))
@@ -500,6 +510,24 @@ def main() -> None:
             ch_slots, ch_pos_sorted = filter_slots(slots, set(calhold_pos))
             print(f"{sel_name} k{k}: kept {len(kept)}, fit slots experts {len(fit_slots_all)}", flush=True)
 
+            # choose ridge lambda once per config on calhold (cheap, shared across methods)
+            lam_init = lam_grid[0]
+            if any(m in methods for m in ("D", "E")) and len(lam_grid) > 1:
+                ch_slots0, ch_pos0 = filter_slots(slots, set(calhold_pos))
+                best_score = None
+                for lam in lam_grid:
+                    d_try, _h = cd_fit_down(fit_x, fit_ref, fit_slots_all, gates, ups, downs, lam, args.sweeps, False)
+                    est0 = torch.zeros(len(ch_pos0), HID)
+                    for e, sl in ch_slots0.items():
+                        if e not in d_try:
+                            continue
+                        xe = xe_all[ch_pos0][sl["pos"]]
+                        h = expert_h(xe, gates[e], ups[e])
+                        est0.index_add_(0, sl["pos"], (h @ d_try[e].T) * sl["p"].unsqueeze(1))
+                    sc = float(np.mean(rel_errors(est0, ref[ch_pos0])))
+                    if best_score is None or sc < best_score:
+                        best_score, lam_init = sc, lam
+
             for method in methods:
                 t_m = time.time()
                 newrouter = None
@@ -533,10 +561,7 @@ def main() -> None:
                             best_score, best_d, best_lam, best_hist = err_ch, d_try, lam, hist
                     d_use, lam_used, history = best_d, best_lam, best_hist
                 elif method in ("D", "E"):
-                    for e in list(gates):
-                        if e not in kept:
-                            del gates[e], ups[e], downs[e]
-                    d0, hist = cd_fit_down(fit_x, fit_ref, fit_slots_all, gates, ups, downs, lam_grid[0], args.sweeps, False)
+                    d0, hist = cd_fit_down(fit_x, fit_ref, fit_slots_all, gates, ups, downs, lam_init, args.sweeps, False)
                     newg, newu, newd, adam_hist, newrouter, snapshots = adam_finetune(
                         fit_x, fit_ref, fit_slots_all, gates, ups, d0, kept,
                         steps=args.adam_steps, lr=args.adam_lr, train_router=(method == "E"),
@@ -592,16 +617,28 @@ def main() -> None:
                         "evidence_type": "MEASURED_EWU_RECOVERY",
                     })
                 if method in ("D", "E") and snapshots:
-                    for ns, (sg, su, sd) in sorted(snapshots.items()):
+                    kindex_s = {e: i for i, e in enumerate(sorted(kept))}
+                    rows8s = torch.zeros(len(eval_rows), 8, dtype=torch.long)
+                    for e, sl in slots.items():
+                        if e in kindex_s:
+                            rows8s[sl["pos"], sl["col"]] = kindex_s[e]
+                    for ns, (sg, su, sd, sr) in sorted(snapshots.items()):
                         g_s = {**gates, **sg}
                         u_s = {**ups, **su}
+                        snap_w = {}
+                        if sr is not None:
+                            w8s = torch.softmax(torch.gather(xe_all @ sr.T, 1, rows8s), dim=1)
+                            for e, sl in slots.items():
+                                if e in kindex_s:
+                                    snap_w[e] = w8s[sl["pos"], sl["col"]]
                         est_s = torch.zeros(len(eval_rows), HID)
                         for e, sl in slots.items():
                             if e not in sd or e not in g_s:
                                 continue
                             xe = xe_all[sl["pos"]]
                             h = expert_h(xe, g_s[e], u_s[e])
-                            c = (h @ sd[e].T) * sl["p"].unsqueeze(1)
+                            pw = snap_w.get(e, sl["p"])
+                            c = (h @ sd[e].T) * pw.unsqueeze(1)
                             est_s.index_add_(0, sl["pos"], c)
                         for split in ("calfit", "calhold", "validation", "test"):
                             idx = pos_by_split[split]

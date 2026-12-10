@@ -91,11 +91,16 @@ def main() -> None:
     _assign, rows_by_split, domain_details, _excluded, split_meta = p8.document_splits(doc_ids, row_domain, rows_total)
 
     cal_rows = rows_by_split["calibration"]
-    cal_docs = list(rng.permutation(sorted({int(doc_ids[r]) for r in cal_rows})))
-    n_hold = max(1, min(int(round(0.15 * len(cal_docs))), len(cal_docs) - 1))
-    hold_docs = set(int(d) for d in cal_docs[:n_hold])
-    fit_rows = sorted(int(r) for r in cal_rows if int(doc_ids[r]) not in hold_docs)
-    calhold_rows = sorted(int(r) for r in cal_rows if int(doc_ids[r]) in hold_docs)
+    cal_chunks = list(rng.permutation(sorted({int(r) // 512 for r in cal_rows})))
+    n_hold = max(1, min(int(round(0.15 * len(cal_chunks))), len(cal_chunks) - 1))
+    hold_chunks = set(int(c) for c in cal_chunks[:n_hold])
+    fit_rows = sorted(int(r) for r in cal_rows if (int(r) // 512) not in hold_chunks)
+    calhold_rows = sorted(int(r) for r in cal_rows if (int(r) // 512) in hold_chunks)
+    if not fit_rows:
+        # degenerate tiny-capture case: a single calibration chunk cannot split;
+        # fall back to fitting on it with lambda selection disabled downstream
+        fit_rows = sorted(int(r) for r in cal_rows)
+        calhold_rows = []
     val_rows, test_rows = rows_by_split["validation"], rows_by_split["test"]
     eval_rows = sorted(set(fit_rows) | set(calhold_rows) | set(val_rows) | set(test_rows))
 
@@ -156,8 +161,15 @@ def main() -> None:
         h = p11.expert_h(xe_all[pos_idx], gates[e], ups[e])
         infl_scores[e] = float(cal_freq.get(e, 0)) * float(((h @ downs[e].T).norm(dim=1) * ps).mean())
 
-    order = sorted(needed, key=lambda e: (-infl_scores.get(e, 0.0), e))
-    kept = sorted(order[: args.k])
+    if args.method not in ("A", "B", "C"):
+        raise RuntimeError(f"physical pipeline supports methods A/B/C (analytic recovery); got {args.method}")
+    if args.selection == "frequency":
+        kept = sorted(freq_sorted[: args.k])
+    elif args.selection == "influence":
+        order = sorted(needed, key=lambda e: (-infl_scores.get(e, 0.0), e))
+        kept = sorted(order[: args.k])
+    else:
+        raise RuntimeError(f"unsupported selection {args.selection}")
     rlists, wmats = p11.student_routing_refill(logits_eval, kept, 8)
     slots = p11.build_expert_slots(rlists, wmats, kept)
     slots = {e: sl for e, sl in slots.items() if e in gates and len(sl["pos"]) > 0}
@@ -281,8 +293,15 @@ def main() -> None:
             }, indent=2))
             print(f"packed bits{bits}: {total} bytes for {len(entries)} experts", flush=True)
 
+    pareto_path = outdir / "MOE_PARETO.csv"
+    if pareto_path.exists():
+        existing = list(csv.DictReader(open(pareto_path)))
+        def rowkey(r):
+            return (r.get("layer"), r.get("selection"), r.get("k"), r.get("method"), r.get("bits"), r.get("stage"), r.get("split"))
+        newkeys = {rowkey(r) for r in pareto_rows}
+        pareto_rows = [r for r in existing if rowkey(r) not in newkeys] + pareto_rows
     keys = sorted({kk for r in pareto_rows for kk in r.keys()})
-    with open(outdir / "MOE_PARETO.csv", "w", newline="") as f:
+    with open(pareto_path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=keys)
         w.writeheader()
         for r in pareto_rows:
@@ -290,7 +309,19 @@ def main() -> None:
     if codec_vectors:
         np.savez(outdir / "CODEC_TEST_VECTORS.npz", **codec_vectors)
 
-    cand = {
+    cand_path = outdir / "MOE_CANDIDATE.json"
+    if cand_path.exists():
+        try:
+            combined = json.loads(cand_path.read_text())
+        except Exception:
+            combined = {"format_version": "1.0", "candidates": {}}
+    else:
+        combined = {"format_version": "1.0", "candidates": {}}
+    combined.setdefault("candidates", {})
+    combined["note"] = "diagnostic candidates; NOT quality-validated (see DECISION.md). kept_experts are layer-10 calibration-derived."
+    combined["diagnostic_baseline"] = "quantize-only control rows in MOE_PARETO.csv"
+    ckey = f"{args.selection}_k{args.k}_{args.method}"
+    combined["candidates"][ckey] = {
         "layer": layer, "selection": args.selection, "k": args.k, "method": args.method,
         "kept_experts": kept,
         "budget_bytes_projected_40layers": {
@@ -298,7 +329,7 @@ def main() -> None:
         },
         "note": "single-layer measured candidate; projection assumes uniform layer quality",
     }
-    (outdir / "MOE_CANDIDATE.json").write_text(json.dumps(cand, indent=2))
+    cand_path.write_text(json.dumps(combined, indent=2))
     print(f"physical done in {time.time()-t0:.0f}s", flush=True)
 
 
