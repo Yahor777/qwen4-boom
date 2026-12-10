@@ -181,7 +181,7 @@ def main():
         npz_payload[f"{arm}_routing_weights"] = weights[arm].astype(np.float32)
     OUT.mkdir(parents=True, exist_ok=True)
     with (OUT / "CAUSAL_ROUTER_CHANGES.csv").open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()), lineterminator="\n")
         w.writeheader(); w.writerows(rows)
     np.savez_compressed(
         OUT / "CAUSAL_ROUTER_CHANGES.npz",

@@ -202,7 +202,7 @@ def main():
 
     OUT.mkdir(parents=True, exist_ok=True)
     with (OUT / "TAIL_PREDICTION.csv").open("w", newline="") as fp:
-        w = csv.DictWriter(fp, fieldnames=list(out_rows[0].keys()))
+        w = csv.DictWriter(fp, fieldnames=list(out_rows[0].keys()), lineterminator="\n")
         w.writeheader(); w.writerows(out_rows)
     summary = {
         "classification": "MEASURED offline tail-prediction diagnostic; deployable-input restriction enforced",
