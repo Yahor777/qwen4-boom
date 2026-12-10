@@ -38,3 +38,22 @@ def test_pipeline_emits_bundle_spec_for_real_files(tmp_path):
     assert len(spec["sections"]) == 4
     result = json.loads((out / "pipeline_status.json").read_text())
     assert result["status"] == "INPUTS_PRESENT_ASSEMBLY_ALLOWED"
+
+
+def test_pipeline_removes_stale_bundle_spec_when_rerun_blocks(tmp_path):
+    mod = load_module()
+    paths = {}
+    for name in ["core", "experts", "ple", "vision"]:
+        p = tmp_path / f"{name}.bin"
+        p.write_bytes((name + "-format-test").encode())
+        paths[name] = p
+    out = tmp_path / "out"
+    argv = ["--output-dir", str(out)]
+    for name, p in paths.items():
+        argv += [f"--{name}", str(p), f"--{name}-codec", f"test.{name}"]
+    assert mod.main(argv) == 0
+    assert (out / "bundle_spec.json").exists()
+
+    paths["core"].unlink()
+    assert mod.main(argv) == 2
+    assert not (out / "bundle_spec.json").exists()

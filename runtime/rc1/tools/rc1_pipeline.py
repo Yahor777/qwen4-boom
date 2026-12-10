@@ -87,14 +87,18 @@ def main(argv=None):
         json.dump(result, f, indent=2)
         f.write("\n")
 
-    if not missing and not mismatches:
+    spec_path = out / "bundle_spec.json"
+    if missing or mismatches:
+        if spec_path.exists():
+            spec_path.unlink()
+    else:
         sections = []
         for name in REQUIRED + OPTIONAL:
             c = components[name]
             if c["status"] == "PRESENT":
                 sections.append({"name": name, "codec": c["codec"], "source": c["path"], "sha256": c["sha256"]})
         spec = {"schema_version": "qwen4-boom.bundle-spec.v1", "component_status": "USER_SUPPLIED_REAL_COMPONENTS_QUALITY_UNVERIFIED", "sections": sections}
-        with open(out / "bundle_spec.json", "w", encoding="utf-8") as f:
+        with open(spec_path, "w", encoding="utf-8") as f:
             json.dump(spec, f, indent=2)
             f.write("\n")
 
