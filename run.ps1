@@ -97,6 +97,8 @@ $cliArgs = @(
 )
 if ($Mmproj) { $cliArgs += @('--mmproj', $Mmproj) }
 
+$logParent = Split-Path -Parent $LogPath
+if ($logParent) { New-Item -ItemType Directory -Force $logParent | Out-Null }
 Invoke-CheckedToLog -File $LlamaCli -CommandArgs $cliArgs -Log $LogPath
 Write-Output "MODEL_GENERATES_REFERENCE_RUNTIME_LOG $LogPath"
 Write-Output 'NOTE: this validates the upstream reference runtime with real external GGUF files; it is not proof that the final compressed <=10GB RC1 exists.'
