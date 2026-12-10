@@ -293,7 +293,7 @@ def main():
             "artifact": "research/phase12/integration/REMOTE_METADATA_CHECK.json",
             "evidence": "MEASURED_REMOTE_GGUF_METADATA_RANGE_ONLY_NO_WEIGHT_PAYLOAD",
             "gsq_iq3xxs_vs_gufo_draft_tokenizer": "tokens, token_type and merges SHA256 all equal for both Q4_K_M and BF16 Gufo drafts",
-            "target_split_inventory": "shard1 has 911 tensors: 881 main-trunk tensors plus 30 NextN prediction-block tensors; shard2 has exactly one IQ4_NL per_layer_token_embd.weight tensor; complete split metadata count is 912",
+            "target_split_inventory": "shard1 has 911 tensors: 881 main-trunk tensors plus 30 NextN prediction-block tensors; SuperLogic shard2 has exactly one IQ4_NL per_layer_token_embd.weight tensor; ISTA BF16/Q8 ngram files also carry split shard2 metadata with complete count 912; complete split metadata count is 912",
             "draft_feature_metadata": "both Q4_K_M and BF16 drafts have legacy dflash.target_feature=hc_mixed but no dflash.target_feature_source key; patched runtime fallback selects attn_mix for 40-layer Qwen4Exp target according to upstream PR33695 semantics; end-to-end correctness remains unverified",
         },
         "quality_gates": {

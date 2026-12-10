@@ -1,6 +1,6 @@
 param(
     [ValidateSet('alpha_quality_reference_gsq_iq3xxs_bf16ple_dflash2bf16', 'alpha_standard_gsq_iq3xxs_q8ple_dflash2', 'alpha_standard_gsq_iq3xxs_dflash2', 'alpha_compact_reference_ud_iq1s_dflash2', 'flash2_engine_diagnostic')]
-    [string]$Profile = 'alpha_standard_gsq_iq3xxs_dflash2',
+    [string]$Profile = 'alpha_quality_reference_gsq_iq3xxs_bf16ple_dflash2bf16',
     [string]$Destination = "$env:USERPROFILE\qwen4-boom-models",
     [string]$ContractPath = "$PSScriptRoot\research\phase12\integration\PHASE12_CONTRACT.json",
     [switch]$VerifyOnly

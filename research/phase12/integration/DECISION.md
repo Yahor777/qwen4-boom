@@ -43,7 +43,7 @@ Integration deadlock разорван: теперь есть воспроизв�
 
 Скачаны только exact leading metadata ranges без weight payload: GSQ target shard1 `11,006,722` bytes, mandatory shard2/PLE `173` bytes, Q4_K_M draft `10,950,907` bytes и BF16 draft `10,950,907` bytes. Measured результат:
 
-- target architecture `qwen4exp`: shard1 tensor count `911` total in first shard: `881` main-trunk tensors plus `30` NextN prediction-block tensors; shard2 contains exactly one IQ4_NL `per_layer_token_embd.weight`; complete split tensor count is exactly `912`;
+- target architecture `qwen4exp`: shard1 tensor count `911` total in first shard: `881` main-trunk tensors plus `30` NextN prediction-block tensors; SuperLogic shard2 contains exactly one IQ4_NL `per_layer_token_embd.weight`; ISTA BF16/Q8 ngram files also carry correct split shard2 metadata (`split.no=1`, `split.count=2`, `split.tensors.count=912`); complete split tensor count is exactly `912`;
 - draft architecture `dflash`, tensor count `81`;
 - draft declared target layers `[20,24,28,32,36]`;
 - tokenizer tokens/token_type/merges SHA256 совпадают между GSQ IQ3_XXS target и обоими Gufo Q4_K_M/BF16 drafts;

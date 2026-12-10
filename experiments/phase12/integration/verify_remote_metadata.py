@@ -106,6 +106,12 @@ def main():
         'target_gsq_iq3xxs_shard2_ple': fetch_head(
             'SuperLogic/Qwen4-35B-A3B-Dflash2-GGUF', '2fd6dc3541d7c673ece1be452d4decac9208bd55',
             'standard/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf', 'gsq-iq3xxs-shard2.head', 173),
+        'target_ista_bf16_shard2_ple': fetch_head(
+            'ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF', '5ad37d0645bfce69cab202c1077fad1243e25bed',
+            'ngram/Qwen4-35B-A3B-ngram-BF16.gguf', 'ista-ngram-bf16.head', 173),
+        'target_ista_q8_shard2_ple': fetch_head(
+            'ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF', '5ad37d0645bfce69cab202c1077fad1243e25bed',
+            'ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf', 'ista-ngram-q8.head', 173),
         'draft_gufo_q4km': fetch_head(
             'gufo-org/Qwen4-35B-A3B-DFlash2-GGUF', '66d7eb473e4a26ce6331e7cf78a2551b439e341a',
             'Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf', 'gufo-dflash2-q4km.head', 10_950_907),
@@ -137,6 +143,18 @@ def main():
         'ple_tensor_name': shard2['first_tensor'],
         'ple_tensor_type_counts': shard2['tensor_type_counts'],
         'shard2_metadata_end_offset': shard2['metadata_end_offset'],
+        'alternative_bf16_ple_split_metadata': {
+            'split_no': out['target_ista_bf16_shard2_ple']['split_no'],
+            'split_count': out['target_ista_bf16_shard2_ple']['split_count'],
+            'split_tensors_count': out['target_ista_bf16_shard2_ple']['split_tensors_count'],
+            'tensor_type_counts': out['target_ista_bf16_shard2_ple']['tensor_type_counts'],
+        },
+        'alternative_q8_ple_split_metadata': {
+            'split_no': out['target_ista_q8_shard2_ple']['split_no'],
+            'split_count': out['target_ista_q8_shard2_ple']['split_count'],
+            'split_tensors_count': out['target_ista_q8_shard2_ple']['split_tensors_count'],
+            'tensor_type_counts': out['target_ista_q8_shard2_ple']['tensor_type_counts'],
+        },
     }
     out['evidence_type'] = 'MEASURED_REMOTE_GGUF_METADATA_RANGE_ONLY_NO_WEIGHT_PAYLOAD'
     OUT.write_text(json.dumps(out, indent=2, ensure_ascii=False) + '\n')
