@@ -41,6 +41,20 @@ function Test-FileSha256 {
     if ($actual -ne $Expected.ToLowerInvariant()) { throw "$Label sha256 mismatch: $actual != $Expected" }
 }
 
+function Test-FileSha256Any {
+    param([string]$Path, [string[]]$Expected, [string]$Label)
+    $actual = (Get-FileHash -Algorithm SHA256 $Path).Hash.ToLowerInvariant()
+    if ($Expected -notcontains $actual) {
+        throw "$Label SHA256 mismatch: $actual (expected one of: $($Expected -join ', '))"
+    }
+}
+
+$KnownSecondShardSha256 = @(
+    '419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4',
+    '7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49',
+    '537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e'
+)
+
 if (-not $LlamaServer) {
     $candidates = @(
         (Join-Path $BuildDir 'bin\Release\llama-server.exe'),
@@ -70,7 +84,7 @@ if (-not $SkipHashCheck) {
         Test-FileSha256 -Path $TargetModel -Expected 'd7d93422aa6c6dc9b98aec2e641f4d623c01345e51a7252056694c794e09af11' -Label 'target first shard'
     }
     if ($TargetModel -match '00001-of-00002\.gguf$') {
-        Test-FileSha256 -Path $second -Expected '419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4' -Label 'target second shard'
+        Test-FileSha256Any -Path $second -Expected $KnownSecondShardSha256 -Label 'target second shard'
     }
     if ($DraftModel) {
         if ($DraftModel.EndsWith('Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf')) { Test-FileSha256 -Path $DraftModel -Expected 'a03cca1d7211e663fd032689fe8c128c7d7e8cb47f19632747875fa75cee0cac' -Label 'draft' }

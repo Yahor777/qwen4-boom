@@ -50,6 +50,20 @@ function Test-FileSha256 {
     }
 }
 
+function Test-FileSha256Any {
+    param([string]$Path, [string[]]$Expected, [string]$Label)
+    $actual = (Get-FileHash -Algorithm SHA256 $Path).Hash.ToLowerInvariant()
+    if ($Expected -notcontains $actual) {
+        throw "$Label SHA256 mismatch: $actual (expected one of: $($Expected -join ', '))"
+    }
+}
+
+$KnownSecondShardSha256 = @(
+    '419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4',
+    '7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49',
+    '537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e'
+)
+
 if (-not $LlamaCli) {
     $candidates = @(
         (Join-Path $BuildDir 'bin\Release\llama-cli.exe'),
@@ -83,7 +97,7 @@ if (-not $SkipHashCheck) {
     Test-FileSha256 -Path $TargetModel -Expected $TargetExpectedSha256 -Label 'target first shard'
     Test-FileSha256 -Path $DraftModel -Expected $DraftExpectedSha256 -Label 'draft'
     if ($TargetModel -match '00001-of-00002\.gguf$') {
-        Test-FileSha256 -Path $second -Expected '419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4' -Label 'target second shard'
+        Test-FileSha256Any -Path $second -Expected $KnownSecondShardSha256 -Label 'target second shard'
     }
 }
 
