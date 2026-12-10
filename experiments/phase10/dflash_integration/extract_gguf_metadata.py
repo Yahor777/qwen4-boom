@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Extract tensor inventory from HTTP-range GGUF metadata heads; no weight payload is downloaded.
-The current artifact was produced from 16MiB leading ranges stored temporarily as /tmp/*.gguf.head.
+The current artifact was produced from leading metadata ranges cached in the user-owned ~/.cache/qwen4-boom directory.
 """
 import struct,json,hashlib,os,urllib.request
+from pathlib import Path
 from collections import Counter,defaultdict
 fixed={0:'B',1:'b',2:'H',3:'h',4:'I',5:'i',6:'f',7:'?',10:'Q',11:'q',12:'d'}
 names={0:'f32',1:'f16',2:'q4_0',3:'q4_1',6:'q5_0',7:'q5_1',8:'q8_0',9:'q8_1',10:'q2_k',11:'q3_k',12:'q4_k',13:'q5_k',14:'q6_k',15:'q8_k',16:'iq2_xxs',17:'iq2_xs',18:'iq3_xxs',19:'iq1_s',20:'iq4_nl',21:'iq3_s',22:'iq2_s',23:'iq4_xs',24:'i8',25:'i16',26:'i32',27:'i64',28:'f64',29:'iq1_m',30:'bf16'}
@@ -49,7 +50,7 @@ def parse(path,file_size,repo,filename):
 def ensure_range_head(repo, filename, cache):
     if os.path.exists(cache):
         return
-    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    os.makedirs(os.path.dirname(cache), mode=0o700, exist_ok=True)
     url='https://huggingface.co/'+repo+'/resolve/main/'+filename
     req=urllib.request.Request(url,headers={'Range':'bytes=0-16777215'})
     data=urllib.request.urlopen(req,timeout=60).read()
@@ -57,13 +58,13 @@ def ensure_range_head(repo, filename, cache):
         raise RuntimeError(f'short metadata range for {filename}: {len(data)}')
     with open(cache,'wb') as f: f.write(data)
 
-ensure_range_head('gufo-org/Qwen4-35B-A3B-DFlash2-GGUF','Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf','/tmp/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf.head')
-ensure_range_head('foobarbif/Qwen4-35B-A3B-DFlash2-GGUF','dflash2-Qwen4-35B-A3B-Q8_0.gguf','/tmp/dflash2-Qwen4-35B-A3B-Q8_0.gguf.head')
-ensure_range_head('unsloth/Qwen4-35B-A3B-GGUF','UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf','/tmp/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf.head')
+ensure_range_head('gufo-org/Qwen4-35B-A3B-DFlash2-GGUF','Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf',str(Path.home()/'.cache/qwen4-boom/gguf-heads/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf.head'))
+ensure_range_head('foobarbif/Qwen4-35B-A3B-DFlash2-GGUF','dflash2-Qwen4-35B-A3B-Q8_0.gguf',str(Path.home()/'.cache/qwen4-boom/gguf-heads/dflash2-Qwen4-35B-A3B-Q8_0.gguf.head'))
+ensure_range_head('unsloth/Qwen4-35B-A3B-GGUF','UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf',str(Path.home()/'.cache/qwen4-boom/gguf-heads/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf.head'))
 out={}
-out['q4_k_m']=parse('/tmp/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf.head',240356608,'gufo-org/Qwen4-35B-A3B-DFlash2-GGUF','Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf')
-out['q8_0']=parse('/tmp/dflash2-Qwen4-35B-A3B-Q8_0.gguf.head',431124512,'foobarbif/Qwen4-35B-A3B-DFlash2-GGUF','dflash2-Qwen4-35B-A3B-Q8_0.gguf')
-out['target_unsloth_ud_iq1_s_shard1']=parse('/tmp/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf.head',9752076384,'unsloth/Qwen4-35B-A3B-GGUF','UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf')
+out['q4_k_m']=parse(str(Path.home()/'.cache/qwen4-boom/gguf-heads/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf.head'),240356608,'gufo-org/Qwen4-35B-A3B-DFlash2-GGUF','Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf')
+out['q8_0']=parse(str(Path.home()/'.cache/qwen4-boom/gguf-heads/dflash2-Qwen4-35B-A3B-Q8_0.gguf.head'),431124512,'foobarbif/Qwen4-35B-A3B-DFlash2-GGUF','dflash2-Qwen4-35B-A3B-Q8_0.gguf')
+out['target_unsloth_ud_iq1_s_shard1']=parse(str(Path.home()/'.cache/qwen4-boom/gguf-heads/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf.head'),9752076384,'unsloth/Qwen4-35B-A3B-GGUF','UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf')
 out['cross_artifact']={'tokenizer_tokens_sha256_equal':out['q4_k_m']['kv']['tokenizer.ggml.tokens']['sha256']==out['q8_0']['kv']['tokenizer.ggml.tokens']['sha256'],'tokenizer_merges_sha256_equal':out['q4_k_m']['kv']['tokenizer.ggml.merges']['sha256']==out['q8_0']['kv']['tokenizer.ggml.merges']['sha256'],'token_type_sha256_equal':out['q4_k_m']['kv']['tokenizer.ggml.token_type']['sha256']==out['q8_0']['kv']['tokenizer.ggml.token_type']['sha256'],'q8_matches_target_tokens':out['q8_0']['kv']['tokenizer.ggml.tokens']['sha256']==out['target_unsloth_ud_iq1_s_shard1']['kv']['tokenizer.ggml.tokens']['sha256'],'q8_matches_target_merges':out['q8_0']['kv']['tokenizer.ggml.merges']['sha256']==out['target_unsloth_ud_iq1_s_shard1']['kv']['tokenizer.ggml.merges']['sha256'],'q8_matches_target_token_type':out['q8_0']['kv']['tokenizer.ggml.token_type']['sha256']==out['target_unsloth_ud_iq1_s_shard1']['kv']['tokenizer.ggml.token_type']['sha256']}
 open('results/phase10/dflash_integration/input_evidence/DFLASH_GGUF_METADATA_INVENTORY.json','w').write(json.dumps(out,indent=2,ensure_ascii=False))
 for k,v in out.items():
