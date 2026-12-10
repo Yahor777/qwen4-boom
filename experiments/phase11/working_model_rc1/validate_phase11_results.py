@@ -29,6 +29,7 @@ REQUIRED = [
     "REPRODUCE.md",
     "SOURCE_HASHES.json",
     "ADAPTER_RESULTS.csv",
+    "ADAPTIVE_LAYOUTS.json",
     "FUNCTIONAL_ADAPTER_BF16.npz",
     "PVQ_ENCODING_GRAM_BLOCKS.npz",
     "STREAMING_ENCODER_BENCH.json",
@@ -156,6 +157,13 @@ def main() -> None:
     check("pareto_ordering", row("uniform_pvq17") < row("causal_eq17") < row("reverse_causal_eq17"))
     check("pareto_small13_causal_gain", row("causal_small13_p8") < row("uniform_pvq13") < row("reverse_causal_small13"))
     check("pareto_h33_still_nonexact", row("diagnostic_uniform_h33_overbudget") > 0.20)
+
+    adaptive = json.loads((RESEARCH / "ADAPTIVE_LAYOUTS.json").read_text())
+    layout_reconciles = all(
+        int(lay["header_bytes"]) + int(lay["metadata_bytes_including_alignment"]) + int(lay["payload_bytes_including_alignment"]) == int(lay["total_bytes"])
+        for lay in adaptive["layouts"].values()
+    )
+    check("adaptive_layout_totals_reconcile", layout_reconciles)
 
     causal_summary = json.loads((RESEARCH / "HEAD_CAUSAL_SUMMARY.json").read_text())
     check("causal_summary_deterministic", "wall_time_s" not in causal_summary)

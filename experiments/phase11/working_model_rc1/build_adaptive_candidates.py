@@ -73,6 +73,8 @@ def layout_for_assignment(assignment: list[str]) -> dict:
     exact = 4096 + direct["metadata_len"] + direct["payload_len"]
     return {
         **nominal,
+        "header_bytes": 4096,
+        "nominal_header_bytes_unaligned": nominal["header_bytes"],
         "nominal_total_bytes_unaligned": nominal["total_bytes"],
         "total_bytes": exact,
         "total_decimal_gb": exact / 1e9,
