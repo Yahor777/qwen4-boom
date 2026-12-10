@@ -38,7 +38,7 @@ if (-not $SkipBuild) {
   if ($LASTEXITCODE -ne 0) { throw "CMake build failed; see $buildLog" }
 }
 
-$outDir = Join-Path $Root "local-results"
+$outDir = Join-Path $ScriptRoot "local-results"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $cpuCsv = Join-Path $outDir "INT4_CPU_LOCAL.csv"
 $cpuExe = Get-ChildItem -Path (Join-Path $Root $BuildDir) -Recurse -Filter "int4_cpu_benchmark*" |
