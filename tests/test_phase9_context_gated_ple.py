@@ -45,6 +45,27 @@ def test_phase9_nested_scalar_bitplanes_share_sign():
     assert np.all(np.sign(q1 + 1e-30) == np.sign(q2 + 1e-30))
 
 
+def test_phase9_spearman_uses_average_tie_ranks():
+    import sys
+    sys.path.insert(0, str(ROOT / "experiments" / "phase9" / "context_gated_ple"))
+    from phase9_common import average_ranks_np, spearman_np
+
+    assert np.allclose(average_ranks_np([1, 1, 2, 3, 3, 3]), [1.5, 1.5, 3.0, 5.0, 5.0, 5.0])
+    assert spearman_np([1, 1, 2], [3, 3, 4]) == spearman_np([1, 2, 1], [3, 4, 3])
+
+
+def test_phase9_crosshead_matrix_is_normalized():
+    import sys
+    sys.path.insert(0, str(ROOT / "experiments" / "phase9" / "context_gated_ple"))
+    from analyze_operator_structure import crosshead_matrix
+
+    rng = np.random.default_rng(0)
+    a = rng.normal(size=(32, 16 * 128)).astype(np.float32)
+    m = crosshead_matrix(a)
+    assert np.allclose(np.diag(m), 1.0, atol=2e-5)
+    assert np.all(m >= 0.0) and np.all(m <= 1.0 + 2e-5)
+
+
 def test_phase9_decision_has_no_end_to_end_claim():
     text = (ROOT / "research" / "phase9" / "context_gated_ple" / "DECISION.md").read_text(encoding="utf-8")
     assert "INCONCLUSIVE/BLOCKED" in text

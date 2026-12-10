@@ -108,7 +108,7 @@ def eval_scale_method(seqs: list[dict], w: dict[str, torch.Tensor], method: str,
         exact = decomposed_ple_forward(torch.from_numpy(s["embedding"]), torch.from_numpy(s["hidden"]), w)
         qout = decomposed_ple_forward(qemb, torch.from_numpy(s["hidden"]), w)
         oe = rel_l2(qout["out"], exact["out"]).numpy()
-        re = rel_l2(torch.from_numpy(qrows.reshape(len(rows), -1)), torch.from_numpy(s["embedding"])).numpy()
+        re = rel_l2(torch.from_numpy(qrows), torch.from_numpy(rows)).reshape(-1).numpy()
         row_errs.extend(re.tolist())
         out_errs.extend(oe.tolist())
         domain_out[s["domain"]].extend(oe.tolist())
@@ -116,6 +116,8 @@ def eval_scale_method(seqs: list[dict], w: dict[str, torch.Tensor], method: str,
     return {
         "row_rel_mean": float(np.mean(row_errs)),
         "row_rel_p90": float(np.percentile(row_errs, 90)),
+        "row_error_count": int(len(row_errs)),
+        "output_position_count": int(len(out_errs)),
         "output_rel_mean": float(np.mean(out_errs)),
         "output_rel_p90": float(np.percentile(out_errs, 90)),
         "output_rel_max": float(np.max(out_errs)),

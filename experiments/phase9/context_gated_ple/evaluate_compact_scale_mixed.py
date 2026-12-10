@@ -162,6 +162,7 @@ def main() -> None:
                     "validation_token_mean_output_rel_l2": float(np.mean(pos_records)),
                     "validation_p90_position_output_rel_l2": float(np.percentile(pos_records, 90)),
                     "validation_worst_position_output_rel_l2": float(np.max(pos_records)),
+                    "validation_p90_sequence_output_rel_l2": float(np.percentile(seq_means, 90)),
                     "validation_worst_sequence_output_rel_l2": float(np.max(seq_means)),
                     "validation_worst_domain_mean_output_rel_l2": float(max(np.mean(v) for v in domain_vals.values())),
                     "validation_majority_unseen_mean_output_rel_l2": float(np.mean(strat_vals["majority_unseen_union"])),
@@ -186,7 +187,7 @@ def main() -> None:
             "total_ple_bytes_including_index": r["bytes_per_row_exact_nominal"] * TOTAL_ROWS,
             "total_ple_decimal_gb": r["total_ple_decimal_gb_exact_nominal"],
             "validation_mean_output_rel_l2": r["validation_mean_output_rel_l2"],
-            "validation_p90_sequence_output_rel_l2": r["validation_p90_position_output_rel_l2"],
+            "validation_p90_sequence_output_rel_l2": r["validation_p90_sequence_output_rel_l2"],
             "validation_worst_sequence_output_rel_l2": r["validation_worst_sequence_output_rel_l2"],
             "evidence": r["evidence"],
         })

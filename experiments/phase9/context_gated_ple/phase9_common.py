@@ -180,8 +180,8 @@ def decomposed_ple_forward(
     value = emb @ w["value_proj"].t() if value_input is None else value_input
     key_normed = rms_norm_group(key, w["norm_key"], HIDDEN).unflatten(-1, (HC, HIDDEN))
     query_normed = rms_norm_group(hidden, w["norm_query"], HIDDEN).unflatten(-1, (HC, HIDDEN))
-    gate_pre = (key_normed * query_normed).sum(dim=-1, keepdim=True) / math.sqrt(HIDDEN)
-    gate_pre = gate_pre.abs().clamp_min(1e-6).sqrt() * gate_pre.sign()
+    gate_dot = (key_normed * query_normed).sum(dim=-1, keepdim=True) / math.sqrt(HIDDEN)
+    gate_pre = gate_dot.abs().clamp_min(1e-6).sqrt() * gate_dot.sign()
     if gate_override is not None:
         gate_used = gate_override
     else:
@@ -199,6 +199,7 @@ def decomposed_ple_forward(
         "key_normed": key_normed,
         "query_normed": query_normed,
         "value": value,
+        "gate_dot": gate_dot,
         "gate_pre": gate_pre,
         "gate": gate_sig,
         "gated": flat,
@@ -216,13 +217,22 @@ def cosine(a: torch.Tensor, b: torch.Tensor, dim: int = -1, eps: float = 1e-12) 
     return (a * b).sum(dim=dim) / ((torch.linalg.vector_norm(a, dim=dim) * torch.linalg.vector_norm(b, dim=dim)) + eps)
 
 
+def average_ranks_np(x: np.ndarray) -> np.ndarray:
+    x = np.asarray(x).reshape(-1)
+    vals, inverse, counts = np.unique(x, return_inverse=True, return_counts=True)
+    ends = np.cumsum(counts).astype(np.float64)
+    starts = ends - counts + 1.0
+    means = (starts + ends) / 2.0
+    return means[inverse]
+
+
 def spearman_np(x: np.ndarray, y: np.ndarray) -> float:
     x = np.asarray(x).reshape(-1)
     y = np.asarray(y).reshape(-1)
     if len(x) < 2 or np.all(x == x[0]) or np.all(y == y[0]):
         return float("nan")
-    rx = np.argsort(np.argsort(x)).astype(np.float64)
-    ry = np.argsort(np.argsort(y)).astype(np.float64)
+    rx = average_ranks_np(x)
+    ry = average_ranks_np(y)
     rx -= rx.mean(); ry -= ry.mean()
     return float((rx * ry).sum() / math.sqrt(float((rx * rx).sum() * (ry * ry).sum()) + 1e-30))
 

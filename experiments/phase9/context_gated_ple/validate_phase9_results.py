@@ -54,7 +54,12 @@ def main() -> None:
         fail("bad context joint spectrum shape")
     if float(np.mean([np.searchsorted(np.cumsum(s * s) / np.sum(s * s), 0.999) + 1 for s in spectra["context_joint_sv"]])) < 127.0:
         fail("context-joint rank999 unexpectedly low")
-    ok("operator spectra shape and near-full strict rank")
+    cross = spectra["context_joint_crosshead_normalized_interaction"]
+    if not np.allclose(np.diag(cross), 1.0, atol=2e-5):
+        fail("normalized cross-head diagonal is not one")
+    if float(np.max(cross)) > 1.0 + 2e-5 or float(np.min(cross)) < 0.0:
+        fail("normalized cross-head interaction outside [0,1]")
+    ok("operator spectra shape, strict rank, and normalized cross-head interaction")
 
     phys = json.loads((RESEARCH / "PHYSICAL_LAYOUT.json").read_text())
     if phys["exact_nominal_total_bytes"] != 2_894_923_104:
@@ -81,7 +86,10 @@ def main() -> None:
         fail("frequency compact candidate not better than random control")
     if float(freq["validation_majority_unseen_mean_output_rel_l2"]) >= float(rand["validation_majority_unseen_mean_output_rel_l2"]):
         fail("frequency compact candidate not better than random on unseen")
-    ok("compact mixed6 candidate and equal-byte random control consistency")
+    for r in compact:
+        if float(r["validation_p90_sequence_output_rel_l2"]) > float(r["validation_worst_sequence_output_rel_l2"]) + 1e-12:
+            fail("compact sequence p90 exceeds worst sequence")
+    ok("compact mixed6 candidate, controls, and sequence percentile consistency")
 
     scale = csvrows(RESEARCH / "SCALE_METADATA_PARETO.csv")
     base = next(r for r in scale if r["method"] == "bf16_scale_baseline")
@@ -90,7 +98,10 @@ def main() -> None:
         fail("scale codebook caused unexpected mean degradation")
     if float(cb["total_bytes_per_row"]) >= 18.0:
         fail("scale codebook does not save one byte/row")
-    ok("one-byte scale metadata Pareto")
+    for r in scale:
+        if int(r["row_error_count"]) != 16 * int(r["output_position_count"]):
+            fail("scale row errors are not measured per physical row")
+    ok("one-byte scale metadata Pareto and per-row error accounting")
 
     gates = csvrows(RESEARCH / "GATE_PREDICTABILITY.csv")
     s1v = next(r for r in gates if r.get("representation") == "scalar1" and r.get("split") == "validation")
@@ -106,7 +117,13 @@ def main() -> None:
     st = next(r for r in alloc if r["representation"] == "static7_frequency_joint")
     if float(dyn["validation_mean_output_rel_l2"]) < float(st["validation_mean_output_rel_l2"]):
         fail("unexpected dynamic oracle advantage; verify leakage")
-    ok("context-gated dynamic diagnostic consistent with static control")
+    if abs(float(dyn["validation_upgraded_row_fraction_of_position_rows"]) - 0.0703125) > 1e-9:
+        fail("dynamic position-row upgrade fraction is not the selected position fraction")
+    ablations = csvrows(RESEARCH / "KEY_VALUE_GATE_ABLATIONS.csv")
+    hconv = [float(r["conv_rel_mean"]) for r in ablations if r.get("component") == "H_D_oracle_exact_conv" and r.get("scope") == "sequence"]
+    if not hconv or max(hconv) != 0.0:
+        fail("exact-convolution oracle still reports convolution error")
+    ok("context-gated dynamic diagnostic and exact-convolution oracle consistency")
 
     adapt = csvrows(RESEARCH / "ROBUST_ADAPTATION.csv")
     if len(adapt) < 10 or not any(r["method"] == "value_rank16_tailweighted" for r in adapt):

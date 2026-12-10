@@ -312,7 +312,7 @@ Best exact-layout candidate:
 
 Scale compression is the real enabler: 2-byte BF16 scale ->1-byte per-head codebook index costs essentially no local quality (`{f(scalar1_scale['output_rel_mean'])}` -> `{f(cb_scale['output_rel_mean'])}`) and frees **160,003,584 bytes**, enough for 6.25% Scalar2 upgrades.
 
-Naive low-rank/shared latent compression is closed analytically for strict fidelity: context-joint mean rank99 **{spectra['mean_rank99']['context_joint']:.1f}/128**, mean rank99.9 **{spectra['mean_rank999']['context_joint']:.2f}/128**, max **128/128**; cross-head Gram share **{100*spectra['crosshead']['context_joint_crosshead_gram_frobenius']['cross_head_share']:.1f}%**. Independent per-head low-rank rows cannot capture this coupling.
+Naive low-rank/shared latent compression is closed analytically for strict fidelity: context-joint mean rank99 **{spectra['mean_rank99']['context_joint']:.1f}/128**, mean rank99.9 **{spectra['mean_rank999']['context_joint']:.2f}/128**, max **128/128**. Corrected normalized cross-head bilinear interaction is substantial: mean off-diagonal **{spectra['crosshead']['context_joint_crosshead_normalized_interaction']['mean_offdiag_normalized_interaction']:.3f}**, max **{spectra['crosshead']['context_joint_crosshead_normalized_interaction']['max_offdiag_normalized_interaction']:.3f}**. This coupling does not make independent row coding impossible by itself, but it means independent per-head error metrics cannot be treated as independent output-error evidence. Because each sigmoid gate stream is scalar across all 2048 value channels, gate amplification is channel-uniform; it scales the whole value projection rather than selecting value channels.
 
 ## Context-gated dynamic decoding
 
@@ -331,7 +331,7 @@ Bootstrap is intentionally wide because there are only two chunks per domain: mi
 ## 5. What information is irreversibly discarded?
 
 - Fine value magnitudes/directions, especially for rare/unseen rows; this is the dominant functional loss.
-- Cross-head coupled information: independent row coding cannot represent the large cross-head operator coupling.
+- Cross-head coupled sensitivity: shared-output interference means independent row-wise error guarantees do not directly bound functional output error.
 - Exact low-probability sign/magnitude details near quantization boundaries. Scale metadata is comparatively cheap to compress and is not the main loss.
 - Once deep magnitude bits were never serialized, no contextual decoder, gate, or adapter can reconstruct them for free.
 

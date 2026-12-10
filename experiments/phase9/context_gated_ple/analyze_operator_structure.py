@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -44,12 +45,19 @@ def singular_stats(a: np.ndarray) -> tuple[np.ndarray, dict]:
 
 
 def crosshead_matrix(a: np.ndarray) -> np.ndarray:
+    """Normalized bilinear cross-head interaction ||B_i^T B_j||_F.
+
+    Diagonal entries are approximately one. Off-diagonal entries measure how strongly
+    perturbations in two different input heads can interfere in the shared output space.
+    """
     out = np.zeros((HEADS, HEADS), dtype=np.float64)
     blocks = [a[:, h * WIDTH:(h + 1) * WIDTH].astype(np.float64) for h in range(HEADS)]
     grams = [b.T @ b for b in blocks]
+    gram_norms = [np.sqrt(np.sum(g * g)) for g in grams]
     for i in range(HEADS):
         for j in range(HEADS):
-            out[i, j] = np.sqrt(np.sum(grams[i] * grams[j]))
+            cross = blocks[i].T @ blocks[j]
+            out[i, j] = np.sqrt(np.sum(cross * cross)) / math.sqrt(gram_norms[i] * gram_norms[j] + 1e-30)
     return out.astype(np.float32)
 
 
@@ -82,12 +90,15 @@ def main() -> None:
             # z=sign(r)*sqrt(|r|), dz/dr=0.5/sqrt(|r|); sigmoid derivative is included.
             qn = d["query_normed"].reshape(-1, HC * HIDDEN)
             gate = d["gate"].reshape(-1, HC, 1)
-            pre = d["gate_pre"].reshape(-1, HC, 1)
-            deriv = (gate * (1.0 - gate)) * (0.5 / torch.sqrt(pre.abs() + 1e-6)) / float(np.sqrt(HIDDEN))
+            raw_pre = d["gate_dot"].reshape(-1, HC, 1)
+            deriv = (gate * (1.0 - gate)) * (0.5 / torch.sqrt(raw_pre.abs() + 1e-6)) / float(np.sqrt(HIDDEN))
             sens = (qn.reshape(-1, HC, HIDDEN).abs() * deriv).reshape(-1, HC * HIDDEN)
             cal_gate_rows.append(sens)
             cal_query_rows.append(qn.abs() / float(np.sqrt(HIDDEN)))
-            cal_value_gate_rows.append(gate.expand(-1, HC, HIDDEN).reshape(-1, HC * HIDDEN).reshape(-1, HIDDEN, HC).mean(dim=-1))
+            # Every value output channel is broadcast through all four hyper-connection gates;
+            # use the per-position RMS amplification across those streams.
+            gate_amp = gate.squeeze(-1).pow(2).mean(dim=1).sqrt()
+            cal_value_gate_rows.append(gate_amp[:, None].expand(-1, HIDDEN))
 
     key_w = w["key_proj"].float().numpy()
     value_w = w["value_proj"].float().numpy()
@@ -130,10 +141,10 @@ def main() -> None:
             spectra[f"{name}_rank_summary"].append(st)
 
     cross = {
-        "key_crosshead_gram_frobenius": crosshead_matrix(key_w),
-        "value_crosshead_gram_frobenius": crosshead_matrix(value_w),
-        "joint_crosshead_gram_frobenius": crosshead_matrix(joint_w),
-        "context_joint_crosshead_gram_frobenius": crosshead_matrix(joint_weighted),
+        "key_crosshead_normalized_interaction": crosshead_matrix(key_w),
+        "value_crosshead_normalized_interaction": crosshead_matrix(value_w),
+        "joint_crosshead_normalized_interaction": crosshead_matrix(joint_w),
+        "context_joint_crosshead_normalized_interaction": crosshead_matrix(joint_weighted),
     }
     arrays = {
         "key_sv": np.stack(spectra["key_sv"]),
@@ -158,11 +169,12 @@ def main() -> None:
     cross_summary = {}
     for name, mat in cross.items():
         m = mat.astype(np.float64)
-        within = float(np.sum(np.diag(m)) / (np.sum(m) + 1e-30))
+        offdiag = m[~np.eye(HEADS, dtype=bool)]
         cross_summary[name] = {
-            "within_head_share_of_crossgram_frobenius_sum": within,
-            "cross_head_share": 1.0 - within,
-            "mean_offdiag_over_diag": float((np.sum(m) - np.sum(np.diag(m))) / (HEADS * (HEADS - 1)) / (np.sum(np.diag(m)) / HEADS + 1e-30)),
+            "mean_offdiag_normalized_interaction": float(np.mean(offdiag)),
+            "p90_offdiag_normalized_interaction": float(np.percentile(offdiag, 90)),
+            "max_offdiag_normalized_interaction": float(np.max(offdiag)),
+            "mean_diag_normalized_interaction": float(np.mean(np.diag(m))),
         }
 
     structure = {
@@ -216,7 +228,7 @@ def main() -> None:
             "max_rank999": {k: max_rank(k, "rank999") for k in ("key", "value", "joint", "context_key", "context_value", "context_joint")},
             "mean_effective_rank": {k: float(np.mean([x["effective_rank_participation"] for x in spectra[f"{k}_rank_summary"]])) for k in ("key", "value", "joint", "context_key", "context_value", "context_joint")},
             "crosshead": cross_summary,
-            "context_weighting_definition": "calibration-only first-order row scaling: key rows weighted by RMS(sigmoid'(gate)*signed-sqrt derivative*abs(normed_query)/sqrt(2048)); value rows weighted by RMS(sigmoid(gate)) before norm/conv. This is a functional approximation, not exact nonlinear Jacobian.",
+            "context_weighting_definition": "calibration-only first-order row scaling: key rows weighted by RMS(sigmoid'(gate)*signed-sqrt derivative*abs(normed_query)/sqrt(2048)); value rows weighted by RMS amplification across all four sigmoid gate streams before norm/conv. This is a functional approximation, not exact nonlinear Jacobian.",
         },
         "low_rank_physical_implications": {
             "input_width_per_row": WIDTH,

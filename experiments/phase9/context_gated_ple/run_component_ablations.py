@@ -219,6 +219,7 @@ def main() -> None:
             }
             # Oracle additive-convolution diagnostic: quantized direct gated value plus exact convolution.
             hvar = dict(variants["D_quantK_quantV"])
+            hvar["conv"] = exact["conv"]
             hvar["out"] = hvar["gated"] + exact["conv"]
             variants["H_D_oracle_exact_conv"] = hvar
             # Copies make the logical E/F interventions explicit while preserving the alias warning.

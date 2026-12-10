@@ -149,7 +149,7 @@
     "input_width_per_row": 128,
     "interpretation": "ranks near 128 mean naive independent per-head low-rank projection cannot materially reduce unquantized row payload.",
     "max_rank999_context_joint": 128,
-    "mean_rank999_context_joint": 127.8125
+    "mean_rank999_context_joint": 128.0
   },
   "operator": {
     "convolution": "depthwise causal conv over 8192 channels, kernel=4, dilation=ngram_size=3, SiLU; zero/padded history at sequence start and recurrent state in chunked runtime",
@@ -164,33 +164,37 @@
     "value": "value[seq,2048] = emb @ value_proj.T, value_proj shape [2048,2048]"
   },
   "operator_spectra_summary": {
-    "context_weighting_definition": "calibration-only first-order row scaling: key rows weighted by RMS(sigmoid'(gate)*signed-sqrt derivative*abs(normed_query)/sqrt(2048)); value rows weighted by RMS(sigmoid(gate)) before norm/conv. This is a functional approximation, not exact nonlinear Jacobian.",
+    "context_weighting_definition": "calibration-only first-order row scaling: key rows weighted by RMS(sigmoid'(gate)*signed-sqrt derivative*abs(normed_query)/sqrt(2048)); value rows weighted by RMS amplification across all four sigmoid gate streams before norm/conv. This is a functional approximation, not exact nonlinear Jacobian.",
     "crosshead": {
-      "context_joint_crosshead_gram_frobenius": {
-        "cross_head_share": 0.9252616539267942,
-        "mean_offdiag_over_diag": 0.8253341624842349,
-        "within_head_share_of_crossgram_frobenius_sum": 0.07473834607320587
+      "context_joint_crosshead_normalized_interaction": {
+        "max_offdiag_normalized_interaction": 0.5398240685462952,
+        "mean_diag_normalized_interaction": 1.0,
+        "mean_offdiag_normalized_interaction": 0.2612672676642736,
+        "p90_offdiag_normalized_interaction": 0.536232715845108
       },
-      "joint_crosshead_gram_frobenius": {
-        "cross_head_share": 0.9224197069902523,
-        "mean_offdiag_over_diag": 0.7926580932732091,
-        "within_head_share_of_crossgram_frobenius_sum": 0.0775802930097477
+      "joint_crosshead_normalized_interaction": {
+        "max_offdiag_normalized_interaction": 0.6723742485046387,
+        "mean_diag_normalized_interaction": 1.0,
+        "mean_offdiag_normalized_interaction": 0.6020742401480674,
+        "p90_offdiag_normalized_interaction": 0.6547744750976563
       },
-      "key_crosshead_gram_frobenius": {
-        "cross_head_share": 0.9144742725023909,
-        "mean_offdiag_over_diag": 0.7128258745517679,
-        "within_head_share_of_crossgram_frobenius_sum": 0.0855257274976091
+      "key_crosshead_normalized_interaction": {
+        "max_offdiag_normalized_interaction": 0.7299657464027405,
+        "mean_diag_normalized_interaction": 1.0,
+        "mean_offdiag_normalized_interaction": 0.6834271937608719,
+        "p90_offdiag_normalized_interaction": 0.7172811150550842
       },
-      "value_crosshead_gram_frobenius": {
-        "cross_head_share": 0.9345177957695281,
-        "mean_offdiag_over_diag": 0.9514216437394087,
-        "within_head_share_of_crossgram_frobenius_sum": 0.06548220423047188
+      "value_crosshead_normalized_interaction": {
+        "max_offdiag_normalized_interaction": 0.5402064323425293,
+        "mean_diag_normalized_interaction": 1.0,
+        "mean_offdiag_normalized_interaction": 0.2609645729263624,
+        "p90_offdiag_normalized_interaction": 0.536639130115509
       }
     },
     "max_rank99": {
-      "context_joint": 123,
-      "context_key": 124,
-      "context_value": 123,
+      "context_joint": 126,
+      "context_key": 120,
+      "context_value": 126,
       "joint": 127,
       "key": 126,
       "value": 126
@@ -204,25 +208,25 @@
       "value": 128
     },
     "mean_effective_rank": {
-      "context_joint": 88.35131087951352,
-      "context_key": 4.92844645047526,
-      "context_value": 88.32565090817525,
+      "context_joint": 120.18016314475449,
+      "context_key": 9.02451981581866,
+      "context_value": 120.13109526401729,
       "joint": 80.54908375778567,
       "key": 65.09408402556079,
       "value": 120.13109526121094
     },
     "mean_rank99": {
-      "context_joint": 121.5,
-      "context_key": 122.875,
-      "context_value": 121.5,
+      "context_joint": 125.5625,
+      "context_key": 118.125,
+      "context_value": 125.5,
       "joint": 127.0,
       "key": 126.0,
       "value": 125.5
     },
     "mean_rank999": {
-      "context_joint": 127.8125,
-      "context_key": 128.0,
-      "context_value": 127.8125,
+      "context_joint": 128.0,
+      "context_key": 127.5,
+      "context_value": 128.0,
       "joint": 128.0,
       "key": 128.0,
       "value": 128.0
@@ -233,7 +237,7 @@
     "llama_cpp_reference": "ggml-org/llama.cpp 017c3a785bf2118947b3593f5f7696d4225f0306 src/models/qwen4exp.cpp build_inp_ple/build_ple",
     "local_exact_reference": "experiments/phase5/ple_compensation/phase5_common.py::ple_forward"
   },
-  "wall_time_s": 4.91841721534729,
+  "wall_time_s": 7.1597065925598145,
   "weight_shapes": {
     "conv1d": [
       8192,
