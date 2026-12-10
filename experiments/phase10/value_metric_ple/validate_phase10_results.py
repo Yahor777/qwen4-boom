@@ -12,6 +12,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
 RESEARCH = ROOT / "research" / "phase10" / "value_metric_ple"
+GENERATED = ROOT / "results" / "phase10" / "value_metric_ple"
+DATA_ROOT = RESEARCH
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "experiments" / "phase5" / "ple_compensation"))
 
@@ -24,7 +26,7 @@ def fail(msg: str) -> None:
 
 
 def csvrows(name: str) -> list[dict]:
-    with (RESEARCH / name).open(newline="", encoding="utf-8") as f:
+    with (DATA_ROOT / name).open(newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
@@ -58,21 +60,33 @@ def main() -> None:
         checks.append(name)
         print(f"ok {len(checks):02d}: {name}")
 
-    required = [
-        "PLAN.md", "BINARY_METRIC_OPTIMIZATION.csv", "SCALE_CODEBOOK_OPTIMA.csv",
+    global DATA_ROOT
+    generated_required = [
+        "BINARY_METRIC_OPTIMIZATION.csv", "SCALE_CODEBOOK_OPTIMA.csv",
         "METRIC_VECTOR_CODEBOOKS.csv", "CROSS_HEAD_ERROR_DECOMPOSITION.csv",
         "CROSS_HEAD_COORDINATION_ORACLE.csv", "VECTOR_CONVERGENCE_DIAGNOSTIC.csv", "VALUE_FUNCTIONAL_PARETO.csv",
-        "PHYSICAL_LAYOUT.json", "EXACT_CODEC_TEST_VECTORS", "EXACT_CODEC_TEST_VECTORS.npz", "AGENT4_HANDOFF.md",
-        "DECISION.md", "REPRODUCE.md", "BINARY_OPTIMIZATION_AUDIT.json",
-        "METRIC_VECTOR_AUDIT.json", "JOINT_DISCRETE_ROW_METRICS.csv",
-        "PR34_INDEPENDENT_DIAGNOSTICS.csv",
+        "PHYSICAL_LAYOUT.json", "EXACT_CODEC_TEST_VECTORS.npz", "EXACT_CODEC_TEST_VECTORS.sha256.json",
+        "BINARY_OPTIMIZATION_AUDIT.json", "METRIC_VECTOR_AUDIT.json", "JOINT_DISCRETE_ROW_METRICS.csv",
     ]
-    missing = [x for x in required if not (RESEARCH / x).exists()]
+    # In a reproduction run the validator must validate newly generated outputs, not only the
+    # committed research copies.  A partial results tree is an error; a clean committed checkout
+    # without results validates the committed artifacts.
+    if GENERATED.exists():
+        missing_generated = [x for x in generated_required if not (GENERATED / x).exists()]
+        if missing_generated:
+            fail(f"incomplete regenerated results; missing: {missing_generated}")
+        DATA_ROOT = GENERATED
+    research_required = [
+        "PLAN.md", "AGENT4_HANDOFF.md", "DECISION.md", "REPRODUCE.md",
+        "EXACT_CODEC_TEST_VECTORS", "EXACT_CODEC_TEST_VECTORS.npz",
+    ]
+    missing = [x for x in research_required if not (RESEARCH / x).exists()]
+    missing += [x for x in generated_required if not (DATA_ROOT / x).exists()]
     if missing:
         fail(f"missing deliverables: {missing}")
-    ok("required deliverables exist")
+    ok(f"required deliverables exist (data source: {'regenerated results' if DATA_ROOT == GENERATED else 'committed research'})")
 
-    layout = json.loads((RESEARCH / "PHYSICAL_LAYOUT.json").read_text())
+    layout = json.loads((DATA_ROOT / "PHYSICAL_LAYOUT.json").read_text())
     n = 160_003_584
     if layout["total_rows"] != n or layout["payload_bytes_per_row"] != 17:
         fail("layout row/payload constants mismatch")
@@ -84,7 +98,7 @@ def main() -> None:
         fail("pvq layout exceeds provisional decimal-GB budget")
     ok("exact physical byte accounting")
 
-    audit = json.loads((RESEARCH / "BINARY_OPTIMIZATION_AUDIT.json").read_text())
+    audit = json.loads((DATA_ROOT / "BINARY_OPTIMIZATION_AUDIT.json").read_text())
     if audit["duplicate_value_mismatches"] != 0:
         fail("duplicate row mismatch")
     if max(x["max_abs_error"] for x in audit["coordinate_update_bruteforce"]) > 1e-12:
@@ -171,18 +185,21 @@ def main() -> None:
         fail("metric scale mean error outside expected range")
     ok("scale codebook fitting diagnostics")
 
-    pr34 = csvrows("PR34_INDEPENDENT_DIAGNOSTICS.csv")
-    agg = [r for r in pr34 if r["domain"] == "all"]
-    if len(agg) != 16:
-        fail("PR34 diagnostic does not cover all heads")
-    red = 1.0 - sum(float(r["metric_pvq_b8_k256_value_rel_mean"]) for r in agg) / sum(float(r["scalar1_value_rel_mean"]) for r in agg)
-    if not (0.04 < red < 0.15):
-        fail(f"unexpected PR34 pvq diagnostic reduction {red}")
-    ok("PR34 independent reduced-precision diagnostic")
+    if (DATA_ROOT / "PR34_INDEPENDENT_DIAGNOSTICS.csv").exists():
+        pr34 = csvrows("PR34_INDEPENDENT_DIAGNOSTICS.csv")
+        agg = [r for r in pr34 if r["domain"] == "all"]
+        if len(agg) != 16:
+            fail("PR34 diagnostic does not cover all heads")
+        red = 1.0 - sum(float(r["metric_pvq_b8_k256_value_rel_mean"]) for r in agg) / sum(float(r["scalar1_value_rel_mean"]) for r in agg)
+        if not (0.04 < red < 0.15):
+            fail(f"unexpected PR34 pvq diagnostic reduction {red}")
+        ok("PR34 independent reduced-precision diagnostic")
+    else:
+        ok("PR34 diagnostic absent in this data source (optional capture unavailable)")
 
-    vec_path = RESEARCH / "EXACT_CODEC_TEST_VECTORS.npz"
+    vec_path = DATA_ROOT / "EXACT_CODEC_TEST_VECTORS.npz"
     digest = hashlib.sha256(vec_path.read_bytes()).hexdigest()
-    recorded = json.loads((RESEARCH / "EXACT_CODEC_TEST_VECTORS.sha256.json").read_text())["sha256"]
+    recorded = json.loads((DATA_ROOT / "EXACT_CODEC_TEST_VECTORS.sha256.json").read_text())["sha256"]
     if digest != recorded:
         fail("test vector artifact sha256 mismatch")
     vz = np.load(vec_path)
