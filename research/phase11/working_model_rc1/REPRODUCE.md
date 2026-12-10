@@ -28,10 +28,13 @@ research/phase11/working_model_rc1/MANIFEST.json
 ```bash
 python3 -m pytest -q \
   runtime/rc1/tests \
+  experiments/phase10/dflash_integration/test_exactness.py \
+  experiments/phase10/dflash_integration/test_phase10_outputs.py \
+  experiments/phase9/execution_breakthrough/test_phase9_outputs.py \
   experiments/phase11/working_model_rc1/test_phase11_kernels.py
 ```
 
-Observed in this session: **19 passed**.
+Observed in this session: **35 passed**.
 
 The kernel test compiles and runs `int4_q4p20_cpu_reference.cpp` when a C++ compiler is available and compiles all three `.comp` shaders when `glslangValidator` is available. It does not execute Vulkan on a GPU.
 
@@ -74,7 +77,7 @@ Observed: all three compile. SPIR-V files are build artifacts and are intentiona
 Attempt Vulkan execution on VM:
 
 ```bash
-/tmp/qwen4phase11-build/vulkan_int4_bench int4 /tmp/int4_q4p20_tiled.spv 64 512 2 2 512
+/tmp/qwen4phase11-build/vulkan_int4_bench q4p20 /tmp/int4_q4p20_tiled.spv 64 512 2 2 512
 ```
 
 Observed: `VULKAN_BENCH_BLOCKED`, because the VM has no usable Vulkan device/driver. This is not RX570 evidence.
