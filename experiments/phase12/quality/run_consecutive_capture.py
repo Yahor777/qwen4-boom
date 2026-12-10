@@ -42,6 +42,25 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def sha256_cached(path):
+    path = Path(path)
+    cache_path = DATA / ".sha256-cache.json"
+    try:
+        cache = json.loads(cache_path.read_text())
+    except Exception:
+        cache = {}
+    key = str(path)
+    stat = path.stat()
+    ent = cache.get(key, {})
+    if ent.get("size") == stat.st_size and ent.get("mtime_ns") == stat.st_mtime_ns and ent.get("sha256"):
+        return ent["sha256"]
+    digest = sha256_file(path)
+    cache[key] = {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns, "sha256": digest}
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    cache_path.write_text(json.dumps(cache, indent=2) + "\n")
+    return digest
+
+
 def vram_used_mib():
     try:
         out = subprocess.check_output(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"], text=True, timeout=2)
@@ -427,13 +446,13 @@ def artifact_manifest():
             key_files.append(DATA / f"{stem}_{part}.f32")
     for path in key_files:
         if path.exists() and path.is_file():
-            entries[str(path)] = {"size": path.stat().st_size, "sha256": sha256_file(path)}
+            entries[str(path)] = {"size": path.stat().st_size, "sha256": sha256_cached(path)}
     manifest = {
-        "corpus": str(CORPUS), "corpus_sha256": sha256_file(CORPUS),
+        "corpus": str(CORPUS), "corpus_sha256": sha256_cached(CORPUS),
         "reference_kld": str(REFSEQ),
-        "reference_kld_sha256": sha256_file(REFSEQ) if REFSEQ.exists() else "missing",
-        "original_parallel_reference_kld_sha256": sha256_file(REF) if REF.exists() else "unavailable_not_required",
-        "core_sha256": sha256_file(CORE), "ple_sha256": sha256_file(PLE),
+        "reference_kld_sha256": sha256_cached(REFSEQ) if REFSEQ.exists() else "missing",
+        "original_parallel_reference_kld_sha256": sha256_cached(REF) if REF.exists() else "unavailable_not_required",
+        "core_sha256": sha256_cached(CORE), "ple_sha256": sha256_cached(PLE),
         "chunks": CHUNKS, "context_tokens": 512, "batch_tokens": 512, "seed": 20261210,
         "layers": LAYERS, "positions": CHUNKS * 512, "hidden_width": 8192, "ffn_width": WIDTH,
         "split": {"calibration_chunks": [0, 1, 2, 3], "validation_chunks": [4, 5, 6], "domains": DOMAINS},
