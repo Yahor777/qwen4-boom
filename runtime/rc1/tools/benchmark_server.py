@@ -239,7 +239,8 @@ def run_mode(args, speculative):
             timings = data.get("timings") or {}
             if not text:
                 text = response_text(data)
-            outputs.append({"run": run, "prompt": prompt, "text": text, "reasoning_content": data.get("reasoning_content", "")})
+            finish_reason = ((data.get("choices") or [data.get("last_choice", {})])[0].get("finish_reason"))
+            outputs.append({"run": run, "prompt": prompt, "text": text, "reasoning_content": data.get("reasoning_content", ""), "finish_reason": finish_reason})
             metric_prompt_tokens = after.get("prompt_tokens_total", 0.0) - before.get("prompt_tokens_total", 0.0)
             metric_pred_tokens = after.get("tokens_predicted_total", 0.0) - before.get("tokens_predicted_total", 0.0)
             metric_prompt_s = after.get("prompt_seconds_total", 0.0) - before.get("prompt_seconds_total", 0.0)
@@ -276,7 +277,7 @@ def run_mode(args, speculative):
                 "mean_accepted_tokens_per_step": (1.0 + accepted_draft / verif_steps) if verif_steps else None,
                 "client_output_event_p50_seconds": p50_step,
                 "client_output_event_p95_seconds": p95_step,
-                "finish_reason": ((data.get("choices") or [data.get("last_choice", {})])[0].get("finish_reason")),
+                "finish_reason": finish_reason,
                 "server_log": str(server_log),
             })
     finally:
@@ -353,10 +354,17 @@ def main(argv=None):
         for b, sp in zip(outputs_by_mode["baseline"], outputs_by_mode["speculative"]):
             if b["run"] == sp["run"] and (b["text"] != sp["text"] or b.get("reasoning_content", "") != sp.get("reasoning_content", "")):
                 mismatches.append({"run": b["run"], "baseline_chars": len(b["text"]), "speculative_chars": len(sp["text"]), "baseline_reasoning_chars": len(b.get("reasoning_content", "")), "speculative_reasoning_chars": len(sp.get("reasoning_content", ""))})
+        truncated = [
+            {"run": b["run"], "baseline_finish_reason": b.get("finish_reason"), "speculative_finish_reason": sp.get("finish_reason")}
+            for b, sp in zip(outputs_by_mode["baseline"], outputs_by_mode["speculative"])
+            if b["run"] == sp["run"] and (b.get("finish_reason") != "stop" or sp.get("finish_reason") != "stop")
+        ]
+        status = "FAIL" if mismatches else ("INCONCLUSIVE_TRUNCATED" if truncated else "PASS")
         greedy_equivalence = {
-            "status": "PASS" if not mismatches else "FAIL",
+            "status": status,
             "mismatches": mismatches,
-            "note": "exact answer and reasoning_content equality for fixed greedy prompts; numerical logits equivalence is not measured by this harness",
+            "truncated_pairs": truncated,
+            "note": "exact answer and reasoning_content equality for fixed greedy prompts; pairs ending before stop are inconclusive; numerical logits equivalence is not measured by this harness",
         }
     outputs_path = args.output_dir / "generation_outputs.json"
     with open(outputs_path, "w", encoding="utf-8") as f:
