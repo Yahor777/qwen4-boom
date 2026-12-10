@@ -34,7 +34,7 @@ python3 -m pytest -q \
   experiments/phase11/working_model_rc1/test_phase11_kernels.py
 ```
 
-Observed in this session: **35 passed**.
+Observed in this session: **37 passed**.
 
 The kernel test compiles and runs `int4_q4p20_cpu_reference.cpp` when a C++ compiler is available and compiles all three `.comp` shaders when `glslangValidator` is available. It does not execute Vulkan on a GPU.
 
