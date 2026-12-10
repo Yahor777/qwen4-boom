@@ -434,6 +434,10 @@ def artifact_manifest():
     for run in ("reference_imatrix", "student_imatrix"):
         for layer in LAYERS:
             key_files.append(DATA / run / f"blk_{layer}_ffn_gate_exps_weight.bin")
+            key_files.append(DATA / run / f"blk_{layer}_ffn_gate_exps_weight.csv")
+            for chunk in range(CHUNKS):
+                key_files.append(DATA / run / f"blk_{layer}_ffn_gate_exps_weight_ids_chunk{chunk}.bin")
+                key_files.append(DATA / run / f"blk_{layer}_ffn_gate_exps_weight_ids_chunk{chunk}.csv")
         key_files.append(DATA / run / "capture_fingerprint.json")
     for run in ("reference_perplexity", "exact_control", "student_perplexity"):
         for layer in LAYERS:
