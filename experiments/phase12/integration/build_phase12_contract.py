@@ -327,6 +327,12 @@ def main():
         "runtime/rc1/tools/benchmark_server.py",
         "experiments/phase12/integration/build_phase12_contract.py",
         "experiments/phase12/integration/verify_remote_metadata.py",
+        "experiments/phase11/working_model_rc1/vulkan_int4_bench.cpp",
+        "experiments/phase11/working_model_rc1/int4_q4p20_cpu_reference.cpp",
+        "experiments/phase11/working_model_rc1/vulkan/int4_q4_0_tiled.comp",
+        "experiments/phase11/working_model_rc1/vulkan/int4_q4p20_tiled.comp",
+        "experiments/phase11/working_model_rc1/vulkan/int4_q4p20_wave64_subgroup.comp",
+        "experiments/phase9/execution_breakthrough/vulkan/int4_routed_matvec.comp",
         "experiments/phase12/integration/patches/llama-master-39e074877-dflash2-backport.patch",
     ]:
         path = ROOT / name
