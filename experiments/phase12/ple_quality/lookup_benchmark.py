@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import zstandard as zstd
 
-from phase12_common import OUT, json_dump, load_all, write_csv
+from phase12_common import OUT, PLE_HEAD_VOCAB_SIZES, json_dump, load_all, write_csv
 from ple_codecs import codec_specs, decode_rows, encode_rows
 from phase12_common import generic_direct_layout
 from lossless_compression_audit import HEADER, MAGIC, block_transform
@@ -161,11 +161,12 @@ def main() -> None:
             # unlike this bounded sparse archive it does not need per-row row-id/head arrays.
             # It remains an estimate because full-table zstd entropy need not equal the
             # bounded/random sample, not a substitute for a real file.
+            block_count_full_table = sum((int(n) + block - 1) // block for n in PLE_HEAD_VOCAB_SIZES)
             compressed_total_estimate = int(round(
                 full_layout["total_bytes"]
                 - 160_003_086 * payload_len
                 + 160_003_086 * payload_len * payload_ratio
-                + 160_003_086 * (16.0 / block)
+                + block_count_full_table * 16
                 + 4096
             ))
             coldz = timed_lookups(lambda i: reader.row_payload(i), random_indices[:2048], batch=256)
