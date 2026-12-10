@@ -449,6 +449,10 @@ def main() -> None:
             all_rr = np.concatenate([slot_data[s][0] for s in ["calibration", "validation", "test"]])
             if len(all_rr) == 0:
                 continue
+            all_pw = torch.tensor(
+                [float(probs[int(row), int(col)]) for split in ["calibration", "validation", "test"] for row, col in zip(slot_data[split][0], slot_data[split][1])],
+                dtype=torch.float32,
+            )
             xe_all = x[torch.tensor(all_rr, dtype=torch.long)]
             bounds = {}
             pos = 0
@@ -572,6 +576,13 @@ def main() -> None:
                                 lam = 1e-3 * torch.eye(cr)
                                 coef = torch.linalg.solve(zc.T @ zc + lam, zc.T @ res_cal)
                                 corrections[f"shared_linear_lowrank{cr}_from_runtime_x"] = zv @ coef
+                                # Router-weighted least squares prioritizes slots by their routed contribution.
+                                # It is a bounded router-conditioned training variant, not teacher-oracle input.
+                                pc = all_pw[slc].clamp_min(1e-8).sqrt().unsqueeze(1)
+                                zcw = zc * pc
+                                rcw = res_cal * pc
+                                coef_rw = torch.linalg.solve(zcw.T @ zcw + lam, zcw.T @ rcw)
+                                corrections[f"shared_linear_lowrank{cr}_router_weighted_fit"] = zv @ coef_rw
                             for cname, corr in corrections.items():
                                 rem = res_val - corr
                                 relc = (rem.norm(dim=1) / ref_val.norm(dim=1).clamp_min(1e-20)).numpy()
@@ -583,8 +594,10 @@ def main() -> None:
                                     extra_bytes = 4 * 2048 * 2
                                 elif "lowrank8" in cname:
                                     extra_bytes = 8 * 2048 * 2
-                                else:
+                                elif "lowrank16" in cname:
                                     extra_bytes = 16 * 2048 * 2
+                                else:
+                                    extra_bytes = 4 * 2048 * 2
                                 compensation_rows.append({
                                     "layer": layer,
                                     "expert": expert,
