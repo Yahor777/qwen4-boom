@@ -25,6 +25,7 @@ CORE = Path("/home/ubuntu/models/qwen4-ista/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-
 PLE = Path("/home/ubuntu/models/qwen4-ista/ngram/Qwen4-35B-A3B-ngram-BF16.gguf")
 CORPUS = ROOT / "data/phase8/independent_domains/phase8_balanced_corpus.txt"
 REF = Path("/home/ubuntu/data/phase8_reference/mixed_ple/reference/phase8_ref.kld")
+REFSEQ = DATA / "phase8_ref_sequential.kld"
 WEIGHTS = Path("/home/ubuntu/data/phase5_bf16_layer10")
 HCACHE = Path("/home/ubuntu/data/phase5_hessian_cache")
 WIDTH = 2048
@@ -125,6 +126,13 @@ def base_env():
 def run_imatrix(name, student=False, timeout=180):
     dump = DATA / name
     if dump.exists():
+        ok = True
+        for layer in LAYERS:
+            path = dump / f"blk_{layer}_ffn_gate_exps_weight.bin"
+            if not path.exists() or path.stat().st_size != CHUNKS * 512 * WIDTH * 4:
+                ok = False
+        if ok:
+            return {"wall_s": 0.0, "peak_vram_mib": 0, "reused": True}
         shutil.rmtree(dump)
     dump.mkdir(parents=True, exist_ok=True)
     env = base_env()
@@ -154,7 +162,7 @@ def run_imatrix(name, student=False, timeout=180):
     return run_gpu(cmd, env, dump / "run.log", timeout, name)
 
 
-def run_perplexity(name, student=False, timeout=150):
+def run_perplexity(name, student=False, timeout=150, generate_reference=False):
     run = DATA / name
     if run.exists():
         shutil.rmtree(run)
@@ -185,8 +193,11 @@ def run_perplexity(name, student=False, timeout=150):
         str(BINP), "-m", str(CORE), "--ple", str(PLE), "-ngl", "99", "-cmoe",
         "-c", "512", "-b", "512", "-t", "4", "-tb", "4", "--seed", "20261210",
         "-f", str(CORPUS), "--chunks", str(CHUNKS),
-        "--kl-divergence", "--kl-divergence-base", str(REF),
     ]
+    if generate_reference:
+        cmd += ["--save-all-logits", str(REFSEQ)]
+    else:
+        cmd += ["--kl-divergence", "--kl-divergence-base", str(REFSEQ)]
     return run_gpu(cmd, env, run / "run.log", timeout, name)
 
 
@@ -352,7 +363,7 @@ def artifact_manifest():
             entries[str(path)] = {"size": path.stat().st_size, "sha256": sha256_file(path)}
     manifest = {
         "corpus": str(CORPUS), "corpus_sha256": sha256_file(CORPUS),
-        "reference_kld": str(REF), "reference_kld_sha256": sha256_file(REF),
+        "reference_kld": str(REFSEQ), "reference_kld_sha256": sha256_file(REFSEQ) if REFSEQ.exists() else "missing", "original_parallel_reference_kld_sha256": sha256_file(REF),
         "core_sha256": sha256_file(CORE), "ple_sha256": sha256_file(PLE),
         "chunks": CHUNKS, "context_tokens": 512, "seed": 20261210,
         "layers": LAYERS, "files": entries,
@@ -368,12 +379,13 @@ def main():
     ap.add_argument("--skip-gpu", action="store_true")
     args = ap.parse_args()
     if not args.skip_gpu:
-        r1 = run_perplexity("reference_perplexity", student=False)
+        r1 = run_perplexity("reference_perplexity", student=False, generate_reference=True)
         r2 = run_imatrix("reference_imatrix", student=False)
         m = compute_qmoe_residual()
+        r0 = run_perplexity("exact_control", student=False)
         r3 = run_perplexity("student_perplexity", student=True)
         r4 = run_imatrix("student_imatrix", student=True)
-        (OUT / "CAPTURE_RUNS.json").write_text(json.dumps({"reference_perplexity": r1, "reference_imatrix": r2, "qmoe_residual": m, "student_perplexity": r3, "student_imatrix": r4}, indent=2) + "\n")
+        (OUT / "CAPTURE_RUNS.json").write_text(json.dumps({"reference_capture": r1, "reference_imatrix": r2, "qmoe_residual": m, "exact_control": r0, "student_perplexity": r3, "student_imatrix": r4}, indent=2) + "\n")
     manifest = artifact_manifest()
     print(json.dumps({"captures": str(OUT / "CONSECUTIVE_LAYER_CAPTURES.json"), "files": len(manifest["files"]), "gpu": load_accounting()[1]["actual_execution_accounting"]}))
 
