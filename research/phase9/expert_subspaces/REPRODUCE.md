@@ -22,10 +22,10 @@ From the repository root:
 PYTHONPATH=src:. python3 experiments/phase9/expert_subspaces/run_phase9_expert_subspaces.py \
   --activation-dump data/phase8_activation_dump_full \
   --outdir results/phase9/expert_subspaces \
-  --max-expert-slots 256
+  --max-expert-slots 768
 ```
 
-Expected CPU-only runtime on the current VM is tens of minutes because input-subspace projection is evaluated for multiple bases, ranks, layers and experts. Peak memory is bounded by retaining only projected outputs needed for residual diagnostics rather than every intermediate tensor.
+Measured CPU-only runtime on the current VM is about 4-10 minutes depending on whether expert slices are already in the HF cache (207-600 seconds). Peak memory is bounded by retaining only projected outputs needed for residual diagnostics rather than every intermediate tensor.
 
 Tests:
 
