@@ -76,9 +76,13 @@ def main() -> None:
             kept = raw["kept_experts"]
         else:
             cands = raw.get("candidates", {})
-            matches = [c for c in cands.values() if int(c.get("k", -1)) == 120]
+            matches = [c for c in cands.values() if int(c.get("k", -1)) == args.k]
+            if len(matches) > 1:
+                layered = [c for c in matches if int(c.get("layer", -1)) == 10]
+                if len(layered) == 1:
+                    matches = layered
             if len(matches) != 1:
-                raise RuntimeError(f"candidate registry has {len(matches)} entries for k=120; need exactly 1")
+                raise RuntimeError(f"candidate registry has {len(matches)} entries for k={args.k}; need exactly 1")
             kept = matches[0]["kept_experts"]
     else:
         cal_freq = Counter()

@@ -324,6 +324,11 @@ def main() -> None:
         lk = f"l{legacy.get('layer')}_{legacy.get('selection')}_k{legacy.get('k')}_{legacy.get('method')}"
         combined.setdefault("candidates", {}).setdefault(lk, legacy)
     combined.setdefault("candidates", {})
+    newtup = (layer, args.selection, args.k, args.method)
+    for kx in list(combined["candidates"]):
+        c = combined["candidates"][kx]
+        if (c.get("layer"), c.get("selection"), c.get("k"), c.get("method")) == newtup:
+            del combined["candidates"][kx]
     combined["note"] = "diagnostic candidates; NOT quality-validated (see DECISION.md). kept_experts are layer-10 calibration-derived."
     combined["diagnostic_baseline"] = "quantize-only control rows in MOE_PARETO.csv"
     ckey = f"l{layer}_{args.selection}_k{args.k}_{args.method}"
