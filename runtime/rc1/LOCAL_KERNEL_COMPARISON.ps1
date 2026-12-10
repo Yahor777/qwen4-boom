@@ -79,13 +79,18 @@ foreach ($job in $jobs) {
                 $exitCode = 1
             }
             $prefix = "$($job.Engine),$($job.Shader).comp,$($job.Mode),$($shape.RowsPerMatrix),$replicas,$($shape.Name),"
-            if ($exitCode -ne 0) {
+            $resultLines = @($lines | Where-Object { $_ -match "^$($job.Mode)," })
+            if ($resultLines.Count -gt 0) {
+                foreach ($line in $resultLines) {
+                    if ($line -match ',FAIL,') {
+                        Add-Content -Encoding UTF8 $csv ($prefix + $line + ",FAIL_NUMERICAL_VALIDATION,matched host format shape batch working set")
+                    } else {
+                        Add-Content -Encoding UTF8 $csv ($prefix + $line + ",MEASURED_LOCAL_DEVICE,matched host format shape batch working set")
+                    }
+                }
+            } elseif ($exitCode -ne 0) {
                 $evidence = (($lines -join ' ') -replace '[\r\n]+', ' ') -replace ',', ';'
                 Add-Content -Encoding UTF8 $csv ($prefix + "$($job.Mode),512,$effectiveRows,$($shape.Cols),$Batch,$Iterations,0,0,0,0,0,0,0,0,0,BLOCKED,UNKNOWN,,0,0,,BLOCKED," + $evidence)
-            } else {
-                foreach ($line in $lines) {
-                    if ($line -match "^$($job.Mode),") { Add-Content -Encoding UTF8 $csv ($prefix + $line + ",MEASURED_LOCAL_DEVICE,matched host format shape batch working set") }
-                }
             }
         }
     }
