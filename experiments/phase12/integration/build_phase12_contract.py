@@ -318,7 +318,17 @@ def main():
             continue
         data = path.read_bytes()
         manifest["files"][name] = {"path": str(path.relative_to(ROOT)), "size_bytes": len(data), "sha256": sha256_bytes(data)}
-    for name in ["build.ps1", "download.ps1", "run.ps1", "benchmark.ps1", "runtime/rc1/LOCAL_KERNEL_COMPARISON.ps1", "experiments/phase12/integration/patches/llama-master-39e074877-dflash2-backport.patch"]:
+    for name in [
+        "build.ps1",
+        "download.ps1",
+        "run.ps1",
+        "benchmark.ps1",
+        "runtime/rc1/LOCAL_KERNEL_COMPARISON.ps1",
+        "runtime/rc1/tools/benchmark_server.py",
+        "experiments/phase12/integration/build_phase12_contract.py",
+        "experiments/phase12/integration/verify_remote_metadata.py",
+        "experiments/phase12/integration/patches/llama-master-39e074877-dflash2-backport.patch",
+    ]:
         path = ROOT / name
         if path.exists():
             data = path.read_bytes()
