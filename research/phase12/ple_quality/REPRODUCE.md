@@ -15,6 +15,13 @@ python3 experiments/phase12/ple_quality/write_phase12_outputs.py
 python3 experiments/phase12/ple_quality/validate_phase12_results.py
 ```
 
+Large uncommitted input prerequisites for full regeneration:
+
+- `data/phase5/ple_compensation/teacher_activations_s256_all.npz` (411,733,234 bytes in this run, SHA256 `4e5d3277d899517ee84628c425c62c747c1dd6d2a6b7ac689cbee8d4cc72a9d8`), produced by the Phase5 teacher-cache workflow;
+- `data/phase6_random_rows.npz` (4,325,874 bytes in this run, SHA256 `f9eead65de9f75a1b2bb166b91f5e5a80be736fc51c92ec5b0a70fc974069b68`), produced by `experiments/phase6/ple_sensitive_coding/fetch_random_rows.py`.
+
+They are intentionally not committed because of size/generated-artifact policy. The committed-artifact validator and tests do not require regenerating them; full numerical regeneration does.
+
 Notes:
 
 - GPU was not used in this phase.
