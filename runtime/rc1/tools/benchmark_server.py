@@ -180,7 +180,8 @@ def launch_server(args, speculative):
         "-c", str(args.context),
         "--host", "127.0.0.1",
         "--port", str(args.port),
-        "--np", "1",
+        "--parallel", "1",
+        "--metrics",
         "-t", str(args.threads),
         "-ngl", str(args.gpu_layers),
     ]
