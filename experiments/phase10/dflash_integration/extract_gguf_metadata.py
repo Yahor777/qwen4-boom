@@ -40,27 +40,27 @@ def parse(path,file_size,repo,filename):
    bs,sz=blksz[typ];payload=(els//bs)*sz if els%bs==0 else None
   tensors.append(dict(name=name,dims=dims,type=typ,type_name=names.get(typ,str(typ)),offset=off,elements=els,payload_bytes=payload))
  return {
-  'repo':repo,'filename':filename,'file_size_bytes':file_size,'header_range_sha256':hashlib.sha256(b).hexdigest(),
+  'repo':repo,'filename':filename,'file_size_bytes':file_size,'metadata_prefix_sha256':hashlib.sha256(b).hexdigest(),
   'gguf_version':ver,'tensor_count':nt,'kv_count':nkv,'metadata_end_offset':o,
   'metadata_and_padding_bytes':file_size-sum((t['payload_bytes'] or 0) for t in tensors),
   'payload_total_bytes':sum((t['payload_bytes'] or 0) for t in tensors),
   'kv':kv,'tensors':tensors,
  }
 
-def ensure_range_head(repo, filename, cache):
+def ensure_range_head(repo, filename, cache, metadata_bytes):
     if os.path.exists(cache):
         return
     os.makedirs(os.path.dirname(cache), mode=0o700, exist_ok=True)
     url='https://huggingface.co/'+repo+'/resolve/main/'+filename
-    req=urllib.request.Request(url,headers={'Range':'bytes=0-16777215'})
+    req=urllib.request.Request(url,headers={'Range':'bytes=0-'+str(metadata_bytes-1)})
     data=urllib.request.urlopen(req,timeout=60).read()
-    if len(data) < 16777216:
+    if len(data) < metadata_bytes:
         raise RuntimeError(f'short metadata range for {filename}: {len(data)}')
     with open(cache,'wb') as f: f.write(data)
 
-ensure_range_head('gufo-org/Qwen4-35B-A3B-DFlash2-GGUF','Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf',str(Path.home()/'.cache/qwen4-boom/gguf-heads/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf.head'))
-ensure_range_head('foobarbif/Qwen4-35B-A3B-DFlash2-GGUF','dflash2-Qwen4-35B-A3B-Q8_0.gguf',str(Path.home()/'.cache/qwen4-boom/gguf-heads/dflash2-Qwen4-35B-A3B-Q8_0.gguf.head'))
-ensure_range_head('unsloth/Qwen4-35B-A3B-GGUF','UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf',str(Path.home()/'.cache/qwen4-boom/gguf-heads/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf.head'))
+ensure_range_head('gufo-org/Qwen4-35B-A3B-DFlash2-GGUF','Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf',str(Path.home()/'.cache/qwen4-boom/gguf-heads/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf.head'),10950907)
+ensure_range_head('foobarbif/Qwen4-35B-A3B-DFlash2-GGUF','dflash2-Qwen4-35B-A3B-Q8_0.gguf',str(Path.home()/'.cache/qwen4-boom/gguf-heads/dflash2-Qwen4-35B-A3B-Q8_0.gguf.head'),10951694)
+ensure_range_head('unsloth/Qwen4-35B-A3B-GGUF','UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf',str(Path.home()/'.cache/qwen4-boom/gguf-heads/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf.head'),11006548)
 out={}
 out['q4_k_m']=parse(str(Path.home()/'.cache/qwen4-boom/gguf-heads/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf.head'),240356608,'gufo-org/Qwen4-35B-A3B-DFlash2-GGUF','Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf')
 out['q8_0']=parse(str(Path.home()/'.cache/qwen4-boom/gguf-heads/dflash2-Qwen4-35B-A3B-Q8_0.gguf.head'),431124512,'foobarbif/Qwen4-35B-A3B-DFlash2-GGUF','dflash2-Qwen4-35B-A3B-Q8_0.gguf')
