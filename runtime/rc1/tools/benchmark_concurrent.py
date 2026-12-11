@@ -316,7 +316,7 @@ def main(argv=None):
         "levels": isolations,
         "commands": commands,
         "speculative_enabled": bool(args.enable_spec),
-        "spec_default_reason": "DFlash2/MTP strict greedy exactness FAIL in Phase13; disabled unless explicitly requested",
+        "spec_default_reason": "KarLex/ggml-org final GGUF has no MTP layer; speculation is disabled unless an explicit compatible draft is provided",
         "parallel10_pass": any(x["concurrency"] == 10 and x["status"] == "PASS" for x in isolations),
     }
     (args.output_dir / "PARALLEL_ISOLATION.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")

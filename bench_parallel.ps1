@@ -12,7 +12,8 @@ param(
     [int]$Repeats = 3,
     [string]$GpuLayers = '0',
     [string]$ApiKey,
-    [switch]$EnableSpec
+    [switch]$EnableSpec,
+    [switch]$CpuOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -50,14 +51,16 @@ $cmdArgs = $pythonArgs + @(
     '--context-per-slot', "$ContextPerSlot",
     '--port', "$Port",
     '--threads', "$Threads",
-    '--gpu-layers', $GpuLayers,
+    '--gpu-layers', $(if ($CpuOnly) { '0' } else { $GpuLayers }),
     '--max-tokens', "$MaxTokens",
     '--repeats', "$Repeats",
-    '--reasoning-effort', 'off',
-    '--cpu-moe',
-    '--moe-cache-mib', '1536',
-    '--moe-cache-cpu-share', '0'
+    '--reasoning-effort', 'off'
 )
+if (-not $CpuOnly) {
+    $cmdArgs += @('--cpu-moe', '--moe-cache-mib', '1536', '--moe-cache-cpu-share', '0')
+} else {
+    $cmdArgs += @('--no-cpu-moe', '--moe-cache-mib', '0')
+}
 if ($mmproj -and (Test-Path $mmproj)) { $cmdArgs += @('--mmproj', $mmproj) }
 if ($ApiKey) { $cmdArgs += @('--api-key', $ApiKey) }
 if ($EnableSpec) {

@@ -1,0 +1,95 @@
+{
+  "schema": "qwen4boom.phase14.parallel_isolation.v1",
+  "status": "PASS",
+  "levels": [
+    {
+      "schema": "qwen4boom.phase14.parallel_isolation.v1",
+      "concurrency": 1,
+      "repeats": 1,
+      "requests_completed": 1,
+      "requests_expected": 1,
+      "errors": [],
+      "foreign_sentinel_leaks": [],
+      "missing_own_sentinel": [],
+      "status": "PASS",
+      "evidence_boundary": "sentinel isolation detects obvious output cross-talk; it is not a cryptographic proof of state independence"
+    },
+    {
+      "schema": "qwen4boom.phase14.parallel_isolation.v1",
+      "concurrency": 10,
+      "repeats": 1,
+      "requests_completed": 10,
+      "requests_expected": 10,
+      "errors": [],
+      "foreign_sentinel_leaks": [],
+      "missing_own_sentinel": [],
+      "status": "PASS",
+      "evidence_boundary": "sentinel isolation detects obvious output cross-talk; it is not a cryptographic proof of state independence"
+    }
+  ],
+  "commands": [
+    {
+      "concurrency": 1,
+      "command": [
+        "/home/ubuntu/build-llama-qwen4/bin/llama-server",
+        "-m",
+        "/home/ubuntu/models/KarLexAI__Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-KLX-IQ1_S.gguf",
+        "-c",
+        "1024",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "9961",
+        "--parallel",
+        "1",
+        "--cont-batching",
+        "--metrics",
+        "-t",
+        "6",
+        "-ngl",
+        "0",
+        "--lazy-mode",
+        "on",
+        "--load-mode",
+        "mmap",
+        "--reasoning-effort",
+        "off",
+        "--mmproj",
+        "/home/ubuntu/models/KarLexAI__Qwen4-35B-A3B-GGUF/mmproj-Qwen4-35B-A3B-Q8_0.gguf"
+      ]
+    },
+    {
+      "concurrency": 10,
+      "command": [
+        "/home/ubuntu/build-llama-qwen4/bin/llama-server",
+        "-m",
+        "/home/ubuntu/models/KarLexAI__Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-KLX-IQ1_S.gguf",
+        "-c",
+        "10240",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "9961",
+        "--parallel",
+        "10",
+        "--cont-batching",
+        "--metrics",
+        "-t",
+        "6",
+        "-ngl",
+        "0",
+        "--lazy-mode",
+        "on",
+        "--load-mode",
+        "mmap",
+        "--reasoning-effort",
+        "off",
+        "--mmproj",
+        "/home/ubuntu/models/KarLexAI__Qwen4-35B-A3B-GGUF/mmproj-Qwen4-35B-A3B-Q8_0.gguf"
+      ]
+    }
+  ],
+  "speculative_enabled": false,
+  "spec_default_reason": "DFlash2/MTP strict greedy exactness FAIL in Phase13; disabled unless explicitly requested",
+  "parallel10_pass": true
+}
