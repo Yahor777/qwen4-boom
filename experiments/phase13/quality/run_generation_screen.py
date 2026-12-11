@@ -203,7 +203,8 @@ def main():
         path = ROOT / "results/phase13/quality/GENERATION_SCREEN.json"
         data = json.loads(path.read_text())
         for r in data["records"]:
-            response = extract_response(Path(r["log"]), PROMPTS[r["task"]]["prompt"])
+            log_path = OUT / Path(r["log"]).name
+            response = extract_response(log_path, PROMPTS[r["task"]]["prompt"])
             r["response"] = response
             r["checks"] = evaluate(r["task"], response)
         data["scoring_correction"] = "reasoning stripped before scoring; code checked by safe AST interpretation without executing model output"
