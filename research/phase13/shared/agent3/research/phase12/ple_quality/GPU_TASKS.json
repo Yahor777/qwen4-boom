@@ -1,0 +1,46 @@
+{
+  "common_requirements": {
+    "artifact_handoff": "use exact row ids and quantized payload semantics from research/phase12/ple_quality/PLE_CANDIDATE.json and Phase11 test vectors",
+    "core_reference": "controlled_iq3xxs_core_exact_bf16_ple_surrogate plus, if available, full-BF16 reference",
+    "evidence_boundary": "T4 or cloud GPU is not RX570 speed evidence; surrogate KLD is not integrated codec/autoregressive/full-model proof",
+    "metrics": [
+      "mean domain KLD",
+      "worst-domain mean KLD",
+      "PPL ratio",
+      "top1",
+      "hidden layer propagation",
+      "lookup latency"
+    ]
+  },
+  "priority_order": [
+    {
+      "forbid": "no retraining, no validation/test tuning, no nearly identical codec sweep",
+      "id": "P12_GPU1_HIGH_RATE_QUALITY_CURVE",
+      "max_gpu_jobs": 7,
+      "priority": 1,
+      "reason": "establish the real size→KLD/PPL boundary instead of extrapolating local Value error",
+      "task": "Measure controlled teacher-forced KLD/PPL/top1 for exact numerical dequantization of gguf_q8_0, gguf_iq4_nl, gguf_q4_0, scalar_lloyd4_rms, scalar_lloyd3_rms, scalar_lloyd2_rms and pvq33_h33 on the same aligned multi-domain corpus used in PR40."
+    },
+    {
+      "bounded_sparse_artifact_sha256": "0d96887e5da7e082e23df0a42c994a2c707ed873e6ba721ec09c61977e459d70",
+      "id": "P12_GPU2_BEST_COMPACT_VS_CONTROL",
+      "priority": 2,
+      "reason": "verify whether scalar2's narrow WikiText PPL advantage survives controlled multi-domain KLD measurement",
+      "task": "Measure uniform PVQ17 exact PLENC1 semantics against scalar_lloyd2_rms control with identical prompts, core, seed and domain split; include rare/unseen multilingual, math, python, javascript and json_tool strata.",
+      "test_vectors_sha256": "d75a2b26487739999e0786f52cb8005210b599f87f14e885d5e254d11ad70c93"
+    },
+    {
+      "id": "P12_GPU3_NEAR_SIZE_NEGATIVE_CONTROL",
+      "priority": 3,
+      "reason": "separate codec value from bitrate alone",
+      "task": "Use existing PR40 scalar_lloyd1_rms controlled measurement as a negative control; run a random-row-allocation negative control only if GPU budget remains."
+    },
+    {
+      "id": "P12_GPU4_NO_ADAPTIVE_PRIORITY",
+      "priority": 4,
+      "reason": "best measured adaptive configuration is still worse locally and has no downstream evidence",
+      "task": "Do not spend GPU on Phase12 adaptive row allocation unless a new CPU result first beats uniform PVQ17 at strictly equal physical bytes."
+    }
+  ],
+  "schema": "qwen4boom.phase12.gpu-tasks.v1"
+}
