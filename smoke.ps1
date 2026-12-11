@@ -7,6 +7,8 @@ param(
     [string]$Image = "$PSScriptRoot/research/phase13/integration/raw/vision-test.png",
     [int]$Port = 9940,
     [int]$Threads = 6,
+    [int]$Parallel = 0,
+    [int]$Context = 0,
     [int]$MaxTokens = 24,
     [string]$ApiKey,
     [switch]$EnableSpec,
@@ -43,6 +45,8 @@ $cmdArgs = $pythonArgs + @(
     '--threads', "$Threads",
     '--max-tokens', "$MaxTokens"
 )
+if ($Parallel -gt 0) { $cmdArgs += @('--parallel', "$Parallel") }
+if ($Context -gt 0) { $cmdArgs += @('--context', "$Context") }
 if (Test-Path $Image) { $cmdArgs += @('--image', $Image) }
 if ($ApiKey) { $cmdArgs += @('--api-key', $ApiKey) }
 if ($EnableSpec) { $cmdArgs += '--enable-spec' }
