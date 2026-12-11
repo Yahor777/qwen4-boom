@@ -57,10 +57,11 @@ python3 experiments/phase13/ple_cp/streaming_cp_encoder.py \
   /path/to/cp1p0_s3_full.cpenc13 \
   --bits-per-value 1.0 --scale-format log8 \
   --scale3-table 29,32,33,34,35,36,39,44 \
-  --input-offset 192 --chunk-rows 1024 --threads 8
+  --input-offset 192 --chunk-rows 1024 --threads 8 \
+  --checkpoint-dir /path/to/cp1p0_s3_full.checkpoints
 ```
 
-Then run `cps3_format.build_cps3_direct_container` with the generated `CPS3E13` stream. The stream command was correctness-tested through `--max-rows` bounded runs; full execution was not completed in this session.
+Then run `cps3_format.build_cps3_direct_container` with the generated `CPS3E13` stream. The stream command was correctness-tested through `--max-rows` bounded runs plus simulated interruption/resume; full execution was not completed in this session. Checkpoint chunks are atomic and are retained only after interruption, so rerunning the same command can skip completed chunks.
 
 ## Tests
 

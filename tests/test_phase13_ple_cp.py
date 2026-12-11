@@ -248,3 +248,37 @@ def test_streaming_encoder_input_offset_matches_unpadded_rows(tmp_path):
     out_plain = tmp_path / "plain.bin"
     encode_stream(raw2, out_plain, 1.0, "log8", chunk_rows=2, max_rows=4, allow_partial_raw=True, threads=1)
     assert out_offset.read_bytes() == out_plain.read_bytes()
+
+
+
+def test_streaming_encoder_checkpoint_resume_reuses_completed_chunks(tmp_path, monkeypatch):
+    import streaming_cp_encoder as sce
+
+    rng = np.random.default_rng(23)
+    rows = rng.standard_normal((4, WIDTH), dtype=np.float32)
+    raw = tmp_path / "rows.raw"
+    raw.write_bytes(bf16_bits(rows).astype("<u2").tobytes())
+    ck = tmp_path / "ck"
+    out = tmp_path / "resume.bin"
+
+    real_encode = sce.encode_cp_rows_native
+    calls = {"n": 0}
+
+    def fail_second(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("simulated interruption")
+        return real_encode(*args, **kwargs)
+
+    monkeypatch.setattr(sce, "encode_cp_rows_native", fail_second)
+    with pytest.raises(RuntimeError, match="simulated interruption"):
+        encode_stream(raw, out, 1.0, "log8", chunk_rows=2, max_rows=4, allow_partial_raw=True, threads=1, checkpoint_dir=ck)
+    assert list(ck.glob("*.chunk*.bin"))
+
+    monkeypatch.setattr(sce, "encode_cp_rows_native", real_encode)
+    result = encode_stream(raw, out, 1.0, "log8", chunk_rows=2, max_rows=4, allow_partial_raw=True, threads=1, checkpoint_dir=ck)
+    assert result["checkpoint_chunks_reused"] == 1
+
+    plain = tmp_path / "plain.bin"
+    encode_stream(raw, plain, 1.0, "log8", chunk_rows=2, max_rows=4, allow_partial_raw=True, threads=1)
+    assert out.read_bytes() == plain.read_bytes()
