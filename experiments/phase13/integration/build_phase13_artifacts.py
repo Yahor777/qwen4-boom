@@ -249,7 +249,7 @@ def main():
             "recurrent_R_summary": memory_region_raw.get("recurrent", {}).get("R_summary"),
             "recurrent_S_summary": memory_region_raw.get("recurrent", {}).get("S_summary"),
             "indexer_K_summary": memory_region_raw.get("indexer", {}).get("K", {}).get("summary"),
-            "attention_K0_positions_8_to_end": [
+            "attention_K0_continuation_positions": [
                 {k: row.get(k) for k in ("position", "unequal_elements", "unequal_fraction", "max_abs", "mean_abs", "rms_diff")}
                 for row in k0[9:]
             ],

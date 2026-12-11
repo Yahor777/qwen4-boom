@@ -72,7 +72,7 @@ def test_runtime_profile_accepted_output_and_exactness_controls():
     assert memory["serial_control_bytes_equal"] is True
     assert memory["serial_batch_bytes_equal"] is False
     regions_raw = profile["memory_batch_probe"]["region_analysis_summary"]
-    regions = {"attention": {"K": {"summary": regions_raw["attention_K_summary"]}, "positionwise_layer0": {"K": regions_raw["attention_K0_positions_8_to_end"]}}, "recurrent": {"R_summary": regions_raw["recurrent_R_summary"]}, "layout": regions_raw["layout"]}
+    regions = {"attention": {"K": {"summary": regions_raw["attention_K_summary"]}, "positionwise_layer0": {"K": regions_raw["attention_K0_continuation_positions"]}}, "recurrent": {"R_summary": regions_raw["recurrent_R_summary"]}, "layout": regions_raw["layout"]}
     assert regions["layout"]["unparsed_tail_bytes"] == 0
     assert abs(regions["attention"]["K"]["summary"]["max_abs"] - 0.53887939453125) < 1e-9
     assert abs(regions["recurrent"]["R_summary"]["max_abs"] - 1.5329207181930542) < 1e-9
