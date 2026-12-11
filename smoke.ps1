@@ -30,8 +30,8 @@ if (-not $LlamaServer -or -not (Test-Path $LlamaServer)) { throw "llama-server n
 
 $python = $null
 $pythonArgs = @()
-if (Get-Command py -ErrorAction SilentlyContinue) { $python = 'py'; $pythonArgs = @('-3') }
-elseif (Get-Command python -ErrorAction SilentlyContinue) { $python = 'python' }
+if (Get-Command python -ErrorAction SilentlyContinue) { $python = 'python' }
+elseif (Get-Command py -ErrorAction SilentlyContinue) { $python = 'py'; $pythonArgs = @('-3') }
 else { throw 'Python 3 not found in PATH' }
 
 $script = Join-Path $PSScriptRoot 'runtime/rc1/tools/smoke_ready.py'
