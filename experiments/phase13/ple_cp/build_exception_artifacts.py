@@ -133,7 +133,8 @@ def main() -> None:
     combined_total = int(base["direct_layout"]["total_bytes"]) + size
     combined_effective = float(base["payload_bytes_per_row_effective"]) + size / 160003086
     pc["compact_fallback_no_exceptions"] = base
-    pc["compact_candidate"] = {
+    hybrid = dict(base)
+    hybrid.update({
         "codec": "cp1p0_s3_mlp_exact_exceptions_allcal",
         "format": "PLE_CPS3_DIRECT fallback + PLEEXC13 sparse exact-BF16 exceptions",
         "payload_bytes_per_row_effective": combined_effective,
@@ -166,7 +167,10 @@ def main() -> None:
             "evidence": "MEASURED bounded exact-operator validation; downstream NOT_MEASURED",
         },
         "runtime_semantics": manifest["runtime_semantics"],
-    }
+        "direct_layout_scope": "direct_layout and encoded_stream describe the complete CPS3 fallback only; PLEEXC13 exceptions are additive sidecar bytes",
+    })
+    pc["compact_candidate"] = hybrid
+    pc["schema"] = "phase13.ple_candidate.v2"
     pc["decision"] = "CPS3+functional-warm MLP plus calibration-observed exact-BF16 exceptions is the preferred compact candidate by measured local quality/byte tradeoff; downstream KLD/PPL remains NOT_MEASURED. The fallback remains complete for every valid row; exceptions are additive exact rows, not deletion or rehashing."
     pc.setdefault("artifact_hashes", {})[out_path.name] = {"size_bytes": size, "sha256": audit["sha256"]}
     pc["artifact_hashes"][vec.name] = {"size_bytes": vec.stat().st_size, "sha256": audit["test_vectors"]["sha256"]}

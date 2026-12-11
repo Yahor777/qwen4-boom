@@ -138,7 +138,9 @@ def main() -> None:
     fallback_candidate = candidate["compact_fallback_no_exceptions"]
     layout = compact_candidate["base_direct_layout"]
     expected = cps3_direct_layout((RESEARCH / "cp1p0_s3_mlp_denoiser.cpmlp13").stat().st_size)
+    check("candidate_schema_v2", candidate["schema"] == "phase13.ple_candidate.v2")
     check("candidate_is_hybrid_cps3_exceptions", compact_candidate["codec"] == "cp1p0_s3_mlp_exact_exceptions_allcal")
+    check("hybrid_preserves_fallback_decoder_fields", compact_candidate["decoder_weights"]["sha256"] == "911489352fef77965a2697f527b13bb585b42b7f3054ac35b6b7be9ce7837405" and compact_candidate["encoded_stream"]["sha256"] == "795b2a25c1be54ab9da004f7919a08a2d45b2fbe66e1233b823d2af914bf187b")
     check("candidate_layout_exact", layout["total_bytes"] == expected["total_bytes"] == 2620235776)
     check("candidate_layout_closure", layout["total_bytes"] == 4096 + layout["metadata_len"] + layout["payload_len"])
     check("candidate_effective_bytes", abs(float(compact_candidate["payload_bytes_per_row_effective"]) - 16.412008803095) < 1e-9)

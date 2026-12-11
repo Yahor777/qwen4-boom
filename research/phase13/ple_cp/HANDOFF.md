@@ -50,7 +50,7 @@ Exact test vectors:
 - legacy CP1/CP2 vectors: `research/phase13/ple_cp/CP_TRELLIS_TEST_VECTORS.npz`
   - SHA256 `14c3f3f98f9c754312bf922b4a631dae2f3ffa98196d5e0affbbb6ded42e8a94`
 
-Полный manifest: `research/phase13/ple_cp/PLE_CANDIDATE.json`.
+Полный manifest: `research/phase13/ple_cp/PLE_CANDIDATE.json` (`schema=phase13.ple_candidate.v2`; compact hybrid сохраняет fallback decoder/stream/vector fields для backward-compatible consumption, а additive exception sidecar описан отдельным `exception_component`).
 
 ## 2. Exact row lookup semantics
 
