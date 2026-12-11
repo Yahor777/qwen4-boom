@@ -78,3 +78,19 @@ floor 0.25 — интеллект оригинала в пределах 10GB Н
 часть разрыва 0.42→0.34, GPU job); (2) downstream измерение реальной цены pruning —
 возможно local metric переоценивает ущерб (сюрприз как с GSQ 0.24→95-100% recovery);
 (3) неравномерная аллокация по captures всех 40 слоёв.
+
+## Domain retention при pruning (MEASURED, layer 10, influence selection)
+
+| k | worst-domain routing mass | mean |
+|---:|---|---:|
+| 224 | math 0.997 | 0.998 |
+| 192 | polish 0.983 | 0.986 |
+| 160 | math 0.957 | 0.964 |
+| 128 | math 0.907 | 0.920 |
+| 96 | python 0.803 | 0.838 |
+
+k128 сохраняет >90% routing mass даже худших доменов (math/python/russian); k96 теряет
+16-20% — дополнительный аргумент за k128-heavy аллокацию в чувствительных слоях.
+Частота-only pruning удалял бы редких экспертов сильнее — influence selection защищает
+домены лучше, хотя явная domain-aware защита (phase12) при k160+ дополнительного выигрыша
+не давала.
