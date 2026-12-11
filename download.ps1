@@ -120,13 +120,13 @@ $sourceMmprojPath = Join-Path $repoDir $SourceMmprojName
 $q8MmprojPath = Join-Path $repoDir $Q8MmprojName
 
 $target = Ensure-HfFile -FileName $TargetName -ExpectedSha $TargetSha -ExpectedSize $TargetSize -Label 'KLX-IQ1_S text model'
-$sourceMmproj = Ensure-HfFile -FileName $SourceMmprojName -ExpectedSha $SourceMmprojSha -ExpectedSize $SourceMmprojSize -Label 'BF16 vision projector source'
 
 if ((Test-Path $q8MmprojPath) -and (Get-Sha256 $q8MmprojPath) -ne $Q8MmprojSha) {
     Remove-Item -Force $q8MmprojPath
 }
 if (-not (Test-Path $q8MmprojPath)) {
     if ($VerifyOnly) { throw "Q8 vision projector missing: $q8MmprojPath" }
+    $sourceMmproj = Ensure-HfFile -FileName $SourceMmprojName -ExpectedSha $SourceMmprojSha -ExpectedSize $SourceMmprojSize -Label 'BF16 vision projector source'
     $quantizeExe = Resolve-QuantizeExe
     Invoke-Checked $quantizeExe @($sourceMmprojPath, $q8MmprojPath, 'Q8_0', '6')
 }
