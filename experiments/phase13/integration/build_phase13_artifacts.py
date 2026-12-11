@@ -251,7 +251,7 @@ def main():
             "indexer_K_summary": memory_region_raw.get("indexer", {}).get("K", {}).get("summary"),
             "attention_K0_positions_8_to_end": [
                 {k: row.get(k) for k in ("position", "unequal_elements", "unequal_fraction", "max_abs", "mean_abs", "rms_diff")}
-                for row in k0[8:]
+                for row in k0[9:]
             ],
         }
 
@@ -272,7 +272,7 @@ def main():
             "indexer_K_max_abs": x.get("indexer", {}).get("K", {}).get("summary", {}).get("max_abs"),
             "attention_K0_continuation_positions": [
                 {k: row.get(k) for k in ("position", "unequal_elements", "unequal_fraction", "max_abs", "mean_abs", "rms_diff")}
-                for row in k0[8:]
+                for row in k0[9:]
             ],
         }
 

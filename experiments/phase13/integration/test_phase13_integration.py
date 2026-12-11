@@ -84,6 +84,7 @@ def test_runtime_profile_accepted_output_and_exactness_controls():
     assert abs(scaling["width2"]["attention_K_max_abs"] - 0.5224609375) < 1e-9
     assert abs(scaling["width4"]["attention_K_max_abs"] - 0.6514892578125) < 1e-9
     assert abs(scaling["width8"]["attention_K_max_abs"] - 0.53887939453125) < 1e-9
+    assert [x["position"] for x in scaling["width2"]["attention_K0_continuation_positions"]] == [9, 10]
     ngram = profile["exactness"]["exactness-ngram-repeat-hit"]
     assert ngram["status"] == "PASS"
     spec_cfg = next(x for x in ngram["configs"] if x["label"] == "dflash_w4")
