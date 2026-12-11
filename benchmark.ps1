@@ -16,7 +16,7 @@ param(
     [int]$DraftWidth = 1,
     [int]$PromptRepeat = 1,
     [bool]$CpuMoe = $true,
-    [int]$MoeCacheMiB = 1536,
+    [int]$MoeCacheMiB = 0,
     [double]$MoeCacheCpuShare = 0.0,
     [string]$LazyMode = 'on',
     [string]$ReasoningEffort = 'off',
