@@ -57,9 +57,12 @@ def refit_centers_coordinate(payload: np.ndarray, rows_x: np.ndarray, heads: np.
         sg = sign[st]
         target = rows_x[i].astype(np.float64).reshape(-1, 2) / max(float(scales[i]), 1e-30)
         # target coordinate equals [sign*c0, c1].
-        np.add.at(num[:, 0], ci.reshape(-1), (target[:, 0] * sg).reshape(-1))
-        np.add.at(num[:, 1], ci.reshape(-1), target[:, 1].reshape(-1))
-        np.add.at(den, ci.reshape(-1), 1.0)
+        # Decoded coordinate error is scale * (center-target), so minimizing
+        # original-row MSE weights every occurrence by scale^2.
+        weight = float(scales[i]) ** 2
+        np.add.at(num[:, 0], ci.reshape(-1), (weight * target[:, 0] * sg).reshape(-1))
+        np.add.at(num[:, 1], ci.reshape(-1), (weight * target[:, 1]).reshape(-1))
+        np.add.at(den, ci.reshape(-1), weight)
     centers = centers0.astype(np.float64).copy()
     nz = den > 0
     centers[nz, 0] = num[nz, 0] / den[nz]
