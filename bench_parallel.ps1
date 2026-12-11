@@ -1,0 +1,67 @@
+param(
+    [string]$ProfilePath = "$PSScriptRoot\runtime\rc1\ready_profile.json",
+    [string]$LlamaServer,
+    [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
+    [string]$WeightsRoot = "$env:USERPROFILE\qwen4-boom-models",
+    [string]$OutputDir = ".\qwen4-boom-parallel-benchmark",
+    [string]$ParallelLevels = '1,2,4,8,10',
+    [int]$ContextPerSlot = 2048,
+    [int]$Port = 9941,
+    [int]$Threads = 6,
+    [int]$MaxTokens = 24,
+    [string]$GpuLayers = '0',
+    [string]$ApiKey,
+    [switch]$EnableSpec
+)
+
+$ErrorActionPreference = 'Stop'
+
+if (-not (Test-Path $ProfilePath)) { throw "Ready profile not found: $ProfilePath" }
+$profile = Get-Content -Raw -Encoding UTF8 $ProfilePath | ConvertFrom-Json
+if (-not $LlamaServer) {
+    $candidates = @(
+        (Join-Path $BuildDir 'bin\Release\llama-server.exe'),
+        (Join-Path $BuildDir 'bin\llama-server.exe'),
+        (Join-Path $BuildDir 'llama-server.exe')
+    )
+    $LlamaServer = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+if (-not $LlamaServer -or -not (Test-Path $LlamaServer)) { throw "llama-server not found; run .\build.ps1 first or pass -LlamaServer" }
+
+$target = Join-Path $WeightsRoot ($profile.target_model -replace '/', [System.IO.Path]::DirectorySeparatorChar)
+$draft = Join-Path $WeightsRoot ($profile.draft_model -replace '/', [System.IO.Path]::DirectorySeparatorChar)
+$mmproj = Join-Path $WeightsRoot ($profile.mmproj -replace '/', [System.IO.Path]::DirectorySeparatorChar)
+if (-not (Test-Path $target)) { throw "Target model missing: $target. Run .\download.ps1 -Profile alpha_compact_reference_ud_iq1s_dflash2 first." }
+
+$python = $null
+$pythonArgs = @()
+if (Get-Command py -ErrorAction SilentlyContinue) { $python = 'py'; $pythonArgs = @('-3') }
+elseif (Get-Command python -ErrorAction SilentlyContinue) { $python = 'python' }
+else { throw 'Python 3 not found in PATH' }
+
+$script = Join-Path $PSScriptRoot 'runtime\rc1\tools\benchmark_concurrent.py'
+$cmdArgs = $pythonArgs + @(
+    $script,
+    '--server-exe', $LlamaServer,
+    '--target-model', $target,
+    '--output-dir', $OutputDir,
+    '--parallel-levels', $ParallelLevels,
+    '--context-per-slot', "$ContextPerSlot",
+    '--port', "$Port",
+    '--threads', "$Threads",
+    '--gpu-layers', $GpuLayers,
+    '--max-tokens', "$MaxTokens",
+    '--reasoning-effort', 'off',
+    '--no-cpu-moe',
+    '--moe-cache-mib', '0'
+)
+if (Test-Path $mmproj) { $cmdArgs += @('--mmproj', $mmproj) }
+if ($ApiKey) { $cmdArgs += @('--api-key', $ApiKey) }
+if ($EnableSpec) {
+    if (-not (Test-Path $draft)) { throw "Draft model missing: $draft" }
+    $cmdArgs += @('--draft-model', $draft, '--enable-spec')
+}
+
+& $python @cmdArgs
+if ($LASTEXITCODE -ne 0) { throw "benchmark_concurrent.py failed or reported incomplete isolation; inspect $OutputDir" }
+Write-Output "PARALLEL_BENCHMARK_PASS artifacts=$OutputDir"

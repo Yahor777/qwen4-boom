@@ -2,11 +2,13 @@ param(
     [string]$LlamaCppDir = "$env:USERPROFILE\qwen4-boom-llama.cpp",
     [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
     [int]$Jobs = 6,
+    [switch]$CpuOnly,
     [switch]$Clean
 )
 
 $ErrorActionPreference = 'Stop'
 $UpstreamSha = '39e0748777b8a47d1cf513f5f094fe7fc27f62df'
+$ExpectedPatchSha256 = '82c9a69dbddff890bc8c5f0443cde547d86238acec4ee38a6c16aba256141839'
 $DflashPatch = Join-Path $PSScriptRoot 'experiments\phase12\integration\patches\llama-master-39e074877-dflash2-backport.patch'
 
 function Invoke-Checked {
@@ -20,10 +22,22 @@ function Invoke-Checked {
     }
 }
 
+if ($PSVersionTable.PSVersion.Major -lt 5) {
+    throw "PowerShell 5 or newer is required; detected $($PSVersionTable.PSVersion)"
+}
 foreach ($tool in @('git', 'cmake')) {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
         throw "Required tool not found in PATH: $tool"
     }
+}
+if ($IsWindows -or $env:OS -eq 'Windows_NT') {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if ((Test-Path $vswhere) -eq $false -and -not (Get-Command cl -ErrorAction SilentlyContinue)) {
+        Write-Warning 'MSVC compiler was not detected. CMake will fail unless a Visual Studio C++ workload or another supported compiler is configured.'
+    }
+}
+if (-not $CpuOnly -and -not (Get-Command glslc -ErrorAction SilentlyContinue)) {
+    Write-Warning 'glslc/Vulkan SDK was not detected in PATH. CMake may still use a bundled shader compiler, but install the Vulkan SDK if configuration fails.'
 }
 
 if ($Clean -and (Test-Path $BuildDir)) {
@@ -36,6 +50,10 @@ if (-not (Test-Path $LlamaCppDir)) {
 
 if (-not (Test-Path $DflashPatch)) {
     throw "Required Qwen4 DFlash2 backport patch missing: $DflashPatch"
+}
+$patchSha = (Get-FileHash -Algorithm SHA256 $DflashPatch).Hash.ToLowerInvariant()
+if ($patchSha -ne $ExpectedPatchSha256) {
+    throw "DFlash2 backport patch sha256 mismatch: $patchSha != $ExpectedPatchSha256"
 }
 
 # If this script previously applied the integration patch, remove it before the
@@ -65,7 +83,8 @@ if ($actualSha -ne $UpstreamSha) {
     throw "Unexpected llama.cpp revision: $actualSha"
 }
 
-Invoke-Checked cmake @('-S', $LlamaCppDir, '-B', $BuildDir, '-DGGML_VULKAN=ON', '-DCMAKE_BUILD_TYPE=Release')
+$vulkanSetting = if ($CpuOnly) { 'OFF' } else { 'ON' }
+Invoke-Checked cmake @('-S', $LlamaCppDir, '-B', $BuildDir, "-DGGML_VULKAN=$vulkanSetting", '-DCMAKE_BUILD_TYPE=Release')
 Invoke-Checked cmake @('--build', $BuildDir, '--config', 'Release', '--parallel', "$Jobs", '--target', 'llama-cli', 'llama-server')
 
 $cliCandidates = @(
@@ -94,7 +113,8 @@ $info = [ordered]@{
     build_dir = $BuildDir
     llama_cli = $cli
     llama_server = $server
-    vulkan_requested = $true
+    vulkan_requested = (-not $CpuOnly)
+    cpu_only = [bool]$CpuOnly
     created_utc = (Get-Date).ToUniversalTime().ToString('o')
 }
 $infoPath = Join-Path $BuildDir 'qwen4-boom-build-info.json'

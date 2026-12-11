@@ -1,6 +1,6 @@
 param(
     [ValidateSet('alpha_quality_reference_gsq_iq3xxs_bf16ple_dflash2bf16', 'alpha_standard_gsq_iq3xxs_q8ple_dflash2', 'alpha_standard_gsq_iq3xxs_dflash2', 'alpha_compact_reference_ud_iq1s_dflash2', 'flash2_engine_diagnostic')]
-    [string]$Profile = 'alpha_quality_reference_gsq_iq3xxs_bf16ple_dflash2bf16',
+    [string]$Profile = 'alpha_compact_reference_ud_iq1s_dflash2',
     [string]$Destination = "$env:USERPROFILE\qwen4-boom-models",
     [string]$ContractPath = "$PSScriptRoot\research\phase12\integration\PHASE12_CONTRACT.json",
     [switch]$VerifyOnly
@@ -97,6 +97,23 @@ $candidateProperty = $contract.candidates.PSObject.Properties | Where-Object { $
 $candidate = if ($candidateProperty) { $candidateProperty.Value } else { $null }
 if (-not $candidate) {
     throw "Candidate profile missing from contract: $Profile"
+}
+
+if (-not $VerifyOnly) {
+    $probe = $Destination
+    while (-not (Test-Path $probe)) {
+        $parent = Split-Path -Parent $probe
+        if (-not $parent -or $parent -eq $probe) { break }
+        $probe = $parent
+    }
+    if (Test-Path $probe) {
+        $driveName = (Split-Path -Qualifier (Resolve-Path $probe).Path).TrimEnd(':')
+        $drive = Get-PSDrive -Name $driveName -ErrorAction SilentlyContinue
+        $required = [int64]$candidate.storage_bytes + 2GB
+        if ($drive -and $drive.Free -lt $required) {
+            throw "Insufficient free disk for profile ${Profile}: need at least $required bytes including scratch, have $($drive.Free)"
+        }
+    }
 }
 
 $hfExe = $null
