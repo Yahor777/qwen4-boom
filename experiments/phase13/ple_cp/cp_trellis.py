@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from phase13_common import CP_CODEBOOK_ENTRIES, CP_L, CP_STATE_COUNT, CP_V, OUT, WIDTH, bf16_bits, bf16_from_bits, cp_code_bytes, cp_payload_bytes, step_bits_for_bpp
+from phase13_common import CP_CODEBOOK_ENTRIES, CP_L, CP_STATE_COUNT, CP_V, OUT, RESEARCH, WIDTH, bf16_bits, bf16_from_bits, cp_code_bytes, cp_payload_bytes, step_bits_for_bpp
 
 
 def build_gaussian_hyb_codebook(path: Path, entries: int = CP_CODEBOOK_ENTRIES, sample_count: int = 1 << 20, seed: int = 20261211) -> np.ndarray:
@@ -56,6 +56,10 @@ def expand_hyb_lut(centers: np.ndarray, L: int = CP_L) -> np.ndarray:
 
 def load_hyb_lut(path: Path | None = None) -> tuple[np.ndarray, np.ndarray]:
     path = path or OUT / "cp_hyb_codebook.npz"
+    if not path.exists() and path == OUT / "cp_hyb_codebook.npz":
+        # Clean archive checkouts do not contain mutable results/ outputs; the
+        # deterministic generated table itself is a committed research artifact.
+        path = RESEARCH / "cp_hyb_codebook.npz"
     z = np.load(path)
     centers = z["centers_f32"].astype(np.float32)
     return centers, expand_hyb_lut(centers)
