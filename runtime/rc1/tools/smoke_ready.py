@@ -16,7 +16,7 @@ import urllib.request
 from pathlib import Path
 
 from benchmark_server import process_rss_bytes, terminate_process_tree, wait_ready
-from streaming import stream_chat
+from streaming import assert_port_free, redact_command, stream_chat
 
 
 def sha256_file(path):
@@ -133,6 +133,7 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     log_path = out / "server_ready_smoke.log"
     cmd = build_server_cmd(args, profile)
+    assert_port_free("127.0.0.1", args.port)
     log = open(log_path, "wb")
     proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
     base = f"http://127.0.0.1:{args.port}"
@@ -191,13 +192,18 @@ def main(argv=None):
         terminate_process_tree(proc)
         log.close()
 
-    status = "PASS_REAL_API_SMOKE" if all(r.get("status") == "PASS_REAL_COMPLETION" for r in text_results if r.get("kind") != "harness") and len(text_results) >= 4 else "FAIL_OR_INCOMPLETE"
+    required_kinds = {"text", "code", "ru", "pl"}
+    passed_kinds = {r.get("kind") for r in text_results if r.get("status") == "PASS_REAL_COMPLETION" and r.get("text")}
+    harness_failed = any(r.get("kind") == "harness" for r in text_results)
+    vision_required = bool(args.image)
+    vision_ok = (not vision_required) or vision_result.get("status") == "PASS_REAL_VISION_REQUEST"
+    status = "PASS_REAL_API_SMOKE" if required_kinds.issubset(passed_kinds) and not harness_failed and vision_ok else "FAIL_OR_INCOMPLETE"
     actual = {
         "schema": "qwen4boom.phase14.actual_generation.v1",
         "status": status,
         "profile_id": profile["profile_id"],
         "evidence_boundary": "real external-weight diagnostic baseline; CPU VM result is not Windows/RX570 evidence; not a quality benchmark",
-        "server_command": cmd,
+        "server_command": redact_command(cmd),
         "server_log": str(log_path),
         "peak_process_rss_bytes_observed": peak_rss or None,
         "speculative_enabled": bool(args.enable_spec),

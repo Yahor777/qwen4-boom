@@ -2,6 +2,7 @@
 """Shared streaming OpenAI chat helper with optional auth headers."""
 
 import json
+import socket
 import time
 import urllib.request
 
@@ -23,6 +24,7 @@ def stream_chat(url, payload, timeout, headers=None):
     text_parts = []
     reasoning_parts = []
     final = {}
+    saw_done = False
     with urllib.request.urlopen(req, timeout=timeout) as r:
         for raw in r:
             line = raw.decode("utf-8", errors="replace").strip()
@@ -30,6 +32,7 @@ def stream_chat(url, payload, timeout, headers=None):
                 continue
             body = line[5:].strip()
             if body == "[DONE]":
+                saw_done = True
                 break
             try:
                 obj = json.loads(body)
@@ -64,7 +67,33 @@ def stream_chat(url, payload, timeout, headers=None):
                     reasoning_parts.append(reasoning)
             if isinstance(obj.get("choices"), list) and obj["choices"]:
                 final["last_choice"] = obj["choices"][0]
+    if not saw_done:
+        raise IOError("stream ended before terminal [DONE] event")
     final["reasoning_content"] = "".join(reasoning_parts)
     wall_s = time.perf_counter() - started
     return final, "".join(text_parts), first_content_s, intervals, wall_s
 
+
+
+def assert_port_free(host, port):
+    probe = socket.socket()
+    probe.settimeout(1)
+    try:
+        if probe.connect_ex((host, int(port))) == 0:
+            raise RuntimeError(f"port {port} is already accepting connections; refusing to validate another server")
+    finally:
+        probe.close()
+
+
+def redact_command(cmd):
+    redacted = []
+    hide_next = False
+    for item in cmd:
+        text = str(item)
+        if hide_next:
+            redacted.append("<redacted>")
+            hide_next = False
+        else:
+            redacted.append(text)
+            hide_next = text == "--api-key"
+    return redacted
