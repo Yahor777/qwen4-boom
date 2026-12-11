@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import threading
 import time
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -99,6 +100,16 @@ def run_gpu(cmd, env, log, timeout, label):
     return {"wall_s": wall, "peak_vram_mib": peak}
 
 
+@lru_cache(maxsize=1)
+def runtime_fingerprint():
+    files = [
+        BINP,
+        BINP.parent / "libllama-perplexity-impl.so",
+        BINP.parent / "libllama.so.1",
+    ]
+    return {str(p): {"size": p.stat().st_size, "mtime_ns": p.stat().st_mtime_ns, "sha256": sha256_file(p)} for p in files if p.exists()}
+
+
 def fingerprint(codec):
     manifest = json.loads((DATA / "PLE_REPLACEMENT_MANIFEST.json").read_text())
     return {
@@ -106,6 +117,7 @@ def fingerprint(codec):
         "replacement_sha256": manifest["codecs"][codec]["sha256"],
         "corpus_sha256": sha256_file(CORPUS),
         "reference_sha256": sha256_file(REFSEQ),
+        "runtime_files": runtime_fingerprint(),
         "chunks": CHUNKS,
         "context_tokens": 512,
         "seed": 20261210,
