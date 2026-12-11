@@ -94,3 +94,12 @@ k128 сохраняет >90% routing mass даже худших доменов (
 Частота-only pruning удалял бы редких экспертов сильнее — influence selection защищает
 домены лучше, хотя явная domain-aware защита (phase12) при k160+ дополнительного выигрыша
 не давала.
+
+## Capture-free selection proxy validation (MEASURED)
+
+Проверены capture-free прокси для selection на 36 слоях без captures. Overlap с measured
+influence selection (слои 0/10/20/39): weight-norm proxy 0.34-0.55, uniform-stride 0.31-0.54
+(k96/k128). **Ни один capture-free прокси неадекватен** — captures всех 40 слоёв объективно
+необходимы для качественного pruning (в GPU_TASKS). Текущий packed кандидат использует
+stride для немeasured слоёв как детерминированный placeholder: физически валиден,
+качественные претензии ограничены слоями 0/10/20/39.
