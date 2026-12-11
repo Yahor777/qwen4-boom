@@ -211,7 +211,7 @@ def main() -> None:
         "streaming_builder": "experiments/phase13/ple_cp/streaming_cp_encoder.py + cp_format.build_direct_container",
         "lookup_semantics": "canonical row_id direct indexing in production; sparse bounded artifact uses sorted row_id directory only because full table is absent on this VM",
         "collision_semantics": candidate["manifest"]["collision_handling"],
-        "downstream_status": "NOT_MEASURED; requires Agent4 controlled KLD/PPL/generation",
+        "downstream_status": "candidate NOT_MEASURED; requires Agent4 controlled KLD/PPL/generation. Agent4 PR50 already measured equal-byte PVQ17 control as catastrophic (mean/worst domain KLD 0.376086/1.191137) in a controlled surrogate.",
         "artifact_hashes": artifact_hashes,
     }
     json_dump(OUT / "PLE_CANDIDATE.json", ple_candidate)

@@ -1,6 +1,6 @@
 # Phase13 Agent3 — PLE CP/Trellis handoff
 
-Статус: **bounded working component готов; downstream GO не заявляется**. KLD/PPL/generation — `NOT_MEASURED` до controlled Agent4 evaluation. Полная semantic 160,003,086-row таблица не была encoded на этой VM, потому что полный checkpoint/table здесь отсутствует; ниже есть deterministic streaming builder и измеренный quantitative blocker для full-table encoding.
+Статус: **bounded working component готов; downstream GO не заявляется**. KLD/PPL/generation CP/CPS3 candidates — `NOT_MEASURED` до controlled Agent4 evaluation. Agent4 PR50 уже измерил PVQ17 control как catastrophic, но это не measurement нового CP/CPS3 candidate. Полная semantic 160,003,086-row таблица не была encoded в этой session из-за compute cost, но canonical BF16 GGUF input теперь downloaded и bit-verified; ниже есть deterministic streaming builder, exact input hash/layout и revised measured throughput blocker.
 
 ## 1. Что передать Agent1/Agent4
 
@@ -178,6 +178,11 @@ Paired document-level differences against equal-byte controls (`CP_PAIRED_SIGNIF
 
 Это local functional evidence, не quality release evidence.
 
+
+## 6a. Agent4 PR50 coordination update
+
+Agent4 [PR #50](https://github.com/Yahor777/qwen4-boom/pull/50) measured the PVQ17/M17 equal-byte control in a controlled teacher-forced external replacement surrogate: mean-domain KLD **0.376086**, worst-domain KLD **1.191137**, pooled PPL ratio **1.263734**, top1 **0.834174**. This is a catastrophic quality fail, but it is **not** a CP/CPS3 measurement, not integrated packed codec evidence, and not full-BF16 parity. Therefore it must be reused as the control baseline where exactness matches, while the primary remaining task is direct measurement of `cp1p0_s3_mlp_denoiser` itself.
+
 ## 7. Lookup/encoding measurements
 
 Bounded mmap random row decode, 2048 accesses (`LOOKUP_BENCHMARK.csv`):
@@ -197,19 +202,20 @@ Production-sized storage footprint diagnostic (`LARGE_STORAGE_LOOKUP_BENCHMARK.c
 
 Это Linux VM measurement, не Windows/RX570/100MB/s target measurement. На 100MB/s cold random-page amplification может стать bottleneck без cache/prefetch; quality-independent speed GO нельзя заявлять.
 
-Encoding throughput first native pilot:
+Encoding throughput после exact-output native optimization:
 
-- CP1 около154 rows/s на8 VM cores;
-- CP1.5 около241 rows/s;
-- CP2 около319 rows/s.
+- CP1 streaming encoder on first4096 canonical GGUF rows: **2135 rows/s** на8 VM cores;
+- direct native encode median on4096 rows: **1858 rows/s**;
+- linear CP1 full valid-table projection — порядка **21–24 часов 8-core CPU time** вместо ранее измеренных около12 суток для unoptimized pilot;
+- CP1 optimized encoder output exact against existing reference payload (`0/256` row mismatches).
 
-Linear projection CP1 full valid table — порядка **12 суток 8-core CPU time**. Это exact quantitative blocker для full semantic artifact на этой VM. Нужен GPU preparation job по очереди Agent4 или distributed CPU. Decode/inference не имеет этого blocker.
+Canonical input is now available/reproducible: `ngram/Qwen4-35B-A3B-ngram-BF16.gguf`, size **40,960,917,696 bytes**, SHA256 `7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49`, tensor data offset192, row stride256 bytes. First256 teacher rows match bitwise. Это устраняет input-availability blocker, но не compute blocker: GPU preparation job по очереди Agent4 или distributed CPU всё ещё recommended. Decode/inference не имеет этого blocker.
 
 ## 8. Agent4 GPU tasks
 
 `research/phase13/ple_cp/GPU_TASKS.json` содержит очередь:
 
-1. priority1: `cp1p0_s3_mlp_denoiser` vs `pvq17_m17` — mean/worst domain KLD, PPL ratio, generation; CPS3 has lower effective bytes/row than control;
+1. priority1: measure `cp1p0_s3_mlp_denoiser` downstream mean/worst domain KLD, PPL ratio, generation; reuse Agent4 PR50 PVQ17 catastrophic control where exactness matches rather than rerunning it; CPS3 has lower effective bytes/row than control;
 2. priority2: `cp2p0_log8_mlp_denoiser` vs equal-byte `pvq33_h33` — high-rate reference;
 3. optional ablation CPS3 base vs CPS3+MLP только если primary positive/ambiguous;
 4. preparation task для full-table encoding.
@@ -225,8 +231,8 @@ Linear projection CP1 full valid table — порядка **12 суток 8-core
 
 ## 10. Explicit limitations
 
-1. Semantic full table не encoded; artifact является bounded slice с correct production projection.
+1. Semantic full table не encoded в этой session; artifact является bounded slice с correct production projection. Canonical BF16 input table verified, but full CP encoding remains a compute/preparation task.
 2. Teacher corpus маленький: 7 calibration и7 validation documents x256 positions. Statistical power limited.
-3. Downstream KLD/PPL/generation — NOT_MEASURED.
+3. Downstream KLD/PPL/generation CP/CPS3 candidates — NOT_MEASURED; PVQ17 control external surrogate measurement is recorded from Agent4 PR50 but does not measure the new candidates.
 4. Corrected layer10 recovery — только layer10 output reconstruction, не final logits.
 5. Agent1/Agent2 final byte budgets ещё не зафиксированы; complete projection использует substitute Phase12 non-PLE bytes `7,224,631,632`. При этой substitution CPS3+MLP complete projection: **9,844,867,408 bytes**, margin **155,132,592 bytes**. Это byte feasibility projection, не quality approval.

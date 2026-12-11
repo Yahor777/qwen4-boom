@@ -80,6 +80,12 @@ Production-sized paging diagnostic с repeated payload content:
 
 Это значит: decode arithmetic быстрый, но cold random storage/page amplification может ограничивать 100+tok/s на 100MB/s SSD без cache/prefetch. Windows target speed не измерен.
 
+## Координация с Agent4 PR50
+
+Agent4 [PR #50](https://github.com/Yahor777/qwen4-boom/pull/50) уже измерил equal-byte PVQ17/M17 control в controlled teacher-forced external replacement surrogate: mean-domain KLD **0.376086**, worst-domain KLD **1.191137**, pooled PPL ratio **1.263734**, top1 **0.834174**. Это catastrophic quality fail и не integrated packed codec/full-BF16 parity evidence. Toy generation проходил несмотря на catastrophic KLD, поэтому generation spot-check не является quality proof. CP/CPS3 candidates в этом PR50 **не измерялись**: их downstream остаётся `NOT_MEASURED`. Этот external control result усиливает NO-GO: local improvement CPS3 над PVQ17 нельзя экстраполировать в качество без direct measurement.
+
+Дополнительный boundary из PR50: even quality-passing point-estimate IQ4_NL PLE table занимает **11,520,258,048 bytes** до core/runtime overhead, а Scalar4 **10,560,236,544 bytes** уже quality-fail (`0.032956/0.059622`). Следовательно simple same-rate/high-rate PLE path не имеет подтверждённого quality-size intersection; CP/Trellis остаётся отдельной unproven hypothesis.
+
 ## Negative/closed results
 
 ### Metric-whitened CP — закрыт в текущей форме
@@ -119,19 +125,20 @@ Corrected PR47 handoff layer10:
 
 ## Resource blocker
 
-Full semantic CP table encoding is the main implementation blocker:
+Full semantic CP table encoding remains the main implementation blocker, но input-availability blocker снят:
 
-- measured CP1 native encoding pilot около154 rows/s on8 VM cores;
-- valid rows160,003,086;
-- linear projection около12 days of8-core CPU time;
-- full checkpoint/PLE table отсутствует на этой VM.
+- canonical BF16 GGUF table downloaded and verified: size **40,960,917,696 bytes**, SHA256 `7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49`, row data offset192;
+- first256 teacher rows match GGUF BF16 bits exactly;
+- stratified65536-row sample has no zero or exact duplicate rows, so duplicate/zero-row skipping не решает encoding cost;
+- optimized exact-output CP1 streaming encoder measured **2135 rows/s** on first4096 canonical rows using8 VM cores; direct encode median **1858 rows/s**;
+- valid rows160,003,086; linear projection около**21–24 часов**8-core CPU time, вместо около12 суток у раннего unoptimized pilot.
 
-Streaming encoder/builder implemented and tested on bounded streams, но full semantic artifact не создан. Это не decode/runtime blocker: lookup decode быстрый. Нужен GPU preparation job по очереди Agent4 или distributed CPU. До этого доступен exactly bounded artifact + correct direct projection.
+Streaming encoder/builder implemented and tested on bounded streams, но full semantic artifact не создан в этой session. Это не decode/runtime blocker: lookup decode быстрый. Нужен GPU preparation job по очереди Agent4, scheduled CPU job или distributed CPU. До этого доступен exactly bounded artifact + correct direct projection.
 
 ## Decision
 
 1. **Передать Agent1/Agent4 compact candidate CPS3+MLP и high-rate reference CP2+MLP.**
-2. **Не заявлять GO**, пока Agent4 не измерит KLD/PPL/generation против equal-byte controls.
+2. **Не заявлять GO**, пока Agent4 не измерит KLD/PPL/generation самого CPS3/CP candidate; equal-byte PVQ17 control уже catastrophic в PR50 и не может служить evidence качества кандидата.
 3. **Не удалять original PLE semantics**: hash, collision behavior, row identity и valid inventory обязательны.
 4. **Не продолжать compositional learned n-gram memory** в текущей форме: measured NO-GO.
 5. **Не повторять full-rank/high-capacity recovery overfitting**; если продолжать joint adaptation, начинать с tiny diag affine под controlled downstream objective.
@@ -141,5 +148,7 @@ Streaming encoder/builder implemented and tested on bounded streams, но full s
 
 - MEASURED: все CP/PVQ local/functional numbers выше, artifact roundtrip, lookup/encoding latency/throughput, coverage audit, recovery numbers.
 - PROJECTED: complete10GB byte projection через substitute Phase12 non-PLE ledger; full-table encoding time linear projection.
-- NOT_MEASURED: downstream KLD/PPL/generation, Windows/RX570 end-to-end speed, semantic full-table artifact quality.
+- NOT_MEASURED: downstream KLD/PPL/generation CP/CPS3 candidates, Windows/RX570 end-to-end speed, semantic full-table artifact quality.
+- PROJECTED: full-table encoding time `21–24h` is a linear projection from first4096 rows, not a completed full-table measurement.
+- EXTERNAL MEASURED coordination: PVQ17 control catastrophic KLD/PPL in Agent4 PR50 controlled surrogate; это не measurement CP/CPS3 и не integrated packed codec evidence.
 - PUBLISHER-only: QTIP/CP paper claims; они использовались как algorithmic motivation, не как local evidence.

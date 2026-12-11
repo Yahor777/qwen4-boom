@@ -84,12 +84,12 @@ def main() -> None:
             "validation_worst_domain_output_mean": worst,
             "calibration_unseen_row_rel_l2_mean": "",
             "equal_byte_control": "self",
-            "downstream_mean_domain_kld": "NOT_MEASURED_IN_PHASE13",
-            "downstream_worst_domain_kld": "NOT_MEASURED_IN_PHASE13",
-            "downstream_ppl_ratio": "NOT_MEASURED_IN_PHASE13",
-            "generation_quality": "NOT_MEASURED_IN_PHASE13",
-            "agent4_status": "CONTROL_REQUIRED_FOR_PAIRED_COMPARISON",
-            "evidence": "local exact-operator control; downstream NOT_MEASURED",
+            "downstream_mean_domain_kld": "0.37608584328982536" if control == "pvq17_m17" else "NOT_MEASURED_IN_PHASE13",
+            "downstream_worst_domain_kld": "1.1911370084592159" if control == "pvq17_m17" else "NOT_MEASURED_IN_PHASE13",
+            "downstream_ppl_ratio": "1.263734456238201" if control == "pvq17_m17" else "NOT_MEASURED_IN_PHASE13",
+            "generation_quality": "toy prompts passed despite catastrophic KLD; not quality proof" if control == "pvq17_m17" else "NOT_MEASURED_IN_PHASE13",
+            "agent4_status": "MEASURED_CONTROLLED_SURROGATE_PR50_CATASTROPHIC_FAIL" if control == "pvq17_m17" else "CONTROL_REQUIRED_FOR_PAIRED_COMPARISON",
+            "evidence": "Agent4 PR50 controlled teacher-forced external replacement surrogate measured catastrophic quality fail; not local Agent3 measurement; not integrated packed codec" if control == "pvq17_m17" else "local exact-operator control; downstream NOT_MEASURED",
         })
     keys = list(records[0].keys())
     with (OUT / "PLE_DOWNSTREAM.csv").open("w", newline="") as f:
@@ -105,7 +105,7 @@ def main() -> None:
                 "task_id": "full_table_cps3_encoding_or_cpu_cluster_dispatch",
                 "priority": 0,
                 "purpose": "produce semantic full-table CPS3 payloads from original PLE rows; bounded Agent3 VM lacks the full checkpoint/table",
-                "measured_cpu_pilot": "cp1 about154 rows/s on 8 VM cores in first native benchmark; linear full-table projection about12 days of 8-core CPU time, so GPU preparation or distributed CPU is required if this cost is unacceptable",
+                "measured_cpu_pilot": "optimized exact-output CP1 streaming encoder measured 2135 rows/s on 8 VM cores for first4096 canonical GGUF rows (direct-encode median1858 rows/s); linear full-table projection about21-24 hours of 8-core CPU time, so GPU preparation or distributed CPU is still recommended",
                 "output_format": "CPS3E13 row_id+17B transport stream (16B CP1 code + uint8 3-bit scale index), then cps3_format.build_cps3_direct_container",
             }
         ],
@@ -114,7 +114,8 @@ def main() -> None:
                 "task_id": "ple_cps3mlp_vs_pvq17_compact",
                 "priority": 1,
                 "candidates": ["cp1p0_s3_mlp_denoiser", "pvq17_m17"],
-                "purpose": "compact lower-byte CPS3 candidate versus PVQ17 downstream KLD/PPL/generation comparison",
+                "purpose": "measure compact lower-byte CPS3 candidate downstream KLD/PPL/generation; PVQ17 control was already measured catastrophic in Agent4 PR50, so reuse that exact control rather than rerunning it unless exactness differs",
+                "known_control_result": {"candidate": "pvq17_m17", "mean_domain_kld": 0.37608584328982536, "worst_domain_kld": 1.1911370084592159, "ppl_ratio": 1.263734456238201, "source": "Agent4 PR50 controlled surrogate"},
                 "required_outputs": ["mean_domain_kld", "worst_domain_kld", "ppl_ratio", "accepted_generation_examples", "rejection/identity controls"],
             },
             {

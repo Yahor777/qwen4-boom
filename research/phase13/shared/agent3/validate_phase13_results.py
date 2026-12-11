@@ -34,6 +34,7 @@ REQUIRED = [
     "LARGE_STORAGE_CPS3_LOOKUP_BENCHMARK.csv",
     "PLE_CANDIDATE.json",
     "GPU_TASKS.json",
+    "FULL_TABLE_ENCODING_AUDIT.json",
     "CP_TRELLIS_TEST_VECTORS.npz",
     "CPS3_LOOKUP_BENCHMARK.csv",
     "CPS3_ARTIFACT_AUDIT.json",
@@ -156,7 +157,15 @@ def main() -> None:
     check("cps3_python_reference_decode_exact", np.array_equal(py3, z3["decoded_f32"][:8]))
 
     downstream = readcsv("PLE_DOWNSTREAM.csv")
-    check("downstream_not_measured", all("NOT_MEASURED" in x["downstream_mean_domain_kld"] for x in downstream))
+    cp_rows = [x for x in downstream if x["candidate"].startswith("cp")]
+    check("cp_downstream_not_measured", all("NOT_MEASURED" in x["downstream_mean_domain_kld"] for x in cp_rows))
+    pvq17_downstream = next(x for x in downstream if x["candidate"] == "pvq17_m17")
+    check("agent4_pvq17_control_measurement_recorded", close(pvq17_downstream["downstream_mean_domain_kld"], 0.37608584328982536) and close(pvq17_downstream["downstream_worst_domain_kld"], 1.1911370084592159) and pvq17_downstream["agent4_status"] == "MEASURED_CONTROLLED_SURROGATE_PR50_CATASTROPHIC_FAIL")
+    fta = json.loads((RESEARCH / "FULL_TABLE_ENCODING_AUDIT.json").read_text())
+    check("full_table_input_hash", fta["input"]["sha256"] == "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49" and fta["input"]["size_bytes"] == 40960917696)
+    check("full_table_input_exactness", fta["input_correctness"]["teacher_first256_row_bf16_bit_mismatches"] == 0)
+    check("optimized_encoder_projection", 20.0 < fta["optimized_native_encoder"]["streaming_encode_projected_full_table_hours"] < 25.0 and fta["optimized_native_encoder"]["exactness_payload_mismatches"] == 0)
+
     compact = next(x for x in downstream if x["candidate"] == "cp1p0_s3_mlp_denoiser")
     check("compact_margin", int(compact["margin_to_10gb_with_substitute_nonple"]) == 155132592)
     check("complete_projection", int(compact["complete_projection_with_substitute_phase12_nonple_bytes"]) == 9844867408)
@@ -174,7 +183,7 @@ def main() -> None:
 
     tasks = json.loads((RESEARCH / "GPU_TASKS.json").read_text())
     check("gpu_primary", tasks["primary_protocol"][0]["task_id"] == "ple_cps3mlp_vs_pvq17_compact")
-    check("gpu_encoding_blocker", "12 days" in tasks["preparation_tasks"][0]["measured_cpu_pilot"])
+    check("gpu_encoding_blocker", "21-24 hours" in tasks["preparation_tasks"][0]["measured_cpu_pilot"] and "2135 rows/s" in tasks["preparation_tasks"][0]["measured_cpu_pilot"])
     check("docs_no_go", "NO-GO" in (RESEARCH / "DECISION.md").read_text(encoding="utf-8") and "downstream KLD/PPL" in (RESEARCH / "DECISION.md").read_text(encoding="utf-8"))
 
     print(json.dumps({"event": "phase13_validation_passed", "checks": len(checks)}, sort_keys=True))

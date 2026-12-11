@@ -30,7 +30,7 @@
   },
   "preparation_tasks": [
     {
-      "measured_cpu_pilot": "cp1 about154 rows/s on 8 VM cores in first native benchmark; linear full-table projection about12 days of 8-core CPU time, so GPU preparation or distributed CPU is required if this cost is unacceptable",
+      "measured_cpu_pilot": "optimized exact-output CP1 streaming encoder measured 2135 rows/s on 8 VM cores for first4096 canonical GGUF rows (direct-encode median1858 rows/s); linear full-table projection about21-24 hours of 8-core CPU time, so GPU preparation or distributed CPU is still recommended",
       "output_format": "CPS3E13 row_id+17B transport stream (16B CP1 code + uint8 3-bit scale index), then cps3_format.build_cps3_direct_container",
       "priority": 0,
       "purpose": "produce semantic full-table CPS3 payloads from original PLE rows; bounded Agent3 VM lacks the full checkpoint/table",
@@ -43,8 +43,15 @@
         "cp1p0_s3_mlp_denoiser",
         "pvq17_m17"
       ],
+      "known_control_result": {
+        "candidate": "pvq17_m17",
+        "mean_domain_kld": 0.37608584328982536,
+        "ppl_ratio": 1.263734456238201,
+        "source": "Agent4 PR50 controlled surrogate",
+        "worst_domain_kld": 1.1911370084592159
+      },
       "priority": 1,
-      "purpose": "compact lower-byte CPS3 candidate versus PVQ17 downstream KLD/PPL/generation comparison",
+      "purpose": "measure compact lower-byte CPS3 candidate downstream KLD/PPL/generation; PVQ17 control was already measured catastrophic in Agent4 PR50, so reuse that exact control rather than rerunning it unless exactness differs",
       "required_outputs": [
         "mean_domain_kld",
         "worst_domain_kld",
