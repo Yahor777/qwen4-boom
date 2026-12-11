@@ -54,6 +54,21 @@ no-recovery baseline (norm-ratio: лучшее 1.31 против 1.18; слаб�
 PR44 (EWU) и PR47 (rank16 adapters). Recovery при доступном масштабе данных закрыт;
 learning-curve тест на 128k-2M токенов — GPU_TASKS, но пилот даёт adverse slope.
 
+## Frontier robustness: layer 20 (MEASURED)
+
+Наиболее prune-чувствительный слой 20 подтверждает ordering слоя 10:
+naive IQ2_S k128 (0.443) < IQ2_S k96 (0.494) < IQ2_XXS k128 (0.556) —
+тип квантизации важнее числа экспертов и здесь. Разрыв naive vs production GSQ
+layer-dependent: layer20 quant-only 0.367 naive против 0.174 production
+(больше, чем на layer10) — цена optimized encoding недооценивается по одному слою.
+
+## Per-projection sensitivity (MEASURED, layer 10)
+
+down@IQ2_XXS+gate/up@IQ2_S: 0.393; обратный mix: 0.395 — sensitivity почти симметрична
+между проекциями при naive quantization. Предпочтение RCO отдавать down больше бит
+функционально не подтверждается на этом слое при naive encoding; optimized encoding
+может менять картину.
+
 ## Лицензии семейства C
 
 QTIP — GPL-3.0: интеграция в распространяемый пакет модели проблематична, не использовать
