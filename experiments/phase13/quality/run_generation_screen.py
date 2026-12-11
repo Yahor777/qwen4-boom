@@ -153,15 +153,18 @@ def safe_eval_add_expression(node, env):
 def safe_add_unit_test(code):
     tree = ast.parse(code)
     funcs = [x for x in tree.body if isinstance(x, ast.FunctionDef) and x.name == "add"]
-    if len(funcs) != 1 or len(funcs[0].args.args) != 2:
+    if len(funcs) != 1:
         return False
     fn = funcs[0]
+    positional = list(fn.args.posonlyargs) + list(fn.args.args)
+    if len(positional) != 2 or fn.args.vararg is not None or fn.args.kwarg is not None or fn.args.kwonlyargs:
+        return False
     body = list(fn.body)
     if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
         body = body[1:]
     if len(body) != 1 or not isinstance(body[0], ast.Return) or body[0].value is None:
         return False
-    names = [x.arg for x in fn.args.args]
+    names = [x.arg for x in positional]
     for a, b, expected in [(2, 3, 5), (-1, 1, 0)]:
         got = safe_eval_add_expression(body[0].value, {names[0]: a, names[1]: b})
         if got != expected:
