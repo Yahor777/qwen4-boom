@@ -258,7 +258,7 @@ def build_direct_container(input_path: Path, output_path: Path, bits_per_value: 
             out.seek(0)
             out.write(header)
         os.replace(tmp_path, output_path)
-    except Exception:
+    except BaseException:
         tmp_path.unlink(missing_ok=True)
         raise
     return manifest
