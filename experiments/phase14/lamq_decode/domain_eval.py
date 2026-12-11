@@ -43,12 +43,24 @@ def expert_outputs(xe, g, u, d):
         outs[e] = h @ d[e].T
     return outs
 
+def reroute(xe, router, keep):
+    """Deployed-model routing: logits over kept experts only, top-8 reselected, softmax renormalized."""
+    logits = xe @ router.T
+    kmask = torch.full((256,), float('-inf'))
+    for e in keep:
+        kmask[e] = 0.0
+    logits = logits + kmask[None, :]
+    lg = logits - logits.max(dim=1, keepdim=True).values
+    pr = torch.exp(lg)
+    pr = pr / pr.sum(dim=1, keepdim=True)
+    top = pr.topk(8, dim=1)
+    ids = top.indices
+    pv = top.values / top.values.sum(dim=1, keepdim=True).clamp_min(1e-30)
+    return pv, ids
+
+
 def mixture(outs, probs, ids, keep=None):
     pr = probs.clone()
-    if keep is not None:
-        mask = torch.tensor([[int(int(ids[i,j]) in keep) for j in range(8)] for i in range(len(pr))], dtype=torch.float32)
-        pr = pr * mask
-        pr = pr / pr.sum(1, keepdim=True).clamp_min(1e-30)
     out = torch.zeros(len(pr), 2048)
     for j in range(8):
         for e in range(256):
@@ -83,7 +95,8 @@ for name, base in (('lamq256', '/tmp/p14/lamq/deq_l10'), ('gsq256', '/tmp/p12/iq
     if name == 'gsq256':
         for selname in ('frequency_k224', 'influence_k224'):
             keep = set(sel[selname]['experts'])
-            variants[f'gsq_prune_{selname}'] = mixture(outs, probs, val_ids, keep=keep)
+            pv, pi = reroute(xe, router, keep)
+            variants[f'gsq_prune_{selname}'] = mixture(outs, pv, pi)
     for vname, mix in variants.items():
         err = ((mix - ref_mix).norm(dim=1) / ref_mix.norm(dim=1).clamp_min(1e-20)).numpy()
         bydom = {}
