@@ -702,13 +702,155 @@ void bench_lookup_mlp(const std::string &lut_path, const std::string &payload_pa
               << ",\"accesses\":" << accesses << ",\"sink\":" << sink << ",\"mlp_head_semantics\":\"diagnostic synthetic head=row_index%16\"}\n";
 }
 
+
+constexpr size_t EXC_HEADER_BYTES = 4096;
+constexpr size_t EXC_ROW_BYTES = 256;
+
+inline uint32_t read_u32le(const uint8_t *p) {
+    return static_cast<uint32_t>(p[0]) |
+           (static_cast<uint32_t>(p[1]) << 8U) |
+           (static_cast<uint32_t>(p[2]) << 16U) |
+           (static_cast<uint32_t>(p[3]) << 24U);
+}
+
+inline uint16_t read_u16le(const uint8_t *p) {
+    return static_cast<uint16_t>(static_cast<uint16_t>(p[0]) | (static_cast<uint16_t>(p[1]) << 8U));
+}
+
+inline uint64_t read_u64le(const uint8_t *p) {
+    uint64_t v = 0;
+    for (int i = 0; i < 8; ++i) v |= static_cast<uint64_t>(p[i]) << (8U * i);
+    return v;
+}
+
+struct ExceptionFile {
+    std::vector<uint8_t> data;
+    size_t count = 0;
+    const uint8_t *payload = nullptr;
+    const uint8_t *ids = nullptr;
+};
+
+ExceptionFile read_exception_file(const std::string &path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) throw std::runtime_error("cannot open exception container");
+    in.seekg(0, std::ios::end);
+    const size_t bytes = static_cast<size_t>(in.tellg());
+    in.seekg(0, std::ios::beg);
+    ExceptionFile x;
+    x.data.resize(bytes);
+    in.read(reinterpret_cast<char *>(x.data.data()), static_cast<std::streamsize>(bytes));
+    if (!in) throw std::runtime_error("short exception container read");
+    if (bytes < EXC_HEADER_BYTES || std::memcmp(x.data.data(), "PLEEXC13", 8) != 0) throw std::runtime_error("invalid exception container magic");
+    if (read_u32le(x.data.data() + 8) != 1) throw std::runtime_error("unsupported exception container version");
+    x.count = read_u32le(x.data.data() + 12);
+    const uint64_t total = read_u64le(x.data.data() + 16);
+    if (total != bytes) throw std::runtime_error("exception container size mismatch");
+    const size_t ids_offset = EXC_HEADER_BYTES + x.count * EXC_ROW_BYTES;
+    if (ids_offset + x.count * 4 != bytes) throw std::runtime_error("exception container layout mismatch");
+    x.payload = x.data.data() + EXC_HEADER_BYTES;
+    x.ids = x.data.data() + ids_offset;
+    return x;
+}
+
+inline ptrdiff_t exception_find(const ExceptionFile &x, uint32_t row_id) {
+    size_t lo = 0, hi = x.count;
+    while (lo < hi) {
+        const size_t mid = lo + (hi - lo) / 2;
+        const uint32_t v = read_u32le(x.ids + mid * 4);
+        if (v < row_id) lo = mid + 1;
+        else hi = mid;
+    }
+    if (lo < x.count && read_u32le(x.ids + lo * 4) == row_id) return static_cast<ptrdiff_t>(lo);
+    return -1;
+}
+
+inline void decode_exception_row(const ExceptionFile &x, size_t pos, float *dst) {
+    const uint8_t *src = x.payload + pos * EXC_ROW_BYTES;
+    for (int i = 0; i < WIDTH; ++i) {
+        const uint32_t bits = static_cast<uint32_t>(read_u16le(src + 2 * i)) << 16U;
+        float f;
+        std::memcpy(&f, &bits, sizeof(f));
+        dst[i] = f;
+    }
+}
+
+void decode_exception_queries(const std::string &exc_path, const std::string &query_path, const std::string &out_path, const std::string &hits_path) {
+    const auto exc = read_exception_file(exc_path);
+    std::ifstream qin(query_path, std::ios::binary);
+    if (!qin) throw std::runtime_error("cannot open exception query file");
+    qin.seekg(0, std::ios::end);
+    const size_t qbytes = static_cast<size_t>(qin.tellg());
+    qin.seekg(0, std::ios::beg);
+    if (qbytes % 4 != 0) throw std::runtime_error("query file size must be a multiple of 4");
+    const size_t n = qbytes / 4;
+    std::vector<uint8_t> qbuf(qbytes);
+    qin.read(reinterpret_cast<char *>(qbuf.data()), static_cast<std::streamsize>(qbytes));
+    if (!qin) throw std::runtime_error("short exception query read");
+    std::vector<float> out(n * WIDTH, 0.0f);
+    std::vector<uint8_t> hits(n, 0);
+    for (size_t i = 0; i < n; ++i) {
+        const uint32_t rid = read_u32le(qbuf.data() + 4 * i);
+        const ptrdiff_t pos = exception_find(exc, rid);
+        if (pos >= 0) {
+            hits[i] = 1;
+            decode_exception_row(exc, static_cast<size_t>(pos), out.data() + i * WIDTH);
+        }
+    }
+    std::ofstream fout(out_path, std::ios::binary);
+    fout.write(reinterpret_cast<const char *>(out.data()), static_cast<std::streamsize>(out.size() * sizeof(float)));
+    if (!fout) throw std::runtime_error("exception decode write failed");
+    write_bytes(hits_path, hits);
+}
+
+void bench_exception_lookup(const std::string &exc_path, size_t accesses) {
+    const auto exc = read_exception_file(exc_path);
+    std::vector<double> ns;
+    ns.reserve(accesses);
+    std::vector<float> dst(WIDTH);
+    uint32_t rng = 20261211U;
+    size_t hit_count = 0;
+    volatile float sink = 0.0f;
+    for (size_t i = 0; i < accesses; ++i) {
+        rng = rng * 1664525U + 1013904223U;
+        uint32_t rid;
+        if ((i & 1U) == 0U) {
+            const size_t pos = rng % exc.count;
+            rid = read_u32le(exc.ids + pos * 4);
+        } else {
+            rid = rng;
+        }
+        const auto t0 = std::chrono::steady_clock::now();
+        const ptrdiff_t pos = exception_find(exc, rid);
+        if (pos >= 0) {
+            ++hit_count;
+            decode_exception_row(exc, static_cast<size_t>(pos), dst.data());
+            sink += dst[0];
+        }
+        const auto t1 = std::chrono::steady_clock::now();
+        ns.push_back(std::chrono::duration<double, std::nano>(t1 - t0).count());
+    }
+    std::sort(ns.begin(), ns.end());
+    double mean = 0.0;
+    for (double x : ns) mean += x;
+    mean /= ns.size();
+    const auto pct = [&](double q) { return ns[static_cast<size_t>((ns.size() - 1) * q)]; };
+    std::cout << "{\"mean_ns\":" << mean << ",\"p50_ns\":" << pct(0.5) << ",\"p95_ns\":" << pct(0.95)
+              << ",\"accesses\":" << accesses << ",\"hit_count\":" << hit_count << ",\"sink\":" << sink << "}\n";
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
     try {
         if (argc < 2) throw std::runtime_error("usage: cp_trellis_native encode|decode ...");
         const std::string mode = argv[1];
-        if (mode == "encode") {
+        if (mode == "decodeexc") {
+            if (argc != 6) throw std::runtime_error("decodeexc exception_container query_u32 out_f32 hits_u8");
+            decode_exception_queries(argv[2], argv[3], argv[4], argv[5]);
+        } else if (mode == "benchexc") {
+            if (argc != 4) throw std::runtime_error("benchexc exception_container accesses");
+            bench_exception_lookup(argv[2], std::stoull(argv[3]));
+        } else if (mode == "encode") {
             if (argc != 9) throw std::runtime_error("encode lut rows out nrows step_bits scale_format threads");
             encode_rows(argv[2], argv[3], argv[4], std::stoull(argv[5]), std::stoi(argv[6]), argv[7], std::stoi(argv[8]));
         } else if (mode == "decode") {

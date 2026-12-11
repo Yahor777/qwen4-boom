@@ -369,3 +369,59 @@ def test_torch_encoder_rejects_nonpositive_batch_rows():
     for batch_rows in (0, -1):
         with pytest.raises(ValueError, match="batch_rows"):
             encode_cp_rows_torch(rows, lut, 1.0, "bf16", device="cpu", batch_rows=batch_rows)
+
+
+def test_exception_memory_roundtrip_and_lookup(tmp_path):
+    from exception_memory_format import decode_exception_rows, exc_layout, read_exception_container, write_exception_container
+    from phase13_common import bf16_from_bits
+
+    rng = np.random.default_rng(59)
+    rows = bf16_from_bits(rng.integers(0, 65536, size=(5, WIDTH), dtype=np.uint32).astype(np.uint16))
+    row_ids = np.array([3, 17, 1000, 50001, 100000], dtype=np.uint32)
+    path = tmp_path / "exceptions.pleexc13"
+    info = write_exception_container(path, row_ids, rows, {"test": "synthetic"})
+    assert info["size_bytes"] == exc_layout(5)["total_bytes"] == path.stat().st_size
+    container = read_exception_container(path)
+    got, hit = decode_exception_rows(container, row_ids)
+    assert np.all(hit)
+    np.testing.assert_array_equal(got.view(np.uint32), rows.view(np.uint32))
+    miss, hit2 = decode_exception_rows(container, np.array([4], dtype=np.uint32))
+    assert not hit2[0]
+    assert np.all(miss == 0)
+
+
+def test_exception_memory_rejects_unsorted_or_nonexact_rows(tmp_path):
+    from exception_memory_format import write_exception_container
+    from phase13_common import bf16_from_bits
+
+    rows = bf16_from_bits(np.zeros((2, WIDTH), dtype=np.uint16))
+    with pytest.raises(ValueError, match="strictly increasing"):
+        write_exception_container(tmp_path / "bad.pleexc13", np.array([2, 2], dtype=np.uint32), rows, {})
+    bad = rows.copy()
+    bad[0, 0] = np.float32(1.1)
+    with pytest.raises(ValueError, match="exact BF16"):
+        write_exception_container(tmp_path / "bad2.pleexc13", np.array([1, 2], dtype=np.uint32), bad, {})
+
+
+def test_native_exception_decode_matches_python(tmp_path):
+    import subprocess
+    from cp_trellis import compile_native_encoder
+    from exception_memory_format import read_exception_container, write_exception_container
+    from phase13_common import bf16_from_bits
+
+    rng = np.random.default_rng(61)
+    rows = bf16_from_bits(rng.integers(0, 65536, size=(4, WIDTH), dtype=np.uint32).astype(np.uint16))
+    row_ids = np.array([5, 20, 300, 4000], dtype=np.uint32)
+    exc = tmp_path / "exceptions.pleexc13"
+    write_exception_container(exc, row_ids, rows, {"test": "synthetic"})
+    query = tmp_path / "query.bin"
+    out = tmp_path / "out.f32"
+    hits = tmp_path / "hits.u8"
+    query.write_bytes(row_ids.astype("<u4").tobytes())
+    exe = compile_native_encoder(ROOT)
+    subprocess.run([exe, "decodeexc", str(exc), str(query), str(out), str(hits)], check=True)
+    got = np.fromfile(out, dtype=np.float32).reshape(4, WIDTH)
+    np.testing.assert_array_equal(got.view(np.uint32), rows.view(np.uint32))
+    np.testing.assert_array_equal(np.fromfile(hits, dtype=np.uint8), np.ones(4, dtype=np.uint8))
+    container = read_exception_container(exc)
+    assert container["manifest"]["test"] == "synthetic"

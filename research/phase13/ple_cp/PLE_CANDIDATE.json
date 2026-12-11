@@ -8,6 +8,10 @@
       "sha256": "14c3f3f98f9c754312bf922b4a631dae2f3ffa98196d5e0affbbb6ded42e8a94",
       "size_bytes": 796823
     },
+    "EXCEPTION_TEST_VECTORS.npz": {
+      "sha256": "357446db4f35364d6889c36e9bdc3c84c8f0cb092a0c7f8fda98103d7ddb8b41",
+      "size_bytes": 116699
+    },
     "cp1p0_log8_bounded.cpenc13": {
       "sha256": "d8cdad34fc58360b360844def64b9c5bc28ba1022d0be6dde64afc178982cee9",
       "size_bytes": 903528
@@ -27,6 +31,10 @@
     "cp1p0_s3_bounded.cpenc13": {
       "sha256": "795b2a25c1be54ab9da004f7919a08a2d45b2fbe66e1233b823d2af914bf187b",
       "size_bytes": 903528
+    },
+    "cp1p0_s3_exact_exceptions.pleexc13": {
+      "sha256": "9ce711c35db1002c380f013691ebea1b7212ac7a1cdea68b4293591166e9545f",
+      "size_bytes": 5883736
     },
     "cp1p0_s3_mlp_denoiser.cpmlp13": {
       "sha256": "911489352fef77965a2697f527b13bb585b42b7f3054ac35b6b7be9ce7837405",
@@ -67,19 +75,98 @@
   },
   "collision_semantics": "row_id is canonical direct PLE row identity; duplicate sparse row_ids are rejected; original n-gram hash collisions retain original PLE semantics",
   "compact_candidate": {
-    "codec": "cp1p0_s3_mlp_denoiser",
+    "base_direct_layout": {
+      "code_bytes_per_row": 16,
+      "format": "PLE_CPS3_DIRECT",
+      "group_bytes": 131,
+      "group_rows": 8,
+      "groups_per_head": [
+        1250003,
+        1250010,
+        1250013,
+        1250016,
+        1250018,
+        1250018,
+        1250022,
+        1250024,
+        1250028,
+        1250029,
+        1250031,
+        1250032,
+        1250033,
+        1250034,
+        1250038,
+        1250043
+      ],
+      "metadata_len": 143360,
+      "payload_bytes_per_row_effective": 16.375236162632515,
+      "payload_len": 2620088320,
+      "payload_offsets": [
+        0,
+        163753984,
+        327507968,
+        491261952,
+        655015936,
+        818769920,
+        982523904,
+        1146277888,
+        1310031872,
+        1473785856,
+        1637539840,
+        1801297920,
+        1965056000,
+        2128814080,
+        2292572160,
+        2456330240
+      ],
+      "scale_bits_per_row": 3,
+      "total_bytes": 2620235776
+    },
+    "codec": "cp1p0_s3_mlp_exact_exceptions_allcal",
+    "complete_projection_with_phase13_coordinated_nonple_bytes": 9889378744,
     "coordinate_only_ablation_decoder": {
       "note": "ablation alternative only; not an additional release component",
       "path": "research/phase13/ple_cp/cp1p0_s3_coordinate_mlp_denoiser.cpmlp13",
       "sha256": "3d3cc6f62ce4c51aa30dedd624d7b424014eb8c613f158be6a6dfc7240d2a61d",
       "size_bytes": 136720
     },
-    "coordinated_nonple_ledger": {
-      "components": "Agent1 theoretical recipe: core excluding MTP 1855525376 + PR49 packed experts 4253548544 + vision 902822144 + DFlash2 240356608 + metadata 11006560",
-      "status": "projection not integrated artifact",
-      "total_bytes": 7263259232
-    },
     "decoder_training_method": "coordinate-trained calibration rows warm-start, then exact-operator functional fine-tune on calibration sequences only; validation/test not used for training",
+    "exception_component": {
+      "canonical_gguf_value_mismatches": 0,
+      "layout": {
+        "ids_len": 90456,
+        "ids_offset": 5793280,
+        "payload_len": 5789184,
+        "payload_offset": 4096,
+        "total_bytes": 5883736
+      },
+      "path": "research/phase13/ple_cp/cp1p0_s3_exact_exceptions.pleexc13",
+      "row_count": 22614,
+      "selection": "all canonical row ids observed in calibration split; no validation/test frequency or threshold fitting",
+      "sha256": "9ce711c35db1002c380f013691ebea1b7212ac7a1cdea68b4293591166e9545f",
+      "size_bytes": 5883736,
+      "test_vectors": {
+        "path": "EXCEPTION_TEST_VECTORS.npz",
+        "rows": 256,
+        "sha256": "357446db4f35364d6889c36e9bdc3c84c8f0cb092a0c7f8fda98103d7ddb8b41",
+        "size_bytes": 116699
+      }
+    },
+    "fallback_component": "cp1p0_s3_mlp_denoiser",
+    "format": "PLE_CPS3_DIRECT fallback + PLEEXC13 sparse exact-BF16 exceptions",
+    "margin_to_10gb_with_phase13_coordinated_nonple": 110621256,
+    "payload_bytes_per_row_effective": 16.412008803380207,
+    "physical_bytes_including_decoder_metadata_and_exceptions": 2626119512,
+    "runtime_semantics": "check exact exception membership first; if present use exact BF16 row and bypass CPMLP denoiser for that row, otherwise use CPS3+denoiser fallback",
+    "validation_metrics": {
+      "evidence": "MEASURED bounded exact-operator validation; downstream NOT_MEASURED",
+      "majority_unseen_output_mean": 0.35596450113437395,
+      "output_mean": 0.29158581523084387,
+      "worst_domain_output_mean": 0.3627680738718482
+    }
+  },
+  "compact_fallback_no_exceptions": {
+    "codec": "cp1p0_s3_mlp_denoiser",
     "decoder_weights": {
       "sha256": "911489352fef77965a2697f527b13bb585b42b7f3054ac35b6b7be9ce7837405",
       "size_bytes": 136720
@@ -159,15 +246,9 @@
     "test_vectors": {
       "sha256": "77b994b9b83504e785ab0fed820948b4f1632d63f278a3576f3a62e42762a3fd",
       "size_bytes": 388894
-    },
-    "validation_metrics": {
-      "evidence": "MEASURED bounded exact-operator validation; downstream NOT_MEASURED",
-      "majority_unseen_output_mean": 0.3561466622178431,
-      "output_mean": 0.34373515223601964,
-      "worst_domain_output_mean": 0.36785117752151564
     }
   },
-  "decision": "CP1+3bit-scale+functional-warm MLP is the preferred compact candidate by measured local quality/byte tradeoff; its downstream KLD/PPL remains NOT_MEASURED. Agent4 PR50 measured the equal-byte PVQ17 control as catastrophic in a controlled surrogate, so local gain alone cannot imply release quality.",
+  "decision": "CPS3+functional-warm MLP plus calibration-observed exact-BF16 exceptions is the preferred compact candidate by measured local quality/byte tradeoff; downstream KLD/PPL remains NOT_MEASURED. The fallback remains complete for every valid row; exceptions are additive exact rows, not deletion or rehashing.",
   "downstream_status": "candidate NOT_MEASURED; requires Agent4 controlled KLD/PPL/generation. Agent4 PR50 already measured equal-byte PVQ17 control as catastrophic (mean/worst domain KLD 0.376086/1.191137) in a controlled surrogate.",
   "full_table_input": {
     "row_bytes": 256,

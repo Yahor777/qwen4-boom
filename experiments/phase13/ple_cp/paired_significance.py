@@ -71,6 +71,10 @@ def main() -> None:
     effective[:, -1] = z["centers_u8"][z["indices_u8"].astype(np.int64)]
     s3_base = decode_cp_rows_native(effective, lut, 1.0, "log8", ROOT)
     decoded["cp1p0_s3_mlp_denoiser"] = torch_mlp_apply(s3_base, rows["heads"].astype(np.uint8), OUT / "cp1p0_s3_mlp_denoiser_weights.npz")
+    exception_dec = decoded["cp1p0_s3_mlp_denoiser"].copy()
+    exception_mask = rows["cal_counts"] > 0
+    exception_dec[exception_mask] = rows["values"][exception_mask]
+    decoded["cp1p0_s3_mlp_exact_exceptions_allcal"] = exception_dec
 
     arrays = {name: functional_arrays(x, rows, seqs, weights, exact_cache) for name, x in decoded.items()}
     records = []
@@ -78,6 +82,7 @@ def main() -> None:
         ("cp1p0_log8_base", "pvq17_m17"),
         ("cp1p0_log8_mlp_denoiser", "pvq17_m17"),
         ("cp1p0_s3_mlp_denoiser", "pvq17_m17"),
+        ("cp1p0_s3_mlp_exact_exceptions_allcal", "cp1p0_s3_mlp_denoiser"),
         ("cp2p0_log8_base", "pvq33_h33"),
         ("cp2p0_log8_mlp_denoiser", "pvq33_h33"),
     ]

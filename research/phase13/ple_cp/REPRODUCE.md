@@ -26,9 +26,11 @@ python3 experiments/phase13/ple_cp/recovery_joint_screen.py
 python3 experiments/phase13/ple_cp/recovery_learning_curve.py
 python3 experiments/phase13/ple_cp/scale3_adaptation.py
 python3 experiments/phase13/ple_cp/functional_decoder_screen.py
-python3 experiments/phase13/ple_cp/paired_significance.py
 python3 experiments/phase13/ple_cp/build_cp_artifacts.py
 python3 experiments/phase13/ple_cp/build_cps3_artifacts.py
+python3 experiments/phase13/ple_cp/exception_memory_screen.py
+python3 experiments/phase13/ple_cp/build_exception_artifacts.py
+python3 experiments/phase13/ple_cp/paired_significance.py
 python3 experiments/phase13/ple_cp/large_storage_lookup_benchmark.py
 python3 experiments/phase13/ple_cp/large_storage_cps3_benchmark.py
 python3 experiments/phase13/ple_cp/write_downstream_gpu_tasks.py
@@ -39,6 +41,9 @@ python3 experiments/phase13/ple_cp/write_downstream_gpu_tasks.py
 # cp1p0_s3_mlp_denoiser_weights.npz path.
 # build_cps3_artifacts.py must run after build_cp_artifacts.py because it replaces
 # the compact-candidate section of PLE_CANDIDATE.json with CPS3.
+# exception_memory_screen.py must run after functional/build_cps3; build_exception_artifacts.py
+# then verifies all exception rows against the pinned canonical GGUF, writes PLEEXC13,
+# and promotes the hybrid fallback+exception candidate in PLE_CANDIDATE.json.
 ```
 
 Notes:
@@ -101,6 +106,9 @@ Primary CSV/JSON outputs:
 - `results/phase13/ple_cp/LARGE_STORAGE_CPS3_LOOKUP_BENCHMARK.csv`
 - `results/phase13/ple_cp/PLE_DOWNSTREAM.csv`
 - `results/phase13/ple_cp/GPU_TASKS.json`
+- `results/phase13/ple_cp/EXCEPTION_MEMORY_PARETO.csv`
+- `results/phase13/ple_cp/EXCEPTION_ARTIFACT_AUDIT.json`
+- `results/phase13/ple_cp/EXCEPTION_LOOKUP_BENCHMARK.csv`
 - `results/phase13/ple_cp/PLE_CANDIDATE.json`
 
 Physical artifacts:
@@ -110,6 +118,8 @@ Physical artifacts:
 - compact decoder `cp1p0_s3_mlp_denoiser.cpmlp13` SHA256 `911489352fef77965a2697f527b13bb585b42b7f3054ac35b6b7be9ce7837405`
 - coordinate-only ablation decoder `cp1p0_s3_coordinate_mlp_denoiser.cpmlp13` SHA256 `3d3cc6f62ce4c51aa30dedd624d7b424014eb8c613f158be6a6dfc7240d2a61d`
 - compact vectors `CPS3_TEST_VECTORS.npz` SHA256 `77b994b9b83504e785ab0fed820948b4f1632d63f278a3576f3a62e42762a3fd`
+- exact exception memory `cp1p0_s3_exact_exceptions.pleexc13` SHA256 `9ce711c35db1002c380f013691ebea1b7212ac7a1cdea68b4293591166e9545f` (22,614 rows, 5,883,736 bytes)
+- exact exception vectors `EXCEPTION_TEST_VECTORS.npz` SHA256 `357446db4f35364d6889c36e9bdc3c84c8f0cb092a0c7f8fda98103d7ddb8b41`
 - fallback sparse `cp1p0_log8_bounded.plecp13` SHA256 `19fca64e3bece7f889e527f02bfd531e1b7d8e3a0c7ebbf9d94d50a3217cddc3`
 - fallback decoder `cp1p0_mlp_denoiser.cpmlp13` SHA256 `33ed4e2ec8ebadcb0f60b1af463aa143f544cf064a7e8251fc544f5ecdf89e91`
 - high-rate sparse `cp2p0_log8_bounded.plecp13` SHA256 `d2a941c42894b53822ae2772792a5c20de7cf3f4bc84850c0e06021685d45651`

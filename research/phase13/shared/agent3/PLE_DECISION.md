@@ -4,7 +4,7 @@
 
 **NO-GO для release/quality claim сейчас; POSITIVE LOCAL SIGNAL для CP/Trellis + small learned denoiser; ENGINEERING GO для bounded component handoff.**
 
-CP/Trellis — первая в Phase13 representation family, которая на реальных BF16 rows измеримо улучшает quality/size frontier относительно PVQ. Основной compact candidate теперь `cp1p0_s3_mlp_denoiser`: grouped CPS3 layout занимает effective **16.375236 bytes/row** (16B trellis code + 3-bit scale index) и уменьшает bounded exact-operator validation output mean с `0.373953` у PVQ17 до `0.343735`, а majority-unseen с `0.398287` до `0.356147`. При этом он занимает меньше bytes, чем 17B PVQ17. Однако downstream KLD/PPL/generation не измерены, semantic full-table artifact не построен, а статистическая мощность bounded corpus ограничена. Поэтому это не GO и не доказательство сохранения интеллекта.
+CP/Trellis — первая в Phase13 representation family, которая на реальных BF16 rows измеримо улучшает quality/size frontier относительно PVQ. Основной compact candidate теперь hybrid `cp1p0_s3_mlp_exact_exceptions_allcal`: complete grouped CPS3 fallback effective **16.375236 bytes/row** плюс22,614 exact-BF16 calibration-observed exceptions (5,883,736 bytes), итого effective **16.412009 bytes/row**. Он уменьшает bounded exact-operator validation output mean с `0.373953` у PVQ17 до `0.291586`, majority-unseen до `0.355965`, worst-domain до `0.362768`. При этом он всё ещё занимает меньше bytes, чем17B PVQ17, и fallback покрывает every valid row. Однако downstream KLD/PPL/generation не измерены, semantic full-table artifact не построен, а статистическая мощность bounded corpus ограничена. Поэтому это не GO и не доказательство сохранения интеллекта.
 
 ## Что доказано измерением
 
@@ -54,7 +54,7 @@ Paired CPS3+MLP minus PVQ17:
 
 Interpretation: improvement устойчиво в этом bounded paired test и для all positions, и для majority-unseen; однако CI вычислены только по7 short validation documents. Это не downstream evidence.
 
-MLP denoiser добавляет только136,720 bytes raw shared decoder parameters. В grouped CPS3 direct layout после 4096-byte alignment compact total: **2,620,235,776 bytes**. Coordinated Phase13 projection использует Agent1 recipe ledger `7,263,259,232` bytes (core excl MTP + PR49 packed experts + vision + DFlash2 + metadata): complete **9,883,495,008 bytes**, margin до10GB **116,504,992 bytes**. Это physical byte feasibility projection, not integrated artifact и не quality approval. По сравнению с PVQ17 theoretical recipe Agent1 margin увеличивается с **16,679,840** до **116,504,992** bytes.
+MLP denoiser добавляет только136,720 bytes raw shared decoder parameters. В grouped CPS3 direct layout после 4096-byte alignment no-exception fallback total: **2,620,235,776 bytes**. Coordinated Phase13 projection использует Agent1 recipe ledger `7,263,259,232` bytes (core excl MTP + PR49 packed experts + vision + DFlash2 + metadata): fallback complete **9,883,495,008 bytes**, margin **116,504,992 bytes**. После добавления5,883,736-byte exact exception sidecar hybrid physical PLE component **2,626,119,512 bytes**, complete projection **9,889,378,744 bytes**, margin **110,621,256 bytes**. Это physical byte feasibility projection, not integrated artifact и не quality approval. По сравнению с PVQ17 theoretical recipe Agent1 margin увеличивается с **16,679,840** до **110,621,256** bytes.
 
 ### 4. Scale compression nearly free
 
@@ -66,7 +66,20 @@ MEASURED: bf16 scale vs log8 scale меняет output error очень слаб
 
 Coordinate-only MLP имел validation output `0.350442`, majority-unseen `0.358288`, worst-domain `0.369059`. Production decoder — минимальное a-priori изменение уже выбранного calibration-only coordinate decoder: тот же architecture/byte cost, затем exact-operator functional fine-tune только на calibration sequences. Это не validation-fitted retraining и не hyperparameter sweep: epochs/lr/architecture зафиксированы заранее, validation/test не использовались в training или подборе; zero-init вариант сохранён только как ablation. Measured validation confirmation: output `0.343735`, majority-unseen `0.356147`, worst-domain `0.367851`; calibration output `0.345775`. Row-only relL2 немного ухудшается (`0.526` → `0.536`), что подтверждает необходимость downstream проверки, а не только coordinate metrics. Coordinate-only raw decoder сохранён как `cp1p0_s3_coordinate_mlp_denoiser.cpmlp13` ablation; одновременно в release включается только один decoder.
 
-### 6. Lookup decode не является главным compute bottleneck
+### 6. Calibration-only exact exceptions используют свободный margin без удаления fallback
+
+После перехода на CPS3 у compact path появился margin около116MB. Новый sidecar `PLEEXC13` сохраняет exact BF16 rows для всех22,614 canonical row ids, наблюдавшихся в calibration split. Это не frequency threshold tuned on validation: правило — все calibration-observed rows; validation coverage/quality являются diagnostics only. Physical artifact size **5,883,736 bytes** = header4096 + exact BF16 payload + sorted uint32 row ids. Все22,614 stored rows bit-verified против pinned canonical GGUF (`0` mismatches); roundtrip также`0` mismatches.
+
+Measured bounded validation для hybrid:
+
+| codec | effective bytes/row | output mean | majority-unseen | worst-domain |
+|---|---:|---:|---:|---:|
+| CPS3+functional-warm fallback | 16.375236 | 0.343735 | 0.356147 | 0.367851 |
+| **fallback+exact exceptions** | **16.412009** | **0.291586** | **0.355965** | **0.362768** |
+
+Paired exception benefit over no-exception fallback: all positions `-0.052149`, CI `[-0.140411,+0.036112]`; все7 validation documents отрицательны, но CI wide because one JSON/tool document dominates. Majority-unseen difference только `-0.000407`, CI `[-0.001081,+0.000268]`: exceptions не решают truly unseen generalization. Validation access coverage diagnostic `0.177037`; real-world coverage NOT_MEASURED. Это всё ещё legitimate compositional-memory candidate C, потому что fallback complete и collision semantics canonical row-id exact.
+
+### 7. Lookup decode не является главным compute bottleneck
 
 MEASURED native mmap random row decode on bounded artifacts:
 
@@ -141,7 +154,7 @@ Streaming encoder/builder implemented and tested on bounded streams, with atomic
 
 ## Decision
 
-1. **Передать Agent1/Agent4 compact candidate CPS3+MLP и high-rate reference CP2+MLP.**
+1. **Передать Agent1/Agent4 compact hybrid candidate CPS3+MLP+exact exceptions и high-rate reference CP2+MLP.**
 2. **Не заявлять GO**, пока Agent4 не измерит KLD/PPL/generation самого CPS3/CP candidate; equal-byte PVQ17 control уже catastrophic в PR50 и не может служить evidence качества кандидата.
 3. **Не удалять original PLE semantics**: hash, collision behavior, row identity и valid inventory обязательны.
 4. **Не продолжать compositional learned n-gram memory** в текущей форме: measured NO-GO.

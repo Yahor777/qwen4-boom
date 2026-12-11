@@ -41,6 +41,11 @@ REQUIRED = [
     "SCALE3_ADAPTATION_AUDIT.json",
     "FUNCTIONAL_DECODER_SCREEN.csv",
     "FUNCTIONAL_DECODER_AUDIT.json",
+    "EXCEPTION_MEMORY_PARETO.csv",
+    "EXCEPTION_ARTIFACT_AUDIT.json",
+    "EXCEPTION_LOOKUP_BENCHMARK.csv",
+    "EXCEPTION_TEST_VECTORS.npz",
+    "cp1p0_s3_exact_exceptions.pleexc13",
     "CPS3_TEST_VECTORS.npz",
     "cp1p0_s3_bounded.cpenc13",
     "cp1p0_s3_mlp_denoiser.cpmlp13",
@@ -100,6 +105,8 @@ def main() -> None:
     check("paired_cps3_unseen_significant", float(r["t95_high"]) < 0)
     r = pkey[("cp2p0_log8_mlp_denoiser", "pvq33_h33", "all")]
     check("paired_cp2_all_significant", float(r["t95_high"]) < 0)
+    r = pkey[("cp1p0_s3_mlp_exact_exceptions_allcal", "cp1p0_s3_mlp_denoiser", "all")]
+    check("paired_exception_all_docs_negative", r["all_docs_negative"] == "True" and float(r["mean_difference_candidate_minus_control"]) < 0)
     check("paired_ci_low_power_documented", all(int(x["doc_n"]) == 7 for x in paired))
 
     metric = readcsv("CP_METRIC_TRELLIS_PARETO.csv")
@@ -127,13 +134,16 @@ def main() -> None:
         check(f"artifact_sha:{name}", sha256_file(RESEARCH / name) == item["sha256"])
         check(f"artifact_size:{name}", (RESEARCH / name).stat().st_size == item["size_bytes"])
 
-    layout = candidate["compact_candidate"]["direct_layout"]
+    compact_candidate = candidate["compact_candidate"]
+    fallback_candidate = candidate["compact_fallback_no_exceptions"]
+    layout = compact_candidate["base_direct_layout"]
     expected = cps3_direct_layout((RESEARCH / "cp1p0_s3_mlp_denoiser.cpmlp13").stat().st_size)
-    check("candidate_is_cps3", candidate["compact_candidate"]["codec"] == "cp1p0_s3_mlp_denoiser")
+    check("candidate_is_hybrid_cps3_exceptions", compact_candidate["codec"] == "cp1p0_s3_mlp_exact_exceptions_allcal")
     check("candidate_layout_exact", layout["total_bytes"] == expected["total_bytes"] == 2620235776)
     check("candidate_layout_closure", layout["total_bytes"] == 4096 + layout["metadata_len"] + layout["payload_len"])
-    check("candidate_effective_bytes", abs(float(layout["payload_bytes_per_row_effective"]) - 16.375236162632515) < 1e-12)
-    check("scale_table_exact", candidate["compact_candidate"]["scale_table_u8_log8_q"] == [29, 32, 33, 34, 35, 36, 39, 44])
+    check("candidate_effective_bytes", abs(float(compact_candidate["payload_bytes_per_row_effective"]) - 16.412008803095) < 1e-9)
+    check("candidate_combined_bytes", int(compact_candidate["physical_bytes_including_decoder_metadata_and_exceptions"]) == 2626119512)
+    check("scale_table_exact", fallback_candidate["scale_table_u8_log8_q"] == [29, 32, 33, 34, 35, 36, 39, 44])
     check("scale_bitpack_roundtrip", np.array_equal(unpack_scale_indices3(pack_scale_indices3(np.arange(8, dtype=np.uint8))), np.arange(8, dtype=np.uint8)))
     check("decoder_raw_size", (RESEARCH / "cp1p0_s3_mlp_denoiser.cpmlp13").stat().st_size == 16 + PARAM_BYTES)
     weights = read_mlp_raw(RESEARCH / "cp1p0_s3_mlp_denoiser.cpmlp13")
@@ -147,6 +157,13 @@ def main() -> None:
     warm = functional["cp1p0_s3_coordinate_warm_functional_mlp_denoiser"]
     check("functional_warm_metrics", close(warm["validation_output_mean"], 0.34373515223601964) and close(warm["validation_majority_unseen_output_mean"], 0.3561466622178431) and close(warm["validation_worst_domain_output_mean"], 0.36785117752151564))
     check("coordinate_ablation_sha", sha256_file(RESEARCH / "cp1p0_s3_coordinate_mlp_denoiser.cpmlp13") == "3d3cc6f62ce4c51aa30dedd624d7b424014eb8c613f158be6a6dfc7240d2a61d")
+    exca = json.loads((RESEARCH / "EXCEPTION_ARTIFACT_AUDIT.json").read_text())
+    check("exception_artifact_exact", exca["row_count"] == 22614 and exca["size_bytes"] == 5883736 and exca["roundtrip_mismatches"] == 0 and exca["native_roundtrip_mismatches"] == 0 and exca["canonical_gguf_value_mismatches"] == 0)
+    check("exception_margin", exca["margin_to_10gb_with_phase13_coordinated_nonple"] == 110621256)
+    exccp = {x["candidate"]: x for x in readcsv("EXCEPTION_MEMORY_PARETO.csv")}
+    exall = exccp["cps3_functional_plus_exact_exceptions22614"]
+    check("exception_hybrid_metrics", close(exall["validation_output_mean"], 0.29158581523084387) and close(exall["validation_majority_unseen_output_mean"], 0.35596450113437395) and close(exall["validation_worst_domain_output_mean"], 0.3627680738718482))
+    check("exception_validation_coverage_diagnostic", close(exall["validation_access_coverage_diagnostic"], 0.17703683035714285, 1e-9))
     z3 = np.load(RESEARCH / "CPS3_TEST_VECTORS.npz")
 
     container = read_sparse_container(RESEARCH / "cp1p0_log8_bounded.plecp13")
@@ -162,6 +179,11 @@ def main() -> None:
     effective[:, 16] = z3["scale_table_u8"][effective[:, 16].astype(np.int64)]
     py3 = decode_cp_payload(effective, expand_hyb_lut(centers), 1.0, "log8")
     check("cps3_python_reference_decode_exact", np.array_equal(py3, z3["decoded_f32"][:8]))
+    from exception_memory_format import read_exception_container, decode_exception_rows
+    exc_container = read_exception_container(RESEARCH / "cp1p0_s3_exact_exceptions.pleexc13")
+    ez = np.load(RESEARCH / "EXCEPTION_TEST_VECTORS.npz")
+    egot, ehit = decode_exception_rows(exc_container, ez["row_ids_u32"])
+    check("exception_vectors_decode_exact", np.all(ehit) and np.array_equal(egot, ez["decoded_f32"]))
 
     downstream = readcsv("PLE_DOWNSTREAM.csv")
     cp_rows = [x for x in downstream if x["candidate"].startswith("cp")]
@@ -173,9 +195,10 @@ def main() -> None:
     check("full_table_input_exactness", fta["input_correctness"]["teacher_first256_row_bf16_bit_mismatches"] == 0)
     check("optimized_encoder_projection", 20.0 < fta["optimized_native_encoder"]["streaming_encode_projected_full_table_hours"] < 25.0 and fta["optimized_native_encoder"]["exactness_payload_mismatches"] == 0)
 
-    compact = next(x for x in downstream if x["candidate"] == "cp1p0_s3_mlp_denoiser")
-    check("compact_margin", int(compact["margin_to_10gb_with_phase13_coordinated_nonple"]) == 116504992)
-    check("complete_projection", int(compact["complete_projection_with_phase13_coordinated_nonple_bytes"]) == 9883495008)
+    compact = next(x for x in downstream if x["candidate"] == "cp1p0_s3_mlp_exact_exceptions_allcal")
+    check("compact_margin", int(compact["margin_to_10gb_with_phase13_coordinated_nonple"]) == 110621256)
+    check("complete_projection", int(compact["complete_projection_with_phase13_coordinated_nonple_bytes"]) == 9889378744)
+    check("compact_hybrid_unseen_rows_not_exactly_memorized", close(compact["calibration_unseen_row_rel_l2_mean"], 0.541048274188744))
 
     lookup = readcsv("LOOKUP_BENCHMARK.csv")
     cp1mlp = next(x for x in lookup if x["codec"] == "cp1p0_log8_mlp_denoiser")
@@ -189,7 +212,7 @@ def main() -> None:
     check("large_cps3_lookup_rows", len(large3) == 2 and all(float(x["cold_mean_ns"]) > 100000 for x in large3))
 
     tasks = json.loads((RESEARCH / "GPU_TASKS.json").read_text())
-    check("gpu_primary", tasks["primary_protocol"][0]["task_id"] == "ple_cps3mlp_vs_pvq17_compact")
+    check("gpu_primary", tasks["primary_protocol"][0]["task_id"] == "ple_cps3mlp_exc_vs_pvq17_compact" and tasks["primary_protocol"][0]["candidates"][0] == "cp1p0_s3_mlp_exact_exceptions_allcal")
     check("gpu_encoding_blocker", "21-24 hours" in tasks["preparation_tasks"][0]["measured_cpu_pilot"] and "2135 rows/s" in tasks["preparation_tasks"][0]["measured_cpu_pilot"])
     check("docs_no_go", "NO-GO" in (RESEARCH / "DECISION.md").read_text(encoding="utf-8") and "downstream KLD/PPL" in (RESEARCH / "DECISION.md").read_text(encoding="utf-8"))
 

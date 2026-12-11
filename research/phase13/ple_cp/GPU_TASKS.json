@@ -3,6 +3,7 @@
   "hard_requirements": [
     "use exact original row-id hash semantics; no rehashing",
     "verify CPS3 scale-index bitpacking and scale table [29,32,33,34,35,36,39,44] against CPS3_TEST_VECTORS",
+    "verify exact exception row ids, binary-search hits/misses and BF16 decode against EXCEPTION_TEST_VECTORS; exception rows bypass CPMLP while fallback rows use CPS3+denoiser",
     "verify selected row ids and decoded vectors against CP_TRELLIS_TEST_VECTORS before quality evaluation",
     "do not train or tune on validation/test during downstream evaluation",
     "report insufficient statistical power as INCONCLUSIVE rather than GO",
@@ -21,6 +22,8 @@
       "research/phase13/ple_cp/cp1p0_s3_mlp_denoiser.cpmlp13",
       "research/phase13/ple_cp/cp2p0_mlp_denoiser.cpmlp13"
     ],
+    "exception_memory": "research/phase13/ple_cp/cp1p0_s3_exact_exceptions.pleexc13",
+    "exception_test_vectors": "research/phase13/ple_cp/EXCEPTION_TEST_VECTORS.npz",
     "runtime_spec": "research/phase13/ple_cp/HANDOFF.md",
     "test_vectors": "research/phase13/ple_cp/CP_TRELLIS_TEST_VECTORS.npz"
   },
@@ -28,7 +31,7 @@
     "condition": "run only if primary compact result is positive or ambiguous",
     "coordinate_decoder": "cp1p0_s3_coordinate_mlp_denoiser.cpmlp13 is coordinate-only ablation; primary cpmlp13 is coordinate-warm functional fine-tune; never count both in release size",
     "coordinate_decoder_input": "research/phase13/ple_cp/cp1p0_s3_coordinate_mlp_denoiser.cpmlp13",
-    "purpose": "separate trellis representation gain from learned denoiser adaptation; primary decoder is coordinate-warm exact-operator functional fine-tune, with coordinate-only weights retained as ablation",
+    "purpose": "separate trellis representation gain, exact-exception coverage and learned denoiser adaptation; primary decoder is coordinate-warm exact-operator functional fine-tune, with coordinate-only weights retained as ablation",
     "task_id": "ple_cp1s3_base_vs_cp1s3mlp"
   },
   "preparation_tasks": [
@@ -44,7 +47,7 @@
   "primary_protocol": [
     {
       "candidates": [
-        "cp1p0_s3_mlp_denoiser",
+        "cp1p0_s3_mlp_exact_exceptions_allcal",
         "pvq17_m17"
       ],
       "known_control_result": {
@@ -55,7 +58,7 @@
         "worst_domain_kld": 1.1911370084592159
       },
       "priority": 1,
-      "purpose": "measure compact lower-byte CPS3 candidate downstream KLD/PPL/generation; PVQ17 control was already measured catastrophic in Agent4 PR50, so reuse that exact control rather than rerunning it unless exactness differs",
+      "purpose": "measure compact lower-byte CPS3+exact-exception candidate downstream KLD/PPL/generation; PVQ17 control was already measured catastrophic in Agent4 PR50, so reuse that exact control rather than rerunning it unless exactness differs",
       "required_outputs": [
         "mean_domain_kld",
         "worst_domain_kld",
@@ -63,7 +66,7 @@
         "accepted_generation_examples",
         "rejection/identity controls"
       ],
-      "task_id": "ple_cps3mlp_vs_pvq17_compact"
+      "task_id": "ple_cps3mlp_exc_vs_pvq17_compact"
     },
     {
       "candidates": [

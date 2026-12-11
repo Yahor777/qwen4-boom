@@ -4,7 +4,9 @@
 
 ## 1. Что передать Agent1/Agent4
 
-Один compact candidate:
+Один compact candidate — hybrid `cp1p0_s3_mlp_exact_exceptions_allcal`: complete CPS3 fallback plus sparse exact-BF16 exception memory. Fallback остаётся обязательным для every valid row; exceptions не удаляют и не rehashируют ничего.
+
+Base fallback component:
 
 - `cp1p0_s3_mlp_denoiser`
 - production payload: grouped CPS3, effective **16.375236 bytes/row** — 16 bytes trellis transitions + 3-bit scale index, packed eight rows per131-byte group
@@ -18,6 +20,18 @@
   - size 136,720 bytes
   - SHA256 `911489352fef77965a2697f527b13bb585b42b7f3054ac35b6b7be9ce7837405`
 - coordinate-only ablation decoder: `research/phase13/ple_cp/cp1p0_s3_coordinate_mlp_denoiser.cpmlp13`, SHA256 `3d3cc6f62ce4c51aa30dedd624d7b424014eb8c613f158be6a6dfc7240d2a61d`; it is an alternative for ablation, not an additional release component
+
+Exact exception-memory component:
+
+- artifact: `research/phase13/ple_cp/cp1p0_s3_exact_exceptions.pleexc13`
+  - rows22,614 — every canonical row observed in calibration split; no validation/test frequency or threshold fitting
+  - size5,883,736 bytes = 4096-byte header + 22,614×256 exact BF16 row bytes + 22,614×4 sorted uint32 row-id bytes
+  - SHA256 `9ce711c35db1002c380f013691ebea1b7212ac7a1cdea68b4293591166e9545f`
+  - every stored row bit-verified against pinned canonical GGUF (`canonical_gguf_value_mismatches=0`)
+- vectors: `research/phase13/ple_cp/EXCEPTION_TEST_VECTORS.npz`, SHA256 `357446db4f35364d6889c36e9bdc3c84c8f0cb092a0c7f8fda98103d7ddb8b41`
+- lookup: sorted canonical row ids + binary search; hit uses exact BF16 row and bypasses CPMLP for that row, miss uses complete CPS3+denoiser fallback
+- native mixed hit/miss lookup measured p50 около100–135ns for2048 accesses in the small artifact; this does not include fallback decode on miss
+- combined physical bytes: **2,626,119,512**; effective **16.412009 bytes/row**; complete projection **9,889,378,744 bytes**, margin **110,621,256 bytes**
 - fallback higher-byte CP1-log8 sparse artifact remains available for ablation, но не является primary compact candidate
 
 Один high-rate reference:
@@ -54,7 +68,7 @@ Exact test vectors:
 
 ## 3. Direct physical layout
 
-### Primary compact format: `PLE_CPS3_DIRECT`
+### Primary compact fallback format: `PLE_CPS3_DIRECT`
 
 Little-endian:
 
@@ -86,6 +100,19 @@ q_scale = scale_table[scale_index]
 ```
 
 Tail groups are zero-padded to the same131-byte stride. Exact offsets/totals are in `PLE_CANDIDATE.json` and `cps3_format.cps3_direct_layout`. Production direct total including aligned centers+scale table+MLP weights is **2,620,235,776 bytes**. The bounded `.cpenc13` artifact stores17 transport bytes/row only because full semantic table is absent; it is not the final random-access layout. `cps3_format.build_cps3_direct_container` converts the stream into grouped direct layout and was verified on first64 bounded rows with0 mismatches.
+
+### Exact exception sidecar: `PLEEXC13`, little-endian
+
+Layout for `N=22,614`:
+
+```text
+0..4095: fixed header with JSON manifest at byte128
+4096..4096+256N-1: exact BF16 rows in strictly increasing canonical row-id order
+4096+256N..end: uint32 sorted canonical row ids
+total = 4096 + 260N = 5,883,736 bytes
+```
+
+Lookup is binary search over sorted row ids. On hit, copy/decode the exact BF16 row and bypass the CPMLP denoiser for that row. On miss, use the complete CPS3 fallback path above. Row membership is canonical row identity, so original hash collisions remain exact: two colliding ngrams query the same row id and receive the same vector. There is no rehashing and no deletion of fallback rows.
 
 ### Legacy/reference format: `PLE_CP13_DIRECT`, little-endian:
 
@@ -163,7 +190,8 @@ Bounded exact-operator validation (7 validation documents x256 positions; low po
 | PVQ17 control | 0.373953 | 0.398287 | 0.408345 | equal 17B control |
 | CP1 base | 0.378778 | 0.386607 | 0.400364 | unseen/worst лучше, mean нет |
 | CP1+MLP | 0.350286 | 0.358014 | 0.368828 | higher-byte fallback |
-| **CPS3+functional-warm MLP** | **0.343735** | **0.356147** | **0.367851** | **primary compact candidate, 16.375236 effective B/row** |
+| CPS3+functional-warm MLP | 0.343735 | 0.356147 | 0.367851 | complete fallback, 16.375236 effective B/row |
+| **CPS3+fallback+exact exceptions** | **0.291586** | **0.355965** | **0.362768** | **primary hybrid candidate, 16.412009 effective B/row** |
 | CP1.5+MLP | 0.244522 | 0.249888 | 0.257862 | intermediate, не влезает в старый substitute ledger |
 | PVQ33 control | 0.203177 | 0.218247 | 0.225592 | equal 33B control |
 | CP2 base | 0.175310 | 0.178928 | 0.184407 | reference |
@@ -173,6 +201,8 @@ Paired document-level differences against equal-byte controls (`CP_PAIRED_SIGNIF
 
 - CPS3+functional-warm MLP minus PVQ17, all positions: `-0.030218`, t95 CI `[-0.047841,-0.012594]`;
 - CPS3+functional-warm MLP minus PVQ17, majority-unseen: `-0.041192`, CI `[-0.046424,-0.035960]`;
+- exact exceptions minus no-exception CPS3 fallback, all positions: `-0.052149`, CI `[-0.140411,+0.036112]`; every one of7 docs is negative, но CI wide because one JSON/tool document dominates;
+- exact exceptions minus fallback, majority-unseen: `-0.000407`, CI `[-0.001081,+0.000268]` — unseen generalization почти не изменяется, как expected;
 - CP1-log8+MLP fallback minus PVQ17, majority-unseen: `-0.038397`, CI `[-0.045212,-0.031582]`;
 - CP2+MLP minus PVQ33, all: `-0.030323`, CI `[-0.047290,-0.013355]`;
 - CP2+MLP minus PVQ33, majority-unseen: `-0.039676`, CI `[-0.046402,-0.032950]`.
@@ -182,7 +212,7 @@ Paired document-level differences against equal-byte controls (`CP_PAIRED_SIGNIF
 
 ## 6a. Agent4 PR50 coordination update
 
-Agent4 [PR #50](https://github.com/Yahor777/qwen4-boom/pull/50) measured the PVQ17/M17 equal-byte control in a controlled teacher-forced external replacement surrogate: mean-domain KLD **0.376086**, worst-domain KLD **1.191137**, pooled PPL ratio **1.263734**, top1 **0.834174**. This is a catastrophic quality fail, but it is **not** a CP/CPS3 measurement, not integrated packed codec evidence, and not full-BF16 parity. Therefore it must be reused as the control baseline where exactness matches, while the primary remaining task is direct measurement of `cp1p0_s3_mlp_denoiser` itself.
+Agent4 [PR #50](https://github.com/Yahor777/qwen4-boom/pull/50) measured the PVQ17/M17 equal-byte control in a controlled teacher-forced external replacement surrogate: mean-domain KLD **0.376086**, worst-domain KLD **1.191137**, pooled PPL ratio **1.263734**, top1 **0.834174**. This is a catastrophic quality fail, but it is **not** a CP/CPS3 measurement, not integrated packed codec evidence, and not full-BF16 parity. Therefore it must be reused as the control baseline where exactness matches, while the primary remaining task is direct measurement of hybrid `cp1p0_s3_mlp_exact_exceptions_allcal` itself.
 
 ## 7. Lookup/encoding measurements
 
@@ -216,9 +246,9 @@ Canonical input is now available/reproducible: `ngram/Qwen4-35B-A3B-ngram-BF16.g
 
 `research/phase13/ple_cp/GPU_TASKS.json` содержит очередь:
 
-1. priority1: measure `cp1p0_s3_mlp_denoiser` downstream mean/worst domain KLD, PPL ratio, generation; reuse Agent4 PR50 PVQ17 catastrophic control where exactness matches rather than rerunning it; CPS3 has lower effective bytes/row than control;
+1. priority1: measure hybrid `cp1p0_s3_mlp_exact_exceptions_allcal` downstream mean/worst domain KLD, PPL ratio, generation; reuse Agent4 PR50 PVQ17 catastrophic control where exactness matches rather than rerunning it; verify exact-exception hit/miss vectors before quality evaluation;
 2. priority2: `cp2p0_log8_mlp_denoiser` vs equal-byte `pvq33_h33` — high-rate reference;
-3. optional ablation CPS3 base vs coordinate-only vs functional-warm MLP только если primary positive/ambiguous;
+3. optional ablation hybrid vs no-exception CPS3 fallback vs coordinate-only/functional-warm MLP только если primary positive/ambiguous;
 4. preparation task для full-table encoding.
 
 Перед любыми quality measurements необходимо проверить row ids, scale-index unpacking и decoded vectors по `CPS3_TEST_VECTORS.npz`; legacy CP1/CP2 vectors нужны только для ablation/reference.
@@ -236,4 +266,5 @@ Canonical input is now available/reproducible: `ngram/Qwen4-35B-A3B-ngram-BF16.g
 2. Teacher corpus маленький: 7 calibration и7 validation documents x256 positions. Statistical power limited.
 3. Downstream KLD/PPL/generation CP/CPS3 candidates — NOT_MEASURED; PVQ17 control external surrogate measurement is recorded from Agent4 PR50 but does not measure the new candidates.
 4. Corrected layer10 recovery — только layer10 output reconstruction, не final logits.
-5. Complete projection использует coordinated Phase13 non-PLE ledger Agent1/PR49 `7,263,259,232` bytes (core excl MTP + packed experts + vision + DFlash2 + metadata), но это всё ещё projection, не integrated artifact. При этой ledger CPS3+MLP complete projection: **9,883,495,008 bytes**, margin **116,504,992 bytes**. Это byte feasibility projection, не quality approval.
+5. Complete projection использует coordinated Phase13 non-PLE ledger Agent1/PR49 `7,263,259,232` bytes (core excl MTP + packed experts + vision + DFlash2 + metadata), но это всё ещё projection, не integrated artifact. Hybrid complete projection: **9,889,378,744 bytes**, margin **110,621,256 bytes**. Это byte feasibility projection, не quality approval.
+6. Exact exceptions покрывают только rows, наблюдавшиеся в маленьком calibration corpus. Validation hit/access coverage diagnostic `0.177037`; real deployment coverage NOT_MEASURED. Они не улучшают truly unseen rows representation, но complete fallback сохраняется для всех rows.

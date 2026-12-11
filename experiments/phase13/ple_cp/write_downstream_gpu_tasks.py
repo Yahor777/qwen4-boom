@@ -58,7 +58,20 @@ def main() -> None:
         "validation_worst_domain_output_mean": warm["validation_worst_domain_output_mean"],
         "calibration_unseen_row_rel_l2_mean": warm["calibration_unseen_row_rel_l2_mean"],
     }
-    records.append(downstream_row("cp1p0_s3_mlp_denoiser", "compact_candidate", f"{s3layout['payload_bytes_per_row_effective']:.9f}", s3layout["total_bytes"], "pvq17_m17", s3metrics))
+    exc_audit = json.loads((OUT / "EXCEPTION_ARTIFACT_AUDIT.json").read_text())
+    exc_pareto = read_csv("EXCEPTION_MEMORY_PARETO.csv")
+    exc_metrics_raw = metric(exc_pareto, "cps3_functional_plus_exact_exceptions22614")
+    exc_metrics = {
+        "validation_output_mean": float(exc_metrics_raw["validation_output_mean"]),
+        "validation_majority_unseen_output_mean": float(exc_metrics_raw["validation_majority_unseen_output_mean"]),
+        "validation_worst_domain_output_mean": float(exc_metrics_raw["validation_worst_domain_output_mean"]),
+        "calibration_unseen_row_rel_l2_mean": s3metrics["calibration_unseen_row_rel_l2_mean"],
+    }
+    combined_total = int(s3layout["total_bytes"]) + int(exc_audit["size_bytes"])
+    combined_effective = float(s3layout["payload_bytes_per_row_effective"]) + int(exc_audit["size_bytes"]) / 160003086
+    records.append(downstream_row("cp1p0_s3_mlp_exact_exceptions_allcal", "compact_candidate", f"{combined_effective:.9f}", combined_total, "pvq17_m17", exc_metrics))
+    records[-1]["evidence"] = "local exact-operator MEASURED for hybrid fallback+exact exceptions; downstream NOT_MEASURED; complete projection uses coordinated Phase13 non-PLE ledger and remains a projection, not an integrated artifact"
+    records.append(downstream_row("cp1p0_s3_mlp_denoiser", "compact_fallback_no_exceptions", f"{s3layout['payload_bytes_per_row_effective']:.9f}", s3layout["total_bytes"], "pvq17_m17", s3metrics))
 
     cp1_total = cp_direct_layout(1.0, "log8", (OUT / "cp1p0_mlp_denoiser.cpmlp13").stat().st_size)["total_bytes"]
     records.append(downstream_row("cp1p0_log8_mlp_denoiser", "compact_fallback_higher_bytes", 17, cp1_total, "pvq17_m17", metric(learned, "cp1p0_log8_mlp_denoiser"), "SECONDARY_ONLY_IF_S3_FORMAT_REJECTED"))
@@ -113,10 +126,10 @@ def main() -> None:
         ],
         "primary_protocol": [
             {
-                "task_id": "ple_cps3mlp_vs_pvq17_compact",
+                "task_id": "ple_cps3mlp_exc_vs_pvq17_compact",
                 "priority": 1,
-                "candidates": ["cp1p0_s3_mlp_denoiser", "pvq17_m17"],
-                "purpose": "measure compact lower-byte CPS3 candidate downstream KLD/PPL/generation; PVQ17 control was already measured catastrophic in Agent4 PR50, so reuse that exact control rather than rerunning it unless exactness differs",
+                "candidates": ["cp1p0_s3_mlp_exact_exceptions_allcal", "pvq17_m17"],
+                "purpose": "measure compact lower-byte CPS3+exact-exception candidate downstream KLD/PPL/generation; PVQ17 control was already measured catastrophic in Agent4 PR50, so reuse that exact control rather than rerunning it unless exactness differs",
                 "known_control_result": {"candidate": "pvq17_m17", "mean_domain_kld": 0.37608584328982536, "worst_domain_kld": 1.1911370084592159, "ppl_ratio": 1.263734456238201, "source": "Agent4 PR50 controlled surrogate"},
                 "required_outputs": ["mean_domain_kld", "worst_domain_kld", "ppl_ratio", "accepted_generation_examples", "rejection/identity controls"],
             },
@@ -131,7 +144,7 @@ def main() -> None:
         "optional_ablation": {
             "task_id": "ple_cp1s3_base_vs_cp1s3mlp",
             "condition": "run only if primary compact result is positive or ambiguous",
-            "purpose": "separate trellis representation gain from learned denoiser adaptation; primary decoder is coordinate-warm exact-operator functional fine-tune, with coordinate-only weights retained as ablation",
+            "purpose": "separate trellis representation gain, exact-exception coverage and learned denoiser adaptation; primary decoder is coordinate-warm exact-operator functional fine-tune, with coordinate-only weights retained as ablation",
             "coordinate_decoder": "cp1p0_s3_coordinate_mlp_denoiser.cpmlp13 is coordinate-only ablation; primary cpmlp13 is coordinate-warm functional fine-tune; never count both in release size",
             "coordinate_decoder_input": "research/phase13/ple_cp/cp1p0_s3_coordinate_mlp_denoiser.cpmlp13",
         },
@@ -140,6 +153,8 @@ def main() -> None:
             "compact_transport_stream": "research/phase13/ple_cp/cp1p0_s3_bounded.cpenc13",
             "compact_scale_table": "research/phase13/ple_cp/cp1p0_s3_scale_table.bin",
             "compact_test_vectors": "research/phase13/ple_cp/CPS3_TEST_VECTORS.npz",
+            "exception_memory": "research/phase13/ple_cp/cp1p0_s3_exact_exceptions.pleexc13",
+            "exception_test_vectors": "research/phase13/ple_cp/EXCEPTION_TEST_VECTORS.npz",
             "test_vectors": "research/phase13/ple_cp/CP_TRELLIS_TEST_VECTORS.npz",
             "bounded_sparse_artifacts": ["research/phase13/ple_cp/cp1p0_log8_bounded.plecp13", "research/phase13/ple_cp/cp2p0_log8_bounded.plecp13"],
             "decoder_weights": ["research/phase13/ple_cp/cp1p0_s3_mlp_denoiser.cpmlp13", "research/phase13/ple_cp/cp2p0_mlp_denoiser.cpmlp13"],
@@ -148,6 +163,7 @@ def main() -> None:
         "hard_requirements": [
             "use exact original row-id hash semantics; no rehashing",
             "verify CPS3 scale-index bitpacking and scale table [29,32,33,34,35,36,39,44] against CPS3_TEST_VECTORS",
+            "verify exact exception row ids, binary-search hits/misses and BF16 decode against EXCEPTION_TEST_VECTORS; exception rows bypass CPMLP while fallback rows use CPS3+denoiser",
             "verify selected row ids and decoded vectors against CP_TRELLIS_TEST_VECTORS before quality evaluation",
             "do not train or tune on validation/test during downstream evaluation",
             "report insufficient statistical power as INCONCLUSIVE rather than GO",
