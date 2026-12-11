@@ -13,7 +13,7 @@ import numpy as np
 from phase13_common import OUT, ROOT, WIDTH, bf16_round, json_dump, load_all, sha256_file, write_csv
 from cp_format import CPS3_STREAM_MAGIC, write_encoded_stream
 from cp_trellis import compile_native_encoder, convert_bf16_cp_payload_to_log8, decode_cp_rows_native, load_hyb_lut
-from cps3_format import CPS3_GROUP_ROWS, CPS3_GROUP_BYTES, build_cps3_direct_container, cps3_direct_layout, encode_group, read_cps3_row_record, unpack_scale_indices3
+from cps3_format import CPS3_GROUP_ROWS, CPS3_GROUP_BYTES, build_cps3_direct_container, cps3_direct_layout, encode_group, unpack_scale_indices3
 from mlp_decoder_format import write_mlp_raw
 from phase11_common import savez_deterministic
 from build_cp_artifacts import torch_mlp_apply

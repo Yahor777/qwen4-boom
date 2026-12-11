@@ -10,7 +10,7 @@ import time
 import numpy as np
 import torch
 
-from phase13_common import OUT, ROOT, WIDTH, json_dump, load_all, write_csv
+from phase13_common import OUT, ROOT, json_dump, load_all, write_csv
 from cp_trellis import convert_bf16_cp_payload_to_log8, decode_cp_rows_native, load_hyb_lut
 from learned_decoder_screen import RowDenoiser, apply_denoiser, export_model_npz, row_holdout_metrics
 from run_cp_pareto import evaluate_functional, exact_forward_cache
@@ -99,7 +99,6 @@ def main() -> None:
     exact_cache = exact_forward_cache(seqs, weights)
     payload0 = convert_bf16_cp_payload_to_log8(np.load(OUT / "cp1p0_bf16_payload.npy"), 1.0)
     qvals = payload0[:, -1].astype(np.int64)
-    fit_mask = rows["cal_counts"] > 0
     # Reuse the frozen calibration-only scale centers; no validation information enters here.
     centers = np.fromfile(OUT / "cp1p0_s3_scale_table.bin", dtype=np.uint8)
     if centers.size != 8:
