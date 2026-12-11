@@ -130,15 +130,21 @@ def benchmark_profiles():
         item = {"directory": str(d), "configuration": d.name, "width": width, "greedy_equivalence": summary.get("greedy_equivalence"), "summaries": summary.get("summaries", []), "raw_rows": rows}
         for s in item["summaries"]:
             if s.get("mode") == "speculative":
+                predicted_ms_total = 0.0
+                wall_ms_total = 0.0
+                steps_total = 0.0
                 for r in rows:
                     if r.get("mode") == "speculative":
                         try:
-                            predicted_ms = float(r["predicted_ms"])
                             steps = float(r["verification_steps"])
-                            item["measured_mean_verification_step_ms"] = predicted_ms / steps if steps else None
-                            item["measured_wall_per_verification_step_ms"] = float(r["wall_seconds"]) * 1000 / steps if steps else None
+                            predicted_ms_total += float(r["predicted_ms"])
+                            wall_ms_total += float(r["wall_seconds"]) * 1000
+                            steps_total += steps
                         except Exception:
                             pass
+                if steps_total:
+                    item["measured_mean_verification_step_ms"] = predicted_ms_total / steps_total
+                    item["measured_wall_per_verification_step_ms"] = wall_ms_total / steps_total
         profiles.append(item)
     return profiles
 

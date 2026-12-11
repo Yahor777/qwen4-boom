@@ -59,6 +59,8 @@ def test_runtime_profile_accepted_output_and_exactness_controls():
     assert profile["repeats_per_configuration"]["server-width2-r3"]["baseline"] == 3
     assert "rejected draft tokens excluded" in profile["accepted_output_definition"]
     assert any(x["width"] == 2 and x["speculative_accepted_tok_s"] > 0 for x in profile["width_results"])
+    repeat = next(x for x in profile["width_results"] if x.get("configuration") == "server-width2-r3")
+    assert abs(repeat["verification_step_ms_measured"] - 161.48166666666665) < 1e-9
     controls = profile["exactness_controls"]
     assert controls["status"] == "CONTROL_SUPPORTS_BATCHED_NUMERICS_HYPOTHESIS_NOT_PROOF"
     assert controls["rows"][0]["dflash_speculative_equals_mtp_speculative"] is True
