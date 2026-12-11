@@ -12,7 +12,7 @@ from cp_format import build_direct_container, decode_sparse_rows, write_encoded_
 from cp_trellis import decode_cp_payload, decode_cp_rows_native, encode_cp_rows_native, expand_hyb_lut, pack_states, unpack_states_batch  # noqa: E402
 from mlp_decoder_format import ORDER, PARAM_BYTES, read_mlp_raw, write_mlp_raw  # noqa: E402
 from streaming_cp_encoder import encode_stream  # noqa: E402
-from phase13_common import bf16_bits  # noqa: E402
+from phase13_common import WIDTH, bf16_bits  # noqa: E402
 
 
 def test_pack_unpack_states_roundtrip():
@@ -232,3 +232,19 @@ def test_cps3_direct_builder_rejection_preserves_output(tmp_path):
     with pytest.raises(ValueError, match="duplicate"):
         build_cps3_direct_container(stream, out, centers, scale_table, {}, require_complete=False)
     assert out.read_bytes() == b"previous-good-cps3-artifact"
+
+
+
+def test_streaming_encoder_input_offset_matches_unpadded_rows(tmp_path):
+    rng = np.random.default_rng(19)
+    rows = rng.standard_normal((4, WIDTH), dtype=np.float32)
+    raw = tmp_path / "rows.offset"
+    raw.write_bytes(b"x" * 192 + bf16_bits(rows).astype("<u2").tobytes())
+    out_offset = tmp_path / "offset.bin"
+    encode_stream(raw, out_offset, 1.0, "log8", chunk_rows=2, max_rows=4, allow_partial_raw=True, threads=1, input_offset=192)
+
+    raw2 = tmp_path / "rows.raw"
+    raw2.write_bytes(bf16_bits(rows).astype("<u2").tobytes())
+    out_plain = tmp_path / "plain.bin"
+    encode_stream(raw2, out_plain, 1.0, "log8", chunk_rows=2, max_rows=4, allow_partial_raw=True, threads=1)
+    assert out_offset.read_bytes() == out_plain.read_bytes()

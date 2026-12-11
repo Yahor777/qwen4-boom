@@ -180,7 +180,7 @@ def main() -> None:
     # Update the existing compact candidate manifest in-place. High-rate CP2 reference remains unchanged.
     pc_path = OUT / "PLE_CANDIDATE.json"
     pc = json.loads(pc_path.read_text())
-    pc["decision"] = "CP1+3bit-scale+MLP is the preferred compact candidate by measured local quality/byte tradeoff; downstream KLD/PPL remains NOT_MEASURED"
+    pc["decision"] = "CP1+3bit-scale+MLP is the preferred compact candidate by measured local quality/byte tradeoff; its downstream KLD/PPL remains NOT_MEASURED. Agent4 PR50 measured the equal-byte PVQ17 control as catastrophic in a controlled surrogate, so local gain alone cannot imply release quality."
     pc["compact_candidate"] = {
         "codec": "cp1p0_s3_mlp_denoiser",
         "format": "PLE_CPS3_DIRECT / CPENC13 transport bounded rows",
@@ -196,6 +196,14 @@ def main() -> None:
         "test_vectors": artifact_hashes[vec_path.name],
         "native_decodes3_mismatches_all_rows": native_mismatch,
         "direct_builder_payload_mismatches_first64": direct_mismatches,
+    }
+    pc["full_table_input"] = {
+        "url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/ngram/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "size_bytes": 40960917696,
+        "sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49",
+        "row_data_offset_bytes": 192,
+        "row_bytes": 256,
+        "streaming_encoder_input_offset_argument": 192,
     }
     pc["test_vectors_cps3"] = artifact_hashes[vec_path.name]
     pc.setdefault("artifact_hashes", {}).update(artifact_hashes)

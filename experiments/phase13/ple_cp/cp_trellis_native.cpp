@@ -84,31 +84,42 @@ void viterbi_bitshift(
     }
 
     for (int t = 1; t < STEPS; ++t) {
-        step_error(lut, seq[t * V], seq[t * V + 1], err.data());
-        for (int base = 0; base < basecount; ++base) {
-            float best = INF;
-            int besth = 0;
-            #pragma omp simd reduction(min:best)
-            for (int h = 0; h < outdegree; ++h) {
-                const int pred = base + h * basecount;
-                if (cost[pred] < best) {
-                    best = cost[pred];
-                }
+        const float x0 = seq[t * V];
+        const float x1 = seq[t * V + 1];
+        if (outdegree == 4) {
+            for (int base = 0; base < basecount; ++base) {
+                const float c0 = cost[base];
+                const float c1 = cost[base + basecount];
+                const float c2 = cost[base + 2 * basecount];
+                const float c3 = cost[base + 3 * basecount];
+                float best = c0;
+                int besth = 0;
+                if (c1 < best) { best = c1; besth = 1; }
+                if (c2 < best) { best = c2; besth = 2; }
+                if (c3 < best) { best = c3; besth = 3; }
+                bestbasecost[base] = best;
+                parent_high[static_cast<size_t>(t) * basecount + base] = static_cast<uint8_t>(besth);
             }
-            // The index of the minimizer is needed, so repeat the tiny scan. This
-            // is still much cheaper than scanning per-state predecessors.
-            for (int h = 0; h < outdegree; ++h) {
-                const int pred = base + h * basecount;
-                if (cost[pred] == best) {
-                    besth = h;
-                    break;
+        } else {
+            for (int base = 0; base < basecount; ++base) {
+                float best = cost[base];
+                int besth = 0;
+                for (int h = 1; h < outdegree; ++h) {
+                    const float c = cost[base + h * basecount];
+                    if (c < best) {
+                        best = c;
+                        besth = h;
+                    }
                 }
+                bestbasecost[base] = best;
+                parent_high[static_cast<size_t>(t) * basecount + base] = static_cast<uint8_t>(besth);
             }
-            bestbasecost[base] = best;
-            parent_high[static_cast<size_t>(t) * basecount + base] = static_cast<uint8_t>(besth);
         }
+        #pragma omp simd
         for (int y = 0; y < NSTATES; ++y) {
-            nextcost[y] = err[y] + bestbasecost[y >> step_bits];
+            const float a = lut[2 * y] - x0;
+            const float b = lut[2 * y + 1] - x1;
+            nextcost[y] = a * a + b * b + bestbasecost[y >> step_bits];
         }
         cost.swap(nextcost);
     }

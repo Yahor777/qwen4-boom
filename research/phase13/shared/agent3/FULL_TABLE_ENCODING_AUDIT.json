@@ -1,0 +1,42 @@
+{
+  "evidence": "MEASURED input download/layout/row identity and bounded encoding throughput; full semantic encoding NOT_COMPLETED",
+  "full_table_distribution_probe": {
+    "exact_duplicate_rows_within_sample": 0,
+    "method": "MEASURED deterministic stratified sample of 65536 rows across the downloaded full table; sample-only diagnostic, not a proof about every row",
+    "row_norm_max": 4.413340091705322,
+    "row_norm_mean": 2.7784796464147803,
+    "row_norm_min": 1.7170422077178955,
+    "zero_rows": 0
+  },
+  "input": {
+    "gguf_shape": [
+      128,
+      160003584
+    ],
+    "gguf_tensor": "per_layer_token_embd.weight",
+    "local_diagnostic_path": "/home/ubuntu/models/qwen4-ista/ngram/Qwen4-35B-A3B-ngram-BF16.gguf",
+    "row_bytes": 256,
+    "row_data_offset_bytes": 192,
+    "row_width": 128,
+    "sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49",
+    "size_bytes": 40960917696,
+    "total_rows_including_trailing_unaddressed": 160003584,
+    "url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/ngram/Qwen4-35B-A3B-ngram-BF16.gguf",
+    "valid_rows": 160003086
+  },
+  "input_correctness": {
+    "method": "canonical teacher row ids were read from the GGUF at offset192 and compared bitwise with BF16-rounded teacher activation rows",
+    "teacher_first256_row_bf16_bit_mismatches": 0
+  },
+  "optimized_native_encoder": {
+    "direct_encode_median_rows_per_second_4096_rows_8_threads": 1857.573154331826,
+    "direct_encode_projected_full_table_hours": 23.92654176930855,
+    "exactness_payload_mismatches": 0,
+    "exactness_reference_rows": 256,
+    "method": "first4096 canonical GGUF rows, CP1 BF16 scale transport, chunk_rows1024, input_offset192; projections are linear estimates, not full-table measurements",
+    "streaming_encode_projected_full_table_hours": 20.82075164852252,
+    "streaming_encode_rows_per_second_4096_rows_8_threads": 2134.6636479293766
+  },
+  "previous_blocker_revision": "earlier unoptimized CP1 pilot was about154 rows/s (about12 days); optimized exact-output encoder makes distributed/scheduled full-table encoding materially more feasible but still does not produce a semantic artifact inside this session",
+  "schema": "phase13.full_table_encoding_audit.v1"
+}

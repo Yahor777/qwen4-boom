@@ -7,7 +7,11 @@
 - teacher cache: `data/phase5/ple_compensation/teacher_activations_s256_all.npz`
   SHA256 `4e5d3277d899517ee84628c425c62c747c1dd6d2a6b7ac689cbee8d4cc72a9d8`
 - corrected layer10 handoff archive SHA256 `89b11be54adbe472d56c0abf6d3f0cba92c89a85acd279a1ce69105355320e7e`, extracted to `data/phase13/layer10_handoff/`
-- deterministic HYB centers: `results/phase13/ple_cp/cp_hyb_codebook.npz`, seed `20261211`
+- deterministic HYB centers: `results/phase13/ple_cp/cp_hyb_codebook.npz`, seed `20261211` (fallback committed artifact `research/phase13/ple_cp/cp_hyb_codebook.npz`)
+- canonical full PLE GGUF input, if full-table encoding is reproduced: `https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/ngram/Qwen4-35B-A3B-ngram-BF16.gguf`
+  - size `40,960,917,696` bytes
+  - SHA256 `7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49`
+  - tensor `per_layer_token_embd.weight`, BF16 rows start at byte offset192 and have256-byte stride
 
 ## Main experiments
 
@@ -35,8 +39,28 @@ python3 experiments/phase13/ple_cp/write_downstream_gpu_tasks.py
 Notes:
 
 - `run_cp_pareto.py` uses cached `cp*_bf16_payload.npy` if present; delete those files for a full re-encode.
-- Native CP1 encoding is slow: bounded43,024 rows take minutes; full-table projection is about12 days on8 VM cores.
+- Optimized exact-output CP1 streaming encoding measured2135 rows/s on the first4096 canonical GGUF rows using8 VM cores; linear full-table projection is about21–24h, not a completed full-table measurement.
 - `large_storage_lookup_benchmark.py` temporarily writes multi-GB repeated-payload diagnostic files and deletes them. They are not semantic artifacts.
+
+
+## Full-table encoding command (preparation job, not run to completion here)
+
+```bash
+mkdir -p /home/ubuntu/models/qwen4-ista/ngram
+curl -L --fail --retry 3 -C - \
+  -o /home/ubuntu/models/qwen4-ista/ngram/Qwen4-35B-A3B-ngram-BF16.gguf \
+  'https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/ngram/Qwen4-35B-A3B-ngram-BF16.gguf'
+
+PYTHONPATH=experiments/phase13/ple_cp \
+python3 experiments/phase13/ple_cp/streaming_cp_encoder.py \
+  /home/ubuntu/models/qwen4-ista/ngram/Qwen4-35B-A3B-ngram-BF16.gguf \
+  /path/to/cp1p0_s3_full.cpenc13 \
+  --bits-per-value 1.0 --scale-format log8 \
+  --scale3-table 29,32,33,34,35,36,39,44 \
+  --input-offset 192 --chunk-rows 1024 --threads 8
+```
+
+Then run `cps3_format.build_cps3_direct_container` with the generated `CPS3E13` stream. The stream command was correctness-tested through `--max-rows` bounded runs; full execution was not completed in this session.
 
 ## Tests
 
@@ -80,4 +104,4 @@ Physical artifacts:
 
 ## Runtime decode semantics
 
-See `research/phase13/ple_cp/HANDOFF.md` sections2–5. The exact original row hash is mandatory. Primary production format is direct indexed grouped `PLE_CPS3_DIRECT`; legacy/reference `PLE_CP13_DIRECT` remains for CP1.5/CP2 and ablation. Bounded `.cpenc13`/`.plecp13` artifacts exist only because the semantic full table is unavailable on this VM.
+See `research/phase13/ple_cp/HANDOFF.md` sections2–5. The exact original row hash is mandatory. Primary production format is direct indexed grouped `PLE_CPS3_DIRECT`; legacy/reference `PLE_CP13_DIRECT` remains for CP1.5/CP2 and ablation. Bounded `.cpenc13`/`.plecp13` artifacts exist because semantic full-table encoding was not completed in this session; the canonical input table is now verified, but encoding remains a compute task.

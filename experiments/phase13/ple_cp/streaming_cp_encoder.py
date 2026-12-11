@@ -22,13 +22,15 @@ from cp_trellis import convert_bf16_cp_payload_to_log8, encode_cp_rows_native, l
 ROW_BYTES = WIDTH * 2
 
 
-def encode_stream(raw_path: Path, output_path: Path, bits_per_value: float, scale_format: str, chunk_rows: int = 1024, max_rows: int | None = None, allow_partial_raw: bool = False, threads: int = 8, scale3_table: np.ndarray | None = None) -> dict:
-    size = raw_path.stat().st_size
+def encode_stream(raw_path: Path, output_path: Path, bits_per_value: float, scale_format: str, chunk_rows: int = 1024, max_rows: int | None = None, allow_partial_raw: bool = False, threads: int = 8, scale3_table: np.ndarray | None = None, input_offset: int = 0) -> dict:
+    size = raw_path.stat().st_size - input_offset
+    if input_offset < 0 or size <= 0:
+        raise ValueError("invalid input offset")
     if size % ROW_BYTES or size == 0 or (not allow_partial_raw and size < VALID_ROW_END * ROW_BYTES):
         raise ValueError(f"raw BF16 row table size must be a nonzero multiple of {ROW_BYTES}; full table expected unless --allow-partial-raw")
     available = size // ROW_BYTES
     count = min(VALID_ROW_END, available, available if max_rows is None else max_rows)
-    mm = np.memmap(raw_path, dtype="<u2", mode="r", shape=(available, WIDTH))
+    mm = np.memmap(raw_path, dtype="<u2", mode="r", offset=input_offset, shape=(available, WIDTH))
     _centers, lut = load_hyb_lut()
     output_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_dir = output_path.parent
@@ -80,7 +82,7 @@ def encode_stream(raw_path: Path, output_path: Path, bits_per_value: float, scal
         for cp in chunk_files:
             cp.unlink(missing_ok=True)
     elapsed = time.perf_counter() - t0
-    return {"rows_written": count, "wall_time_s": elapsed, "rows_per_second": count / max(elapsed, 1e-12), "output_bytes": output_path.stat().st_size, "payload_bytes": total_payload_bytes}
+    return {"rows_written": count, "wall_time_s": elapsed, "rows_per_second": count / max(elapsed, 1e-12), "output_bytes": output_path.stat().st_size, "payload_bytes": total_payload_bytes, "input_offset": input_offset}
 
 
 def main() -> None:
@@ -94,11 +96,12 @@ def main() -> None:
     ap.add_argument("--threads", type=int, default=8)
     ap.add_argument("--allow-partial-raw", action="store_true")
     ap.add_argument("--scale3-table", type=str, default=None, help="comma-separated eight integer log8-q centers; writes CPS3E13 scale-index transport")
+    ap.add_argument("--input-offset", type=int, default=0, help="byte offset of the first BF16 row; use 192 for the canonical ngram GGUF")
     args = ap.parse_args()
     table = np.array([int(x) for x in args.scale3_table.split(",")], dtype=np.uint8) if args.scale3_table else None
     if table is not None and len(table) != 8:
         raise ValueError("--scale3-table must contain exactly8 comma-separated integers")
-    result = encode_stream(args.raw_bf16, args.output, args.bits_per_value, args.scale_format, args.chunk_rows, args.max_rows, args.allow_partial_raw, args.threads, table)
+    result = encode_stream(args.raw_bf16, args.output, args.bits_per_value, args.scale_format, args.chunk_rows, args.max_rows, args.allow_partial_raw, args.threads, table, args.input_offset)
     print(json.dumps({"event": "phase13_cp_streaming_encoder", **result}, sort_keys=True))
 
 
