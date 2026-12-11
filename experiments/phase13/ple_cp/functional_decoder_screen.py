@@ -100,9 +100,10 @@ def main() -> None:
     payload0 = convert_bf16_cp_payload_to_log8(np.load(OUT / "cp1p0_bf16_payload.npy"), 1.0)
     qvals = payload0[:, -1].astype(np.int64)
     # Reuse the frozen calibration-only scale centers; no validation information enters here.
-    centers = np.fromfile(OUT / "cp1p0_s3_scale_table.bin", dtype=np.uint8)
+    scale_indices = np.load(OUT / "cp1p0_s3_scale_indices.npz")
+    centers = scale_indices["centers_u8"].astype(np.uint8)
     if centers.size != 8:
-        raise ValueError("cp1p0_s3_scale_table.bin must contain exactly 8 uint8 centers")
+        raise ValueError("cp1p0_s3_scale_indices.npz must contain exactly 8 uint8 centers")
     indices = np.argmin(np.abs(qvals[:, None] - centers.astype(np.int64)[None, :]), axis=1)
     payload = payload0.copy()
     payload[:, -1] = centers[indices]
