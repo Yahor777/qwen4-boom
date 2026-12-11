@@ -478,6 +478,13 @@ def main():
         "gpu_queue_note": "Agent4 owns GPU queue; Agent1 used no GPU. Do not treat CPU VM tok/s as RX570 evidence.",
         "build_hash": {"llama_server_binary_sha256_on_this_vm": contract["runtime"]["llama_server_binary_sha256_on_this_vm"], "llama_cli_binary_sha256_on_this_vm": contract["runtime"]["llama_cli_binary_sha256_on_this_vm"], "patch_sha256": contract["runtime"]["patch_sha256"]},
         "critical_blockers": ["DFlash2 greedy exactness failure", "compact diagnostic is 22.4GB and even shard1 alone is 9.752GB", "coordinated same-architecture <=10GB recipe has empty quality intersection: PVQ17 quality catastrophic, IQ4 PLE too large", "Agent2 packed experts lack variable-expert/router GGUF integration and downstream evidence", "RX570 measurements absent"],
+        "runtime_measurement_summary": {
+            "width_results": width_results,
+            "exactness_verdict": contract["correctness"]["greedy_exactness"],
+            "ngram_control": "PASS with real acceptance (10 drafts, 36/40 draft tokens accepted); favorable repetition control only, not DFlash2 correctness proof",
+            "rollback_width2_flush": rollback_summary,
+            "evidence_status": "MEASURED_CPU_VM_NOT_RX570",
+        },
         "custom_codec_status": contract["custom_codecs"],
     }
     shared = ROOT / "research" / "phase13" / "shared" / "agent1"

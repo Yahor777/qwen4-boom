@@ -138,3 +138,11 @@ def test_pack_split_names_and_legacy_kernel_headers_are_consistent():
     reproduce = (OUT / "REPRODUCE.md").read_text()
     assert "memory_batch_probe.cpp" in reproduce
     assert "-I/tmp/llama-backport-test/ggml/include" in reproduce
+
+
+def test_shared_handoff_contains_runtime_measurements():
+    handoff = json.loads((ROOT / "research" / "phase13" / "shared" / "agent1" / "AGENT1_HANDOFF.json").read_text())
+    runtime = handoff["runtime_measurement_summary"]
+    assert runtime["evidence_status"] == "MEASURED_CPU_VM_NOT_RX570"
+    assert any(x.get("configuration") == "server-width2-c32k-r3" for x in runtime["width_results"])
+    assert runtime["rollback_width2_flush"]["probe"]["rollback_flush_token"] is True
