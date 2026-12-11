@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <iostream>
 #include <limits>
 #include <string>
@@ -123,11 +124,12 @@ static void compare_states(const std::vector<uint8_t> & a, const std::vector<uin
 
 int main(int argc, char ** argv) {
     if (argc < 2) {
-        std::fprintf(stderr, "usage: %s model.gguf [continuation_tokens]\n", argv[0]);
+        std::fprintf(stderr, "usage: %s model.gguf [continuation_tokens] [state_output_prefix]\n", argv[0]);
         return 2;
     }
     const char * model_path = argv[1];
     const int continuation_tokens = argc > 2 ? std::atoi(argv[2]) : 8;
+    const char * state_prefix = argc > 3 ? argv[3] : nullptr;
 
     llama_backend_init();
     llama_model_params model_params = llama_model_default_params();
@@ -182,6 +184,14 @@ int main(int argc, char ** argv) {
     if (!capture_state(serial, serial_state, error) || !capture_state(serial_control, serial_control_state, error) || !capture_state(batched, batch_state, error)) {
         std::fprintf(stderr, "state capture failed: %s\n", error.c_str());
         return 1;
+    }
+
+    if (state_prefix) {
+        const std::string base(state_prefix);
+        for (const auto & item : std::vector<std::pair<std::string, const std::vector<uint8_t> *>>{{"serial", &serial_state}, {"serial_control", &serial_control_state}, {"batch", &batch_state}}) {
+            std::ofstream out(base + "." + item.first + ".bin", std::ios::binary);
+            out.write((const char *) item.second->data(), item.second->size());
+        }
     }
 
     std::printf("{\n");
