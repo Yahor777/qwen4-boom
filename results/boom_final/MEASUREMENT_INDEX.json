@@ -178,5 +178,52 @@
     "driver": "nvidia-driver-580-server installed in snapshot",
     "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
   },
-  "updated_utc": "2026-12-11T20:02:06.265731Z"
+  "updated_utc": "2026-12-11T20:02:06.265731Z",
+  "entries": [
+    {
+      "id": "m5_t4_diverse_mct1_traces",
+      "milestone": "Milestone 5",
+      "timestamp_utc": "2026-12-11T21:48:11.357016+00:00",
+      "status": "MEASURED_T4_CUDA_NOT_RX570",
+      "hardware": "NVIDIA Tesla T4 15360 MiB SM75 Linux CUDA (NOT_RX570)",
+      "artifact": "results/boom_final/routing_traces_t4/TRACES_MANIFEST.json",
+      "summary": "6 greedy 112-token MCT1 traces (cal_math/code/en, held_math/code/multilingual) on KarLex cache512/share0.5 (--no-warmup); real ubatch<=8 hit rates 42.07%-57.79%, uploaded 8411.72-11620.10 MiB."
+    },
+    {
+      "id": "m5_t4_moe_cache_oracle",
+      "milestone": "Milestone 5",
+      "timestamp_utc": "2026-12-11T21:48:11.357025+00:00",
+      "status": "FAIL_ORACLE_far_above_1MB_per_token",
+      "hardware": "T4 CUDA MCT1 traces analyzed offline (NOT_RX570)",
+      "artifact": "results/boom_final/MOE_CACHE_ORACLE_COMBINED.json",
+      "summary": "Belady offline oracle mean miss: 186.34 MB/tok (256 MiB), 129.32 MB/tok (512 MiB), 84.23 MB/tok (1024 MiB), 64.11 MB/tok (1536 MiB) vs 1.00 MB/tok SSD cap (51x-210x over)."
+    },
+    {
+      "id": "m5_layer_component_cost_ledger",
+      "milestone": "Milestone 5",
+      "timestamp_utc": "2026-12-11T21:48:11.357028+00:00",
+      "status": "ANALYTICAL_FROM_EXACT_GGUF_AND_MCT1_NOT_MEASURED_WALL_SPLIT",
+      "hardware": "Static GGUF + T4 MCT1 (NOT_RX570)",
+      "artifact": "results/boom_final/LAYER_COMPONENT_COST_LEDGER.json",
+      "summary": "40-layer ledger: routed MoE 11.46 GB disk / 358.09 MB/tok active (2.013 GFLOPs/tok); dense 40 layers + output 1777.37 MB (4.632 GFLOPs/tok); global PLE 5760.13 MB sparse; K=4/8 coalescing 0.63-0.68x / 0.49-0.52x."
+    },
+    {
+      "id": "m5_vm_resource_check",
+      "milestone": "Milestone 5",
+      "timestamp_utc": "2026-12-11T21:48:11.357030+00:00",
+      "status": "BLOCKED_NO_EXPOSED_RESOURCE_SELECTOR",
+      "hardware": "Linux VM: 31.34 GiB RAM, 0 swap, 123.87 GiB disk (40.37 GiB free), 8 vCPU, Tesla T4",
+      "artifact": "results/boom_final/VM_RESOURCE_CHECK.json",
+      "summary": "Verified no free exposed control exists to select 128 GiB RAM / 512 GiB disk; standalone environments disabled; billing untouched."
+    },
+    {
+      "id": "m5_bottleneck_design_pilot_plan",
+      "milestone": "Milestone 5",
+      "timestamp_utc": "2026-12-11T21:48:11.357032+00:00",
+      "status": "DESIGN_AND_BOUNDED_PILOT_PLAN_NOT_RELEASE_GO",
+      "hardware": "T4 research VM design (NOT_RX570)",
+      "artifact": "results/boom_final/BOTTLENECK_DESIGN_AND_PILOT_PLAN.md",
+      "summary": "Concrete two-axis breakthrough plan (locality-aware hot-tier routing + packed/MTP execution) and 3 bounded pilots fitting current VM."
+    }
+  ]
 }
