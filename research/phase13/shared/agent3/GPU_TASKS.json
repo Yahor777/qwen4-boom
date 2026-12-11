@@ -1,0 +1,74 @@
+{
+  "do_not_start_without_agent4_queue": true,
+  "hard_requirements": [
+    "use exact original row-id hash semantics; no rehashing",
+    "verify CPS3 scale-index bitpacking and scale table [29,32,33,34,35,36,39,44] against CPS3_TEST_VECTORS",
+    "verify selected row ids and decoded vectors against CP_TRELLIS_TEST_VECTORS before quality evaluation",
+    "do not train or tune on validation/test during downstream evaluation",
+    "report insufficient statistical power as INCONCLUSIVE rather than GO"
+  ],
+  "inputs": {
+    "bounded_sparse_artifacts": [
+      "research/phase13/ple_cp/cp1p0_log8_bounded.plecp13",
+      "research/phase13/ple_cp/cp2p0_log8_bounded.plecp13"
+    ],
+    "candidate_manifest": "research/phase13/ple_cp/PLE_CANDIDATE.json",
+    "compact_scale_table": "research/phase13/ple_cp/cp1p0_s3_scale_table.bin",
+    "compact_test_vectors": "research/phase13/ple_cp/CPS3_TEST_VECTORS.npz",
+    "compact_transport_stream": "research/phase13/ple_cp/cp1p0_s3_bounded.cpenc13",
+    "decoder_weights": [
+      "research/phase13/ple_cp/cp1p0_s3_mlp_denoiser.cpmlp13",
+      "research/phase13/ple_cp/cp2p0_mlp_denoiser.cpmlp13"
+    ],
+    "runtime_spec": "research/phase13/ple_cp/HANDOFF.md",
+    "test_vectors": "research/phase13/ple_cp/CP_TRELLIS_TEST_VECTORS.npz"
+  },
+  "optional_ablation": {
+    "condition": "run only if primary compact result is positive or ambiguous",
+    "purpose": "separate trellis representation gain from learned denoiser adaptation",
+    "task_id": "ple_cp1s3_base_vs_cp1s3mlp"
+  },
+  "preparation_tasks": [
+    {
+      "measured_cpu_pilot": "cp1 about154 rows/s on 8 VM cores in first native benchmark; linear full-table projection about12 days of 8-core CPU time, so GPU preparation or distributed CPU is required if this cost is unacceptable",
+      "output_format": "CPS3E13 row_id+17B transport stream (16B CP1 code + uint8 3-bit scale index), then cps3_format.build_cps3_direct_container",
+      "priority": 0,
+      "purpose": "produce semantic full-table CPS3 payloads from original PLE rows; bounded Agent3 VM lacks the full checkpoint/table",
+      "task_id": "full_table_cps3_encoding_or_cpu_cluster_dispatch"
+    }
+  ],
+  "primary_protocol": [
+    {
+      "candidates": [
+        "cp1p0_s3_mlp_denoiser",
+        "pvq17_m17"
+      ],
+      "priority": 1,
+      "purpose": "compact lower-byte CPS3 candidate versus PVQ17 downstream KLD/PPL/generation comparison",
+      "required_outputs": [
+        "mean_domain_kld",
+        "worst_domain_kld",
+        "ppl_ratio",
+        "accepted_generation_examples",
+        "rejection/identity controls"
+      ],
+      "task_id": "ple_cps3mlp_vs_pvq17_compact"
+    },
+    {
+      "candidates": [
+        "cp2p0_log8_mlp_denoiser",
+        "pvq33_h33"
+      ],
+      "priority": 2,
+      "purpose": "high-rate reference ceiling and independent confirmation that CP gain survives downstream",
+      "required_outputs": [
+        "mean_domain_kld",
+        "worst_domain_kld",
+        "ppl_ratio"
+      ],
+      "task_id": "ple_cp2mlp_vs_pvq33_equal33"
+    }
+  ],
+  "queue_owner": "Agent4",
+  "schema": "phase13.agent3_gpu_tasks.v1"
+}

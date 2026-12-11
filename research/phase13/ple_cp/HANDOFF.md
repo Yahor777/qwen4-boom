@@ -1,0 +1,232 @@
+# Phase13 Agent3 — PLE CP/Trellis handoff
+
+Статус: **bounded working component готов; downstream GO не заявляется**. KLD/PPL/generation — `NOT_MEASURED` до controlled Agent4 evaluation. Полная semantic 160,003,086-row таблица не была encoded на этой VM, потому что полный checkpoint/table здесь отсутствует; ниже есть deterministic streaming builder и измеренный quantitative blocker для full-table encoding.
+
+## 1. Что передать Agent1/Agent4
+
+Один compact candidate:
+
+- `cp1p0_s3_mlp_denoiser`
+- production payload: grouped CPS3, effective **16.375236 bytes/row** — 16 bytes trellis transitions + 3-bit scale index, packed eight rows per131-byte group
+- direct production layout с shared centers, 8-entry scale table и CPMLP13 denoiser metadata: **2,620,235,776 bytes**
+- bounded transport stream: `research/phase13/ple_cp/cp1p0_s3_bounded.cpenc13`
+  - size 903,528 bytes
+  - SHA256 `795b2a25c1be54ab9da004f7919a08a2d45b2fbe66e1233b823d2af914bf187b`
+  - transport row is17 bytes: 16-byte trellis code + uint8 scale index; stream magic is distinct `CPS3E13`; production direct builder packs these indices into3 bits/row
+- scale table: `research/phase13/ple_cp/cp1p0_s3_scale_table.bin`, SHA256 `fa53a01a8dba6cb91c53210944f42b2edd9708c2558268c545b46d34482eb33b`, values `[29,32,33,34,35,36,39,44]`
+- decoder weights: `research/phase13/ple_cp/cp1p0_s3_mlp_denoiser.cpmlp13`
+  - size 136,720 bytes
+  - SHA256 `3d3cc6f62ce4c51aa30dedd624d7b424014eb8c613f158be6a6dfc7240d2a61d`
+- fallback higher-byte CP1-log8 sparse artifact remains available for ablation, но не является primary compact candidate
+
+Один high-rate reference:
+
+- `cp2p0_log8_mlp_denoiser`
+- 33 bytes/row payload
+- direct production layout с decoder metadata: **5,280,284,672 bytes**
+- bounded sparse artifact SHA256 `d2a941c42894b53822ae2772792a5c20de7cf3f4bc84850c0e06021685d45651`
+- decoder weights SHA256 `fb268ede87db38b3b5b5160564275998821df72dad40c48eb2eaa6f0138501ee`
+
+Exact test vectors:
+
+- compact CPS3 vectors: `research/phase13/ple_cp/CPS3_TEST_VECTORS.npz`
+  - SHA256 `75bf5e78ea200e9538cf15d68d654583f88fd5fc123b33fd30cd80c844062193`
+  - содержит row ids, head ids, transport payload, scale table, float32 decode, torch MLP decode и BF16-RNE variants для первых64 canonical rows + deterministic192 non-contiguous rows
+- legacy CP1/CP2 vectors: `research/phase13/ple_cp/CP_TRELLIS_TEST_VECTORS.npz`
+  - SHA256 `14c3f3f98f9c754312bf922b4a631dae2f3ffa98196d5e0affbbb6ded42e8a94`
+
+Полный manifest: `research/phase13/ple_cp/PLE_CANDIDATE.json`.
+
+## 2. Exact row lookup semantics
+
+Использовать только original Qwen4 PLE hash. Никакого rehashing.
+
+- 16 heads: heads0–7 bigram, heads8–15 trigram.
+- uint64 wrap multipliers: `[23703573157769,20109073645365,8052911324071]`.
+- EOS padding token `248044`.
+- per-head vocab sizes: `[10000019,10000079,10000103,10000121,10000139,10000141,10000169,10000189,10000223,10000229,10000247,10000253,10000261,10000271,10000303,10000339]`.
+- offsets — префиксные суммы; valid row end `160,003,086`; trailing unaddressed rows `498` не кодируются.
+- `row = mixed % vocab[head] + offset[head]`.
+- collisions сохраняются exactly: разные ngrams, попавшие в один bucket, обязаны получить один и тот же vector. Числовой bucket id не является semantic embedding.
+
+Реализация проверки: `experiments/ngram_trace_analysis.py::ple_rows_for_tokens`; bounded audit `research/phase13/ple_cp/ROW_COVERAGE.csv` восстановил teacher rows bit-exactly (`teacher_lookup_mismatches=0`).
+
+## 3. Direct physical layout
+
+### Primary compact format: `PLE_CPS3_DIRECT`
+
+Little-endian:
+
+1. fixed header4096 bytes;
+2. metadata section aligned to4096:
+   - first4096 bytes — shared Gaussian HYB centers `float32[512,2]`;
+   - next8 bytes — scale table `uint8[8]` of integer log8-q values `[29,32,33,34,35,36,39,44]`;
+   - then raw `CPMLP13` decoder weights;
+3. per-head payload sections aligned to4096;
+4. payload grouped by eight local rows in each head.
+
+Each full group is exactly131 bytes:
+
+```text
+8 x 16 bytes CP1 trellis codes = 128 bytes
+8 x 3-bit scale indices = 24 bits = 3 bytes, MSB-first
+total = 131 bytes
+```
+
+For local row `r` within a head:
+
+```text
+group = r // 8
+within = r % 8
+group_base = payload_base + payload_offsets[head] + group * 131
+code = group_base + within * 16 .. +16
+scale_index = bits [within*3, within*3+3) of group_base+128..+131, MSB-first
+q_scale = scale_table[scale_index]
+```
+
+Tail groups are zero-padded to the same131-byte stride. Exact offsets/totals are in `PLE_CANDIDATE.json` and `cps3_format.cps3_direct_layout`. Production direct total including aligned centers+scale table+MLP weights is **2,620,235,776 bytes**. The bounded `.cpenc13` artifact stores17 transport bytes/row only because full semantic table is absent; it is not the final random-access layout. `cps3_format.build_cps3_direct_container` converts the stream into grouped direct layout and was verified on first64 bounded rows with0 mismatches.
+
+### Legacy/reference format: `PLE_CP13_DIRECT`, little-endian:
+
+1. fixed header 4096 bytes;
+2. metadata section aligned to 4096:
+   - первые 4096 bytes — shared Gaussian HYB centers `float32[512,2]`;
+   - затем raw `CPMLP13` weights, если candidate использует denoiser;
+3. per-head payload sections aligned to 4096;
+4. payload row stride fixed: 17/25/33 bytes для 1/1.5/2 bits/value + log8 scale.
+
+Адрес row в direct file:
+
+```text
+payload_base + payload_offsets[head] + (row_id - head_offsets[head]) * payload_bytes_per_row
+```
+
+`payload_offsets` и exact totals находятся в `PLE_CANDIDATE.json` и вычисляются `cp_format.cp_direct_layout`.
+
+Sparse bounded `.plecp13` использует sorted row-id directory только потому, что на VM нет semantic full table. Production integration должна использовать direct indexing, не sparse directory.
+
+## 4. CP/Trellis decode semantics
+
+Reference implementation:
+
+- Python: `experiments/phase13/ple_cp/cp_trellis.py`
+- native C++17/OpenMP/AVX-capable: `experiments/phase13/ple_cp/cp_trellis_native.cpp`
+
+Параметры:
+
+- width128, two values per step, 64 steps;
+- state width `L=16`, states65536;
+- deterministic HYB expansion of shared `float32[512,2]` centers;
+- no rotation;
+- tail-biting через two-pass Viterbi approximation: first pass over sequence rolled by half the 2-value groups, overlap extracted at the middle state, second constrained pass;
+- bitstream MSB-first: initial 16-bit state, затем transition bits; недостающие tail bits восстанавливаются wraparound чтением начала packed stream;
+- scale — norm-restoring per-row scalar.
+
+`log8` scale: one byte `q`; `q=0` means zero scale, otherwise
+
+```text
+scale = 2 ** ((q - 64) / 16)
+```
+
+Encoding conversion фиксирует deterministic nearest integer of `log2(alpha)*16+64`, clamped to `[1,255]`. BF16 output rounding rule, если runtime injection требует BF16 PLE tensor: round-to-nearest-even after float32 decode/denoise. Test vectors содержат и pre-round float32, и BF16-RNE values.
+
+## 5. CPMLP13 denoiser format
+
+Raw sidecar `CPMLP13`:
+
+```text
+header struct "<8sII": magic CPMLP13\0, version=1, parameter_floats=34176
+float32 head_embedding[16,8]
+float32 linear1_weight[128,136]
+float32 linear1_bias[128]
+float32 linear2_weight[128,128]
+float32 linear2_bias[128]
+```
+
+Inference for decoded row `x` and original head id `h`:
+
+```text
+z = concat(x, head_embedding[h])
+hidden = exact_gelu(z @ linear1_weight.T + linear1_bias)
+out = x + hidden @ linear2_weight.T + linear2_bias
+```
+
+Native и torch implementations согласованы на test rows с max abs diff `1.1920928955078125e-07`. Denoiser parameters fitted only on rows observed in calibration split; validation не использовалась для training/tuning.
+
+## 6. Local measured evidence
+
+Bounded exact-operator validation (7 validation documents x256 positions; low power, не downstream):
+
+| candidate | output mean | majority-unseen | worst-domain | note |
+|---|---:|---:|---:|---|
+| PVQ17 control | 0.373953 | 0.398287 | 0.408345 | equal 17B control |
+| CP1 base | 0.378778 | 0.386607 | 0.400364 | unseen/worst лучше, mean нет |
+| CP1+MLP | 0.350286 | 0.358014 | 0.368828 | higher-byte fallback |
+| **CPS3+MLP** | **0.350442** | **0.358288** | **0.369059** | **primary compact candidate, 16.375236 effective B/row** |
+| CP1.5+MLP | 0.244522 | 0.249888 | 0.257862 | intermediate, не влезает в старый substitute ledger |
+| PVQ33 control | 0.203177 | 0.218247 | 0.225592 | equal 33B control |
+| CP2 base | 0.175310 | 0.178928 | 0.184407 | reference |
+| **CP2+MLP** | **0.172855** | **0.176453** | **0.182149** | high-rate reference |
+
+Paired document-level differences against equal-byte controls (`CP_PAIRED_SIGNIFICANCE.csv`):
+
+- CPS3+MLP minus PVQ17, all positions: `-0.023511`, t95 CI `[-0.049743,+0.002721]` — mean positive trend, но CI пересекает ноль из-за всего 7 коротких documents;
+- CPS3+MLP minus PVQ17, majority-unseen: `-0.038223`, CI `[-0.044782,-0.031665]`;
+- CP1-log8+MLP fallback minus PVQ17, majority-unseen: `-0.038397`, CI `[-0.045212,-0.031582]`;
+- CP2+MLP minus PVQ33, all: `-0.030323`, CI `[-0.047290,-0.013355]`;
+- CP2+MLP minus PVQ33, majority-unseen: `-0.039676`, CI `[-0.046402,-0.032950]`.
+
+Это local functional evidence, не quality release evidence.
+
+## 7. Lookup/encoding measurements
+
+Bounded mmap random row decode, 2048 accesses (`LOOKUP_BENCHMARK.csv`):
+
+- CP1 base cold p50/p95: 304/390 ns; warm p50/p95: 233/255 ns;
+- CP1+MLP cold p50/p95: 3058/3333 ns; warm p50/p95: 3038/3138 ns;
+- CPS3+MLP grouped layout cold p50/p95: 2627/2967 ns; warm p50/p95: 2604/3369 ns;
+- CP2 base cold p50/p95: 390/473 ns;
+- CP2+MLP cold p50/p95: 3143/3615 ns.
+
+Production-sized storage footprint diagnostic (`LARGE_STORAGE_LOOKUP_BENCHMARK.csv` и `LARGE_STORAGE_CPS3_LOOKUP_BENCHMARK.csv`; payload content repeated bounded rows solely for paging footprint):
+
+- CP1 cold mean/p50/p95 около `206/203/368 µs`, warm mean около `0.48 µs`;
+- CP2 cold mean/p50/p95 около `214/207/291 µs`, warm mean около `0.66 µs`;
+- CPS3 base cold mean/p50/p95 около `204/204/363 µs`, warm mean около `0.45 µs`;
+- CPS3+MLP cold mean/p50/p95 около `205/207/306 µs`, warm mean около `3.18 µs`.
+
+Это Linux VM measurement, не Windows/RX570/100MB/s target measurement. На 100MB/s cold random-page amplification может стать bottleneck без cache/prefetch; quality-independent speed GO нельзя заявлять.
+
+Encoding throughput first native pilot:
+
+- CP1 около154 rows/s на8 VM cores;
+- CP1.5 около241 rows/s;
+- CP2 около319 rows/s.
+
+Linear projection CP1 full valid table — порядка **12 суток 8-core CPU time**. Это exact quantitative blocker для full semantic artifact на этой VM. Нужен GPU preparation job по очереди Agent4 или distributed CPU. Decode/inference не имеет этого blocker.
+
+## 8. Agent4 GPU tasks
+
+`research/phase13/ple_cp/GPU_TASKS.json` содержит очередь:
+
+1. priority1: `cp1p0_s3_mlp_denoiser` vs `pvq17_m17` — mean/worst domain KLD, PPL ratio, generation; CPS3 has lower effective bytes/row than control;
+2. priority2: `cp2p0_log8_mlp_denoiser` vs equal-byte `pvq33_h33` — high-rate reference;
+3. optional ablation CPS3 base vs CPS3+MLP только если primary positive/ambiguous;
+4. preparation task для full-table encoding.
+
+Перед любыми quality measurements необходимо проверить row ids, scale-index unpacking и decoded vectors по `CPS3_TEST_VECTORS.npz`; legacy CP1/CP2 vectors нужны только для ablation/reference.
+
+## 9. Negative results / closed families
+
+- Metric-whitened full-row CP transform не улучшает baseline CP: CP1 output около0.3815–0.3835 против0.3788 baseline; CP2 около0.1766–0.1771 против0.1753 baseline. Семейство закрыто в текущей форме (`CP_METRIC_TRELLIS_PARETO.csv`).
+- Compositional learned n-gram memory — **NO-GO**: даже token embedding upper bound хуже mean fallback на unseen rows; hashcomp32 functional output mean `0.780072`. Numeric bucket ids не использовались как semantics. Подробности `COMPOSITIONAL_MEMORY_PARETO.csv`.
+- Sparse exact memory в bounded corpus сохраняет collisions через canonical row/bucket keys, но validation hit fraction только `0.1770`; это не universal representation.
+- Full linear recovery overfits corrected layer10 handoff; nonlinear rank/MLP не дает качественного переноса. Единственный positive signal — tiny diagonal affine correction, но absolute error остается высокой.
+
+## 10. Explicit limitations
+
+1. Semantic full table не encoded; artifact является bounded slice с correct production projection.
+2. Teacher corpus маленький: 7 calibration и7 validation documents x256 positions. Statistical power limited.
+3. Downstream KLD/PPL/generation — NOT_MEASURED.
+4. Corrected layer10 recovery — только layer10 output reconstruction, не final logits.
+5. Agent1/Agent2 final byte budgets ещё не зафиксированы; complete projection использует substitute Phase12 non-PLE bytes `7,224,631,632`. При этой substitution CPS3+MLP complete projection: **9,844,867,408 bytes**, margin **155,132,592 bytes**. Это byte feasibility projection, не quality approval.

@@ -1,0 +1,202 @@
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+import sys
+
+sys.path.insert(0, str(ROOT / "experiments" / "phase13" / "ple_cp"))
+
+from cp_format import build_direct_container, decode_sparse_rows, write_encoded_stream, write_sparse_container  # noqa: E402
+from cp_trellis import decode_cp_payload, decode_cp_rows_native, encode_cp_rows_native, expand_hyb_lut, pack_states, unpack_states_batch  # noqa: E402
+from mlp_decoder_format import ORDER, PARAM_BYTES, read_mlp_raw, write_mlp_raw  # noqa: E402
+from streaming_cp_encoder import encode_stream  # noqa: E402
+from phase13_common import bf16_bits  # noqa: E402
+
+
+def test_pack_unpack_states_roundtrip():
+    rng = np.random.default_rng(13)
+    # Build a tail-biting-valid path: the seven missing final two-bit transitions
+    # are exactly the first fourteen stream bits recovered by wraparound decode.
+    step_bits = 2
+    mask = (1 << 16) - 1
+    states = np.zeros(64, dtype=np.uint16)
+    states[0] = rng.integers(0, 1 << 16, dtype=np.uint16)
+    trans = rng.integers(0, 1 << step_bits, size=56, dtype=np.uint16)
+    for i in range(1, 57):
+        states[i] = ((states[i - 1] << step_bits) & mask) | trans[i - 1]
+    initial_bits = format(int(states[0]), "016b")
+    for j in range(7):
+        tr = int(initial_bits[2 * j:2 * j + 2], 2)
+        states[57 + j] = ((states[56 + j] << step_bits) & mask) | tr
+    packed = pack_states(states, step_bits)
+    unpacked = unpack_states_batch(packed[None, :], 1.0)[0]
+    np.testing.assert_array_equal(unpacked, states)
+
+
+def test_native_encode_decode_matches_python_reference():
+    from cp_trellis import encode_states_python
+
+    rng = np.random.default_rng(17)
+    rows = rng.standard_normal((2, 128), dtype=np.float32)
+    centers = rng.standard_normal((512, 2), dtype=np.float32)
+    lut = expand_hyb_lut(centers)
+    payload, _elapsed = encode_cp_rows_native(rows, lut, 1.0, "log8", ROOT, threads=1)
+    native = decode_cp_rows_native(payload, lut, 1.0, "log8", ROOT)
+    states, _shape, alpha = encode_states_python(rows[0], lut, 2)
+    py = decode_cp_payload(payload[:1], lut, 1.0, "log8")[0]
+    np.testing.assert_allclose(native[0], py, rtol=0, atol=0)
+    assert payload.shape == (2, 17)
+    assert np.isfinite(alpha)
+
+
+def test_sparse_container_roundtrip(tmp_path):
+    rng = np.random.default_rng(19)
+    centers = rng.standard_normal((512, 2), dtype=np.float32)
+    lut = expand_hyb_lut(centers)
+    row_ids = np.array([0, 10000019, 20001098], dtype=np.uint32)
+    payload = rng.integers(0, 256, size=(3, 17), dtype=np.uint8)
+    path = tmp_path / "bounded.plecp13"
+    write_sparse_container(path, row_ids, payload, 1.0, "log8", centers, {"test": "synthetic"})
+    from cp_format import read_sparse_container
+
+    container = read_sparse_container(path)
+    got = decode_sparse_rows(container, row_ids)
+    want = decode_cp_payload(payload, lut, 1.0, "log8")
+    np.testing.assert_allclose(got, want, rtol=0, atol=0)
+    with pytest.raises(KeyError):
+        decode_sparse_rows(container, np.array([1], dtype=np.uint32))
+
+
+def test_mlp_raw_roundtrip(tmp_path):
+    rng = np.random.default_rng(23)
+    arrays = {
+        "head__weight": rng.standard_normal((16, 8), dtype=np.float32),
+        "net__0__weight": rng.standard_normal((128, 136), dtype=np.float32),
+        "net__0__bias": rng.standard_normal((128,), dtype=np.float32),
+        "net__2__weight": rng.standard_normal((128, 128), dtype=np.float32),
+        "net__2__bias": rng.standard_normal((128,), dtype=np.float32),
+    }
+    npz = tmp_path / "mlp.npz"
+    raw = tmp_path / "mlp.cpmlp13"
+    np.savez(npz, **arrays)
+    info = write_mlp_raw(npz, raw)
+    assert info["size_bytes"] == raw.stat().st_size
+    got = read_mlp_raw(raw)
+    assert sorted(got) == sorted(ORDER)
+    for key in ORDER:
+        np.testing.assert_array_equal(got[key], arrays[key])
+    assert sum(x.size for x in arrays.values()) * 4 == PARAM_BYTES
+
+
+def test_direct_builder_rejects_duplicates(tmp_path):
+    rng = np.random.default_rng(29)
+    centers = rng.standard_normal((512, 2), dtype=np.float32)
+    stream = tmp_path / "rows.cpenc13"
+    payload = rng.integers(0, 256, size=(2, 17), dtype=np.uint8)
+    write_encoded_stream(stream, np.array([0, 0], dtype=np.uint32), payload)
+    with pytest.raises(ValueError, match="duplicate"):
+        build_direct_container(stream, tmp_path / "direct.bin", 1.0, "log8", centers, {}, require_complete=False)
+
+
+def test_streaming_encoder_chunked_output(tmp_path):
+    rng = np.random.default_rng(31)
+    rows = rng.standard_normal((8, 128), dtype=np.float32)
+    raw = tmp_path / "rows.bf16"
+    raw.write_bytes(bf16_bits(rows).astype("<u2").tobytes())
+    stream = tmp_path / "rows.cpenc13"
+    info = encode_stream(raw, stream, 1.0, "log8", chunk_rows=3, max_rows=8, allow_partial_raw=True, threads=1)
+    assert info["rows_written"] == 8
+    data = stream.read_bytes()
+    assert len(data) == info["output_bytes"]
+    # Fixed header is 24 bytes; each record is row_id plus17 payload bytes.
+    assert (len(data) - 24) == 8 * (4 + 17)
+
+
+def test_cps3_group_and_layout_roundtrip():
+    from cps3_format import cps3_direct_layout, decode_group_row, encode_group, pack_scale_indices3, unpack_scale_indices3
+
+    rng = np.random.default_rng(37)
+    indices = rng.integers(0, 8, size=8, dtype=np.uint8)
+    packed = pack_scale_indices3(indices)
+    np.testing.assert_array_equal(unpack_scale_indices3(packed), indices)
+
+    centers = rng.standard_normal((512, 2), dtype=np.float32)
+    lut = expand_hyb_lut(centers)
+    scale_table = np.array([29, 32, 33, 34, 35, 36, 39, 44], dtype=np.uint8)
+    transport = rng.integers(0, 256, size=(8, 17), dtype=np.uint8)
+    transport[:, 16] %= 8
+    group = encode_group(transport[:, :16], transport[:, 16])
+    assert len(group) == 131
+    for j in range(8):
+        got = decode_group_row(group, j, scale_table, lut)
+        effective = transport[j:j + 1].copy()
+        effective[:, 16] = scale_table[transport[j, 16]]
+        want = decode_cp_payload(effective, lut, 1.0, "log8")[0]
+        np.testing.assert_array_equal(got, want)
+
+    layout = cps3_direct_layout(136720)
+    assert layout["total_bytes"] == 2620235776
+    assert abs(layout["payload_bytes_per_row_effective"] - 16.375236162632515) < 1e-12
+
+
+def test_cps3_direct_builder_row_placement(tmp_path):
+    from cps3_format import build_cps3_direct_container, read_cps3_row_record
+
+    rng = np.random.default_rng(41)
+    centers = rng.standard_normal((512, 2), dtype=np.float32)
+    scale_table = np.array([29, 32, 33, 34, 35, 36, 39, 44], dtype=np.uint8)
+    stream = tmp_path / "rows.cpenc13"
+    transport = rng.integers(0, 256, size=(2, 17), dtype=np.uint8)
+    transport[:, 16] %= 8
+    from cp_format import CPS3_STREAM_MAGIC
+    write_encoded_stream(stream, np.array([0, 1], dtype=np.uint32), transport, CPS3_STREAM_MAGIC)
+    out = tmp_path / "direct.bin"
+    manifest = build_cps3_direct_container(stream, out, centers, scale_table, {}, require_complete=False)
+    payload_base = 4096 + int(manifest["layout"]["metadata_len"])
+    with out.open("rb") as f:
+        f.seek(payload_base)
+        payload = f.read(131)
+    for i, local in enumerate((0, 1)):
+        code, idx = read_cps3_row_record(payload, 0, local, manifest["layout"])
+        assert code == transport[i, :16].tobytes()
+        assert idx == int(transport[i, 16])
+
+
+def test_cp13_direct_builder_row_placement(tmp_path):
+    rng = np.random.default_rng(43)
+    centers = rng.standard_normal((512, 2), dtype=np.float32)
+    stream = tmp_path / "rows.cpenc13"
+    payload = rng.integers(0, 256, size=(2, 17), dtype=np.uint8)
+    row_ids = np.array([0, 10000019], dtype=np.uint32)
+    write_encoded_stream(stream, row_ids, payload)
+    out = tmp_path / "direct.bin"
+    manifest = build_direct_container(stream, out, 1.0, "log8", centers, {}, require_complete=False)
+    layout = manifest["layout"]
+    payload_base = 4096 + int(layout["metadata_len"])
+    with out.open("rb") as f:
+        for i, rid in enumerate(row_ids):
+            head = 0 if i == 0 else 1
+            pos = payload_base + int(layout["payload_offsets"][head])
+            f.seek(pos)
+            assert f.read(17) == payload[i].tobytes()
+
+
+def test_streaming_encoder_scale3_transport(tmp_path):
+    from cp_format import CPS3_STREAM_MAGIC, ENCODED_STREAM_HEADER
+
+    rng = np.random.default_rng(47)
+    rows = rng.standard_normal((4, 128), dtype=np.float32)
+    raw = tmp_path / "rows.bf16"
+    raw.write_bytes(bf16_bits(rows).astype("<u2").tobytes())
+    stream = tmp_path / "rows.cps3e13"
+    table = np.array([29, 32, 33, 34, 35, 36, 39, 44], dtype=np.uint8)
+    info = encode_stream(raw, stream, 1.0, "log8", chunk_rows=2, max_rows=4, allow_partial_raw=True, threads=1, scale3_table=table)
+    assert info["rows_written"] == 4
+    data = stream.read_bytes()
+    magic, _version, row_bytes, count, _reserved = ENCODED_STREAM_HEADER.unpack(data[:ENCODED_STREAM_HEADER.size])
+    assert magic == CPS3_STREAM_MAGIC
+    assert row_bytes == 17 and count == 4
+    indices = [data[ENCODED_STREAM_HEADER.size + i * 21 + 4 + 16] for i in range(4)]
+    assert all(0 <= int(x) < 8 for x in indices)

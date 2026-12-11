@@ -1,0 +1,145 @@
+# Phase13 Agent3 — решение по новой PLE архитектуре CP/Trellis
+
+## Короткий вердикт
+
+**NO-GO для release/quality claim сейчас; POSITIVE LOCAL SIGNAL для CP/Trellis + small learned denoiser; ENGINEERING GO для bounded component handoff.**
+
+CP/Trellis — первая в Phase13 representation family, которая на реальных BF16 rows измеримо улучшает quality/size frontier относительно PVQ. Основной compact candidate теперь `cp1p0_s3_mlp_denoiser`: grouped CPS3 layout занимает effective **16.375236 bytes/row** (16B trellis code + 3-bit scale index) и уменьшает bounded exact-operator validation output mean с `0.373953` у PVQ17 до `0.350442`, а majority-unseen с `0.398287` до `0.358288`. При этом он занимает меньше bytes, чем 17B PVQ17. Однако downstream KLD/PPL/generation не измерены, semantic full-table artifact не построен, а статистическая мощность bounded corpus ограничена. Поэтому это не GO и не доказательство сохранения интеллекта.
+
+## Что доказано измерением
+
+### 1. CP/Trellis воспроизведён независимо
+
+MEASURED/implemented:
+
+- deterministic Gaussian HYB codebook `float32[512,2]`, expanded to65536 states;
+- bitshift state `L=16`, two values per trellis step;
+- two-pass tail-biting Viterbi;
+- independent row bitstreams;
+- norm-restoring scales;
+- exact random access;
+- Python reference и native C++ decoder совпадают;
+- sparse bounded container roundtrip first64 rows: `0` mismatches;
+- native CPMLP13 vs torch max abs diff on test rows `1.1920928955078125e-07`.
+
+Source diagnostic (`CP_SOURCE_STATS.json`) подтверждает, почему Gaussian trellis разумен как hypothesis: normalized row coordinate std около1, excess kurtosis около`-0.048`, adjacent correlation около`-0.00114`. Это не proof of quality, только source-model sanity check.
+
+### 2. CP2 превосходит PVQ33 equal-byte без adapter
+
+MEASURED bounded exact-operator validation:
+
+| codec | bytes/row | output mean | majority-unseen | worst-domain |
+|---|---:|---:|---:|---:|
+| PVQ33/H33 | 33 | 0.203177 | 0.218247 | 0.225592 |
+| CP2 log8 | 33 | 0.175310 | 0.178928 | 0.184407 |
+| CP2+MLP | 33 | 0.172855 | 0.176453 | 0.182149 |
+
+Paired document-level CP2+MLP minus PVQ33: `-0.030323`, t95 CI `[-0.047290,-0.013355]`; majority-unseen `-0.039676`, CI `[-0.046402,-0.032950]`. CI вычислены только по 7 short validation documents, поэтому это не high-power evidence.
+
+### 3. Compact CPS3+MLP — первый local-positive sub-17B candidate
+
+MEASURED bounded exact-operator validation:
+
+| codec | bytes/row | output mean | majority-unseen | worst-domain |
+|---|---:|---:|---:|---:|
+| PVQ17/M17 | 17 | 0.373953 | 0.398287 | 0.408345 |
+| CP1 log8 base | 17 | 0.378778 | 0.386607 | 0.400364 |
+| CP1+MLP | 17 | 0.350286 | 0.358014 | 0.368828 |
+| **CPS3+MLP** | **16.375236 effective** | **0.350442** | **0.358288** | **0.369059** |
+
+Paired CPS3+MLP minus PVQ17:
+
+- all positions `-0.023511`, t95 CI `[-0.049743,+0.002721]`;
+- majority-unseen `-0.038223`, t95 CI `[-0.044782,-0.031665]`.
+
+Interpretation: unseen/rare-row improvement устойчиво в этом bounded paired test; overall mean improvement вероятно, но CI пересекает ноль из-за только 7 validation documents. Это не downstream evidence.
+
+MLP denoiser добавляет только136,720 bytes raw shared decoder parameters. В grouped CPS3 direct layout после 4096-byte alignment compact total: **2,620,235,776 bytes**. Substitute complete projection с Phase12 non-PLE ledger `7,224,631,632` bytes: **9,844,867,408 bytes**, margin до10GB **155,132,592 bytes**. Это physical byte feasibility projection, not quality approval. По сравнению с первым CP1-log8 direct layout экономия ещё около100MB без meaningful local quality loss.
+
+### 4. Scale compression nearly free
+
+MEASURED: bf16 scale vs log8 scale меняет output error очень слабо. Пример CP1: `0.378391` bf16 scale против `0.378778` log8; CP2: `0.175010` против `0.175310`. BF16-RNE rounding final output также nearly neutral: CP1+MLP output `0.350286` float32 vs `0.350286` BF16-rounded; CP2+MLP `0.172855` vs `0.172856`.
+
+Новое важное улучшение: calibration-only exact integer-center 3-bit scale table `[29,32,33,34,35,36,39,44]` уменьшает scale storage с8 до3 bits/row. До denoiser output mean немного ухудшается (`0.378778` → около`0.37949`), но после calibration-only MLP adaptation разница почти исчезает: CP1+MLP `0.350286` против CPS3+MLP `0.350442`; majority-unseen `0.358014` против `0.358288`. Это measured local tradeoff, не validation-fitted scale tuning.
+
+### 5. Lookup decode не является главным compute bottleneck
+
+MEASURED native mmap random row decode on bounded artifacts:
+
+- CP1 base cold p50/p95 `304/390 ns`, warm `233/255 ns`;
+- CP1+MLP cold p50/p95 `3058/3333 ns`, warm `3038/3138 ns`;
+- CPS3+MLP cold p50/p95 `2627/2967 ns`, warm `2604/3369 ns`;
+- CP2+MLP cold p50/p95 `3143/3615 ns`.
+
+Production-sized paging diagnostic с repeated payload content:
+
+- CP1 cold mean/p50/p95 около `206/203/368 µs`, warm mean `0.48 µs`;
+- CP2 cold mean/p50/p95 около `214/207/291 µs`, warm mean `0.66 µs`;
+- CPS3 base cold mean/p50/p95 около `204/204/363 µs`, warm mean `0.45 µs`;
+- CPS3+MLP cold mean/p50/p95 около `205/207/306 µs`, warm mean `3.18 µs`.
+
+Это значит: decode arithmetic быстрый, но cold random storage/page amplification может ограничивать 100+tok/s на 100MB/s SSD без cache/prefetch. Windows target speed не измерен.
+
+## Negative/closed results
+
+### Metric-whitened CP — закрыт в текущей форме
+
+Calibration-derived joint key+value Gram whitening не улучшает CP:
+
+- CP1 baseline output `0.378778`; metric variants `0.381508–0.383507`;
+- CP2 baseline `0.175310`; metric variants `0.176614–0.177096`.
+
+Вывод: full-row inverse Cholesky whitening под joint K/V metric не дает functional gain для this data/representation. Семейство в текущей форме закрыто (`CP_METRIC_TRELLIS_PARETO.csv`).
+
+### Compositional learned n-gram memory — NO-GO
+
+MEASURED bounded validation access-level reconstruction:
+
+- mean-head fallback row relL2 `0.981118`;
+- hashcomp16 `0.998049`;
+- hashcomp32 `1.013601`;
+- token embedding upper bound `1.042169`;
+- unseen mixed/row metrics ещё хуже;
+- hashcomp32 exact-operator functional output mean `0.780072`.
+
+Exact sparse memory keyed by canonical rows preserves collision semantics, но validation hit fraction только `0.177037`; unseen rows получают fallback. Даже upper-bound token composition не обобщается на unseen ngrams. Поэтому learned compositional n-gram memory как replacement for PLE table закрыт. Это не означает, что exact sparse exceptions бесполезны вообще, но они не являются universal compact representation.
+
+### Recovery/adaptation — limited positive signal, не решение
+
+Corrected PR47 handoff layer10:
+
+- no recovery validation relL2 `1.303678`, endpoint `1.264905`;
+- tiny diagonal affine correction validation `0.927363`, endpoint `0.893116`;
+- learning curve monotone: train128 validation `0.992937` → train2048 `0.927363`;
+- full ridge overfits: calibration `0.509625`, validation `1.160424`;
+- full xy ridge catastrophically overfits validation `2.593460`;
+- rank64/MLP64 validation около `1.32–1.35`, не лучше baseline meaningful.
+
+Вывод: есть positive signal только для очень малого diagonal affine correction, но absolute reconstruction error остается high и downstream/final logits отсутствуют. Это кандидат для joint Agent4/Agent2 investigation, не self-contained fix.
+
+## Resource blocker
+
+Full semantic CP table encoding is the main implementation blocker:
+
+- measured CP1 native encoding pilot около154 rows/s on8 VM cores;
+- valid rows160,003,086;
+- linear projection около12 days of8-core CPU time;
+- full checkpoint/PLE table отсутствует на этой VM.
+
+Streaming encoder/builder implemented and tested on bounded streams, но full semantic artifact не создан. Это не decode/runtime blocker: lookup decode быстрый. Нужен GPU preparation job по очереди Agent4 или distributed CPU. До этого доступен exactly bounded artifact + correct direct projection.
+
+## Decision
+
+1. **Передать Agent1/Agent4 compact candidate CPS3+MLP и high-rate reference CP2+MLP.**
+2. **Не заявлять GO**, пока Agent4 не измерит KLD/PPL/generation против equal-byte controls.
+3. **Не удалять original PLE semantics**: hash, collision behavior, row identity и valid inventory обязательны.
+4. **Не продолжать compositional learned n-gram memory** в текущей форме: measured NO-GO.
+5. **Не повторять full-rank/high-capacity recovery overfitting**; если продолжать joint adaptation, начинать с tiny diag affine под controlled downstream objective.
+6. **Следующий critical path**: full-table encoding preparation + controlled downstream evaluation, а не новые похожие codecs.
+
+## Evidence labels
+
+- MEASURED: все CP/PVQ local/functional numbers выше, artifact roundtrip, lookup/encoding latency/throughput, coverage audit, recovery numbers.
+- PROJECTED: complete10GB byte projection через substitute Phase12 non-PLE ledger; full-table encoding time linear projection.
+- NOT_MEASURED: downstream KLD/PPL/generation, Windows/RX570 end-to-end speed, semantic full-table artifact quality.
+- PUBLISHER-only: QTIP/CP paper claims; они использовались как algorithmic motivation, не как local evidence.
