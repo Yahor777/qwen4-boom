@@ -130,6 +130,10 @@ int main(int argc, char ** argv) {
     const char * model_path = argv[1];
     const int continuation_tokens = argc > 2 ? std::atoi(argv[2]) : 8;
     const char * state_prefix = argc > 3 ? argv[3] : nullptr;
+    if (continuation_tokens <= 0) {
+        std::fprintf(stderr, "continuation_tokens must be positive, got %d\n", continuation_tokens);
+        return 2;
+    }
 
     llama_backend_init();
     llama_model_params model_params = llama_model_default_params();
