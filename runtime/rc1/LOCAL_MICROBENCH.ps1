@@ -47,7 +47,7 @@ foreach ($shader in $shaders) {
 }
 
 $csv = Join-Path $OutDir 'vulkan_int4_microbench.csv'
-'mode,width,rows,cols,batch,iters,wall_first_ns,wall_median_ns,wall_p95_ns,gpu_first_ns,gpu_median_ns,gpu_p95_ns,logical_weight_bytes,maxabs,maxrel,validation,timestamp,device,driver_version,api_version,memory_heaps' | Set-Content -Encoding UTF8 $csv
+'mode,width,rows,cols,batch,iters,wall_first_ns,wall_median_ns,wall_p95_ns,gpu_first_ns,gpu_median_ns,gpu_p95_ns,logical_weight_bytes,resident_weight_bytes,maxabs,maxrel,validation,timestamp,device,driver_version,api_version,memory_heaps' | Set-Content -Encoding UTF8 $csv
 
 $kernelJobs = @(
     @{Shader='int4_q4p20_tiled'; Mode='q4p20'; Label='q4p20-tiled'},
@@ -71,7 +71,7 @@ foreach ($job in $kernelJobs) {
                 $exitCode = 1
             }
             if ($exitCode -ne 0) {
-                $line = "$($job.Label)-$($shape.Name),$($shape.Width),$($shape.Rows),$($shape.Cols),$batch,$Iterations,0,0,0,0,0,0,0,0,0,BLOCKED,UNKNOWN,,0,0," + ($lines -join ' ')
+                $line = "$($job.Label)-$($shape.Name),$($shape.Width),$($shape.Rows),$($shape.Cols),$batch,$Iterations,0,0,0,0,0,0,0,0,0,0,BLOCKED,UNKNOWN,,0,0," + ($lines -join ' ')
                 Add-Content -Encoding UTF8 $csv $line
             } else {
                 foreach ($line in $lines) {

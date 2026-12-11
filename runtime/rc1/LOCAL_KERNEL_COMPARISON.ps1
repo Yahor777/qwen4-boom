@@ -58,7 +58,7 @@ foreach ($job in $jobs) {
 }
 
 $csv = Join-Path $OutDir 'KERNEL_COMPARISON.csv'
-$rawHeader = 'mode,width,effective_rows,cols,batch,iters,wall_first_ns,wall_median_ns,wall_p95_ns,gpu_first_ns,gpu_median_ns,gpu_p95_ns,logical_weight_bytes,maxabs,maxrel,validation,timestamp,device,driver_version,api_version,memory_heaps'
+$rawHeader = 'mode,width,effective_rows,cols,batch,iters,wall_first_ns,wall_median_ns,wall_p95_ns,gpu_first_ns,gpu_median_ns,gpu_p95_ns,logical_weight_bytes,resident_weight_bytes,maxabs,maxrel,validation,timestamp,device,driver_version,api_version,memory_heaps'
 "engine,shader,format,rows_per_matrix,expert_replicas,shape,$rawHeader,status,evidence" | Set-Content -Encoding UTF8 $csv
 
 foreach ($job in $jobs) {
@@ -90,7 +90,7 @@ foreach ($job in $jobs) {
                 }
             } elseif ($exitCode -ne 0) {
                 $evidence = (($lines -join ' ') -replace '[\r\n]+', ' ') -replace ',', ';'
-                Add-Content -Encoding UTF8 $csv ($prefix + "$($job.Mode),512,$effectiveRows,$($shape.Cols),$Batch,$Iterations,0,0,0,0,0,0,0,0,0,BLOCKED,UNKNOWN,,0,0,,BLOCKED," + $evidence)
+                Add-Content -Encoding UTF8 $csv ($prefix + "$($job.Mode),512,$effectiveRows,$($shape.Cols),$Batch,$Iterations,0,0,0,0,0,0,0,0,0,0,BLOCKED,UNKNOWN,,0,0,,BLOCKED," + $evidence)
             }
         }
     }

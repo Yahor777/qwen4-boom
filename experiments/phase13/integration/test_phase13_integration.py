@@ -83,3 +83,14 @@ def test_handoff_exists_and_does_not_overwrite_other_agents():
     assert handoff["schema"] == "qwen4boom.phase13.agent1_handoff.v1"
     assert handoff["build_hash"]["patch_sha256"] == "82c9a69dbddff890bc8c5f0443cde547d86238acec4ee38a6c16aba256141839"
     assert "DFlash2 greedy exactness failure" in handoff["critical_blockers"]
+
+
+def test_pack_split_names_and_legacy_kernel_headers_are_consistent():
+    pack = (ROOT / "pack.ps1").read_text()
+    assert "Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf" in pack
+    assert "Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf" in pack
+    assert "target-shard2.gguf" not in pack
+    assert "[string[]]$MoeExperts" in pack and "ConvertTo-IntList" in pack
+    for rel in ["runtime/rc1/LOCAL_KERNEL_COMPARISON.ps1", "runtime/rc1/LOCAL_MICROBENCH.ps1", "runtime/rc1/LOCAL_KERNEL_COMPARISON_PHASE13.ps1"]:
+        text = (ROOT / rel).read_text()
+        assert "logical_weight_bytes,resident_weight_bytes,maxabs,maxrel,validation" in text

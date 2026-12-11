@@ -368,14 +368,14 @@ def main():
         "engine", "shader", "format", "rows_per_matrix", "expert_replicas", "shape",
         "mode", "width", "effective_rows", "cols", "batch", "iters",
         "wall_first_ns", "wall_median_ns", "wall_p95_ns", "gpu_first_ns", "gpu_median_ns", "gpu_p95_ns",
-        "logical_weight_bytes", "maxabs", "maxrel", "validation", "timestamp", "device", "driver_version", "api_version", "memory_heaps",
+        "logical_weight_bytes", "resident_weight_bytes", "maxabs", "maxrel", "validation", "timestamp", "device", "driver_version", "api_version", "memory_heaps",
         "status", "evidence",
     ]
     def blocked_kernel_row(engine, shader, fmt, shape, evidence):
         return [
             engine, shader, fmt, "512" if shape == "up" else "2048", "1", shape,
             fmt, "512", "512" if shape == "up" else "2048", "2048" if shape == "up" else "512", "4", "0",
-            "0", "0", "0", "0", "0", "0", "0", "0", "0", "BLOCKED", "UNKNOWN", "", "0", "0", "",
+            "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "BLOCKED", "UNKNOWN", "", "0", "0", "",
             "BLOCKED_NO_GPU_ON_VM", evidence,
         ]
     kernel_rows = [kernel_header]
@@ -393,7 +393,7 @@ def main():
         (OUT / name).write_bytes(data)
     with open(OUT / "KERNEL_COMPARISON.csv", "w", encoding="utf-8", newline="") as f:
         import csv
-        csv.writer(f).writerows(kernel_rows)
+        csv.writer(f, lineterminator="\n").writerows(kernel_rows)
 
     manifest = {"schema_version": "qwen4-boom.phase12-manifest.v1", "files": {}}
     artifact_files = [
