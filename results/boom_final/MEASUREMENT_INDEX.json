@@ -1,0 +1,55 @@
+{
+  "schema": "qwen4-boom.final.measurement-index.v1",
+  "created_utc": "2026-12-11T18:37:46.576687Z",
+  "hardware_boundary": "Linux research VM CPU-only measurements; not target Windows/RX570 evidence",
+  "verified_payload": {
+    "target_file": "Qwen4-35B-A3B-KLX-IQ1_S.gguf",
+    "target_sha256": "ab5ce4cde336e368eb4f28ee9193cc45b2f0c542ea15120e9429e93c660a8794",
+    "target_size_bytes": 19293410912,
+    "mmproj_file": "mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+    "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+    "mmproj_size_bytes": 614194528,
+    "payload_size_bytes": 19907605440,
+    "decimal_cap_bytes": 20000000000,
+    "headroom_bytes": 92394560,
+    "source_revision": "KarLexAI/Qwen4-35B-A3B-GGUF@d92d79d5bcbe5028d3f296d3abb23cb4aaa572dd"
+  },
+  "measured": [
+    {
+      "artifact": "karlex_llama_bench_t8.log",
+      "status": "MEASURED",
+      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 ± 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
+      "boundary": "not RX570, not Vulkan, not target RAM envelope"
+    },
+    {
+      "artifact": "karlex_cpu_smoke.log",
+      "status": "MEASURED",
+      "result": "text generation works; short run truncated inside reasoning because only 4 tokens requested",
+      "boundary": "smoke only, not quality benchmark"
+    },
+    {
+      "artifact": "karlex_vision_q8_smoke.log",
+      "status": "MEASURED",
+      "result": "Q8 mmproj loads; modalities text/vision/video; real image request starts and generates on CPU",
+      "boundary": "vision functional smoke only; 24-token cap ended inside thinking; no vision quality score"
+    },
+    {
+      "artifact": "server_bench_failed_cpu/server_baseline.log",
+      "status": "MEASURED_BLOCKER",
+      "result": "CPU-only server with MoE cache failed: MoE cache requires a GPU backend",
+      "boundary": "cache mode is for GPU; CPU validation must use zero MoE cache"
+    },
+    {
+      "artifact": "lamq_cpu_smoke.log",
+      "status": "MEASURED_BLOCKER",
+      "result": "LAMQ CPU fallback did not produce first token within about 3 minutes while consuming ~2200% CPU; process stopped",
+      "boundary": "timeout evidence only, not proof of impossibility"
+    }
+  ],
+  "blueprint": {
+    "build_job": "sbj-080337c61486473a9ded3f1989ce2a01",
+    "status": "success",
+    "driver": "nvidia-driver-580-server installed in snapshot",
+    "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
+  }
+}

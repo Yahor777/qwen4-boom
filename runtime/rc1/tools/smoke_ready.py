@@ -67,6 +67,10 @@ def build_server_cmd(args, profile):
         "--load-mode", "mmap",
         "--reasoning-effort", str(args.reasoning_effort or d["reasoning_effort"]),
     ]
+    if d.get("cpu_moe"):
+        cmd.append("-cmoe")
+    if int(d.get("moe_cache_mib") or 0) > 0:
+        cmd += ["--moe-cache-mib", str(d.get("moe_cache_mib")), "--moe-cache-cpu-share", str(d.get("moe_cache_cpu_share", 0.0))]
     if args.mmproj:
         cmd += ["--mmproj", str(args.mmproj)]
     if args.api_key:
@@ -113,21 +117,30 @@ def main(argv=None):
     root = Path(args.weights_root).expanduser() if args.weights_root else Path.home() / "qwen4-boom-models"
     target = Path(args.target_model).expanduser() if args.target_model else resolve_profile_path(root, profile["target_model"])
     second = target.with_name(target.name.replace("00001-of-00002", "00002-of-00002"))
-    draft = Path(args.draft_model).expanduser() if args.draft_model else resolve_profile_path(root, profile["draft_model"])
-    mmproj = Path(args.mmproj).expanduser() if args.mmproj else resolve_profile_path(root, profile["mmproj"])
-    for p, label in [(target, "target"), (second, "target second shard")]:
+    has_second = second != target and bool(profile.get("target_second_sha256"))
+    draft_rel = profile.get("draft_model")
+    draft = Path(args.draft_model).expanduser() if args.draft_model else (resolve_profile_path(root, draft_rel) if draft_rel else None)
+    mmproj_rel = profile.get("mmproj")
+    mmproj = Path(args.mmproj).expanduser() if args.mmproj else (resolve_profile_path(root, mmproj_rel) if mmproj_rel else None)
+    required = [(target, "target")]
+    if has_second:
+        required.append((second, "target second shard"))
+    for p, label in required:
         if not p.exists():
-            raise RuntimeError(f"missing {label}: {p}; run download.ps1 for the Ready profile")
+            raise RuntimeError(f"missing {label}: {p}; run download.ps1 first")
     if not args.skip_hash_check:
-        verify(target, profile["target_sha256"], "target shard1")
-        verify(second, profile["target_second_sha256"], "target shard2")
-        if mmproj.exists():
+        verify(target, profile["target_sha256"], "target")
+        if has_second:
+            verify(second, profile["target_second_sha256"], "target shard2")
+        if mmproj and mmproj.exists() and profile.get("mmproj_sha256"):
             verify(mmproj, profile["mmproj_sha256"], "mmproj")
         if args.enable_spec:
+            if not draft or not draft.exists():
+                raise RuntimeError("--enable-spec requires an existing draft model")
             verify(draft, profile["draft_sha256"], "draft")
     args.target_model = target
-    args.draft_model = draft if draft.exists() else None
-    args.mmproj = mmproj if mmproj.exists() else None
+    args.draft_model = draft if draft and draft.exists() else None
+    args.mmproj = mmproj if mmproj and mmproj.exists() else None
 
     out = Path(args.output_dir)
     out.mkdir(parents=True, exist_ok=True)

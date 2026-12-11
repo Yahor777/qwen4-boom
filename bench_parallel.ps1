@@ -1,9 +1,9 @@
 param(
-    [string]$ProfilePath = "$PSScriptRoot\runtime\rc1\ready_profile.json",
+    [string]$ProfilePath = "$PSScriptRoot\runtime\boom_final\ready_profile.json",
     [string]$LlamaServer,
     [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
     [string]$WeightsRoot = "$env:USERPROFILE\qwen4-boom-models",
-    [string]$OutputDir = ".\qwen4-boom-parallel-benchmark",
+    [string]$OutputDir = ".\qwen4-boom-final-parallel-benchmark",
     [string]$ParallelLevels = '1,2,4,8,10',
     [int]$ContextPerSlot = 2048,
     [int]$Port = 9941,
@@ -30,9 +30,9 @@ if (-not $LlamaServer) {
 if (-not $LlamaServer -or -not (Test-Path $LlamaServer)) { throw "llama-server not found; run .\build.ps1 first or pass -LlamaServer" }
 
 $target = Join-Path $WeightsRoot ($profile.target_model -replace '/', [System.IO.Path]::DirectorySeparatorChar)
-$draft = Join-Path $WeightsRoot ($profile.draft_model -replace '/', [System.IO.Path]::DirectorySeparatorChar)
-$mmproj = Join-Path $WeightsRoot ($profile.mmproj -replace '/', [System.IO.Path]::DirectorySeparatorChar)
-if (-not (Test-Path $target)) { throw "Target model missing: $target. Run .\download.ps1 -Profile alpha_compact_reference_ud_iq1s_dflash2 first." }
+$draft = if ($profile.draft_model) { Join-Path $WeightsRoot ($profile.draft_model -replace '/', [System.IO.Path]::DirectorySeparatorChar) } else { $null }
+$mmproj = if ($profile.mmproj) { Join-Path $WeightsRoot ($profile.mmproj -replace '/', [System.IO.Path]::DirectorySeparatorChar) } else { $null }
+if (-not (Test-Path $target)) { throw "Target model missing: $target. Run .\download.ps1 first." }
 
 $python = $null
 $pythonArgs = @()
@@ -54,13 +54,14 @@ $cmdArgs = $pythonArgs + @(
     '--max-tokens', "$MaxTokens",
     '--repeats', "$Repeats",
     '--reasoning-effort', 'off',
-    '--no-cpu-moe',
-    '--moe-cache-mib', '0'
+    '--cpu-moe',
+    '--moe-cache-mib', '1536',
+    '--moe-cache-cpu-share', '0'
 )
-if (Test-Path $mmproj) { $cmdArgs += @('--mmproj', $mmproj) }
+if ($mmproj -and (Test-Path $mmproj)) { $cmdArgs += @('--mmproj', $mmproj) }
 if ($ApiKey) { $cmdArgs += @('--api-key', $ApiKey) }
 if ($EnableSpec) {
-    if (-not (Test-Path $draft)) { throw "Draft model missing: $draft" }
+    if (-not $draft -or -not (Test-Path $draft)) { throw 'Draft model missing; final KarLex candidate has no MTP draft' }
     $cmdArgs += @('--draft-model', $draft, '--enable-spec')
 }
 

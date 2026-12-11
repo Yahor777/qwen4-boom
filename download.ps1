@@ -1,103 +1,102 @@
 param(
-    [ValidateSet('alpha_quality_reference_gsq_iq3xxs_bf16ple_dflash2bf16', 'alpha_standard_gsq_iq3xxs_q8ple_dflash2', 'alpha_standard_gsq_iq3xxs_dflash2', 'alpha_compact_reference_ud_iq1s_dflash2', 'flash2_engine_diagnostic')]
-    [string]$Profile = 'alpha_compact_reference_ud_iq1s_dflash2',
     [string]$Destination = "$env:USERPROFILE\qwen4-boom-models",
-    [string]$ContractPath = "$PSScriptRoot\research\phase12\integration\PHASE12_CONTRACT.json",
+    [string]$LlamaQuantize,
+    [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
+    [switch]$KeepSourceMmproj,
     [switch]$VerifyOnly
 )
 
 $ErrorActionPreference = 'Stop'
 
+$Repo = 'KarLexAI/Qwen4-35B-A3B-GGUF'
+$Revision = 'd92d79d5bcbe5028d3f296d3abb23cb4aaa572dd'
+$RepoDirName = 'KarLexAI__Qwen4-35B-A3B-GGUF'
+$TargetName = 'Qwen4-35B-A3B-KLX-IQ1_S.gguf'
+$TargetSha = 'ab5ce4cde336e368eb4f28ee9193cc45b2f0c542ea15120e9429e93c660a8794'
+$TargetSize = [int64]19293410912
+$SourceMmprojName = 'mmproj-Qwen4-35B-A3B-BF16.gguf'
+$SourceMmprojSha = '1beaf1fe78ba5a6adfbcf3dd58e40997562f015bb1c126253d55fd11f4d186ab'
+$SourceMmprojSize = [int64]902822368
+$Q8MmprojName = 'mmproj-Qwen4-35B-A3B-Q8_0.gguf'
+$Q8MmprojSha = 'c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21'
+$Q8MmprojSize = [int64]614194528
+
 function Invoke-Checked {
-    param(
-        [string]$File,
-        [string[]]$CommandArgs
-    )
+    param([string]$File, [string[]]$CommandArgs)
     & $File @CommandArgs
     if ($LASTEXITCODE -ne 0) {
         throw "Command failed with exit code ${LASTEXITCODE}: $File $($CommandArgs -join ' ')"
     }
 }
 
+function Get-Sha256 {
+    param([string]$Path)
+    return (Get-FileHash -Algorithm SHA256 $Path).Hash.ToLowerInvariant()
+}
 
-function Ensure-HardLinkedOrCopied {
-    param(
-        [string]$Source,
-        [string]$Destination,
-        [string]$ExpectedSha256,
-        [string]$Label
-    )
-    if (-not (Test-Path $Source)) { throw "$Label source missing: $Source" }
-    $method = 'existing'
-    if (Test-Path $Destination) {
-        $existingSha = (Get-FileHash -Algorithm SHA256 $Destination).Hash.ToLowerInvariant()
-        if ($existingSha -ne $ExpectedSha256.ToLowerInvariant()) {
-            Remove-Item -Force $Destination
-        }
+function Verify-File {
+    param([string]$Path, [string]$ExpectedSha, [int64]$ExpectedSize, [string]$Label)
+    if (-not (Test-Path $Path)) { throw "$Label missing: $Path" }
+    $item = Get-Item $Path
+    if ([int64]$item.Length -ne $ExpectedSize) {
+        throw "$Label size mismatch: expected $ExpectedSize bytes, got $($item.Length)"
     }
-    if (-not (Test-Path $Destination)) {
-        try {
-            New-Item -ItemType HardLink -Path $Destination -Target $Source -ErrorAction Stop | Out-Null
-            $method = 'hardlink'
-        } catch {
-            Copy-Item $Source $Destination
-            $method = 'copy'
-        }
-    }
-    $item = Get-Item $Destination
-    $actualSha = (Get-FileHash -Algorithm SHA256 $item.FullName).Hash.ToLowerInvariant()
-    if ($actualSha -ne $ExpectedSha256.ToLowerInvariant()) {
-        throw "$Label verification failed: expected $ExpectedSha256, got $actualSha"
+    $actual = Get-Sha256 $item.FullName
+    if ($actual -ne $ExpectedSha.ToLowerInvariant()) {
+        throw "$Label sha256 mismatch: expected $ExpectedSha, got $actual"
     }
     return [ordered]@{
-        local_path = $item.FullName
-        layout_method = $method
-        expected_size_bytes = [int64]$item.Length
-        actual_size_bytes = [int64]$item.Length
-        expected_sha256 = $ExpectedSha256
-        actual_sha256 = $actualSha
-        status = 'VERIFIED_RUNTIME_LAYOUT'
+        path = $item.FullName
+        size_bytes = [int64]$item.Length
+        sha256 = $actual
+        status = 'VERIFIED'
     }
 }
 
-function Ensure-IstaRuntimeSplit {
-    param(
-        [string]$Destination,
-        [string]$SourceRelativePath,
-        [string]$ExpectedSha256,
-        [string]$VariantName,
-        [string]$Label
+function Resolve-QuantizeExe {
+    if ($LlamaQuantize) {
+        if (-not (Test-Path $LlamaQuantize)) { throw "llama-quantize not found: $LlamaQuantize" }
+        return (Resolve-Path $LlamaQuantize).Path
+    }
+    $exe = if ($IsWindows -or $env:OS -eq 'Windows_NT') { 'llama-quantize.exe' } else { 'llama-quantize' }
+    $candidates = @(
+        (Join-Path $BuildDir "bin\Release\$exe"),
+        (Join-Path $BuildDir "bin\$exe"),
+        (Join-Path $BuildDir "Release\$exe"),
+        (Join-Path $BuildDir $exe)
     )
-    $repoDir = Join-Path $Destination 'ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF'
-    $variantDir = Join-Path $repoDir $VariantName
-    New-Item -ItemType Directory -Force $variantDir | Out-Null
+    $found = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $found) { throw 'llama-quantize not found; run .\build.ps1 first or pass -LlamaQuantize' }
+    return $found
+}
 
-    $firstName = 'Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf'
-    $secondName = 'Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf'
-    $firstSha = '6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033'
-    $firstSource = Join-Path $repoDir $firstName
-    $secondSource = Join-Path $repoDir ($SourceRelativePath -replace '/', [System.IO.Path]::DirectorySeparatorChar)
-
-    $first = Ensure-HardLinkedOrCopied -Source $firstSource -Destination (Join-Path $variantDir $firstName) -ExpectedSha256 $firstSha -Label 'runtime split shard1 layout'
-    $second = Ensure-HardLinkedOrCopied -Source $secondSource -Destination (Join-Path $variantDir $secondName) -ExpectedSha256 $ExpectedSha256 -Label "runtime split shard2 layout for $Label"
-    foreach ($entry in @($first, $second)) {
-        $entry.repo = 'ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF'
-        $entry.revision = '5ad37d0645bfce69cab202c1077fad1243e25bed'
-        $entry.path = if ($entry.local_path.EndsWith($firstName)) { $firstName } else { $SourceRelativePath }
-        $entry.role = if ($entry.local_path.EndsWith($firstName)) { "runtime split shard1 layout for $Label" } else { "runtime split shard2 layout for $Label" }
+function Ensure-HfFile {
+    param([string]$FileName, [string]$ExpectedSha, [int64]$ExpectedSize, [string]$Label)
+    $path = Join-Path $repoDir $FileName
+    if (Test-Path $path) {
+        $item = Get-Item $path
+        if ([int64]$item.Length -eq $ExpectedSize -and (Get-Sha256 $path) -eq $ExpectedSha.ToLowerInvariant()) {
+            return Verify-File -Path $path -ExpectedSha $ExpectedSha -ExpectedSize $ExpectedSize -Label $Label
+        }
+        Remove-Item -Force $path
     }
-    return @($first, $second)
+    if ($VerifyOnly) { throw "$Label missing or unverified: $path" }
+    Invoke-Checked $hfExe @('download', $Repo, $FileName, '--revision', $Revision, '--local-dir', $repoDir)
+    return Verify-File -Path $path -ExpectedSha $ExpectedSha -ExpectedSize $ExpectedSize -Label $Label
 }
 
-if (-not (Test-Path $ContractPath)) {
-    throw "Phase12 contract not found: $ContractPath"
+$hfExe = $null
+if (Get-Command hf -ErrorAction SilentlyContinue) {
+    $hfExe = 'hf'
+} elseif (Get-Command huggingface-cli -ErrorAction SilentlyContinue) {
+    $hfExe = 'huggingface-cli'
+} elseif (-not $VerifyOnly) {
+    throw 'Neither hf nor huggingface-cli is installed. Install huggingface_hub[cli].'
 }
-$contract = Get-Content -Raw -Encoding UTF8 $ContractPath | ConvertFrom-Json
-$candidateProperty = $contract.candidates.PSObject.Properties | Where-Object { $_.Name -eq $Profile } | Select-Object -First 1
-$candidate = if ($candidateProperty) { $candidateProperty.Value } else { $null }
-if (-not $candidate) {
-    throw "Candidate profile missing from contract: $Profile"
-}
+
+New-Item -ItemType Directory -Force $Destination | Out-Null
+$repoDir = Join-Path $Destination $RepoDirName
+New-Item -ItemType Directory -Force $repoDir | Out-Null
 
 if (-not $VerifyOnly) {
     $probe = $Destination
@@ -109,83 +108,52 @@ if (-not $VerifyOnly) {
     if (Test-Path $probe) {
         $driveName = (Split-Path -Qualifier (Resolve-Path $probe).Path).TrimEnd(':')
         $drive = Get-PSDrive -Name $driveName -ErrorAction SilentlyContinue
-        $remainingBytes = [int64]0
-        foreach ($ref in $candidate.file_refs) {
-            $repoDir = Join-Path $Destination ($ref.repo -replace '/', '__')
-            $localPath = Join-Path $repoDir ($ref.path -replace '/', [System.IO.Path]::DirectorySeparatorChar)
-            $existingBytes = if (Test-Path $localPath) { [int64](Get-Item $localPath).Length } else { [int64]0 }
-            $remainingBytes += [Math]::Max([int64]0, [int64]$ref.size_bytes - $existingBytes)
-        }
-        $required = $remainingBytes + 2GB
-        if ($drive -and $drive.Free -lt $required) {
-            throw "Insufficient free disk for profile ${Profile}: need at least $required bytes for remaining download plus scratch, have $($drive.Free)"
+        $required = [int64]($TargetSize + $SourceMmprojSize + $Q8MmprojSize + 2GB)
+        if ($drive -and [int64]$drive.Free -lt $required) {
+            throw "Insufficient free disk for verified download plus local vision quantization: need at least $required bytes, have $($drive.Free)"
         }
     }
 }
 
-$hfExe = $null
-if (Get-Command hf -ErrorAction SilentlyContinue) {
-    $hfExe = 'hf'
-} elseif (Get-Command huggingface-cli -ErrorAction SilentlyContinue) {
-    $hfExe = 'huggingface-cli'
-} elseif (-not $VerifyOnly) {
-    throw "Neither hf nor huggingface-cli is installed. Install huggingface_hub[cli]."
+$targetPath = Join-Path $repoDir $TargetName
+$sourceMmprojPath = Join-Path $repoDir $SourceMmprojName
+$q8MmprojPath = Join-Path $repoDir $Q8MmprojName
+
+$target = Ensure-HfFile -FileName $TargetName -ExpectedSha $TargetSha -ExpectedSize $TargetSize -Label 'KLX-IQ1_S text model'
+$sourceMmproj = Ensure-HfFile -FileName $SourceMmprojName -ExpectedSha $SourceMmprojSha -ExpectedSize $SourceMmprojSize -Label 'BF16 vision projector source'
+
+if ((Test-Path $q8MmprojPath) -and (Get-Sha256 $q8MmprojPath) -ne $Q8MmprojSha) {
+    Remove-Item -Force $q8MmprojPath
+}
+if (-not (Test-Path $q8MmprojPath)) {
+    if ($VerifyOnly) { throw "Q8 vision projector missing: $q8MmprojPath" }
+    $quantizeExe = Resolve-QuantizeExe
+    Invoke-Checked $quantizeExe @($sourceMmprojPath, $q8MmprojPath, 'Q8_0', '6')
+}
+$q8Mmproj = Verify-File -Path $q8MmprojPath -ExpectedSha $Q8MmprojSha -ExpectedSize $Q8MmprojSize -Label 'Q8 vision projector'
+
+if ((-not $KeepSourceMmproj) -and (Test-Path $sourceMmprojPath)) {
+    Remove-Item -Force $sourceMmprojPath
 }
 
-New-Item -ItemType Directory -Force $Destination | Out-Null
-$results = @()
-foreach ($ref in $candidate.file_refs) {
-    $repoDir = Join-Path $Destination ($ref.repo -replace '/', '__')
-    $localPath = Join-Path $repoDir ($ref.path -replace '/', [System.IO.Path]::DirectorySeparatorChar)
-    $localParent = Split-Path -Parent $localPath
-    New-Item -ItemType Directory -Force $localParent | Out-Null
-
-    if (-not $VerifyOnly) {
-        Invoke-Checked $hfExe @('download', $ref.repo, $ref.path, '--revision', $ref.revision, '--local-dir', $repoDir)
-    }
-    if (-not (Test-Path $localPath)) {
-        throw "Downloaded file missing: $localPath"
-    }
-    $item = Get-Item $localPath
-    $actualSha = (Get-FileHash -Algorithm SHA256 $item.FullName).Hash.ToLowerInvariant()
-    $sizeOk = ($item.Length -eq [int64]$ref.size_bytes)
-    $shaOk = ($actualSha -eq $ref.sha256.ToLowerInvariant())
-    $status = if ($sizeOk -and $shaOk) { 'VERIFIED' } else { 'HASH_OR_SIZE_MISMATCH' }
-    $results += [ordered]@{
-        repo = $ref.repo
-        revision = $ref.revision
-        path = $ref.path
-        role = $ref.role
-        local_path = $item.FullName
-        expected_size_bytes = [int64]$ref.size_bytes
-        actual_size_bytes = [int64]$item.Length
-        expected_sha256 = $ref.sha256
-        actual_sha256 = $actualSha
-        status = $status
-    }
-    if ($status -ne 'VERIFIED') {
-        throw "Verification failed for $($ref.path): expected $($ref.sha256), got $actualSha"
-    }
-    Write-Output "VERIFIED $($ref.path)"
-}
-
-if ($Profile -eq 'alpha_quality_reference_gsq_iq3xxs_bf16ple_dflash2bf16') {
-    $results += Ensure-IstaRuntimeSplit -Destination $Destination -SourceRelativePath 'ngram/Qwen4-35B-A3B-ngram-BF16.gguf' -ExpectedSha256 '7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49' -VariantName 'runtime-bf16-ple' -Label 'BF16 PLE'
-    Write-Output 'VERIFIED runtime split shard2 layout (BF16 PLE)'
-} elseif ($Profile -eq 'alpha_standard_gsq_iq3xxs_q8ple_dflash2') {
-    $results += Ensure-IstaRuntimeSplit -Destination $Destination -SourceRelativePath 'ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf' -ExpectedSha256 '537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e' -VariantName 'runtime-q8-ple' -Label 'Q8 PLE'
-    Write-Output 'VERIFIED runtime split shard2 layout (Q8 PLE)'
-}
-
-$report = [ordered]@{
-    schema_version = 'qwen4-boom.phase12-download-report.v1'
-    profile = $Profile
-    candidate_status = $candidate.status
-    total_storage_bytes = [int64]$candidate.storage_bytes
-    warning = 'ALPHA diagnostic real-weight candidate; not a final <=10GB Qwen4-Boom compression release'
-    files = $results
+$payloadBytes = [int64]$target.size_bytes + [int64]$q8Mmproj.size_bytes
+$manifest = [ordered]@{
+    schema_version = 'qwen4-boom.final-download-manifest.v1'
+    status = 'VERIFIED_MODEL_PAYLOAD'
+    model_payload_bytes = $payloadBytes
+    strict_decimal_cap_bytes = [int64]20000000000
+    size_headroom_bytes = [int64]20000000000 - $payloadBytes
+    source_repo = $Repo
+    source_revision = $Revision
+    target = $target
+    mmproj_q8 = $q8Mmproj
+    mmproj_source_sha256 = $SourceMmprojSha
+    mmproj_source_kept = [bool]$KeepSourceMmproj
+    runtime_requirement = 'stock llama.cpp commit 59b716523f1ba73be12a9f0f51eb4c072b7fa523 or compatible newer build with Qwen4 support'
     created_utc = (Get-Date).ToUniversalTime().ToString('o')
 }
-$reportPath = Join-Path $Destination "download-report-$Profile.json"
-$report | ConvertTo-Json -Depth 8 | Set-Content -Encoding UTF8 $reportPath
-Write-Output "DOWNLOAD_READY $reportPath"
+$manifestPath = Join-Path $Destination 'qwen4-boom-final-manifest.json'
+$manifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding UTF8 $manifestPath
+Write-Output "DOWNLOAD_VERIFIED payload_bytes=$payloadBytes headroom_bytes=$($manifest.size_headroom_bytes) manifest=$manifestPath"
+Write-Output "target=$($target.path)"
+Write-Output "mmproj_q8=$($q8Mmproj.path)"

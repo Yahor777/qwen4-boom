@@ -1,9 +1,9 @@
 param(
-    [string]$ProfilePath = "$PSScriptRoot\runtime\rc1\ready_profile.json",
+    [string]$ProfilePath = "$PSScriptRoot\runtime\boom_final\ready_profile.json",
     [string]$LlamaServer,
     [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
     [string]$WeightsRoot = "$env:USERPROFILE\qwen4-boom-models",
-    [string]$OutputDir = ".\qwen4-boom-ready-smoke",
+    [string]$OutputDir = ".\qwen4-boom-final-smoke",
     [string]$Image = "$PSScriptRoot\research\phase13\integration\raw\vision-test.png",
     [int]$Port = 9940,
     [int]$Threads = 6,
