@@ -38,6 +38,9 @@ def test_global_budget_size_facts():
     assert budget["file_breakdown"]["target_shard2_ple_iq4nl"] == 11520258240
     assert budget["custom_component_projections"]["replace_iq4nl_ple_with_uniform_pvq17_direct"]["new_total_bytes"] == 13616453216
     assert budget["shard1_tensor_breakdown"]["groups"]["routed_experts"] == 7851737088
+    frontier = budget["coordinated_phase13_size_quality_frontier"]
+    assert frontier["theoretical_smallest_same_architecture_bytes"] == 9983320160
+    assert "QUALITY_INTERSECTION_EMPTY" in frontier["verdict"]
 
 
 def test_kernel_dispatch_and_csv_boundaries():
@@ -53,7 +56,7 @@ def test_kernel_dispatch_and_csv_boundaries():
 
 def test_runtime_profile_accepted_output_and_exactness_controls():
     profile = read("RUNTIME_PROFILE.json")
-    assert profile["repeats_per_configuration"] == 1
+    assert profile["repeats_per_configuration"]["server-width2-r3"]["baseline"] == 3
     assert "rejected draft tokens excluded" in profile["accepted_output_definition"]
     assert any(x["width"] == 2 and x["speculative_accepted_tok_s"] > 0 for x in profile["width_results"])
     controls = profile["exactness_controls"]

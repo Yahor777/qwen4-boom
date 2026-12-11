@@ -127,7 +127,7 @@ def benchmark_profiles():
                         break
                     except Exception:
                         pass
-        item = {"directory": str(d), "width": width, "greedy_equivalence": summary.get("greedy_equivalence"), "summaries": summary.get("summaries", []), "raw_rows": rows}
+        item = {"directory": str(d), "configuration": d.name, "width": width, "greedy_equivalence": summary.get("greedy_equivalence"), "summaries": summary.get("summaries", []), "raw_rows": rows}
         for s in item["summaries"]:
             if s.get("mode") == "speculative":
                 for r in rows:
@@ -212,15 +212,20 @@ def main():
         s_modes = {x.get("mode"): x for x in p["summaries"]}
         if "baseline" in s_modes and "speculative" in s_modes:
             b = s_modes["baseline"]; s = s_modes["speculative"]
+            mode_counts = {}
+            for row in p.get("raw_rows", []):
+                mode_counts[row.get("mode")] = mode_counts.get(row.get("mode"), 0) + 1
             width_results.append({
+                "configuration": p.get("configuration"),
                 "width": p["width"],
+                "runs_per_mode": mode_counts,
                 "baseline_accepted_tok_s": b.get("median_accepted_output_tokens_per_second"),
                 "speculative_accepted_tok_s": s.get("median_accepted_output_tokens_per_second"),
                 "draft_acceptance_rate": s.get("median_draft_acceptance_rate"),
                 "mean_len_upstream_estimate": s.get("median_mean_len_upstream_estimate"),
                 "verification_step_ms_measured": p.get("measured_mean_verification_step_ms"),
                 "greedy_status": (p.get("greedy_equivalence") or {}).get("status"),
-                "evidence_status": "MEASURED_SINGLE_RUN_CPU_VM_NOT_RX570",
+                "evidence_status": "MEASURED_CPU_VM_NOT_RX570",
             })
 
     runtime_profile = {
@@ -228,7 +233,7 @@ def main():
         "status": "REAL_GENERATION_MEASURED__GREEDY_EXACTNESS_FAIL__NOT_RX570",
         "device": {"type": "shared Xeon CPU VM", "physical_core_limit": "not RX570/Ryzen5600", "gpu": "none", "ram_total_bytes": 32096 * 1024 * 1024},
         "context": 2048,
-        "repeats_per_configuration": 1,
+        "repeats_per_configuration": {x.get("configuration"): x.get("runs_per_mode") for x in width_results},
         "accepted_output_definition": "completion_tokens-1 over server predicted_ms; rejected draft tokens excluded",
         "width_results": width_results,
         "cli_smoke": {"target_only": cli_target, "dflash2": cli_dflash},
@@ -245,7 +250,7 @@ def main():
             "measured_width2_verification_step_ms": next((x.get("verification_step_ms_measured") for x in width_results if x.get("width") == 2), None),
             "status": "FAIL_ON_CPU_VM_AND_NOT_TARGET_EVIDENCE; RX570 measurement remains required",
         },
-        "missing_required_measurements": ["3 repeats per configuration", "8K/32K contexts", "diverse prompt set", "RX570 VRAM/PCIe/accepted-output measurements", "vision quality benchmark", "quality gates"],
+        "missing_required_measurements": ["uniform 3+ repeat matrix across all widths", "8K/32K contexts", "diverse prompt set", "RX570 VRAM/PCIe/accepted-output measurements", "vision quality benchmark", "quality gates"],
     }
     (OUT / "RUNTIME_PROFILE.json").write_text(json.dumps(runtime_profile, indent=2), encoding="utf-8")
 
@@ -276,7 +281,20 @@ def main():
                 "status": "ANALYTICAL_LAYOUT_QUALITY_NO_GO; still over 10GB",
             },
         },
-        "critical_size_fact": "even before adding draft/mmproj, target shard1 alone is 9,752,076,384 bytes; routed expert payload inside shard1 is about 7.85GB. PLE compression alone cannot reach 10GB.",
+        "coordinated_phase13_size_quality_frontier": {
+            "pr49_expert_packed_bytes": 4253548544,
+            "pr49_expert_budget_bytes": 4269091232,
+            "pr49_quality_status": "local layer10 val relL2 0.34-0.42 for budget candidates; downstream KLD/PPL not measured; selection verified only layers 0/10/20/39",
+            "pr50_quality_passing_iq4nl_ple_bytes": 11520258048,
+            "pr50_pvq17_ple_bytes": 2720060928,
+            "pr50_pvq17_mean_domain_kld": 0.37608584328982536,
+            "pr50_pvq17_worst_domain_kld": 1.1911370084592159,
+            "theoretical_smallest_same_architecture_bytes": 9983320160,
+            "theoretical_margin_bytes_before_runtime_overhead": 16679840,
+            "theoretical_recipe": "core excluding MTP 1,855,525,376 + Agent2 packed experts 4,253,548,544 + PVQ17 PLE 2,720,060,928 + vision 902,822,144 + Q4_K_M DFlash2 240,356,608 + metadata 11,006,560",
+            "verdict": "SIZE_ARITHMETIC_EXISTS_BUT_QUALITY_INTERSECTION_EMPTY: PVQ17 catastrophically fails downstream quality, while quality-passing IQ4_NL PLE alone exceeds the total 10GB budget",
+        },
+        "critical_size_fact": "even before adding draft/mmproj, target shard1 alone is 9,752,076,384 bytes; routed expert payload inside shard1 is about 7.85GB. PLE compression alone cannot reach 10GB. Coordinated Phase13 evidence further shows the only size-feasible PLE codec family measured so far is quality-catastrophic.",
         "conversion_evidence": {"ple": conversion_ple, "moe": conversion_moe, "pack_script_validation": load_json(RAW / "packtest" / "PACK_MANIFEST.json", {})},
     }
     (OUT / "GLOBAL_BUDGET.json").write_text(json.dumps(budget, indent=2), encoding="utf-8")
@@ -311,11 +329,13 @@ def main():
             "pr47_verdict": "RELEASE_NO_GO; joint compressed PLE Scalar1 + layer10 QMoE corrected mean KLD 0.416696512 / worst math 1.211241768; rank16 adapters worsen validation",
             "pr48_head": "cb1d57148b7f708dbc75c19ff034c223d018052a",
             "pr48_verdict": "uniform PVQ17 complete projection 9,945,829,712 bytes but NOT_QUALITY_APPROVED; nearest surrogate evidence is not downstream measurement",
-            "pr42_pr44_verdict": "PLENC1/PVQ17 and MQE1 physical formats exist as diagnostics; both quality NO-GO",
+            "pr49_verdict": "real zero-copy packed expert frontier is 4,253,548,544 bytes within the expert byte budget, but quality is local-only relL2 0.34-0.42, downstream unmeasured, selection unverified for 36/40 layers, and GGUF variable-expert/router reindexing is not implemented",
+            "pr50_verdict": "measured controlled downstream quality-size cliff: IQ4_NL PLE passes point-estimate screen but its table alone is 11,520,258,048 bytes; Scalar4 and lower fail quality; PVQ17 is catastrophic at mean-domain KLD 0.376086 / worst 1.191137",
+            "pr42_pr44_verdict": "PLENC1/PVQ17 and MQE1 physical formats exist as diagnostics; quality NO-GO is now confirmed by PR50 downstream evidence for PVQ17",
         },
         "candidate": {"id": "alpha_compact_reference_ud_iq1s_dflash2", "kind": "minimal real diagnostic, not release", "files": files, "total_bytes": compact_total},
         "custom_codecs": {
-            "plerc1": {"status": "implemented diagnostic converter/loader; PR42 quality NO-GO", "random_access_api": "decode_ple_rows(container,row_indices)", "full_conversion_blocker": "pilot rate about 2.7k rows/s on this shared CPU VM implies roughly 16.7h for 160M rows before direct packing"},
+            "plerc1": {"status": "implemented diagnostic converter/loader; PR42/PR50 quality NO-GO", "random_access_api": "decode_ple_rows(container,row_indices)", "full_conversion_blocker": "pilot rate about 2.7k rows/s on this shared CPU VM implies roughly 16.7h for 160M rows before direct packing"},
             "mqe1": {"status": "implemented diagnostic GGUF-slice converter/codec; PR44/PR45 quality NO-GO", "evidence": "raw/compact-codecs/MQE1_CONVERSION_TEST.json"},
             "q4_0_vs_q4p20": "distinct experimental microbenchmark layouts; neither is a GGUF production runtime format here",
         },
@@ -370,7 +390,7 @@ def main():
         "exact_build_inputs": contract["runtime"],
         "gpu_queue_note": "Agent4 owns GPU queue; Agent1 used no GPU. Do not treat CPU VM tok/s as RX570 evidence.",
         "build_hash": {"llama_server_binary_sha256_on_this_vm": contract["runtime"]["llama_server_binary_sha256_on_this_vm"], "llama_cli_binary_sha256_on_this_vm": contract["runtime"]["llama_cli_binary_sha256_on_this_vm"], "patch_sha256": contract["runtime"]["patch_sha256"]},
-        "critical_blockers": ["DFlash2 greedy exactness failure", "compact diagnostic is 22.4GB and even shard1 alone is 9.752GB", "no quality-approved experts/PLE", "RX570 measurements absent"],
+        "critical_blockers": ["DFlash2 greedy exactness failure", "compact diagnostic is 22.4GB and even shard1 alone is 9.752GB", "coordinated same-architecture <=10GB recipe has empty quality intersection: PVQ17 quality catastrophic, IQ4 PLE too large", "Agent2 packed experts lack variable-expert/router GGUF integration and downstream evidence", "RX570 measurements absent"],
         "custom_codec_status": contract["custom_codecs"],
     }
     shared = ROOT / "research" / "phase13" / "shared" / "agent1"
@@ -391,7 +411,7 @@ def main():
 
 - compact diagnostic artifact: **{compact_total:,} bytes**, на **{compact_total-10000000000:,} bytes** выше decimal 10GB.
 - target-only server median accepted output в одном baseline run: см. `RUNTIME_PROFILE.json`.
-- DFlash2 width2 в одном run: accepted output около 15.1 tok/s на CPU VM, draft acceptance около 0.679, mean len 2.333; width matrix находится в raw benchmark outputs.
+- DFlash2 width2 в одном первом run: accepted output около 15.1 tok/s на CPU VM, draft acceptance около 0.679, mean len 2.333. Однако independent 3-repeat width2 control дал baseline median **15.612 tok/s** vs speculative **14.131 tok/s**; первый single-run speedup therefore noise-sensitive and not a validated speculative benefit. Width matrix находится в raw benchmark outputs.
 - peak RSS target-only llama-cli: **{(cli_target or {}).get('peak_rss_bytes')} bytes**; DFlash2 CLI: **{(cli_dflash or {}).get('peak_rss_bytes')} bytes**.
 - target recurrent rollback active: `n_rs_seq=1`, `rs_replay=true`; draft `n_rs_seq=0`. Поэтому отсутствие recurrent rollback support само по себе не объясняет exactness failure; MTP/DFlash control дополнительно указывает на общий verification path, а не на DFlash feature tap.
 
@@ -399,16 +419,18 @@ def main():
 
 `target shard1` alone = **{trunk_shard1:,} bytes**. Даже если PLE shard2 полностью удалить, уже почти весь 10GB budget исчерпан до draft/mmproj/runtime buffers. Routed expert payload в shard1 около **{breakdown.get('groups',{}).get('routed_experts'):,} bytes**. PLE compression alone mathematically cannot reach <=10GB.
 
+Coordinated PR49/PR50 evidence strengthens the negative result. Agent2 real packed expert frontier is **4,253,548,544 bytes** inside its byte budget, but downstream quality is unmeasured and integration requires variable-expert/router GGUF reindexing. Agent3/Agent4 measured controlled downstream PLE quality: quality-passing IQ4_NL table is **11,520,258,048 bytes** alone, while compact PVQ17 is catastrophic (**mean-domain KLD 0.376086**, worst **1.191137**). The theoretical same-architecture minimum using core+MTP-excluded ledger, packed experts, PVQ17, vision, Q4 draft and metadata is **9,983,320,160 bytes** — arithmetically below 10GB by only **16,679,840 bytes** before runtime overhead — but its measured quality intersection is empty. Therefore PLE-family compaction plus expert pruning in the current architecture is a measured dead end, not merely an integration gap.
+
 ## Compact codec implementation
 
 - PLERC1/PLENC1 diagnostic converter/loader implemented and tested; bounded conversion from real GGUF IQ4_NL PLE rows succeeded.
-- Full uniform PVQ17 conversion is computationally blocked on this VM: measured pilot rate roughly 2.7k rows/s => roughly 16.7h for 160M rows before packing. Quality remains PR42 NO-GO.
+- Full uniform PVQ17 conversion remains computationally expensive on this VM (measured pilot rate roughly 2.7k rows/s => roughly 16.7h for 160M rows before packing), but completing it is no longer a priority: PR50 measured downstream catastrophic quality, so the format is diagnostic-only.
 - MQE1 converter implemented; real layer10 expert0/7 slices extracted from GGUF and encoded. 4-bit relative L2 vs already-quantized GGUF source is roughly 0.11–0.17 depending matrix/expert. Quality remains PR44/PR45 NO-GO.
 
 ## Что blocking release
 
 1. Speculative greedy equivalence FAIL. Native MTP и DFlash2 diverge identically; direct serial-vs-batch logits probe measured max abs diff 2.22073746 and 1/16 argmax flip. Leading measured explanation — numerical batch sensitivity в target verification/recurrent scan, но shared rollback bug не исключён. Поэтому exactness FAIL остаётся correctness blocker, даже если механизм numerical, а не draft-quality.
-2. Нет quality-approved compressed experts или PLE.
+2. Coordinated PR49/PR50 evidence shows no quality-approved compressed experts or PLE; the only size-arithmetic <=10GB recipe uses PVQ17, which is measured catastrophic downstream.
 3. Нет RX570 execution: kernel execution, VRAM/PCIe bandwidth, routed expert residency/cache и end-to-end accepted tok/s остаются blocked locally.
 4. Vision inference есть только synthetic smoke test (real mmproj execution, correct colors/text on simple input), не quality benchmark.
 5. Нет 3 repeats/context 8K/32K complete benchmark matrix.

@@ -12,7 +12,7 @@
 
 - compact diagnostic artifact: **22,415,513,376 bytes**, на **12,415,513,376 bytes** выше decimal 10GB.
 - target-only server median accepted output в одном baseline run: см. `RUNTIME_PROFILE.json`.
-- DFlash2 width2 в одном run: accepted output около 15.1 tok/s на CPU VM, draft acceptance около 0.679, mean len 2.333; width matrix находится в raw benchmark outputs.
+- DFlash2 width2 в одном первом run: accepted output около 15.1 tok/s на CPU VM, draft acceptance около 0.679, mean len 2.333. Однако independent 3-repeat width2 control дал baseline median **15.612 tok/s** vs speculative **14.131 tok/s**; первый single-run speedup therefore noise-sensitive and not a validated speculative benefit. Width matrix находится в raw benchmark outputs.
 - peak RSS target-only llama-cli: **11133779968 bytes**; DFlash2 CLI: **11679821824 bytes**.
 - target recurrent rollback active: `n_rs_seq=1`, `rs_replay=true`; draft `n_rs_seq=0`. Поэтому отсутствие recurrent rollback support само по себе не объясняет exactness failure; MTP/DFlash control дополнительно указывает на общий verification path, а не на DFlash feature tap.
 
@@ -20,16 +20,18 @@
 
 `target shard1` alone = **9,752,076,384 bytes**. Даже если PLE shard2 полностью удалить, уже почти весь 10GB budget исчерпан до draft/mmproj/runtime buffers. Routed expert payload в shard1 около **7,851,737,088 bytes**. PLE compression alone mathematically cannot reach <=10GB.
 
+Coordinated PR49/PR50 evidence strengthens the negative result. Agent2 real packed expert frontier is **4,253,548,544 bytes** inside its byte budget, but downstream quality is unmeasured and integration requires variable-expert/router GGUF reindexing. Agent3/Agent4 measured controlled downstream PLE quality: quality-passing IQ4_NL table is **11,520,258,048 bytes** alone, while compact PVQ17 is catastrophic (**mean-domain KLD 0.376086**, worst **1.191137**). The theoretical same-architecture minimum using core+MTP-excluded ledger, packed experts, PVQ17, vision, Q4 draft and metadata is **9,983,320,160 bytes** — arithmetically below 10GB by only **16,679,840 bytes** before runtime overhead — but its measured quality intersection is empty. Therefore PLE-family compaction plus expert pruning in the current architecture is a measured dead end, not merely an integration gap.
+
 ## Compact codec implementation
 
 - PLERC1/PLENC1 diagnostic converter/loader implemented and tested; bounded conversion from real GGUF IQ4_NL PLE rows succeeded.
-- Full uniform PVQ17 conversion is computationally blocked on this VM: measured pilot rate roughly 2.7k rows/s => roughly 16.7h for 160M rows before packing. Quality remains PR42 NO-GO.
+- Full uniform PVQ17 conversion remains computationally expensive on this VM (measured pilot rate roughly 2.7k rows/s => roughly 16.7h for 160M rows before packing), but completing it is no longer a priority: PR50 measured downstream catastrophic quality, so the format is diagnostic-only.
 - MQE1 converter implemented; real layer10 expert0/7 slices extracted from GGUF and encoded. 4-bit relative L2 vs already-quantized GGUF source is roughly 0.11–0.17 depending matrix/expert. Quality remains PR44/PR45 NO-GO.
 
 ## Что blocking release
 
 1. Speculative greedy equivalence FAIL. Native MTP и DFlash2 diverge identically; direct serial-vs-batch logits probe measured max abs diff 2.22073746 and 1/16 argmax flip. Leading measured explanation — numerical batch sensitivity в target verification/recurrent scan, но shared rollback bug не исключён. Поэтому exactness FAIL остаётся correctness blocker, даже если механизм numerical, а не draft-quality.
-2. Нет quality-approved compressed experts или PLE.
+2. Coordinated PR49/PR50 evidence shows no quality-approved compressed experts or PLE; the only size-arithmetic <=10GB recipe uses PVQ17, which is measured catastrophic downstream.
 3. Нет RX570 execution: kernel execution, VRAM/PCIe bandwidth, routed expert residency/cache и end-to-end accepted tok/s остаются blocked locally.
 4. Vision inference есть только synthetic smoke test (real mmproj execution, correct colors/text on simple input), не quality benchmark.
 5. Нет 3 repeats/context 8K/32K complete benchmark matrix.

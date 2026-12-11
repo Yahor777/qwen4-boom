@@ -1,7 +1,7 @@
 {
   "schema": "qwen4boom.phase13.contract.v1",
   "status": "REAL_GENERATION_PASS_ON_CPU_VM__EXACTNESS_FAIL__NO_RELEASE",
-  "created_unix": 1796977802.3407776,
+  "created_unix": 1796980629.0512547,
   "integration_branch": "devin/phase13-integration",
   "worktree_dirty_at_generation": true,
   "base": {
@@ -25,7 +25,9 @@
     "pr47_verdict": "RELEASE_NO_GO; joint compressed PLE Scalar1 + layer10 QMoE corrected mean KLD 0.416696512 / worst math 1.211241768; rank16 adapters worsen validation",
     "pr48_head": "cb1d57148b7f708dbc75c19ff034c223d018052a",
     "pr48_verdict": "uniform PVQ17 complete projection 9,945,829,712 bytes but NOT_QUALITY_APPROVED; nearest surrogate evidence is not downstream measurement",
-    "pr42_pr44_verdict": "PLENC1/PVQ17 and MQE1 physical formats exist as diagnostics; both quality NO-GO"
+    "pr49_verdict": "real zero-copy packed expert frontier is 4,253,548,544 bytes within the expert byte budget, but quality is local-only relL2 0.34-0.42, downstream unmeasured, selection unverified for 36/40 layers, and GGUF variable-expert/router reindexing is not implemented",
+    "pr50_verdict": "measured controlled downstream quality-size cliff: IQ4_NL PLE passes point-estimate screen but its table alone is 11,520,258,048 bytes; Scalar4 and lower fail quality; PVQ17 is catastrophic at mean-domain KLD 0.376086 / worst 1.191137",
+    "pr42_pr44_verdict": "PLENC1/PVQ17 and MQE1 physical formats exist as diagnostics; quality NO-GO is now confirmed by PR50 downstream evidence for PVQ17"
   },
   "candidate": {
     "id": "alpha_compact_reference_ud_iq1s_dflash2",
@@ -76,7 +78,7 @@
   },
   "custom_codecs": {
     "plerc1": {
-      "status": "implemented diagnostic converter/loader; PR42 quality NO-GO",
+      "status": "implemented diagnostic converter/loader; PR42/PR50 quality NO-GO",
       "random_access_api": "decode_ple_rows(container,row_indices)",
       "full_conversion_blocker": "pilot rate about 2.7k rows/s on this shared CPU VM implies roughly 16.7h for 160M rows before direct packing"
     },
