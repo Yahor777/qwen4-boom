@@ -9,6 +9,7 @@ param(
     [int]$Port = 9941,
     [int]$Threads = 6,
     [int]$MaxTokens = 24,
+    [int]$Repeats = 3,
     [string]$GpuLayers = '0',
     [string]$ApiKey,
     [switch]$EnableSpec
@@ -51,6 +52,7 @@ $cmdArgs = $pythonArgs + @(
     '--threads', "$Threads",
     '--gpu-layers', $GpuLayers,
     '--max-tokens', "$MaxTokens",
+    '--repeats', "$Repeats",
     '--reasoning-effort', 'off',
     '--no-cpu-moe',
     '--moe-cache-mib', '0'

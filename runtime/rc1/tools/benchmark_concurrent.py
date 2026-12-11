@@ -15,7 +15,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from streaming import stream_chat
+from streaming import assert_port_free, redact_command, stream_chat
 
 from benchmark_server import (
     get_metrics,
@@ -65,6 +65,7 @@ def launch_server(args, parallel, total_context):
             "--spec-draft-n-max", str(args.draft_width),
             "-ngld", str(args.draft_gpu_layers),
         ]
+    assert_port_free("127.0.0.1", args.port)
     log_path = args.output_dir / f"server_parallel{parallel}.log"
     log = open(log_path, "wb")
     proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
@@ -86,105 +87,117 @@ def run_level(args, parallel):
     request_records = []
     errors = []
     peak_rss = process_rss_bytes(proc.pid) or 0
-    started_wall = time.perf_counter()
     try:
         wait_ready(base, proc, args.startup_timeout)
         peak_rss = max(peak_rss, process_rss_bytes(proc.pid) or 0)
-        barrier = threading.Barrier(parallel)
-        lock = threading.Lock()
-        before_metrics = get_metrics(base)
 
-        def worker(idx):
-            sentinel = f"P14S{parallel}R{idx}Z{idx:03d}"
-            prompt = (
-                f"Output exactly this sentinel first: {sentinel}. "
-                "Then write one very short sentence about compression. Do not output any other sentinel."
-            )
-            payload = {
-                "messages": [{"role": "user", "content": prompt}],
-                "max_tokens": args.max_tokens,
-                "temperature": 0.0,
-                "top_k": 1,
-                "stream": False,
-                "cache_prompt": False,
-                "chat_template_kwargs": {"enable_thinking": False},
-            }
-            try:
-                barrier.wait(timeout=120)
-                t0 = time.perf_counter()
-                data, text, ttft, intervals, wall = run_one(base, payload, args.api_key, args.request_timeout)
-                usage = data.get("usage") or {}
-                timings = data.get("timings") or {}
-                finish = ((data.get("choices") or [data.get("last_choice", {})])[0].get("finish_reason"))
-                completion_tokens = int(usage.get("completion_tokens") or timings.get("predicted_n") or 0)
-                prompt_tokens = int(usage.get("prompt_tokens") or timings.get("prompt_n") or 0)
-                rec = {
-                    "concurrency": parallel,
-                    "request_index": idx,
-                    "sentinel": sentinel,
-                    "start_offset_seconds": t0 - started_wall,
-                    "wall_seconds": wall,
-                    "ttft_seconds": ttft,
-                    "prompt_tokens": prompt_tokens,
-                    "completion_tokens_accepted_output": completion_tokens,
-                    "finish_reason": finish,
-                    "text": text,
-                    "reasoning_chars": len(data.get("reasoning_content", "")),
-                    "sentinel_present": sentinel in text or sentinel in data.get("reasoning_content", ""),
-                    "client_output_event_p50_seconds": median(intervals),
-                    "client_output_event_p95_seconds": sorted(intervals)[min(len(intervals) - 1, int(len(intervals) * 0.95))] if intervals else None,
+        for repeat in range(args.repeats):
+            barrier = threading.Barrier(parallel)
+            lock = threading.Lock()
+            repeat_records = []
+            repeat_errors = []
+            before_metrics = get_metrics(base)
+            batch_zero = time.perf_counter()
+
+            def worker(idx, repeat=repeat, barrier=barrier):
+                sentinel = f"P14S{parallel}R{idx}Z{idx:03d}T{repeat}"
+                prompt = (
+                    f"Output exactly this sentinel first: {sentinel}. "
+                    "Then write one very short sentence about compression. Do not output any other sentinel."
+                )
+                payload = {
+                    "messages": [{"role": "user", "content": prompt}],
+                    "max_tokens": args.max_tokens,
+                    "temperature": 0.0,
+                    "top_k": 1,
+                    "stream": False,
+                    "cache_prompt": False,
+                    "chat_template_kwargs": {"enable_thinking": False},
                 }
-                out_file = level_dir / f"request_{idx}.jsonl"
-                out_file.write_text(json.dumps(rec, ensure_ascii=False) + "\n", encoding="utf-8")
-                with lock:
-                    request_records.append(rec)
-            except Exception as e:
-                with lock:
-                    errors.append({"concurrency": parallel, "request_index": idx, "error": repr(e)})
+                try:
+                    barrier.wait(timeout=120)
+                    t0 = time.perf_counter()
+                    data, text, ttft, intervals, wall = run_one(base, payload, args.api_key, args.request_timeout)
+                    usage = data.get("usage") or {}
+                    timings = data.get("timings") or {}
+                    finish = ((data.get("choices") or [data.get("last_choice", {})])[0].get("finish_reason"))
+                    completion_tokens = int(usage.get("completion_tokens") or timings.get("predicted_n") or 0)
+                    prompt_tokens = int(usage.get("prompt_tokens") or timings.get("prompt_n") or 0)
+                    rec = {
+                        "concurrency": parallel,
+                        "repeat": repeat,
+                        "thermal_state": "cold_server" if repeat == 0 else "warm_server",
+                        "request_index": idx,
+                        "sentinel": sentinel,
+                        "start_offset_seconds": t0 - batch_zero,
+                        "wall_seconds": wall,
+                        "ttft_seconds": ttft,
+                        "prompt_tokens": prompt_tokens,
+                        "completion_tokens_accepted_output": completion_tokens,
+                        "finish_reason": finish,
+                        "text": text,
+                        "reasoning_chars": len(data.get("reasoning_content", "")),
+                        "sentinel_present": sentinel in text or sentinel in data.get("reasoning_content", ""),
+                        "client_output_event_p50_seconds": median(intervals),
+                        "client_output_event_p95_seconds": sorted(intervals)[min(len(intervals) - 1, int(len(intervals) * 0.95))] if intervals else None,
+                    }
+                    out_file = level_dir / f"request_r{repeat}_{idx}.jsonl"
+                    out_file.write_text(json.dumps(rec, ensure_ascii=False) + "\n", encoding="utf-8")
+                    with lock:
+                        repeat_records.append(rec)
+                except Exception as e:
+                    with lock:
+                        repeat_errors.append({"concurrency": parallel, "repeat": repeat, "request_index": idx, "error": repr(e)})
 
-        threads = [threading.Thread(target=worker, args=(i,), daemon=True) for i in range(parallel)]
-        level_t0 = time.perf_counter()
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join(timeout=args.request_timeout + 180)
-        level_wall = time.perf_counter() - level_t0
-        after_metrics = get_metrics(base)
-        rss = process_rss_bytes(proc.pid)
-        if rss:
-            peak_rss = max(peak_rss, rss)
+            threads = [threading.Thread(target=worker, args=(i,), daemon=True) for i in range(parallel)]
+            level_t0 = time.perf_counter()
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(timeout=args.request_timeout + 180)
+                if t.is_alive():
+                    repeat_errors.append({"concurrency": parallel, "repeat": repeat, "request_index": None, "error": "request thread timeout"})
+            level_wall = time.perf_counter() - level_t0
+            after_metrics = get_metrics(base)
+            rss = process_rss_bytes(proc.pid)
+            if rss:
+                peak_rss = max(peak_rss, rss)
 
-        completed = len(request_records)
-        total_completion = sum(r["completion_tokens_accepted_output"] for r in request_records)
-        total_prompt = sum(r["prompt_tokens"] for r in request_records)
-        ttfts = sorted(r["ttft_seconds"] for r in request_records if r["ttft_seconds"] is not None)
-        walls = sorted(r["wall_seconds"] for r in request_records)
-        per_tps = [r["completion_tokens_accepted_output"] / r["wall_seconds"] for r in request_records if r["wall_seconds"] > 0]
-        predicted_s = after_metrics.get("tokens_predicted_seconds_total", 0.0) - before_metrics.get("tokens_predicted_seconds_total", 0.0)
-        accepted_decode_tps = total_completion / predicted_s if predicted_s > 0 else None
-        rows.append({
-            "concurrency": parallel,
-            "total_context": total_context,
-            "context_per_slot": args.context_per_slot,
-            "active_slots_configured": parallel,
-            "requests_started": parallel,
-            "requests_completed": completed,
-            "requests_errored": len(errors),
-            "wall_seconds_barrier_to_last_completion": level_wall,
-            "total_prompt_tokens": total_prompt,
-            "total_completion_tokens_accepted_output": total_completion,
-            "aggregate_accepted_output_tokens_per_second_end_to_end": total_completion / level_wall if level_wall > 0 else None,
-            "aggregate_accepted_output_tokens_per_second_server_decode": accepted_decode_tps,
-            "per_request_tps_min": min(per_tps) if per_tps else None,
-            "per_request_tps_avg": sum(per_tps) / len(per_tps) if per_tps else None,
-            "per_request_tps_max": max(per_tps) if per_tps else None,
-            "ttft_p50_seconds": median(ttfts),
-            "ttft_p95_seconds": ttfts[min(len(ttfts) - 1, int(len(ttfts) * 0.95))] if ttfts else None,
-            "completion_latency_p50_seconds": median(walls),
-            "completion_latency_p95_seconds": walls[min(len(walls) - 1, int(len(walls) * 0.95))] if walls else None,
-            "peak_process_rss_bytes_observed": peak_rss or None,
-            "server_log": str(server_log),
-        })
+            completed = len(repeat_records)
+            total_completion = sum(r["completion_tokens_accepted_output"] for r in repeat_records)
+            total_prompt = sum(r["prompt_tokens"] for r in repeat_records)
+            ttfts = sorted(r["ttft_seconds"] for r in repeat_records if r["ttft_seconds"] is not None)
+            walls = sorted(r["wall_seconds"] for r in repeat_records)
+            per_tps = [r["completion_tokens_accepted_output"] / r["wall_seconds"] for r in repeat_records if r["wall_seconds"] > 0]
+            predicted_s = after_metrics.get("tokens_predicted_seconds_total", 0.0) - before_metrics.get("tokens_predicted_seconds_total", 0.0)
+            accepted_decode_tps = total_completion / predicted_s if predicted_s > 0 else None
+            rows.append({
+                "concurrency": parallel,
+                "repeat": repeat,
+                "thermal_state": "cold_server" if repeat == 0 else "warm_server",
+                "total_context": total_context,
+                "context_per_slot": args.context_per_slot,
+                "active_slots_configured": parallel,
+                "requests_started": parallel,
+                "requests_completed": completed,
+                "requests_errored": len(repeat_errors),
+                "wall_seconds_barrier_to_last_completion": level_wall,
+                "total_prompt_tokens": total_prompt,
+                "total_completion_tokens_accepted_output": total_completion,
+                "aggregate_accepted_output_tokens_per_second_end_to_end": total_completion / level_wall if level_wall > 0 else None,
+                "aggregate_accepted_output_tokens_per_second_server_decode": accepted_decode_tps,
+                "per_request_tps_min": min(per_tps) if per_tps else None,
+                "per_request_tps_avg": sum(per_tps) / len(per_tps) if per_tps else None,
+                "per_request_tps_max": max(per_tps) if per_tps else None,
+                "ttft_p50_seconds": median(ttfts),
+                "ttft_p95_seconds": ttfts[min(len(ttfts) - 1, int(len(ttfts) * 0.95))] if ttfts else None,
+                "completion_latency_p50_seconds": median(walls),
+                "completion_latency_p95_seconds": walls[min(len(walls) - 1, int(len(walls) * 0.95))] if walls else None,
+                "peak_process_rss_bytes_observed": peak_rss or None,
+                "server_log": str(server_log),
+            })
+            request_records.extend(repeat_records)
+            errors.extend(repeat_errors)
     finally:
         terminate_process_tree(proc)
         log.close()
@@ -196,17 +209,20 @@ def run_level(args, parallel):
         combined = (r.get("text") or "")
         others = [s for s in sentinel_set if s != r["sentinel"] and s in combined]
         if others:
-            foreign.append({"request_index": r["request_index"], "foreign_sentinels": others})
+            foreign.append({"request_index": r["request_index"], "repeat": r["repeat"], "foreign_sentinels": others})
         if not r.get("sentinel_present"):
-            missing.append({"request_index": r["request_index"], "sentinel": r["sentinel"]})
+            missing.append({"request_index": r["request_index"], "repeat": r["repeat"], "sentinel": r["sentinel"]})
+    expected = parallel * args.repeats
     isolation = {
         "schema": "qwen4boom.phase14.parallel_isolation.v1",
         "concurrency": parallel,
+        "repeats": args.repeats,
         "requests_completed": len(request_records),
+        "requests_expected": expected,
         "errors": errors,
         "foreign_sentinel_leaks": foreign,
         "missing_own_sentinel": missing,
-        "status": "PASS" if not errors and len(request_records) == parallel and not foreign else "FAIL_OR_INCOMPLETE",
+        "status": "PASS" if not errors and len(request_records) == expected and not foreign and not missing else "FAIL_OR_INCOMPLETE",
         "evidence_boundary": "sentinel isolation detects obvious output cross-talk; it is not a cryptographic proof of state independence",
     }
     return rows, request_records, isolation, errors, cmd
@@ -234,12 +250,15 @@ def main(argv=None):
     ap.add_argument("--lazy-mode", choices=["on", "auto", "off"], default="on")
     ap.add_argument("--reasoning-effort", default="off")
     ap.add_argument("--max-tokens", type=int, default=24)
+    ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--api-key")
     ap.add_argument("--startup-timeout", type=float, default=300)
     ap.add_argument("--request-timeout", type=float, default=600)
     args = ap.parse_args(argv)
     if args.context_per_slot < 256:
         raise RuntimeError("--context-per-slot must be at least 256")
+    if args.repeats < 1:
+        raise RuntimeError("--repeats must be at least 1")
     args.output_dir = Path(args.output_dir)
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -253,7 +272,7 @@ def main(argv=None):
         rows.extend(r)
         all_requests.extend(reqs)
         isolations.append(isolation)
-        commands.append({"concurrency": n, "command": cmd})
+        commands.append({"concurrency": n, "command": redact_command(cmd)})
 
     bench_csv = args.output_dir / "PARALLEL_BENCH.csv"
     fieldnames = sorted({k for row in rows for k in row})
