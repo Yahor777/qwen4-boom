@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Controlled autoregressive generation screen for sparse external PLE replacements."""
-import argparse, json, os, re, struct, subprocess, sys, threading, time
+import argparse, ast, json, os, re, struct, subprocess, sys, threading, time
 from pathlib import Path
 import numpy as np
 
@@ -127,17 +127,54 @@ def extract_response(log, prompt):
     txt = txt.replace("[Start thinking]", "").replace("[End thinking]", "")
     return txt.strip()
 
+def safe_eval_add_expression(node, env):
+    if isinstance(node, ast.Name):
+        if node.id not in env:
+            raise ValueError("unknown name")
+        return env[node.id]
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult)):
+        left = safe_eval_add_expression(node.left, env)
+        right = safe_eval_add_expression(node.right, env)
+        if isinstance(node.op, ast.Add):
+            return left + right
+        if isinstance(node.op, ast.Sub):
+            return left - right
+        return left * right
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        return -safe_eval_add_expression(node.operand, env)
+    raise ValueError("unsupported expression")
+
+
+def safe_add_unit_test(code):
+    tree = ast.parse(code)
+    funcs = [x for x in tree.body if isinstance(x, ast.FunctionDef) and x.name == "add"]
+    if len(funcs) != 1 or len(funcs[0].args.args) != 2:
+        return False
+    fn = funcs[0]
+    body = list(fn.body)
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
+        body = body[1:]
+    if len(body) != 1 or not isinstance(body[0], ast.Return) or body[0].value is None:
+        return False
+    names = [x.arg for x in fn.args.args]
+    for a, b, expected in [(2, 3, 5), (-1, 1, 0)]:
+        got = safe_eval_add_expression(body[0].value, {names[0]: a, names[1]: b})
+        if got != expected:
+            return False
+    return True
+
+
 def evaluate(task, response):
     if task == "python_add":
         m = re.search(r"```python\s*(.*?)```", response, re.S)
         code = m.group(1) if m else response
-        ns = {}
         try:
-            exec(code, {"__builtins__": {}}, ns)
-            ok = callable(ns.get("add")) and ns["add"](2, 3) == 5 and ns["add"](-1, 1) == 0
-            return {"code_present": bool(m or "def add" in response), "unit_test_pass": bool(ok)}
+            ok = safe_add_unit_test(code)
+            return {"code_present": bool(m or "def add" in response), "unit_test_pass": bool(ok), "evaluation_method": "safe AST interpretation; model output is never executed"}
         except Exception as e:
-            return {"code_present": bool(m or "def add" in response), "unit_test_pass": False, "error": type(e).__name__}
+            return {"code_present": bool(m or "def add" in response), "unit_test_pass": False, "error": type(e).__name__, "evaluation_method": "safe AST interpretation; model output is never executed"}
     if task == "arith_json":
         try:
             mm = re.search(r"\{[^{}]*\}", response, re.S)
