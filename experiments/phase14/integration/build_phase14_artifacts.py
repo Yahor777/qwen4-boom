@@ -38,6 +38,47 @@ def copy_required(src, dst):
     shutil.copyfile(src, dst)
 
 
+
+def aggregate_parallel_rows(rows):
+    groups = {}
+    for row in rows:
+        groups.setdefault(int(row["concurrency"]), []).append(row)
+
+    def floats(key):
+        return [float(r[key]) for r in group if r.get(key) not in (None, "")]
+
+    out = []
+    for n, group in sorted(groups.items()):
+        first = group[0]
+        agg = {
+            "concurrency": n,
+            "repeat_count": len(group),
+            "thermal_states": sorted({r.get("thermal_state", "unknown") for r in group}),
+            "context_per_slot": int(first["context_per_slot"]),
+            "total_context": int(first["total_context"]),
+            "requests_started": int(first["requests_started"]),
+            "requests_completed": min(int(r["requests_completed"]) for r in group),
+            "requests_errored": sum(int(r["requests_errored"]) for r in group),
+            "total_completion_tokens_accepted_output": int(median([float(r["total_completion_tokens_accepted_output"]) for r in group])),
+            "wall_seconds_barrier_to_last_completion": median([float(r["wall_seconds_barrier_to_last_completion"]) for r in group]),
+            "aggregate_accepted_output_tokens_per_second_end_to_end": median([float(r["aggregate_accepted_output_tokens_per_second_end_to_end"]) for r in group]),
+            "per_request_tps_min": min(float(r["per_request_tps_min"]) for r in group),
+            "per_request_tps_avg": median([float(r["per_request_tps_avg"]) for r in group]),
+            "per_request_tps_max": max(float(r["per_request_tps_max"]) for r in group),
+            "ttft_p50_seconds": median([float(r["ttft_p50_seconds"]) for r in group]),
+            "completion_latency_p95_seconds": median([float(r["completion_latency_p95_seconds"]) for r in group]),
+            "peak_process_rss_bytes_observed": max(int(float(r["peak_process_rss_bytes_observed"])) for r in group),
+        }
+        out.append(agg)
+    return out
+
+
+def median(values):
+    xs = sorted(values)
+    if not xs:
+        return None
+    return xs[len(xs) // 2] if len(xs) % 2 else (xs[len(xs)//2 - 1] + xs[len(xs)//2]) / 2
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     actual = read_json(SMOKE / "ACTUAL_GENERATION.json")
@@ -56,24 +97,7 @@ def main():
     write_json(OUT / "ACTUAL_GENERATION.json", actual)
     write_json(OUT / "VISION_SMOKE.json", vision)
 
-    parallel_summary = []
-    for row in bench_rows:
-        parallel_summary.append({
-            "concurrency": int(row["concurrency"]),
-            "context_per_slot": int(row["context_per_slot"]),
-            "total_context": int(row["total_context"]),
-            "requests_completed": int(row["requests_completed"]),
-            "requests_errored": int(row["requests_errored"]),
-            "total_completion_tokens_accepted_output": int(row["total_completion_tokens_accepted_output"]),
-            "wall_seconds_barrier_to_last_completion": float(row["wall_seconds_barrier_to_last_completion"]),
-            "aggregate_accepted_output_tokens_per_second_end_to_end": float(row["aggregate_accepted_output_tokens_per_second_end_to_end"]),
-            "per_request_tps_min": float(row["per_request_tps_min"]),
-            "per_request_tps_avg": float(row["per_request_tps_avg"]),
-            "per_request_tps_max": float(row["per_request_tps_max"]),
-            "ttft_p50_seconds": float(row["ttft_p50_seconds"]),
-            "completion_latency_p95_seconds": float(row["completion_latency_p95_seconds"]),
-            "peak_process_rss_bytes_observed": int(float(row["peak_process_rss_bytes_observed"])),
-        })
+    parallel_summary = aggregate_parallel_rows(bench_rows)
     p10 = next((x for x in parallel_summary if x["concurrency"] == 10), None)
 
     spec_exactness = {
@@ -118,6 +142,9 @@ def main():
     }
     write_json(OUT / "LAMQ_FEASIBILITY.json", lamq)
 
+    parallel10_measured = bool(p10 and isolation.get("status") == "PASS")
+    parallel10_acceptance = "PASS_CPU_VM_10_ACTIVE_SLOTS_CONTEXT2048_EACH_SHORT_COMPLETIONS" if parallel10_measured else "UNVERIFIED_LEVEL10_NOT_MEASURED_OR_ISOLATION_INCOMPLETE"
+
     ready_manifest = {
         "schema": "qwen4boom.phase14.ready_manifest.v1",
         "profile_id": PROFILE["profile_id"],
@@ -134,10 +161,10 @@ def main():
             "api_smoke_status": actual["status"],
             "vision_smoke_status": vision["status"],
             "parallel": parallel_summary,
-            "parallel10_pass": bool(p10 and isolation.get("status") == "PASS"),
+            "parallel10_pass": parallel10_measured,
             "device": "shared Xeon CPU-only Devin VM, no GPU/Vulkan device",
         },
-        "independent_acceptance_status": PROFILE["acceptance_independent_status"] | {"PARALLEL10_PASS": "PASS_CPU_VM_10_ACTIVE_SLOTS_CONTEXT2048_EACH_SHORT_COMPLETIONS"},
+        "independent_acceptance_status": PROFILE["acceptance_independent_status"] | {"PARALLEL10_PASS": parallel10_acceptance},
     }
     write_json(OUT / "READY_MANIFEST.json", ready_manifest)
 
@@ -227,6 +254,11 @@ def main():
 
     write_json(OUT / "HANDOFF.json", handoff)
 
+    if p10:
+        parallel10_decision_line = f"{p10['aggregate_accepted_output_tokens_per_second_end_to_end']:.3f} tok/s; per-request avg {p10['per_request_tps_avg']:.3f} tok/s; p95 completion latency {p10['completion_latency_p95_seconds']:.3f}s; peak RSS {p10['peak_process_rss_bytes_observed']:,} bytes. This is a shared-Xeon CPU VM measurement, not RX570 evidence."
+    else:
+        parallel10_decision_line = "UNVERIFIED because no concurrency-10 measurement rows were present."
+
     decision = f"""# Phase14 integration decision
 
 ## Verdict
@@ -238,7 +270,7 @@ CONTINUE with Boom-Ready as an external-weight diagnostic baseline. It is runnab
 - Text API smoke: PASS for stream text plus non-stream code/RU/PL completions on real SHA-verified external GGUF weights.
 - Vision API smoke: PASS on synthetic image with real BF16 mmproj execution; this is not a vision quality benchmark.
 - Parallel API: PASS for 1/2/4/8/10 simultaneous clients, one server/model load, `--parallel N`, 2048 context per slot, 16 completion tokens each, no errors and no foreign sentinel leakage.
-- Parallel10 measured end-to-end aggregate accepted-output throughput: {p10['aggregate_accepted_output_tokens_per_second_end_to_end']:.3f} tok/s; per-request avg {p10['per_request_tps_avg']:.3f} tok/s; p95 completion latency {p10['completion_latency_p95_seconds']:.3f}s; peak RSS {p10['peak_process_rss_bytes_observed']:,} bytes. This is a shared-Xeon CPU VM measurement, not RX570 evidence.
+- Parallel10 measured end-to-end aggregate accepted-output throughput: {parallel10_decision_line}
 - Speculative decoding is disabled by default because Phase13 strict greedy exactness remains FAIL for DFlash2/native MTP. The ngram repetition exact PASS is narrow and does not repair DFlash2.
 
 ## LAMQ decision
