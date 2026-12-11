@@ -5,7 +5,8 @@
     "verify CPS3 scale-index bitpacking and scale table [29,32,33,34,35,36,39,44] against CPS3_TEST_VECTORS",
     "verify selected row ids and decoded vectors against CP_TRELLIS_TEST_VECTORS before quality evaluation",
     "do not train or tune on validation/test during downstream evaluation",
-    "report insufficient statistical power as INCONCLUSIVE rather than GO"
+    "report insufficient statistical power as INCONCLUSIVE rather than GO",
+    "if using the torch/CUDA preparation backend, compare a bounded sample against the native CPU encoder and report exact-match rate plus decoded-row relL2; CUDA bitwise parity is NOT_ASSUMED"
   ],
   "inputs": {
     "bounded_sparse_artifacts": [
@@ -30,10 +31,11 @@
   },
   "preparation_tasks": [
     {
-      "measured_cpu_pilot": "optimized exact-output CP1 streaming encoder measured 2135 rows/s on 8 VM cores for first4096 canonical GGUF rows (direct-encode median1858 rows/s); linear full-table projection about21-24 hours of 8-core CPU time, so GPU preparation or distributed CPU is still recommended",
+      "measured_cpu_pilot": "optimized exact-output CP1 streaming encoder measured 2135 rows/s on 8 VM cores for first4096 canonical GGUF rows (direct-encode median1858 rows/s); linear full-table projection about21-24 hours of 8-core CPU time. A batched exact PyTorch Viterbi backend is implemented and CPU-exactness-tested, but CUDA throughput is NOT_MEASURED; run a small pilot before committing to full-table encoding.",
       "output_format": "CPS3E13 row_id+17B transport stream (16B CP1 code + uint8 3-bit scale index), then cps3_format.build_cps3_direct_container",
       "priority": 0,
-      "purpose": "produce semantic full-table CPS3 payloads from original PLE rows; bounded Agent3 VM lacks the full checkpoint/table",
+      "purpose": "produce semantic full-table CPS3 payloads from canonical PLE rows; input table is available/reproducible, but exact CPU encoding remains a multi-hour compute job",
+      "recommended_command": "streaming_cp_encoder.py <canonical-ngram.gguf> <output.cpenc13> --bits-per-value 1.0 --scale-format log8 --scale3-table 29,32,33,34,35,36,39,44 --input-offset 192 --chunk-rows 1024 --checkpoint-dir <checkpoint-dir> --backend torch --device cuda --torch-batch-rows 64",
       "task_id": "full_table_cps3_encoding_or_cpu_cluster_dispatch"
     }
   ],

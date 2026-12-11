@@ -292,6 +292,33 @@ def test_streaming_encoder_checkpoint_resume_reuses_completed_chunks(tmp_path, m
     assert out.read_bytes() == plain.read_bytes()
 
 
+def test_streaming_encoder_torch_backend_matches_native_small(tmp_path):
+    pytest.importorskip("torch")
+    rng = np.random.default_rng(29)
+    rows = rng.standard_normal((6, WIDTH), dtype=np.float32)
+    raw = tmp_path / "rows.raw"
+    raw.write_bytes(bf16_bits(rows).astype("<u2").tobytes())
+    native = tmp_path / "native.bin"
+    torch_out = tmp_path / "torch.bin"
+    encode_stream(raw, native, 1.0, "log8", chunk_rows=3, max_rows=6, allow_partial_raw=True, threads=1)
+    encode_stream(raw, torch_out, 1.0, "log8", chunk_rows=3, max_rows=6, allow_partial_raw=True, threads=1, backend="torch", device="cpu", torch_batch_rows=2)
+    assert torch_out.read_bytes() == native.read_bytes()
+
+
+def test_torch_encoder_matches_python_reference_all_supported_rates():
+    pytest.importorskip("torch")
+    from cp_trellis import encode_cp_rows_python, load_hyb_lut
+    from torch_cp_encoder import encode_cp_rows_torch
+
+    _centers, lut = load_hyb_lut()
+    rng = np.random.default_rng(31)
+    rows = rng.standard_normal((2, WIDTH), dtype=np.float32)
+    for bits in (1.0, 1.5, 2.0):
+        ref = encode_cp_rows_python(rows, lut, bits, "bf16")
+        got, _elapsed = encode_cp_rows_torch(rows, lut, bits, "bf16", device="cpu", batch_rows=2)
+        assert np.array_equal(got, ref)
+
+
 def test_streaming_encoder_rejects_overlapping_output_writer(tmp_path, monkeypatch):
     import threading
     import streaming_cp_encoder as sce

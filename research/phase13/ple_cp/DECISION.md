@@ -133,7 +133,7 @@ Full semantic CP table encoding remains the main implementation blocker, но in
 - optimized exact-output CP1 streaming encoder measured **2135 rows/s** on first4096 canonical rows using8 VM cores; direct encode median **1858 rows/s**;
 - valid rows160,003,086; linear projection около**21–24 часов**8-core CPU time, вместо около12 суток у раннего unoptimized pilot.
 
-Streaming encoder/builder implemented and tested on bounded streams, with atomic chunk checkpoint/resume for long-running production encoding, но full semantic artifact не создан в этой session. Это не decode/runtime blocker: lookup decode быстрый. Нужен GPU preparation job по очереди Agent4, scheduled CPU job или distributed CPU. До этого доступен exactly bounded artifact + correct direct projection.
+Streaming encoder/builder implemented and tested on bounded streams, with atomic chunk checkpoint/resume for long-running production encoding. Добавлен batched exact PyTorch Viterbi backend для GPU preparation; CPU small-stream output совпадает bitwise с native, но CUDA throughput NOT_MEASURED. Full semantic artifact не создан в этой session. Это не decode/runtime blocker: lookup decode быстрый. Нужен GPU preparation job по очереди Agent4, scheduled CPU job или distributed CPU. До этого доступен exactly bounded artifact + correct direct projection.
 
 ## Decision
 

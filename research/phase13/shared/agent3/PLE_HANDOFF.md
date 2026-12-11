@@ -209,7 +209,7 @@ Encoding throughput после exact-output native optimization:
 - linear CP1 full valid-table projection — порядка **21–24 часов 8-core CPU time** вместо ранее измеренных около12 суток для unoptimized pilot;
 - CP1 optimized encoder output exact against existing reference payload (`0/256` row mismatches).
 
-Canonical input is now available/reproducible: `ngram/Qwen4-35B-A3B-ngram-BF16.gguf`, size **40,960,917,696 bytes**, SHA256 `7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49`, tensor data offset192, row stride256 bytes. First256 teacher rows match bitwise. Это устраняет input-availability blocker, но не compute blocker: GPU preparation job по очереди Agent4 или distributed CPU всё ещё recommended. Decode/inference не имеет этого blocker.
+Canonical input is now available/reproducible: `ngram/Qwen4-35B-A3B-ngram-BF16.gguf`, size **40,960,917,696 bytes**, SHA256 `7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49`, tensor data offset192, row stride256 bytes. First256 teacher rows match bitwise. Это устраняет input-availability blocker, но не compute blocker: exact batched PyTorch Viterbi backend (`--backend torch --device cuda`) реализован и CPU-tested bit-exact на small streaming control, но CUDA throughput NOT_MEASURED; перед full-table encoding нужен controlled pilot. Fallback — distributed CPU. Decode/inference не имеет этого blocker.
 
 ## 8. Agent4 GPU tasks
 

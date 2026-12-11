@@ -68,7 +68,7 @@ def _valid_checkpoint_chunk(path: Path, magic: bytes, row_bytes: int, count: int
     return got_magic == magic and version == VERSION and got_row_bytes == row_bytes and got_count == count
 
 
-def encode_stream(raw_path: Path, output_path: Path, bits_per_value: float, scale_format: str, chunk_rows: int = 1024, max_rows: int | None = None, allow_partial_raw: bool = False, threads: int = 8, scale3_table: np.ndarray | None = None, input_offset: int = 0, checkpoint_dir: Path | None = None) -> dict:
+def encode_stream(raw_path: Path, output_path: Path, bits_per_value: float, scale_format: str, chunk_rows: int = 1024, max_rows: int | None = None, allow_partial_raw: bool = False, threads: int = 8, scale3_table: np.ndarray | None = None, input_offset: int = 0, checkpoint_dir: Path | None = None, backend: str = "native", device: str = "cuda", torch_batch_rows: int = 64) -> dict:
     """Encode a stream while preventing overlapping writers for the same output.
 
     The lock is an open-file-description lock, so it is released automatically if
@@ -84,13 +84,13 @@ def encode_stream(raw_path: Path, output_path: Path, bits_per_value: float, scal
             except BlockingIOError as exc:
                 raise RuntimeError(f"another encoder is already writing {output_path}") from exc
             try:
-                return _encode_stream_unlocked(raw_path, output_path, bits_per_value, scale_format, chunk_rows, max_rows, allow_partial_raw, threads, scale3_table, input_offset, checkpoint_dir)
+                return _encode_stream_unlocked(raw_path, output_path, bits_per_value, scale_format, chunk_rows, max_rows, allow_partial_raw, threads, scale3_table, input_offset, checkpoint_dir, backend, device, torch_batch_rows)
             finally:
                 fcntl.flock(lockf.fileno(), fcntl.LOCK_UN)
-    return _encode_stream_unlocked(raw_path, output_path, bits_per_value, scale_format, chunk_rows, max_rows, allow_partial_raw, threads, scale3_table, input_offset, checkpoint_dir)
+    return _encode_stream_unlocked(raw_path, output_path, bits_per_value, scale_format, chunk_rows, max_rows, allow_partial_raw, threads, scale3_table, input_offset, checkpoint_dir, backend, device, torch_batch_rows)
 
 
-def _encode_stream_unlocked(raw_path: Path, output_path: Path, bits_per_value: float, scale_format: str, chunk_rows: int = 1024, max_rows: int | None = None, allow_partial_raw: bool = False, threads: int = 8, scale3_table: np.ndarray | None = None, input_offset: int = 0, checkpoint_dir: Path | None = None) -> dict:
+def _encode_stream_unlocked(raw_path: Path, output_path: Path, bits_per_value: float, scale_format: str, chunk_rows: int = 1024, max_rows: int | None = None, allow_partial_raw: bool = False, threads: int = 8, scale3_table: np.ndarray | None = None, input_offset: int = 0, checkpoint_dir: Path | None = None, backend: str = "native", device: str = "cuda", torch_batch_rows: int = 64) -> dict:
     size = raw_path.stat().st_size - input_offset
     if input_offset < 0 or size <= 0:
         raise ValueError("invalid input offset")
@@ -119,6 +119,9 @@ def _encode_stream_unlocked(raw_path: Path, output_path: Path, bits_per_value: f
             "input_size_bytes": raw_path.stat().st_size,
             "input_sha256": _sha256_file(raw_path),
             "hyb_lut_sha256": hashlib.sha256(np.ascontiguousarray(lut).tobytes()).hexdigest(),
+            "backend": backend,
+            "device": device if backend == "torch" else "native",
+            "torch_batch_rows": torch_batch_rows if backend == "torch" else 0,
         }
         mp = checkpoint_dir / "checkpoint_params.json"
         if mp.exists():
@@ -150,7 +153,13 @@ def _encode_stream_unlocked(raw_path: Path, output_path: Path, bits_per_value: f
                 # directly can cross an integer log8 boundary and does not match the
                 # reference vectors/artifacts.
                 encode_scale_format = "bf16" if scale_format == "log8" else scale_format
-                payload, _elapsed = encode_cp_rows_native(rows, lut, bits_per_value, encode_scale_format, ROOT, threads=threads)
+                if backend == "torch":
+                    from torch_cp_encoder import encode_cp_rows_torch
+                    payload, _elapsed = encode_cp_rows_torch(rows, lut, bits_per_value, encode_scale_format, device=device, batch_rows=torch_batch_rows)
+                elif backend == "native":
+                    payload, _elapsed = encode_cp_rows_native(rows, lut, bits_per_value, encode_scale_format, ROOT, threads=threads)
+                else:
+                    raise ValueError(f"unknown encoder backend: {backend}")
                 if scale_format == "log8":
                     payload = convert_bf16_cp_payload_to_log8(payload, bits_per_value)
                 if scale3_table is not None:
@@ -215,11 +224,14 @@ def main() -> None:
     ap.add_argument("--scale3-table", type=str, default=None, help="comma-separated eight integer log8-q centers; writes CPS3E13 scale-index transport")
     ap.add_argument("--input-offset", type=int, default=0, help="byte offset of the first BF16 row; use 192 for the canonical ngram GGUF")
     ap.add_argument("--checkpoint-dir", type=Path, default=None, help="retain atomic per-chunk checkpoints for resume after interruption")
+    ap.add_argument("--backend", choices=["native", "torch"], default="native", help="native CPU or batched PyTorch exact Viterbi backend")
+    ap.add_argument("--device", default="cuda", help="PyTorch device for --backend torch")
+    ap.add_argument("--torch-batch-rows", type=int, default=64, help="rows per PyTorch Viterbi batch")
     args = ap.parse_args()
     table = np.array([int(x) for x in args.scale3_table.split(",")], dtype=np.uint8) if args.scale3_table else None
     if table is not None and len(table) != 8:
         raise ValueError("--scale3-table must contain exactly8 comma-separated integers")
-    result = encode_stream(args.raw_bf16, args.output, args.bits_per_value, args.scale_format, args.chunk_rows, args.max_rows, args.allow_partial_raw, args.threads, table, args.input_offset, args.checkpoint_dir)
+    result = encode_stream(args.raw_bf16, args.output, args.bits_per_value, args.scale_format, args.chunk_rows, args.max_rows, args.allow_partial_raw, args.threads, table, args.input_offset, args.checkpoint_dir, args.backend, args.device, args.torch_batch_rows)
     print(json.dumps({"event": "phase13_cp_streaming_encoder", **result}, sort_keys=True))
 
 
