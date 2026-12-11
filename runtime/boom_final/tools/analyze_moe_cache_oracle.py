@@ -5,7 +5,7 @@ Belady/MIN is an offline oracle with future knowledge: an optimistic diagnostic 
 not a deployable cache policy.
 """
 from __future__ import annotations
-import argparse, collections, csv, json
+import argparse, bisect, collections, csv, heapq, json
 from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).parent))
@@ -30,31 +30,51 @@ def events_from_records(d, decode_only=True):
 
 def simulate(ev, cost, capacity, policy):
     cache={}  # key -> metadata
+    cache_bytes=0
     hits=misses=hitbytes=missbytes=0
     totalbytes=0
-    # future positions for Belady
     positions=collections.defaultdict(list)
     if policy=='belady':
         for i,(_,layer,ids) in enumerate(ev):
             for e in ids: positions[(layer,e)].append(i)
+
+    heap=[]
+    versions=collections.defaultdict(int)
+
+    def nextuse(key,i):
+        arr=positions[key]
+        j=bisect.bisect_right(arr,i)
+        return arr[j] if j<len(arr) else 10**18
+
+    def priority(key,ent,i):
+        if policy=='lru': return (ent['last'],key)
+        if policy=='lfu': return (ent['uses'],ent['last'],key)
+        if policy=='belady': return (-nextuse(key,i),key)
+        raise ValueError(policy)
+
+    def touch(key,i):
+        ent=cache[key]
+        versions[key]+=1
+        heapq.heappush(heap,(priority(key,ent,i),versions[key],key))
+
+    def evict_one():
+        while heap:
+            _,ver,key=heapq.heappop(heap)
+            if key in cache and ver==versions[key]:
+                return key
+        raise RuntimeError('eviction heap is empty while cache is not empty')
+
     def admit(key,costbytes,i):
-        nonlocal cache
+        nonlocal cache_bytes
         if costbytes>capacity:return
-        while sum(v['cost'] for v in cache.values())+costbytes>capacity and cache:
-            if policy=='lru': victim=min(cache,key=lambda k:cache[k]['last'])
-            elif policy=='lfu': victim=min(cache,key=lambda k:(cache[k]['uses'],cache[k]['last']))
-            elif policy=='belady':
-                def nextuse(k):
-                    arr=positions[k]
-                    # events are unique per key per index; first position > current i
-                    for x in arr:
-                        if x>i:return x
-                    return 10**18
-                victim=max(cache,key=lambda k:nextuse(k))
-            else: raise ValueError(policy)
-            cache.pop(victim,None)
-        if sum(v['cost'] for v in cache.values())+costbytes<=capacity:
+        while cache_bytes+costbytes>capacity and cache:
+            victim=evict_one()
+            old=cache.pop(victim)
+            cache_bytes-=old['cost']
+        if cache_bytes+costbytes<=capacity:
             cache[key]={'cost':costbytes,'last':i,'uses':0}
+            cache_bytes+=costbytes
+
     for i,(_,layer,ids) in enumerate(ev):
         for e in ids:
             key=(layer,e);c=cost(key)
@@ -66,6 +86,7 @@ def simulate(ev, cost, capacity, policy):
                 misses+=1;missbytes+=c
                 admit(key,c,i)
                 if key in cache: cache[key]['uses']+=1;cache[key]['last']=i
+            if key in cache: touch(key,i)
     return {'hits':hits,'misses':misses,'hit_bytes':hitbytes,'miss_bytes':missbytes,'total_demand_bytes':totalbytes,'byte_hit_rate':hitbytes/totalbytes if totalbytes else 0,'final_resident_bytes':sum(v['cost'] for v in cache.values()),'final_keys':len(cache)}
 
 def analyze(trace):
