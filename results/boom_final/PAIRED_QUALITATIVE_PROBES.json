@@ -1,0 +1,90 @@
+{
+  "schema": "qwen4-boom.m4.paired-qualitative-probes.v1",
+  "status": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST",
+  "hardware_boundary": "CUDA/T4_SM75_NOT_RX570",
+  "generation": {
+    "temperature": 0.0,
+    "top_k": 1,
+    "enable_thinking": false
+  },
+  "probes": [
+    {
+      "id": "qual_math",
+      "prompt": "A store sells notebooks for $3.75 each and pens for $1.25 each. If you buy 4 notebooks and 6 pens and pay with a $30 bill, how much change do you receive? Show concise steps.",
+      "max_tokens": 128,
+      "karlex_cuda_cache512_share0p5": {
+        "text": "**Step 1: Calculate notebook cost**\n4 × $3.75 = $15.00\n\n**Step 2: Calculate pen cost**\n6 × $1.25 = $7.50\n\n**Step 3: Total cost**\n$15.00 + $7.50 = $22.50\n\n**Step 4: Calculate change**\n$30.00 − $22.50 = **$7.50**",
+        "usage": {
+          "completion_tokens": 109,
+          "prompt_tokens": 74,
+          "total_tokens": 183,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "wall_seconds": 7.533
+      },
+      "lamq_11p4_distilled_cuda_target_only": {
+        "text": "## Change Calculation\n\n**Step 1: Notebook cost**\n4 × $3.75 = $15.00\n\n**Step 2: Pen cost**\n6 × $1.25 = $7.50\n\n**Step 3: Total cost**\n$15.00 + $7.50 = $22.50\n\n**Step 4: Change**\n$30.00 − $22.50 = **$7.50**",
+        "usage": {
+          "prompt_tokens": 74,
+          "completion_tokens": 110,
+          "total_tokens": 184
+        },
+        "wall_seconds": 8.69
+      }
+    },
+    {
+      "id": "qual_code",
+      "prompt": "Write a concise Python function `dedupe_preserve_order(items)` that removes duplicates from a list while preserving first-seen order, and give one example call.",
+      "max_tokens": 128,
+      "karlex_cuda_cache512_share0p5": {
+        "text": "## Solution\n\n```python\ndef dedupe_preserve_order(items):\n    seen = set()\n    result = []\n    for item in items:\n        if item not in seen:\n            seen.add(item)\n            result.append(item)\n    return result\n```\n\n### Example\n\n```python\n>>> dedupe_preserve_order([3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5])\n[3, 1, 4, 5, 9, 2, 6]\n```",
+        "usage": {
+          "completion_tokens": 128,
+          "prompt_tokens": 55,
+          "total_tokens": 183,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "wall_seconds": 8.38
+      },
+      "lamq_11p4_distilled_cuda_target_only": {
+        "text": "```python\ndef dedupe_preserve_order(items):\n    \"\"\"Remove duplicates from a list while preserving first-seen order.\"\"\"\n    seen = set()\n    result = []\n    for item in items:\n        if item not in seen:\n            seen.add(item)\n            result.append(item)\n    return result\n```\n\n**Example call:**\n\n```python\n>>> dedupe_preserve_order([3, 1, 3, 4, 2, 1, 5])\n[3, 1, 4, 2, 5]\n```\n\n**How it",
+        "usage": {
+          "prompt_tokens": 55,
+          "completion_tokens": 128,
+          "total_tokens": 183
+        },
+        "wall_seconds": 9.404
+      }
+    },
+    {
+      "id": "qual_multi",
+      "prompt": "Объясни в двух коротких предложениях на русском и на польском, зачем нужен кэш горячих экспертов в MoE-модели.",
+      "max_tokens": 160,
+      "karlex_cuda_cache512_share0p5": {
+        "text": "**Русский:**\nКэш горячих экспертов нужен для того, чтобы маршрутизатор MoE мог быстро определить, какие.expert-блоки («эксперты») будут активны для текущего токена, без повторного вычисления всех маршрутизирующих слоёв. Это сокращает задержку инференса, поскольку активация и загрузка весов соответствующих экспертов происходит из уже прогретого кэша, а не «с нуля».\n\n**Польский:**\nCache gorących ekspertów w modelu MoE służy do tego, aby router mógł szybko ustalić, które bloki-eksperci będą aktywne dla bieżącego tokena, bez ponownego obliczania wszystkich warstw routingowych. Dzięki temu wagi",
+        "usage": {
+          "completion_tokens": 160,
+          "prompt_tokens": 55,
+          "total_tokens": 215,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "wall_seconds": 8.749
+      },
+      "lamq_11p4_distilled_cuda_target_only": {
+        "text": "**RU:** Кэш горячих экспертов в MoE-модели нужен, чтобы не пересчитывать каждый раз веса и активации наиболее часто используемых experts, что сокращает задержку и вычислительные затраты. Это особенно важно, потому что в MoE на каждый токен активируется только подмножество experts, и повторное использование «горячих» из них даёт максимальный выигрыш.\n\n**PL:** Cache gorących expertów w modelach MoE jest potrzebny, żeby nie przeliczać za każdym razem wag i aktywacji najczęściej używanych experts, co skraca opóźnienie i obniża koszty obliczeń. Jest to kluczowe, bo w MoE na każdy token aktywowany jest tylko podłącz subset",
+        "usage": {
+          "prompt_tokens": 55,
+          "completion_tokens": 160,
+          "total_tokens": 215
+        },
+        "wall_seconds": 11.224
+      }
+    }
+  ]
+}

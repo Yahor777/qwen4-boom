@@ -18,7 +18,7 @@
     {
       "artifact": "karlex_llama_bench_t8.log",
       "status": "MEASURED",
-      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 \u00b1 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
+      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 ± 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
       "boundary": "not RX570, not Vulkan, not target RAM envelope"
     },
     {
@@ -60,7 +60,7 @@
     {
       "artifact": "lamq_cuda_smoke.json",
       "status": "MEASURED",
-      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 \u00d7 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
+      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 × 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
       "boundary": "CUDA/T4 research evidence only; not target Windows/RX570 gate; split mobile pack with Triton FWHT fallback (ninja absent)"
     },
     {
@@ -158,6 +158,18 @@
       "status": "BLOCKED_INSUFFICIENT_DISK_AND_RAM_ON_VM",
       "result": "Qwen/Qwen4-35B-A3B@c93e56b88723044caa5fb44d752795e41f7a0cc8 requires 113.647 GB (105.842 GiB, 33 safetensors shards, 1466 tensors), while T4 VM has 123.87 GiB total root disk (40.29 GiB free, max ~99.3 GiB even if all cached models deleted) and 31.34 GiB RAM + 0 swap. No fake BF16 reference created.",
       "boundary": "VM physical resource ceiling blocker; requires >=160 GB disk + >=128 GB RAM or remote shard-streaming"
+    },
+    {
+      "artifact": "QUALITY_MATRIX.json",
+      "status": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST",
+      "result": "Transparent 18-item dev screen (dev_prompts.jsonl, temp=0, thinking=off) on CUDA/T4: KarLex CUDA (cache=512, share=0.5) 17/18 (94.44%, failed ['math_train'], 34.29s; matches CPU diagnostic 17/18); LAMQ 11.4 Distilled target-only 16/18 (88.89%, failed ['math_train', 'code_squares'], 52.56s).",
+      "boundary": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST; CUDA/T4 research evidence only; NOT closed benchmark, NOT original BF16 parity proof, NOT Windows/RX570"
+    },
+    {
+      "artifact": "PAIRED_QUALITATIVE_PROBES.json",
+      "status": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST",
+      "result": "3 paired greedy qualitative probes (math, Python dedupe_preserve_order, RU+PL MoE cache explanation) comparing KarLex CUDA (cache=512, share=0.5) vs LAMQ 11.4 Distilled target-only with raw outputs.",
+      "boundary": "Qualitative diagnostic comparison only; CUDA/T4 not RX570"
     }
   ],
   "blueprint": {

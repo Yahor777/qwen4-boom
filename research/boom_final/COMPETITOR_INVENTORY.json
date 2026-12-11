@@ -21,7 +21,8 @@
       "publisher_claims": "accuracy 92.0 vs BF16 92.8, KLD 0.185, vision 83.3; PUBLISHER not locally reproduced",
       "package_bytes_with_q8_vision": 19907605440,
       "q8_vision_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
-      "local_dev_screen": "17/18 transparent dev prompts passed on CPU diagnostic; not original parity"
+      "local_dev_screen": "17/18 (94.44%, failed: ['math_train']) on CUDA/T4 (cache=512, share=0.5) and 17/18 on CPU diagnostic; MEASURED_DEV_SCREEN_NOT_CLOSED_TEST, not original parity",
+      "local_cuda_t4": "best VRAM<=3072 MiB: -c 2048 -ngl 99 -cmoe --moe-cache-mib 512 --moe-cache-cpu-share 0.5 (2961 MiB VRAM, 17.5-19.6 tok/s, 40.90% decode cache hit rate); strict cgroup 2GiB RAM + 100MB/s SSD + 2CPU PASS_CAPPED_SINGLE_REQUEST (2919 MiB VRAM, 8 tokens in 352.37s)"
     },
     {
       "id": "unsloth_ud_iq1s",
@@ -33,8 +34,9 @@
       "id": "lamq_mobile",
       "repo": "shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-3.5-17.1GB",
       "revision": "74eb1fbbc840858eb35ba496d12994561431c2fc",
-      "status": "MEASURED_CUDA_T4_SMOKE",
-      "size_boundary": "mobile text alone about 19.929GB locally; vision/MTP require compression or other tradeoff for decimal cap"
+      "status": "MEASURED_CUDA_T4_DIAGNOSTIC_REF__STRICT_CAP_OOM_BLOCKED",
+      "size_boundary": "mobile text alone about 19.929GB locally; vision/MTP require compression or other tradeoff for decimal cap",
+      "strict_cap_probe": "FAIL_OOM_KILLED (RC=137) at 23.16s under 2GiB RAM cgroup; uncapped VRAM 3729 MiB > 3072 MiB cap"
     },
     {
       "id": "lamq_11_8",
@@ -69,10 +71,11 @@
       "license_status": "HF license metadata absent; direct-download recipe only unless rights clarified",
       "package_bytes_with_vision4_and_mtp": 19042062800,
       "boundary": "exact package arithmetic verified; CUDA/T4 compatibility/performance measured, Windows/RX570 runtime unavailable",
-      "local_cuda_t4": "target-only 10.77-10.96 accepted tok/s, peak VRAM 11983MiB, RSS 12.40GiB; MTP exact steps1-3 but slower and step4 crash",
-      "publisher_claims": "publisher 263-item suite 85.17% vs BF16 87.07%, KL 0.0922 nats/token; PUBLISHER not locally reproduced"
+      "local_cuda_t4": "target-only 10.77-10.96 accepted tok/s, peak VRAM 11983MiB, RSS 12.40GiB; vision 4.0bpw stream PASS (10.97 tok/s); new MTP exact steps 1-3 but slower and step 4 CUDA illegal memory access; old drafter 6db9639 greedy exactness FAIL",
+      "publisher_claims": "publisher 263-item suite 85.17% vs BF16 87.07%, KL 0.0922 nats/token; PUBLISHER not locally reproduced",
+      "local_dev_screen": "16/18 (88.89%, failed: ['math_train', 'code_squares']) on CUDA/T4 target-only (--no-mtp); MEASURED_DEV_SCREEN_NOT_CLOSED_TEST, not original parity"
     }
   ],
   "comparison_rule": "fixed prompts/hardware/sampling; label publisher claims separately; no cherry-picked wins",
-  "updated_utc": "2026-12-11T20:09:22.110232Z"
+  "updated_utc": "2026-12-11T21:05:08.877937Z"
 }
