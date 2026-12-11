@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import mmap
+import os
 import struct
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -190,7 +192,11 @@ def write_encoded_stream(path: Path, row_ids: np.ndarray, payload: np.ndarray, m
 
 
 def build_direct_container(input_path: Path, output_path: Path, bits_per_value: float, scale_format: str, centers: np.ndarray, source_hashes: dict, require_complete: bool = True, decoder_weights_path: Path | None = None) -> dict:
-    """Streaming direct builder; input is row_id+fixed-payload records in any order."""
+    """Streaming direct builder; input is row_id+fixed-payload records in any order.
+
+    The destination is replaced only after the complete stream has been validated
+    and written, so a rejected rebuild never erases a previous good artifact.
+    """
     if input_path.resolve() == output_path.resolve():
         raise ValueError("input/output paths must differ")
     decoder_weight_bytes = decoder_weights_path.stat().st_size if decoder_weights_path is not None else 0
@@ -203,48 +209,56 @@ def build_direct_container(input_path: Path, output_path: Path, bits_per_value: 
     seen = bytearray((valid_end + 7) // 8)
     written = 0
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    with input_path.open("rb") as inp, output_path.open("wb") as out:
-        hdr = inp.read(ENCODED_STREAM_HEADER.size)
-        if len(hdr) != ENCODED_STREAM_HEADER.size:
-            raise ValueError("truncated encoded stream")
-        magic, version, stream_row_bytes, count, _reserved = ENCODED_STREAM_HEADER.unpack(hdr)
-        if magic != ENCODED_STREAM_MAGIC or version != VERSION or stream_row_bytes != row_bytes:
-            raise ValueError("invalid encoded stream header")
-        out.truncate(file_size)
-        for _ in range(count):
-            rid_raw = inp.read(4)
-            payload = inp.read(row_bytes)
-            if len(rid_raw) != 4 or len(payload) != row_bytes:
-                raise ValueError("truncated encoded row")
-            rid = struct.unpack("<I", rid_raw)[0]
-            h, local = head_for_row(int(rid))
-            bit = int(rid) // 8
-            mask = 1 << (int(rid) % 8)
-            if seen[bit] & mask:
-                raise ValueError(f"duplicate row_id {rid}")
-            seen[bit] |= mask
-            pos = payload_offset + int(layout["payload_offsets"][h]) + local * row_bytes
-            out.seek(pos)
-            out.write(payload)
-            written += 1
-        if inp.read(1):
-            raise ValueError("trailing bytes in encoded stream")
-    if require_complete and written != valid_end:
-        raise ValueError(f"incomplete direct production input: {written}/{valid_end}")
-    manifest = base_manifest(bits_per_value, scale_format, centers, "complete_direct_rows" if require_complete else "partial_direct_rows_diagnostic", written, source_hashes)
-    manifest.update({"layout": layout, "file_size": file_size})
-    mb = manifest_json(manifest)
-    if len(mb) > HEADER_BYTES - 128:
-        raise ValueError("direct manifest too large")
-    with output_path.open("r+b") as out:
-        out.seek(metadata_offset)
-        out.write(np.ascontiguousarray(centers, dtype=np.float32).astype("<f4").tobytes())
-        if decoder_weights_path is not None:
-            out.seek(metadata_offset + 4096)
-            out.write(decoder_weights_path.read_bytes())
-        header = bytearray(HEADER_BYTES)
-        HEADER_STRUCT.pack_into(header, 0, MAGIC, VERSION, HEADER_BYTES, VALID_ROW_END, metadata_offset, 0, payload_offset, file_size, len(mb))
-        header[128:128 + len(mb)] = mb
-        out.seek(0)
-        out.write(header)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{output_path.name}.", suffix=".tmp", dir=output_path.parent)
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        with input_path.open("rb") as inp, tmp_path.open("wb") as out:
+            hdr = inp.read(ENCODED_STREAM_HEADER.size)
+            if len(hdr) != ENCODED_STREAM_HEADER.size:
+                raise ValueError("truncated encoded stream")
+            magic, version, stream_row_bytes, count, _reserved = ENCODED_STREAM_HEADER.unpack(hdr)
+            if magic != ENCODED_STREAM_MAGIC or version != VERSION or stream_row_bytes != row_bytes:
+                raise ValueError("invalid encoded stream header")
+            out.truncate(file_size)
+            for _ in range(count):
+                rid_raw = inp.read(4)
+                payload = inp.read(row_bytes)
+                if len(rid_raw) != 4 or len(payload) != row_bytes:
+                    raise ValueError("truncated encoded row")
+                rid = struct.unpack("<I", rid_raw)[0]
+                h, local = head_for_row(int(rid))
+                bit = int(rid) // 8
+                mask = 1 << (int(rid) % 8)
+                if seen[bit] & mask:
+                    raise ValueError(f"duplicate row_id {rid}")
+                seen[bit] |= mask
+                pos = payload_offset + int(layout["payload_offsets"][h]) + local * row_bytes
+                out.seek(pos)
+                out.write(payload)
+                written += 1
+            if inp.read(1):
+                raise ValueError("trailing bytes in encoded stream")
+        if require_complete and written != valid_end:
+            raise ValueError(f"incomplete direct production input: {written}/{valid_end}")
+        manifest = base_manifest(bits_per_value, scale_format, centers, "complete_direct_rows" if require_complete else "partial_direct_rows_diagnostic", written, source_hashes)
+        manifest.update({"layout": layout, "file_size": file_size})
+        mb = manifest_json(manifest)
+        if len(mb) > HEADER_BYTES - 128:
+            raise ValueError("direct manifest too large")
+        with tmp_path.open("r+b") as out:
+            out.seek(metadata_offset)
+            out.write(np.ascontiguousarray(centers, dtype=np.float32).astype("<f4").tobytes())
+            if decoder_weights_path is not None:
+                out.seek(metadata_offset + 4096)
+                out.write(decoder_weights_path.read_bytes())
+            header = bytearray(HEADER_BYTES)
+            HEADER_STRUCT.pack_into(header, 0, MAGIC, VERSION, HEADER_BYTES, VALID_ROW_END, metadata_offset, 0, payload_offset, file_size, len(mb))
+            header[128:128 + len(mb)] = mb
+            out.seek(0)
+            out.write(header)
+        os.replace(tmp_path, output_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
     return manifest

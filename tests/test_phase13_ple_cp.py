@@ -96,8 +96,11 @@ def test_direct_builder_rejects_duplicates(tmp_path):
     stream = tmp_path / "rows.cpenc13"
     payload = rng.integers(0, 256, size=(2, 17), dtype=np.uint8)
     write_encoded_stream(stream, np.array([0, 0], dtype=np.uint32), payload)
+    out = tmp_path / "direct.bin"
+    out.write_bytes(b"previous-good-artifact")
     with pytest.raises(ValueError, match="duplicate"):
-        build_direct_container(stream, tmp_path / "direct.bin", 1.0, "log8", centers, {}, require_complete=False)
+        build_direct_container(stream, out, 1.0, "log8", centers, {}, require_complete=False)
+    assert out.read_bytes() == b"previous-good-artifact"
 
 
 def test_streaming_encoder_chunked_output(tmp_path):
@@ -210,3 +213,22 @@ def test_streaming_encoder_scale3_transport(tmp_path):
     q = reference[:, -1].astype(np.int64)
     want_indices = np.argmin(np.abs(q[:, None] - table.astype(np.int64)[None, :]), axis=1)
     np.testing.assert_array_equal(np.array(indices, dtype=np.int64), want_indices)
+
+
+
+def test_cps3_direct_builder_rejection_preserves_output(tmp_path):
+    from cp_format import CPS3_STREAM_MAGIC
+    from cps3_format import build_cps3_direct_container
+
+    rng = np.random.default_rng(53)
+    centers = rng.standard_normal((512, 2), dtype=np.float32)
+    scale_table = np.array([29, 32, 33, 34, 35, 36, 39, 44], dtype=np.uint8)
+    stream = tmp_path / "rows.cps3e13"
+    transport = rng.integers(0, 256, size=(2, 17), dtype=np.uint8)
+    transport[:, 16] %= 8
+    write_encoded_stream(stream, np.array([0, 0], dtype=np.uint32), transport, CPS3_STREAM_MAGIC)
+    out = tmp_path / "direct.bin"
+    out.write_bytes(b"previous-good-cps3-artifact")
+    with pytest.raises(ValueError, match="duplicate"):
+        build_cps3_direct_container(stream, out, centers, scale_table, {}, require_complete=False)
+    assert out.read_bytes() == b"previous-good-cps3-artifact"

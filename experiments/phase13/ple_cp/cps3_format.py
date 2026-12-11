@@ -9,7 +9,9 @@ Layout unit is an eight-row group within one head:
 from __future__ import annotations
 
 import mmap
+import os
 import struct
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -153,11 +155,14 @@ def build_cps3_direct_container(input_path: Path, output_path: Path, centers: np
     """Streaming random-order CPS3 direct builder.
 
     Input is a CPS3E13 stream whose per-row payload is 17 bytes: first16 CP1 trellis
-    code bytes, last byte the 3-bit scale index stored as uint8. Only the grouped
-    131-byte representation is written to the output direct file.
+    code bytes, last byte the 3-bit scale index stored as uint8. The destination is
+    replaced atomically only after successful validation and construction, so a
+    rejected rebuild never erases a previous good artifact.
     """
     from phase13_common import TOTAL_ROWS, VALID_ROW_END
 
+    if input_path.resolve() == output_path.resolve():
+        raise ValueError("input/output paths must differ")
     centers = np.ascontiguousarray(centers, dtype=np.float32)
     scale_table = np.ascontiguousarray(scale_table, dtype=np.uint8).reshape(-1)
     if centers.shape != (512, 2) or len(scale_table) != CPS3_SCALE_LEVELS:
@@ -171,76 +176,84 @@ def build_cps3_direct_container(input_path: Path, output_path: Path, centers: np
     seen = bytearray((valid_end + 7) // 8)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     written = 0
-    with input_path.open("rb") as inp, output_path.open("w+b") as out:
-        hdr = inp.read(ENCODED_STREAM_HEADER.size)
-        if len(hdr) != ENCODED_STREAM_HEADER.size:
-            raise ValueError("truncated encoded stream")
-        magic, version, row_bytes, count, _reserved = ENCODED_STREAM_HEADER.unpack(hdr)
-        if magic != CPS3_STREAM_MAGIC or version != VERSION or row_bytes != ENCODED_ROW_BYTES:
-            raise ValueError("invalid CPS3 encoded stream header")
-        out.truncate(file_size)
-        mm = mmap.mmap(out.fileno(), 0)
-        payload_view = None
-        try:
-            payload_view = memoryview(mm)[payload_offset:]
-            for _ in range(count):
-                rid_raw = inp.read(4)
-                rec = inp.read(row_bytes)
-                if len(rid_raw) != 4 or len(rec) != row_bytes:
-                    raise ValueError("truncated encoded row")
-                rid = struct.unpack("<I", rid_raw)[0]
-                h, local = head_for_row(int(rid))
-                bit = int(rid) // 8
-                mask = 1 << (int(rid) % 8)
-                if seen[bit] & mask:
-                    raise ValueError(f"duplicate row_id {rid}")
-                seen[bit] |= mask
-                write_cps3_row(payload_view, h, local, rec[:16], int(rec[16]), layout)
-                written += 1
-            if inp.read(1):
-                raise ValueError("trailing bytes in encoded stream")
-        finally:
-            if payload_view is not None:
-                payload_view.release()
-            mm.close()
-    if require_complete and written != valid_end:
-        raise ValueError(f"incomplete direct production input: {written}/{valid_end}")
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{output_path.name}.", suffix=".tmp", dir=output_path.parent)
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        with input_path.open("rb") as inp, tmp_path.open("w+b") as out:
+            hdr = inp.read(ENCODED_STREAM_HEADER.size)
+            if len(hdr) != ENCODED_STREAM_HEADER.size:
+                raise ValueError("truncated encoded stream")
+            magic, version, row_bytes, count, _reserved = ENCODED_STREAM_HEADER.unpack(hdr)
+            if magic != CPS3_STREAM_MAGIC or version != VERSION or row_bytes != ENCODED_ROW_BYTES:
+                raise ValueError("invalid CPS3 encoded stream header")
+            out.truncate(file_size)
+            mm = mmap.mmap(out.fileno(), 0)
+            payload_view = None
+            try:
+                payload_view = memoryview(mm)[payload_offset:]
+                for _ in range(count):
+                    rid_raw = inp.read(4)
+                    rec = inp.read(row_bytes)
+                    if len(rid_raw) != 4 or len(rec) != row_bytes:
+                        raise ValueError("truncated encoded row")
+                    rid = struct.unpack("<I", rid_raw)[0]
+                    h, local = head_for_row(int(rid))
+                    bit = int(rid) // 8
+                    mask = 1 << (int(rid) % 8)
+                    if seen[bit] & mask:
+                        raise ValueError(f"duplicate row_id {rid}")
+                    seen[bit] |= mask
+                    write_cps3_row(payload_view, h, local, rec[:16], int(rec[16]), layout)
+                    written += 1
+                if inp.read(1):
+                    raise ValueError("trailing bytes in encoded stream")
+            finally:
+                if payload_view is not None:
+                    payload_view.release()
+                mm.close()
+        if require_complete and written != valid_end:
+            raise ValueError(f"incomplete direct production input: {written}/{valid_end}")
 
-    import hashlib
-    manifest = {
-        "format": "PLE_CPS3_DIRECT",
-        "version": VERSION,
-        "row_width": WIDTH,
-        "heads": HEADS,
-        "coverage": "complete_direct_rows" if require_complete else "partial_direct_rows_diagnostic",
-        "row_count": written,
-        "valid_row_end": valid_end,
-        "total_rows_including_trailing_unaddressed": TOTAL_ROWS,
-        "trailing_unaddressed_rows": TOTAL_ROWS - valid_end,
-        "head_vocab_sizes": [int(x) for x in PLE_HEAD_VOCAB_SIZES],
-        "group_rows": CPS3_GROUP_ROWS,
-        "group_bytes": CPS3_GROUP_BYTES,
-        "scale_bits_per_row": CPS3_SCALE_BITS,
-        "scale_table_u8_log8_q": [int(x) for x in scale_table],
-        "shared_program_sha256_f32_centers": hashlib.sha256(centers.tobytes()).hexdigest(),
-        "collision_handling": "canonical row_id direct indexing; original hash collisions share row vectors exactly",
-        "source_hashes": source_hashes,
-        "layout": layout,
-        "file_size": file_size,
-    }
-    mb = manifest_json(manifest)
-    if len(mb) > HEADER_BYTES - 128:
-        raise ValueError("direct CPS3 manifest too large")
-    with output_path.open("r+b") as out:
-        out.seek(metadata_offset)
-        out.write(centers.astype("<f4").tobytes())
-        out.write(scale_table.tobytes())
-        if decoder_weights_path is not None:
-            out.seek(metadata_offset + 4096 + CPS3_SCALE_LEVELS)
-            out.write(decoder_weights_path.read_bytes())
-        header = bytearray(HEADER_BYTES)
-        HEADER_STRUCT.pack_into(header, 0, CPS3_MAGIC, VERSION, HEADER_BYTES, valid_end, metadata_offset, 0, payload_offset, file_size, len(mb))
-        header[128:128 + len(mb)] = mb
-        out.seek(0)
-        out.write(header)
+        import hashlib
+        manifest = {
+            "format": "PLE_CPS3_DIRECT",
+            "version": VERSION,
+            "row_width": WIDTH,
+            "heads": HEADS,
+            "coverage": "complete_direct_rows" if require_complete else "partial_direct_rows_diagnostic",
+            "row_count": written,
+            "valid_row_end": valid_end,
+            "total_rows_including_trailing_unaddressed": TOTAL_ROWS,
+            "trailing_unaddressed_rows": TOTAL_ROWS - valid_end,
+            "head_vocab_sizes": [int(x) for x in PLE_HEAD_VOCAB_SIZES],
+            "group_rows": CPS3_GROUP_ROWS,
+            "group_bytes": CPS3_GROUP_BYTES,
+            "scale_bits_per_row": CPS3_SCALE_BITS,
+            "scale_table_u8_log8_q": [int(x) for x in scale_table],
+            "shared_program_sha256_f32_centers": hashlib.sha256(centers.tobytes()).hexdigest(),
+            "collision_handling": "canonical row_id direct indexing; original hash collisions share row vectors exactly",
+            "source_hashes": source_hashes,
+            "layout": layout,
+            "file_size": file_size,
+        }
+        mb = manifest_json(manifest)
+        if len(mb) > HEADER_BYTES - 128:
+            raise ValueError("direct CPS3 manifest too large")
+        with tmp_path.open("r+b") as out:
+            out.seek(metadata_offset)
+            out.write(centers.astype("<f4").tobytes())
+            out.write(scale_table.tobytes())
+            if decoder_weights_path is not None:
+                out.seek(metadata_offset + 4096 + CPS3_SCALE_LEVELS)
+                out.write(decoder_weights_path.read_bytes())
+            header = bytearray(HEADER_BYTES)
+            HEADER_STRUCT.pack_into(header, 0, CPS3_MAGIC, VERSION, HEADER_BYTES, valid_end, metadata_offset, 0, payload_offset, file_size, len(mb))
+            header[128:128 + len(mb)] = mb
+            out.seek(0)
+            out.write(header)
+        os.replace(tmp_path, output_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
     return manifest
