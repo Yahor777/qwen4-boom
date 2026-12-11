@@ -198,14 +198,17 @@ def main():
         {"component": "DFlash2 llama-cli", "context": "2K", "mode": "dflash2_width4", "storage_bytes": compact_total, "resident_peak_bytes": (cli_dflash or {}).get("peak_rss_bytes", ""), "vram_peak_bytes": 0, "status": "MEASURED_CPU_VM_RSS", "evidence": "raw/dflash_stderr.txt; shared Xeon VM, no GPU"},
     ]
     for p in profiles:
+        context = "8K" if "c8k" in p.get("configuration", "") else "2K"
         for s in p["summaries"]:
+            mode = s.get("mode")
+            runs = sum(1 for r in p.get("raw_rows", []) if r.get("mode") == mode) or 1
             memory_rows.append({
-                "component": "llama-server", "context": "2K", "mode": f"width{p['width'] or 'smoke'}_{s.get('mode')}",
-                "storage_bytes": compact_total if s.get("mode") == "speculative" else compact_total - draft,
+                "component": "llama-server", "context": context, "mode": f"width{p['width'] or 'smoke'}_{mode}",
+                "storage_bytes": compact_total if mode == "speculative" else compact_total - draft,
                 "resident_peak_bytes": s.get("peak_process_rss_bytes_observed") or "",
                 "vram_peak_bytes": s.get("peak_vram_bytes") or 0,
                 "status": "MEASURED_CPU_VM_RSS" if s.get("peak_process_rss_bytes_observed") else "BLOCKED",
-                "evidence": p["directory"] + "/benchmark_summary.json; single-run CPU VM diagnostic",
+                "evidence": p["directory"] + f"/benchmark_summary.json; {runs}-run CPU VM diagnostic",
             })
     memory_rows += [
         {"component": "PLE full direct PLERC1/PVQ17 replacement", "context": "storage", "mode": "custom_diagnostic", "storage_bytes": 2721198080, "resident_peak_bytes": "BLOCKED_NOT_RUN_FULL", "vram_peak_bytes": "", "status": "ANALYTICAL_LAYOUT_QUALITY_NO_GO", "evidence": "PR42 direct layout; full conversion estimated >16h on this VM at measured pilot rate"},
