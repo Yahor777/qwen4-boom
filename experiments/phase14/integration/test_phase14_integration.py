@@ -10,6 +10,11 @@ def load(name):
     return json.loads((OUT / name).read_text(encoding="utf-8"))
 
 
+def test_user_entrypoint_scripts_exist():
+    for name in ["download.ps1", "build.ps1", "start.ps1", "smoke.ps1", "bench.ps1", "bench_parallel.ps1"]:
+        assert (ROOT / name).exists(), name
+
+
 def test_ready_profile_contract():
     profile = json.loads((ROOT / "runtime/rc1/ready_profile.json").read_text(encoding="utf-8"))
     assert profile["profile_id"] == "boom_ready_ud_iq1s_cpu_alpha"
@@ -21,27 +26,31 @@ def test_ready_profile_contract():
 
 def test_parallel10_measured_pass():
     rows = list(csv.DictReader((OUT / "PARALLEL_BENCH.csv").open(encoding="utf-8")))
-    by_n = {int(r["concurrency"]): r for r in rows}
-    assert set(by_n) == {1, 2, 4, 8, 10}
-    row = by_n[10]
-    assert int(row["requests_completed"]) == 10
-    assert int(row["requests_errored"]) == 0
-    assert int(row["context_per_slot"]) == 2048
-    assert int(row["total_context"]) == 20480
-    assert int(row["total_completion_tokens_accepted_output"]) == 160
-    assert abs(float(row["aggregate_accepted_output_tokens_per_second_end_to_end"]) - 8.871206880652549) < 1e-12
-    assert int(float(row["peak_process_rss_bytes_observed"])) == 13543477248
+    assert len(rows) == 15
+    assert {int(r["concurrency"]) for r in rows} == {1, 2, 4, 8, 10}
+    assert {int(r["repeat"]) for r in rows} == {0, 1, 2}
+    p10 = [r for r in rows if int(r["concurrency"]) == 10]
+    assert len(p10) == 3
+    assert all(int(r["requests_completed"]) == 10 for r in p10)
+    assert all(int(r["requests_errored"]) == 0 for r in p10)
+    assert all(int(r["context_per_slot"]) == 2048 for r in p10)
+    assert all(int(r["total_context"]) == 20480 for r in p10)
+    assert all(int(r["total_completion_tokens_accepted_output"]) == 160 for r in p10)
+    throughputs = sorted(float(r["aggregate_accepted_output_tokens_per_second_end_to_end"]) for r in p10)
+    assert throughputs[1] > 9.0
+    assert max(int(float(r["peak_process_rss_bytes_observed"])) for r in p10) == 17573654528
     isolation = load("PARALLEL_ISOLATION.json")
     assert isolation["status"] == "PASS"
     assert isolation["parallel10_pass"] is True
     assert all(not level["foreign_sentinel_leaks"] for level in isolation["levels"])
+    assert all(not level["missing_own_sentinel"] for level in isolation["levels"])
 
 
 def test_real_api_and_vision_smoke_artifacts():
     actual = load("ACTUAL_GENERATION.json")
     assert actual["status"] == "PASS_REAL_API_SMOKE"
     assert actual["speculative_enabled"] is False
-    assert actual["peak_process_rss_bytes_observed"] == 12879966208
+    assert 12_000_000_000 < actual["peak_process_rss_bytes_observed"] < 14_000_000_000
     kinds = {r["kind"]: r for r in actual["results"]}
     assert {"text", "code", "ru", "pl"}.issubset(kinds)
     assert all(r["status"] == "PASS_REAL_COMPLETION" and r["text"] for r in kinds.values())

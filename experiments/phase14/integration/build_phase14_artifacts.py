@@ -94,6 +94,12 @@ def main():
 
     for name in ["PARALLEL_BENCH.csv", "PARALLEL_REQUESTS.jsonl", "PARALLEL_ISOLATION.json", "MEMORY_TRACE.csv"]:
         copy_required(PAR / name, OUT / name)
+    for tag, directory in [("C8K", RAW / "parallel-bench-vm-c8k"), ("C32K_SINGLE", RAW / "parallel-bench-vm-c32k-single")]:
+        if directory.exists():
+            for name in ["PARALLEL_BENCH.csv", "PARALLEL_REQUESTS.jsonl", "PARALLEL_ISOLATION.json", "MEMORY_TRACE.csv"]:
+                src = directory / name
+                if src.exists():
+                    copy_required(src, OUT / (name.replace("PARALLEL_", f"PARALLEL_{tag}_") if name.startswith("PARALLEL_") else f"{tag}_{name}"))
     write_json(OUT / "ACTUAL_GENERATION.json", actual)
     write_json(OUT / "VISION_SMOKE.json", vision)
 

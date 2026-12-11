@@ -9,7 +9,7 @@ CONTINUE with Boom-Ready as an external-weight diagnostic baseline. It is runnab
 - Text API smoke: PASS for stream text plus non-stream code/RU/PL completions on real SHA-verified external GGUF weights.
 - Vision API smoke: PASS on synthetic image with real BF16 mmproj execution; this is not a vision quality benchmark.
 - Parallel API: PASS for 1/2/4/8/10 simultaneous clients, one server/model load, `--parallel N`, 2048 context per slot, 16 completion tokens each, no errors and no foreign sentinel leakage.
-- Parallel10 measured end-to-end aggregate accepted-output throughput: 8.871 tok/s; per-request avg 0.893 tok/s; p95 completion latency 18.032s; peak RSS 13,543,477,248 bytes. This is a shared-Xeon CPU VM measurement, not RX570 evidence.
+- Parallel10 measured end-to-end aggregate accepted-output throughput: 9.676 tok/s; per-request avg 0.970 tok/s; p95 completion latency 16.533s; peak RSS 17,573,654,528 bytes. This is a shared-Xeon CPU VM measurement, not RX570 evidence.
 - Speculative decoding is disabled by default because Phase13 strict greedy exactness remains FAIL for DFlash2/native MTP. The ngram repetition exact PASS is narrow and does not repair DFlash2.
 
 ## LAMQ decision

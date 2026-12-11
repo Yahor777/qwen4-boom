@@ -1,0 +1,181 @@
+{
+  "schema": "qwen4boom.phase13.spec_exactness.v1",
+  "status": "FAIL",
+  "interpretation": "exact generated text/reasoning equality at temperature=0/top_k=1; numeric logits equality is not measured",
+  "comparisons": [
+    {
+      "width": 1,
+      "repeat": 0,
+      "prompt_index": 0,
+      "exact_equal": false,
+      "common_prefix_chars": 78,
+      "baseline_chars": 145,
+      "speculative_chars": 127,
+      "baseline_finish_reason": "stop",
+      "speculative_finish_reason": "stop"
+    }
+  ],
+  "configs": [
+    {
+      "label": "baseline",
+      "speculative": false,
+      "width": 0,
+      "command": [
+        "/tmp/llama-master-latest-build/bin/llama-server",
+        "-m",
+        "/home/ubuntu/qwen4-boom-models/unsloth__Qwen4-35B-A3B-GGUF/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+        "-c",
+        "2048",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "9961",
+        "--parallel",
+        "1",
+        "--metrics",
+        "-t",
+        "8",
+        "-ngl",
+        "0",
+        "--lazy-mode",
+        "on",
+        "--load-mode",
+        "mmap",
+        "--reasoning-effort",
+        "off"
+      ],
+      "rows": [
+        {
+          "content": "Compression reduces the size of data or materials by removing redundancy or applying pressure, making storage and transport more efficient.",
+          "reasoning_content": "",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 23,
+            "prompt_tokens": 30,
+            "total_tokens": 53,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 30,
+            "prompt_ms": 1268.877,
+            "prompt_per_token_ms": 42.295899999999996,
+            "prompt_per_second": 23.642953572332072,
+            "predicted_n": 23,
+            "predicted_ms": 1747.727,
+            "predicted_per_token_ms": 79.44213636363637,
+            "predicted_per_second": 12.587778297182568
+          },
+          "label": "baseline",
+          "repeat": 0,
+          "prompt_index": 0,
+          "metrics_delta": {
+            "prompt_tokens_total": 30.0,
+            "predicted_tokens_seconds": 12.5878,
+            "n_busy_slots_per_decode": 1.0,
+            "tokens_predicted_seconds_total": 1.74773,
+            "spec_decode_num_draft_tokens_total": 0.0,
+            "requests_deferred": 0.0,
+            "tokens_predicted_total": 23.0,
+            "n_tokens_max": 52.0,
+            "prompt_tokens_seconds": 23.6824,
+            "prompt_seconds_total": 1.26676,
+            "spec_decode_num_accepted_tokens_total": 0.0,
+            "n_decode_total": 25.0,
+            "prompt_tokens_cached_total": 0.0,
+            "spec_decode_num_drafts_total": 0.0,
+            "requests_processing": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "label": "dflash_w1",
+      "speculative": true,
+      "width": 1,
+      "command": [
+        "/tmp/llama-master-latest-build/bin/llama-server",
+        "-m",
+        "/home/ubuntu/qwen4-boom-models/unsloth__Qwen4-35B-A3B-GGUF/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+        "-c",
+        "2048",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "9962",
+        "--parallel",
+        "1",
+        "--metrics",
+        "-t",
+        "8",
+        "-ngl",
+        "0",
+        "--lazy-mode",
+        "on",
+        "--load-mode",
+        "mmap",
+        "--reasoning-effort",
+        "off",
+        "--spec-type",
+        "draft-dflash2",
+        "--spec-draft-n-max",
+        "1",
+        "-md",
+        "/home/ubuntu/qwen4-boom-models/gufo-org__Qwen4-35B-A3B-DFlash2-GGUF/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf",
+        "-ngld",
+        "0"
+      ],
+      "rows": [
+        {
+          "content": "Compression reduces the size of data or materials by removing redundancy, making storage and transmission more efficient.",
+          "reasoning_content": "",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 20,
+            "prompt_tokens": 30,
+            "total_tokens": 50,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 30,
+            "prompt_ms": 1009.688,
+            "prompt_per_token_ms": 33.65626666666667,
+            "prompt_per_second": 29.712148703361834,
+            "predicted_n": 20,
+            "predicted_ms": 2324.322,
+            "predicted_per_token_ms": 122.33273684210526,
+            "predicted_per_second": 8.17442677907794,
+            "draft_n": 16,
+            "draft_n_accepted": 4
+          },
+          "label": "dflash_w1",
+          "repeat": 0,
+          "prompt_index": 0,
+          "metrics_delta": {
+            "prompt_tokens_total": 30.0,
+            "predicted_tokens_seconds": 8.17443,
+            "n_busy_slots_per_decode": 1.0,
+            "tokens_predicted_seconds_total": 2.32432,
+            "spec_decode_num_draft_tokens_total": 16.0,
+            "requests_deferred": 0.0,
+            "tokens_predicted_total": 20.0,
+            "n_tokens_max": 50.0,
+            "prompt_tokens_seconds": 29.7896,
+            "spec_decode_num_accepted_tokens_per_pos_total": 4.0,
+            "prompt_seconds_total": 1.00706,
+            "spec_decode_num_accepted_tokens_total": 4.0,
+            "n_decode_total": 19.0,
+            "prompt_tokens_cached_total": 0.0,
+            "spec_decode_num_drafts_total": 16.0,
+            "requests_processing": 0.0
+          }
+        }
+      ]
+    }
+  ]
+}

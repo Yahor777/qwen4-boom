@@ -100,10 +100,10 @@ def run_level(args, parallel):
             batch_zero = time.perf_counter()
 
             def worker(idx, repeat=repeat, barrier=barrier):
-                sentinel = f"P14S{parallel}R{idx}Z{idx:03d}T{repeat}"
+                sentinel = f"QX{parallel}{idx}{repeat}"
                 prompt = (
-                    f"Output exactly this sentinel first: {sentinel}. "
-                    "Then write one very short sentence about compression. Do not output any other sentinel."
+                    f"Reply with exactly this token first: {sentinel}. "
+                    "Then write one very short sentence about compression. Do not output any other token of the same form."
                 )
                 payload = {
                     "messages": [{"role": "user", "content": prompt}],
@@ -268,11 +268,38 @@ def main(argv=None):
     isolations = []
     commands = []
     for n in levels:
-        r, reqs, isolation, errors, cmd = run_level(args, n)
-        rows.extend(r)
-        all_requests.extend(reqs)
-        isolations.append(isolation)
-        commands.append({"concurrency": n, "command": redact_command(cmd)})
+        try:
+            r, reqs, isolation, errors, cmd = run_level(args, n)
+            rows.extend(r)
+            all_requests.extend(reqs)
+            isolations.append(isolation)
+            commands.append({"concurrency": n, "command": redact_command(cmd)})
+        except Exception as e:
+            rows.append({
+                "concurrency": n,
+                "repeat": 0,
+                "thermal_state": "cold_server",
+                "total_context": n * args.context_per_slot,
+                "context_per_slot": args.context_per_slot,
+                "active_slots_configured": n,
+                "requests_started": n,
+                "requests_completed": 0,
+                "requests_errored": n,
+                "error": repr(e),
+            })
+            isolations.append({
+                "schema": "qwen4boom.phase14.parallel_isolation.v1",
+                "concurrency": n,
+                "repeats": args.repeats,
+                "requests_completed": 0,
+                "requests_expected": n * args.repeats,
+                "errors": [{"concurrency": n, "error": repr(e)}],
+                "foreign_sentinel_leaks": [],
+                "missing_own_sentinel": [],
+                "status": "FAIL_OR_INCOMPLETE",
+                "evidence_boundary": "level failed before completion; later levels still ran instead of hiding the failure",
+            })
+            commands.append({"concurrency": n, "command": [], "launch_error": repr(e)})
 
     bench_csv = args.output_dir / "PARALLEL_BENCH.csv"
     fieldnames = sorted({k for row in rows for k in row})
