@@ -104,7 +104,8 @@ def main():
         manifest["layers"][str(layer)] = entry
         print(f"layer {layer} k{k} {sel_kind}: {entry['bytes']/1e6:.1f}MB total so far {manifest['total_bytes']/1e9:.3f}GB ({time.time()-t0:.0f}s)", flush=True)
     manifest["runtime_s"] = time.time() - t0
-    (outdir / "PACKED_MANIFEST.json").write_text(json.dumps(manifest, indent=1))
+    manifest_name = "PACKED_MANIFEST.json" if not args.layers else f"PACKED_MANIFEST_layers_{args.layers.replace(',', '-')}.json"
+    (outdir / manifest_name).write_text(json.dumps(manifest, indent=1))
     print("done", time.time() - t0, "total", manifest["total_bytes"] / 1e9, "GB", flush=True)
 
 
