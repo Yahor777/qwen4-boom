@@ -9,6 +9,7 @@ uses the original table, teacher activations, or this encoder.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import struct
@@ -23,6 +24,14 @@ from cp_format import CPS3_STREAM_MAGIC, ENCODED_STREAM_MAGIC, write_encoded_str
 from cp_trellis import convert_bf16_cp_payload_to_log8, encode_cp_rows_native, load_hyb_lut
 
 ROW_BYTES = WIDTH * 2
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def _stream_row_bytes(bits_per_value: float, scale_format: str) -> int:
@@ -68,6 +77,8 @@ def encode_stream(raw_path: Path, output_path: Path, bits_per_value: float, scal
             "input_offset": input_offset,
             "input_path": str(raw_path.resolve()),
             "input_size_bytes": raw_path.stat().st_size,
+            "input_sha256": _sha256_file(raw_path),
+            "hyb_lut_sha256": hashlib.sha256(np.ascontiguousarray(lut).tobytes()).hexdigest(),
         }
         mp = checkpoint_dir / "checkpoint_params.json"
         if mp.exists() and json.loads(mp.read_text()) != params:

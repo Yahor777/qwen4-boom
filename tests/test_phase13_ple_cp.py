@@ -275,7 +275,15 @@ def test_streaming_encoder_checkpoint_resume_reuses_completed_chunks(tmp_path, m
         encode_stream(raw, out, 1.0, "log8", chunk_rows=2, max_rows=4, allow_partial_raw=True, threads=1, checkpoint_dir=ck)
     assert list(ck.glob("*.chunk*.bin"))
 
+    original_raw = raw.read_bytes()
+    mutated = bytearray(original_raw)
+    mutated[-1] ^= 1
+    raw.write_bytes(bytes(mutated))
     monkeypatch.setattr(sce, "encode_cp_rows_native", real_encode)
+    with pytest.raises(ValueError, match="checkpoint parameters"):
+        encode_stream(raw, out, 1.0, "log8", chunk_rows=2, max_rows=4, allow_partial_raw=True, threads=1, checkpoint_dir=ck)
+    raw.write_bytes(original_raw)
+
     result = encode_stream(raw, out, 1.0, "log8", chunk_rows=2, max_rows=4, allow_partial_raw=True, threads=1, checkpoint_dir=ck)
     assert result["checkpoint_chunks_reused"] == 1
 
