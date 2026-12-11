@@ -117,3 +117,19 @@ def test_review_regressions_runtime_reasoning_clipping_and_safe_code_check():
     arith = next(r for r in screen["records"] if r["codec"] == "bf16_exact" and r["task"] == "arith_json")
     assert arith["response"].strip().startswith("{")
 
+
+
+def test_review_round2_regressions():
+    gen_src = (ROOT / "experiments/phase13/quality/run_generation_screen.py").read_text()
+    assert "OUT / Path(r[\"log\"]).name" in gen_src
+    assert "fn.args.kwonlyargs" in gen_src
+    downstream_src = (ROOT / "experiments/phase13/quality/run_ple_downstream.py").read_text()
+    assert "validate_metrics_only_run(codec)" in downstream_src
+    assert "stale fingerprint; rerun without --metrics-only" in downstream_src
+    import sys
+    sys.path.insert(0, str(ROOT / "experiments/phase13/quality"))
+    import run_generation_screen as gen
+    assert gen.safe_add_unit_test("def add(a,b):\n    return a+b")
+    assert not gen.safe_add_unit_test("def add(a,b,*,c):\n    return a+b")
+    assert not gen.safe_add_unit_test("def add(a,b,*rest):\n    return a+b")
+

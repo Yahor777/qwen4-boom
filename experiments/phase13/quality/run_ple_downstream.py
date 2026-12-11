@@ -159,6 +159,18 @@ def run_codec(codec: str, timeout=240, force=False):
     return result
 
 
+def validate_metrics_only_run(codec: str):
+    run = DATA / "downstream" / codec
+    fp_path = run / "fingerprint.json"
+    tokens_path = run / "tokens.csv"
+    if not fp_path.exists() or not tokens_path.exists():
+        raise RuntimeError(f"metrics-only run for {codec} is missing fingerprint or tokens.csv")
+    stored = json.loads(fp_path.read_text())
+    current = fingerprint(codec)
+    if stored != current:
+        raise RuntimeError(f"metrics-only run for {codec} has a stale fingerprint; rerun without --metrics-only")
+
+
 def read_tokens(path: Path):
     rows = []
     with path.open() as f:
@@ -231,6 +243,8 @@ def main():
         codecs.insert(0, "bf16_exact")
     runs = {}
     if args.metrics_only:
+        for codec in codecs:
+            validate_metrics_only_run(codec)
         runs = {codec: {"wall_s": 0.0, "peak_vram_mib": 0, "reused": True, "metrics_only": True} for codec in codecs}
     else:
         for codec in codecs:
