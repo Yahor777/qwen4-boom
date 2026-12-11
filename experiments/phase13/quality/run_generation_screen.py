@@ -64,6 +64,17 @@ def encode_rows(codec, ids):
     if codec == "pvq17_m17":
         q, _ = enc.pvq17_encode(rows, ids.astype(np.uint32))
         return q.astype(np.float32)
+    if codec in ("cps3_hybrid_exc", "cp2_mlp33"):
+        phase14 = str(ROOT / "experiments/phase14/quality")
+        if phase14 not in sys.path:
+            sys.path.insert(0, phase14)
+        if codec == "cps3_hybrid_exc":
+            import build_cps3_replacements as builder
+        else:
+            import build_cp2_replacements as builder
+        transport, _encode_s = builder.encode_selected_rows(ids.astype(np.uint32), batch_rows=max(1, len(ids)))
+        decoded, _info = builder.decode_hybrid(ids.astype(np.uint32), transport)
+        return decoded.astype(np.float32)
     raise KeyError(codec)
 
 def extend_cache(codec, path, new_ids):
