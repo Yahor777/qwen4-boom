@@ -185,7 +185,9 @@ def main() -> None:
     exc_container = read_exception_container(RESEARCH / "cp1p0_s3_exact_exceptions.pleexc13")
     ez = np.load(RESEARCH / "EXCEPTION_TEST_VECTORS.npz")
     egot, ehit = decode_exception_rows(exc_container, ez["row_ids_u32"])
-    check("exception_vectors_decode_exact", np.all(ehit) and np.array_equal(egot, ez["decoded_f32"]))
+    check("exception_hit_vectors_decode_exact", np.all(ehit) and np.array_equal(egot, ez["decoded_f32"]))
+    qgot, qhit = decode_exception_rows(exc_container, ez["query_row_ids_u32"])
+    check("exception_mixed_hit_miss_vectors_decode_exact", np.array_equal(qhit.astype(np.uint8), ez["expected_hits_u8"]) and np.array_equal(qgot, ez["expected_decoded_f32"]) and int(np.sum(ez["expected_hits_u8"])) == 256 and int(len(ez["expected_hits_u8"]) - np.sum(ez["expected_hits_u8"])) == 128)
 
     downstream = readcsv("PLE_DOWNSTREAM.csv")
     cp_rows = [x for x in downstream if x["candidate"].startswith("cp")]

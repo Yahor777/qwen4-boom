@@ -28,7 +28,7 @@ Exact exception-memory component:
   - size5,883,736 bytes = 4096-byte header + 22,614×256 exact BF16 row bytes + 22,614×4 sorted uint32 row-id bytes
   - SHA256 `9ce711c35db1002c380f013691ebea1b7212ac7a1cdea68b4293591166e9545f`
   - every stored row bit-verified against pinned canonical GGUF (`canonical_gguf_value_mismatches=0`)
-- vectors: `research/phase13/ple_cp/EXCEPTION_TEST_VECTORS.npz`, SHA256 `357446db4f35364d6889c36e9bdc3c84c8f0cb092a0c7f8fda98103d7ddb8b41`
+- vectors: `research/phase13/ple_cp/EXCEPTION_TEST_VECTORS.npz`, SHA256 `c3280ffb827d1df42f8cf60de7bba86a6d447d497b99ecab8c9118026f345ee5` (256 hit rows plus128 deterministic miss queries with expected hit flags/output)
 - lookup: sorted canonical row ids + binary search; hit uses exact BF16 row and bypasses CPMLP for that row, miss uses complete CPS3+denoiser fallback
 - native mixed hit/miss lookup measured p50 около100–135ns for2048 accesses in the small artifact; this does not include fallback decode on miss
 - combined physical bytes: **2,626,119,512**; effective **16.412009 bytes/row**; complete projection **9,889,378,744 bytes**, margin **110,621,256 bytes**

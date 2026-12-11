@@ -119,7 +119,7 @@ Physical artifacts:
 - coordinate-only ablation decoder `cp1p0_s3_coordinate_mlp_denoiser.cpmlp13` SHA256 `3d3cc6f62ce4c51aa30dedd624d7b424014eb8c613f158be6a6dfc7240d2a61d`
 - compact vectors `CPS3_TEST_VECTORS.npz` SHA256 `77b994b9b83504e785ab0fed820948b4f1632d63f278a3576f3a62e42762a3fd`
 - exact exception memory `cp1p0_s3_exact_exceptions.pleexc13` SHA256 `9ce711c35db1002c380f013691ebea1b7212ac7a1cdea68b4293591166e9545f` (22,614 rows, 5,883,736 bytes)
-- exact exception vectors `EXCEPTION_TEST_VECTORS.npz` SHA256 `357446db4f35364d6889c36e9bdc3c84c8f0cb092a0c7f8fda98103d7ddb8b41`
+- exact exception vectors `EXCEPTION_TEST_VECTORS.npz` SHA256 `c3280ffb827d1df42f8cf60de7bba86a6d447d497b99ecab8c9118026f345ee5`
 - fallback sparse `cp1p0_log8_bounded.plecp13` SHA256 `19fca64e3bece7f889e527f02bfd531e1b7d8e3a0c7ebbf9d94d50a3217cddc3`
 - fallback decoder `cp1p0_mlp_denoiser.cpmlp13` SHA256 `33ed4e2ec8ebadcb0f60b1af463aa143f544cf064a7e8251fc544f5ecdf89e91`
 - high-rate sparse `cp2p0_log8_bounded.plecp13` SHA256 `d2a941c42894b53822ae2772792a5c20de7cf3f4bc84850c0e06021685d45651`

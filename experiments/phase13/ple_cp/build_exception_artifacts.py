@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from phase13_common import OUT, ROOT, bf16_bits, json_dump, load_all, sha256_file, write_csv
+from phase13_common import OUT, ROOT, VALID_ROW_END, bf16_bits, json_dump, load_all, sha256_file, write_csv
 from exception_memory_format import read_exception_container, write_exception_container, decode_exception_rows
 from cp_trellis import compile_native_encoder
 from phase11_common import savez_deterministic
@@ -69,6 +69,18 @@ def main() -> None:
     sample_decoded, sample_hit = decode_exception_rows(container, sample_ids)
     if not np.all(sample_hit):
         raise AssertionError("sample exception lookup miss")
+    exception_id_set = {int(x) for x in row_ids}
+    miss_ids_list = []
+    rid = int(VALID_ROW_END) - 1
+    while len(miss_ids_list) < 128:
+        if rid not in exception_id_set:
+            miss_ids_list.append(rid)
+        rid -= 1
+    miss_ids = np.array(miss_ids_list, dtype=np.uint32)
+    query_ids = np.concatenate([sample_ids.astype(np.uint32), miss_ids])
+    query_expected, query_hits = decode_exception_rows(container, query_ids)
+    if not np.all(query_hits[:len(sample_ids)]) or np.any(query_hits[len(sample_ids):]):
+        raise AssertionError("mixed hit/miss exception vectors are inconsistent")
     vec = OUT / "EXCEPTION_TEST_VECTORS.npz"
     savez_deterministic(
         vec,
@@ -76,6 +88,10 @@ def main() -> None:
         decoded_f32=sample_decoded.astype(np.float32),
         bf16_bits_u16=container["payload_bits"][sample_pos].astype(np.uint16),
         selected_positions_u32=sample_pos.astype(np.uint32),
+        miss_row_ids_u32=miss_ids,
+        query_row_ids_u32=query_ids.astype(np.uint32),
+        expected_hits_u8=query_hits.astype(np.uint8),
+        expected_decoded_f32=query_expected.astype(np.float32),
     )
 
     size = int(info["size_bytes"])
@@ -84,7 +100,7 @@ def main() -> None:
         "row_count": int(len(row_ids)),
         "size_bytes": size,
         "sha256": sha256_file(out_path),
-        "test_vectors": {"path": vec.name, "size_bytes": vec.stat().st_size, "sha256": sha256_file(vec), "rows": int(len(sample_ids))},
+        "test_vectors": {"path": vec.name, "size_bytes": vec.stat().st_size, "sha256": sha256_file(vec), "rows": int(len(sample_ids)), "hit_rows": int(len(sample_ids)), "miss_rows": int(len(miss_ids))},
         "roundtrip_mismatches": mismatches,
         "canonical_gguf_value_mismatches": canonical_mismatches,
         "complete_projection_with_phase13_coordinated_nonple_bytes": BASE_COMPLETE_PROJECTION + size,
