@@ -357,3 +357,15 @@ def test_streaming_encoder_rejects_overlapping_output_writer(tmp_path, monkeypat
     assert not thread.is_alive()
     assert not errors
     assert out.exists()
+
+
+def test_torch_encoder_rejects_nonpositive_batch_rows():
+    pytest.importorskip("torch")
+    from cp_trellis import load_hyb_lut
+    from torch_cp_encoder import encode_cp_rows_torch
+
+    _centers, lut = load_hyb_lut()
+    rows = np.zeros((1, WIDTH), dtype=np.float32)
+    for batch_rows in (0, -1):
+        with pytest.raises(ValueError, match="batch_rows"):
+            encode_cp_rows_torch(rows, lut, 1.0, "bf16", device="cpu", batch_rows=batch_rows)

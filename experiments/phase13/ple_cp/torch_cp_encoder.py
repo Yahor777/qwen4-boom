@@ -138,6 +138,8 @@ def pack_scale_batched(alpha: np.ndarray, scale_format: str) -> np.ndarray:
 def encode_cp_rows_torch(rows: np.ndarray, lut: np.ndarray, bits_per_value: float, scale_format: str, device: str = "cuda", batch_rows: int = 32) -> tuple[np.ndarray, float]:
     """Encode rows in CUDA-sized batches and return the same payload layout as the native encoder."""
     rows = np.asarray(rows, dtype=np.float32)
+    if batch_rows <= 0:
+        raise ValueError("batch_rows must be positive")
     step_bits = step_bits_for_bpp(bits_per_value)
     code_len = cp_code_bytes(bits_per_value)
     scale_len = 1 if scale_format == "log8" else 2
