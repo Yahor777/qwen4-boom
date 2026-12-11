@@ -22,6 +22,31 @@ def http_json(url, payload=None, timeout=30):
         return json.loads(r.read().decode("utf-8"))
 
 
+def http_text(url, timeout=10):
+    with urllib.request.urlopen(url, timeout=timeout) as r:
+        return r.read().decode("utf-8", errors="replace")
+
+
+def parse_metrics(text):
+    import re
+    out = {}
+    for line in text.splitlines():
+        m = re.match(r"llamacpp:([A-Za-z0-9_]+)(?:\{[^}]*\})?\s+([0-9.eE+-]+)$", line.strip())
+        if m:
+            try:
+                out[m.group(1)] = float(m.group(2))
+            except ValueError:
+                pass
+    return out
+
+
+def get_metrics(base):
+    try:
+        return parse_metrics(http_text(base + "/metrics", timeout=5))
+    except Exception:
+        return {}
+
+
 def wait_ready(base, proc, timeout_s):
     deadline = time.time() + timeout_s
     while time.time() < deadline:
@@ -91,8 +116,11 @@ def run_config(args, label, speculative, width, port):
         wait_ready(base, proc, args.startup_timeout)
         for repeat in range(args.repeats):
             for prompt_index, prompt in enumerate(args.prompts):
+                before_metrics = get_metrics(base)
                 row = request_one(base, prompt, args.max_tokens, args.request_timeout, args.enable_thinking)
-                row.update({"label": label, "repeat": repeat, "prompt_index": prompt_index})
+                after_metrics = get_metrics(base)
+                metric_delta = {k: after_metrics.get(k, 0.0) - before_metrics.get(k, 0.0) for k in set(after_metrics) | set(before_metrics)}
+                row.update({"label": label, "repeat": repeat, "prompt_index": prompt_index, "metrics_delta": metric_delta})
                 rows.append(row)
     finally:
         proc.terminate()

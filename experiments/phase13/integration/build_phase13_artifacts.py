@@ -251,6 +251,10 @@ def main():
             "width16": load_json(RAW / "LOGITS_BATCH_PROBE_W16.json", {}),
             "interpretation": "MEASURED serial-vs-batch target logits differ by up to 2.22073746 absolute in the width16 probe; one of 16 positions flips argmax at a near tie. This is mechanistic support for numerical batch sensitivity, not proof that every speculative mismatch is acceptable.",
         },
+        "memory_batch_probe": {
+            "width8": load_json(RAW / "MEMORY_BATCH_PROBE_W8.json", {}),
+            "interpretation": "MEASURED serialized sequence state is bitwise deterministic across two independent serial contexts, but differs bitwise after an 8-token batch for identical committed tokens. Bit mismatch count is not a numerical magnitude because most state bytes are floating-point payload; it does not distinguish nonassociative arithmetic from a state handling defect.",
+        },
         "latency_budget_check": {
             "required_ms_per_step_at_al2_785_for_100toks": 27.85,
             "measured_width2_verification_step_ms": next((x.get("verification_step_ms_measured") for x in width_results if x.get("width") == 2), None),
@@ -350,7 +354,7 @@ def main():
             "dflash_generation": "PASS_REAL_TEXT",
             "vision_generation": "PASS_REAL_VISION_REQUEST_ON_SYNTHETIC_IMAGE; not a vision quality benchmark",
             "greedy_exactness": "FAIL for DFlash2 widths1/2/4/8 on tested xhigh prompt; width1 no-thinking long answer also FAIL; short stop-controlled answer PASS",
-            "rollback_state": "n_rs_seq support present and active; native MTP and DFlash2 width1 produce token-identical divergent outputs despite different draft/acceptance paths; independent serial-vs-batch logits probe shows max abs diff 2.22073746 and 1/16 argmax flip, making batched numerical sensitivity the leading measured explanation, with a shared rollback bug not excluded",
+            "rollback_state": "n_rs_seq support present and active; native MTP and DFlash2 width1 produce token-identical divergent outputs despite different draft/acceptance paths; independent probes show serial-vs-batch logits max abs diff 2.22073746 with 1/16 argmax flip and bitwise-different serialized memory state after identical committed tokens. Serial control state is bitwise deterministic. A repetition ngram-simple control with real draft acceptance (10 drafts, 36/40 draft tokens accepted) is exactly equal, so the verification framework can produce exact output when acceptance/margins are favorable; neither numerical sensitivity nor a recurrent-state defect is fully excluded for DFlash2",
         },
         "hardware": {"rx570_execution": "BLOCKED_NO_GPU_ON_AGENT1_VM", "user_kernel_control": "ingested as transcribed values; referenced CSV file was not attached"},
         "quality": "NO_QUALITY_APPROVAL; no end-to-end quality gates passed",
@@ -409,7 +413,7 @@ def main():
 
 **REAL GENERATION PASS / INTEGRATION NO-GO / NOT A RELEASE.**
 
-Полностью реальная модель на CPU-only VM загружена и генерирует текст из SHA256-verified compact diagnostic weights: target-only и DFlash2 оба работают. Mock/fake weights не использовались. Однако greedy exactness baseline-vs-speculative **FAIL** на width1/2/4/8 для reasoning prompt и на длинном no-thinking ответе даже при width1. Короткий stop-controlled no-thinking ответ совпал. Контроль native MTP width1 дал **token-identical** тот же divergent output, что и DFlash2 width1, при разных draft architecture/acceptance counters; это поддерживает гипотезу общей batched-verification numerics. Дополнительный direct logits probe measured serial-vs-batch differences up to **2.22073746** absolute и **1/16 argmax flip** на near tie, хотя общий rollback bug полностью не исключён.
+Полностью реальная модель на CPU-only VM загружена и генерирует текст из SHA256-verified compact diagnostic weights: target-only и DFlash2 оба работают. Mock/fake weights не использовались. Однако greedy exactness baseline-vs-speculative **FAIL** на width1/2/4/8 для reasoning prompt и на длинном no-thinking ответе даже при width1. Короткий stop-controlled no-thinking ответ совпал. Контроль native MTP width1 дал **token-identical** тот же divergent output, что и DFlash2 width1, при разных draft architecture/acceptance counters; это поддерживает гипотезу общей batched-verification numerics. Direct logits probe measured serial-vs-batch differences up to **2.22073746** absolute и **1/16 argmax flip** на near tie. Новый serialized memory probe показывает bitwise-identical state у двух independent serial controls, но bitwise-different state после identical 8-token batch; это доказывает batch-dependent serialized memory state, но не измеряет numerical magnitude и не различает nonassociative arithmetic vs state defect. Наконец, repetition ngram-simple control с реальным acceptance (**10 drafts, 36/40 draft tokens accepted**) дал exact PASS и 21.59 vs 14.19 tok/s на CPU VM. Значит verification framework не обречён всегда diverge, но DFlash2 exactness остаётся FAIL; numerical sensitivity остаётся leading explanation, а recurrent-state bug не исключён.
 
 Это не RX570 measurement. Устройство выполнения — shared Xeon CPU VM без GPU/Vulkan. Все скорости являются diagnostic CPU evidence only.
 
@@ -435,7 +439,7 @@ Coordinated PR49/PR50 evidence strengthens the negative result. Agent2 real pack
 
 ## Что blocking release
 
-1. Speculative greedy equivalence FAIL. Native MTP и DFlash2 diverge identically; direct serial-vs-batch logits probe measured max abs diff 2.22073746 and 1/16 argmax flip. Leading measured explanation — numerical batch sensitivity в target verification/recurrent scan, но shared rollback bug не исключён. Поэтому exactness FAIL остаётся correctness blocker, даже если механизм numerical, а не draft-quality.
+1. Speculative greedy equivalence FAIL. Native MTP и DFlash2 diverge identically; direct probes measured serial-vs-batch logits max abs diff 2.22073746, 1/16 argmax flip, and batch-dependent serialized memory state. Repetition ngram control with real acceptance is exact, so exact speculative generation is possible in favorable high-margin cases, but DFlash2 exactness remains unresolved. Leading measured explanation — numerical batch sensitivity в target verification/recurrent scan, но shared rollback/state defect не исключён.
 2. Coordinated PR49/PR50 evidence shows no quality-approved compressed experts or PLE; the only size-arithmetic <=10GB recipe uses PVQ17, which is measured catastrophic downstream.
 3. Нет RX570 execution: kernel execution, VRAM/PCIe bandwidth, routed expert residency/cache и end-to-end accepted tok/s остаются blocked locally.
 4. Vision inference есть только synthetic smoke test (real mmproj execution, correct colors/text on simple input), не quality benchmark.
@@ -443,7 +447,7 @@ Coordinated PR49/PR50 evidence strengthens the negative result. Agent2 real pack
 
 ## Immediate next technical step
 
-Следующий exactness control: сравнить recurrent state rollback/replay напрямую и/или реализовать batch-invariant verification kernels. Controls уже показывают: `-fa off` не исправляет width1 divergence; f32 KV удлиняет common prefix (163 chars vs 63), но не исправляет FAIL. Уже известно, что native MTP width1 и DFlash2 width1 дают token-identical divergent output, а serial-vs-batch logits flip measured, поэтому DFlash feature tap не является leading explanation. Не оптимизировать скорость до прохождения correctness control.
+Следующий exactness control: разобрать serialized memory layout и сравнить numerical magnitude recurrent/KV state, затем rollback/replay напрямую и/или batch-invariant verification kernels. Controls уже показывают: `-fa off` не исправляет width1 divergence; f32 KV удлиняет common prefix (163 chars vs 63), но не исправляет FAIL; ngram-simple с high-margin repetitive text и real acceptance exact PASS. Уже известно, что native MTP width1 и DFlash2 width1 дают token-identical divergent output, а serial-vs-batch logits/state differences measured, поэтому DFlash feature tap не является leading explanation. Не оптимизировать скорость до прохождения correctness control.
 """
     (OUT / "DECISION.md").write_text(decision, encoding="utf-8")
 
@@ -467,9 +471,14 @@ powershell -ExecutionPolicy Bypass -File .\pack.ps1 -PleMaxRows 1024 -MoeLayers 
 
 ```bash
 g++ -O2 -std=c++17 runtime/rc1/tools/logits_batch_probe.cpp \
-  -I/tmp/llama-backport-test/include -L/tmp/llama-backport-build/bin \
-  -Wl,-rpath,/tmp/llama-backport-build/bin -lllama -lggml -lggml-base -lggml-cpu \
-  -o /tmp/logits_batch_probe
+  -I/tmp/llama-backport-test/include -I/tmp/llama-backport-test/ggml/include \
+  -L/tmp/llama-backport-build/bin -Wl,-rpath,/tmp/llama-backport-build/bin \
+  -lllama -lggml -lggml-base -lggml-cpu -o /tmp/logits_batch_probe
+
+g++ -O2 -std=c++17 runtime/rc1/tools/memory_batch_probe.cpp \
+  -I/tmp/llama-backport-test/include -I/tmp/llama-backport-test/ggml/include \
+  -L/tmp/llama-backport-build/bin -Wl,-rpath,/tmp/llama-backport-build/bin \
+  -lllama -lggml -lggml-base -lggml-cpu -o /tmp/memory_batch_probe
 ```
 
 6. Run RX570 harness locally:

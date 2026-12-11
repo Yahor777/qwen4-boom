@@ -18,9 +18,14 @@ powershell -ExecutionPolicy Bypass -File .\pack.ps1 -PleMaxRows 1024 -MoeLayers 
 
 ```bash
 g++ -O2 -std=c++17 runtime/rc1/tools/logits_batch_probe.cpp \
-  -I/tmp/llama-backport-test/include -L/tmp/llama-backport-build/bin \
-  -Wl,-rpath,/tmp/llama-backport-build/bin -lllama -lggml -lggml-base -lggml-cpu \
-  -o /tmp/logits_batch_probe
+  -I/tmp/llama-backport-test/include -I/tmp/llama-backport-test/ggml/include \
+  -L/tmp/llama-backport-build/bin -Wl,-rpath,/tmp/llama-backport-build/bin \
+  -lllama -lggml -lggml-base -lggml-cpu -o /tmp/logits_batch_probe
+
+g++ -O2 -std=c++17 runtime/rc1/tools/memory_batch_probe.cpp \
+  -I/tmp/llama-backport-test/include -I/tmp/llama-backport-test/ggml/include \
+  -L/tmp/llama-backport-build/bin -Wl,-rpath,/tmp/llama-backport-build/bin \
+  -lllama -lggml -lggml-base -lggml-cpu -o /tmp/memory_batch_probe
 ```
 
 6. Run RX570 harness locally:

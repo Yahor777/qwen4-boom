@@ -64,6 +64,13 @@ def test_runtime_profile_accepted_output_and_exactness_controls():
     controls = profile["exactness_controls"]
     assert controls["status"] == "CONTROL_SUPPORTS_BATCHED_NUMERICS_HYPOTHESIS_NOT_PROOF"
     assert controls["rows"][0]["dflash_speculative_equals_mtp_speculative"] is True
+    memory = profile["memory_batch_probe"]["width8"]
+    assert memory["serial_control_bytes_equal"] is True
+    assert memory["serial_batch_bytes_equal"] is False
+    ngram = profile["exactness"]["exactness-ngram-repeat-hit"]
+    assert ngram["status"] == "PASS"
+    spec_cfg = next(x for x in ngram["configs"] if x["label"] == "dflash_w4")
+    assert spec_cfg["rows"][0]["metrics_delta"]["spec_decode_num_accepted_tokens_total"] == 36.0
 
 
 def test_codec_asset_hashes_and_scripts_parse():
@@ -99,3 +106,6 @@ def test_pack_split_names_and_legacy_kernel_headers_are_consistent():
     for rel in ["runtime/rc1/LOCAL_KERNEL_COMPARISON.ps1", "runtime/rc1/LOCAL_MICROBENCH.ps1", "runtime/rc1/LOCAL_KERNEL_COMPARISON_PHASE13.ps1"]:
         text = (ROOT / rel).read_text()
         assert "logical_weight_bytes,resident_weight_bytes,maxabs,maxrel,validation" in text
+    reproduce = (OUT / "REPRODUCE.md").read_text()
+    assert "memory_batch_probe.cpp" in reproduce
+    assert "-I/tmp/llama-backport-test/ggml/include" in reproduce
