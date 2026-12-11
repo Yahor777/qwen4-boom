@@ -1,0 +1,32 @@
+{
+  "schema": "qwen4boom.phase14.lamq-feasibility.v1",
+  "created_at_unix": 1797008225.0028524,
+  "source": {
+    "repo": "https://github.com/ShinMegamiBoson/lookatmyquant",
+    "commit": "42cd33945fe88e9908b16f2dfe5f41d025f16cb0",
+    "license": "MIT (repo LICENSE); model weights licenses separate",
+    "pyproject_version": "0.7.0"
+  },
+  "local_environment": {
+    "torch": "2.14.1+cu130",
+    "transformers": "5.20.2",
+    "triton": "3.8.0",
+    "gpu": "Tesla T4 sm_75",
+    "driver": "580.196.07"
+  },
+  "measured_synthetic_kernel_result": {
+    "command": "PYTHONPATH=/home/ubuntu/repos/lookatmyquant python3 -m pytest -q runtime_cuda/tests/test_qwen4_triton.py runtime_cuda/tests/test_cuda.py --disable-warnings --maxfail=3",
+    "result": "8 failed, 6 passed, 14 subtests passed in 117.96s after installing python3-dev headers",
+    "critical_error": "Triton OutOfResources shared memory Required 73728/81920/147456, hardware limit 65536 on T4 sm_75",
+    "affected": "QSA group scoring and sparse attention replay paths including kv_len4096 bf16/q8_0/q4_0; therefore long-context CUDA Qwen4 kernels are not compatible as written with T4 shared-memory limit"
+  },
+  "model_download": "NOT_RUN: only about6GB disk free; compact disk footprints are about19.77GB for 11.8GB resident and 21.94GB for 14.0GB; no partial unverified requantization attempted",
+  "runtime_boundary": {
+    "cuda_qwen4_generation": "documented single-sequence text generation; no verified continuous batching for Qwen4 CUDA",
+    "continuous_batching": "README continuous batching claim applies to packed Inkling on Apple MLX, not evidence for Qwen4 CUDA",
+    "rx570_vulkan": "not supported/verified by upstream; no RX570 claim"
+  },
+  "vision": "compressed vision variants exist upstream (2.5/4/5.5bpw), but no local weights/test; VISION_PASS remains UNVERIFIED",
+  "publisher_quality": "unreproduced; old 11.4 distilled and new 11.8/14.0 zero-finetune recipes must not be conflated",
+  "verdict": "LAMQ is a high-value external baseline candidate, but local T4 feasibility is currently BLOCKED/NEGATIVE for Qwen4 long-context kernels and disk; do not claim compatibility or quality until a supported short-context fallback and real weights are verified"
+}

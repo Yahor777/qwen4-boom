@@ -1,0 +1,100 @@
+{
+  "schema": "qwen4boom.phase13.gpu-queue.v1",
+  "created_at_unix": 1796974319.7889159,
+  "policy": "dependency ordered; checkpoint/reuse by exact fingerprint; failed launches counted; no repeated failed sweeps",
+  "jobs": [
+    {
+      "id": "P13_Q0_IDENTITY",
+      "priority": 0,
+      "dependencies": [],
+      "kind": "evaluation",
+      "status": "completed",
+      "purpose": "bf16 external replacement identity must reproduce exact sequential reference before any codec evidence",
+      "estimated_gpu_s": 120,
+      "measured_gpu_s": 30.0,
+      "result": "PASS identity after loader-stride fix; initial corrupted-loader diagnostic invalidated and counted"
+    },
+    {
+      "id": "P13_Q1_HIGH_RATE_PLE",
+      "priority": 1,
+      "dependencies": [
+        "P13_Q0_IDENTITY"
+      ],
+      "kind": "evaluation",
+      "status": "completed",
+      "codecs": [
+        "gguf_q8_0",
+        "gguf_iq4_nl",
+        "scalar_lloyd4_rms",
+        "scalar_lloyd3_rms",
+        "scalar_lloyd2_rms"
+      ],
+      "purpose": "measure real downstream KLD/PPL/top1 size-quality boundary; no extrapolation from local error",
+      "estimated_gpu_s": 600,
+      "measured_gpu_s": 151.26,
+      "result": "Q8 and IQ4 pass point-estimate quality gates but exceed size; scalar4/3/2 fail quality"
+    },
+    {
+      "id": "P13_Q2_PVQ17_EXACT",
+      "priority": 2,
+      "dependencies": [
+        "P13_Q0_IDENTITY"
+      ],
+      "kind": "evaluation",
+      "status": "completed",
+      "purpose": "first controlled downstream measurement of exact PLENC1/PVQ17 replacement rows",
+      "estimated_gpu_s": 150,
+      "measured_gpu_s": 21.72,
+      "result": "catastrophic fail mean-domain KLD 0.376086 worst 1.191137"
+    },
+    {
+      "id": "P13_Q3_GENERATION",
+      "priority": 3,
+      "dependencies": [
+        "P13_Q1_HIGH_RATE_PLE",
+        "P13_Q2_PVQ17_EXACT"
+      ],
+      "kind": "generation",
+      "status": "completed",
+      "purpose": "real generation smoke for representative quality-positive codec, explicitly controlled replacement not integrated codec",
+      "estimated_gpu_s": 180,
+      "measured_gpu_s": 464.11,
+      "result": "9/9 strict full-coverage controlled generation records converged; toy code/JSON/Russian checks pass for exact/IQ4/PVQ17, but toy generation does not override downstream KLD"
+    },
+    {
+      "id": "P13_Q4_RECOVERY_PILOT",
+      "priority": 4,
+      "dependencies": [
+        "P13_Q1_HIGH_RATE_PLE",
+        "P13_Q2_PVQ17_EXACT"
+      ],
+      "kind": "training",
+      "status": "not_run_negative_independent_evidence",
+      "purpose": "only if a codec shows positive validation signal; bounded parameter-efficient pilot with checkpointing, not full Adam 35B",
+      "estimated_gpu_s": 900,
+      "measured_gpu_s": 0.0,
+      "result": "Agent2 independent recovery pilot already shows validation worsens at every point; no positive validation slope, so GPU scaling not justified"
+    },
+    {
+      "id": "P13_BLOCKED_FULL_BF16",
+      "priority": 9,
+      "dependencies": [],
+      "kind": "blocked",
+      "status": "blocked",
+      "reason": "full BF16 checkpoint absent; T4 VRAM 15GB and disk constrained; downloading 106GB prohibited without approval"
+    },
+    {
+      "id": "P13_Q5_CAPTURES_9_12",
+      "priority": 3,
+      "dependencies": [
+        "P13_Q0_IDENTITY"
+      ],
+      "kind": "capture",
+      "status": "completed",
+      "measured_gpu_s": 65.46,
+      "purpose": "consecutive hidden propagation layers 9-12 for exact/IQ4/PVQ17",
+      "result": "captured and analyzed"
+    }
+  ],
+  "updated_at_unix": 1796977384.1909199
+}

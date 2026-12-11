@@ -1,0 +1,40 @@
+
+# FILE: experiments/phase5/gpu_functional_qat/run_qmoe_baseline.py
+#!/usr/bin/env python3
+"""Correct isolated-layer QMoE baseline screen for Qwen4 layer 10."""
+import csv, hashlib, json, math, os, sys, time
+from pathlib import Path
+import numpy as np
+import torch
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from qmoe_gptq_core import hessian_qmoe, batch_gptq_ternary
+import qmoe_codec
+
+DUMP = Path(os.environ.get("PHASE5_DUMP", "/home/ubuntu/data/phase5_activation_dump"))
+WEIGHTS = Path(os.environ.get("PHASE5_WEIGHTS", "/home/ubuntu/data/phase5_bf16_layer10"))
+OUT = ROOT / "results/phase5/gpu_functional_qat"
+LAYER = 10
+BATCH = int(os.environ.get("PHASE5_BATCH", "16"))
+MAX_EXPERTS = int(os.environ.get("PHASE5_MAX_EXPERTS", "0"))
+
+
+def load_ids(path):
+    lines = path.with_suffix(".csv").read_text().splitlines()
+    ne0, ne1, nb0, nb1 = map(int, lines[1].split(","))
+    raw = np.fromfile(path, dtype=np.uint8)
+    out = np.empty((ne1, ne0), dtype=np.int32)
+    for row in range(ne1):
+        for idx in range(ne0):
+            out[row, idx] = np.frombuffer(raw[row * nb1 + idx * nb0:row * nb1 + idx * nb0 + 4], dtype=np.int32)[0]
+    return out
+
+
+def load_bf16_stack(prefix, shape):
+    arr = np.empty(shape, dtype=np.uint16)
+    piece_experts = 16
+    piece_rows = int(np.prod(shape[1:]))
+    for start in range(0, shape[0], piece_experts):
+        path = WEIGHTS / f"layer10_{prefix}_experts_{start:03d}_{start+piece_experts-1:03d}.bf16.bin"
+        piece = np.fromfile(path, dtype§

@@ -1,0 +1,68 @@
+{
+  "version": "1.0",
+  "context": "Phase12 progressive recovery requires routed activations of CONSECUTIVE layers (existing captures: 0/10/20/39 only). All jobs bounded; none assume multi-billion-parameter distillation.",
+  "jobs": [
+    {
+      "id": "capture_consecutive_9_12",
+      "type": "activation_capture",
+      "description": "Capture routed-expert input hidden states + top8 ids for layers 9,10,11,12 on the EXACT canonical corpus (capture_corpus.txt, sha256 in manifest), same tokenizer, same chunking (512 rows/chunk, independently reset), same fp32 export format as data/phase8_activation_dump_full.",
+      "model": "Qwen/Qwen4-35B-A3B BF16 revision e45bb9529f2e6c3f4c2c91984926a3e1619f296d (full model required for teacher-exact capture; GGUF surrogate acceptable only if labeled as such)",
+      "required_vram_gb": 80,
+      "fallback_vram_gb": "2x48 or CPU-offload inference (slow but bounded: corpus ~10k rows x 512 tokens)",
+      "input_hashes": {
+        "corpus_sha256": "2787edf528c0db8647bb5967a74ae70fa31a36689508052125b76212c8cfa4eb",
+        "domain_labels_sha256": "ded03a9cef52e84bb4d647a9e57e8f53b0b83c0ebbec852891b66a668a6e4623",
+        "canonical_capture_manifest_sha256": "9ab6e063ca51ae4c1ec4725b308494f02eb0b75e3308b2ffec6fc3bef1509d03"
+      },
+      "expected_compute": "~10k chunks x 512 tokens forward pass, 35B model BF16",
+      "max_runtime_h": 12,
+      "output_artifacts": [
+        "layer9_chunk.npz",
+        "layer10_chunk.npz",
+        "layer11_chunk.npz",
+        "layer12_chunk.npz",
+        "capture_manifest.json (same schema)"
+      ],
+      "quality_gates": [
+        "sha256 of corpus/domain labels must match canonical",
+        "row count within 2% of canonical layer10 capture"
+      ]
+    },
+    {
+      "id": "capture_student_hidden_progressive",
+      "type": "activation_capture",
+      "description": "Same corpus, but capture hidden states with quantized+pruned MoE in layer 10 active (x_student inputs to layer 11) \u2014 enables progressive recovery experiment C. Requires the packed candidate from Agent2 (MQE1 or GGUF slice) + injection harness.",
+      "required_vram_gb": 80,
+      "input_hashes": {
+        "corpus_sha256": "2787edf528c0db8647bb5967a74ae70fa31a36689508052125b76212c8cfa4eb"
+      },
+      "expected_compute": "same as capture job + quantized expert injection",
+      "max_runtime_h": 16,
+      "output_artifacts": [
+        "student_hidden_layer11.npz",
+        "injection_manifest.json"
+      ],
+      "quality_gates": [
+        "injection correctness: single-expert substitution test relL2 < 1e-3 vs reference implementation"
+      ]
+    },
+    {
+      "id": "downstream_kld_probe",
+      "type": "evaluation",
+      "description": "Measure downstream logits KLD/PPL delta of IQ2_S/IQ3_XXS GGUF builds vs BF16 base on canonical validation documents (teacher-forced). Calibrates the local-relL2-to-downstream mapping that Agent2's screening cannot provide.",
+      "required_vram_gb": 80,
+      "input_hashes": {
+        "corpus_sha256": "2787edf528c0db8647bb5967a74ae70fa31a36689508052125b76212c8cfa4eb"
+      },
+      "expected_compute": "3 model loads x ~2k validation docs forward",
+      "max_runtime_h": 8,
+      "output_artifacts": [
+        "DOWNSTREAM_KLD.csv"
+      ],
+      "quality_gates": [
+        "same tokenization across builds"
+      ]
+    }
+  ],
+  "notes": "VRAM figures assume BF16 weights resident; quantized eval jobs need only ~16-24GB. Coordinate total GPU budget with Agent4 before starting any job."
+}
