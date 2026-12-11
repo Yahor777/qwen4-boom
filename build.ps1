@@ -51,9 +51,22 @@ if (-not (Test-Path $LlamaCppDir)) {
 if (-not (Test-Path $DflashPatch)) {
     throw "Required Qwen4 DFlash2 backport patch missing: $DflashPatch"
 }
-$patchSha = (Get-FileHash -Algorithm SHA256 $DflashPatch).Hash.ToLowerInvariant()
+function Get-TextFileSha256LfNormalized {
+    param([string]$Path)
+    $text = [System.IO.File]::ReadAllText($Path)
+    $normalized = $text.Replace("`r`n", "`n").Replace("`r", "`n")
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($normalized)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        return ([System.BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant()
+    } finally {
+        $sha.Dispose()
+    }
+}
+
+$patchSha = Get-TextFileSha256LfNormalized -Path $DflashPatch
 if ($patchSha -ne $ExpectedPatchSha256) {
-    throw "DFlash2 backport patch sha256 mismatch: $patchSha != $ExpectedPatchSha256"
+    throw "DFlash2 backport patch sha256 mismatch after LF normalization: $patchSha != $ExpectedPatchSha256"
 }
 
 # If this script previously applied the integration patch, remove it before the

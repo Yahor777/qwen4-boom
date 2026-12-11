@@ -109,9 +109,16 @@ if (-not $VerifyOnly) {
     if (Test-Path $probe) {
         $driveName = (Split-Path -Qualifier (Resolve-Path $probe).Path).TrimEnd(':')
         $drive = Get-PSDrive -Name $driveName -ErrorAction SilentlyContinue
-        $required = [int64]$candidate.storage_bytes + 2GB
+        $remainingBytes = [int64]0
+        foreach ($ref in $candidate.file_refs) {
+            $repoDir = Join-Path $Destination ($ref.repo -replace '/', '__')
+            $localPath = Join-Path $repoDir ($ref.path -replace '/', [System.IO.Path]::DirectorySeparatorChar)
+            $existingBytes = if (Test-Path $localPath) { [int64](Get-Item $localPath).Length } else { [int64]0 }
+            $remainingBytes += [Math]::Max([int64]0, [int64]$ref.size_bytes - $existingBytes)
+        }
+        $required = $remainingBytes + 2GB
         if ($drive -and $drive.Free -lt $required) {
-            throw "Insufficient free disk for profile ${Profile}: need at least $required bytes including scratch, have $($drive.Free)"
+            throw "Insufficient free disk for profile ${Profile}: need at least $required bytes for remaining download plus scratch, have $($drive.Free)"
         }
     }
 }
