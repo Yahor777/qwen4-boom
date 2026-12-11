@@ -1,0 +1,213 @@
+{
+  "schema": "qwen4boom.phase13.spec_exactness.v1",
+  "status": "FAIL",
+  "interpretation": "exact generated text/reasoning equality at temperature=0/top_k=1; numeric logits equality is not measured",
+  "comparisons": [
+    {
+      "width": 1,
+      "repeat": 0,
+      "prompt_index": 0,
+      "exact_equal": false,
+      "common_prefix_chars": 163,
+      "baseline_chars": 350,
+      "speculative_chars": 353,
+      "baseline_finish_reason": "length",
+      "speculative_finish_reason": "length"
+    },
+    {
+      "width": 1,
+      "repeat": 0,
+      "prompt_index": 1,
+      "exact_equal": true,
+      "common_prefix_chars": 48,
+      "baseline_chars": 48,
+      "speculative_chars": 48,
+      "baseline_finish_reason": "stop",
+      "speculative_finish_reason": "stop"
+    }
+  ],
+  "configs": [
+    {
+      "label": "baseline",
+      "speculative": false,
+      "width": 0,
+      "command": [
+        "/tmp/llama-backport-build/bin/llama-server",
+        "-m",
+        "/home/ubuntu/qwen4-boom-models/unsloth__Qwen4-35B-A3B-GGUF/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+        "-c",
+        "2048",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "9980",
+        "--parallel",
+        "1",
+        "--metrics",
+        "-t",
+        "8",
+        "-ngl",
+        "0",
+        "--lazy-mode",
+        "on",
+        "--load-mode",
+        "mmap",
+        "--reasoning-effort",
+        "off"
+      ],
+      "rows": [
+        {
+          "content": "Quantization is the process of mapping continuous values (such as real numbers or signals) to a discrete set of values, typically by rounding or truncating to the nearest representable level. It is widely used in digital signal processing, data compression, and machine learning—where it reduces the precision of model weights and activations (",
+          "reasoning_content": "",
+          "finish_reason": "length",
+          "usage": {
+            "completion_tokens": 64,
+            "prompt_tokens": 32,
+            "total_tokens": 96,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 32,
+            "prompt_ms": 1031.243,
+            "prompt_per_token_ms": 32.22634375,
+            "prompt_per_second": 31.030513661668493,
+            "predicted_n": 64,
+            "predicted_ms": 5332.62,
+            "predicted_per_token_ms": 84.6447619047619,
+            "predicted_per_second": 11.814080133217818
+          },
+          "label": "baseline",
+          "repeat": 0,
+          "prompt_index": 0
+        },
+        {
+          "content": "```python\ndef square(x): return x ** 2\n```",
+          "reasoning_content": "",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 15,
+            "prompt_tokens": 36,
+            "total_tokens": 51,
+            "prompt_tokens_details": {
+              "cached_tokens": 13
+            }
+          },
+          "timings": {
+            "cache_n": 13,
+            "prompt_n": 23,
+            "prompt_ms": 630.273,
+            "prompt_per_token_ms": 27.403173913043478,
+            "prompt_per_second": 36.49212325452621,
+            "predicted_n": 15,
+            "predicted_ms": 821.067,
+            "predicted_per_token_ms": 58.647642857142856,
+            "predicted_per_second": 17.050983659068017
+          },
+          "label": "baseline",
+          "repeat": 0,
+          "prompt_index": 1
+        }
+      ]
+    },
+    {
+      "label": "dflash_w1",
+      "speculative": true,
+      "width": 1,
+      "command": [
+        "/tmp/llama-backport-build/bin/llama-server",
+        "-m",
+        "/home/ubuntu/qwen4-boom-models/unsloth__Qwen4-35B-A3B-GGUF/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+        "-c",
+        "2048",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "9981",
+        "--parallel",
+        "1",
+        "--metrics",
+        "-t",
+        "8",
+        "-ngl",
+        "0",
+        "--lazy-mode",
+        "on",
+        "--load-mode",
+        "mmap",
+        "--reasoning-effort",
+        "off",
+        "--spec-type",
+        "draft-dflash2",
+        "--spec-draft-n-max",
+        "1",
+        "-md",
+        "/home/ubuntu/qwen4-boom-models/gufo-org__Qwen4-35B-A3B-DFlash2-GGUF/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf",
+        "-ngld",
+        "0"
+      ],
+      "rows": [
+        {
+          "content": "Quantization is the process of mapping continuous values (such as real numbers or signals) to a discrete set of values, typically by rounding or truncating them to the nearest representable level. It is widely used in digital signal processing, data compression, and machine learning—where it reduces the precision of model weights and activations",
+          "reasoning_content": "",
+          "finish_reason": "length",
+          "usage": {
+            "completion_tokens": 64,
+            "prompt_tokens": 32,
+            "total_tokens": 96,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 32,
+            "prompt_ms": 1045.395,
+            "prompt_per_token_ms": 32.66859375,
+            "prompt_per_second": 30.610439116314886,
+            "predicted_n": 64,
+            "predicted_ms": 4513.098,
+            "predicted_per_token_ms": 71.63647619047619,
+            "predicted_per_second": 13.959368930167258,
+            "draft_n": 38,
+            "draft_n_accepted": 24
+          },
+          "label": "dflash_w1",
+          "repeat": 0,
+          "prompt_index": 0
+        },
+        {
+          "content": "```python\ndef square(x): return x ** 2\n```",
+          "reasoning_content": "",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 15,
+            "prompt_tokens": 36,
+            "total_tokens": 51,
+            "prompt_tokens_details": {
+              "cached_tokens": 13
+            }
+          },
+          "timings": {
+            "cache_n": 13,
+            "prompt_n": 23,
+            "prompt_ms": 641.586,
+            "prompt_per_token_ms": 27.89504347826087,
+            "prompt_per_second": 35.84866253316002,
+            "predicted_n": 15,
+            "predicted_ms": 906.262,
+            "predicted_per_token_ms": 64.73299999999999,
+            "predicted_per_second": 15.448071308297159,
+            "draft_n": 8,
+            "draft_n_accepted": 7
+          },
+          "label": "dflash_w1",
+          "repeat": 0,
+          "prompt_index": 1
+        }
+      ]
+    }
+  ]
+}

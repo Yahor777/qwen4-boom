@@ -1,0 +1,41 @@
+{
+  "schema": "qwen4boom.phase13.agent1_handoff.v1",
+  "for": [
+    "agent4",
+    "agent2",
+    "agent3"
+  ],
+  "integration_branch": "devin/phase13-integration",
+  "exact_build_inputs": {
+    "patch": "experiments/phase12/integration/patches/llama-master-39e074877-dflash2-backport.patch",
+    "patch_sha256": "82c9a69dbddff890bc8c5f0443cde547d86238acec4ee38a6c16aba256141839",
+    "llama_server_binary_sha256_on_this_vm": "d51ed5de41ba87922bf42d166d684366257f32d115f318863540fa7ff6d9162f",
+    "llama_cli_binary_sha256_on_this_vm": "72f4c33414ea1f51b96a12e1433a8960c42b0f2d6ee6b52338abc8ded0dd9707",
+    "feature_tap": "draft metadata has legacy hc_mixed and no explicit feature_source; patched fallback selects attn_mix for 40-layer Qwen4Exp",
+    "target_recurrency_runtime": "target n_rs_seq=1 rs_replay=true; draft n_rs_seq=0 rs_replay=false measured in raw/server-debug.log"
+  },
+  "gpu_queue_note": "Agent4 owns GPU queue; Agent1 used no GPU. Do not treat CPU VM tok/s as RX570 evidence.",
+  "build_hash": {
+    "llama_server_binary_sha256_on_this_vm": "d51ed5de41ba87922bf42d166d684366257f32d115f318863540fa7ff6d9162f",
+    "llama_cli_binary_sha256_on_this_vm": "72f4c33414ea1f51b96a12e1433a8960c42b0f2d6ee6b52338abc8ded0dd9707",
+    "patch_sha256": "82c9a69dbddff890bc8c5f0443cde547d86238acec4ee38a6c16aba256141839"
+  },
+  "critical_blockers": [
+    "DFlash2 greedy exactness failure",
+    "compact diagnostic is 22.4GB and even shard1 alone is 9.752GB",
+    "no quality-approved experts/PLE",
+    "RX570 measurements absent"
+  ],
+  "custom_codec_status": {
+    "plerc1": {
+      "status": "implemented diagnostic converter/loader; PR42 quality NO-GO",
+      "random_access_api": "decode_ple_rows(container,row_indices)",
+      "full_conversion_blocker": "pilot rate about 2.7k rows/s on this shared CPU VM implies roughly 16.7h for 160M rows before direct packing"
+    },
+    "mqe1": {
+      "status": "implemented diagnostic GGUF-slice converter/codec; PR44/PR45 quality NO-GO",
+      "evidence": "raw/compact-codecs/MQE1_CONVERSION_TEST.json"
+    },
+    "q4_0_vs_q4p20": "distinct experimental microbenchmark layouts; neither is a GGUF production runtime format here"
+  }
+}

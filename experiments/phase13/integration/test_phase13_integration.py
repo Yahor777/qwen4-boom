@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+
+import csv
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+OUT = ROOT / "research" / "phase13" / "integration"
+
+
+def read(name):
+    return json.loads((OUT / name).read_text())
+
+
+def test_required_phase13_artifacts_exist_and_are_not_release():
+    required = [
+        "PHASE13_CONTRACT.json", "KERNEL_DISPATCH.json", "KERNEL_COMPARISON.csv", "MEMORY_TRACE.csv",
+        "RUNTIME_PROFILE.json", "GLOBAL_BUDGET.json", "MANIFEST.json", "ACTUAL_GENERATION.json",
+        "DECISION.md", "REPRODUCE.md",
+    ]
+    for name in required:
+        assert (OUT / name).exists(), name
+    contract = read("PHASE13_CONTRACT.json")
+    assert "NO_RELEASE" in contract["status"]
+    assert contract["correctness"]["target_only_generation"] == "PASS_REAL_TEXT"
+    assert "FAIL" in contract["correctness"]["greedy_exactness"]
+    manifest = read("MANIFEST.json")
+    assert manifest["byte_counts"]["compact_diagnostic_total"] == 22415513376
+
+
+def test_global_budget_size_facts():
+    budget = read("GLOBAL_BUDGET.json")
+    assert budget["compact_diagnostic_total_bytes"] == 22415513376
+    assert budget["file_breakdown"]["target_shard1_trunk"] == 9752076384
+    assert budget["file_breakdown"]["target_shard2_ple_iq4nl"] == 11520258240
+    assert budget["custom_component_projections"]["replace_iq4nl_ple_with_uniform_pvq17_direct"]["new_total_bytes"] == 13616453216
+    assert budget["shard1_tensor_breakdown"]["groups"]["routed_experts"] == 7851737088
+
+
+def test_kernel_dispatch_and_csv_boundaries():
+    dispatch = read("KERNEL_DISPATCH.json")
+    assert dispatch["evidence_boundary"]["user_file_verification"] == "NOT_VERIFIED_FILE_NOT_ATTACHED_TO_AGENT1_SESSION"
+    assert dispatch["required_measurements_before_release"]
+    assert any(r["status"] == "PROVISIONAL_ENDPOINT_RULE" for r in dispatch["rules"])
+    rows = list(csv.DictReader((OUT / "KERNEL_COMPARISON.csv").open()))
+    assert len(rows) >= 13
+    assert any(r["status"] == "BLOCKED" for r in rows)
+    assert all("USER_REPORTED" in r["validation"] or r["status"] == "BLOCKED" for r in rows)
+
+
+def test_runtime_profile_accepted_output_and_exactness_controls():
+    profile = read("RUNTIME_PROFILE.json")
+    assert profile["repeats_per_configuration"] == 1
+    assert "rejected draft tokens excluded" in profile["accepted_output_definition"]
+    assert any(x["width"] == 2 and x["speculative_accepted_tok_s"] > 0 for x in profile["width_results"])
+    controls = profile["exactness_controls"]
+    assert controls["status"] == "CONTROL_SUPPORTS_BATCHED_NUMERICS_HYPOTHESIS_NOT_PROOF"
+    assert controls["rows"][0]["dflash_speculative_equals_mtp_speculative"] is True
+
+
+def test_codec_asset_hashes_and_scripts_parse():
+    expected = {
+        "PLE_RC1_CODEBOOKS_BF16.npz": "03f89347ce8975e8c8afdeaab649824681d4816609855fa1771d5646da47d3d3",
+        "PVQ_ENCODING_GRAM_BLOCKS.npz": "f9262688957b62f85bd9a6b6d328ab9ac55d75ad5c3008c2b3433bb7bc21a7f5",
+    }
+    for name, sha in expected.items():
+        data = (ROOT / "runtime" / "rc1" / "compact_codecs" / "assets" / name).read_bytes()
+        assert hashlib.sha256(data).hexdigest() == sha
+    for script in [
+        ROOT / "runtime" / "rc1" / "tools" / "spec_exactness_probe.py",
+        ROOT / "runtime" / "rc1" / "compact_codecs" / "convert_gguf_ple_to_plenc1.py",
+        ROOT / "runtime" / "rc1" / "compact_codecs" / "convert_gguf_experts_to_mqe1.py",
+        ROOT / "experiments" / "phase13" / "integration" / "build_phase13_artifacts.py",
+    ]:
+        subprocess.check_call([sys.executable, "-m", "py_compile", str(script)])
+
+
+def test_handoff_exists_and_does_not_overwrite_other_agents():
+    handoff = json.loads((ROOT / "research" / "phase13" / "shared" / "agent1" / "AGENT1_HANDOFF.json").read_text())
+    assert handoff["schema"] == "qwen4boom.phase13.agent1_handoff.v1"
+    assert handoff["build_hash"]["patch_sha256"] == "82c9a69dbddff890bc8c5f0443cde547d86238acec4ee38a6c16aba256141839"
+    assert "DFlash2 greedy exactness failure" in handoff["critical_blockers"]

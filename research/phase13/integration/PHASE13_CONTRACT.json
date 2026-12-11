@@ -1,0 +1,101 @@
+{
+  "schema": "qwen4boom.phase13.contract.v1",
+  "status": "REAL_GENERATION_PASS_ON_CPU_VM__EXACTNESS_FAIL__NO_RELEASE",
+  "created_unix": 1796977802.3407776,
+  "integration_branch": "devin/phase13-integration",
+  "worktree_dirty_at_generation": true,
+  "base": {
+    "pr46_head": "4cf3e43e72d5422a31e0728cce45486e8a78b950",
+    "llama_master": "39e0748777b8a47d1cf513f5f094fe7fc27f62df",
+    "latest_fetched_master": "d3178706c44cca43ac5f4c37b60715f9aa254938",
+    "upstream_pr33695": "open/conflicted; no merged replacement"
+  },
+  "runtime": {
+    "patch": "experiments/phase12/integration/patches/llama-master-39e074877-dflash2-backport.patch",
+    "patch_sha256": "82c9a69dbddff890bc8c5f0443cde547d86238acec4ee38a6c16aba256141839",
+    "llama_server_binary_sha256_on_this_vm": "d51ed5de41ba87922bf42d166d684366257f32d115f318863540fa7ff6d9162f",
+    "llama_cli_binary_sha256_on_this_vm": "72f4c33414ea1f51b96a12e1433a8960c42b0f2d6ee6b52338abc8ded0dd9707",
+    "feature_tap": "draft metadata has legacy hc_mixed and no explicit feature_source; patched fallback selects attn_mix for 40-layer Qwen4Exp",
+    "target_recurrency_runtime": "target n_rs_seq=1 rs_replay=true; draft n_rs_seq=0 rs_replay=false measured in raw/server-debug.log"
+  },
+  "source_pr_inputs": {
+    "pr45_head": "356e2fbf908683d720ad8f1f30c8ec9275377acf",
+    "pr45_verdict": "production GSQ-RCO recovery claims exist, but full GGUF container writer/deployable quality-approved candidate absent",
+    "pr47_head": "fd76eeaa71368800e94db75098b7ea3055df602e",
+    "pr47_verdict": "RELEASE_NO_GO; joint compressed PLE Scalar1 + layer10 QMoE corrected mean KLD 0.416696512 / worst math 1.211241768; rank16 adapters worsen validation",
+    "pr48_head": "cb1d57148b7f708dbc75c19ff034c223d018052a",
+    "pr48_verdict": "uniform PVQ17 complete projection 9,945,829,712 bytes but NOT_QUALITY_APPROVED; nearest surrogate evidence is not downstream measurement",
+    "pr42_pr44_verdict": "PLENC1/PVQ17 and MQE1 physical formats exist as diagnostics; both quality NO-GO"
+  },
+  "candidate": {
+    "id": "alpha_compact_reference_ud_iq1s_dflash2",
+    "kind": "minimal real diagnostic, not release",
+    "files": [
+      {
+        "role": "compact diagnostic trunk shard1",
+        "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+        "revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+        "relative_path": "unsloth__Qwen4-35B-A3B-GGUF/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+        "size_bytes": 9752076384,
+        "sha256_expected": "4356054864a5999aabbf931e13198f0c05bc3e9a65f95ab625caa412a2ce25ee",
+        "sha256_verified_local": true,
+        "license": "apache-2.0"
+      },
+      {
+        "role": "compact diagnostic PLE shard2",
+        "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+        "revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+        "relative_path": "unsloth__Qwen4-35B-A3B-GGUF/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf",
+        "size_bytes": 11520258240,
+        "sha256_expected": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
+        "sha256_verified_local": true,
+        "license": "apache-2.0"
+      },
+      {
+        "role": "vision projector",
+        "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+        "revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+        "relative_path": "unsloth__Qwen4-35B-A3B-GGUF/mmproj-BF16.gguf",
+        "size_bytes": 902822144,
+        "sha256_expected": "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e",
+        "sha256_verified_local": true,
+        "license": "apache-2.0"
+      },
+      {
+        "role": "DFlash2 draft",
+        "repo": "gufo-org/Qwen4-35B-A3B-DFlash2-GGUF",
+        "revision": "66d7eb473e4a26ce6331e7cf78a2551b439e341a",
+        "relative_path": "gufo-org__Qwen4-35B-A3B-DFlash2-GGUF/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf",
+        "size_bytes": 240356608,
+        "sha256_expected": "a03cca1d7211e663fd032689fe8c128c7d7e8cb47f19632747875fa75cee0cac",
+        "sha256_verified_local": true,
+        "license": "apache-2.0"
+      }
+    ],
+    "total_bytes": 22415513376
+  },
+  "custom_codecs": {
+    "plerc1": {
+      "status": "implemented diagnostic converter/loader; PR42 quality NO-GO",
+      "random_access_api": "decode_ple_rows(container,row_indices)",
+      "full_conversion_blocker": "pilot rate about 2.7k rows/s on this shared CPU VM implies roughly 16.7h for 160M rows before direct packing"
+    },
+    "mqe1": {
+      "status": "implemented diagnostic GGUF-slice converter/codec; PR44/PR45 quality NO-GO",
+      "evidence": "raw/compact-codecs/MQE1_CONVERSION_TEST.json"
+    },
+    "q4_0_vs_q4p20": "distinct experimental microbenchmark layouts; neither is a GGUF production runtime format here"
+  },
+  "correctness": {
+    "target_only_generation": "PASS_REAL_TEXT",
+    "dflash_generation": "PASS_REAL_TEXT",
+    "vision_generation": "PASS_REAL_VISION_REQUEST_ON_SYNTHETIC_IMAGE; not a vision quality benchmark",
+    "greedy_exactness": "FAIL for DFlash2 widths1/2/4/8 on tested xhigh prompt; width1 no-thinking long answer also FAIL; short stop-controlled answer PASS",
+    "rollback_state": "n_rs_seq support present and active; native MTP and DFlash2 width1 produce token-identical divergent outputs despite different draft/acceptance paths; independent serial-vs-batch logits probe shows max abs diff 2.22073746 and 1/16 argmax flip, making batched numerical sensitivity the leading measured explanation, with a shared rollback bug not excluded"
+  },
+  "hardware": {
+    "rx570_execution": "BLOCKED_NO_GPU_ON_AGENT1_VM",
+    "user_kernel_control": "ingested as transcribed values; referenced CSV file was not attached"
+  },
+  "quality": "NO_QUALITY_APPROVAL; no end-to-end quality gates passed"
+}

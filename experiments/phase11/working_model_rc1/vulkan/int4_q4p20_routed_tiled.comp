@@ -1,0 +1,94 @@
+#version 450
+
+// Tiled q4p20 matrix-vector kernel with expert-index indirection. q4p20 is a
+// 4-byte-aligned repacking of q4_0 blocks; binding 1 maps grouped output slices
+// to expert slices in the full weight tensor.
+
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer Q4Pack { uint pack_words[]; };
+layout(binding = 1) readonly buffer ExpertIds { uint expert_ids[]; };
+layout(binding = 2) readonly buffer XBuf { float x[]; };
+layout(binding = 3) writeonly buffer OutBuf { float outv[]; };
+
+layout(push_constant) uniform Push {
+    uint rows;
+    uint cols;
+    uint batch;
+    uint blocks_per_row;
+    uint rows_per_expert;
+    uint expert_count;
+    uint routing_ordered;
+    uint reserved;
+} pc;
+
+#define MAX_BATCH 8u
+shared float partials[256 * MAX_BATCH];
+
+void main() {
+    if (pc.batch == 0u || pc.batch > MAX_BATCH) return;
+
+    uint lane_count = 1u;
+    while (lane_count < pc.blocks_per_row && lane_count < 64u) lane_count <<= 1u;
+    uint rows_per_group = 256u / lane_count;
+    uint tid = gl_LocalInvocationID.x;
+    uint row_slot = tid / lane_count;
+    uint block_lane = tid - row_slot * lane_count;
+    uint row = gl_WorkGroupID.x * rows_per_group + row_slot;
+    bool row_valid = row < pc.rows;
+
+    float sums[MAX_BATCH];
+    for (uint lane = 0u; lane < MAX_BATCH; ++lane) sums[lane] = 0.0;
+
+    if (row_valid) {
+        uint expert_slot = row / pc.rows_per_expert;
+        uint row_in_expert = row - expert_slot * pc.rows_per_expert;
+        uint expert_id = expert_ids[expert_slot];
+        uint src_row = expert_id * pc.rows_per_expert + row_in_expert;
+        uint row_base = src_row * pc.blocks_per_row * 20u;
+        for (uint b = block_lane; b < pc.blocks_per_row; b += lane_count) {
+            uint base = row_base + b * 20u;
+            uint w0 = pack_words[base / 4u];
+            uint w1 = pack_words[base / 4u + 1u];
+            uint w2 = pack_words[base / 4u + 2u];
+            uint w3 = pack_words[base / 4u + 3u];
+            uint w4 = pack_words[base / 4u + 4u];
+            float scale = unpackHalf2x16(w0 & 65535u).x;
+            uint qwords[4] = uint[4](w1, w2, w3, w4);
+            for (uint j = 0u; j < 16u; ++j) {
+                uint qb = (qwords[j / 4u] >> ((j % 4u) * 8u)) & 255u;
+                uint c0 = b * 32u + j;
+                uint c1 = c0 + 16u;
+                float weight0 = scale * float(int(qb & 15u) - 8);
+                float weight1 = scale * float(int(qb >> 4) - 8);
+                for (uint lane = 0u; lane < pc.batch; ++lane) {
+                    if (c0 < pc.cols) sums[lane] += weight0 * x[c0 * pc.batch + lane];
+                    if (c1 < pc.cols) sums[lane] += weight1 * x[c1 * pc.batch + lane];
+                }
+            }
+        }
+    }
+
+    for (uint lane = 0u; lane < pc.batch; ++lane) {
+        partials[tid * MAX_BATCH + lane] = sums[lane];
+    }
+    barrier();
+
+    for (uint stride = lane_count / 2u; stride > 0u; stride >>= 1u) {
+        if (block_lane < stride) {
+            uint dst = tid * MAX_BATCH;
+            uint src = (tid + stride) * MAX_BATCH;
+            for (uint lane = 0u; lane < pc.batch; ++lane) {
+                partials[dst + lane] += partials[src + lane];
+            }
+        }
+        barrier();
+    }
+
+    if (row_valid && block_lane == 0u) {
+        uint dst = tid * MAX_BATCH;
+        for (uint lane = 0u; lane < pc.batch; ++lane) {
+            outv[row * pc.batch + lane] = partials[dst + lane];
+        }
+    }
+}

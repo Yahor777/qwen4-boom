@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 #include <random>
+#include <numeric>
 
 #define VK_CHECK(x) do { VkResult r=(x); if(r!=VK_SUCCESS) throw std::runtime_error(std::string(#x)+" failed with VkResult "+std::to_string((int)r)); } while(0)
 
@@ -73,18 +74,19 @@ static std::string csvq(const std::string& x) {
 
 int main(int argc,char**argv){
   try{
-    if(argc<5){std::cerr<<"usage: q4p20/q4_0 shader rows cols batch iterations [width] | qsa/qsa_fp32 shader nkv ntok iterations\n";return 64;}
+    if(argc<5){std::cerr<<"usage: q4p20/q4_0 shader rows cols batch iterations [width] [expert_count] [ordered] | q4p20r/q4_0r shader rows cols batch iterations rows_per_expert [expert_count] [ordered] | qsa/qsa_fp32 shader nkv ntok iterations\n";return 64;}
     std::string mode=argv[1],spvpath=argv[2];
     uint32_t rows=0,cols=0,batch=1,nkv=0,ntok=1,iters=10,width_label=0;
-    if(mode=="int4"||mode=="q4p20"||mode=="q4_0"){
+    if(mode=="int4"||mode=="q4p20"||mode=="q4_0"||mode=="q4p20r"||mode=="q4_0r"){
       if(argc<7)return 64;
       rows=(uint32_t)std::stoul(argv[3]); cols=(uint32_t)std::stoul(argv[4]); batch=(uint32_t)std::stoul(argv[5]); iters=(uint32_t)std::stoul(argv[6]); width_label=argc>7?(uint32_t)std::stoul(argv[7]):rows;
     } else if(mode=="qsa"||mode=="qsa_fp32"){
       if(argc<6)return 64;
       nkv=(uint32_t)std::stoul(argv[3]); ntok=(uint32_t)std::stoul(argv[4]); iters=(uint32_t)std::stoul(argv[5]);
     } else return 64;
-    const bool is_int4=(mode=="int4"||mode=="q4p20"||mode=="q4_0");
-    const bool packed20=(mode!="q4_0");
+    const bool is_int4=(mode=="int4"||mode=="q4p20"||mode=="q4_0"||mode=="q4p20r"||mode=="q4_0r");
+    const bool is_routed=(mode=="q4p20r"||mode=="q4_0r");
+    const bool packed20=(mode!="q4_0"&&mode!="q4_0r");
     const bool is_qsa=!is_int4;
     const bool needs_f16=(mode=="qsa");
 
@@ -134,11 +136,20 @@ int main(int argc,char**argv){
     VkDevice dev; VK_CHECK(vkCreateDevice(phys,&dci,nullptr,&dev));
     VkQueue queue; vkGetDeviceQueue(dev,qfam,0,&queue);
 
+    const uint32_t rows_per_expert=is_routed?width_label:rows;
+    const uint32_t unique_experts=is_routed&&rows_per_expert?std::max(1u,rows/rows_per_expert):1u;
+    const uint32_t expert_count=is_routed?(argc>8?(uint32_t)std::stoul(argv[8]):256u):1u;
+    const bool ordered_routing=is_routed&&argc>9&&std::stoul(argv[9])!=0;
+    const uint32_t weight_rows=is_routed?rows_per_expert*expert_count:rows;
+    if(is_routed&&(width_label==0||rows%width_label!=0||unique_experts>expert_count)){
+      std::cerr<<"invalid routed rows/rows_per_expert/expert_count\n";return 64;
+    }
+
     uint32_t blocks=(cols+31)/32;
     uint64_t sizes[4]{};
     if(is_int4){
-      sizes[0]=packed20?(uint64_t)rows*blocks*20:(((uint64_t)rows*blocks*18)+3ull)&~3ull;
-      sizes[1]=4;
+      sizes[0]=packed20?(uint64_t)weight_rows*blocks*20:(((uint64_t)weight_rows*blocks*18)+3ull)&~3ull;
+      sizes[1]=is_routed?(uint64_t)std::max(1u,unique_experts)*4:4;
       sizes[2]=(uint64_t)cols*batch*4; sizes[3]=(uint64_t)rows*batch*4;
     } else {
       rows=nkv; cols=ntok; blocks=0;
@@ -149,13 +160,24 @@ int main(int argc,char**argv){
     std::vector<std::vector<uint8_t>> host(4);
     for(int i=0;i<4;i++) host[i].resize((size_t)sizes[i]);
 
+    if(is_routed){
+      std::vector<uint32_t> perm(expert_count);
+      std::iota(perm.begin(),perm.end(),0u);
+      if(!ordered_routing){
+        std::mt19937 rng_route(9377u+unique_experts*131u+(packed20?17u:0u));
+        std::shuffle(perm.begin(),perm.end(),rng_route);
+      }
+      uint32_t* ids=(uint32_t*)host[1].data();
+      for(uint32_t slot=0;slot<unique_experts;slot++) ids[slot]=ordered_routing?slot:perm[slot];
+    }
+
     if(is_int4){
       const uint32_t block_bytes=packed20?20u:18u;
       const uint32_t scale_pad=packed20?2u:0u;
       std::mt19937 rng(1234567u);
       std::uniform_real_distribution<float> scale_dist(0.015625f,0.75f);
       std::uniform_int_distribution<uint32_t> byte_dist(0,255);
-      for(uint64_t rb=0;rb<(uint64_t)rows*blocks;rb++){
+      for(uint64_t rb=0;rb<(uint64_t)weight_rows*blocks;rb++){
         uint64_t base=rb*block_bytes;
         uint16_t scale_bits=fp16_from_f32(scale_dist(rng));
         host[0][base]=(uint8_t)(scale_bits&255u);
@@ -197,7 +219,7 @@ int main(int argc,char**argv){
     VkShaderModule shader;VK_CHECK(vkCreateShaderModule(dev,&smci,nullptr,&shader));
     VkDescriptorSetLayoutBinding bind[4]{};for(int i=0;i<4;i++){bind[i].binding=i;bind[i].descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;bind[i].descriptorCount=1;bind[i].stageFlags=VK_SHADER_STAGE_COMPUTE_BIT;}
     VkDescriptorSetLayoutCreateInfo dlci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};dlci.bindingCount=4;dlci.pBindings=bind;VkDescriptorSetLayout dsl;VK_CHECK(vkCreateDescriptorSetLayout(dev,&dlci,nullptr,&dsl));
-    VkPushConstantRange pcr{VK_SHADER_STAGE_COMPUTE_BIT,0,16};
+    VkPushConstantRange pcr{VK_SHADER_STAGE_COMPUTE_BIT,0,32};
     VkPipelineLayoutCreateInfo plci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};plci.setLayoutCount=1;plci.pSetLayouts=&dsl;plci.pushConstantRangeCount=1;plci.pPushConstantRanges=&pcr;VkPipelineLayout playout;VK_CHECK(vkCreatePipelineLayout(dev,&plci,nullptr,&playout));
     VkComputePipelineCreateInfo cpi{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};cpi.stage.sType=VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;cpi.stage.stage=VK_SHADER_STAGE_COMPUTE_BIT;cpi.stage.module=shader;cpi.stage.pName="main";cpi.layout=playout;VkPipeline pipe;VK_CHECK(vkCreateComputePipelines(dev,VK_NULL_HANDLE,1,&cpi,nullptr,&pipe));
     VkDescriptorPoolSize psz{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,4};VkDescriptorPoolCreateInfo dpci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};dpci.maxSets=1;dpci.poolSizeCount=1;dpci.pPoolSizes=&psz;VkDescriptorPool dp;VK_CHECK(vkCreateDescriptorPool(dev,&dpci,nullptr,&dp));
@@ -205,12 +227,13 @@ int main(int argc,char**argv){
     VkWriteDescriptorSet wr[4]{};VkDescriptorBufferInfo dbi[4];for(int i=0;i<4;i++){dbi[i]={bufs[i].b,0,sizes[i]};wr[i].sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;wr[i].dstSet=ds;wr[i].dstBinding=i;wr[i].descriptorCount=1;wr[i].descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;wr[i].pBufferInfo=&dbi[i];}
     vkUpdateDescriptorSets(dev,4,wr,0,nullptr);
 
-    uint32_t push[4]={};
+    uint32_t push[8]={};
     uint32_t groups_x=1,groups_y=1;
     if(is_int4){
       push[0]=rows;push[1]=cols;push[2]=batch;push[3]=blocks;
+      push[4]=rows_per_expert;push[5]=expert_count;push[6]=ordered_routing?1u:0u;push[7]=0;
       uint32_t rows_per_group=4;
-      if(spvpath.find("int4_routed_matvec")!=std::string::npos){
+      if(spvpath.find("int4_routed_matvec")!=std::string::npos || spvpath.find("int4_routed_indexed_matvec")!=std::string::npos){
         rows_per_group=128;
       } else if(spvpath.find("wave64")==std::string::npos){
         uint32_t lane_count=1;while(lane_count<blocks && lane_count<64)lane_count <<= 1;
@@ -225,7 +248,7 @@ int main(int argc,char**argv){
     std::vector<double> wall,gpu;
     for(uint32_t r=0;r<iters;r++){
       VK_CHECK(vkResetCommandBuffer(cmd,0));VK_CHECK(vkBeginCommandBuffer(cmd,&bi));
-      vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipe);vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,playout,0,1,&ds,0,nullptr);vkCmdPushConstants(cmd,playout,VK_SHADER_STAGE_COMPUTE_BIT,0,16,push);
+      vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipe);vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,playout,0,1,&ds,0,nullptr);vkCmdPushConstants(cmd,playout,VK_SHADER_STAGE_COMPUTE_BIT,0,32,push);
       if(ts_supported){vkCmdResetQueryPool(cmd,query,0,2);vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,query,0);}
       vkCmdDispatch(cmd,groups_x,groups_y,1);
       if(ts_supported) vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,query,1);
@@ -257,10 +280,17 @@ int main(int argc,char**argv){
     std::vector<float> ref((size_t)(sizes[3]/4),0.0f);
     if(is_int4){
       const uint8_t* qd=host[0].data(); const float* x=(const float*)host[2].data();
+      const uint32_t* route_ids=(const uint32_t*)host[1].data();
       for(uint32_t row=0;row<rows;row++)for(uint32_t lane=0;lane<batch;lane++){
-        float sum=0;
+        uint32_t src_row=row;
+        if(is_routed){
+          uint32_t expert_slot=row/rows_per_expert;
+          uint32_t row_in_expert=row-expert_slot*rows_per_expert;
+          src_row=route_ids[expert_slot]*rows_per_expert+row_in_expert;
+        }
+        double sum=0;
         for(uint32_t b=0;b<blocks;b++)for(uint32_t j=0;j<16;j++){
-          uint64_t base=(uint64_t)row*blocks*(packed20?20u:18u)+b*(packed20?20u:18u);
+          uint64_t base=(uint64_t)src_row*blocks*(packed20?20u:18u)+b*(packed20?20u:18u);
           uint16_t scale_bits=(uint16_t)(qd[base]|(qd[base+1]<<8));
           float scale=f32_from_fp16(scale_bits);
           uint8_t qb=qd[base+(packed20?4u:2u)+j];
@@ -269,7 +299,7 @@ int main(int argc,char**argv){
           if(c0<cols)sum+=w0*x[(uint64_t)c0*batch+lane];
           if(c1<cols)sum+=w1*x[(uint64_t)c1*batch+lane];
         }
-        ref[(uint64_t)row*batch+lane]=sum;
+        ref[(uint64_t)row*batch+lane]=(float)sum;
       }
     } else {
       const uint16_t* kh=(const uint16_t*)host[1].data();const float* q=(const float*)host[0].data();const float* wt=(const float*)host[2].data();
@@ -309,13 +339,14 @@ int main(int argc,char**argv){
     if(gpu.size()>1)warmgpu.assign(gpu.begin()+1,gpu.end());
     else warmgpu=gpu;
     uint64_t logical=(is_int4?(uint64_t)rows*blocks*(packed20?20u:18u):sizes[1]);
+    uint64_t resident=(is_int4?(uint64_t)weight_rows*blocks*(packed20?20u:18u):sizes[1]);
     VkPhysicalDeviceMemoryProperties mp{};vkGetPhysicalDeviceMemoryProperties(phys,&mp);
     std::ostringstream heaps;for(uint32_t i=0;i<mp.memoryHeapCount;i++){if(i)heaps<<";";heaps<<i<<":"<<(mp.memoryHeaps[i].size/(1024*1024))<<"MiB:0x"<<std::hex<<mp.memoryHeaps[i].flags<<std::dec;}
     uint32_t a=is_int4?width_label:nkv,b=is_int4?cols:ntok,c=is_int4?batch:0;
     std::cout<<mode<<","<<a<<","<<rows<<","<<b<<","<<c<<","<<iters
       <<","<<(uint64_t)wall[0]<<","<<(uint64_t)median(warmwall)<<","<<(uint64_t)p95(warmwall)
       <<","<<(gpu.empty()?0:(uint64_t)gpu[0])<<","<<(gpu.empty()?0:(uint64_t)median(warmgpu))<<","<<(gpu.empty()?0:(uint64_t)p95(warmgpu))
-      <<","<<logical<<","<<maxabs<<","<<maxrel<<","<<validation<<","<<(ts_supported?"TIMESTAMP_OK":"TIMESTAMP_UNSUPPORTED")
+      <<","<<logical<<","<<resident<<","<<maxabs<<","<<maxrel<<","<<validation<<","<<(ts_supported?"TIMESTAMP_OK":"TIMESTAMP_UNSUPPORTED")
       <<","<<csvq(props.deviceName)<<","<<props.driverVersion<<","<<props.apiVersion<<","<<csvq(heaps.str())<<"\n";
     return validation=="PASS"?0:4;
   }catch(const std::exception&e){std::cerr<<"VULKAN_BENCH_BLOCKED: "<<e.what()<<"\n";return 3;}
