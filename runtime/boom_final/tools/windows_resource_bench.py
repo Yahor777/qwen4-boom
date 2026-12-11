@@ -83,12 +83,10 @@ def main():
     with (out/(args.label+'_samples.csv')).open('w',newline='') as f:
         fields=['elapsed_s','rss_bytes','private_bytes','vms_bytes','gpu_dedicated_bytes','io_read_bytes','io_write_bytes']
         w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(rows)
-    io_end=None
-    try:io_end=proc.io_counters()
-    except Exception:pass
     io_delta={}
-    if io0 and io_end:
-        io_delta={'read_bytes':int(io_end.read_bytes-io0.read_bytes),'write_bytes':int(io_end.write_bytes-io0.write_bytes),'read_count':int(io_end.read_count-io0.read_count),'write_count':int(io_end.write_count-io0.write_count)}
+    if io0 and rows:
+        last=rows[-1]
+        io_delta={'read_bytes':max(0,int(last['io_read_bytes']-io0.read_bytes)),'write_bytes':max(0,int(last['io_write_bytes']-io0.write_bytes)),'boundary':'captured from last live sample; process-exit IO is unavailable on Windows'}
     summary={'schema':'qwen4boom.final.windows-resource-bench.v1','status':'MEASURED_WINDOWS_RX570_IF_RUN_ON_TARGET','label':args.label,'returncode':rc,'wall_seconds':wall,'command':cmd,'affinity_logical_processors':aff,'smt_policy':'all logical processors in affinity mask; verify physical topology separately','speed':speed,'peak':peak,'io_delta_psutil_not_physical_disk_proof':io_delta,'stdout':str(stdout_path),'stderr':str(stderr_path),'samples':str(out/(args.label+'_samples.csv')),'boundary':'Windows process telemetry; GPU Dedicated Usage is per-process performance counter, psutil IO is process IO not proof of physical SSD bytes; strict page-cache/system-cache attribution remains UNVERIFIED'}
     (out/(args.label+'_summary.json')).write_text(json.dumps(summary,indent=2,ensure_ascii=False)+'\n')
     print(json.dumps({'label':args.label,'rc':rc,'wall':wall,'speed':speed,'peak':peak,'out':str(out)},indent=2))

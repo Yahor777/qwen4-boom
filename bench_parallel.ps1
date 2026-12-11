@@ -57,7 +57,7 @@ $cmdArgs = $pythonArgs + @(
     '--reasoning-effort', 'off'
 )
 if (-not $CpuOnly) {
-    $cmdArgs += @('--cpu-moe', '--moe-cache-mib', '512', '--moe-cache-cpu-share', '0.5')
+    $cmdArgs += @('--cpu-moe', '--moe-cache-mib', '0', '--moe-cache-cpu-share', '0')
 } else {
     $cmdArgs += @('--no-cpu-moe', '--moe-cache-mib', '0')
 }
