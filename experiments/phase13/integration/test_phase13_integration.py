@@ -65,6 +65,11 @@ def test_runtime_profile_accepted_output_and_exactness_controls():
     assert c8k["runs_per_mode"] == {"baseline": 3, "speculative": 3}
     assert abs(c8k["baseline_accepted_tok_s"] - 14.104984970354902) < 1e-9
     assert abs(c8k["speculative_accepted_tok_s"] - 15.830342948047075) < 1e-9
+    c32k = next(x for x in profile["width_results"] if x.get("configuration") == "server-width2-c32k-r3")
+    assert c32k["runs_per_mode"] == {"baseline": 3, "speculative": 3}
+    assert abs(c32k["baseline_accepted_tok_s"] - 13.767741264368167) < 1e-9
+    assert abs(c32k["speculative_accepted_tok_s"] - 14.519367453385915) < 1e-9
+    assert 32768 in profile["contexts_measured"]
     controls = profile["exactness_controls"]
     assert controls["status"] == "CONTROL_SUPPORTS_BATCHED_NUMERICS_HYPOTHESIS_NOT_PROOF"
     assert controls["rows"][0]["dflash_speculative_equals_mtp_speculative"] is True

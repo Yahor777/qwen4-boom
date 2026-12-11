@@ -14,7 +14,7 @@ Rollback-layout probe теперь учитывает representation semantics: 
 
 - compact diagnostic artifact: **22,415,513,376 bytes**, на **12,415,513,376 bytes** выше decimal 10GB.
 - target-only server median accepted output в одном baseline run: см. `RUNTIME_PROFILE.json`.
-- DFlash2 width2 в одном первом run: accepted output около 15.1 tok/s на CPU VM, draft acceptance около 0.679, mean len 2.333. Independent 3-repeat width2 control at context2K дал baseline median **15.612 tok/s** vs speculative **14.131 tok/s**, а independent 3-repeat control at context8K дал baseline **14.105 tok/s** vs speculative **15.830 tok/s**. CPU VM measurements therefore noise/context-sensitive and cannot validate a speculative benefit; ни один result не является RX570 evidence. Width matrix находится в raw benchmark outputs.
+- DFlash2 width2 в одном первом run: accepted output около 15.1 tok/s на CPU VM, draft acceptance около 0.679, mean len 2.333. Independent 3-repeat width2 controls дали: context2K baseline **15.612 tok/s** vs speculative **14.131 tok/s**, context8K baseline **14.105 tok/s** vs speculative **15.830 tok/s**, context32K baseline **13.768 tok/s** vs speculative **14.519 tok/s**. CPU VM measurements therefore noise/context-sensitive and cannot validate a speculative benefit; ни один result не является RX570 evidence. Width matrix находится в raw benchmark outputs.
 - peak RSS target-only llama-cli: **11133779968 bytes**; DFlash2 CLI: **11679821824 bytes**.
 - target recurrent rollback active: `n_rs_seq=1`, `rs_replay=true`; draft `n_rs_seq=0`. Поэтому отсутствие recurrent rollback support само по себе не объясняет exactness failure; MTP/DFlash control дополнительно указывает на общий verification path, а не на DFlash feature tap.
 

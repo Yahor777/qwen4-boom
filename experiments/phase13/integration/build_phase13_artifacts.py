@@ -107,6 +107,11 @@ def parse_time_stderr(path):
     }
 
 
+def profile_context_tokens(configuration):
+    m = re.search(r"c(\d+)k", configuration or "")
+    return int(m.group(1)) * 1024 if m else 2048
+
+
 def benchmark_profiles():
     profiles = []
     for d in sorted(RAW.glob("server-width*")) + ([RAW / "server-smoke"] if (RAW / "server-smoke").exists() else []):
@@ -198,7 +203,7 @@ def main():
         {"component": "DFlash2 llama-cli", "context": "2K", "mode": "dflash2_width4", "storage_bytes": compact_total, "resident_peak_bytes": (cli_dflash or {}).get("peak_rss_bytes", ""), "vram_peak_bytes": 0, "status": "MEASURED_CPU_VM_RSS", "evidence": "raw/dflash_stderr.txt; shared Xeon VM, no GPU"},
     ]
     for p in profiles:
-        context = "8K" if "c8k" in p.get("configuration", "") else "2K"
+        context = f"{profile_context_tokens(p.get('configuration', '')) // 1024}K"
         for s in p["summaries"]:
             mode = s.get("mode")
             runs = sum(1 for r in p.get("raw_rows", []) if r.get("mode") == mode) or 1
@@ -306,7 +311,7 @@ def main():
         "schema": "qwen4boom.phase13.runtime_profile.v1",
         "status": "REAL_GENERATION_MEASURED__GREEDY_EXACTNESS_FAIL__NOT_RX570",
         "device": {"type": "shared Xeon CPU VM", "physical_core_limit": "not RX570/Ryzen5600", "gpu": "none", "ram_total_bytes": 32096 * 1024 * 1024},
-        "contexts_measured": sorted({2048} | {8192 if "c8k" in str(x.get("configuration")) else 2048 for x in width_results}),
+        "contexts_measured": sorted({profile_context_tokens(x.get("configuration")) for x in width_results} | {2048}),
         "repeats_per_configuration": {x.get("configuration"): x.get("runs_per_mode") for x in width_results},
         "accepted_output_definition": "completion_tokens-1 over server predicted_ms; rejected draft tokens excluded",
         "width_results": width_results,
@@ -331,7 +336,7 @@ def main():
             "measured_width2_verification_step_ms": next((x.get("verification_step_ms_measured") for x in width_results if x.get("width") == 2), None),
             "status": "FAIL_ON_CPU_VM_AND_NOT_TARGET_EVIDENCE; RX570 measurement remains required",
         },
-        "missing_required_measurements": ["uniform 3+ repeat matrix across all widths", "32K context", "diverse prompt set", "RX570 VRAM/PCIe/accepted-output measurements", "vision quality benchmark", "quality gates"],
+        "missing_required_measurements": ["uniform 3+ repeat matrix across all widths", "diverse prompt set", "RX570 VRAM/PCIe/accepted-output measurements", "vision quality benchmark", "quality gates"],
     }
     (OUT / "RUNTIME_PROFILE.json").write_text(json.dumps(runtime_profile, indent=2), encoding="utf-8")
 
@@ -494,7 +499,7 @@ Rollback-layout probe теперь учитывает representation semantics: 
 
 - compact diagnostic artifact: **{compact_total:,} bytes**, на **{compact_total-10000000000:,} bytes** выше decimal 10GB.
 - target-only server median accepted output в одном baseline run: см. `RUNTIME_PROFILE.json`.
-- DFlash2 width2 в одном первом run: accepted output около 15.1 tok/s на CPU VM, draft acceptance около 0.679, mean len 2.333. Independent 3-repeat width2 control at context2K дал baseline median **15.612 tok/s** vs speculative **14.131 tok/s**, а independent 3-repeat control at context8K дал baseline **14.105 tok/s** vs speculative **15.830 tok/s**. CPU VM measurements therefore noise/context-sensitive and cannot validate a speculative benefit; ни один result не является RX570 evidence. Width matrix находится в raw benchmark outputs.
+- DFlash2 width2 в одном первом run: accepted output около 15.1 tok/s на CPU VM, draft acceptance около 0.679, mean len 2.333. Independent 3-repeat width2 controls дали: context2K baseline **15.612 tok/s** vs speculative **14.131 tok/s**, context8K baseline **14.105 tok/s** vs speculative **15.830 tok/s**, context32K baseline **13.768 tok/s** vs speculative **14.519 tok/s**. CPU VM measurements therefore noise/context-sensitive and cannot validate a speculative benefit; ни один result не является RX570 evidence. Width matrix находится в raw benchmark outputs.
 - peak RSS target-only llama-cli: **{(cli_target or {}).get('peak_rss_bytes')} bytes**; DFlash2 CLI: **{(cli_dflash or {}).get('peak_rss_bytes')} bytes**.
 - target recurrent rollback active: `n_rs_seq=1`, `rs_replay=true`; draft `n_rs_seq=0`. Поэтому отсутствие recurrent rollback support само по себе не объясняет exactness failure; MTP/DFlash control дополнительно указывает на общий verification path, а не на DFlash feature tap.
 
