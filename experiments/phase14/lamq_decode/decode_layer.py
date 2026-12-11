@@ -80,5 +80,5 @@ def decode_layer(lnum):
     return meta
 
 if __name__ == '__main__':
-    for l in (0, 20, 39):
+    for l in (0, 10, 20, 39):
         decode_layer(l)
