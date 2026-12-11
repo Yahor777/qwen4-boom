@@ -30,6 +30,13 @@ from qwen4boom.hf_stream import HfStreamingCheckpoint  # noqa: E402
 def scalar_quant_rows(W, bits, rng=None):
     """per-row symmetric uniform quantization, returns (recon, bytes)."""
     R, C = W.shape
+    if bits == 1:
+        # sign quantization: qmax would be 0, use mean-abs scaling instead
+        scales = np.abs(W).mean(axis=1, keepdims=True)
+        scales = np.where(scales == 0, 1e-8, scales)
+        recon = np.sign(W) * scales
+        nbytes = int(np.ceil(R * C / 8)) + R * 2
+        return recon.astype(np.float32), nbytes
     qmax = 2 ** (bits - 1) - 1
     scales = np.abs(W).max(axis=1, keepdims=True) / max(qmax, 1)
     scales = np.where(scales == 0, 1e-8, scales)
@@ -159,20 +166,21 @@ def main():
                 ref = torch.zeros(2048)
                 est = torch.zeros(2048)
                 for j, e in enumerate(top):
+                    e = int(e)
                     if e not in experts:
                         continue
                     w = experts[e]
                     gg = torch.from_numpy(w["gate"]) @ xi
                     uu = torch.from_numpy(w["up"]) @ xi
                     act = TF.silu(gg) * uu
-                    ref += probs[j] * (torch.from_numpy(w["down"].T) @ act)
+                    ref += probs[j] * (torch.from_numpy(w["down"]) @ act)
                     rw = recon_experts[e]
                     gg2 = torch.from_numpy(rw["gate"]) @ xi
                     uu2 = torch.from_numpy(rw["up"]) @ xi
                     act2 = TF.silu(gg2) * uu2
-                    est += probs[j] * (torch.from_numpy(rw["down"].T) @ act2)
-                errs.append(((est - ref) ** 2).sum().item())
-                refs.append((ref ** 2).sum().item())
+                    est += probs[j] * (torch.from_numpy(rw["down"]) @ act2)
+                errs.append((est - ref).norm().item())
+                refs.append(ref.norm().item())
             rel = [e_ / max(r_, 1e-12) for e_, r_ in zip(errs, refs)]
             rel = [min(v, 100.0) for v in rel]
             results.append({"config": tag, "split": split, "rel_mean": float(np.mean(rel)),

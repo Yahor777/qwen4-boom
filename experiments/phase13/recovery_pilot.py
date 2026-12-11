@@ -26,8 +26,9 @@ def main():
 
     def rel_err(pred_delta, rows):
         est = delta[rows] - pred_delta[rows]
-        rn = (ref_out[rows] ** 2).sum(axis=1)
-        return float(((est ** 2).sum(axis=1) / np.maximum(rn, 1e-9)).mean())
+        rn = np.sqrt((ref_out[rows] ** 2).sum(axis=1))
+        en = np.sqrt((est ** 2).sum(axis=1))
+        return float((en / np.maximum(rn, 1e-9)).mean())
 
     # baseline: no recovery — delta magnitude relative to reference output
     base_val = rel_err(np.zeros_like(delta), val)
