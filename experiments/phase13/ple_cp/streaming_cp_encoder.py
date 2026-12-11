@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import struct
 import tempfile
 import time
@@ -138,9 +139,9 @@ def encode_stream(raw_path: Path, output_path: Path, bits_per_value: float, scal
                     payload[:, -1] = np.argmin(np.abs(q[:, None] - table[None, :]), axis=1).astype(np.uint8)
                 ids = np.arange(start, end, dtype=np.uint32)
                 if checkpoint_dir is not None:
-                    fd, tmp_name = tempfile.mkstemp(prefix=cp.name + ".", suffix=".tmp", dir=tmp_dir)
-                    os.close(fd)
-                    tmp_cp = Path(tmp_name)
+                    # Deterministic temporary names are overwritten on restart; a hard
+                    # stop cannot accumulate one orphan per retry.
+                    tmp_cp = cp.with_name(cp.name + ".tmp")
                     try:
                         write_encoded_stream(tmp_cp, ids, payload, stream_magic)
                         os.replace(tmp_cp, cp)
@@ -155,20 +156,14 @@ def encode_stream(raw_path: Path, output_path: Path, bits_per_value: float, scal
         # Concatenate chunk streams while replacing headers with one top-level stream.
         # The final output is replaced atomically only after successful concatenation.
         from cp_format import ENCODED_STREAM_HEADER, VERSION
-        fd, tmp_name = tempfile.mkstemp(prefix=f".{output_path.name}.", suffix=".tmp", dir=output_path.parent)
-        os.close(fd)
-        tmp_out = Path(tmp_name)
+        tmp_out = output_path.parent / f".{output_path.name}.assemble.tmp"
         try:
             with tmp_out.open("wb") as out:
                 out.write(ENCODED_STREAM_HEADER.pack(stream_magic, VERSION, row_bytes, count, 0))
                 for cp in chunk_files:
                     with cp.open("rb") as inp:
                         inp.seek(ENCODED_STREAM_HEADER.size)
-                        while True:
-                            rec = inp.read(4 + row_bytes)
-                            if not rec:
-                                break
-                            out.write(rec)
+                        shutil.copyfileobj(inp, out, 1024 * 1024)
             os.replace(tmp_out, output_path)
         except BaseException:
             tmp_out.unlink(missing_ok=True)
