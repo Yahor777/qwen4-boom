@@ -170,16 +170,7 @@
       "status": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST",
       "result": "3 paired greedy qualitative probes (math, Python dedupe_preserve_order, RU+PL MoE cache explanation) comparing KarLex CUDA (cache=512, share=0.5) vs LAMQ 11.4 Distilled target-only with raw outputs.",
       "boundary": "Qualitative diagnostic comparison only; CUDA/T4 not RX570"
-    }
-  ],
-  "blueprint": {
-    "build_job": "sbj-080337c61486473a9ded3f1989ce2a01",
-    "status": "success",
-    "driver": "nvidia-driver-580-server installed in snapshot",
-    "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
-  },
-  "updated_utc": "2026-12-11T20:02:06.265731Z",
-  "entries": [
+    },
     {
       "id": "m5_t4_diverse_mct1_traces",
       "milestone": "Milestone 5",
@@ -224,6 +215,40 @@
       "hardware": "T4 research VM design (NOT_RX570)",
       "artifact": "results/boom_final/BOTTLENECK_DESIGN_AND_PILOT_PLAN.md",
       "summary": "Concrete two-axis breakthrough plan (locality-aware hot-tier routing + packed/MTP execution) and 3 bounded pilots fitting current VM."
+    },
+    {
+      "id": "m6_pilot_c_topk_lamq11p4_t4",
+      "milestone": "Milestone 6",
+      "timestamp_utc": "2026-12-11T22:49:27.936882+00:00",
+      "status": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST_T4_NOT_RX570",
+      "hardware": "NVIDIA Tesla T4 15360 MiB SM75 Linux CUDA (NOT_RX570)",
+      "artifact": "results/boom_final/pilot_c_topk/PILOT_C_TOPK_SUMMARY.json",
+      "summary": "Pilot C top-k sweep on LAMQ 11.4: k=8 16/18 (15.13 tok/s, 305.8 MB/tok), k=6 17/18 (15.80 tok/s, 229.4 MB/tok), k=4 16/18 (16.82 tok/s, 152.9 MB/tok LAMQ / 179.0 MB/tok KarLex-eq)."
+    },
+    {
+      "id": "m6_pilot_a_router_gating_lamq11p4_t4",
+      "milestone": "Milestone 6",
+      "timestamp_utc": "2026-12-11T22:49:27.936882+00:00",
+      "status": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST_T4_NOT_RX570",
+      "hardware": "NVIDIA Tesla T4 15360 MiB SM75 Linux CUDA (NOT_RX570)",
+      "artifact": "results/boom_final/pilot_a_router_gating/PILOT_A_ROUTER_GATING_SUMMARY.json",
+      "summary": "Pilot A hot-tier router gating on LAMQ 11.4: hard masks collapse (M=64 9/18, M=48 2/18, M=32 0/18, M=16 1/18); soft escape at M=32 (1366 MiB) gives 16/18 @ 98.74 MB/tok (tau=0.5), 15/18 @ 51.49 MB/tok (tau=1.0, beats Belady 1536MiB), 5/18 @ 1.35 MB/tok (tau=2.0)."
+    },
+    {
+      "id": "m6_pilot_b_router_distill_lamq11p4_t4",
+      "milestone": "Milestone 6",
+      "timestamp_utc": "2026-12-11T22:49:27.936882+00:00",
+      "status": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST_T4_NOT_RX570",
+      "hardware": "NVIDIA Tesla T4 15360 MiB SM75 Linux CUDA (NOT_RX570)",
+      "artifact": "results/boom_final/pilot_b_router_distill/PILOT_B_ROUTER_DISTILL_SUMMARY.json",
+      "summary": "Pilot B router-only self-distillation (40 routers, 20.97M params, frozen experts, 506 cal tokens) did not rescue M=32: hot32 MSE 0.1032->0.1039/0.1042, dev screen 0/18 (B1 hard) and 3/18 (B2 soft); proves frozen 32 experts cannot span 224 cold experts without expert weight adaptation/merging."
     }
-  ]
+  ],
+  "blueprint": {
+    "build_job": "sbj-080337c61486473a9ded3f1989ce2a01",
+    "status": "success",
+    "driver": "nvidia-driver-580-server installed in snapshot",
+    "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
+  },
+  "updated_utc": "2026-12-11T22:49:27.936882+00:00"
 }
