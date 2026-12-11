@@ -124,7 +124,10 @@ def extract_response(log, prompt):
     if pos >= 0:
         txt = txt[pos + len("> " + prompt):]
     txt = re.sub(r"\[ Prompt:.*", "", txt, flags=re.S)
-    txt = txt.replace("[Start thinking]", "").replace("[End thinking]", "")
+    if "[End thinking]" in txt:
+        txt = txt.split("[End thinking]", 1)[1]
+    else:
+        txt = txt.replace("[Start thinking]", "")
     return txt.strip()
 
 def safe_eval_add_expression(node, env):
@@ -190,8 +193,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--codecs", default="bf16_exact,gguf_iq4_nl,pvq17_m17")
     ap.add_argument("--max-iters", type=int, default=4)
+    ap.add_argument("--score-only", action="store_true")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
+    if args.score_only:
+        path = ROOT / "results/phase13/quality/GENERATION_SCREEN.json"
+        data = json.loads(path.read_text())
+        for r in data["records"]:
+            response = extract_response(Path(r["log"]), PROMPTS[r["task"]]["prompt"])
+            r["response"] = response
+            r["checks"] = evaluate(r["task"], response)
+        data["scoring_correction"] = "reasoning stripped before scoring; code checked by safe AST interpretation without executing model output"
+        path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+        print(json.dumps({"event": "phase13_generation_rescored", "records": len(data["records"])}, indent=2))
+        return
     records = []
     for codec in [x.strip() for x in args.codecs.split(",") if x.strip()]:
         cache = DATA / "replacements" / f"{codec}.plexr1"
