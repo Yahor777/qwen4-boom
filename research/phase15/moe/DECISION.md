@@ -59,3 +59,29 @@ phase12 toolchain. Zero-copy byte extraction слоя 10 уже verified byte-ex
 - Решение primary backbone (GSQ native vs LAMQ port) — зависит от Agent1 runtime feasibility и Agent4 downstream KLD.
 - GPU_TASKS обновлены для phase15: downstream KLD all256 GSQ vs all256 LAMQ при полном backbone — решающее
   сравнение качества в реальном бюджете, не при squeezed 4.27GB.
+
+## 5. Полная инвентаризация экосистемы GSQ-RCO (MEASURED из HF API) и точный 20GB ledger
+
+- backbone shard1: IQ2_S **13.39GB** / Q2_K_XL 14.46 / IQ3_XXS 15.54 / IQ3_S 16.61 (включает embed+head+MTP)
+- ngram PLE отдельно: BF16 40.96GB / Q8_0 21.76GB — Q8 PLE НЕ помещается в 20GB ни с каким backbone
+- mmproj vision BF16 0.9GB; MTP patch 0.49GB; архитектура `qwen4exp` поддерживается mainline llama.cpp
+  (проверено в src присутствует LLM_ARCH_QWEN4EXP + ple kv keys) — route B нативно загружаем, это MEASURED-подтверждение feasibility
+
+Точный target-only ledger кандидата B (bytes decimal, backbone-minus-MTP 12 903 000 000):
+
+| вариант | backbone | PLE | vision | total | verdict |
+|---|---:|---:|---:|---:|---|
+| GSQ-IQ2_S + LAMQ-PLE6.88 + vision2.5 | 12.90 | 6.88 | 0.14 | **19.92** | FITS впритык |
+| GSQ-IQ2_S + LAMQ-PLE6.88 + visionBF16 | 12.90 | 6.88 | 0.90 | 20.68 | OVER |
+| GSQ-IQ2_S + scalar3-PLE8.0 + vision2.5 | 12.90 | 8.00 | 0.14 | 21.04 | OVER |
+| GSQ-Q2_K_XL + LAMQ-PLE6.88 | 14.46 | 6.88 | 0.14 | 21.48 | OVER |
+| LAMQ-11.8 backbone + PLE6.88 + vision2.5 | 12.87 | 6.88 | 0.14 | **19.89** | FITS впритык |
+
+Выводы для joint-рещения:
+1. В 20GB помещается ровно одна конфигурация качества: backbone ~12.9GB + compressed-PLE ~6.88GB + minimal vision,
+   без MTP (legitimately optional, disabled by default). Headroom <100MB — container overhead критичен, нужен exact ledger.
+2. Q8 PLE (21.76GB) и IQ4_NL PLE (11.52GB) несовместимы с 20GB при любом полном backbone — PLE compression обязателен,
+   это главный риск качества всего пакета (Agent3 critical path, downstream unmeasured).
+3. Улучшение backbone качества внутри бюджета возможно только через лучший encoding при равных байтах
+   (trellis даёт ~0.3-0.5bpw эквивалент — см. §3) или через downstream-доказанную перераспределённую аллокацию.
+4. Выбор GSQ-vs-LAMQ backbone — по downstream KLD при одинаковых ~12.9GB (GPU_TASKS) и runtime feasibility (Agent1).
