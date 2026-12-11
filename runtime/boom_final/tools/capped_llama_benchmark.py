@@ -97,6 +97,10 @@ def main():
     ap.add_argument("--context", type=int, default=2048)
     ap.add_argument("--parallel", type=int, default=1)
     ap.add_argument("--gpu-layers", default="0")
+    ap.add_argument("--cpu-moe", action="store_true", help="pass -cmoe: keep MoE expert weights in CPU/host memory")
+    ap.add_argument("--moe-cache-mib", type=int, default=0)
+    ap.add_argument("--moe-cache-cpu-share", type=float, default=0.0)
+    ap.add_argument("--extra-server-arg", action="append", default=[], help="additional raw llama-server argument; repeat for flags with values")
     ap.add_argument("--max-tokens", type=int, default=16)
     ap.add_argument("--startup-timeout", type=float, default=300)
     ap.add_argument("--request-timeout", type=float, default=900)
@@ -119,8 +123,13 @@ def main():
         "-ngl", str(args.gpu_layers), "--lazy-mode", "on", "--load-mode", "mmap",
         "--reasoning-effort", "off",
     ]
+    if args.cpu_moe:
+        server_cmd.append("-cmoe")
+    if args.moe_cache_mib > 0:
+        server_cmd += ["--moe-cache-mib", str(args.moe_cache_mib), "--moe-cache-cpu-share", str(args.moe_cache_cpu_share)]
     if args.mmproj:
         server_cmd += ["--mmproj", str(args.mmproj)]
+    server_cmd += list(args.extra_server_arg)
     cmd = [
         "sudo", "systemd-run", "--scope", "--unit", unit,
         "-p", f"MemoryMax={args.memory_max}",
