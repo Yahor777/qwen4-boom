@@ -61,6 +61,10 @@ def test_runtime_profile_accepted_output_and_exactness_controls():
     assert any(x["width"] == 2 and x["speculative_accepted_tok_s"] > 0 for x in profile["width_results"])
     repeat = next(x for x in profile["width_results"] if x.get("configuration") == "server-width2-r3")
     assert abs(repeat["verification_step_ms_measured"] - 161.48166666666665) < 1e-9
+    c8k = next(x for x in profile["width_results"] if x.get("configuration") == "server-width2-c8k-r3")
+    assert c8k["runs_per_mode"] == {"baseline": 3, "speculative": 3}
+    assert abs(c8k["baseline_accepted_tok_s"] - 14.104984970354902) < 1e-9
+    assert abs(c8k["speculative_accepted_tok_s"] - 15.830342948047075) < 1e-9
     controls = profile["exactness_controls"]
     assert controls["status"] == "CONTROL_SUPPORTS_BATCHED_NUMERICS_HYPOTHESIS_NOT_PROOF"
     assert controls["rows"][0]["dflash_speculative_equals_mtp_speculative"] is True
@@ -68,7 +72,7 @@ def test_runtime_profile_accepted_output_and_exactness_controls():
     assert memory["serial_control_bytes_equal"] is True
     assert memory["serial_batch_bytes_equal"] is False
     regions_raw = profile["memory_batch_probe"]["region_analysis_summary"]
-    regions = {"attention": {"K": {"summary": regions_raw["attention_K_summary"]}, "positionwise_layer0": {"K": regions_raw["attention_K0_positions_8_to_16"]}}, "recurrent": {"R_summary": regions_raw["recurrent_R_summary"]}, "layout": regions_raw["layout"]}
+    regions = {"attention": {"K": {"summary": regions_raw["attention_K_summary"]}, "positionwise_layer0": {"K": regions_raw["attention_K0_positions_8_to_end"]}}, "recurrent": {"R_summary": regions_raw["recurrent_R_summary"]}, "layout": regions_raw["layout"]}
     assert regions["layout"]["unparsed_tail_bytes"] == 0
     assert abs(regions["attention"]["K"]["summary"]["max_abs"] - 0.53887939453125) < 1e-9
     assert abs(regions["recurrent"]["R_summary"]["max_abs"] - 1.5329207181930542) < 1e-9
@@ -76,6 +80,10 @@ def test_runtime_profile_accepted_output_and_exactness_controls():
     pos11 = next(x for x in regions["attention"]["positionwise_layer0"]["K"] if x["position"] == 11)
     assert pos9["unequal_elements"] == 2 and pos9["max_abs"] < 0.001
     assert pos11["unequal_elements"] == 502 and pos11["max_abs"] == 0.0625
+    scaling = profile["memory_batch_probe"]["width_scaling"]
+    assert abs(scaling["width2"]["attention_K_max_abs"] - 0.5224609375) < 1e-9
+    assert abs(scaling["width4"]["attention_K_max_abs"] - 0.6514892578125) < 1e-9
+    assert abs(scaling["width8"]["attention_K_max_abs"] - 0.53887939453125) < 1e-9
     ngram = profile["exactness"]["exactness-ngram-repeat-hit"]
     assert ngram["status"] == "PASS"
     spec_cfg = next(x for x in ngram["configs"] if x["label"] == "dflash_w4")

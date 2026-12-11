@@ -246,9 +246,30 @@ def main():
             "recurrent_R_summary": memory_region_raw.get("recurrent", {}).get("R_summary"),
             "recurrent_S_summary": memory_region_raw.get("recurrent", {}).get("S_summary"),
             "indexer_K_summary": memory_region_raw.get("indexer", {}).get("K", {}).get("summary"),
-            "attention_K0_positions_8_to_16": [
+            "attention_K0_positions_8_to_end": [
                 {k: row.get(k) for k in ("position", "unequal_elements", "unequal_fraction", "max_abs", "mean_abs", "rms_diff")}
-                for row in k0[8:17]
+                for row in k0[8:]
+            ],
+        }
+
+    memory_width_scaling = {}
+    for width, filename in ((2, "MEMORY_BATCH_REGION_ANALYSIS_W2.json"), (4, "MEMORY_BATCH_REGION_ANALYSIS_W4.json"), (8, "MEMORY_BATCH_REGION_ANALYSIS.json")):
+        x = load_json(RAW / filename, {})
+        if not x:
+            continue
+        k0 = x.get("attention", {}).get("positionwise_layer0", {}).get("K", [])
+        memory_width_scaling[f"width{width}"] = {
+            "path": f"raw/{filename}",
+            "state_bytes": x.get("state_bytes"),
+            "positions": len(k0),
+            "attention_K_max_abs": x.get("attention", {}).get("K", {}).get("summary", {}).get("max_abs"),
+            "attention_V_max_abs": x.get("attention", {}).get("V", {}).get("summary", {}).get("max_abs"),
+            "recurrent_R_max_abs": x.get("recurrent", {}).get("R_summary", {}).get("max_abs"),
+            "recurrent_S_max_abs": x.get("recurrent", {}).get("S_summary", {}).get("max_abs"),
+            "indexer_K_max_abs": x.get("indexer", {}).get("K", {}).get("summary", {}).get("max_abs"),
+            "attention_K0_continuation_positions": [
+                {k: row.get(k) for k in ("position", "unequal_elements", "unequal_fraction", "max_abs", "mean_abs", "rms_diff")}
+                for row in k0[8:]
             ],
         }
 
@@ -256,7 +277,7 @@ def main():
         "schema": "qwen4boom.phase13.runtime_profile.v1",
         "status": "REAL_GENERATION_MEASURED__GREEDY_EXACTNESS_FAIL__NOT_RX570",
         "device": {"type": "shared Xeon CPU VM", "physical_core_limit": "not RX570/Ryzen5600", "gpu": "none", "ram_total_bytes": 32096 * 1024 * 1024},
-        "context": 2048,
+        "contexts_measured": sorted({2048} | {8192 if "c8k" in str(x.get("configuration")) else 2048 for x in width_results}),
         "repeats_per_configuration": {x.get("configuration"): x.get("runs_per_mode") for x in width_results},
         "accepted_output_definition": "completion_tokens-1 over server predicted_ms; rejected draft tokens excluded",
         "width_results": width_results,
@@ -272,14 +293,15 @@ def main():
         "memory_batch_probe": {
             "width8": load_json(RAW / "MEMORY_BATCH_PROBE_W8.json", {}),
             "region_analysis_summary": memory_region_summary,
-            "interpretation": "MEASURED serialized sequence state is bitwise deterministic across two independent serial contexts, but differs after an 8-token batch for identical committed tokens. Region-decoded analysis shows prompt positions exactly identical, first continuation positions differing only by tiny F16 amounts, then larger amplification: attention K max abs 0.538879, recurrent R max abs 1.532921, recurrent S max abs 0.100851, indexer K max abs 0.260254. This is strong evidence for batch-dependent numerical/state evolution, not a random serialization artifact. It is a direct non-speculative context probe and does not by itself test speculative rollback/replay or distinguish nonassociative arithmetic from a state handling defect.",
+            "width_scaling": memory_width_scaling,
+            "interpretation": "MEASURED serialized sequence state is bitwise deterministic across two independent serial contexts, but differs after an 8-token batch for identical committed tokens. Region-decoded analysis shows prompt positions exactly identical, first continuation positions differing only by tiny F16 amounts, then larger amplification: attention K max abs 0.538879, recurrent R max abs 1.532921, recurrent S max abs 0.100851, indexer K max abs 0.260254. This is strong evidence for batch-dependent numerical/state evolution, not a random serialization artifact. It is a direct non-speculative context probe and does not by itself test speculative rollback/replay or distinguish nonassociative arithmetic from a state handling defect. The inspected patched CPU GATED_DELTA_NET implementation loops recurrent tokens serially within each sequence/head, so the widening divergence is consistent with tiny batch-dependent numerical seeds amplified by nonlinear recurrence; it is not proof of a parallel-scan semantic defect.",
         },
         "latency_budget_check": {
             "required_ms_per_step_at_al2_785_for_100toks": 27.85,
             "measured_width2_verification_step_ms": next((x.get("verification_step_ms_measured") for x in width_results if x.get("width") == 2), None),
             "status": "FAIL_ON_CPU_VM_AND_NOT_TARGET_EVIDENCE; RX570 measurement remains required",
         },
-        "missing_required_measurements": ["uniform 3+ repeat matrix across all widths", "8K/32K contexts", "diverse prompt set", "RX570 VRAM/PCIe/accepted-output measurements", "vision quality benchmark", "quality gates"],
+        "missing_required_measurements": ["uniform 3+ repeat matrix across all widths", "32K context", "diverse prompt set", "RX570 VRAM/PCIe/accepted-output measurements", "vision quality benchmark", "quality gates"],
     }
     (OUT / "RUNTIME_PROFILE.json").write_text(json.dumps(runtime_profile, indent=2), encoding="utf-8")
 
@@ -432,7 +454,7 @@ def main():
 
 **REAL GENERATION PASS / INTEGRATION NO-GO / NOT A RELEASE.**
 
-Полностью реальная модель на CPU-only VM загружена и генерирует текст из SHA256-verified compact diagnostic weights: target-only и DFlash2 оба работают. Mock/fake weights не использовались. Однако greedy exactness baseline-vs-speculative **FAIL** на width1/2/4/8 для reasoning prompt и на длинном no-thinking ответе даже при width1. Короткий stop-controlled no-thinking ответ совпал. Контроль native MTP width1 дал **token-identical** тот же divergent output, что и DFlash2 width1, при разных draft architecture/acceptance counters; это поддерживает гипотезу общей batched-verification numerics. Direct logits probe measured serial-vs-batch differences up to **2.22073746** absolute и **1/16 argmax flip** на near tie. Новый serialized memory probe показывает bitwise-identical state у двух independent serial controls, но batch-dependent state после identical 8-token batch. Region-decoded analysis: prompt positions bitwise identical, первые continuation positions отличаются только tiny F16 amounts, затем ошибка amplified; attention K max abs **0.538879**, recurrent R max abs **1.532921**, recurrent S max abs **0.100851**, indexer K max abs **0.260254**. Это сильное evidence batch-dependent numerical/state evolution, но direct probe не включает speculative rollback/replay и не различает nonassociative arithmetic vs state defect. Наконец, repetition ngram-simple control с реальным acceptance (**10 drafts, 36/40 draft tokens accepted**) дал exact PASS и 21.59 vs 14.19 tok/s на CPU VM. Значит verification framework не обречён всегда diverge, но DFlash2 exactness остаётся FAIL; numerical sensitivity остаётся leading explanation, а recurrent-state bug не исключён.
+Полностью реальная модель на CPU-only VM загружена и генерирует текст из SHA256-verified compact diagnostic weights: target-only и DFlash2 оба работают. Mock/fake weights не использовались. Однако greedy exactness baseline-vs-speculative **FAIL** на width1/2/4/8 для reasoning prompt и на длинном no-thinking ответе даже при width1. Короткий stop-controlled no-thinking ответ совпал. Контроль native MTP width1 дал **token-identical** тот же divergent output, что и DFlash2 width1, при разных draft architecture/acceptance counters; это поддерживает гипотезу общей batched-verification numerics. Direct logits probe measured serial-vs-batch differences up to **2.22073746** absolute и **1/16 argmax flip** на near tie. Новый serialized memory probe показывает bitwise-identical state у двух independent serial controls, но batch-dependent state после identical 8-token batch. Region-decoded analysis: prompt positions bitwise identical, первые continuation positions отличаются только tiny F16 amounts, затем ошибка amplified; attention K max abs **0.538879**, recurrent R max abs **1.532921**, recurrent S max abs **0.100851**, indexer K max abs **0.260254**. Это сильное evidence batch-dependent numerical/state evolution. Inspected patched CPU GATED_DELTA_NET loops recurrent tokens serially within each sequence/head, поэтому widening divergence consistent with tiny batch-dependent numerical seeds amplified by nonlinear recurrence; direct probe nevertheless не включает speculative rollback/replay и не различает nonassociative arithmetic vs state defect. Наконец, repetition ngram-simple control с реальным acceptance (**10 drafts, 36/40 draft tokens accepted**) дал exact PASS и 21.59 vs 14.19 tok/s на CPU VM. Значит verification framework не обречён всегда diverge, но DFlash2 exactness остаётся FAIL; numerical sensitivity остаётся leading explanation, а recurrent-state bug не исключён.
 
 Это не RX570 measurement. Устройство выполнения — shared Xeon CPU VM без GPU/Vulkan. Все скорости являются diagnostic CPU evidence only.
 
@@ -440,7 +462,7 @@ def main():
 
 - compact diagnostic artifact: **{compact_total:,} bytes**, на **{compact_total-10000000000:,} bytes** выше decimal 10GB.
 - target-only server median accepted output в одном baseline run: см. `RUNTIME_PROFILE.json`.
-- DFlash2 width2 в одном первом run: accepted output около 15.1 tok/s на CPU VM, draft acceptance около 0.679, mean len 2.333. Однако independent 3-repeat width2 control дал baseline median **15.612 tok/s** vs speculative **14.131 tok/s**; первый single-run speedup therefore noise-sensitive and not a validated speculative benefit. Width matrix находится в raw benchmark outputs.
+- DFlash2 width2 в одном первом run: accepted output около 15.1 tok/s на CPU VM, draft acceptance около 0.679, mean len 2.333. Independent 3-repeat width2 control at context2K дал baseline median **15.612 tok/s** vs speculative **14.131 tok/s**, а independent 3-repeat control at context8K дал baseline **14.105 tok/s** vs speculative **15.830 tok/s**. CPU VM measurements therefore noise/context-sensitive and cannot validate a speculative benefit; ни один result не является RX570 evidence. Width matrix находится в raw benchmark outputs.
 - peak RSS target-only llama-cli: **{(cli_target or {}).get('peak_rss_bytes')} bytes**; DFlash2 CLI: **{(cli_dflash or {}).get('peak_rss_bytes')} bytes**.
 - target recurrent rollback active: `n_rs_seq=1`, `rs_replay=true`; draft `n_rs_seq=0`. Поэтому отсутствие recurrent rollback support само по себе не объясняет exactness failure; MTP/DFlash control дополнительно указывает на общий verification path, а не на DFlash feature tap.
 

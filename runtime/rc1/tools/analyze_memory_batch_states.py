@@ -102,7 +102,9 @@ def main():
     if len(a_buf) != len(b_buf):
         raise ValueError("state sizes differ")
 
-    cells = 17
+    cells = i32(a_buf, 12)
+    if cells <= 0 or cells > 1024:
+        raise ValueError(f"unexpected attention cell count {cells}")
     attn_layer_count = 10
     attn_row_bytes = 1024
     idx_row_bytes = 512
@@ -112,17 +114,19 @@ def main():
         "state_bytes": len(a_buf),
     }
 
-    pos = 440
+    pos = 16 + cells * 24 + 16
+    attention_data_pos = pos
     attention, pos = parse_kv_section(a_buf, b_buf, pos, cells, attn_layer_count, attn_row_bytes)
     out["attention"] = attention
+    k0_off = attention_data_pos + 12
+    v0_off = attention_data_pos + attn_layer_count * (12 + cells * attn_row_bytes) + 12
     out["attention"]["positionwise_layer0"] = {
-        "K": positionwise_rows(a_buf, b_buf, 452, cells, attn_row_bytes, 1),
-        "V": positionwise_rows(a_buf, b_buf, 174652, cells, attn_row_bytes, 1),
+        "K": positionwise_rows(a_buf, b_buf, k0_off, cells, attn_row_bytes, 1),
+        "V": positionwise_rows(a_buf, b_buf, v0_off, cells, attn_row_bytes, 1),
     }
-    if pos != 348840:
-        raise ValueError(f"unexpected attention end {pos}")
 
-    pos = 348840 + 20
+    recurrent_base = pos
+    pos = recurrent_base + 20
     r_regions = []
     for il in range(30):
         typ = i32(a_buf, pos)
@@ -176,7 +180,7 @@ def main():
     idx_end = pos
     out["indexer"] = {"K": {"layers": idx_rows, "summary": summarize(idx_rows)}, "V": "ABSENT_IN_MEASURED_INDEXER_STATE"}
     out["layout"] = {
-        "attention_end": 348840,
+        "attention_end": recurrent_base,
         "recurrent_end": indexer_base,
         "indexer_end": idx_end,
         "indexer_suffix_bytes": len(a_buf) - indexer_base,
