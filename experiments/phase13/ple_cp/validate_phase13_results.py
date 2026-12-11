@@ -39,9 +39,12 @@ REQUIRED = [
     "CPS3_LOOKUP_BENCHMARK.csv",
     "CPS3_ARTIFACT_AUDIT.json",
     "SCALE3_ADAPTATION_AUDIT.json",
+    "FUNCTIONAL_DECODER_SCREEN.csv",
+    "FUNCTIONAL_DECODER_AUDIT.json",
     "CPS3_TEST_VECTORS.npz",
     "cp1p0_s3_bounded.cpenc13",
     "cp1p0_s3_mlp_denoiser.cpmlp13",
+    "cp1p0_s3_coordinate_mlp_denoiser.cpmlp13",
     "cp1p0_s3_scale_table.bin",
     "cp1p0_log8_bounded.plecp13",
     "cp1p0_mlp_denoiser.cpmlp13",
@@ -140,6 +143,10 @@ def main() -> None:
     check("cps3_native_zero_mismatch", cps3audit["native_decodes3_mismatches_all_rows"] == 0)
     s3audit = json.loads((RESEARCH / "SCALE3_ADAPTATION_AUDIT.json").read_text())
     check("scale3_metrics", close(s3audit["functional_metrics"]["validation_output_mean"], 0.35044160521439544) and close(s3audit["functional_metrics"]["validation_majority_unseen_output_mean"], 0.3582883059043131))
+    functional = {x["candidate"]: x for x in readcsv("FUNCTIONAL_DECODER_SCREEN.csv")}
+    warm = functional["cp1p0_s3_coordinate_warm_functional_mlp_denoiser"]
+    check("functional_warm_metrics", close(warm["validation_output_mean"], 0.34373515223601964) and close(warm["validation_majority_unseen_output_mean"], 0.3561466622178431) and close(warm["validation_worst_domain_output_mean"], 0.36785117752151564))
+    check("coordinate_ablation_sha", sha256_file(RESEARCH / "cp1p0_s3_coordinate_mlp_denoiser.cpmlp13") == "3d3cc6f62ce4c51aa30dedd624d7b424014eb8c613f158be6a6dfc7240d2a61d")
     z3 = np.load(RESEARCH / "CPS3_TEST_VECTORS.npz")
 
     container = read_sparse_container(RESEARCH / "cp1p0_log8_bounded.plecp13")
@@ -167,8 +174,8 @@ def main() -> None:
     check("optimized_encoder_projection", 20.0 < fta["optimized_native_encoder"]["streaming_encode_projected_full_table_hours"] < 25.0 and fta["optimized_native_encoder"]["exactness_payload_mismatches"] == 0)
 
     compact = next(x for x in downstream if x["candidate"] == "cp1p0_s3_mlp_denoiser")
-    check("compact_margin", int(compact["margin_to_10gb_with_substitute_nonple"]) == 155132592)
-    check("complete_projection", int(compact["complete_projection_with_substitute_phase12_nonple_bytes"]) == 9844867408)
+    check("compact_margin", int(compact["margin_to_10gb_with_phase13_coordinated_nonple"]) == 116504992)
+    check("complete_projection", int(compact["complete_projection_with_phase13_coordinated_nonple_bytes"]) == 9883495008)
 
     lookup = readcsv("LOOKUP_BENCHMARK.csv")
     cp1mlp = next(x for x in lookup if x["codec"] == "cp1p0_log8_mlp_denoiser")

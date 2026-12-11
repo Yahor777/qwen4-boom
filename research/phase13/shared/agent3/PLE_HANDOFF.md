@@ -16,7 +16,8 @@
 - scale table: `research/phase13/ple_cp/cp1p0_s3_scale_table.bin`, SHA256 `fa53a01a8dba6cb91c53210944f42b2edd9708c2558268c545b46d34482eb33b`, values `[29,32,33,34,35,36,39,44]`
 - decoder weights: `research/phase13/ple_cp/cp1p0_s3_mlp_denoiser.cpmlp13`
   - size 136,720 bytes
-  - SHA256 `3d3cc6f62ce4c51aa30dedd624d7b424014eb8c613f158be6a6dfc7240d2a61d`
+  - SHA256 `911489352fef77965a2697f527b13bb585b42b7f3054ac35b6b7be9ce7837405`
+- coordinate-only ablation decoder: `research/phase13/ple_cp/cp1p0_s3_coordinate_mlp_denoiser.cpmlp13`, SHA256 `3d3cc6f62ce4c51aa30dedd624d7b424014eb8c613f158be6a6dfc7240d2a61d`; it is an alternative for ablation, not an additional release component
 - fallback higher-byte CP1-log8 sparse artifact remains available for ablation, но не является primary compact candidate
 
 Один high-rate reference:
@@ -30,7 +31,7 @@
 Exact test vectors:
 
 - compact CPS3 vectors: `research/phase13/ple_cp/CPS3_TEST_VECTORS.npz`
-  - SHA256 `75bf5e78ea200e9538cf15d68d654583f88fd5fc123b33fd30cd80c844062193`
+  - SHA256 `77b994b9b83504e785ab0fed820948b4f1632d63f278a3576f3a62e42762a3fd`
   - содержит row ids, head ids, transport payload, scale table, float32 decode, torch MLP decode и BF16-RNE variants для первых64 canonical rows + deterministic192 non-contiguous rows
 - legacy CP1/CP2 vectors: `research/phase13/ple_cp/CP_TRELLIS_TEST_VECTORS.npz`
   - SHA256 `14c3f3f98f9c754312bf922b4a631dae2f3ffa98196d5e0affbbb6ded42e8a94`
@@ -151,7 +152,7 @@ hidden = exact_gelu(z @ linear1_weight.T + linear1_bias)
 out = x + hidden @ linear2_weight.T + linear2_bias
 ```
 
-Native и torch implementations согласованы на test rows с max abs diff `1.1920928955078125e-07`. Denoiser parameters fitted only on rows observed in calibration split; validation не использовалась для training/tuning.
+Native и torch implementations согласованы на test rows с max abs diff `1.1920928955078125e-07`. Production denoiser is coordinate-trained on calibration-observed rows, then warm-start fine-tuned with exact-operator functional error on calibration sequences only as the predeclared minimal functional-distortion variant; validation/test не использовались для training/tuning/parameter selection. Coordinate-only decoder сохранён отдельным ablation artifact.
 
 ## 6. Local measured evidence
 
@@ -162,7 +163,7 @@ Bounded exact-operator validation (7 validation documents x256 positions; low po
 | PVQ17 control | 0.373953 | 0.398287 | 0.408345 | equal 17B control |
 | CP1 base | 0.378778 | 0.386607 | 0.400364 | unseen/worst лучше, mean нет |
 | CP1+MLP | 0.350286 | 0.358014 | 0.368828 | higher-byte fallback |
-| **CPS3+MLP** | **0.350442** | **0.358288** | **0.369059** | **primary compact candidate, 16.375236 effective B/row** |
+| **CPS3+functional-warm MLP** | **0.343735** | **0.356147** | **0.367851** | **primary compact candidate, 16.375236 effective B/row** |
 | CP1.5+MLP | 0.244522 | 0.249888 | 0.257862 | intermediate, не влезает в старый substitute ledger |
 | PVQ33 control | 0.203177 | 0.218247 | 0.225592 | equal 33B control |
 | CP2 base | 0.175310 | 0.178928 | 0.184407 | reference |
@@ -170,8 +171,8 @@ Bounded exact-operator validation (7 validation documents x256 positions; low po
 
 Paired document-level differences against equal-byte controls (`CP_PAIRED_SIGNIFICANCE.csv`):
 
-- CPS3+MLP minus PVQ17, all positions: `-0.023511`, t95 CI `[-0.049743,+0.002721]` — mean positive trend, но CI пересекает ноль из-за всего 7 коротких documents;
-- CPS3+MLP minus PVQ17, majority-unseen: `-0.038223`, CI `[-0.044782,-0.031665]`;
+- CPS3+functional-warm MLP minus PVQ17, all positions: `-0.030218`, t95 CI `[-0.047841,-0.012594]`;
+- CPS3+functional-warm MLP minus PVQ17, majority-unseen: `-0.041192`, CI `[-0.046424,-0.035960]`;
 - CP1-log8+MLP fallback minus PVQ17, majority-unseen: `-0.038397`, CI `[-0.045212,-0.031582]`;
 - CP2+MLP minus PVQ33, all: `-0.030323`, CI `[-0.047290,-0.013355]`;
 - CP2+MLP minus PVQ33, majority-unseen: `-0.039676`, CI `[-0.046402,-0.032950]`.
@@ -189,7 +190,7 @@ Bounded mmap random row decode, 2048 accesses (`LOOKUP_BENCHMARK.csv`):
 
 - CP1 base cold p50/p95: 304/390 ns; warm p50/p95: 233/255 ns;
 - CP1+MLP cold p50/p95: 3058/3333 ns; warm p50/p95: 3038/3138 ns;
-- CPS3+MLP grouped layout cold p50/p95: 2627/2967 ns; warm p50/p95: 2604/3369 ns;
+- CPS3+functional-warm MLP grouped layout cold p50/p95 около2.9/3.2 µs; warm p50/p95 около2.6–2.9/3.0–3.2 µs across repeated runs;
 - CP2 base cold p50/p95: 390/473 ns;
 - CP2+MLP cold p50/p95: 3143/3615 ns.
 
@@ -217,7 +218,7 @@ Canonical input is now available/reproducible: `ngram/Qwen4-35B-A3B-ngram-BF16.g
 
 1. priority1: measure `cp1p0_s3_mlp_denoiser` downstream mean/worst domain KLD, PPL ratio, generation; reuse Agent4 PR50 PVQ17 catastrophic control where exactness matches rather than rerunning it; CPS3 has lower effective bytes/row than control;
 2. priority2: `cp2p0_log8_mlp_denoiser` vs equal-byte `pvq33_h33` — high-rate reference;
-3. optional ablation CPS3 base vs CPS3+MLP только если primary positive/ambiguous;
+3. optional ablation CPS3 base vs coordinate-only vs functional-warm MLP только если primary positive/ambiguous;
 4. preparation task для full-table encoding.
 
 Перед любыми quality measurements необходимо проверить row ids, scale-index unpacking и decoded vectors по `CPS3_TEST_VECTORS.npz`; legacy CP1/CP2 vectors нужны только для ablation/reference.
@@ -235,4 +236,4 @@ Canonical input is now available/reproducible: `ngram/Qwen4-35B-A3B-ngram-BF16.g
 2. Teacher corpus маленький: 7 calibration и7 validation documents x256 positions. Statistical power limited.
 3. Downstream KLD/PPL/generation CP/CPS3 candidates — NOT_MEASURED; PVQ17 control external surrogate measurement is recorded from Agent4 PR50 but does not measure the new candidates.
 4. Corrected layer10 recovery — только layer10 output reconstruction, не final logits.
-5. Agent1/Agent2 final byte budgets ещё не зафиксированы; complete projection использует substitute Phase12 non-PLE bytes `7,224,631,632`. При этой substitution CPS3+MLP complete projection: **9,844,867,408 bytes**, margin **155,132,592 bytes**. Это byte feasibility projection, не quality approval.
+5. Complete projection использует coordinated Phase13 non-PLE ledger Agent1/PR49 `7,263,259,232` bytes (core excl MTP + packed experts + vision + DFlash2 + metadata), но это всё ещё projection, не integrated artifact. При этой ledger CPS3+MLP complete projection: **9,883,495,008 bytes**, margin **116,504,992 bytes**. Это byte feasibility projection, не quality approval.

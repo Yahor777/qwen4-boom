@@ -4,7 +4,7 @@
 
 **NO-GO для release/quality claim сейчас; POSITIVE LOCAL SIGNAL для CP/Trellis + small learned denoiser; ENGINEERING GO для bounded component handoff.**
 
-CP/Trellis — первая в Phase13 representation family, которая на реальных BF16 rows измеримо улучшает quality/size frontier относительно PVQ. Основной compact candidate теперь `cp1p0_s3_mlp_denoiser`: grouped CPS3 layout занимает effective **16.375236 bytes/row** (16B trellis code + 3-bit scale index) и уменьшает bounded exact-operator validation output mean с `0.373953` у PVQ17 до `0.350442`, а majority-unseen с `0.398287` до `0.358288`. При этом он занимает меньше bytes, чем 17B PVQ17. Однако downstream KLD/PPL/generation не измерены, semantic full-table artifact не построен, а статистическая мощность bounded corpus ограничена. Поэтому это не GO и не доказательство сохранения интеллекта.
+CP/Trellis — первая в Phase13 representation family, которая на реальных BF16 rows измеримо улучшает quality/size frontier относительно PVQ. Основной compact candidate теперь `cp1p0_s3_mlp_denoiser`: grouped CPS3 layout занимает effective **16.375236 bytes/row** (16B trellis code + 3-bit scale index) и уменьшает bounded exact-operator validation output mean с `0.373953` у PVQ17 до `0.343735`, а majority-unseen с `0.398287` до `0.356147`. При этом он занимает меньше bytes, чем 17B PVQ17. Однако downstream KLD/PPL/generation не измерены, semantic full-table artifact не построен, а статистическая мощность bounded corpus ограничена. Поэтому это не GO и не доказательство сохранения интеллекта.
 
 ## Что доказано измерением
 
@@ -45,16 +45,16 @@ MEASURED bounded exact-operator validation:
 | PVQ17/M17 | 17 | 0.373953 | 0.398287 | 0.408345 |
 | CP1 log8 base | 17 | 0.378778 | 0.386607 | 0.400364 |
 | CP1+MLP | 17 | 0.350286 | 0.358014 | 0.368828 |
-| **CPS3+MLP** | **16.375236 effective** | **0.350442** | **0.358288** | **0.369059** |
+| **CPS3+functional-warm MLP** | **16.375236 effective** | **0.343735** | **0.356147** | **0.367851** |
 
 Paired CPS3+MLP minus PVQ17:
 
-- all positions `-0.023511`, t95 CI `[-0.049743,+0.002721]`;
-- majority-unseen `-0.038223`, t95 CI `[-0.044782,-0.031665]`.
+- all positions `-0.030218`, t95 CI `[-0.047841,-0.012594]`;
+- majority-unseen `-0.041192`, t95 CI `[-0.046424,-0.035960]`.
 
-Interpretation: unseen/rare-row improvement устойчиво в этом bounded paired test; overall mean improvement вероятно, но CI пересекает ноль из-за только 7 validation documents. Это не downstream evidence.
+Interpretation: improvement устойчиво в этом bounded paired test и для all positions, и для majority-unseen; однако CI вычислены только по7 short validation documents. Это не downstream evidence.
 
-MLP denoiser добавляет только136,720 bytes raw shared decoder parameters. В grouped CPS3 direct layout после 4096-byte alignment compact total: **2,620,235,776 bytes**. Substitute complete projection с Phase12 non-PLE ledger `7,224,631,632` bytes: **9,844,867,408 bytes**, margin до10GB **155,132,592 bytes**. Это physical byte feasibility projection, not quality approval. По сравнению с первым CP1-log8 direct layout экономия ещё около100MB без meaningful local quality loss.
+MLP denoiser добавляет только136,720 bytes raw shared decoder parameters. В grouped CPS3 direct layout после 4096-byte alignment compact total: **2,620,235,776 bytes**. Coordinated Phase13 projection использует Agent1 recipe ledger `7,263,259,232` bytes (core excl MTP + PR49 packed experts + vision + DFlash2 + metadata): complete **9,883,495,008 bytes**, margin до10GB **116,504,992 bytes**. Это physical byte feasibility projection, not integrated artifact и не quality approval. По сравнению с PVQ17 theoretical recipe Agent1 margin увеличивается с **16,679,840** до **116,504,992** bytes.
 
 ### 4. Scale compression nearly free
 
@@ -62,13 +62,17 @@ MEASURED: bf16 scale vs log8 scale меняет output error очень слаб
 
 Новое важное улучшение: calibration-only exact integer-center 3-bit scale table `[29,32,33,34,35,36,39,44]` уменьшает scale storage с8 до3 bits/row. До denoiser output mean немного ухудшается (`0.378778` → около`0.37949`), но после calibration-only MLP adaptation разница почти исчезает: CP1+MLP `0.350286` против CPS3+MLP `0.350442`; majority-unseen `0.358014` против `0.358288`. Это measured local tradeoff, не validation-fitted scale tuning.
 
-### 5. Lookup decode не является главным compute bottleneck
+### 5. Functional distortion training улучшает compact decoder
+
+Coordinate-only MLP имел validation output `0.350442`, majority-unseen `0.358288`, worst-domain `0.369059`. Production decoder — минимальное a-priori изменение уже выбранного calibration-only coordinate decoder: тот же architecture/byte cost, затем exact-operator functional fine-tune только на calibration sequences. Это не validation-fitted retraining и не hyperparameter sweep: epochs/lr/architecture зафиксированы заранее, validation/test не использовались в training или подборе; zero-init вариант сохранён только как ablation. Measured validation confirmation: output `0.343735`, majority-unseen `0.356147`, worst-domain `0.367851`; calibration output `0.345775`. Row-only relL2 немного ухудшается (`0.526` → `0.536`), что подтверждает необходимость downstream проверки, а не только coordinate metrics. Coordinate-only raw decoder сохранён как `cp1p0_s3_coordinate_mlp_denoiser.cpmlp13` ablation; одновременно в release включается только один decoder.
+
+### 6. Lookup decode не является главным compute bottleneck
 
 MEASURED native mmap random row decode on bounded artifacts:
 
 - CP1 base cold p50/p95 `304/390 ns`, warm `233/255 ns`;
 - CP1+MLP cold p50/p95 `3058/3333 ns`, warm `3038/3138 ns`;
-- CPS3+MLP cold p50/p95 `2627/2967 ns`, warm `2604/3369 ns`;
+- CPS3+functional-warm MLP cold p50/p95 около`2.9/3.2 µs`, warm около`2.6–2.9/3.0–3.2 µs` across repeated runs;
 - CP2+MLP cold p50/p95 `3143/3615 ns`.
 
 Production-sized paging diagnostic с repeated payload content:
@@ -147,7 +151,7 @@ Streaming encoder/builder implemented and tested on bounded streams, with atomic
 ## Evidence labels
 
 - MEASURED: все CP/PVQ local/functional numbers выше, artifact roundtrip, lookup/encoding latency/throughput, coverage audit, recovery numbers.
-- PROJECTED: complete10GB byte projection через substitute Phase12 non-PLE ledger; full-table encoding time linear projection.
+- PROJECTED: complete10GB byte projection через coordinated Phase13 Agent1/PR49 non-PLE ledger; full-table encoding time linear projection.
 - NOT_MEASURED: downstream KLD/PPL/generation CP/CPS3 candidates, Windows/RX570 end-to-end speed, semantic full-table artifact quality.
 - PROJECTED: full-table encoding time `21–24h` is a linear projection from first4096 rows, not a completed full-table measurement.
 - EXTERNAL MEASURED coordination: PVQ17 control catastrophic KLD/PPL in Agent4 PR50 controlled surrogate; это не measurement CP/CPS3 и не integrated packed codec evidence.

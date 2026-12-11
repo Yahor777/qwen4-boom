@@ -9,7 +9,7 @@ from phase13_common import OUT, json_dump
 from cp_format import cp_direct_layout
 from cps3_format import cps3_direct_layout
 
-PHASE12_NONPLE_RC1_BYTES = 7_224_631_632
+PHASE13_COORDINATED_NONPLE_BYTES = 7_263_259_232
 TOTAL_BUDGET = 10_000_000_000
 
 
@@ -23,14 +23,14 @@ def metric(rows, candidate):
 
 
 def downstream_row(name, role, payload_b, direct_total, control, m, status="READY_FOR_CONTROLLED_GPU_EVALUATION"):
-    complete = PHASE12_NONPLE_RC1_BYTES + int(direct_total)
+    complete = PHASE13_COORDINATED_NONPLE_BYTES + int(direct_total)
     return {
         "candidate": name,
         "role": role,
         "payload_bytes_per_row": payload_b,
         "direct_format_total_bytes_including_decoder_metadata": int(direct_total),
-        "complete_projection_with_substitute_phase12_nonple_bytes": complete,
-        "margin_to_10gb_with_substitute_nonple": TOTAL_BUDGET - complete,
+        "complete_projection_with_phase13_coordinated_nonple_bytes": complete,
+        "margin_to_10gb_with_phase13_coordinated_nonple": TOTAL_BUDGET - complete,
         "validation_output_mean": m["validation_output_mean"],
         "validation_majority_unseen_output_mean": m["validation_majority_unseen_output_mean"],
         "validation_worst_domain_output_mean": m["validation_worst_domain_output_mean"],
@@ -41,7 +41,7 @@ def downstream_row(name, role, payload_b, direct_total, control, m, status="READ
         "downstream_ppl_ratio": "NOT_MEASURED",
         "generation_quality": "NOT_MEASURED",
         "agent4_status": status,
-        "evidence": "local exact-operator MEASURED; downstream NOT_MEASURED; complete projection uses substitute Phase12 non-PLE ledger because final Agent1/Agent2 Phase13 bytes are not yet fixed",
+        "evidence": "local exact-operator MEASURED; downstream NOT_MEASURED; complete projection uses coordinated Phase13 non-PLE ledger from Agent1 theoretical recipe (core excl MTP + PR49 experts + vision + DFlash2 + metadata); it is still a projection, not an integrated artifact",
     }
 
 
@@ -49,13 +49,14 @@ def main() -> None:
     learned = read_csv("LEARNED_DECODER_PARETO.csv")
     records = []
 
-    s3audit = json.loads((OUT / "SCALE3_ADAPTATION_AUDIT.json").read_text())
+    functional = read_csv("FUNCTIONAL_DECODER_SCREEN.csv")
+    warm = metric(functional, "cp1p0_s3_coordinate_warm_functional_mlp_denoiser")
     s3layout = cps3_direct_layout((OUT / "cp1p0_s3_mlp_denoiser.cpmlp13").stat().st_size)
     s3metrics = {
-        "validation_output_mean": s3audit["functional_metrics"]["validation_output_mean"],
-        "validation_majority_unseen_output_mean": s3audit["functional_metrics"]["validation_majority_unseen_output_mean"],
-        "validation_worst_domain_output_mean": s3audit["functional_metrics"]["validation_worst_domain_output_mean"],
-        "calibration_unseen_row_rel_l2_mean": s3audit["row_metrics"]["calibration_unseen_row_rel_l2_mean"],
+        "validation_output_mean": warm["validation_output_mean"],
+        "validation_majority_unseen_output_mean": warm["validation_majority_unseen_output_mean"],
+        "validation_worst_domain_output_mean": warm["validation_worst_domain_output_mean"],
+        "calibration_unseen_row_rel_l2_mean": warm["calibration_unseen_row_rel_l2_mean"],
     }
     records.append(downstream_row("cp1p0_s3_mlp_denoiser", "compact_candidate", f"{s3layout['payload_bytes_per_row_effective']:.9f}", s3layout["total_bytes"], "pvq17_m17", s3metrics))
 
@@ -77,8 +78,8 @@ def main() -> None:
             "role": "equal_byte_control",
             "payload_bytes_per_row": payload_b,
             "direct_format_total_bytes_including_decoder_metadata": "see Phase12 exact layout",
-            "complete_projection_with_substitute_phase12_nonple_bytes": "see Phase12",
-            "margin_to_10gb_with_substitute_nonple": "see Phase12",
+            "complete_projection_with_phase13_coordinated_nonple_bytes": "see Phase12",
+            "margin_to_10gb_with_phase13_coordinated_nonple": "see Phase12",
             "validation_output_mean": outmean,
             "validation_majority_unseen_output_mean": unseen,
             "validation_worst_domain_output_mean": worst,
@@ -104,9 +105,10 @@ def main() -> None:
             {
                 "task_id": "full_table_cps3_encoding_or_cpu_cluster_dispatch",
                 "priority": 0,
-                "purpose": "produce semantic full-table CPS3 payloads from original PLE rows; bounded Agent3 VM lacks the full checkpoint/table",
-                "measured_cpu_pilot": "optimized exact-output CP1 streaming encoder measured 2135 rows/s on 8 VM cores for first4096 canonical GGUF rows (direct-encode median1858 rows/s); linear full-table projection about21-24 hours of 8-core CPU time, so GPU preparation or distributed CPU is still recommended",
+                "purpose": "produce semantic full-table CPS3 payloads from canonical PLE rows; input table is available/reproducible, but exact CPU encoding remains a multi-hour compute job",
+                "measured_cpu_pilot": "optimized exact-output CP1 streaming encoder measured 2135 rows/s on 8 VM cores for first4096 canonical GGUF rows (direct-encode median1858 rows/s); linear full-table projection about21-24 hours of 8-core CPU time. A batched exact PyTorch Viterbi backend is implemented and CPU-exactness-tested, but CUDA throughput is NOT_MEASURED; run a small pilot before committing to full-table encoding.",
                 "output_format": "CPS3E13 row_id+17B transport stream (16B CP1 code + uint8 3-bit scale index), then cps3_format.build_cps3_direct_container",
+                "recommended_command": "streaming_cp_encoder.py <canonical-ngram.gguf> <output.cpenc13> --bits-per-value 1.0 --scale-format log8 --scale3-table 29,32,33,34,35,36,39,44 --input-offset 192 --chunk-rows 1024 --checkpoint-dir <checkpoint-dir> --backend torch --device cuda --torch-batch-rows 64",
             }
         ],
         "primary_protocol": [
@@ -129,7 +131,9 @@ def main() -> None:
         "optional_ablation": {
             "task_id": "ple_cp1s3_base_vs_cp1s3mlp",
             "condition": "run only if primary compact result is positive or ambiguous",
-            "purpose": "separate trellis representation gain from learned denoiser adaptation",
+            "purpose": "separate trellis representation gain from learned denoiser adaptation; primary decoder is coordinate-warm exact-operator functional fine-tune, with coordinate-only weights retained as ablation",
+            "coordinate_decoder": "cp1p0_s3_coordinate_mlp_denoiser.cpmlp13 is coordinate-only ablation; primary cpmlp13 is coordinate-warm functional fine-tune; never count both in release size",
+            "coordinate_decoder_input": "research/phase13/ple_cp/cp1p0_s3_coordinate_mlp_denoiser.cpmlp13",
         },
         "inputs": {
             "candidate_manifest": "research/phase13/ple_cp/PLE_CANDIDATE.json",
@@ -147,6 +151,7 @@ def main() -> None:
             "verify selected row ids and decoded vectors against CP_TRELLIS_TEST_VECTORS before quality evaluation",
             "do not train or tune on validation/test during downstream evaluation",
             "report insufficient statistical power as INCONCLUSIVE rather than GO",
+            "if using the torch/CUDA preparation backend, compare a bounded sample against the native CPU encoder and report exact-match rate plus decoded-row relL2; CUDA bitwise parity is NOT_ASSUMED",
         ],
     }
     json_dump(OUT / "GPU_TASKS.json", tasks)

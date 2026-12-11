@@ -1,8 +1,8 @@
 {
   "artifact_hashes": {
     "CPS3_TEST_VECTORS.npz": {
-      "sha256": "75bf5e78ea200e9538cf15d68d654583f88fd5fc123b33fd30cd80c844062193",
-      "size_bytes": 388999
+      "sha256": "77b994b9b83504e785ab0fed820948b4f1632d63f278a3576f3a62e42762a3fd",
+      "size_bytes": 388894
     },
     "CP_TRELLIS_TEST_VECTORS.npz": {
       "sha256": "14c3f3f98f9c754312bf922b4a631dae2f3ffa98196d5e0affbbb6ded42e8a94",
@@ -29,11 +29,11 @@
       "size_bytes": 903528
     },
     "cp1p0_s3_mlp_denoiser.cpmlp13": {
-      "sha256": "3d3cc6f62ce4c51aa30dedd624d7b424014eb8c613f158be6a6dfc7240d2a61d",
+      "sha256": "911489352fef77965a2697f527b13bb585b42b7f3054ac35b6b7be9ce7837405",
       "size_bytes": 136720
     },
     "cp1p0_s3_mlp_denoiser_weights.npz": {
-      "sha256": "0b95b060631d6d90e80bc09433ce94db049d3b12f4bdbf0eae4256a0431a99dd",
+      "sha256": "7d9eb76011bf77f52b3390c8ec29dee689523062038d324599b67bf33e7336c2",
       "size_bytes": 138014
     },
     "cp1p0_s3_scale_table.bin": {
@@ -68,8 +68,20 @@
   "collision_semantics": "row_id is canonical direct PLE row identity; duplicate sparse row_ids are rejected; original n-gram hash collisions retain original PLE semantics",
   "compact_candidate": {
     "codec": "cp1p0_s3_mlp_denoiser",
-    "decoder_weights": {
+    "coordinate_only_ablation_decoder": {
+      "note": "ablation alternative only; not an additional release component",
+      "path": "research/phase13/ple_cp/cp1p0_s3_coordinate_mlp_denoiser.cpmlp13",
       "sha256": "3d3cc6f62ce4c51aa30dedd624d7b424014eb8c613f158be6a6dfc7240d2a61d",
+      "size_bytes": 136720
+    },
+    "coordinated_nonple_ledger": {
+      "components": "Agent1 theoretical recipe: core excluding MTP 1855525376 + PR49 packed experts 4253548544 + vision 902822144 + DFlash2 240356608 + metadata 11006560",
+      "status": "projection not integrated artifact",
+      "total_bytes": 7263259232
+    },
+    "decoder_training_method": "coordinate-trained calibration rows warm-start, then exact-operator functional fine-tune on calibration sequences only; validation/test not used for training",
+    "decoder_weights": {
+      "sha256": "911489352fef77965a2697f527b13bb585b42b7f3054ac35b6b7be9ce7837405",
       "size_bytes": 136720
     },
     "direct_builder_payload_mismatches_first64": 0,
@@ -145,11 +157,17 @@
       44
     ],
     "test_vectors": {
-      "sha256": "75bf5e78ea200e9538cf15d68d654583f88fd5fc123b33fd30cd80c844062193",
-      "size_bytes": 388999
+      "sha256": "77b994b9b83504e785ab0fed820948b4f1632d63f278a3576f3a62e42762a3fd",
+      "size_bytes": 388894
+    },
+    "validation_metrics": {
+      "evidence": "MEASURED bounded exact-operator validation; downstream NOT_MEASURED",
+      "majority_unseen_output_mean": 0.3561466622178431,
+      "output_mean": 0.34373515223601964,
+      "worst_domain_output_mean": 0.36785117752151564
     }
   },
-  "decision": "CP1+3bit-scale+MLP is the preferred compact candidate by measured local quality/byte tradeoff; its downstream KLD/PPL remains NOT_MEASURED. Agent4 PR50 measured the equal-byte PVQ17 control as catastrophic in a controlled surrogate, so local gain alone cannot imply release quality.",
+  "decision": "CP1+3bit-scale+functional-warm MLP is the preferred compact candidate by measured local quality/byte tradeoff; its downstream KLD/PPL remains NOT_MEASURED. Agent4 PR50 measured the equal-byte PVQ17 control as catastrophic in a controlled surrogate, so local gain alone cannot imply release quality.",
   "downstream_status": "candidate NOT_MEASURED; requires Agent4 controlled KLD/PPL/generation. Agent4 PR50 already measured equal-byte PVQ17 control as catastrophic (mean/worst domain KLD 0.376086/1.191137) in a controlled surrogate.",
   "full_table_input": {
     "row_bytes": 256,
@@ -228,7 +246,7 @@
     "size_bytes": 796823
   },
   "test_vectors_cps3": {
-    "sha256": "75bf5e78ea200e9538cf15d68d654583f88fd5fc123b33fd30cd80c844062193",
-    "size_bytes": 388999
+    "sha256": "77b994b9b83504e785ab0fed820948b4f1632d63f278a3576f3a62e42762a3fd",
+    "size_bytes": 388894
   }
 }

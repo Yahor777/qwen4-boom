@@ -25,6 +25,7 @@ python3 experiments/phase13/ple_cp/compositional_memory_screen.py
 python3 experiments/phase13/ple_cp/recovery_joint_screen.py
 python3 experiments/phase13/ple_cp/recovery_learning_curve.py
 python3 experiments/phase13/ple_cp/scale3_adaptation.py
+python3 experiments/phase13/ple_cp/functional_decoder_screen.py
 python3 experiments/phase13/ple_cp/paired_significance.py
 python3 experiments/phase13/ple_cp/build_cp_artifacts.py
 python3 experiments/phase13/ple_cp/build_cps3_artifacts.py
@@ -32,6 +33,10 @@ python3 experiments/phase13/ple_cp/large_storage_lookup_benchmark.py
 python3 experiments/phase13/ple_cp/large_storage_cps3_benchmark.py
 python3 experiments/phase13/ple_cp/write_downstream_gpu_tasks.py
 
+# functional_decoder_screen.py must run after scale3_adaptation.py: it preserves
+# coordinate-only weights as cp1p0_s3_coordinate_mlp_denoiser_weights.npz, then writes
+# coordinate-warm exact-operator functional weights to the production
+# cp1p0_s3_mlp_denoiser_weights.npz path.
 # build_cps3_artifacts.py must run after build_cp_artifacts.py because it replaces
 # the compact-candidate section of PLE_CANDIDATE.json with CPS3.
 ```
@@ -89,7 +94,9 @@ Primary CSV/JSON outputs:
 - `results/phase13/ple_cp/LOOKUP_BENCHMARK.csv`
 - `results/phase13/ple_cp/CPS3_LOOKUP_BENCHMARK.csv`
 - `results/phase13/ple_cp/CPS3_ARTIFACT_AUDIT.json`
-- `results/phase13/ple_cp/SCALE3_ADAPTATION_AUDIT.json` (если scale adaptation rerun)
+- `results/phase13/ple_cp/SCALE3_ADAPTATION_AUDIT.json` (coordinate-only scale/MLP stage)
+- `results/phase13/ple_cp/FUNCTIONAL_DECODER_SCREEN.csv`
+- `results/phase13/ple_cp/FUNCTIONAL_DECODER_AUDIT.json`
 - `results/phase13/ple_cp/LARGE_STORAGE_LOOKUP_BENCHMARK.csv`
 - `results/phase13/ple_cp/LARGE_STORAGE_CPS3_LOOKUP_BENCHMARK.csv`
 - `results/phase13/ple_cp/PLE_DOWNSTREAM.csv`
@@ -100,8 +107,9 @@ Physical artifacts:
 
 - primary compact transport stream `cp1p0_s3_bounded.cpenc13` SHA256 `795b2a25c1be54ab9da004f7919a08a2d45b2fbe66e1233b823d2af914bf187b`
 - compact scale table `cp1p0_s3_scale_table.bin` SHA256 `fa53a01a8dba6cb91c53210944f42b2edd9708c2558268c545b46d34482eb33b`
-- compact decoder `cp1p0_s3_mlp_denoiser.cpmlp13` SHA256 `3d3cc6f62ce4c51aa30dedd624d7b424014eb8c613f158be6a6dfc7240d2a61d`
-- compact vectors `CPS3_TEST_VECTORS.npz` SHA256 `75bf5e78ea200e9538cf15d68d654583f88fd5fc123b33fd30cd80c844062193`
+- compact decoder `cp1p0_s3_mlp_denoiser.cpmlp13` SHA256 `911489352fef77965a2697f527b13bb585b42b7f3054ac35b6b7be9ce7837405`
+- coordinate-only ablation decoder `cp1p0_s3_coordinate_mlp_denoiser.cpmlp13` SHA256 `3d3cc6f62ce4c51aa30dedd624d7b424014eb8c613f158be6a6dfc7240d2a61d`
+- compact vectors `CPS3_TEST_VECTORS.npz` SHA256 `77b994b9b83504e785ab0fed820948b4f1632d63f278a3576f3a62e42762a3fd`
 - fallback sparse `cp1p0_log8_bounded.plecp13` SHA256 `19fca64e3bece7f889e527f02bfd531e1b7d8e3a0c7ebbf9d94d50a3217cddc3`
 - fallback decoder `cp1p0_mlp_denoiser.cpmlp13` SHA256 `33ed4e2ec8ebadcb0f60b1af463aa143f544cf064a7e8251fc544f5ecdf89e91`
 - high-rate sparse `cp2p0_log8_bounded.plecp13` SHA256 `d2a941c42894b53822ae2772792a5c20de7cf3f4bc84850c0e06021685d45651`

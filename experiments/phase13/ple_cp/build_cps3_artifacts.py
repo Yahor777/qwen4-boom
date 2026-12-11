@@ -2,6 +2,7 @@
 """Build compact CP1+3-bit-scale artifacts, vectors, direct-builder proof and benchmarks."""
 from __future__ import annotations
 
+import csv
 import json
 import subprocess
 import tempfile
@@ -17,7 +18,7 @@ from mlp_decoder_format import write_mlp_raw
 from phase11_common import savez_deterministic
 from build_cp_artifacts import torch_mlp_apply
 
-NONPLE_SUBSTITUTE_BYTES = 7224631632
+PHASE13_COORDINATED_NONPLE_BYTES = 7263259232
 
 
 def pack_contiguous(records: np.ndarray) -> bytes:
@@ -63,6 +64,11 @@ def bench_s3(records: np.ndarray, scale_table: np.ndarray, lut: np.ndarray, weig
         else:
             cmd = [str(exe), "benchs3mlp", str(lp), str(pp), str(len(records)), str(sp), str(weights), str(accesses)]
         return json.loads(subprocess.check_output(cmd, text=True))
+
+
+def read_csv_rows(name):
+    with (OUT / name).open() as f:
+        return list(csv.DictReader(f))
 
 
 def main() -> None:
@@ -156,7 +162,7 @@ def main() -> None:
         artifact_hashes[p.name] = {"size_bytes": p.stat().st_size, "sha256": sha256_file(p)}
 
     layout = cps3_direct_layout(raw.stat().st_size)
-    complete = NONPLE_SUBSTITUTE_BYTES + int(layout["total_bytes"])
+    complete = PHASE13_COORDINATED_NONPLE_BYTES + int(layout["total_bytes"])
     audit = {
         "candidate": "cp1p0_s3_mlp_denoiser",
         "transport_row_bytes": 17,
@@ -169,18 +175,19 @@ def main() -> None:
         "direct_builder_rows": dm["row_count"],
         "direct_builder_mismatches_first64": direct_mismatches,
         "native_decodes3_mismatches_all_rows": native_mismatch,
-        "complete_projection_with_substitute_phase12_nonple_bytes": complete,
-        "margin_to_10gb_with_substitute_nonple": 10000000000 - complete,
+        "complete_projection_with_phase13_coordinated_nonple_bytes": complete,
+        "margin_to_10gb_with_phase13_coordinated_nonple": 10000000000 - complete,
         "artifact_hashes": artifact_hashes,
         "mlp_raw_export": raw_info,
-        "evidence": "MEASURED bounded implementation and native/C++ correctness; semantic full table absent on VM; downstream KLD/PPL NOT_MEASURED",
+        "decoder_training_method": "coordinate-trained calibration rows warm-start, then exact-operator functional fine-tune on calibration sequences only",
+        "evidence": "MEASURED bounded implementation and native/C++ correctness; semantic full table encoding not completed; downstream KLD/PPL NOT_MEASURED",
     }
     json_dump(OUT / "CPS3_ARTIFACT_AUDIT.json", audit)
 
     # Update the existing compact candidate manifest in-place. High-rate CP2 reference remains unchanged.
     pc_path = OUT / "PLE_CANDIDATE.json"
     pc = json.loads(pc_path.read_text())
-    pc["decision"] = "CP1+3bit-scale+MLP is the preferred compact candidate by measured local quality/byte tradeoff; its downstream KLD/PPL remains NOT_MEASURED. Agent4 PR50 measured the equal-byte PVQ17 control as catastrophic in a controlled surrogate, so local gain alone cannot imply release quality."
+    pc["decision"] = "CP1+3bit-scale+functional-warm MLP is the preferred compact candidate by measured local quality/byte tradeoff; its downstream KLD/PPL remains NOT_MEASURED. Agent4 PR50 measured the equal-byte PVQ17 control as catastrophic in a controlled surrogate, so local gain alone cannot imply release quality."
     pc["compact_candidate"] = {
         "codec": "cp1p0_s3_mlp_denoiser",
         "format": "PLE_CPS3_DIRECT / CPENC13 transport bounded rows",
@@ -210,33 +217,35 @@ def main() -> None:
     json_dump(pc_path, pc)
 
     # Rewrite downstream ledger rows with the new compact candidate; retain reference/control lines.
+    functional_rows = read_csv_rows("FUNCTIONAL_DECODER_SCREEN.csv")
+    warm = next(r for r in functional_rows if r["candidate"] == "cp1p0_s3_coordinate_warm_functional_mlp_denoiser")
     downstream_rows = [
         {
             "candidate": "cp1p0_s3_mlp_denoiser",
             "role": "compact_candidate",
             "payload_bytes_per_row": f"{layout['payload_bytes_per_row_effective']:.9f}",
             "direct_format_total_bytes_including_decoder_metadata": layout["total_bytes"],
-            "complete_projection_with_substitute_phase12_nonple_bytes": complete,
-            "margin_to_10gb_with_substitute_nonple": 10000000000 - complete,
-            "validation_output_mean": 0.35044160521439544,
-            "validation_majority_unseen_output_mean": 0.3582883059043131,
-            "validation_worst_domain_output_mean": 0.3690594003419392,
-            "calibration_unseen_row_rel_l2_mean": 0.5311576031080997,
+            "complete_projection_with_phase13_coordinated_nonple_bytes": complete,
+            "margin_to_10gb_with_phase13_coordinated_nonple": 10000000000 - complete,
+            "validation_output_mean": float(warm["validation_output_mean"]),
+            "validation_majority_unseen_output_mean": float(warm["validation_majority_unseen_output_mean"]),
+            "validation_worst_domain_output_mean": float(warm["validation_worst_domain_output_mean"]),
+            "calibration_unseen_row_rel_l2_mean": float(warm["calibration_unseen_row_rel_l2_mean"]),
             "equal_byte_control": "pvq17_m17",
             "downstream_mean_domain_kld": "NOT_MEASURED",
             "downstream_worst_domain_kld": "NOT_MEASURED",
             "downstream_ppl_ratio": "NOT_MEASURED",
             "generation_quality": "NOT_MEASURED",
             "agent4_status": "READY_FOR_CONTROLLED_GPU_EVALUATION",
-            "evidence": "local exact-operator MEASURED; downstream NOT_MEASURED; complete projection uses substitute Phase12 non-PLE ledger because final Agent1/Agent2 Phase13 bytes are not yet fixed",
+            "evidence": "local exact-operator MEASURED; downstream NOT_MEASURED; complete projection uses coordinated Phase13 non-PLE ledger from Agent1 theoretical recipe (core excl MTP + PR49 experts + vision + DFlash2 + metadata); it is still a projection, not an integrated artifact",
         },
         {
             "candidate": "cp1p0_log8_mlp_denoiser",
             "role": "compact_fallback_higher_bytes",
             "payload_bytes_per_row": 17,
             "direct_format_total_bytes_including_decoder_metadata": 2720227328,
-            "complete_projection_with_substitute_phase12_nonple_bytes": 9944858960,
-            "margin_to_10gb_with_substitute_nonple": 55141040,
+            "complete_projection_with_phase13_coordinated_nonple_bytes": 9983486560,
+            "margin_to_10gb_with_phase13_coordinated_nonple": 16513440,
             "validation_output_mean": 0.3502860120497644,
             "validation_majority_unseen_output_mean": 0.3580144910682073,
             "validation_worst_domain_output_mean": 0.3688280861824751,
@@ -254,8 +263,8 @@ def main() -> None:
             "role": "high_rate_reference",
             "payload_bytes_per_row": 33,
             "direct_format_total_bytes_including_decoder_metadata": 5280284672,
-            "complete_projection_with_substitute_phase12_nonple_bytes": 12504916304,
-            "margin_to_10gb_with_substitute_nonple": -2504916304,
+            "complete_projection_with_phase13_coordinated_nonple_bytes": 12543543904,
+            "margin_to_10gb_with_phase13_coordinated_nonple": -2543543904,
             "validation_output_mean": 0.17285460179430498,
             "validation_majority_unseen_output_mean": 0.1764530512419614,
             "validation_worst_domain_output_mean": 0.1821488734567538,
@@ -273,8 +282,8 @@ def main() -> None:
             "role": "equal_byte_control",
             "payload_bytes_per_row": 17,
             "direct_format_total_bytes_including_decoder_metadata": "see Phase12 exact layout",
-            "complete_projection_with_substitute_phase12_nonple_bytes": "see Phase12",
-            "margin_to_10gb_with_substitute_nonple": "see Phase12",
+            "complete_projection_with_phase13_coordinated_nonple_bytes": "see Phase12",
+            "margin_to_10gb_with_phase13_coordinated_nonple": "see Phase12",
             "validation_output_mean": 0.373953,
             "validation_majority_unseen_output_mean": 0.398287,
             "validation_worst_domain_output_mean": 0.408345,
@@ -292,8 +301,8 @@ def main() -> None:
             "role": "equal_byte_control",
             "payload_bytes_per_row": 33,
             "direct_format_total_bytes_including_decoder_metadata": "see Phase12 exact layout",
-            "complete_projection_with_substitute_phase12_nonple_bytes": "see Phase12",
-            "margin_to_10gb_with_substitute_nonple": "see Phase12",
+            "complete_projection_with_phase13_coordinated_nonple_bytes": "see Phase12",
+            "margin_to_10gb_with_phase13_coordinated_nonple": "see Phase12",
             "validation_output_mean": 0.203177,
             "validation_majority_unseen_output_mean": 0.218247,
             "validation_worst_domain_output_mean": 0.225592,
