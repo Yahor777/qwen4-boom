@@ -62,14 +62,14 @@ def build_server_cmd(args, profile):
         "--cont-batching",
         "--metrics",
         "-t", str(threads),
-        "-ngl", str(args.gpu_layers or d["gpu_layers"]),
+        "-ngl", str("0" if args.cpu_backend else (args.gpu_layers or d["gpu_layers"])),
         "--lazy-mode", str(d["lazy_mode"]),
         "--load-mode", "mmap",
         "--reasoning-effort", str(args.reasoning_effort or d["reasoning_effort"]),
     ]
-    if d.get("cpu_moe"):
+    if d.get("cpu_moe") and not args.cpu_backend:
         cmd.append("-cmoe")
-    if int(d.get("moe_cache_mib") or 0) > 0:
+    if int(d.get("moe_cache_mib") or 0) > 0 and not args.cpu_backend:
         cmd += ["--moe-cache-mib", str(d.get("moe_cache_mib")), "--moe-cache-cpu-share", str(d.get("moe_cache_cpu_share", 0.0))]
     if args.mmproj:
         cmd += ["--mmproj", str(args.mmproj)]
@@ -102,6 +102,7 @@ def main(argv=None):
     ap.add_argument("--context", type=int)
     ap.add_argument("--threads", type=int)
     ap.add_argument("--gpu-layers")
+    ap.add_argument("--cpu-backend", action="store_true", help="diagnostic CPU-only mode: disable GPU layers and GPU MoE cache")
     ap.add_argument("--draft-gpu-layers")
     ap.add_argument("--draft-width", type=int, default=1)
     ap.add_argument("--reasoning-effort")

@@ -2,7 +2,7 @@ param(
     [string]$TargetModel,
     [string]$DraftModel,
     [string]$Mmproj,
-    [string]$ProfilePath = "$PSScriptRoot\runtime\boom_final\ready_profile.json",
+    [string]$ProfilePath = "$PSScriptRoot/runtime/boom_final/ready_profile.json",
     [string]$LlamaServer,
     [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
     [string]$WeightsRoot = "$env:USERPROFILE\qwen4-boom-models",

@@ -52,9 +52,9 @@ function Find-BuiltExe {
     param([string]$Name)
     $exe = if ($IsWindows -or $env:OS -eq 'Windows_NT') { "$Name.exe" } else { $Name }
     $candidates = @(
-        (Join-Path $BuildDir "bin\Release\$exe"),
-        (Join-Path $BuildDir "bin\$exe"),
-        (Join-Path $BuildDir "Release\$exe"),
+        (Join-Path $BuildDir "bin/Release/$exe"),
+        (Join-Path $BuildDir "bin/$exe"),
+        (Join-Path $BuildDir "Release/$exe"),
         (Join-Path $BuildDir $exe)
     )
     return $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1

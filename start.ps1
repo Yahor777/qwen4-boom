@@ -1,5 +1,5 @@
 param(
-    [string]$ProfilePath = "$PSScriptRoot\runtime\boom_final\ready_profile.json",
+    [string]$ProfilePath = "$PSScriptRoot/runtime/boom_final/ready_profile.json",
     [string]$LlamaServer,
     [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
     [string]$WeightsRoot = "$env:USERPROFILE\qwen4-boom-models",
@@ -32,9 +32,9 @@ $profile = Get-Content -Raw -Encoding UTF8 $ProfilePath | ConvertFrom-Json
 if (-not $LlamaServer) {
     $exe = if ($IsWindows -or $env:OS -eq 'Windows_NT') { 'llama-server.exe' } else { 'llama-server' }
     $candidates = @(
-        (Join-Path $BuildDir "bin\Release\$exe"),
-        (Join-Path $BuildDir "bin\$exe"),
-        (Join-Path $BuildDir "Release\$exe"),
+        (Join-Path $BuildDir "bin/Release/$exe"),
+        (Join-Path $BuildDir "bin/$exe"),
+        (Join-Path $BuildDir "Release/$exe"),
         (Join-Path $BuildDir $exe)
     )
     $LlamaServer = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1

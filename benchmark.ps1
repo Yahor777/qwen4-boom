@@ -2,7 +2,7 @@ param(
     [string]$TargetModel,
     [string]$DraftModel,
     [string]$Mmproj,
-    [string]$ProfilePath = "$PSScriptRoot\runtime\boom_final\ready_profile.json",
+    [string]$ProfilePath = "$PSScriptRoot/runtime/boom_final/ready_profile.json",
     [string]$LlamaServer,
     [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
     [string]$WeightsRoot = "$env:USERPROFILE\qwen4-boom-models",
@@ -52,9 +52,9 @@ if (-not $SkipHashCheck) {
 if (-not $LlamaServer) {
     $exe = if ($IsWindows -or $env:OS -eq 'Windows_NT') { 'llama-server.exe' } else { 'llama-server' }
     $candidates = @(
-        (Join-Path $BuildDir "bin\Release\$exe"),
-        (Join-Path $BuildDir "bin\$exe"),
-        (Join-Path $BuildDir "Release\$exe"),
+        (Join-Path $BuildDir "bin/Release/$exe"),
+        (Join-Path $BuildDir "bin/$exe"),
+        (Join-Path $BuildDir "Release/$exe"),
         (Join-Path $BuildDir $exe)
     )
     $LlamaServer = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -67,7 +67,7 @@ if (Get-Command py -ErrorAction SilentlyContinue) { $python = 'py'; $pythonArgs 
 elseif (Get-Command python -ErrorAction SilentlyContinue) { $python = 'python' }
 else { throw 'Python 3 not found in PATH' }
 
-$script = Join-Path $PSScriptRoot 'runtime\rc1\tools\benchmark_server.py'
+$script = Join-Path $PSScriptRoot 'runtime/rc1/tools/benchmark_server.py'
 $cmdArgs = $pythonArgs + @(
     $script,
     '--server-exe', $LlamaServer,

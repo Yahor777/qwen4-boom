@@ -60,9 +60,9 @@ function Resolve-QuantizeExe {
     }
     $exe = if ($IsWindows -or $env:OS -eq 'Windows_NT') { 'llama-quantize.exe' } else { 'llama-quantize' }
     $candidates = @(
-        (Join-Path $BuildDir "bin\Release\$exe"),
-        (Join-Path $BuildDir "bin\$exe"),
-        (Join-Path $BuildDir "Release\$exe"),
+        (Join-Path $BuildDir "bin/Release/$exe"),
+        (Join-Path $BuildDir "bin/$exe"),
+        (Join-Path $BuildDir "Release/$exe"),
         (Join-Path $BuildDir $exe)
     )
     $found = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1

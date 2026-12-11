@@ -1,15 +1,16 @@
 param(
-    [string]$ProfilePath = "$PSScriptRoot\runtime\boom_final\ready_profile.json",
+    [string]$ProfilePath = "$PSScriptRoot/runtime/boom_final/ready_profile.json",
     [string]$LlamaServer,
     [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
     [string]$WeightsRoot = "$env:USERPROFILE\qwen4-boom-models",
     [string]$OutputDir = ".\qwen4-boom-final-smoke",
-    [string]$Image = "$PSScriptRoot\research\phase13\integration\raw\vision-test.png",
+    [string]$Image = "$PSScriptRoot/research/phase13/integration/raw/vision-test.png",
     [int]$Port = 9940,
     [int]$Threads = 6,
     [int]$MaxTokens = 24,
     [string]$ApiKey,
     [switch]$EnableSpec,
+    [switch]$CpuOnly,
     [switch]$SkipHashCheck
 )
 
@@ -17,8 +18,8 @@ $ErrorActionPreference = 'Stop'
 
 if (-not $LlamaServer) {
     $candidates = @(
-        (Join-Path $BuildDir 'bin\Release\llama-server.exe'),
-        (Join-Path $BuildDir 'bin\llama-server.exe'),
+        (Join-Path $BuildDir 'bin/Release/llama-server.exe'),
+        (Join-Path $BuildDir 'bin/llama-server.exe'),
         (Join-Path $BuildDir 'llama-server.exe')
     )
     $LlamaServer = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -31,7 +32,7 @@ if (Get-Command py -ErrorAction SilentlyContinue) { $python = 'py'; $pythonArgs 
 elseif (Get-Command python -ErrorAction SilentlyContinue) { $python = 'python' }
 else { throw 'Python 3 not found in PATH' }
 
-$script = Join-Path $PSScriptRoot 'runtime\rc1\tools\smoke_ready.py'
+$script = Join-Path $PSScriptRoot 'runtime/rc1/tools/smoke_ready.py'
 $cmdArgs = $pythonArgs + @(
     $script,
     '--profile', $ProfilePath,
@@ -45,6 +46,7 @@ $cmdArgs = $pythonArgs + @(
 if (Test-Path $Image) { $cmdArgs += @('--image', $Image) }
 if ($ApiKey) { $cmdArgs += @('--api-key', $ApiKey) }
 if ($EnableSpec) { $cmdArgs += '--enable-spec' }
+if ($CpuOnly) { $cmdArgs += '--cpu-backend' }
 if ($SkipHashCheck) { $cmdArgs += '--skip-hash-check' }
 
 & $python @cmdArgs

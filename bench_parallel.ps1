@@ -1,5 +1,5 @@
 param(
-    [string]$ProfilePath = "$PSScriptRoot\runtime\boom_final\ready_profile.json",
+    [string]$ProfilePath = "$PSScriptRoot/runtime/boom_final/ready_profile.json",
     [string]$LlamaServer,
     [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
     [string]$WeightsRoot = "$env:USERPROFILE\qwen4-boom-models",
@@ -21,8 +21,8 @@ if (-not (Test-Path $ProfilePath)) { throw "Ready profile not found: $ProfilePat
 $profile = Get-Content -Raw -Encoding UTF8 $ProfilePath | ConvertFrom-Json
 if (-not $LlamaServer) {
     $candidates = @(
-        (Join-Path $BuildDir 'bin\Release\llama-server.exe'),
-        (Join-Path $BuildDir 'bin\llama-server.exe'),
+        (Join-Path $BuildDir 'bin/Release/llama-server.exe'),
+        (Join-Path $BuildDir 'bin/llama-server.exe'),
         (Join-Path $BuildDir 'llama-server.exe')
     )
     $LlamaServer = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -40,7 +40,7 @@ if (Get-Command py -ErrorAction SilentlyContinue) { $python = 'py'; $pythonArgs 
 elseif (Get-Command python -ErrorAction SilentlyContinue) { $python = 'python' }
 else { throw 'Python 3 not found in PATH' }
 
-$script = Join-Path $PSScriptRoot 'runtime\rc1\tools\benchmark_concurrent.py'
+$script = Join-Path $PSScriptRoot 'runtime/rc1/tools/benchmark_concurrent.py'
 $cmdArgs = $pythonArgs + @(
     $script,
     '--server-exe', $LlamaServer,
