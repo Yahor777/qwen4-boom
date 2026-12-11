@@ -1,7 +1,7 @@
 {
   "schema": "qwen4boom.phase13.contract.v1",
   "status": "REAL_GENERATION_PASS_ON_CPU_VM__EXACTNESS_FAIL__NO_RELEASE",
-  "created_unix": 1796981634.528407,
+  "created_unix": 1796982314.4041524,
   "integration_branch": "devin/phase13-integration",
   "worktree_dirty_at_generation": true,
   "base": {
@@ -93,7 +93,7 @@
     "dflash_generation": "PASS_REAL_TEXT",
     "vision_generation": "PASS_REAL_VISION_REQUEST_ON_SYNTHETIC_IMAGE; not a vision quality benchmark",
     "greedy_exactness": "FAIL for DFlash2 widths1/2/4/8 on tested xhigh prompt; width1 no-thinking long answer also FAIL; short stop-controlled answer PASS",
-    "rollback_state": "n_rs_seq support present and active; native MTP and DFlash2 width1 produce token-identical divergent outputs despite different draft/acceptance paths; independent probes show serial-vs-batch logits max abs diff 2.22073746 with 1/16 argmax flip and bitwise-different serialized memory state after identical committed tokens. Serial control state is bitwise deterministic. A repetition ngram-simple control with real draft acceptance (10 drafts, 36/40 draft tokens accepted) is exactly equal, so the verification framework can produce exact output when acceptance/margins are favorable; neither numerical sensitivity nor a recurrent-state defect is fully excluded for DFlash2"
+    "rollback_state": "n_rs_seq support present and active in server speculative runtime; native MTP and DFlash2 width1 produce token-identical divergent outputs despite different draft/acceptance paths; independent probes show serial-vs-batch logits max abs diff 2.22073746 with 1/16 argmax flip and batch-dependent serialized memory state after identical committed tokens. Region analysis finds prompt positions bitwise identical, tiny initial continuation differences, then amplified recurrent/attention state differences; serial control state is bitwise deterministic. A repetition ngram-simple control with real draft acceptance (10 drafts, 36/40 draft tokens accepted) is exactly equal, so the verification framework can produce exact output when acceptance/margins are favorable. The direct memory probe is not a speculative rollback/replay probe; neither numerical sensitivity nor a recurrent-state defect is fully excluded for DFlash2"
   },
   "hardware": {
     "rx570_execution": "BLOCKED_NO_GPU_ON_AGENT1_VM",

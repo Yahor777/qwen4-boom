@@ -28,6 +28,14 @@ g++ -O2 -std=c++17 runtime/rc1/tools/memory_batch_probe.cpp \
   -lllama -lggml -lggml-base -lggml-cpu -o /tmp/memory_batch_probe
 ```
 
+Optional state-region analysis:
+
+```bash
+/tmp/memory_batch_probe /path/to/target-shard1.gguf 8 /tmp/memstate > /tmp/memstate.json
+python3 runtime/rc1/tools/analyze_memory_batch_states.py \
+  /tmp/memstate.serial.bin /tmp/memstate.batch.bin MEMORY_BATCH_REGION_ANALYSIS.json
+```
+
 6. Run RX570 harness locally:
 
 ```powershell

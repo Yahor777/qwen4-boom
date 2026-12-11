@@ -234,6 +234,24 @@ def main():
                 "evidence_status": "MEASURED_CPU_VM_NOT_RX570",
             })
 
+    memory_region_raw = load_json(RAW / "MEMORY_BATCH_REGION_ANALYSIS.json", {})
+    memory_region_summary = {}
+    if memory_region_raw:
+        k0 = memory_region_raw.get("attention", {}).get("positionwise_layer0", {}).get("K", [])
+        memory_region_summary = {
+            "path": "raw/MEMORY_BATCH_REGION_ANALYSIS.json",
+            "layout": memory_region_raw.get("layout"),
+            "attention_K_summary": memory_region_raw.get("attention", {}).get("K", {}).get("summary"),
+            "attention_V_summary": memory_region_raw.get("attention", {}).get("V", {}).get("summary"),
+            "recurrent_R_summary": memory_region_raw.get("recurrent", {}).get("R_summary"),
+            "recurrent_S_summary": memory_region_raw.get("recurrent", {}).get("S_summary"),
+            "indexer_K_summary": memory_region_raw.get("indexer", {}).get("K", {}).get("summary"),
+            "attention_K0_positions_8_to_16": [
+                {k: row.get(k) for k in ("position", "unequal_elements", "unequal_fraction", "max_abs", "mean_abs", "rms_diff")}
+                for row in k0[8:17]
+            ],
+        }
+
     runtime_profile = {
         "schema": "qwen4boom.phase13.runtime_profile.v1",
         "status": "REAL_GENERATION_MEASURED__GREEDY_EXACTNESS_FAIL__NOT_RX570",
@@ -253,7 +271,8 @@ def main():
         },
         "memory_batch_probe": {
             "width8": load_json(RAW / "MEMORY_BATCH_PROBE_W8.json", {}),
-            "interpretation": "MEASURED serialized sequence state is bitwise deterministic across two independent serial contexts, but differs bitwise after an 8-token batch for identical committed tokens. Bit mismatch count is not a numerical magnitude because most state bytes are floating-point payload; it does not distinguish nonassociative arithmetic from a state handling defect.",
+            "region_analysis_summary": memory_region_summary,
+            "interpretation": "MEASURED serialized sequence state is bitwise deterministic across two independent serial contexts, but differs after an 8-token batch for identical committed tokens. Region-decoded analysis shows prompt positions exactly identical, first continuation positions differing only by tiny F16 amounts, then larger amplification: attention K max abs 0.538879, recurrent R max abs 1.532921, recurrent S max abs 0.100851, indexer K max abs 0.260254. This is strong evidence for batch-dependent numerical/state evolution, not a random serialization artifact. It is a direct non-speculative context probe and does not by itself test speculative rollback/replay or distinguish nonassociative arithmetic from a state handling defect.",
         },
         "latency_budget_check": {
             "required_ms_per_step_at_al2_785_for_100toks": 27.85,
@@ -354,7 +373,7 @@ def main():
             "dflash_generation": "PASS_REAL_TEXT",
             "vision_generation": "PASS_REAL_VISION_REQUEST_ON_SYNTHETIC_IMAGE; not a vision quality benchmark",
             "greedy_exactness": "FAIL for DFlash2 widths1/2/4/8 on tested xhigh prompt; width1 no-thinking long answer also FAIL; short stop-controlled answer PASS",
-            "rollback_state": "n_rs_seq support present and active; native MTP and DFlash2 width1 produce token-identical divergent outputs despite different draft/acceptance paths; independent probes show serial-vs-batch logits max abs diff 2.22073746 with 1/16 argmax flip and bitwise-different serialized memory state after identical committed tokens. Serial control state is bitwise deterministic. A repetition ngram-simple control with real draft acceptance (10 drafts, 36/40 draft tokens accepted) is exactly equal, so the verification framework can produce exact output when acceptance/margins are favorable; neither numerical sensitivity nor a recurrent-state defect is fully excluded for DFlash2",
+            "rollback_state": "n_rs_seq support present and active in server speculative runtime; native MTP and DFlash2 width1 produce token-identical divergent outputs despite different draft/acceptance paths; independent probes show serial-vs-batch logits max abs diff 2.22073746 with 1/16 argmax flip and batch-dependent serialized memory state after identical committed tokens. Region analysis finds prompt positions bitwise identical, tiny initial continuation differences, then amplified recurrent/attention state differences; serial control state is bitwise deterministic. A repetition ngram-simple control with real draft acceptance (10 drafts, 36/40 draft tokens accepted) is exactly equal, so the verification framework can produce exact output when acceptance/margins are favorable. The direct memory probe is not a speculative rollback/replay probe; neither numerical sensitivity nor a recurrent-state defect is fully excluded for DFlash2",
         },
         "hardware": {"rx570_execution": "BLOCKED_NO_GPU_ON_AGENT1_VM", "user_kernel_control": "ingested as transcribed values; referenced CSV file was not attached"},
         "quality": "NO_QUALITY_APPROVAL; no end-to-end quality gates passed",
@@ -413,7 +432,7 @@ def main():
 
 **REAL GENERATION PASS / INTEGRATION NO-GO / NOT A RELEASE.**
 
-Полностью реальная модель на CPU-only VM загружена и генерирует текст из SHA256-verified compact diagnostic weights: target-only и DFlash2 оба работают. Mock/fake weights не использовались. Однако greedy exactness baseline-vs-speculative **FAIL** на width1/2/4/8 для reasoning prompt и на длинном no-thinking ответе даже при width1. Короткий stop-controlled no-thinking ответ совпал. Контроль native MTP width1 дал **token-identical** тот же divergent output, что и DFlash2 width1, при разных draft architecture/acceptance counters; это поддерживает гипотезу общей batched-verification numerics. Direct logits probe measured serial-vs-batch differences up to **2.22073746** absolute и **1/16 argmax flip** на near tie. Новый serialized memory probe показывает bitwise-identical state у двух independent serial controls, но bitwise-different state после identical 8-token batch; это доказывает batch-dependent serialized memory state, но не измеряет numerical magnitude и не различает nonassociative arithmetic vs state defect. Наконец, repetition ngram-simple control с реальным acceptance (**10 drafts, 36/40 draft tokens accepted**) дал exact PASS и 21.59 vs 14.19 tok/s на CPU VM. Значит verification framework не обречён всегда diverge, но DFlash2 exactness остаётся FAIL; numerical sensitivity остаётся leading explanation, а recurrent-state bug не исключён.
+Полностью реальная модель на CPU-only VM загружена и генерирует текст из SHA256-verified compact diagnostic weights: target-only и DFlash2 оба работают. Mock/fake weights не использовались. Однако greedy exactness baseline-vs-speculative **FAIL** на width1/2/4/8 для reasoning prompt и на длинном no-thinking ответе даже при width1. Короткий stop-controlled no-thinking ответ совпал. Контроль native MTP width1 дал **token-identical** тот же divergent output, что и DFlash2 width1, при разных draft architecture/acceptance counters; это поддерживает гипотезу общей batched-verification numerics. Direct logits probe measured serial-vs-batch differences up to **2.22073746** absolute и **1/16 argmax flip** на near tie. Новый serialized memory probe показывает bitwise-identical state у двух independent serial controls, но batch-dependent state после identical 8-token batch. Region-decoded analysis: prompt positions bitwise identical, первые continuation positions отличаются только tiny F16 amounts, затем ошибка amplified; attention K max abs **0.538879**, recurrent R max abs **1.532921**, recurrent S max abs **0.100851**, indexer K max abs **0.260254**. Это сильное evidence batch-dependent numerical/state evolution, но direct probe не включает speculative rollback/replay и не различает nonassociative arithmetic vs state defect. Наконец, repetition ngram-simple control с реальным acceptance (**10 drafts, 36/40 draft tokens accepted**) дал exact PASS и 21.59 vs 14.19 tok/s на CPU VM. Значит verification framework не обречён всегда diverge, но DFlash2 exactness остаётся FAIL; numerical sensitivity остаётся leading explanation, а recurrent-state bug не исключён.
 
 Это не RX570 measurement. Устройство выполнения — shared Xeon CPU VM без GPU/Vulkan. Все скорости являются diagnostic CPU evidence only.
 
@@ -479,6 +498,14 @@ g++ -O2 -std=c++17 runtime/rc1/tools/memory_batch_probe.cpp \
   -I/tmp/llama-backport-test/include -I/tmp/llama-backport-test/ggml/include \
   -L/tmp/llama-backport-build/bin -Wl,-rpath,/tmp/llama-backport-build/bin \
   -lllama -lggml -lggml-base -lggml-cpu -o /tmp/memory_batch_probe
+```
+
+Optional state-region analysis:
+
+```bash
+/tmp/memory_batch_probe /path/to/target-shard1.gguf 8 /tmp/memstate > /tmp/memstate.json
+python3 runtime/rc1/tools/analyze_memory_batch_states.py \
+  /tmp/memstate.serial.bin /tmp/memstate.batch.bin MEMORY_BATCH_REGION_ANALYSIS.json
 ```
 
 6. Run RX570 harness locally:

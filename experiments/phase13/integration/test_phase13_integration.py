@@ -67,6 +67,15 @@ def test_runtime_profile_accepted_output_and_exactness_controls():
     memory = profile["memory_batch_probe"]["width8"]
     assert memory["serial_control_bytes_equal"] is True
     assert memory["serial_batch_bytes_equal"] is False
+    regions_raw = profile["memory_batch_probe"]["region_analysis_summary"]
+    regions = {"attention": {"K": {"summary": regions_raw["attention_K_summary"]}, "positionwise_layer0": {"K": regions_raw["attention_K0_positions_8_to_16"]}}, "recurrent": {"R_summary": regions_raw["recurrent_R_summary"]}, "layout": regions_raw["layout"]}
+    assert regions["layout"]["unparsed_tail_bytes"] == 0
+    assert abs(regions["attention"]["K"]["summary"]["max_abs"] - 0.53887939453125) < 1e-9
+    assert abs(regions["recurrent"]["R_summary"]["max_abs"] - 1.5329207181930542) < 1e-9
+    pos9 = next(x for x in regions["attention"]["positionwise_layer0"]["K"] if x["position"] == 9)
+    pos11 = next(x for x in regions["attention"]["positionwise_layer0"]["K"] if x["position"] == 11)
+    assert pos9["unequal_elements"] == 2 and pos9["max_abs"] < 0.001
+    assert pos11["unequal_elements"] == 502 and pos11["max_abs"] == 0.0625
     ngram = profile["exactness"]["exactness-ngram-repeat-hit"]
     assert ngram["status"] == "PASS"
     spec_cfg = next(x for x in ngram["configs"] if x["label"] == "dflash_w4")
@@ -83,6 +92,7 @@ def test_codec_asset_hashes_and_scripts_parse():
         assert hashlib.sha256(data).hexdigest() == sha
     for script in [
         ROOT / "runtime" / "rc1" / "tools" / "spec_exactness_probe.py",
+        ROOT / "runtime" / "rc1" / "tools" / "analyze_memory_batch_states.py",
         ROOT / "runtime" / "rc1" / "compact_codecs" / "convert_gguf_ple_to_plenc1.py",
         ROOT / "runtime" / "rc1" / "compact_codecs" / "convert_gguf_experts_to_mqe1.py",
         ROOT / "experiments" / "phase13" / "integration" / "build_phase13_artifacts.py",

@@ -1713,7 +1713,121 @@
       "continuation_tokens": 8,
       "interpretation": "bitwise sequence-state comparison after identical committed tokens; serial_control establishes whether serialization is deterministic, while serial_batch mismatch alone does not distinguish nonassociative arithmetic, uninitialized serialized padding/layout effects, or a state rollback/replay defect"
     },
-    "interpretation": "MEASURED serialized sequence state is bitwise deterministic across two independent serial contexts, but differs bitwise after an 8-token batch for identical committed tokens. Bit mismatch count is not a numerical magnitude because most state bytes are floating-point payload; it does not distinguish nonassociative arithmetic from a state handling defect."
+    "region_analysis_summary": {
+      "path": "raw/MEMORY_BATCH_REGION_ANALYSIS.json",
+      "layout": {
+        "attention_end": 348840,
+        "recurrent_end": 66508180,
+        "indexer_end": 66595772,
+        "indexer_suffix_bytes": 87592,
+        "unparsed_tail_bytes": 0
+      },
+      "attention_K_summary": {
+        "max_abs": 0.53887939453125,
+        "max_rel": 1.9885975122451782,
+        "mean_rms_diff": 0.04894123515114188,
+        "unequal_fraction_mean": 0.45562959558823535
+      },
+      "attention_V_summary": {
+        "max_abs": 0.73199462890625,
+        "max_rel": 1.9930592775344849,
+        "mean_rms_diff": 0.027642546407878398,
+        "unequal_fraction_mean": 0.4555261948529411
+      },
+      "recurrent_R_summary": {
+        "max_abs": 1.5329207181930542,
+        "max_rel": 1.999916911125183,
+        "mean_rms_diff": 0.05759556505042459,
+        "unequal_fraction_mean": 0.99012451171875
+      },
+      "recurrent_S_summary": {
+        "max_abs": 0.10085125267505646,
+        "max_rel": 1.9999923706054688,
+        "mean_rms_diff": 0.0003287013361892595,
+        "unequal_fraction_mean": 0.9987066268920899
+      },
+      "indexer_K_summary": {
+        "max_abs": 0.26025390625,
+        "max_rel": 1.9810426235198975,
+        "mean_rms_diff": 0.014759555412456393,
+        "unequal_fraction_mean": 0.2855698529411764
+      },
+      "attention_K0_positions_8_to_16": [
+        {
+          "position": 8,
+          "unequal_elements": 0,
+          "unequal_fraction": 0.0,
+          "max_abs": 0.0,
+          "mean_abs": 0.0,
+          "rms_diff": 0.0
+        },
+        {
+          "position": 9,
+          "unequal_elements": 2,
+          "unequal_fraction": 0.00390625,
+          "max_abs": 0.00048828125,
+          "mean_abs": 1.1920928955078125e-06,
+          "rms_diff": 2.2243315470404923e-05
+        },
+        {
+          "position": 10,
+          "unequal_elements": 2,
+          "unequal_fraction": 0.00390625,
+          "max_abs": 0.0001220703125,
+          "mean_abs": 2.5331974029541016e-07,
+          "rms_diff": 5.405323008744745e-06
+        },
+        {
+          "position": 11,
+          "unequal_elements": 502,
+          "unequal_fraction": 0.98046875,
+          "max_abs": 0.0625,
+          "mean_abs": 0.012526903301477432,
+          "rms_diff": 0.01597447507083416
+        },
+        {
+          "position": 12,
+          "unequal_elements": 506,
+          "unequal_fraction": 0.98828125,
+          "max_abs": 0.068359375,
+          "mean_abs": 0.016152270138263702,
+          "rms_diff": 0.020790398120880127
+        },
+        {
+          "position": 13,
+          "unequal_elements": 504,
+          "unequal_fraction": 0.984375,
+          "max_abs": 0.0771484375,
+          "mean_abs": 0.017813798040151596,
+          "rms_diff": 0.023437445983290672
+        },
+        {
+          "position": 14,
+          "unequal_elements": 499,
+          "unequal_fraction": 0.974609375,
+          "max_abs": 0.08538818359375,
+          "mean_abs": 0.01617794670164585,
+          "rms_diff": 0.02128930576145649
+        },
+        {
+          "position": 15,
+          "unequal_elements": 506,
+          "unequal_fraction": 0.98828125,
+          "max_abs": 0.07470703125,
+          "mean_abs": 0.016710177063941956,
+          "rms_diff": 0.02131585031747818
+        },
+        {
+          "position": 16,
+          "unequal_elements": 499,
+          "unequal_fraction": 0.974609375,
+          "max_abs": 0.09326171875,
+          "mean_abs": 0.01622769422829151,
+          "rms_diff": 0.02130308374762535
+        }
+      ]
+    },
+    "interpretation": "MEASURED serialized sequence state is bitwise deterministic across two independent serial contexts, but differs after an 8-token batch for identical committed tokens. Region-decoded analysis shows prompt positions exactly identical, first continuation positions differing only by tiny F16 amounts, then larger amplification: attention K max abs 0.538879, recurrent R max abs 1.532921, recurrent S max abs 0.100851, indexer K max abs 0.260254. This is strong evidence for batch-dependent numerical/state evolution, not a random serialization artifact. It is a direct non-speculative context probe and does not by itself test speculative rollback/replay or distinguish nonassociative arithmetic from a state handling defect."
   },
   "latency_budget_check": {
     "required_ms_per_step_at_al2_785_for_100toks": 27.85,
