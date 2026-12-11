@@ -193,8 +193,17 @@ int main(int argc, char ** argv) {
     if (state_prefix) {
         const std::string base(state_prefix);
         for (const auto & item : std::vector<std::pair<std::string, const std::vector<uint8_t> *>>{{"serial", &serial_state}, {"serial_control", &serial_control_state}, {"batch", &batch_state}}) {
-            std::ofstream out(base + "." + item.first + ".bin", std::ios::binary);
+            const std::string path = base + "." + item.first + ".bin";
+            std::ofstream out(path, std::ios::binary);
+            if (!out) {
+                std::fprintf(stderr, "failed to open state dump %s\n", path.c_str());
+                return 1;
+            }
             out.write((const char *) item.second->data(), item.second->size());
+            if (!out) {
+                std::fprintf(stderr, "failed to write state dump %s\n", path.c_str());
+                return 1;
+            }
         }
     }
 
