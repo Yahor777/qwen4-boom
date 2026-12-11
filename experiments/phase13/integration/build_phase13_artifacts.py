@@ -290,6 +290,7 @@ def main():
     rollback_region = load_json(RAW / "MEMORY_BATCH_REGION_ANALYSIS_RS1_W2_FLUSH.json", {})
     rollback_probe = load_json(RAW / "MEMORY_BATCH_PROBE_RS1_W2_FLUSH.json", {})
     rollback_summary = {}
+    rb_win_max = rb_tail_max = rb_s_max = None
     if rollback_region:
         rec = rollback_region.get("recurrent", {})
         rb_win_max = (rec.get("R_committed_window_summary") or {}).get("max_abs")
