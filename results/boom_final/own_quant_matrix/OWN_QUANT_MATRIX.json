@@ -1,0 +1,81 @@
+{
+  "schema": "qwen4boom.own-quant-matrix.v1",
+  "status": "MEASURED_CPU_LINUX_PARENT_NOT_RX570_NOT_ORIGINAL_PARITY",
+  "created_utc": "2026-12-11T23:49:08Z",
+  "evaluation": {
+    "heldout_file": "runtime/boom_final/eval/mixed_activation_heldout.txt",
+    "heldout_sha256": "94274b1e58c50b2403c17b13d221f527dfcc1b26f219d04416c22425ffb5875b",
+    "method": "llama-perplexity pinned llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523, c512, 13 chunks, t8, no warmup; lower PPL is better",
+    "dev_screen": "18 transparent deterministic prompts; tiny development screen only"
+  },
+  "rows": [
+    {
+      "label": "karlex_reference",
+      "model": "/home/ubuntu/models/karlex/Qwen4-35B-A3B-KLX-IQ1_S.gguf",
+      "size_bytes": 19293410912,
+      "sha256": "ab5ce4cde336e368eb4f28ee9193cc45b2f0c542ea15120e9429e93c660a8794",
+      "heldout_ppl": 5.6884,
+      "heldout_ppl_stderr": 0.28064,
+      "dev_passed": 17,
+      "dev_items": 18,
+      "active_weight_mib_per_token": 1996.379,
+      "note": "working fallback/control"
+    },
+    {
+      "label": "own_q2k_speed_no_imatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q2k-speed.gguf",
+      "size_bytes": 18404215200,
+      "sha256": "1d161cdc051197b7ac9e8bc9226ab8d10644aec277d7f86a2fde56567423ce45",
+      "heldout_ppl": 7.147,
+      "heldout_ppl_stderr": 0.36931,
+      "dev_passed": 17,
+      "dev_items": 18,
+      "active_weight_mib_per_token": null,
+      "note": "first fused gate/up Q2K artifact"
+    },
+    {
+      "label": "own_q3k_sensitive_late_no_imatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q3k-sensitive-late.gguf",
+      "size_bytes": 19058526624,
+      "sha256": "38133e7d27531a4bdba57ba03d60e6f9000a0b2e0e02c2648b46b7bced795925",
+      "heldout_ppl": 6.7847,
+      "heldout_ppl_stderr": 0.34461,
+      "dev_passed": 16,
+      "dev_items": 18,
+      "active_weight_mib_per_token": null,
+      "note": "negative measured iteration"
+    },
+    {
+      "label": "own_q2k_imatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q2k-imatrix-v2.gguf",
+      "size_bytes": 18404215424,
+      "sha256": "e00d7d121ff460745d33d2c3b49cb1e2aa220bfca63c6c4136e791d64b0a4661",
+      "heldout_ppl": 6.432,
+      "heldout_ppl_stderr": 0.32549,
+      "dev_passed": 17,
+      "dev_items": 18,
+      "active_weight_mib_per_token": 1969.879,
+      "note": "activation-aware Q2K; vision smoke executed"
+    },
+    {
+      "label": "own_q2kup_q3kdown_denseq4_imatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q2kup-q3kdown-denseq4-imatrix.gguf",
+      "size_bytes": 19257348736,
+      "sha256": "45296b958de0eedbb07bd2908a5dff9fd6ba52c8d94a09ac855d29cf758c79cb",
+      "heldout_ppl": 6.2877,
+      "heldout_ppl_stderr": 0.31794,
+      "dev_passed": 16,
+      "dev_items": 18,
+      "active_weight_mib_per_token": 1775.991,
+      "package_with_q8_mmproj_bytes": 19871543264,
+      "package_headroom_bytes": 128456736,
+      "note": "best pre-PLE-q1 measured balance candidate"
+    }
+  ],
+  "interpretation": [
+    "activation-aware imatrix reduced heldout PPL for Q2K from 7.1470 to 6.4320",
+    "q3_K down projection plus q4_K dense tensors further reduced PPL to 6.2877 while reducing estimated active bytes/token",
+    "KarLex still has lower heldout PPL 5.6884; no original/BF16 parity claim is made",
+    "dev-screen differences of one item are noise-level and subordinate to heldout PPL"
+  ]
+}

@@ -11,6 +11,7 @@
 extern "C" {
 void ggml_vec_dot_iq2_s_q8_K(int,float*,size_t,const void*,size_t,const void*,size_t,int);
 void ggml_vec_dot_iq3_xxs_q8_K(int,float*,size_t,const void*,size_t,const void*,size_t,int);
+void ggml_vec_dot_iq3_s_q8_K(int,float*,size_t,const void*,size_t,const void*,size_t,int);
 void ggml_vec_dot_q2_K_q8_K(int,float*,size_t,const void*,size_t,const void*,size_t,int);
 void ggml_vec_dot_q3_K_q8_K(int,float*,size_t,const void*,size_t,const void*,size_t,int);
 void ggml_vec_dot_q4_K_q8_K(int,float*,size_t,const void*,size_t,const void*,size_t,int);
@@ -70,5 +71,8 @@ int main(int argc, char ** argv) {
     bench("q2k",     ggml_vec_dot_q2_K_q8_K,     2048, 84,  threads);
     bench("q3k",     ggml_vec_dot_q3_K_q8_K,     2048, 110, threads);
     bench("q4k",     ggml_vec_dot_q4_K_q8_K,     2048, 144, threads);
+    bench("iq3s",    ggml_vec_dot_iq3_s_q8_K,       512, 110, threads);
+    bench("q2k512",  ggml_vec_dot_q2_K_q8_K,       512, 84,  threads);
+    bench("q3k512",  ggml_vec_dot_q3_K_q8_K,       512, 110, threads);
     return 0;
 }
