@@ -124,14 +124,19 @@ static void compare_states(const std::vector<uint8_t> & a, const std::vector<uin
 
 int main(int argc, char ** argv) {
     if (argc < 2) {
-        std::fprintf(stderr, "usage: %s model.gguf [continuation_tokens] [state_output_prefix]\n", argv[0]);
+        std::fprintf(stderr, "usage: %s model.gguf [continuation_tokens] [state_output_prefix] [n_rs_seq]\n", argv[0]);
         return 2;
     }
     const char * model_path = argv[1];
     const int continuation_tokens = argc > 2 ? std::atoi(argv[2]) : 8;
     const char * state_prefix = argc > 3 ? argv[3] : nullptr;
+    const int n_rs_seq = argc > 4 ? std::atoi(argv[4]) : 0;
     if (continuation_tokens <= 0) {
         std::fprintf(stderr, "continuation_tokens must be positive, got %d\n", continuation_tokens);
+        return 2;
+    }
+    if (n_rs_seq < 0) {
+        std::fprintf(stderr, "n_rs_seq must be nonnegative, got %d\n", n_rs_seq);
         return 2;
     }
 
@@ -149,7 +154,7 @@ int main(int argc, char ** argv) {
     const std::string continuation = " Quantization is the process of mapping continuous values to a discrete set of values, typically by rounding them.";
     auto prompt_tokens = tokenize(vocab, prompt, true);
     auto cont_tokens_all = tokenize(vocab, continuation, false);
-    if ((int) cont_tokens_all.size() < continuation_tokens) {
+    if ((int) cont_tokens_all.size() < continuation_tokens + (n_rs_seq > 0 ? 1 : 0)) {
         std::fprintf(stderr, "continuation has only %d tokens\n", (int) cont_tokens_all.size());
         return 2;
     }
@@ -160,6 +165,7 @@ int main(int argc, char ** argv) {
     ctx_params.n_batch = 32;
     ctx_params.n_threads = 8;
     ctx_params.n_threads_batch = 8;
+    ctx_params.n_rs_seq = (uint32_t) n_rs_seq;
     ctx_params.no_perf = true;
 
     llama_context * serial = llama_init_from_model(model, ctx_params);
@@ -181,6 +187,17 @@ int main(int argc, char ** argv) {
     }
     if (!decode_tokens(batched, cont_tokens, (int) prompt_tokens.size(), false)) {
         return 1;
+    }
+
+    const bool rollback_flush = n_rs_seq > 0;
+    if (rollback_flush) {
+        const llama_token flush_token = cont_tokens_all[continuation_tokens];
+        const int flush_pos = (int) prompt_tokens.size() + continuation_tokens;
+        if (!decode_tokens(serial, {flush_token}, flush_pos, false) ||
+            !decode_tokens(serial_control, {flush_token}, flush_pos, false) ||
+            !decode_tokens(batched, {flush_token}, flush_pos, false)) {
+            return 1;
+        }
     }
 
     std::vector<uint8_t> serial_state, serial_control_state, batch_state;
@@ -217,6 +234,8 @@ int main(int argc, char ** argv) {
     std::printf("  \"batch_fnv1a64\": \"%016llx\",\n", (unsigned long long) fnv1a64(batch_state));
     std::printf("  \"prompt_tokens\": %d,\n", (int) prompt_tokens.size());
     std::printf("  \"continuation_tokens\": %d,\n", (int) cont_tokens.size());
+    std::printf("  \"n_rs_seq\": %d,\n", n_rs_seq);
+    std::printf("  \"rollback_flush_token\": %s,\n", rollback_flush ? "true" : "false");
     std::printf("  \"interpretation\": \"bitwise sequence-state comparison after identical committed tokens; serial_control establishes whether serialization is deterministic, while serial_batch mismatch alone does not distinguish nonassociative arithmetic, uninitialized serialized padding/layout effects, or a state rollback/replay defect\"\n");
     std::printf("}\n");
 

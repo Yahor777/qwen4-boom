@@ -36,6 +36,14 @@ python3 runtime/rc1/tools/analyze_memory_batch_states.py \
   /tmp/memstate.serial.bin /tmp/memstate.batch.bin MEMORY_BATCH_REGION_ANALYSIS.json
 ```
 
+Rollback-layout variant (`n_rs_seq=1`; the probe adds one single-token flush so pending width-N tokens are committed before comparison):
+
+```bash
+/tmp/memory_batch_probe /path/to/target-shard1.gguf 2 /tmp/memrs1f 1 > /tmp/memrs1f.json
+python3 runtime/rc1/tools/analyze_memory_batch_states.py \
+  /tmp/memrs1f.serial.bin /tmp/memrs1f.batch.bin MEMORY_BATCH_REGION_ANALYSIS_RS1_W2_FLUSH.json
+```
+
 6. Run RX570 harness locally:
 
 ```powershell

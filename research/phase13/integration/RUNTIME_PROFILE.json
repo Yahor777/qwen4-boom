@@ -1991,6 +1991,58 @@
         ]
       }
     },
+    "rollback_width2_flush": {
+      "path": "raw/MEMORY_BATCH_REGION_ANALYSIS_RS1_W2_FLUSH.json",
+      "probe_path": "raw/MEMORY_BATCH_PROBE_RS1_W2_FLUSH.json",
+      "probe": {
+        "serial_state_bytes": 69989792,
+        "batch_state_bytes": 69989792,
+        "serial_control_sizes_equal": true,
+        "serial_control_bytes_equal": true,
+        "serial_control_mismatch_bytes": 0,
+        "serial_control_first_mismatch_byte": null,
+        "serial_batch_sizes_equal": true,
+        "serial_batch_bytes_equal": false,
+        "serial_batch_mismatch_bytes": 48462387,
+        "serial_batch_first_mismatch_byte": 10248,
+        "serial_fnv1a64": "42b70ea4f82b80c7",
+        "serial_control_fnv1a64": "42b70ea4f82b80c7",
+        "batch_fnv1a64": "a25b6c93ea63f8d3",
+        "prompt_tokens": 9,
+        "continuation_tokens": 2,
+        "n_rs_seq": 1,
+        "rollback_flush_token": true,
+        "interpretation": "bitwise sequence-state comparison after identical committed tokens; serial_control establishes whether serialization is deterministic, while serial_batch mismatch alone does not distinguish nonassociative arithmetic, uninitialized serialized padding/layout effects, or a state rollback/replay defect"
+      },
+      "layout": {
+        "attention_end": 246320,
+        "recurrent_replay_serialized": true,
+        "recurrent_end": 69927920,
+        "indexer_end": 69989792,
+        "indexer_suffix_bytes": 61872,
+        "unparsed_tail_bytes": 0
+      },
+      "attention_K_max_abs": 0.5224609375,
+      "recurrent_R_committed_window_summary": {
+        "max_abs": 1.412653923034668,
+        "max_rel": 1.9997423887252808,
+        "mean_rms_diff": 0.04923838720173966,
+        "unequal_fraction_mean": 0.934033203125
+      },
+      "recurrent_R_pending_tail_summary": {
+        "max_abs": 25.291845321655273,
+        "max_rel": 1.0,
+        "mean_rms_diff": 1.2696204344431559,
+        "unequal_fraction_mean": 1.0
+      },
+      "recurrent_S_summary": {
+        "max_abs": 0.05293697118759155,
+        "max_rel": 1.9999862909317017,
+        "mean_rms_diff": 0.00020224915146624205,
+        "unequal_fraction_mean": 0.9509082158406575
+      },
+      "interpretation": "MEASURED rollback-layout probe after forcing one single-token flush so pending width2 tokens are replayed and committed. The pending tail remains batch-shape/stale-history dependent and is not logical committed state; the meaningful committed conv window still differs by max abs 1.412654 and recurrent S by max abs 0.052937 after identical tokens. This tests replay-enabled normal decode once, not the actual rejection rollback path."
+    },
     "interpretation": "MEASURED serialized sequence state is bitwise deterministic across two independent serial contexts, but differs after an 8-token batch for identical committed tokens. Region-decoded analysis shows prompt positions exactly identical, first continuation positions differing only by tiny F16 amounts, then larger amplification: attention K max abs 0.538879, recurrent R max abs 1.532921, recurrent S max abs 0.100851, indexer K max abs 0.260254. This is strong evidence for batch-dependent numerical/state evolution, not a random serialization artifact. It is a direct non-speculative context probe and does not by itself test speculative rollback/replay or distinguish nonassociative arithmetic from a state handling defect. The inspected patched CPU GATED_DELTA_NET implementation loops recurrent tokens serially within each sequence/head, so the widening divergence is consistent with tiny batch-dependent numerical seeds amplified by nonlinear recurrence; it is not proof of a parallel-scan semantic defect."
   },
   "latency_budget_check": {

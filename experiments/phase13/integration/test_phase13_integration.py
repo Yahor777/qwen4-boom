@@ -85,6 +85,11 @@ def test_runtime_profile_accepted_output_and_exactness_controls():
     assert abs(scaling["width4"]["attention_K_max_abs"] - 0.6514892578125) < 1e-9
     assert abs(scaling["width8"]["attention_K_max_abs"] - 0.53887939453125) < 1e-9
     assert [x["position"] for x in scaling["width2"]["attention_K0_continuation_positions"]] == [9, 10]
+    rollback = profile["memory_batch_probe"]["rollback_width2_flush"]
+    assert rollback["probe"]["rollback_flush_token"] is True
+    assert abs(rollback["recurrent_R_committed_window_summary"]["max_abs"] - 1.412653923034668) < 1e-9
+    assert abs(rollback["recurrent_S_summary"]["max_abs"] - 0.05293697118759155) < 1e-9
+    assert rollback["layout"]["recurrent_replay_serialized"] is True
     ngram = profile["exactness"]["exactness-ngram-repeat-hit"]
     assert ngram["status"] == "PASS"
     spec_cfg = next(x for x in ngram["configs"] if x["label"] == "dflash_w4")

@@ -126,7 +126,15 @@ def main():
     }
 
     recurrent_base = pos
-    pos = recurrent_base + 20
+    if i32(a_buf, recurrent_base + 16) == 40:
+        recurrent_replay = False
+        pos = recurrent_base + 20
+    elif i32(a_buf, recurrent_base + 20) == 40:
+        recurrent_replay = True
+        pos = recurrent_base + 24
+    else:
+        raise ValueError("unexpected recurrent state header")
+    out["recurrent_replay_serialized"] = recurrent_replay
     r_regions = []
     for il in range(30):
         typ = i32(a_buf, pos)
@@ -134,6 +142,10 @@ def main():
         pos += 12
         stat = compare_region(a_buf, b_buf, pos, row, typ)
         stat.update({"kind": "R", "layer_index_among_recurrent": il, "row_bytes": row})
+        if recurrent_replay and row == 163840:
+            # qwen4exp diagnostic layout: three committed conv columns (98304 bytes), then two pending columns
+            stat["committed_window"] = compare_region(a_buf, b_buf, pos, 98304, typ)
+            stat["pending_tail"] = compare_region(a_buf, b_buf, pos + 98304, row - 98304, typ)
         r_regions.append(stat)
         pos += row
         prow = u64(a_buf, pos)
@@ -153,11 +165,26 @@ def main():
         s_regions.append(stat)
         pos += row
 
+    pending_replay = []
+    if recurrent_replay:
+        for il in range(30):
+            for kind in ("SPK", "SPV", "SPGB"):
+                row = u64(a_buf, pos)
+                pos += 8
+                stat = compare_region(a_buf, b_buf, pos, row, 0)
+                stat.update({"kind": kind, "layer_index_among_recurrent": il, "row_bytes": row})
+                pending_replay.append(stat)
+                pos += row
+
     out["recurrent"] = {
         "R_and_P": r_regions,
         "R_summary": summarize([x for x in r_regions if x["kind"] == "R"]),
+        "R_committed_window_summary": summarize([x["committed_window"] for x in r_regions if x["kind"] == "R" and "committed_window" in x]) if any("committed_window" in x for x in r_regions if x["kind"] == "R") else None,
+        "R_pending_tail_summary": summarize([x["pending_tail"] for x in r_regions if x["kind"] == "R" and "pending_tail" in x]) if any("pending_tail" in x for x in r_regions if x["kind"] == "R") else None,
         "S": s_regions,
         "S_summary": summarize(s_regions),
+        "pending_replay": pending_replay,
+        "pending_replay_summary": summarize(pending_replay) if pending_replay else None,
     }
 
     indexer_base = pos
@@ -181,6 +208,7 @@ def main():
     out["indexer"] = {"K": {"layers": idx_rows, "summary": summarize(idx_rows)}, "V": "ABSENT_IN_MEASURED_INDEXER_STATE"}
     out["layout"] = {
         "attention_end": recurrent_base,
+        "recurrent_replay_serialized": recurrent_replay,
         "recurrent_end": indexer_base,
         "indexer_end": idx_end,
         "indexer_suffix_bytes": len(a_buf) - indexer_base,

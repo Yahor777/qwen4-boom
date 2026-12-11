@@ -276,6 +276,23 @@ def main():
             ],
         }
 
+    rollback_region = load_json(RAW / "MEMORY_BATCH_REGION_ANALYSIS_RS1_W2_FLUSH.json", {})
+    rollback_probe = load_json(RAW / "MEMORY_BATCH_PROBE_RS1_W2_FLUSH.json", {})
+    rollback_summary = {}
+    if rollback_region:
+        rec = rollback_region.get("recurrent", {})
+        rollback_summary = {
+            "path": "raw/MEMORY_BATCH_REGION_ANALYSIS_RS1_W2_FLUSH.json",
+            "probe_path": "raw/MEMORY_BATCH_PROBE_RS1_W2_FLUSH.json",
+            "probe": rollback_probe,
+            "layout": rollback_region.get("layout"),
+            "attention_K_max_abs": rollback_region.get("attention", {}).get("K", {}).get("summary", {}).get("max_abs"),
+            "recurrent_R_committed_window_summary": rec.get("R_committed_window_summary"),
+            "recurrent_R_pending_tail_summary": rec.get("R_pending_tail_summary"),
+            "recurrent_S_summary": rec.get("S_summary"),
+            "interpretation": "MEASURED rollback-layout probe after forcing one single-token flush so pending width2 tokens are replayed and committed. The pending tail remains batch-shape/stale-history dependent and is not logical committed state; the meaningful committed conv window still differs by max abs 1.412654 and recurrent S by max abs 0.052937 after identical tokens. This tests replay-enabled normal decode once, not the actual rejection rollback path.",
+        }
+
     runtime_profile = {
         "schema": "qwen4boom.phase13.runtime_profile.v1",
         "status": "REAL_GENERATION_MEASURED__GREEDY_EXACTNESS_FAIL__NOT_RX570",
@@ -297,6 +314,7 @@ def main():
             "width8": load_json(RAW / "MEMORY_BATCH_PROBE_W8.json", {}),
             "region_analysis_summary": memory_region_summary,
             "width_scaling": memory_width_scaling,
+            "rollback_width2_flush": rollback_summary,
             "interpretation": "MEASURED serialized sequence state is bitwise deterministic across two independent serial contexts, but differs after an 8-token batch for identical committed tokens. Region-decoded analysis shows prompt positions exactly identical, first continuation positions differing only by tiny F16 amounts, then larger amplification: attention K max abs 0.538879, recurrent R max abs 1.532921, recurrent S max abs 0.100851, indexer K max abs 0.260254. This is strong evidence for batch-dependent numerical/state evolution, not a random serialization artifact. It is a direct non-speculative context probe and does not by itself test speculative rollback/replay or distinguish nonassociative arithmetic from a state handling defect. The inspected patched CPU GATED_DELTA_NET implementation loops recurrent tokens serially within each sequence/head, so the widening divergence is consistent with tiny batch-dependent numerical seeds amplified by nonlinear recurrence; it is not proof of a parallel-scan semantic defect.",
         },
         "latency_budget_check": {
@@ -457,7 +475,9 @@ def main():
 
 **REAL GENERATION PASS / INTEGRATION NO-GO / NOT A RELEASE.**
 
-Полностью реальная модель на CPU-only VM загружена и генерирует текст из SHA256-verified compact diagnostic weights: target-only и DFlash2 оба работают. Mock/fake weights не использовались. Однако greedy exactness baseline-vs-speculative **FAIL** на width1/2/4/8 для reasoning prompt и на длинном no-thinking ответе даже при width1. Короткий stop-controlled no-thinking ответ совпал. Контроль native MTP width1 дал **token-identical** тот же divergent output, что и DFlash2 width1, при разных draft architecture/acceptance counters; это поддерживает гипотезу общей batched-verification numerics. Direct logits probe measured serial-vs-batch differences up to **2.22073746** absolute и **1/16 argmax flip** на near tie. Новый serialized memory probe показывает bitwise-identical state у двух independent serial controls, но batch-dependent state после identical 8-token batch. Region-decoded analysis: prompt positions bitwise identical, первые continuation positions отличаются только tiny F16 amounts, затем ошибка amplified; attention K max abs **0.538879**, recurrent R max abs **1.532921**, recurrent S max abs **0.100851**, indexer K max abs **0.260254**. Это сильное evidence batch-dependent numerical/state evolution. Inspected patched CPU GATED_DELTA_NET loops recurrent tokens serially within each sequence/head, поэтому widening divergence consistent with tiny batch-dependent numerical seeds amplified by nonlinear recurrence; direct probe nevertheless не включает speculative rollback/replay и не различает nonassociative arithmetic vs state defect. Наконец, repetition ngram-simple control с реальным acceptance (**10 drafts, 36/40 draft tokens accepted**) дал exact PASS и 21.59 vs 14.19 tok/s на CPU VM. Значит verification framework не обречён всегда diverge, но DFlash2 exactness остаётся FAIL; numerical sensitivity остаётся leading explanation, а recurrent-state bug не исключён.
+Полностью реальная модель на CPU-only VM загружена и генерирует текст из SHA256-verified compact diagnostic weights: target-only и DFlash2 оба работают. Mock/fake weights не использовались. Однако greedy exactness baseline-vs-speculative **FAIL** на width1/2/4/8 для reasoning prompt и на длинном no-thinking ответе даже при width1. Короткий stop-controlled no-thinking ответ совпал. Контроль native MTP width1 дал **token-identical** тот же divergent output, что и DFlash2 width1, при разных draft architecture/acceptance counters; это поддерживает гипотезу общей batched-verification numerics. Direct logits probe measured serial-vs-batch differences up to **2.22073746** absolute и **1/16 argmax flip** на near tie. Новый serialized memory probe показывает bitwise-identical state у двух independent serial controls, но batch-dependent state после identical 8-token batch. Region-decoded analysis: prompt positions bitwise identical, первые continuation positions отличаются только tiny F16 amounts, затем ошибка amplified; attention K max abs **0.538879**, recurrent R max abs **1.532921**, recurrent S max abs **0.100851**, indexer K max abs **0.260254**. Это сильное evidence batch-dependent numerical/state evolution. Inspected patched CPU GATED_DELTA_NET loops recurrent tokens serially within each sequence/head, поэтому widening divergence consistent with tiny batch-dependent numerical seeds amplified by nonlinear recurrence; direct no-rollback probe nevertheless не включает speculative rollback/replay и не различает nonassociative arithmetic vs state defect.
+
+Rollback-layout probe теперь учитывает representation semantics: width2 batch keeps pending inputs/state until rollback/commit, поэтому raw unflushed serial-vs-batch comparison was invalid as committed-state evidence. После forced single-token flush committed conv window всё ещё differs max abs **1.412654**, recurrent S max abs **0.052937**; stale pending tail max abs **25.291845** excluded from logical committed-state interpretation. Это поддерживает numerical drift в actual replay layout, но не является test actual rejection rollback path. Наконец, repetition ngram-simple control с реальным acceptance (**10 drafts, 36/40 draft tokens accepted**) дал exact PASS и 21.59 vs 14.19 tok/s на CPU VM. Значит verification framework не обречён всегда diverge, но DFlash2 exactness остаётся FAIL; numerical sensitivity остаётся leading explanation, а recurrent-state bug не исключён.
 
 Это не RX570 measurement. Устройство выполнения — shared Xeon CPU VM без GPU/Vulkan. Все скорости являются diagnostic CPU evidence only.
 
@@ -531,6 +551,14 @@ Optional state-region analysis:
 /tmp/memory_batch_probe /path/to/target-shard1.gguf 8 /tmp/memstate > /tmp/memstate.json
 python3 runtime/rc1/tools/analyze_memory_batch_states.py \
   /tmp/memstate.serial.bin /tmp/memstate.batch.bin MEMORY_BATCH_REGION_ANALYSIS.json
+```
+
+Rollback-layout variant (`n_rs_seq=1`; the probe adds one single-token flush so pending width-N tokens are committed before comparison):
+
+```bash
+/tmp/memory_batch_probe /path/to/target-shard1.gguf 2 /tmp/memrs1f 1 > /tmp/memrs1f.json
+python3 runtime/rc1/tools/analyze_memory_batch_states.py \
+  /tmp/memrs1f.serial.bin /tmp/memrs1f.batch.bin MEMORY_BATCH_REGION_ANALYSIS_RS1_W2_FLUSH.json
 ```
 
 6. Run RX570 harness locally:
