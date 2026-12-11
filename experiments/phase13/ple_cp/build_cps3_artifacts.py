@@ -85,6 +85,10 @@ def main() -> None:
     npz = OUT / "cp1p0_s3_mlp_denoiser_weights.npz"
     raw = OUT / "cp1p0_s3_mlp_denoiser.cpmlp13"
     raw_info = write_mlp_raw(npz, raw)
+    coord_npz = OUT / "cp1p0_s3_coordinate_mlp_denoiser_weights.npz"
+    if not coord_npz.exists():
+        raise RuntimeError("missing coordinate-only decoder backup; run functional_decoder_screen.py before building handoff artifacts")
+    write_mlp_raw(coord_npz, OUT / "cp1p0_s3_coordinate_mlp_denoiser.cpmlp13")
     scale_bin = OUT / "cp1p0_s3_scale_table.bin"
     scale_bin.write_bytes(scale_table.tobytes())
 
