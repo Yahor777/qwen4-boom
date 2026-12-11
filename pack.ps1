@@ -2,12 +2,29 @@ param(
     [string]$ModelRoot = "$env:USERPROFILE\qwen4-boom-models",
     [string]$OutDir = "$env:USERPROFILE\qwen4-boom-packed-rc1",
     [int]$PleMaxRows = 1024,
-    [int[]]$MoeLayers = @(10),
-    [int[]]$MoeExperts = @(0,7),
+    [string[]]$MoeLayers = @('10'),
+    [string[]]$MoeExperts = @('0,7'),
     [int]$MoeBits = 4,
     [switch]$SkipCustomDiagnostics
 )
 $ErrorActionPreference = 'Stop'
+
+function ConvertTo-IntList {
+    param([string[]]$Values, [string]$Name)
+    $result = @()
+    foreach ($value in @($Values)) {
+        foreach ($piece in (("$value" -split '[,\s]+') | Where-Object { $_ -ne '' })) {
+            $parsed = 0
+            if (-not [int]::TryParse($piece, [ref]$parsed)) { throw "Invalid integer in ${Name}: $piece" }
+            $result += $parsed
+        }
+    }
+    if ($result.Count -eq 0) { throw "$Name must contain at least one integer" }
+    return $result
+}
+
+$MoeLayerList = @(ConvertTo-IntList -Values $MoeLayers -Name 'MoeLayers')
+$MoeExpertList = @(ConvertTo-IntList -Values $MoeExperts -Name 'MoeExperts')
 
 $repo = $PSScriptRoot
 $target1 = Join-Path $ModelRoot 'unsloth__Qwen4-35B-A3B-GGUF\UD-IQ1_S\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
@@ -33,8 +50,8 @@ foreach ($k in $expected.Keys) { Require-Hash $k $expected[$k] }
 $layout = Join-Path $OutDir 'runtime-layout'
 New-Item -ItemType Directory -Force $layout | Out-Null
 $links = @(
-    @($target1, (Join-Path $layout 'target.gguf')),
-    @($target2, (Join-Path $layout 'target-shard2.gguf')),
+    @($target1, (Join-Path $layout 'Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf')),
+    @($target2, (Join-Path $layout 'Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf')),
     @($mmproj, (Join-Path $layout 'mmproj.gguf')),
     @($draft, (Join-Path $layout 'dflash2-draft.gguf'))
 )
@@ -59,13 +76,13 @@ if (-not $SkipCustomDiagnostics) {
     & $py (Join-Path $repo 'runtime\rc1\compact_codecs\convert_gguf_ple_to_plenc1.py') --gguf-shard $target2 --output $pleOut --max-rows $PleMaxRows --chunk-rows ([Math]::Min(256, $PleMaxRows)) --skip-source-hash | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'PLE diagnostic conversion failed' }
     $moeOut = Join-Path $OutDir 'mqe1-diagnostic'
-    $layerArgs = @($MoeLayers | ForEach-Object { "$_" })
-    $expertArgs = @($MoeExperts | ForEach-Object { "$_" })
+    $layerArgs = @($MoeLayerList | ForEach-Object { "$_" })
+    $expertArgs = @($MoeExpertList | ForEach-Object { "$_" })
     & $py (Join-Path $repo 'runtime\rc1\compact_codecs\convert_gguf_experts_to_mqe1.py') --gguf-shard $target1 --output-dir $moeOut --layers @layerArgs --experts @expertArgs --bits $MoeBits --skip-source-hash | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'MQE1 diagnostic conversion failed' }
     $custom.status = 'DIAGNOSTIC_CONVERTED_QUALITY_NO_GO'
     $custom.ple = @{ path = $pleOut; rows = $PleMaxRows; format = 'PLENC1 record stream; not a runtime replacement' }
-    $custom.moe = @{ path = $moeOut; layers = $MoeLayers; experts = $MoeExperts; bits = $MoeBits; format = 'MQE1 concatenated experts; not a runtime replacement' }
+    $custom.moe = @{ path = $moeOut; layers = $MoeLayerList; experts = $MoeExpertList; bits = $MoeBits; format = 'MQE1 concatenated experts; not a runtime replacement' }
 }
 
 $files = @()
