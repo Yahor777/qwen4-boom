@@ -171,8 +171,13 @@ def domain(pos):
     return DOMAINS[min(pos // 512, len(DOMAINS) - 1)]
 
 
-def summarize(codec):
+def summarize(codec, exact_rows=None):
     rows = read_tokens(DATA / "downstream" / codec / "tokens.csv")
+    if exact_rows is None:
+        exact_rows = read_tokens(DATA / "downstream" / "bf16_exact" / "tokens.csv")
+    exact_delta = {r["global_pos"]: r["delta_nll"] for r in exact_rows}
+    for r in rows:
+        r["delta_nll"] = r["delta_nll"] - exact_delta.get(r["global_pos"], 0.0)
     out = []
     means = []
     for dom in DOMAINS:
@@ -180,11 +185,11 @@ def summarize(codec):
         kl = np.array([r["kld"] for r in vals], dtype=np.float64)
         dn = np.array([r["delta_nll"] for r in vals], dtype=np.float64)
         means.append(float(kl.mean()))
-        out.append({"codec": codec, "domain": dom, "sample_count": len(vals), "mean_kl": float(kl.mean()), "p90_kl": float(np.quantile(kl, 0.9)), "p99_kl": float(np.quantile(kl, 0.99)), "mean_delta_nll": float(dn.mean()), "ppl_ratio": float(np.exp(dn.mean())), "top1": float(np.mean([r["same_top"] for r in vals])), "evidence": "MEASURED controlled external replacement surrogate; not integrated packed codec"})
+        out.append({"codec": codec, "domain": dom, "sample_count": len(vals), "mean_kl": float(kl.mean()), "p90_kl": float(np.quantile(kl, 0.9)), "p99_kl": float(np.quantile(kl, 0.99)), "mean_delta_nll": float(dn.mean()), "ppl_ratio": float(np.exp(dn.mean())), "top1": float(np.mean([r["same_top"] for r in vals])), "evidence": "MEASURED controlled external replacement surrogate; delta_nll paired-corrected by exact control because reference has clipped positions; not integrated packed codec"})
     kl = np.array([r["kld"] for r in rows], dtype=np.float64)
     dn = np.array([r["delta_nll"] for r in rows], dtype=np.float64)
-    out.append({"codec": codec, "domain": "ALL_POOLED", "sample_count": len(rows), "mean_kl": float(kl.mean()), "p90_kl": float(np.quantile(kl, 0.9)), "p99_kl": float(np.quantile(kl, 0.99)), "mean_delta_nll": float(dn.mean()), "ppl_ratio": float(np.exp(dn.mean())), "top1": float(np.mean([r["same_top"] for r in rows])), "evidence": "MEASURED controlled external replacement surrogate; pooled mean is not canonical gate"})
-    out.append({"codec": codec, "domain": "MEAN_OF_DOMAINS", "sample_count": len(rows), "mean_kl": float(np.mean(means)), "p90_kl": float(np.mean([r["p90_kl"] for r in out if r["domain"] in DOMAINS])), "p99_kl": float(np.mean([r["p99_kl"] for r in out if r["domain"] in DOMAINS])), "mean_delta_nll": float(np.mean([r["mean_delta_nll"] for r in out if r["domain"] in DOMAINS])), "ppl_ratio": float(np.exp(np.mean([r["mean_delta_nll"] for r in out if r["domain"] in DOMAINS]))), "top1": float(np.mean([r["top1"] for r in out if r["domain"] in DOMAINS])), "evidence": "MEASURED controlled external replacement surrogate; canonical unweighted mean of domain means"})
+    out.append({"codec": codec, "domain": "ALL_POOLED", "sample_count": len(rows), "mean_kl": float(kl.mean()), "p90_kl": float(np.quantile(kl, 0.9)), "p99_kl": float(np.quantile(kl, 0.99)), "mean_delta_nll": float(dn.mean()), "ppl_ratio": float(np.exp(dn.mean())), "top1": float(np.mean([r["same_top"] for r in rows])), "evidence": "MEASURED controlled external replacement surrogate; delta_nll paired-corrected by exact control because reference has clipped positions; pooled mean is not canonical gate"})
+    out.append({"codec": codec, "domain": "MEAN_OF_DOMAINS", "sample_count": len(rows), "mean_kl": float(np.mean(means)), "p90_kl": float(np.mean([r["p90_kl"] for r in out if r["domain"] in DOMAINS])), "p99_kl": float(np.mean([r["p99_kl"] for r in out if r["domain"] in DOMAINS])), "mean_delta_nll": float(np.mean([r["mean_delta_nll"] for r in out if r["domain"] in DOMAINS])), "ppl_ratio": float(np.exp(np.mean([r["mean_delta_nll"] for r in out if r["domain"] in DOMAINS]))), "top1": float(np.mean([r["top1"] for r in out if r["domain"] in DOMAINS])), "evidence": "MEASURED controlled external replacement surrogate; delta_nll paired-corrected by exact control because reference has clipped positions; canonical unweighted mean of domain means"})
     worst = max((r for r in out if r["domain"] in DOMAINS), key=lambda r: r["mean_kl"])
     return out, {"mean_domain_kld": float(np.mean(means)), "worst_domain": worst["domain"], "worst_domain_mean_kld": worst["mean_kl"], "pooled_mean_kld": float(kl.mean()), "top1": float(np.mean([r["same_top"] for r in rows])), "ppl_ratio_pooled": float(np.exp(dn.mean()))}
 
@@ -219,13 +224,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--codecs", default="bf16_exact,gguf_q8_0,gguf_iq4_nl,scalar_lloyd4_rms,scalar_lloyd3_rms,scalar_lloyd2_rms,pvq17_m17")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--metrics-only", action="store_true")
     args = ap.parse_args()
     codecs = [x.strip() for x in args.codecs.split(",") if x.strip()]
     if "bf16_exact" not in codecs:
         codecs.insert(0, "bf16_exact")
     runs = {}
-    for codec in codecs:
-        runs[codec] = run_codec(codec, force=args.force)
+    if args.metrics_only:
+        runs = {codec: {"wall_s": 0.0, "peak_vram_mib": 0, "reused": True, "metrics_only": True} for codec in codecs}
+    else:
+        for codec in codecs:
+            runs[codec] = run_codec(codec, force=args.force)
     all_rows = []
     summary = {"schema": "qwen4boom.phase13.ple-downstream.v1", "codecs": {}, "runs": runs, "evidence_boundary": "controlled teacher-forced external replacement on IQ3_XXS core; not full BF16 parity, not integrated packed codec, not RX570 speed evidence"}
     uncertainties = {}

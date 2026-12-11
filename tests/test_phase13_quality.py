@@ -101,3 +101,19 @@ def test_consecutive_capture_layers_9_12_and_no_compensation_overclaim():
     assert comp[("pvq17_m17", 9)] > 0.4
     assert comp[("pvq17_m17", 12)] > 0.4
 
+
+
+def test_review_regressions_runtime_reasoning_clipping_and_safe_code_check():
+    src = (ROOT / "experiments/phase13/quality/run_ple_downstream.py").read_text()
+    assert '"runtime_files": runtime_fingerprint()' in src
+    assert "libllama-perplexity-impl.so" in src
+    exact = summary("bf16_exact")
+    assert exact["ppl_ratio_pooled"] == 1.0
+    gen = (ROOT / "experiments/phase13/quality/run_generation_screen.py").read_text()
+    assert "exec(code" not in gen
+    assert "safe AST interpretation" in gen
+    screen = json.loads((OUT / "GENERATION_SCREEN.json").read_text())
+    assert screen["scoring_correction"].startswith("reasoning stripped")
+    arith = next(r for r in screen["records"] if r["codec"] == "bf16_exact" and r["task"] == "arith_json")
+    assert arith["response"].strip().startswith("{")
+
