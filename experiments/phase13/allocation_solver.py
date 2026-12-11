@@ -41,6 +41,8 @@ def load_alloc(path="/tmp/p12/alloc_IQ2_S.txt"):
             typ = typ.strip()
             parts = name.split(".")
             layer = int(parts[1])
+            if layer >= 40:
+                continue  # blk.40 is the MTP speculative head, not one of the 40 MoE layers in the joint budget
             proj = parts[2].replace("ffn_", "").replace("_exps", "")
             alloc.setdefault(layer, {})[proj] = typ
     return alloc
@@ -114,11 +116,17 @@ def solve(budget_bytes, alloc, measured=MEASURED):
 
 
 def solve_uniform(budget_bytes, alloc):
+    """Uniform-k control with the SAME per-layer proxy weighting as solve()."""
+    layer_bpw = {l: sum(BPW[t] for t in alloc[l].values()) / 3 for l in alloc}
+    meas_bpw = {l: sum(BPW[t] for t in alloc[l].values()) / 3 for l in MEASURED}
     best = None
     for k in KS:
         tb = sum(int(layer_bytes256(l, alloc) * k / 256) for l in alloc)
         if tb <= budget_bytes:
-            err = sum(interp_error(MEASURED[m], k) - MEASURED[m][256] for m in MEASURED) / 4 * 40
+            err = 0.0
+            for l in alloc:
+                m = l if l in MEASURED else min(meas_bpw, key=lambda mm: abs(meas_bpw[mm] - layer_bpw[l]))
+                err += interp_error(MEASURED[m], k) - MEASURED[m][256]
             if best is None or err < best[1]:
                 best = (k, err, tb)
     return best
