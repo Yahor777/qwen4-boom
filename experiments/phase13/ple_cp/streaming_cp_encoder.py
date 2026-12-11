@@ -34,6 +34,23 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def _write_text_atomic(path: Path, text: str) -> None:
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
+
+
 def _stream_row_bytes(bits_per_value: float, scale_format: str) -> int:
     return cp_code_bytes(bits_per_value) + (1 if scale_format == "log8" else 2)
 
@@ -81,9 +98,15 @@ def encode_stream(raw_path: Path, output_path: Path, bits_per_value: float, scal
             "hyb_lut_sha256": hashlib.sha256(np.ascontiguousarray(lut).tobytes()).hexdigest(),
         }
         mp = checkpoint_dir / "checkpoint_params.json"
-        if mp.exists() and json.loads(mp.read_text()) != params:
-            raise ValueError("checkpoint parameters do not match existing checkpoint directory")
-        mp.write_text(json.dumps(params, indent=2, sort_keys=True) + "\n")
+        if mp.exists():
+            try:
+                existing_params = json.loads(mp.read_text())
+            except json.JSONDecodeError as exc:
+                raise ValueError("checkpoint manifest is unreadable; refusing to trust checkpoint chunks") from exc
+            if existing_params != params:
+                raise ValueError("checkpoint parameters do not match existing checkpoint directory")
+        else:
+            _write_text_atomic(mp, json.dumps(params, indent=2, sort_keys=True) + "\n")
     t0 = time.perf_counter()
     total_payload_bytes = 0
     reused_chunks = 0
