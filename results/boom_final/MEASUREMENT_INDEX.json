@@ -18,7 +18,7 @@
     {
       "artifact": "karlex_llama_bench_t8.log",
       "status": "MEASURED",
-      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 ± 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
+      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 \u00b1 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
       "boundary": "not RX570, not Vulkan, not target RAM envelope"
     },
     {
@@ -60,7 +60,7 @@
     {
       "artifact": "lamq_cuda_smoke.json",
       "status": "MEASURED",
-      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 × 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
+      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 \u00d7 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
       "boundary": "CUDA/T4 research evidence only; not target Windows/RX570 gate; split mobile pack with Triton FWHT fallback (ninja absent)"
     },
     {
@@ -128,6 +128,36 @@
       "status": "ANALYTICAL_MEMORY_LEDGER",
       "result": "Architecture-derived BF16 full-attention KV is 20,480 B/token; mission q4+indexer ledger approx 0.703 GiB at 128K and 5.625 GiB at 1M. Retention remains UNVERIFIED.",
       "boundary": "pinned-config arithmetic; not measured performance or retention evidence"
+    },
+    {
+      "artifact": "ROUTING_CACHE.csv",
+      "status": "MEASURED",
+      "result": "KarLex CUDA -c 2048 -ngl 99 -cmoe sweep: best VRAM<=3072 MiB is --moe-cache-mib 512 --moe-cache-cpu-share 0.5 (peak VRAM 2961 MiB, decode ubatch<=8 hit rate 40.90%, uploaded 3967.49 MiB vs 7569.52 MiB at share=0.0, 17.5-19.6 tok/s). Routing trace (1408 records, 18008 expert uses, 4213 unique pairs): perfect-freq coverage 45.6% @ 512 slots, 63.4% @ 1024 slots.",
+      "boundary": "CUDA/T4 SM75 research evidence; NOT Windows/RX570/Vulkan"
+    },
+    {
+      "artifact": "karlex_m3_kv_probe.json",
+      "status": "MEASURED",
+      "result": "KarLex CUDA -c 2048 cache=512 share=0.5 KV probe: f16 2961 MiB (12.59-18.72 tok/s baseline); q8_0 2947 MiB (13.42-20.06 tok/s, non-exact vs f16); q4_0 2935 MiB (14.06-18.97 tok/s, non-exact vs f16).",
+      "boundary": "Numerical/performance probe on 3 greedy prompts only; NOT quality pass; CUDA/T4 not RX570"
+    },
+    {
+      "artifact": "JOINT_PROFILE.json",
+      "status": "MEASURED",
+      "result": "Strict cgroup (2 GiB RAM, 100 MB/s SSD, 2 CPU, cold-cache, c=2048): KarLex CUDA cache=512 share=0.5 PASS_CAPPED_SINGLE_REQUEST (peak VRAM 2919 MiB <= 3072 MiB, startup 111.80s, prompt 0.12 tok/s, decode 0.06 tok/s, 8 output tokens in 352.37s, 0.0227 tok/s end-to-end). KarLex CUDA cache=0 FAIL_TIMEOUT_360S (2399 MiB VRAM, startup 127.90s, 49.63 GB SSD read). LAMQ mobile FAIL_OOM_KILLED RC=137 at 23.16s during load (681 MiB VRAM before kill; uncapped VRAM 3729 MiB > 3072 MiB).",
+      "boundary": "Linux cgroup v2 + CUDA/T4 research diagnostic; NOT Windows/RX570/Vulkan"
+    },
+    {
+      "artifact": "SSD_TRACE.csv",
+      "status": "MEASURED",
+      "result": "Physical cgroup v2 io.stat trace for strict-cap runs: KarLex cache=0 read 49,631,502,336 B (49.63 GB, 4,365,587 rios) across 411.42s (~100 MB/s cap saturated).",
+      "boundary": "Linux cgroup v2 diagnostic; NOT Windows/RX570"
+    },
+    {
+      "artifact": "ORIGINAL_BF16_PREFLIGHT.json",
+      "status": "BLOCKED_INSUFFICIENT_DISK_AND_RAM_ON_VM",
+      "result": "Qwen/Qwen4-35B-A3B@c93e56b88723044caa5fb44d752795e41f7a0cc8 requires 113.647 GB (105.842 GiB, 33 safetensors shards, 1466 tensors), while T4 VM has 123.87 GiB total root disk (40.29 GiB free, max ~99.3 GiB even if all cached models deleted) and 31.34 GiB RAM + 0 swap. No fake BF16 reference created.",
+      "boundary": "VM physical resource ceiling blocker; requires >=160 GB disk + >=128 GB RAM or remote shard-streaming"
     }
   ],
   "blueprint": {

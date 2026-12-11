@@ -60,9 +60,14 @@ def read_io(path: Path):
     out = {}
     try:
         for line in path.read_text().splitlines():
-            dev, rest = line.split(maxsplit=1)
+            parts = line.split(maxsplit=1)
+            if len(parts) < 2:
+                continue
+            dev, rest = parts
             vals = {}
             for item in rest.split():
+                if "=" not in item:
+                    continue
                 k, v = item.split("=", 1)
                 vals[k] = int(v)
             out[dev] = vals
@@ -232,7 +237,10 @@ def main():
         stop.set()
         th.join(timeout=2)
         if proc.poll() is None:
-            subprocess.run(["sudo", "systemctl", "stop", unit + ".scope"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+            try:
+                subprocess.run(["sudo", "systemctl", "stop", unit + ".scope"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+            except subprocess.TimeoutExpired:
+                subprocess.run(["sudo", "systemctl", "kill", "-s", "SIGKILL", unit + ".scope"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
             try:
                 proc.wait(timeout=8)
             except subprocess.TimeoutExpired:
