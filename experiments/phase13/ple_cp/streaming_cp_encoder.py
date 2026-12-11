@@ -17,7 +17,7 @@ import numpy as np
 
 from phase13_common import ROOT, VALID_ROW_END, WIDTH, bf16_from_bits
 from cp_format import CPS3_STREAM_MAGIC, ENCODED_STREAM_MAGIC, write_encoded_stream
-from cp_trellis import encode_cp_rows_native, load_hyb_lut
+from cp_trellis import convert_bf16_cp_payload_to_log8, encode_cp_rows_native, load_hyb_lut
 
 ROW_BYTES = WIDTH * 2
 
@@ -42,7 +42,14 @@ def encode_stream(raw_path: Path, output_path: Path, bits_per_value: float, scal
         for start in range(0, count, chunk_rows):
             end = min(count, start + chunk_rows)
             rows = bf16_from_bits(np.asarray(mm[start:end])).astype(np.float32)
-            payload, _elapsed = encode_cp_rows_native(rows, lut, bits_per_value, scale_format, ROOT, threads=threads)
+            # The canonical log8 payloads are produced by BF16-scale encoding followed
+            # by deterministic conversion. Quantizing the unrounded float32 alpha
+            # directly can cross an integer log8 boundary and does not match the
+            # reference vectors/artifacts.
+            encode_scale_format = "bf16" if scale_format == "log8" else scale_format
+            payload, _elapsed = encode_cp_rows_native(rows, lut, bits_per_value, encode_scale_format, ROOT, threads=threads)
+            if scale_format == "log8":
+                payload = convert_bf16_cp_payload_to_log8(payload, bits_per_value)
             if scale3_table is not None:
                 if bits_per_value != 1.0 or scale_format != "log8":
                     raise ValueError("scale3 transport requires CP1 log8 base encoding")

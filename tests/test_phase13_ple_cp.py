@@ -200,3 +200,13 @@ def test_streaming_encoder_scale3_transport(tmp_path):
     assert row_bytes == 17 and count == 4
     indices = [data[ENCODED_STREAM_HEADER.size + i * 21 + 4 + 16] for i in range(4)]
     assert all(0 <= int(x) < 8 for x in indices)
+
+    # Regression: CPS3 streaming must use the same BF16-scale -> log8 conversion
+    # as the offline reference artifacts, not direct quantization of unrounded alpha.
+    from cp_trellis import convert_bf16_cp_payload_to_log8, encode_cp_rows_native, expand_hyb_lut
+    centers = np.load(ROOT / "research" / "phase13" / "ple_cp" / "cp_hyb_codebook.npz")["centers_f32"]
+    bf16_payload, _ = encode_cp_rows_native(rows, expand_hyb_lut(centers), 1.0, "bf16", ROOT, threads=1)
+    reference = convert_bf16_cp_payload_to_log8(bf16_payload, 1.0)
+    q = reference[:, -1].astype(np.int64)
+    want_indices = np.argmin(np.abs(q[:, None] - table.astype(np.int64)[None, :]), axis=1)
+    np.testing.assert_array_equal(np.array(indices, dtype=np.int64), want_indices)
