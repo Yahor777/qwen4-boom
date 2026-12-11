@@ -290,3 +290,43 @@ def test_streaming_encoder_checkpoint_resume_reuses_completed_chunks(tmp_path, m
     plain = tmp_path / "plain.bin"
     encode_stream(raw, plain, 1.0, "log8", chunk_rows=2, max_rows=4, allow_partial_raw=True, threads=1)
     assert out.read_bytes() == plain.read_bytes()
+
+
+def test_streaming_encoder_rejects_overlapping_output_writer(tmp_path, monkeypatch):
+    import threading
+    import streaming_cp_encoder as sce
+
+    rng = np.random.default_rng(37)
+    rows = rng.standard_normal((2, WIDTH), dtype=np.float32)
+    raw = tmp_path / "rows.raw"
+    raw.write_bytes(bf16_bits(rows).astype("<u2").tobytes())
+    out = tmp_path / "shared.bin"
+
+    real_encode = sce.encode_cp_rows_native
+    entered = threading.Event()
+    release = threading.Event()
+
+    def blocking_encode(*args, **kwargs):
+        entered.set()
+        assert release.wait(5)
+        return real_encode(*args, **kwargs)
+
+    monkeypatch.setattr(sce, "encode_cp_rows_native", blocking_encode)
+    errors = []
+
+    def first_encode():
+        try:
+            encode_stream(raw, out, 1.0, "log8", chunk_rows=2, max_rows=2, allow_partial_raw=True, threads=1)
+        except Exception as exc:  # pragma: no cover - reported by assertion below
+            errors.append(exc)
+
+    thread = threading.Thread(target=first_encode)
+    thread.start()
+    assert entered.wait(5)
+    with pytest.raises(RuntimeError, match="another encoder"):
+        encode_stream(raw, out, 1.0, "log8", chunk_rows=2, max_rows=2, allow_partial_raw=True, threads=1)
+    release.set()
+    thread.join(5)
+    assert not thread.is_alive()
+    assert not errors
+    assert out.exists()

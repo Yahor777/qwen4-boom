@@ -69,6 +69,28 @@ def _valid_checkpoint_chunk(path: Path, magic: bytes, row_bytes: int, count: int
 
 
 def encode_stream(raw_path: Path, output_path: Path, bits_per_value: float, scale_format: str, chunk_rows: int = 1024, max_rows: int | None = None, allow_partial_raw: bool = False, threads: int = 8, scale3_table: np.ndarray | None = None, input_offset: int = 0, checkpoint_dir: Path | None = None) -> dict:
+    """Encode a stream while preventing overlapping writers for the same output.
+
+    The lock is an open-file-description lock, so it is released automatically if
+    a preparation job is killed; the small lock file itself may remain harmlessly.
+    """
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "posix":
+        import fcntl
+        lock_path = output_path.parent / f".{output_path.name}.lock"
+        with os.fdopen(os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o666), "w") as lockf:
+            try:
+                fcntl.flock(lockf.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise RuntimeError(f"another encoder is already writing {output_path}") from exc
+            try:
+                return _encode_stream_unlocked(raw_path, output_path, bits_per_value, scale_format, chunk_rows, max_rows, allow_partial_raw, threads, scale3_table, input_offset, checkpoint_dir)
+            finally:
+                fcntl.flock(lockf.fileno(), fcntl.LOCK_UN)
+    return _encode_stream_unlocked(raw_path, output_path, bits_per_value, scale_format, chunk_rows, max_rows, allow_partial_raw, threads, scale3_table, input_offset, checkpoint_dir)
+
+
+def _encode_stream_unlocked(raw_path: Path, output_path: Path, bits_per_value: float, scale_format: str, chunk_rows: int = 1024, max_rows: int | None = None, allow_partial_raw: bool = False, threads: int = 8, scale3_table: np.ndarray | None = None, input_offset: int = 0, checkpoint_dir: Path | None = None) -> dict:
     size = raw_path.stat().st_size - input_offset
     if input_offset < 0 or size <= 0:
         raise ValueError("invalid input offset")
