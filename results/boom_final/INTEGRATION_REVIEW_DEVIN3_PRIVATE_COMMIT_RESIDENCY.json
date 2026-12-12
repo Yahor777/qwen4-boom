@@ -1,0 +1,41 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T20:12:00Z",
+  "worker": "devin3",
+  "source_branch": "devin/boom-worker-commitattr-1797097600",
+  "source_commit": "f9edfb0",
+  "artifact": "private commit versus resident memory strict interpretation",
+  "decision": "ACCEPTED_SEMANTIC_ATTRIBUTION_FRAMEWORK_AND_RERUN_ON_32TOKEN_SCAN_NOT_FINAL_GATE",
+  "independent_validation": {
+    "handoff_validator": "PASS valid=true zero errors/warnings",
+    "focused_tests": "PASS 9/9 for private-commit residency and file-backed attribution after integration",
+    "coordinator_extension": "re-ran the same analyzer on the newer 32-token live attribution/guard artifacts with explicit diagnostic-scope argument; status PASS_COMMIT_RESIDENCY_SEPARATION_DIAGNOSTIC_NOT_FINAL_GATE"
+  },
+  "accepted_semantics": {
+    "resident_ram_candidate": "resident_private + resident_mapped_or_image + resident_unclassified",
+    "private_commit": "commit charge/address-space backing, not resident RAM by itself",
+    "private_nonresident_commit": "not current resident RAM and not proof of VRAM because MEM_PRIVATE does not identify driver/device backing",
+    "job_object": "constrains private commit, not the final resident-RAM gate when driver-backed commit exists",
+    "unmapped_cache": "global cache decrease is supporting evidence only, never exact per-process ownership"
+  },
+  "rerun_32token_measurements": {
+    "after_request_attributed_resident_sum_bytes": 726462464,
+    "after_request_attributed_resident_sum_mib": 692.80859375,
+    "after_request_resident_private_bytes": 627843072,
+    "after_request_resident_file_backed_bytes": 98619392,
+    "target_model_file_resident_bytes": 64753664,
+    "private_commit_bytes": 4216832000,
+    "private_nonresident_commit_bytes": 3588988928,
+    "rss_minus_attributed_pages": 20,
+    "resident_unclassified_bytes": 0,
+    "guard_peak_rss_bytes": 853991424,
+    "guard_peak_private_commit_bytes": 4397248512
+  },
+  "strict_gate_consequence": "The 32-token streamed diagnostic has a measured resident-RAM candidate of about 693 MiB, within 2 GiB as a candidate only. It is not final acceptance because it is not a synchronized peak, shared-page/unmapped-cache ownership is unresolved, driver-backed private commit cannot be assigned to RAM or VRAM, and long context/concurrency/quality/enforcement are unproven.",
+  "limitations": [
+    "no new Windows measurement was performed by the worker; coordinator reused existing scan data",
+    "20-page same-instant scan residual remains explicit",
+    "private nonresident commit is only an interval upper-bound candidate for driver backing, never proof",
+    "Vulkan object/vendor attribution remains open"
+  ]
+}

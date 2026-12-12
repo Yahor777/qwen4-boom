@@ -1,0 +1,167 @@
+{
+  "artifacts": {
+    "analysis": "results/boom_final/private_commit_residency_1797097600/private_commit_residency_analysis.json",
+    "analysis_tool": "runtime/boom_final/tools/analyze_private_commit_residency.py",
+    "input_guard": "results/boom_final/file_backed_attribution_1797095900/windows_live_llama_guard.json",
+    "input_live_attribution": "results/boom_final/file_backed_attribution_1797095900/windows_live_llama_fileattrib.json",
+    "tests": "tests/test_private_commit_residency.py"
+  },
+  "base_model": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+  "branch_or_worktree": "devin/boom-worker-commitattr-1797097600 /home/ubuntu/repos/qwen4-boom-lazygraph-1797088828",
+  "build_flags": {
+    "analysis_only": true,
+    "language": "Python 3 stdlib",
+    "no_downloads": true
+  },
+  "byte_ledger": {
+    "after_request_minus_after_load": {
+      "attributed_resident_sum_delta_bytes": -56786944,
+      "non_target_file_backed_resident_delta_bytes": 450560,
+      "private_commit_delta_bytes": -60551168,
+      "private_nonresident_commit_delta_bytes": -2854912,
+      "resident_file_backed_mapped_or_image_delta_bytes": 909312,
+      "resident_private_delta_bytes": -57696256,
+      "resident_unclassified_delta_bytes": 0,
+      "rss_delta_bytes": -56786944,
+      "rss_minus_attributed_sum_delta_bytes": 0,
+      "target_model_file_committed_delta_bytes": 0,
+      "target_model_file_resident_delta_bytes": 458752,
+      "vms_delta_bytes": -60661760
+    },
+    "bounded_intervals_not_ownership": {
+      "unmapped_cache_bound_meaning": "coarse system-wide upper bound only; a global cache decrease does not prove zero model-cache growth because unrelated eviction/reuse can mask it",
+      "unmapped_model_page_cache_candidate_max_bytes": 9221779456,
+      "unmapped_model_page_cache_candidate_min_bytes": 0,
+      "vram_or_driver_backed_private_candidate_max_bytes": 3589853184,
+      "vram_or_driver_backed_private_candidate_min_bytes": 0
+    },
+    "scan_points": [
+      {
+        "attributed_resident_sum_bytes": 783998976,
+        "name": "after_load",
+        "non_target_file_backed_resident_bytes": 33398784,
+        "private_commit_bytes": 4279046144,
+        "private_nonresident_commit_bytes": 3592708096,
+        "resident_file_backed_mapped_or_image_bytes": 97660928,
+        "resident_private_bytes": 686338048,
+        "resident_unclassified_bytes": 0,
+        "rss_bytes": 784076800,
+        "rss_minus_attributed_sum_bytes": 77824,
+        "rss_minus_attributed_sum_pages": 19,
+        "target_model_file_committed_bytes": 19147718656,
+        "target_model_file_resident_bytes": 64262144,
+        "vms_bytes": 4330315776
+      },
+      {
+        "attributed_resident_sum_bytes": 727212032,
+        "name": "after_request",
+        "non_target_file_backed_resident_bytes": 33849344,
+        "private_commit_bytes": 4218494976,
+        "private_nonresident_commit_bytes": 3589853184,
+        "resident_file_backed_mapped_or_image_bytes": 98570240,
+        "resident_private_bytes": 628641792,
+        "resident_unclassified_bytes": 0,
+        "rss_bytes": 727289856,
+        "rss_minus_attributed_sum_bytes": 77824,
+        "rss_minus_attributed_sum_pages": 19,
+        "target_model_file_committed_bytes": 19147718656,
+        "target_model_file_resident_bytes": 64720896,
+        "vms_bytes": 4269654016
+      }
+    ],
+    "strict_gate_consequence": {
+      "after_request_resident_ram_candidate_bytes": 727212032,
+      "after_request_resident_ram_candidate_mib": 693.5234375,
+      "not_final_acceptance_reason": "tiny 4-token diagnostic, scan not a synchronized peak, shared-page policy/unmapped cache ownership unresolved, VRAM/SSD/core enforcement absent, long context/concurrency/quality unmeasured",
+      "within_2gib_resident_candidate_only": true
+    }
+  },
+  "commands": {
+    "analysis": "python3 runtime/boom_final/tools/analyze_private_commit_residency.py --live-attribution results/boom_final/file_backed_attribution_1797095900/windows_live_llama_fileattrib.json --guard results/boom_final/file_backed_attribution_1797095900/windows_live_llama_guard.json --output results/boom_final/private_commit_residency_1797097600/private_commit_residency_analysis.json",
+    "tests": "python3 -m pytest -q tests/test_private_commit_residency.py tests/test_file_backed_attribution.py tests/test_qsa_memory_object.py tests/test_boom_bounded_runtime.py tests/test_resident_streaming.py"
+  },
+  "cpu_affinity_physical_core_method": "not measured in this analysis",
+  "created_utc": "2026-12-12T18:39:18Z",
+  "decision": "NEEDS_RUNTIME",
+  "execution_cost": {
+    "analysis_runtime": "small JSON transformation",
+    "cloud_vm_cpu_only": true,
+    "input_measurement": "coordinator Windows/RX570 live scan reused, not duplicated"
+  },
+  "failure_injection_results": {
+    "artifact_determinism": "generated artifact exactly matches analyzer output in unit test",
+    "inconsistent_scan_rss": "fails closed with INCONCLUSIVE_SCAN_CONSISTENCY in unit test"
+  },
+  "guard_enforcement_mechanism": "analysis only; explains that Windows Job memory limits constrain private commit rather than resident RAM and therefore cannot be equated with the final 2 GiB RAM gate when driver-backed commit exists",
+  "guard_proven_before_full_model": true,
+  "hashes": {
+    "results/boom_final/private_commit_residency_1797097600/private_commit_residency_analysis.json": "cf9134c8e78ce5db60b048f45116741614285b59c836b8fdc4838c97339d80da",
+    "runtime/boom_final/tools/analyze_private_commit_residency.py": "77ce20ee1e171dc7e0073d843c887a4dd5cee2cecc5fd026b0637e38710c192c",
+    "tests/test_file_backed_attribution.py": "f38c876a510a3813fce21b03d53406a191e0605dbee6eb7a2554fe74a8dab92e",
+    "tests/test_private_commit_residency.py": "a0f1e664d0905e07bae01ff283a3fb534510e6dfd3ed03aa54923c83713e0b16"
+  },
+  "hypothesis": "For strict bounded-resident execution, Windows private commit must not be treated as resident RAM or VRAM. Coordinator-validated live scan data can be decomposed into resident private, resident mapped/image file-backed pages, nonresident private commit and coarse unattributable cache intervals; only the resident sum is a RAM candidate, while driver/Vulkan backing requires separate object/vendor attribution.",
+  "limitations": [
+    "No new Windows measurement; this is strict interpretation of the existing tiny 4-token coordinator diagnostic, not a synchronized peak or final gate.",
+    "The 19-page RSS-vs-scan residual is reported explicitly; it prevents bit-exact same-instant accounting even though unclassified resident bytes are zero.",
+    "MEM_PRIVATE and private commit do not identify Vulkan/driver backing; candidate intervals are not ownership proof.",
+    "Unmapped kernel page cache cannot be exactly attributed to the process; global cache decrease can be masked by unrelated eviction/reuse.",
+    "Shared-page ownership policy, long context, concurrency, VRAM/SSD/core enforcement, speed and BF16 quality remain unproven."
+  ],
+  "metrics": {
+    "analytical": {
+      "job_object_rule": "Job memory limit constrains private commit, not the final resident-RAM gate",
+      "private_commit_rule": "commit charge/address-space backing, not resident RAM and not proof of Vulkan ownership",
+      "resident_ram_candidate_rule": "resident_private + resident_mapped_or_image + resident_unclassified",
+      "unmapped_cache_rule": "global cache decrease is supporting evidence only; unrelated eviction/reuse can mask model cache growth"
+    },
+    "measured": {
+      "after_request_attributed_resident_sum_bytes": 727212032,
+      "after_request_private_commit_bytes": 4218494976,
+      "after_request_private_nonresident_commit_bytes": 3589853184,
+      "after_request_resident_file_backed_bytes": 98570240,
+      "after_request_resident_private_bytes": 628641792,
+      "after_request_rss_bytes": 727289856,
+      "after_request_rss_minus_attributed_pages": 19,
+      "analysis_status": "PASS_COMMIT_RESIDENCY_SEPARATION_DIAGNOSTIC_NOT_FINAL_GATE",
+      "guard_peak_private_commit_bytes": 4397580288,
+      "guard_peak_rss_bytes": 853913600,
+      "pytest": "32/32 passed focused bounded-runtime/attribution tests",
+      "system_cache_last_minus_initial_bytes": -589434880,
+      "target_model_file_committed_bytes": 19147718656,
+      "target_model_file_resident_bytes": 64720896,
+      "unmapped_cache_coarse_upper_bound_bytes": 9221779456,
+      "vram_driver_candidate_interval_max_bytes": 3589853184
+    }
+  },
+  "ram_attribution_method_including_file_backed_resident_cache": "resident_private + resident_mapped_or_image from coordinator-validated Windows working-set scan; target model-file resident bytes separated; unmapped cache remains only coarsely upper-bounded and unattributable",
+  "runtime_binaries": [
+    {
+      "path": "runtime/boom_final/tools/analyze_private_commit_residency.py",
+      "sha256": "77ce20ee1e171dc7e0073d843c887a4dd5cee2cecc5fd026b0637e38710c192c"
+    }
+  ],
+  "schema": "qwen4boom.private-commit-residency-handoff.v1",
+  "session_id": "8d85b703a7e7472f9e37da15bb1ce364",
+  "ssd_physical_counter_method": "existing coordinator PDH system-wide integrated telemetry reused only as context; no new per-process sector claim",
+  "status": "INCONCLUSIVE",
+  "stop_thresholds": "not applicable; no new runtime execution",
+  "teacher": "Qwen4-35B-A3B BF16",
+  "telemetry_schema": "qwen4boom.private-commit-residency-analysis.v1",
+  "train_val_test": "no training or teacher evaluation; analysis of coordinator-measured Windows/RX570 live scan artifact; focused pytest 32/32 pass on cloud Linux CPU",
+  "unsupported_or_unenforceable_limits": [
+    "synchronized peak attribution",
+    "Vulkan memory-object ownership",
+    "unmapped kernel cache ownership",
+    "shared-file ownership policy",
+    "VRAM",
+    "physical SSD sectors",
+    "physical core topology",
+    "long context",
+    "concurrency",
+    "speed",
+    "strict final 2 GiB RAM gate"
+  ],
+  "vram_budget_method": "not measured; explicitly requires Vulkan object/backend or vendor-validated per-process device-memory attribution, not MEM_PRIVATE inference",
+  "worker_role": "devin3"
+}

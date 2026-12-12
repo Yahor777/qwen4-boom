@@ -28,7 +28,8 @@
       "status": "PARTIAL_MEASURED_NOT_FINAL",
       "best": "streamed lazy-PLE RX570 32-token diagnostic: peak RSS 853,991,424 B; exact post-request RSS 726,544,384 B decomposed into 627,843,072 B resident private + 98,619,392 B resident mapped/image with zero unclassified; 19.15 GB model-file mapping only 64,753,664 B resident after 32 tokens, increasing by only 491,520 B from post-load",
       "evidence": "file_backed_attribution_1797095900/windows_live_llama_fileattrib_32tok.json and windows_live_llama_guard_32tok.json",
-      "gap": "RAM resident attribution is now strong for a 32-token diagnostic and below 2 GiB, but not final: private commit is about 4.40 GiB (virtual/driver-backed attribution unresolved), Vulkan device memory is separate, long context/parallel memory unproven, and unmapped kernel cache ownership cannot be strictly assigned even though system cache decreased rather than increased in this direct-I/O run"
+      "gap": "resident candidate is within 2 GiB for this tiny diagnostic only, not final: scan not synchronized peak; private commit 4.217 GiB/nonresident private 3.589 GiB is commit backing and cannot be assigned to RAM or VRAM from MEM_PRIVATE; Job caps constrain commit not resident RAM; shared-page/unmapped-cache ownership, Vulkan object attribution, long context, concurrency and enforcement remain unresolved",
+      "best_measured": "32-token streamed lazy-PLE RX570 diagnostic: exact attributed resident sum 726,462,464 B (692.8 MiB) = resident private 627,843,072 B + resident file-backed 98,619,392 B, zero unclassified; 19.15 GB target model mapping only 64,753,664 B resident; guard peak RSS 853,991,424 B"
     },
     {
       "gate": "vram",
@@ -124,7 +125,7 @@
     ]
   },
   "boundary": "This matrix is a coordinated evidence index. PARTIAL means some measurement exists but the simultaneous original acceptance profile is not proven.",
-  "updated_utc": "2026-12-12T18:52:45Z",
+  "updated_utc": "2026-12-12T18:54:09Z",
   "latest_measured_pivots": {
     "external_reduced_vocab_mtp": "exact correctness fixed; speed benefit modest and language-dependent",
     "h7_progressive_width": "local positive at k320/k384 but requires custom kernel",
@@ -135,6 +136,7 @@
     "structural_expert_sharing": "dead end for existing weights: experts are nearly orthogonal/random-like, mean expert 0.39% energy, no clustering/merging structure to exploit",
     "packed_reencoding": "fast rejected: exact re-encodable superblock gain only 2.1% local improvement, correction direction closed across tested classes",
     "capture_type_inventory": "negative control pass: all devin2 consumed capture records are F32 with zero malformed rows; BF16 parser defect never triggered",
-    "h7_current_layout_directio": "rejected as traffic reducer: current fused q3_K layout amplifies scattered sub-row reads; probed 512-byte alignment is a useful primitive but k320 still reads about 92.3% of full expert bytes in the measured pattern"
+    "h7_current_layout_directio": "rejected as traffic reducer: current fused q3_K layout amplifies scattered sub-row reads; probed 512-byte alignment is a useful primitive but k320 still reads about 92.3% of full expert bytes in the measured pattern",
+    "private_commit_residency": "strict semantics integrated: private commit is not resident RAM and not proof of VRAM; measured 32-token resident candidate is 692.8 MiB but driver-backed commit/cache ownership remain unresolved"
   }
 }
