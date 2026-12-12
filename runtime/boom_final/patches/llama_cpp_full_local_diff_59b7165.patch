@@ -3971,10 +3971,10 @@ index 000000000..f9763c84f
 +}
 diff --git a/tests/test-qsa-concurrent.cpp b/tests/test-qsa-concurrent.cpp
 new file mode 100644
-index 000000000..b8580fdc6
+index 000000000..607193d48
 --- /dev/null
 +++ b/tests/test-qsa-concurrent.cpp
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,184 @@
 +// concurrent multi-sequence populated decode measurement: real execution, not allocation probe
 +
 +#include "../src/llama-ext.h"
@@ -3984,6 +3984,7 @@ index 000000000..b8580fdc6
 +#include <algorithm>
 +#include <chrono>
 +#include <cstdio>
++#include <cmath>
 +#include <cstdlib>
 +#include <vector>
 +
@@ -4074,6 +4075,13 @@ index 000000000..b8580fdc6
 +    }
 +
 +    bool ok = true;
++    const int n_vocab = llama_vocab_n_tokens(llama_model_get_vocab(model));
++    std::vector<std::vector<float>> dense_steps;
++    std::vector<double> step_parity;
++    std::vector<float> dense_logits;
++    double parity_max_abs = -1.0;
++    int parity_bitwise = 0;
++    int parity_count = 0;
 +    std::printf("{");
 +    for (int mode = 0; mode < 2; ++mode) {
 +        const bool packed = mode == 1;
@@ -4099,6 +4107,27 @@ index 000000000..b8580fdc6
 +            const double d0 = now_seconds();
 +            ok = decode_step_multi(ctx, toks, ctx_tokens + i, true) && ok;
 +            times.push_back(now_seconds() - d0);
++            std::vector<float> cur;
++            double step_max = 0.0;
++            for (int row = 0; row < n_seq; ++row) {
++                const float * lg = llama_get_logits_ith(ctx, row);
++                if (!lg) { ok = false; continue; }
++                cur.insert(cur.end(), lg, lg + n_vocab);
++            }
++            if (!packed) {
++                dense_steps.push_back(cur);
++                step_parity.push_back(-1.0);
++            } else if ((int) dense_steps.size() > i) {
++                const auto & ref = dense_steps[i];
++                for (size_t v = 0; v < cur.size() && v < ref.size(); ++v) {
++                    const double d = std::fabs((double) cur[v] - ref[v]);
++                    if (d > step_max) step_max = d;
++                    if (d > parity_max_abs) parity_max_abs = d;
++                    if (cur[v] == ref[v]) parity_bitwise++;
++                    parity_count++;
++                }
++                step_parity.push_back(step_max);
++            }
 +        }
 +        const long rss_decode = rss_bytes();
 +
@@ -4114,8 +4143,16 @@ index 000000000..b8580fdc6
 +                rss_prefill - rss0, rss_decode - rss_prefill, n_seq);
 +        llama_free(ctx);
 +    }
-+    std::printf(",\"ctx_tokens\":%d,\"n_seq\":%d,\"decode_steps\":%d,\"threads\":%d,\"ok\":%s}\n",
-+            ctx_tokens, n_seq, decode_steps, threads, ok ? "true" : "false");
++    std::printf("\n");
++    std::printf("{\"step_parity_max_abs\":[");
++    bool first = true;
++    for (size_t i = 0; i < step_parity.size(); ++i) {
++        if (step_parity[i] < 0.0) continue;
++        std::printf("%s%.9e", first ? "" : ",", step_parity[i]);
++        first = false;
++    }
++    std::printf("],\"logits_parity_max_abs\":%.9e,\"logits_parity_bitwise\":%d,\"logits_parity_count\":%d,\"ctx_tokens\":%d,\"n_seq\":%d,\"decode_steps\":%d,\"threads\":%d,\"ok\":%s}\n",
++            parity_max_abs, parity_bitwise, parity_count, ctx_tokens, n_seq, decode_steps, threads, ok ? "true" : "false");
 +
 +    llama_model_free(model);
 +    llama_backend_free();

@@ -7,6 +7,7 @@
   "concurrent_decode": "results/boom_final/qsa_packed_1797112337/concurrent_2048x10_decode.json",
   "concurrent_decode_2048_t2": "results/boom_final/qsa_packed_1797112337/concurrent_2048x10_t2_decode.json",
   "concurrent_decode_8192": "results/boom_final/qsa_packed_1797112337/concurrent_8192x10_t8_decode.json",
+  "exactness_boundary": "results/boom_final/qsa_packed_1797112337/packed_exactness_boundary.json",
   "full_patch": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
   "handoff": "results/boom_final/qsa_packed_1797112337/qsa_packed_handoff.json",
   "incremental_patch": "runtime/boom_final/patches/llama-qsa-compact-packed-runtime.patch",
@@ -17,8 +18,7 @@
   "regression": "results/boom_final/qsa_packed_1797112337/qsa_regression_suite_topk2048.json",
   "reproduction_manifest": "results/boom_final/qsa_packed_1797112337/reproduction_manifest.json",
   "rollback_characterization": "results/boom_final/qsa_packed_1797112337/rollback_characterization.json",
-  "rollback_interface_contract": "results/boom_final/qsa_packed_1797112337/rollback_interface_contract.json",
-  "exactness_boundary": "results/boom_final/qsa_packed_1797112337/packed_exactness_boundary.json"
+  "rollback_interface_contract": "results/boom_final/qsa_packed_1797112337/rollback_interface_contract.json"
  },
  "base_model": "synthetic qwen4exp-moe.gguf control checkpoint; real target remains Qwen4-35B-A3B teacher-only",
  "branch_or_worktree": "devin/boom-worker-qsapacked-1797112337 based on devin/boom-final-integration-b65086 e947938",
@@ -172,8 +172,8 @@
  "guard_proven_before_full_model": "yes for prior synthetic Windows guard infrastructure as integrated by coordinator, but no new Windows validation and no full model run in this work",
  "hashes": {
   "captured_screen_sha256": "4947d5ab2bae2bc8ab778fa932ac4e4c658917a76a4c769a9ee197b04f3de60d",
-  "full_patch_sha256": "064fda21c2c6eda2647453374ef4f556e59715377f87871c8c1bc808d5f573af",
-  "incremental_patch_sha256": "7313f07bc05aa53ba732a05992141db7284c1a82573d1f88f227fc7562e094d8",
+  "full_patch_sha256": "5ee8b77628f612210f6cf1d0b09dec49765e30dda8573b557542cab5efaba8a8",
+  "incremental_patch_sha256": "d47e8d5dc6d834e8d4dfd25a02e92693e74ce8ab1321bf45d42337c3b82a60cb",
   "model_topk2048_sha256": "c597524683ee908ba2aed9636d6e85efe87c194ba780cc09e2f3c37edbeb5742",
   "regression_sha256": "90574ffabf0757a8c085df97803dcc9924ed8260353b85f945f5ddbfbe7c7f3c"
  },
@@ -316,6 +316,30 @@
    },
    "threads": 2
   },
+  "concurrent_8192x10_repetitions": {
+   "conclusion": "memory advantage reproducible; speed crossover retracted as noise; dense decode timing high-variance on shared VM",
+   "dense_rss_mb": [
+    121,
+    121,
+    121
+   ],
+   "dense_step_ms": [
+    90.3,
+    70.9,
+    55.9
+   ],
+   "packed_rss_mb": [
+    54,
+    51,
+    51
+   ],
+   "packed_step_ms": [
+    77.8,
+    86.9,
+    74.9
+   ],
+   "parity_max_abs_beyond_topk": 0.00216
+  },
   "concurrent_8192x10_t8_real_execution": {
    "ctx_tokens": 8192,
    "decode_steps": 12,
@@ -342,6 +366,7 @@
    "threads": 8
   },
   "copy_max_abs": 1.02445483e-06,
+  "exactness_boundary_resolved": "tie-ordering root cause confirmed: exact fp score ties in synthetic periodic input; both paths valid top-k; within no-discard regime parity 1.5e-8 per-step exact",
   "memory_probes": {
    "dense-1048576x1": {
     "breakdown_compute_bytes": 2072393024,
@@ -416,31 +441,24 @@
    "optimization_note": "heap-based top-k insertion + ggml_vec_dot_f32 scoring applied in final patch; packed 8K decode ~5.7ms vs dense ~2.7ms on quiet machine, cloud timings noisy; scoring cost is irreducible dense-cost scan O(n_pool*dim) per token",
    "verdict": "NEGATIVE for naive CPU implementation: packed is 2-3x slower than dense at tested sizes on Xeon cloud CPU; memory reduction is real but speed target fails badly; this is not a CUDA/Vulkan/RX570 verdict"
   },
-  "concurrent_8192x10_repetitions": {
+  "concurrent_2048x10_t2_repetitions": {
    "dense_step_ms": [
-    90.3,
-    70.9,
-    55.9
+    37.3,
+    36.2,
+    35.2
    ],
    "packed_step_ms": [
-    77.8,
-    86.9,
-    74.9
+    49.9,
+    47.7,
+    44.9
    ],
-   "dense_rss_mb": [
-    121,
-    121,
-    121
+   "parity_max_abs": [
+    0.0001131901518,
+    0.0001131901518,
+    0.0001131901518
    ],
-   "packed_rss_mb": [
-    54,
-    51,
-    51
-   ],
-   "parity_max_abs_beyond_topk": 0.00216,
-   "conclusion": "memory advantage reproducible; speed crossover retracted as noise; dense decode timing high-variance on shared VM"
-  },
-  "exactness_boundary_resolved": "tie-ordering root cause confirmed: exact fp score ties in synthetic periodic input; both paths valid top-k; within no-discard regime parity 1.5e-8 per-step exact"
+   "note": "2-thread 10x2048 concurrent decode repetitions; packed consistently slower at small context across all reps; parity transition consistent with tie-ordering boundary; cloud Xeon synthetic evidence only"
+  }
  },
  "packed_graph": {
   "error_handling": "GGML_ASSERT fail-closed on shape/type mismatch; transposed-V supported only for F32/F16 scalar access; quantized transposed fail-closed",
@@ -460,14 +478,14 @@
   "full": {
    "apply_check": "PASS on pristine 59b716523f1ba73be12a9f0f51eb4c072b7fa523",
    "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-   "sha256": "064fda21c2c6eda2647453374ef4f556e59715377f87871c8c1bc808d5f573af",
-   "size_bytes": 256935
+   "sha256": "5ee8b77628f612210f6cf1d0b09dec49765e30dda8573b557542cab5efaba8a8",
+   "size_bytes": 258672
   },
   "incremental_compact_packed": {
    "apply_check": "PASS on tree with integration full patch applied; contains compact-QSA M-RoPE hardening + packed runtime delta",
    "path": "runtime/boom_final/patches/llama-qsa-compact-packed-runtime.patch",
-   "sha256": "7313f07bc05aa53ba732a05992141db7284c1a82573d1f88f227fc7562e094d8",
-   "size_bytes": 87889
+   "sha256": "d47e8d5dc6d834e8d4dfd25a02e92693e74ce8ab1321bf45d42337c3b82a60cb",
+   "size_bytes": 89626
   }
  },
  "ram_attribution_method_including_file_backed_resident_cache": "probe reports process RSS/peak RSS plus exact ggml tensor/backend allocation sizes; it does not attribute unmapped kernel page cache or Windows driver-backed commit",
