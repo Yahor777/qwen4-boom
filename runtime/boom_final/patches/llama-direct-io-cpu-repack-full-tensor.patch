@@ -1,0 +1,55 @@
+--- a/src/llama-model-loader.cpp
++++ b/src/llama-model-loader.cpp
+@@ -16,6 +16,7 @@
+ #include <regex>
+ #include <string>
+ #include <unordered_set>
++#include <vector>
+ 
+ static const size_t kiB = 1024;
+ static const size_t MiB = 1024*kiB;
+@@ -2121,6 +2122,17 @@
+                         staging_peak_bytes = std::max(staging_peak_bytes, fixed_buf_size);
+                     }
+ 
++                    const ggml_backend_buffer_type_t cur_buft = ggml_backend_buffer_get_type(cur->buffer);
++                    const ggml_backend_dev_t cur_dev = cur_buft ? ggml_backend_buft_get_device(cur_buft) : nullptr;
++                    const bool cpu_full_tensor_set = cur_dev && ggml_backend_dev_type(cur_dev) == GGML_BACKEND_DEVICE_TYPE_CPU &&
++                        !ggml_backend_buft_is_host(cur_buft) && n_size > logical_cap;
++
++                    std::vector<uint8_t> full_stage;
++                    if (cpu_full_tensor_set) {
++                        full_stage.resize(n_size);
++                        staging_peak_bytes = std::max(staging_peak_bytes, fixed_buf_size + n_size);
++                    }
++
+                     size_t tensor_done = 0;
+                     while (tensor_done < n_size) {
+                         const size_t data_to_copy = std::min(n_size - tensor_done, logical_cap);
+@@ -2135,12 +2147,23 @@
+                         file->account_alignment_padding(read_size - data_to_copy);
+ 
+                         const uint8_t * data = read_dst + pad;
+-                        ggml_backend_tensor_set(cur, data, tensor_done, data_to_copy);
+-                        if (check_tensors && n_size <= logical_cap && !ggml_validate_row_data(cur->type, data, n_size)) {
+-                            throw std::runtime_error(format("tensor '%s' has invalid data", ggml_get_name(cur)));
++                        if (cpu_full_tensor_set) {
++                            memcpy(full_stage.data() + tensor_done, data, data_to_copy);
++                        } else {
++                            ggml_backend_tensor_set(cur, data, tensor_done, data_to_copy);
++                            if (check_tensors && n_size <= logical_cap && !ggml_validate_row_data(cur->type, data, n_size)) {
++                                throw std::runtime_error(format("tensor '%s' has invalid data", ggml_get_name(cur)));
++                            }
+                         }
+                         tensor_done += data_to_copy;
+                     }
++
++                    if (cpu_full_tensor_set) {
++                        if (check_tensors && !ggml_validate_row_data(cur->type, full_stage.data(), n_size)) {
++                            throw std::runtime_error(format("tensor '%s' has invalid data", ggml_get_name(cur)));
++                        }
++                        ggml_backend_tensor_set(cur, full_stage.data(), 0, n_size);
++                    }
+                 }
+             }
+         }
