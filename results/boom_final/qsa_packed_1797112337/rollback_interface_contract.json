@@ -1,0 +1,65 @@
+{
+  "dense_vs_packed_parity": "identical in all scenarios \u2014 packed introduces no rollback behavioral difference",
+  "exact_contract": {
+    "crossing_ubatch_boundary": "rolling back into tokens processed by an earlier ubatch always fails closed",
+    "failure_semantics": "seq_rm returns false as a closed no-op, memory unchanged, redecode correctly rejected by batch consistency; no silent corruption",
+    "rule": "partial rollback succeeds only when rollback depth <= recurrent snapshot coverage of the last processed ubatch (cell.rs_max); snapshots are per-token within the last ubatch only",
+    "success_semantics": "seq_rm returns true, seq_pos_max drops correctly to p0-1, redecode accepted, and recurrent+attention+indexer state reproduce straight-through logits bitwise exactly (measured 128/128 in both dense and packed)"
+  },
+  "generated_utc": "2026-12-12T23:35:00Z",
+  "measured_behavior": {
+    "probe": "tests/test-qsa-rollback.cpp, machine-readable lines in rollback_probe_output",
+    "scenarios": [
+      {
+        "logits_vs_straight": "bitwise exact 128/128",
+        "mode_parity": "dense==packed",
+        "name": "single-batch-32-rollback-16",
+        "pos_after_rm": 15,
+        "redecode": "success",
+        "rm": "success"
+      },
+      {
+        "memory": "unchanged, no corruption",
+        "mode_parity": "dense==packed",
+        "name": "two-batch-16+16-rollback-16",
+        "pos_after_rm": 31,
+        "redecode": "rejected by M-RoPE batch consistency X<Y",
+        "rm": "fail_closed_noop"
+      },
+      {
+        "logits_vs_straight": "bitwise exact 128/128",
+        "name": "single-batch-32-rollback-24",
+        "rm": "success"
+      },
+      {
+        "logits_vs_straight": "bitwise exact 128/128",
+        "name": "two-batch-16+16-rollback-30",
+        "note": "rollback depth 1 stays within last ubatch snapshot coverage",
+        "rm": "success"
+      }
+    ]
+  },
+  "mtp_speculative_implication": "speculative decoding verifies draft tokens within one verification ubatch and rolls back only rejected tokens from that same ubatch, so rollback depth is always within snapshot coverage PROVIDED n_ubatch >= max draft length + 1 and the verification batch is a single ubatch; MTP rollback is therefore a supported configuration, not a blocker",
+  "proposed_interface_fix": {
+    "items": [
+      {
+        "effort": "small",
+        "id": "rollback-depth-query",
+        "proposal": "expose llama_memory_seq_rollback_max(mem, seq_id) returning cell.rs_max-based maximum rollback depth so callers can preflight instead of trial-and-error"
+      },
+      {
+        "effort": "trivial",
+        "id": "documentation",
+        "proposal": "document in llama.h that partial rollback for hybrid recurrent models is bounded by the last ubatch snapshot coverage and cross-ubatch rollback fails closed"
+      },
+      {
+        "effort": "large, defer",
+        "id": "cross-ubatch-support",
+        "proposal": "optional future feature: ubatch-boundary recurrent checkpoints for long rewinds (context editing); NOT needed for speculative decoding"
+      }
+    ],
+    "priority": "useful but not blocking"
+  },
+  "quantized_q4km_note": "same contract expected; quantized numerics validation pending",
+  "schema": "qwen4boom.rollback-interface-contract.v1"
+}
