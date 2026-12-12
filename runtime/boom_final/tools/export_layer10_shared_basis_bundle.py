@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Export bounded layer10 BF16 tensors/activations for T4 shared-basis pilot."""
-import sys
+import sys,argparse
 from pathlib import Path
 import numpy as np,torch
 sys.path.insert(0,'/home/ubuntu/repos/llama.cpp/gguf-py')
@@ -20,8 +20,9 @@ def load_ids(dump,layer):
   ids.append(arr)
  return np.concatenate(ids,axis=0)
 def main():
- layer=10;dump='/home/ubuntu/models/activation_capture_c4';teacher='/home/ubuntu/models/Qwen4-35B-A3B-bf16-unfused-noNextn.gguf';out='/home/ubuntu/models/layer10_shared_basis_t4_bundle.pt'
- x=np.memmap(Path(dump)/f'blk_{layer}_ffn_gate_exps_weight.bin',dtype=np.float32,mode='r').reshape(-1,HID)[:2048].copy();ids=load_ids(dump,layer)[:2048].copy()
+ ap=argparse.ArgumentParser();ap.add_argument('--dump',default='/home/ubuntu/models/activation_capture_c4');ap.add_argument('--rows',type=int,default=2048);ap.add_argument('--out',default='/home/ubuntu/models/layer10_shared_basis_t4_bundle.pt');ns=ap.parse_args()
+ layer=10;dump=ns.dump;teacher='/home/ubuntu/models/Qwen4-35B-A3B-bf16-unfused-noNextn.gguf';out=ns.out
+ x=np.memmap(Path(dump)/f'blk_{layer}_ffn_gate_exps_weight.bin',dtype=np.float32,mode='r').reshape(-1,HID)[:ns.rows].copy();ids=load_ids(dump,layer)[:ns.rows].copy()
  xt=torch.tensor(x);idt=torch.tensor(ids,dtype=torch.long)
  r=GGUFReader(teacher);ts={t.name:t for t in r.tensors};router=torch.from_numpy(np.asarray(ts[f'blk.{layer}.ffn_gate_inp.weight'].data)).float()
  probs=torch.softmax(xt@router.T,1);sel=torch.gather(probs,1,idt);sel=sel/sel.sum(1,keepdim=True).clamp_min(1e-30)
