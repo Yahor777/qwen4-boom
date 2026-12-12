@@ -1,0 +1,22 @@
+{
+ "schema": "qwen4-boom.package-floor.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "finding": "PACKAGE-LEVEL impossibility complement to REPRESENTATION_TRAFFIC_FLOOR",
+ "ple_structure": {
+  "role": "n-gram hash embeddings, implemented in llama.cpp qwen4exp.cpp, active per token via ggml_get_rows(hash ids) \u2014 sparse row access, NOT full scan: PLE is a PACKAGE cost not a per-token traffic cost",
+  "shape": "[128 contiguous, 160003584 rows] \u2014 contiguous rows 128 elements",
+  "kquant_inapplicability": "q2_K/iq3_s superblocks need 256-element alignment; 128-wide rows structurally block all sub-4bpw k-quants \u2014 verified empirically: q2_K roundtrip on rows produces zeros/garbage (rel error 1.0)",
+  "production_precision": "IQ4_NL 4.5bpw, measured roundtrip rel error 7.6% p50 / 10.5% max \u2014 already lossy and essentially the floor type for this shape"
+ },
+ "package_floor_arithmetic_20GB": {
+  "ple_min_GB": 11.52,
+  "dense_attention_embed_output_GB": 2.71,
+  "mmproj_vision_GB": 0.9,
+  "non_expert_floor_GB": 15.13,
+  "expert_budget_remaining_GB": 4.87,
+  "implication": "routed experts must fit in ~4.9GB = 3.4x compression beyond production iq3/q4 (16.59GB) \u2014 deep into sub-q2 territory where expert quality catastrophically fails (measured q2 floor in H-series) \u2014 package gate alone, independent of traffic gate, appears unreachable with this topology; strengthens strict-impossibility conclusion",
+  "caveat": "assumes production-level precision for dense components; dense attention already compressed in UD-Q3. mmproj required for vision gate. Numbers exact from GGUF census."
+ },
+ "novel_positive_direction": "PLE is a HASH table \u2014 n-gram frequency is Zipfian, so most rows likely rarely/never accessed; tiered/pruned PLE could compress package structurally. Cheap probe: measure row-access frequency distribution over corpus. If heavy-tailed, credible bounded pilot: hot rows full precision + cold rows dropped/shared with quality measurement. This is the ONLY remaining positive-direction package lever identified."
+}
