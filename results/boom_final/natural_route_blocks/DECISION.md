@@ -27,8 +27,9 @@ therefore exactly 432.5376 MB per decode scan.
 | 2 | 670.98 MB | 1.551 | 335.49 MB | 209.68 MB |
 | 4 | 1044.77 MB | 2.415 | 261.19 MB | 163.24 MB |
 | 8 | 1626.35 MB | 3.760 | 203.29 MB | 127.06 MB |
+| 16 | 2418.23 MB | 5.590 | 151.14 MB | 94.46 MB |
 
-Mean unique routed experts per scan: 320, 496.4, 772.9, 1203.2 for B=1/2/4/8.
+Mean unique routed experts per scan: 320, 496.4, 772.9, 1203.2, 1789.1 for B=1/2/4/8/16.
 
 The width scenarios in `natural_route_blocks.json` are scaling bounds only:
 `manifest_mean_width_scaled=0.82` is approximate because exact per-expert width
@@ -69,8 +70,10 @@ python3 results/boom_final/natural_route_blocks/analyze_natural_route_blocks.py 
   > results/boom_final/natural_route_blocks/natural_route_blocks.json
 ```
 
-Script sha256 `e325dbb0108d60b54e7bdbb6f75d82bc872b0c9bb0f2a44b9bec4d30f3ad5c39`;
-JSON sha256 `b138bafddc8403f6e9f2c94cdd8d355712c88ae00ffdbce45b7e5975043a849d`.
+Script sha256 `f9b4d9848d81315eb5e552af06140d039cbc84033bb054c191c9434422b120e8`;
+JSON sha256 `0fe04132414ad9d8c34e0efd2625934614067b0fccc59957683c1374eac522d1`.
+Scan-aware cache script sha256 `ca6998d8a4c2f5c0e917f88f148ecc0b9f4cf7b8fd7ec2d84cbaa02e745330f0`;
+scan-cache JSON sha256 `cc06806f2388509c937069a124dde8bfcd56823063e27a004eed94b9693ebf46`.
 
 Input traces: `results/boom_final/routing_traces_t4/held_math.mct`,
 `held_code.mct`, `held_multilingual.mct` (existing Devin2/natural-route trace

@@ -24,7 +24,7 @@ def decode_blocks(records):
 def analyze(path):
     d=parse(path);blocks=decode_blocks(d['records'])
     out={'file':str(path),'decode_token_blocks':len(blocks),'expert_bytes':EXPERT_BYTES,'batch':{}}
-    for b in (1,2,4,8):
+    for b in (1,2,4,8,16):
         scans=[]
         for start in range(0,len(blocks)-b+1,b):
             layers=[]
@@ -53,7 +53,7 @@ def main():
     files=[root/'held_math.mct',root/'held_code.mct',root/'held_multilingual.mct']
     traces=[analyze(x) for x in files]
     agg={'schema':'natural_route_blocks_v1','expert_bytes':EXPERT_BYTES,'width_scenarios':WIDTH_SCENARIOS,'traces':traces,'aggregate':{}}
-    for b in (1,2,4,8):
+    for b in (1,2,4,8,16):
         vals=[];ue=[]
         for t in traces:
             vals.append(t['batch'][str(b)]['mean_unique_bytes_per_scan']);ue.append(t['batch'][str(b)]['mean_unique_experts_per_scan'])
