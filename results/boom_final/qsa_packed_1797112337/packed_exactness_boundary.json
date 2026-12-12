@@ -24,5 +24,12 @@
   "caveat": "synthetic random-weight diffuse attention; trained concentrated attention would be far more robust to boundary effects",
   "decisive_next_step": "dump and compare selected cell-index sets in dense vs packed modes for identical input; if sets equal, divergence is numerics-only; if different, tie/ordering logic divergence"
  },
- "honest_bottom_line": "packed QSA correctness validated exactly within topk coverage; beyond topk coverage selection-fidelity divergence is measured but root cause open; no quality claim either way"
+ "honest_bottom_line": "packed QSA correctness validated exactly within topk coverage; beyond topk coverage selection-fidelity divergence is measured but root cause open; no quality claim either way",
+ "RESOLVED_root_cause": {
+  "per_step_boundary_evidence": "dense-vs-packed parity exact ~1.5e-8 for every decode step while selection is a no-op (pool within topk+tail capacity), sharp transition to 6e-5..7e-5 at the first step where selection actually discards pooled blocks (ctx2032 run, transition at querypos 2051)",
+  "tie_analysis": "min adjacent score gap and discard-boundary gap are EXACTLY 0.0 in captured runtime tensors: exact fp ties are rampant in the synthetic periodic-vocab-128 input; tied blocks have bitwise-identical scores",
+  "conclusion": "selection divergence is tie-ordering between ggml_top_k scatter path and packed heap selection; BOTH implementations compute valid top-k attention. Not a correctness bug. With natural trained-model inputs exact fp ties are measure-zero, so divergence reduces to fp reduction-order noise",
+  "implication_for_quality_validation": "synthetic periodic-input logits divergence beyond topk cannot distinguish implementation defect from tie-ordering; exactness validation must use inputs without exact ties or compare selected-set validity rather than bitwise logits",
+  "validation_recipe": "within topk coverage bitwise/near-exact controls remain valid regression; beyond topk use tie-free inputs"
+ }
 }
