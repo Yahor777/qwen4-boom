@@ -43,3 +43,25 @@ eligibility symmetric (>=32 train assignments), up/down lists mutually exclusive
   validation: x@router^T vs dumped logits max err 5.2e-6; ids exact; norm weights exact 6e-8.
 - scripts in runtime/boom_final/tools/devin2_*.py (mirror of /home/ubuntu/work/devin2 pipeline)
 - machine-readable artifacts: pilot_select_results.json per layer, h1/h2 gate jsons, manifests.
+
+## Update 2026-12-12 evening: frontier saturation (layer 10, same-bytes quota-matched)
+
+Deeper mixes at EXACTLY uniform-q3 bytes keep improving:
+
+| n4↑/n2↓ | bytes/expert-layer | test rel |
+|---|---|---|
+| 0/0 uniform q3 | 0.346 GB | 0.0378 |
+| 13/17 | 0.346 | 0.0291 |
+| 26/34 | 0.346 | 0.0256 |
+| 39/51 | 0.346 | 0.0233 |
+| 64up/0down (higher budget) | 0.373 | 0.0166 |
+
+Gain monotone in mixing depth at fixed bytes; saturation point being measured (64/84, 90/118, 128/168 pending).
+
+## H3 rejected: input subspace projection
+
+Projecting expert inputs to rank-k PCA subspace (256-2048 wide) and back: at k=1536 (25% byte saving) error is 3.7x baseline — strictly dominated; rejected at gate without downstream cost.
+
+## H2 update: GPTQ sign bug fixed, still rejected
+
+After correcting error-propagation sign (validated on synthetic), GPTQ b3 achieves train-set improvement but heldout covariance evaluation collapses (null-space overfitting) and at honest byte accounting loses to ggml q3_K. Rejected; error-compensated rounding benefits real in principle, but simple per-expert GPTQ is not a winning hypothesis under downstream-evaluable metrics.

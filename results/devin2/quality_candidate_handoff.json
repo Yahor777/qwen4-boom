@@ -1,0 +1,49 @@
+{
+  "schema": "qwen4boom.worker-handoff.v1",
+  "created_utc": "2026-12-12T14:45:00Z",
+  "worker_role": "devin2_quality_compression",
+  "session_id": "devin-658de5e8a9964c75a1c86004c276bc61",
+  "branch_or_worktree": "devin/boom-worker-quality-r1",
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "teacher": "BF16 exact-verified unsloth GGUF conversion; cross-checked byte-exact vs original safetensors on blk.0/10/20/39 experts + embeddings",
+  "hypothesis": "same-byte mixed-bit expert allocation (q4 upgrades balanced by q2 downgrades) reduces local mixture error vs uniform q3 at exactly equal packed bytes; exact-marginal MRCA equals independent selection under honest methodology",
+  "status": "PASS",
+  "decision": "NEEDS_DOWNSTREAM",
+  "artifacts": [
+    "results/devin2/expert_recipe_pilot.json (validate_expert_recipe.py: valid, zero errors)",
+    "results/devin2/pilot_l0_select.json pilot_l10/l20/l39",
+    "results/devin2/CONTROLLED_PILOT_RESULTS.md",
+    "results/devin2/AUDIT_DECISION.md",
+    "runtime/boom_final/patches/devin2-imatrix-capture-hook.patch",
+    "runtime/boom_final/tools/devin2_*.py pipeline"
+  ],
+  "hashes": {},
+  "train_val_test": "document-disjoint 34 docs, 6 domains; train 16640 / val 4608 / test 4608 rows per layer; real BF16 teacher activations validated vs runtime logits",
+  "metrics": {
+    "layer10_uniform_q3_test_rel": 0.03782,
+    "layer10_mixedbit_13up17down_test_rel": 0.02908,
+    "layer10_mixedbit_26up34down_test_rel": 0.02558,
+    "layer10_random_control_test_rel": 0.04233,
+    "mrca_exact_vs_independent": "equal within noise on all 4 layers"
+  },
+  "byte_ledger": "13,841,203,200 expert payload bytes exact ggml packed; same as uniform q3 baseline (byte_err 0 per quota)",
+  "execution_cost": "unchanged vs q3 baseline: same tensor types family, expert widths unchanged",
+  "commands": [
+    "runtime/boom_final/tools/devin2_run_capture.sh",
+    "runtime/boom_final/tools/devin2_pilot_build_errors.py LAYER",
+    "runtime/boom_final/tools/devin2_pilot_select.py LAYER"
+  ],
+  "limitations": [
+    "local per-layer mixture objective, NOT downstream PPL/KLD proof",
+    "36/40 layers in recipe are provisional uniform q3 pending full optimization (running)",
+    "no imatrix-informed quantization in this controlled comparison",
+    "mixed per-expert types within a tensor require runtime support (KLX-style encoding or tensor splitting); conversion machinery not duplicated here"
+  ],
+  "source_gguf": {"path": "unsloth/Qwen4-35B-A3B-GGUF BF16 3 shards", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"},
+  "failed_variants": [
+    "H1 input Hadamard rotation: 1-6% weight error reduction, rejected",
+    "H2 naive GPTQ per-expert: heldout covariance eval collapses (null-space overfit), loses to ggml q3_K at equal-or-fewer bytes",
+    "H3 input subspace projection k512-1536: 4-8x error increase per byte saved, rejected",
+    "legacy MRCA signed covariance: confirmed no better than independent even with corrected methodology and real BF16 data"
+  ]
+}
