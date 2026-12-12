@@ -1,0 +1,91 @@
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -313,6 +313,11 @@
+     common_prompt_checkpoint spec_ckpt;
+     bool spec_is_replay = false;
+     int spec_n_max_cur = 0;
++    int spec_bypass_rounds = 0;
++    std::array<double, 8> spec_benefit_hist{};
++    size_t spec_benefit_pos = 0;
++    size_t spec_benefit_len = 0;
++    double spec_benefit_sum = 0.0;
+     std::mt19937 spec_synth_rng;
+ 
+     // TODO: move members that belong to the task (such as `generated`, `has_new_line`) to task_results_state
+@@ -457,8 +462,14 @@
+             spec_i_batch.clear();
+             spec_ckpt.clear();
+             spec_n_max_cur = common_speculative_n_max(spec);
++            spec_bypass_rounds = 0;
++            spec_benefit_hist.fill(0.0);
++            spec_benefit_pos = 0;
++            spec_benefit_len = 0;
++            spec_benefit_sum = 0.0;
+         } else {
+             spec_n_max_cur = 0;
++            spec_bypass_rounds = 0;
+         }
+         generated_tokens.clear();
+         generated_token_probs.clear();
+@@ -615,6 +626,20 @@
+         return env == nullptr || std::string(env) != "0";
+     }
+ 
++    static bool spec_adaptive_bypass_enabled() {
++        const char * env = getenv("LLAMA_SERVER_SPEC_ADAPTIVE_BYPASS");
++        return env != nullptr && std::string(env) != "0";
++    }
++
++    static double spec_scan_cost_ratio(size_t n_draft) {
++        // Diagnostic ratios measured for exact small-batch CPU verification scans.
++        static constexpr double cost[] = {1.0, 1.6, 2.0, 2.2};
++        if (n_draft < 4) {
++            return cost[n_draft];
++        }
++        return cost[3] + 0.15*(n_draft - 3);
++    }
++
+     void update_spec_n_max(size_t n_draft, size_t n_accepted) {
+         if (!spec_adaptive_enabled() || n_draft == 0 || spec_n_max_cur <= 0) {
+             return;
+@@ -626,15 +651,39 @@
+         } else if (f_accept >= 0.70 && spec_n_max_cur < common_speculative_n_max(spec)) {
+             spec_n_max_cur++;
+         }
++
++        if (spec_adaptive_bypass_enabled()) {
++            const size_t window = spec_benefit_hist.size();
++            const double benefit = 1.0 + (double) n_accepted - spec_scan_cost_ratio(n_draft);
++            if (spec_benefit_len == window) {
++                spec_benefit_sum -= spec_benefit_hist[spec_benefit_pos];
++            } else {
++                spec_benefit_len++;
++            }
++            spec_benefit_hist[spec_benefit_pos] = benefit;
++            spec_benefit_pos = (spec_benefit_pos + 1) % window;
++            spec_benefit_sum += benefit;
++
++            if (spec_benefit_len == window && spec_benefit_sum < 0.0 && spec_bypass_rounds == 0) {
++                spec_bypass_rounds = 8;
++                SLT_INF(*this, "spec adaptive bypass: window benefit %.3f over %zu verification scans, pause 8 decode steps\n",
++                        spec_benefit_sum, window);
++            }
++        }
+     }
+ 
+-    int get_n_draft_max() const {
++    int get_n_draft_max() {
+         GGML_ASSERT(task);
+ 
+         if (!can_speculate()) {
+             return 0;
+         }
+ 
++        if (spec_adaptive_bypass_enabled() && spec_bypass_rounds > 0) {
++            spec_bypass_rounds--;
++            return 0;
++        }
++
+         // determine the max draft that fits the current slot state
+         // note: slot.prompt is not yet expanded with the `id` token sampled above
+         //       also, need to leave space for 1 extra token to allow context shifts
