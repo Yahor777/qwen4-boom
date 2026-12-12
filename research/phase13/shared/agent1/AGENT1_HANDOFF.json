@@ -1,0 +1,206 @@
+{
+  "schema": "qwen4boom.phase13.agent1_handoff.v1",
+  "for": [
+    "agent4",
+    "agent2",
+    "agent3"
+  ],
+  "integration_branch": "devin/phase13-integration",
+  "exact_build_inputs": {
+    "patch": "experiments/phase12/integration/patches/llama-master-39e074877-dflash2-backport.patch",
+    "patch_sha256": "82c9a69dbddff890bc8c5f0443cde547d86238acec4ee38a6c16aba256141839",
+    "llama_server_binary_sha256_on_this_vm": "d51ed5de41ba87922bf42d166d684366257f32d115f318863540fa7ff6d9162f",
+    "llama_cli_binary_sha256_on_this_vm": "72f4c33414ea1f51b96a12e1433a8960c42b0f2d6ee6b52338abc8ded0dd9707",
+    "feature_tap": "draft metadata has legacy hc_mixed and no explicit feature_source; patched fallback selects attn_mix for 40-layer Qwen4Exp",
+    "target_recurrency_runtime": "target n_rs_seq=1 rs_replay=true; draft n_rs_seq=0 rs_replay=false measured in raw/server-debug.log"
+  },
+  "gpu_queue_note": "Agent4 owns GPU queue; Agent1 used no GPU. Do not treat CPU VM tok/s as RX570 evidence.",
+  "build_hash": {
+    "llama_server_binary_sha256_on_this_vm": "d51ed5de41ba87922bf42d166d684366257f32d115f318863540fa7ff6d9162f",
+    "llama_cli_binary_sha256_on_this_vm": "72f4c33414ea1f51b96a12e1433a8960c42b0f2d6ee6b52338abc8ded0dd9707",
+    "patch_sha256": "82c9a69dbddff890bc8c5f0443cde547d86238acec4ee38a6c16aba256141839"
+  },
+  "critical_blockers": [
+    "DFlash2 greedy exactness failure",
+    "compact diagnostic is 22.4GB and even shard1 alone is 9.752GB",
+    "coordinated same-architecture <=10GB recipe has empty quality intersection: PVQ17 quality catastrophic, IQ4 PLE too large",
+    "Agent2 packed experts lack variable-expert/router GGUF integration and downstream evidence",
+    "RX570 measurements absent"
+  ],
+  "runtime_measurement_summary": {
+    "width_results": [
+      {
+        "configuration": "server-width1",
+        "width": 1,
+        "runs_per_mode": {
+          "baseline": 1,
+          "speculative": 1
+        },
+        "baseline_accepted_tok_s": 11.152112333988416,
+        "speculative_accepted_tok_s": 14.498013196874046,
+        "draft_acceptance_rate": 0.8,
+        "mean_len_upstream_estimate": 1.8,
+        "verification_step_ms_measured": 124.15494285714286,
+        "greedy_status": "FAIL",
+        "evidence_status": "MEASURED_CPU_VM_NOT_RX570"
+      },
+      {
+        "configuration": "server-width2",
+        "width": 2,
+        "runs_per_mode": {
+          "baseline": 1,
+          "speculative": 1
+        },
+        "baseline_accepted_tok_s": 13.650563768283629,
+        "speculative_accepted_tok_s": 15.145173701920383,
+        "draft_acceptance_rate": 0.6792452830188679,
+        "mean_len_upstream_estimate": 2.333333333333333,
+        "verification_step_ms_measured": 154.0644814814815,
+        "greedy_status": "FAIL",
+        "evidence_status": "MEASURED_CPU_VM_NOT_RX570"
+      },
+      {
+        "configuration": "server-width2-c32k-r3",
+        "width": 2,
+        "runs_per_mode": {
+          "baseline": 3,
+          "speculative": 3
+        },
+        "baseline_accepted_tok_s": 13.767741264368167,
+        "speculative_accepted_tok_s": 14.519367453385915,
+        "draft_acceptance_rate": 0.6792452830188679,
+        "mean_len_upstream_estimate": 2.333333333333333,
+        "verification_step_ms_measured": 160.21322222222224,
+        "greedy_status": "FAIL",
+        "evidence_status": "MEASURED_CPU_VM_NOT_RX570"
+      },
+      {
+        "configuration": "server-width2-c8k-r3",
+        "width": 2,
+        "runs_per_mode": {
+          "baseline": 3,
+          "speculative": 3
+        },
+        "baseline_accepted_tok_s": 14.104984970354902,
+        "speculative_accepted_tok_s": 15.830342948047075,
+        "draft_acceptance_rate": 0.6792452830188679,
+        "mean_len_upstream_estimate": 2.333333333333333,
+        "verification_step_ms_measured": 146.15153086419755,
+        "greedy_status": "FAIL",
+        "evidence_status": "MEASURED_CPU_VM_NOT_RX570"
+      },
+      {
+        "configuration": "server-width2-r3",
+        "width": 2,
+        "runs_per_mode": {
+          "baseline": 3,
+          "speculative": 3
+        },
+        "baseline_accepted_tok_s": 15.61243880171806,
+        "speculative_accepted_tok_s": 14.130759770579262,
+        "draft_acceptance_rate": 0.6792452830188679,
+        "mean_len_upstream_estimate": 2.333333333333333,
+        "verification_step_ms_measured": 161.48166666666665,
+        "greedy_status": "FAIL",
+        "evidence_status": "MEASURED_CPU_VM_NOT_RX570"
+      },
+      {
+        "configuration": "server-width8",
+        "width": 8,
+        "runs_per_mode": {
+          "baseline": 1,
+          "speculative": 1
+        },
+        "baseline_accepted_tok_s": 13.62951347829078,
+        "speculative_accepted_tok_s": 9.655508321898708,
+        "draft_acceptance_rate": 0.23636363636363636,
+        "mean_len_upstream_estimate": 2.625,
+        "verification_step_ms_measured": 271.8655416666667,
+        "greedy_status": "FAIL",
+        "evidence_status": "MEASURED_CPU_VM_NOT_RX570"
+      },
+      {
+        "configuration": "server-smoke",
+        "width": 4,
+        "runs_per_mode": {
+          "baseline": 1,
+          "speculative": 1
+        },
+        "baseline_accepted_tok_s": 8.435504986063728,
+        "speculative_accepted_tok_s": 13.856810868388457,
+        "draft_acceptance_rate": 0.47619047619047616,
+        "mean_len_upstream_estimate": 2.8181818181818183,
+        "verification_step_ms_measured": 203.37881818181816,
+        "greedy_status": "FAIL",
+        "evidence_status": "MEASURED_CPU_VM_NOT_RX570"
+      }
+    ],
+    "exactness_verdict": "FAIL for DFlash2 widths1/2/4/8 on tested xhigh prompt; width1 no-thinking long answer also FAIL; short stop-controlled answer PASS",
+    "ngram_control": "PASS with real acceptance (10 drafts, 36/40 draft tokens accepted); favorable repetition control only, not DFlash2 correctness proof",
+    "rollback_width2_flush": {
+      "path": "raw/MEMORY_BATCH_REGION_ANALYSIS_RS1_W2_FLUSH.json",
+      "probe_path": "raw/MEMORY_BATCH_PROBE_RS1_W2_FLUSH.json",
+      "probe": {
+        "serial_state_bytes": 69989792,
+        "batch_state_bytes": 69989792,
+        "serial_control_sizes_equal": true,
+        "serial_control_bytes_equal": true,
+        "serial_control_mismatch_bytes": 0,
+        "serial_control_first_mismatch_byte": null,
+        "serial_batch_sizes_equal": true,
+        "serial_batch_bytes_equal": false,
+        "serial_batch_mismatch_bytes": 48462387,
+        "serial_batch_first_mismatch_byte": 10248,
+        "serial_fnv1a64": "42b70ea4f82b80c7",
+        "serial_control_fnv1a64": "42b70ea4f82b80c7",
+        "batch_fnv1a64": "a25b6c93ea63f8d3",
+        "prompt_tokens": 9,
+        "continuation_tokens": 2,
+        "n_rs_seq": 1,
+        "rollback_flush_token": true,
+        "interpretation": "bitwise sequence-state comparison after identical committed tokens; serial_control establishes whether serialization is deterministic, while serial_batch mismatch alone does not distinguish nonassociative arithmetic, uninitialized serialized padding/layout effects, or a state rollback/replay defect"
+      },
+      "layout": {
+        "attention_end": 246320,
+        "recurrent_replay_serialized": true,
+        "recurrent_end": 69927920,
+        "indexer_end": 69989792,
+        "indexer_suffix_bytes": 61872,
+        "unparsed_tail_bytes": 0
+      },
+      "attention_K_max_abs": 0.5224609375,
+      "recurrent_R_committed_window_summary": {
+        "max_abs": 1.412653923034668,
+        "max_rel": 1.9997423887252808,
+        "mean_rms_diff": 0.04923838720173966,
+        "unequal_fraction_mean": 0.934033203125
+      },
+      "recurrent_R_pending_tail_summary": {
+        "max_abs": 25.291845321655273,
+        "max_rel": 1.0,
+        "mean_rms_diff": 1.2696204344431559,
+        "unequal_fraction_mean": 1.0
+      },
+      "recurrent_S_summary": {
+        "max_abs": 0.05293697118759155,
+        "max_rel": 1.9999862909317017,
+        "mean_rms_diff": 0.00020224915146624205,
+        "unequal_fraction_mean": 0.9509082158406575
+      },
+      "interpretation": "MEASURED rollback-layout probe after forcing one single-token flush so pending width2 tokens are replayed and committed. The pending tail remains batch-shape/stale-history dependent and is not logical committed state; the meaningful committed conv window differs by max abs 1.412654 and recurrent S by max abs 0.052937 after identical tokens. This tests replay-enabled normal decode once, not the actual rejection rollback path."
+    },
+    "evidence_status": "MEASURED_CPU_VM_NOT_RX570"
+  },
+  "custom_codec_status": {
+    "plerc1": {
+      "status": "implemented diagnostic converter/loader; PR42/PR50 quality NO-GO",
+      "random_access_api": "decode_ple_rows(container,row_indices)",
+      "full_conversion_blocker": "pilot rate about 2.7k rows/s on this shared CPU VM implies roughly 16.7h for 160M rows before direct packing"
+    },
+    "mqe1": {
+      "status": "implemented diagnostic GGUF-slice converter/codec; PR44/PR45 quality NO-GO",
+      "evidence": "raw/compact-codecs/MQE1_CONVERSION_TEST.json"
+    },
+    "q4_0_vs_q4p20": "distinct experimental microbenchmark layouts; neither is a GGUF production runtime format here"
+  }
+}

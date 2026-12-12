@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+project(qwen4_boom_phase11_vulkan CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(Vulkan REQUIRED)
+add_executable(vulkan_int4_bench vulkan_int4_bench.cpp)
+target_link_libraries(vulkan_int4_bench PRIVATE Vulkan::Vulkan)
+add_executable(int4_q4p20_cpu_reference int4_q4p20_cpu_reference.cpp)

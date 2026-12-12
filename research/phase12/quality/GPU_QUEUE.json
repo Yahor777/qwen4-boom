@@ -1,0 +1,52 @@
+{
+  "created_before_gpu_execution": true,
+  "gpu_owner": "agent4_this_session",
+  "gpu_model": "NVIDIA Tesla T4",
+  "driver": "580.196.07",
+  "vram_mib": 15360,
+  "initial_self_imposed_gpu_cap_s": 900.0,
+  "storage_constraint": "about 11 GiB free at protocol time; no full BF16 checkpoint or full production artifact materialization",
+  "queue": [
+    {
+      "priority": "A",
+      "name": "consecutive_layer_capture_reference",
+      "estimated_gpu_s": 60,
+      "status": "planned",
+      "purpose": "exact controlled-surrogate states/activations for layers 9/10/11"
+    },
+    {
+      "priority": "A",
+      "name": "consecutive_layer_capture_joint_student",
+      "estimated_gpu_s": 60,
+      "status": "planned",
+      "purpose": "student states/activations under compressed PLE plus actual QMoE layer10 residual"
+    },
+    {
+      "priority": "B",
+      "name": "agent_candidate_screen",
+      "estimated_gpu_s": 0,
+      "status": "blocked_pending_complete_artifacts",
+      "purpose": "evaluate only complete loadable candidates; do not repeat known failures"
+    },
+    {
+      "priority": "C",
+      "name": "bounded_recovery_injection",
+      "estimated_gpu_s": 120,
+      "status": "conditional_on_positive_heldout_local_signal",
+      "purpose": "compare independent and progressive recovery at equal bytes/compute"
+    },
+    {
+      "priority": "D",
+      "name": "paired_downstream_evaluation",
+      "estimated_gpu_s": 120,
+      "status": "conditional_on_recovery_screen_pass",
+      "purpose": "paired KLD/PPL/top1 evaluation"
+    }
+  ],
+  "explicitly_not_queued": [
+    "repeating failed mixed-rate PLE sweeps",
+    "generic random perturbation magnitude sweeps",
+    "CPU candidates already rejected by pre-registered gates",
+    "full BF16 checkpoint download"
+  ]
+}

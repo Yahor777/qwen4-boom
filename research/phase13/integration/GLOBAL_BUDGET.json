@@ -1,0 +1,257 @@
+{
+  "schema": "qwen4boom.phase13.global_budget.v1",
+  "status": "NO_GO_SIZE_AND_QUALITY",
+  "target_limit_bytes": 10000000000,
+  "compact_diagnostic_total_bytes": 22415513376,
+  "compact_diagnostic_over_limit_bytes": 12415513376,
+  "file_breakdown": {
+    "target_shard1_trunk": 9752076384,
+    "target_shard2_ple_iq4nl": 11520258240,
+    "mmproj": 902822144,
+    "dflash2_q4km": 240356608
+  },
+  "shard1_tensor_breakdown": {
+    "status": "MEASURED_FROM_LOCAL_GGUF_METADATA",
+    "tensor_payload_bytes_sum": 9741069824,
+    "groups": {
+      "routed_experts": 7851737088,
+      "attention_or_output_hyperconnection": 631953408,
+      "vocab_embedding_or_lm_head": 572129280,
+      "hyper_connections": 285249536,
+      "gated_deltanet": 149690880,
+      "shared_expert_and_router": 88612864,
+      "other": 85983232,
+      "ple_scalars_in_shard1": 42106880,
+      "sparse_attention_indexer": 28847104,
+      "native_mtp_nextn": 4759552
+    },
+    "quantization_types": {
+      "IQ2_XXS": 3321888768,
+      "IQ1_S": 2516582400,
+      "Q4_K": 1428590592,
+      "IQ1_M": 939524096,
+      "IQ2_XS": 620756992,
+      "IQ4_NL": 286064640,
+      "Q5_K": 273940480,
+      "Q8_0": 189677568,
+      "F32": 93199872,
+      "BF16": 70778880,
+      "F16": 65536
+    }
+  },
+  "custom_component_projections": {
+    "replace_iq4nl_ple_with_uniform_pvq17_direct": {
+      "new_total_bytes": 13616453216,
+      "ple_savings_bytes": 8799060160,
+      "status": "ANALYTICAL_LAYOUT_QUALITY_NO_GO; still over 10GB"
+    },
+    "replace_iq4nl_ple_with_uniform_pvq13_direct": {
+      "new_total_bytes": 12975662688,
+      "ple_savings_bytes": 9439850688,
+      "status": "ANALYTICAL_LAYOUT_QUALITY_NO_GO; still over 10GB"
+    }
+  },
+  "coordinated_phase13_size_quality_frontier": {
+    "pr49_expert_packed_bytes": 4253548544,
+    "pr49_expert_budget_bytes": 4269091232,
+    "pr49_quality_status": "local layer10 val relL2 0.34-0.42 for budget candidates; downstream KLD/PPL not measured; selection verified only layers 0/10/20/39",
+    "pr50_quality_passing_iq4nl_ple_bytes": 11520258048,
+    "pr50_pvq17_ple_bytes": 2720060928,
+    "pr50_pvq17_mean_domain_kld": 0.37608584328982536,
+    "pr50_pvq17_worst_domain_kld": 1.1911370084592159,
+    "theoretical_smallest_same_architecture_bytes": 9983320160,
+    "theoretical_margin_bytes_before_runtime_overhead": 16679840,
+    "theoretical_recipe": "core excluding MTP 1,855,525,376 + Agent2 packed experts 4,253,548,544 + PVQ17 PLE 2,720,060,928 + vision 902,822,144 + Q4_K_M DFlash2 240,356,608 + metadata 11,006,560",
+    "verdict": "SIZE_ARITHMETIC_EXISTS_BUT_QUALITY_INTERSECTION_EMPTY: PVQ17 catastrophically fails downstream quality, while quality-passing IQ4_NL PLE alone exceeds the total 10GB budget"
+  },
+  "critical_size_fact": "even before adding draft/mmproj, target shard1 alone is 9,752,076,384 bytes; routed expert payload inside shard1 is about 7.85GB. PLE compression alone cannot reach 10GB. Coordinated Phase13 evidence further shows the only size-feasible PLE codec family measured so far is quality-catastrophic.",
+  "conversion_evidence": {
+    "ple": {
+      "schema": "qwen4boom.phase13.plenc1_conversion.v1",
+      "status": "DIAGNOSTIC_PARTIAL",
+      "input": {
+        "gguf_shard": "/home/ubuntu/qwen4-boom-models/unsloth__Qwen4-35B-A3B-GGUF/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf",
+        "tensor": "per_layer_token_embd.weight",
+        "tensor_type": "GGMLQuantizationType.IQ4_NL",
+        "sha256": "SKIPPED_BY_USER",
+        "source_semantics": "already-quantized GGUF tensor; not original BF16 checkpoint"
+      },
+      "output": {
+        "path": "/tmp/ple-test.plenc1",
+        "format": "PLENC1 record stream",
+        "bytes": 1368,
+        "sha256": "cf0a223a6255c80a96980a204a830f603653531022165bac960ab679e9b0417e"
+      },
+      "rows": {
+        "start": 0,
+        "written": 64,
+        "valid_row_end": 160003086
+      },
+      "head_config_ids": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "quality_status": "QUALITY_NO_GO_FROM_PR42; diagnostic format conversion only",
+      "wall_time_s": 0.03331875801086426,
+      "rows_per_second": 1920.8399058311688
+    },
+    "moe": {
+      "schema": "qwen4boom.phase13.mqe1_conversion.v1",
+      "status": "DIAGNOSTIC_FORMAT_CONVERSION_QUALITY_NO_GO",
+      "input": {
+        "gguf_shard": "/home/ubuntu/qwen4-boom-models/unsloth__Qwen4-35B-A3B-GGUF/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+        "sha256": "SKIPPED_BY_USER",
+        "source_semantics": "already-quantized GGUF expert tensors; not original BF16 checkpoint"
+      },
+      "bits": 4,
+      "layers": [
+        {
+          "layer": 10,
+          "path": "/tmp/mqe-test/moe_l10_k2_b4.mqepack",
+          "bytes": 3158032,
+          "sha256": "bed417f8de593e18beb1e85fabc21b6c56d17584a775f72fed4495c7d292861a",
+          "entries": [
+            {
+              "expert": 0,
+              "offset": 0,
+              "bytes": 1579016,
+              "source_types": {
+                "gate": "GGMLQuantizationType.IQ1_S",
+                "up": "GGMLQuantizationType.IQ1_S",
+                "down": "GGMLQuantizationType.IQ2_XXS"
+              },
+              "decode_check_finite": true,
+              "decode_check_shape": true,
+              "quantization_error_vs_gguf_source": {
+                "gate": {
+                  "relative_l2": 0.1681406510436706,
+                  "max_abs": 0.019481658935546875
+                },
+                "up": {
+                  "relative_l2": 0.15930489083392663,
+                  "max_abs": 0.016706466674804688
+                },
+                "down": {
+                  "relative_l2": 0.1098577876352635,
+                  "max_abs": 0.0150068998336792
+                }
+              }
+            },
+            {
+              "expert": 7,
+              "offset": 1579016,
+              "bytes": 1579016,
+              "source_types": {
+                "gate": "GGMLQuantizationType.IQ1_S",
+                "up": "GGMLQuantizationType.IQ1_S",
+                "down": "GGMLQuantizationType.IQ2_XXS"
+              },
+              "decode_check_finite": true,
+              "decode_check_shape": true,
+              "quantization_error_vs_gguf_source": {
+                "gate": {
+                  "relative_l2": 0.16586577235126188,
+                  "max_abs": 0.07254838943481445
+                },
+                "up": {
+                  "relative_l2": 0.15709705391328047,
+                  "max_abs": 0.028204679489135742
+                },
+                "down": {
+                  "relative_l2": 0.11349204139058555,
+                  "max_abs": 0.03288090229034424
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "quality_status": "QUALITY_NO_GO_FROM_PR44/PR45; diagnostic format conversion only",
+      "wall_time_s": 0.35103487968444824
+    },
+    "pack_script_validation": {
+      "custom_diagnostics": {
+        "ple": {
+          "path": "/tmp/packtest2/ple-diagnostic.plenc1",
+          "format": "PLENC1 record stream; not a runtime replacement",
+          "rows": 16
+        },
+        "status": "DIAGNOSTIC_CONVERTED_QUALITY_NO_GO",
+        "moe": {
+          "path": "/tmp/packtest2/mqe1-diagnostic",
+          "experts": [
+            0,
+            7
+          ],
+          "layers": [
+            10
+          ],
+          "bits": 4,
+          "format": "MQE1 concatenated experts; not a runtime replacement"
+        }
+      },
+      "status": "DIAGNOSTIC_REAL_WEIGHT_LAYOUT_NOT_FINAL_RELEASE",
+      "source_model_root": "/home/ubuntu/qwen4-boom-models",
+      "files": [
+        {
+          "path": "ple-diagnostic.plenc1",
+          "sha256": "500eff58b4a9e1e1a6ac3ffd33bd79f762dc3889d81711ecb23e1f05ca425df1",
+          "bytes": 360
+        },
+        {
+          "path": "ple-diagnostic.plenc1.manifest.json",
+          "sha256": "84b907ace91987b9bfa2e1577edd980ebeacfb4310fe92bcc1bc49ac63b528ce",
+          "bytes": 1044
+        },
+        {
+          "path": "mqe1-diagnostic/moe_l10_k2_b4.mqepack",
+          "sha256": "bed417f8de593e18beb1e85fabc21b6c56d17584a775f72fed4495c7d292861a",
+          "bytes": 3158032
+        },
+        {
+          "path": "mqe1-diagnostic/MQE1_CONVERSION.json",
+          "sha256": "6c460ac7b089ac488c5336e51eee2b0df46e7da8daa191ffa1befb60c5d4a76c",
+          "bytes": 2419
+        },
+        {
+          "path": "runtime-layout/dflash2-draft.gguf",
+          "sha256": "a03cca1d7211e663fd032689fe8c128c7d7e8cb47f19632747875fa75cee0cac",
+          "bytes": 240356608
+        },
+        {
+          "path": "runtime-layout/mmproj.gguf",
+          "sha256": "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e",
+          "bytes": 902822144
+        },
+        {
+          "path": "runtime-layout/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+          "sha256": "4356054864a5999aabbf931e13198f0c05bc3e9a65f95ab625caa412a2ce25ee",
+          "bytes": 9752076384
+        },
+        {
+          "path": "runtime-layout/Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf",
+          "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
+          "bytes": 11520258240
+        }
+      ],
+      "quality_status": "NO_QUALITY_APPROVAL; compact custom formats are diagnostic only",
+      "runtime_layout": "/tmp/packtest2/runtime-layout",
+      "schema": "qwen4boom.phase13.pack.v1",
+      "created_utc": "2026-12-11T08:41:38.5915751Z"
+    }
+  }
+}

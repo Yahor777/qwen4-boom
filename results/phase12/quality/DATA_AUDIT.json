@@ -1,0 +1,26 @@
+{
+  "classification": "MEASURED controlled-surrogate validation screen, not final untouched release test",
+  "corpus": "data/phase8/independent_domains/phase8_balanced_corpus.txt",
+  "corpus_sha256": "d5f4acccc6cc9716c32de92d5e4263d50c2c84f610f44eca9849f007886d1d88",
+  "domains": ["english", "russian", "python_code", "math", "json_tool", "javascript", "polish"],
+  "chunks": 7,
+  "tokens_per_chunk": 512,
+  "positions": 3584,
+  "split": {
+    "calibration_chunks": [0, 1, 2, 3],
+    "validation_chunks": [4, 5, 6],
+    "method": "whole chunk/document disjoint split; adapters trained only on calibration chunks"
+  },
+  "leakage_controls": [
+    "validation chunks were not used for adapter training",
+    "final independent release test was not created in Phase12",
+    "Phase8 corpus was already used in earlier research, so it is not an untouched final test corpus"
+  ],
+  "reference_protocol": "sequential -b 512 reference regenerated as phase8_ref_sequential.kld; exact control mean KLD -3.344074e-07",
+  "limitations": [
+    "one 512-token chunk per domain",
+    "teacher-forced downstream logits, not autoregressive quality proof",
+    "uint16 reference clipping biases tail NLL/PPL; KLD/top1 are primary controls",
+    "controlled IQ3_XXS+BF16 PLE surrogate is not original BF16 parity evidence"
+  ]
+}

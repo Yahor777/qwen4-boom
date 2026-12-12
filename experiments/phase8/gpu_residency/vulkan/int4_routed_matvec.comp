@@ -1,0 +1,44 @@
+#version 450
+layout(local_size_x = 128) in;
+
+// q4_0-compatible logical layout: per 32-value block, low nibbles are values 0..15
+// and high nibbles are values 16..31. qs_words packs four q4 bytes per uint.
+layout(binding = 0) readonly buffer QData { uint qs[]; };
+layout(binding = 1) readonly buffer Scales { uint scale_bits[]; };
+layout(binding = 2) readonly buffer XBuf { float x[]; };
+layout(binding = 3) writeonly buffer OutBuf { float outv[]; };
+
+layout(push_constant) uniform Push {
+    uint rows;
+    uint cols;
+    uint batch;
+    uint blocks_per_row;
+} pc;
+
+uint qbyte(uint row, uint byte_index) {
+    uint word = qs[(row * pc.blocks_per_row * 16u + byte_index) / 4u];
+    return (word >> (((row * pc.blocks_per_row * 16u + byte_index) % 4u) * 8u)) & 255u;
+}
+
+void main() {
+    uint row = gl_GlobalInvocationID.x;
+    if (row >= pc.rows || pc.batch > 8u) return;
+    float sums[8];
+    for (uint lane = 0; lane < 8u; ++lane) sums[lane] = 0.0;
+    for (uint b = 0; b < pc.blocks_per_row; ++b) {
+        uint bits = scale_bits[row * pc.blocks_per_row + b];
+        float scale = unpackHalf2x16(bits).x;
+        for (uint j = 0; j < 16u; ++j) {
+            uint qb = qbyte(row, b * 16u + j);
+            uint c0 = b * 32u + j;
+            uint c1 = c0 + 16u;
+            float w0 = scale * float(int(qb & 15u) - 8);
+            float w1 = scale * float(int(qb >> 4) - 8);
+            for (uint lane = 0; lane < pc.batch; ++lane) {
+                if (c0 < pc.cols) sums[lane] += w0 * x[c0 * pc.batch + lane];
+                if (c1 < pc.cols) sums[lane] += w1 * x[c1 * pc.batch + lane];
+            }
+        }
+    }
+    for (uint lane = 0; lane < pc.batch; ++lane) outv[row * pc.batch + lane] = sums[lane];
+}

@@ -1,0 +1,65 @@
+{
+  "classification": "MEASURED offline tail-prediction diagnostic; deployable-input restriction enforced",
+  "feature_names": [
+    "quantized_embedding_rms",
+    "scalar_scale_mean",
+    "scalar_scale_std",
+    "scalar_scale_min",
+    "scalar_scale_max",
+    "quantized_key_rms",
+    "quantized_value_rms",
+    "local_pos_norm",
+    "current_token_is_boundary_marker"
+  ],
+  "feature_extraction_projection_wall_s": 0.2293335919994206,
+  "target": "top-decile downstream KLD tail for Scalar1 quantized_quantized PLE against exact-PLE controlled reference; threshold fitted only on training documents",
+  "split": "leave-one-independent-document-out; each domain is one independently reset 512-token document in the Phase8 balanced corpus",
+  "input_provenance_sha256": {
+    "ple_gguf": "sha256:7acac59c:c1bc60d7:02b85cb9:9bee81f9:912a011b:91e6051f:836af5d4:5f70ad49",
+    "core_gguf": "sha256:6c9edd5e:e7913f23:bb571604:08b0f9c7:acf9d923:54b84dca:ba7bdbc0:a0e5b033",
+    "quantized_quantized_tokens": "sha256:28c316fd:b35ee2b2:19a0e9d3:b64d1224:013928e2:a1837125:f1fa679f:42e8b9b8"
+  },
+  "domains": {
+    "english": {
+      "sample_count": 255,
+      "tail_threshold_from_train": 0.8197397000000011,
+      "positive_count": 55
+    },
+    "russian": {
+      "sample_count": 255,
+      "tail_threshold_from_train": 1.1304580000000002,
+      "positive_count": 3
+    },
+    "python_code": {
+      "sample_count": 255,
+      "tail_threshold_from_train": 1.140843000000001,
+      "positive_count": 1
+    },
+    "math": {
+      "sample_count": 255,
+      "tail_threshold_from_train": 0.49400630000000056,
+      "positive_count": 120
+    },
+    "json_tool": {
+      "sample_count": 255,
+      "tail_threshold_from_train": 1.1066160000000034,
+      "positive_count": 6
+    },
+    "javascript": {
+      "sample_count": 255,
+      "tail_threshold_from_train": 1.0702750000000012,
+      "positive_count": 11
+    },
+    "polish": {
+      "sample_count": 255,
+      "tail_threshold_from_train": 1.0231870000000032,
+      "positive_count": 19
+    }
+  },
+  "supersedes": "the initial QMoE leave-one-domain evaluation on the Phase6 corpus was context-contaminated because multiple domain documents share each 512-token evaluation chunk; it is not used as evidence",
+  "limitations": [
+    "one document per domain; cross-domain generalization remains weak evidence",
+    "draft-confidence/final-logit-entropy features were not available for all positions",
+    "gate statistics are not included because raw gate dumps lack complete position attribution"
+  ]
+}

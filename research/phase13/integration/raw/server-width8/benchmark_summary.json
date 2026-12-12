@@ -1,0 +1,117 @@
+{
+  "schema_version": "qwen4-boom.rc1-benchmark.v1",
+  "created_unix": 1796973739.7772772,
+  "runs_csv": "research/phase13/integration/raw/server-width8/benchmark_runs.csv",
+  "generation_outputs": "research/phase13/integration/raw/server-width8/generation_outputs.json",
+  "greedy_equivalence": {
+    "status": "FAIL",
+    "mismatches": [
+      {
+        "run": 0,
+        "baseline_chars": 0,
+        "speculative_chars": 0,
+        "baseline_reasoning_chars": 304,
+        "speculative_reasoning_chars": 306
+      }
+    ],
+    "inconclusive_prefix_mismatches": [],
+    "truncated_pairs": [
+      {
+        "run": 0,
+        "baseline_finish_reason": "length",
+        "speculative_finish_reason": "length"
+      }
+    ],
+    "note": "exact answer and reasoning_content equality for fixed greedy prompts; prefix-only differences in truncated pairs are inconclusive; numerical logits equivalence is not measured by this harness"
+  },
+  "summaries": [
+    {
+      "mode": "baseline",
+      "runs": 1,
+      "command": [
+        "/tmp/llama-backport-build/bin/llama-server",
+        "-m",
+        "/home/ubuntu/qwen4-boom-models/unsloth__Qwen4-35B-A3B-GGUF/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+        "-c",
+        "2048",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "9958",
+        "--parallel",
+        "1",
+        "--metrics",
+        "-t",
+        "8",
+        "-ngl",
+        "0",
+        "--lazy-mode",
+        "on",
+        "--load-mode",
+        "mmap",
+        "--reasoning-effort",
+        "xhigh"
+      ],
+      "peak_process_rss_bytes_observed": 11195097088,
+      "peak_vram_bytes": null,
+      "peak_vram_status": "NOT_MEASURED_BY_PORTABLE_HARNESS",
+      "median_accepted_output_tokens_per_second": 13.62951347829078,
+      "median_output_tokens_per_second_whole_request_client_wall": 11.264426691638493,
+      "median_prompt_tokens_per_second": 30.271268403985214,
+      "median_mean_len_upstream_estimate": null,
+      "median_draft_acceptance_rate": null
+    },
+    {
+      "mode": "speculative",
+      "runs": 1,
+      "command": [
+        "/tmp/llama-backport-build/bin/llama-server",
+        "-m",
+        "/home/ubuntu/qwen4-boom-models/unsloth__Qwen4-35B-A3B-GGUF/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+        "-c",
+        "2048",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "9958",
+        "--parallel",
+        "1",
+        "--metrics",
+        "-t",
+        "8",
+        "-ngl",
+        "0",
+        "--lazy-mode",
+        "on",
+        "--load-mode",
+        "mmap",
+        "--reasoning-effort",
+        "xhigh",
+        "-md",
+        "/home/ubuntu/qwen4-boom-models/gufo-org__Qwen4-35B-A3B-DFlash2-GGUF/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf",
+        "--spec-type",
+        "draft-dflash2",
+        "--spec-draft-n-max",
+        "8",
+        "-ngld",
+        "0"
+      ],
+      "peak_process_rss_bytes_observed": 11851587584,
+      "peak_vram_bytes": null,
+      "peak_vram_status": "NOT_MEASURED_BY_PORTABLE_HARNESS",
+      "median_accepted_output_tokens_per_second": 9.655508321898708,
+      "median_output_tokens_per_second_whole_request_client_wall": 8.307577372836999,
+      "median_prompt_tokens_per_second": 27.20412958687129,
+      "median_mean_len_upstream_estimate": 2.625,
+      "median_draft_acceptance_rate": 0.23636363636363636
+    }
+  ],
+  "notes": [
+    "completion_tokens_accepted_output excludes rejected speculative draft tokens",
+    "accepted_output_tokens_per_second excludes the first token because its latency is part of TTFT/prefill and uses server-side generation timing",
+    "whole-request client wall throughput is reported separately because SSE chunks are not token boundaries",
+    "mean_len_upstream_estimate uses the same 1 + accepted_draft/verification_steps estimator as llama.cpp logs; raw counters are also reported",
+    "peak_vram_bytes is null unless a platform-specific external measurement is added",
+    "baseline/speculative output equivalence must be checked separately with fixed prompts and greedy decoding"
+  ]
+}

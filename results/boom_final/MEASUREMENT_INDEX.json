@@ -1,0 +1,415 @@
+{
+  "schema": "qwen4-boom.final.measurement-index.v1",
+  "created_utc": "2026-12-11T18:37:46.576687Z",
+  "hardware_boundary": "Linux research VM CPU-only measurements; not target Windows/RX570 evidence",
+  "verified_payload": {
+    "target_file": "Qwen4-35B-A3B-KLX-IQ1_S.gguf",
+    "target_sha256": "ab5ce4cde336e368eb4f28ee9193cc45b2f0c542ea15120e9429e93c660a8794",
+    "target_size_bytes": 19293410912,
+    "mmproj_file": "mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+    "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+    "mmproj_size_bytes": 614194528,
+    "payload_size_bytes": 19907605440,
+    "decimal_cap_bytes": 20000000000,
+    "headroom_bytes": 92394560,
+    "source_revision": "KarLexAI/Qwen4-35B-A3B-GGUF@d92d79d5bcbe5028d3f296d3abb23cb4aaa572dd"
+  },
+  "measured": [
+    {
+      "artifact": "karlex_llama_bench_t8.log",
+      "status": "MEASURED",
+      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 ± 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
+      "boundary": "not RX570, not Vulkan, not target RAM envelope"
+    },
+    {
+      "artifact": "karlex_cpu_smoke.log",
+      "status": "MEASURED",
+      "result": "text generation works; short run truncated inside reasoning because only 4 tokens requested",
+      "boundary": "smoke only, not quality benchmark"
+    },
+    {
+      "artifact": "karlex_vision_q8_smoke.log",
+      "status": "MEASURED",
+      "result": "Q8 mmproj loads; modalities text/vision/video; real image request generates correct high-level description on CPU",
+      "boundary": "vision functional smoke only; 24-token cap ended inside thinking; no vision quality score"
+    },
+    {
+      "artifact": "server_bench_failed_cpu/server_baseline.log",
+      "status": "MEASURED_BLOCKER",
+      "result": "CPU-only server with MoE cache failed: MoE cache requires a GPU backend",
+      "boundary": "cache mode is for GPU; CPU validation must use zero MoE cache"
+    },
+    {
+      "artifact": "lamq_cpu_smoke.log",
+      "status": "MEASURED_BLOCKER",
+      "result": "LAMQ CPU fallback did not produce first token within about 3 minutes while consuming ~2200% CPU; process stopped",
+      "boundary": "timeout evidence only, not proof of impossibility"
+    },
+    {
+      "artifact": "api_smoke_cpu/ACTUAL_GENERATION.json",
+      "status": "MEASURED",
+      "result": "OpenAI-compatible llama-server API smoke PASS for streaming text, code, RU, PL and real vision request; vision answer: dominant blue/red and text; peak process RSS observed 14,395,121,664 bytes with parallel=10 CPU diagnostic config",
+      "boundary": "Linux CPU-only diagnostic, not RX570; short max_tokens smoke, not quality benchmark; RSS diagnostic configuration is not strict capped profile"
+    },
+    {
+      "artifact": "gpu_preflight.json",
+      "status": "MEASURED",
+      "result": "Tesla T4 (SM 7.5, 15360 MiB), driver 580.196.07, CUDA 13.0, torch 2.14.0+cu130, triton 3.8.0; 4096x4096 CUDA matmul FP32 36.6449 ms (3.7506 TFLOPS) / FP16 5.1057 ms (26.9185 TFLOPS)",
+      "boundary": "CUDA/T4 research evidence; not target Windows/RX570 gate"
+    },
+    {
+      "artifact": "lamq_cuda_smoke.json",
+      "status": "MEASURED",
+      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 × 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
+      "boundary": "CUDA/T4 research evidence only; not target Windows/RX570 gate; split mobile pack with Triton FWHT fallback (ninja absent)"
+    },
+    {
+      "artifact": "lamq_fwht_ninja_check.log",
+      "status": "MEASURED",
+      "result": "User-space ninja==1.13.2 + CUDA 13.0 compiler packages in /home/ubuntu/.venvs/qwen4-gpu compiled lamq_cuda_fwht_v2.so; triton_fallback=False",
+      "boundary": "CUDA/T4 research evidence; no system driver change"
+    },
+    {
+      "artifact": "lamq_11p4_m2_raw.json",
+      "status": "MEASURED",
+      "result": "Primary LAMQ 11.4GB Distilled@f9d2eeb on T4 (LAMQ_QWEN4_ATTN_SPLITS=1, CUDA FWHT): target-only 10.77-10.96 accepted tok/s (p2/p3), 11983 MiB VRAM, 12.40 GiB RSS. New native MTP@7cf7f0d steps 1-3: 9/9 greedy exact PASS (tpc up to 3.44) but slower on T4 (7.36-10.01 tok/s, 12721 MiB VRAM); step 4 crashed with CUDA_ERROR_ILLEGAL_ADDRESS (700) on p2_code",
+      "boundary": "CUDA/T4 SM75 research evidence only; NOT Windows/RX570 gate; 11.4GB VRAM footprint (11.7-12.4 GiB) exceeds RX570 8GB without offloading/streaming"
+    },
+    {
+      "artifact": "lamq_11p4_old_drafter_raw.json",
+      "status": "MEASURED",
+      "result": "Primary LAMQ 11.4GB + old companion drafter@6db9639 (drafter_4bit.safetensors 51,930,964 B): loads cleanly (Qwen4DrafterCUDA, 0.07s) without crash across steps 1-4, but FAILS strict greedy exactness (p3 diverges at token 25 for s1-s4, p2 diverges at token 26 for s2-s4) and is slower than target-only (4.33-8.69 tok/s, tpc 1.00-1.35)",
+      "boundary": "CUDA/T4 SM75 research evidence only; NOT release-safe due to greedy divergence"
+    },
+    {
+      "artifact": "VISION_EVAL.json",
+      "status": "MEASURED",
+      "result": "Primary LAMQ 11.4GB + vision 4.0bpw@36c564c (--vision-mode stream) PASS: 10.97 tok/s decode, 13.96 tok/s prefill, encode_ms=3607 ms, visual_tokens=77, resident_bytes=0, output accurately identifies blue background, red square, and white text. Size ledgers: 11.4+vision4=18,668,411,447 B (+1.33 GB headroom); +old drafter=18,720,342,411 B (+1.28 GB); +new MTP=19,042,062,800 B (+957.9 MB). Mobile+vision2.5=20,068,796,041 B (FAIL 20GB decimal cap)",
+      "boundary": "CUDA/T4 SM75 vision smoke only; not full multimodal quality benchmark; not RX570"
+    },
+    {
+      "artifact": "SPEC_EXACTNESS.json",
+      "status": "MEASURED",
+      "result": "Greedy exactness ledger across 11.4+new MTP (s1-s3 PASS, s4 CUDA illegal address FAIL), 11.4+old drafter (FAIL s1-s4), and mobile ref+new MTP (s1-s2 PASS, s4/s8 FAIL + OOM warnings)",
+      "boundary": "CUDA/T4 SM75 research evidence; rejected draft tokens never counted as output"
+    },
+    {
+      "artifact": "SPEED_MATRIX.csv",
+      "status": "MEASURED",
+      "result": "Consolidated Milestone 2 CUDA/T4 speed matrix covering primary LAMQ 11.4, old drafter, vision4, mobile diagnostic ref (MTP/router/KV/vision2.5), and KarLex CUDA fallback",
+      "boundary": "CUDA/T4 SM75 research evidence only; not Windows/RX570"
+    },
+    {
+      "artifact": "MEMORY_TRACE.csv",
+      "status": "MEASURED",
+      "result": "Consolidated Milestone 2 VRAM/RSS/payload byte trace across LAMQ 11.4, mobile ref, and KarLex CUDA fallback",
+      "boundary": "CUDA/T4 SM75 research evidence only; not Windows/RX570"
+    },
+    {
+      "artifact": "OPTIMIZATION_LOG.jsonl",
+      "status": "MEASURED",
+      "result": "Milestone 2 optimization & bottleneck log (CUDA FWHT, SM75 splits=1 cost, KV q8/q4 SM75 shmem blocker, router modes, 11.4 vs drafters, KarLex CUDA)",
+      "boundary": "CUDA/T4 SM75 research evidence only"
+    },
+    {
+      "artifact": "karlex_cuda_bench_ncmoe40.json",
+      "status": "MEASURED",
+      "result": "KarLex KLX-IQ1_S@d92d79d fallback on pinned llama.cpp@59b716523 CUDA SM75: ncmoe=40 (2337 MiB VRAM, 9.11 GiB RSS) pp128 92.42 / tg64 17.21 tok/s; cli -c 8192 -cmoe --moe-cache-mib 1536 (4113 MiB VRAM, 6.00 GiB RSS) 18.9 tok/s exact '391'; ncmoe=0 (13265 MiB VRAM, T4-only) pp128 571.36 / tg64 46.62 tok/s; mmproj Q8_0 bit-exact SHA256 repro",
+      "boundary": "Fallback CUDA/T4 comparison only; NOT release proof and NOT Windows/RX570/Vulkan"
+    },
+    {
+      "artifact": "quality_dev_karlex_cpu/QUALITY_DEV_SUMMARY.json",
+      "status": "MEASURED_DEV_SCREEN",
+      "result": "KarLex CPU diagnostic passed 17/18 transparent dev-screen prompts (accuracy 0.9444); sole failure code_squares output 1460 instead of 30. Custom small dev screen only, not original parity or closed benchmark.",
+      "boundary": "Linux CPU-only llama.cpp diagnostic; greedy generation, reasoning disabled by chat template kwarg; not RX570 and not quality parity evidence"
+    },
+    {
+      "artifact": "LONG_CONTEXT.json",
+      "status": "ANALYTICAL_MEMORY_LEDGER",
+      "result": "Architecture-derived BF16 full-attention KV is 20,480 B/token; mission q4+indexer ledger approx 0.703 GiB at 128K and 5.625 GiB at 1M. Retention remains UNVERIFIED.",
+      "boundary": "pinned-config arithmetic; not measured performance or retention evidence"
+    },
+    {
+      "artifact": "ROUTING_CACHE.csv",
+      "status": "MEASURED",
+      "result": "KarLex CUDA -c 2048 -ngl 99 -cmoe sweep: best VRAM<=3072 MiB is --moe-cache-mib 512 --moe-cache-cpu-share 0.5 (peak VRAM 2961 MiB, decode ubatch<=8 hit rate 40.90%, uploaded 3967.49 MiB vs 7569.52 MiB at share=0.0, 17.5-19.6 tok/s). Routing trace (1408 records, 18008 expert uses, 4213 unique pairs): perfect-freq coverage 45.6% @ 512 slots, 63.4% @ 1024 slots.",
+      "boundary": "CUDA/T4 SM75 research evidence; NOT Windows/RX570/Vulkan"
+    },
+    {
+      "artifact": "karlex_m3_kv_probe.json",
+      "status": "MEASURED",
+      "result": "KarLex CUDA -c 2048 cache=512 share=0.5 KV probe: f16 2961 MiB (12.59-18.72 tok/s baseline); q8_0 2947 MiB (13.42-20.06 tok/s, non-exact vs f16); q4_0 2935 MiB (14.06-18.97 tok/s, non-exact vs f16).",
+      "boundary": "Numerical/performance probe on 3 greedy prompts only; NOT quality pass; CUDA/T4 not RX570"
+    },
+    {
+      "artifact": "JOINT_PROFILE.json",
+      "status": "MEASURED",
+      "result": "Strict cgroup (2 GiB RAM, 100 MB/s SSD, 2 CPU, cold-cache, c=2048): KarLex CUDA cache=512 share=0.5 PASS_CAPPED_SINGLE_REQUEST (peak VRAM 2919 MiB <= 3072 MiB, startup 111.80s, prompt 0.12 tok/s, decode 0.06 tok/s, 8 output tokens in 352.37s, 0.0227 tok/s end-to-end). KarLex CUDA cache=0 FAIL_TIMEOUT_360S (2399 MiB VRAM, startup 127.90s, 49.63 GB SSD read). LAMQ mobile FAIL_OOM_KILLED RC=137 at 23.16s during load (681 MiB VRAM before kill; uncapped VRAM 3729 MiB > 3072 MiB).",
+      "boundary": "Linux cgroup v2 + CUDA/T4 research diagnostic; NOT Windows/RX570/Vulkan"
+    },
+    {
+      "artifact": "SSD_TRACE.csv",
+      "status": "MEASURED",
+      "result": "Physical cgroup v2 io.stat trace for strict-cap runs: KarLex cache=0 read 49,631,502,336 B (49.63 GB, 4,365,587 rios) across 411.42s (~100 MB/s cap saturated).",
+      "boundary": "Linux cgroup v2 diagnostic; NOT Windows/RX570"
+    },
+    {
+      "artifact": "ORIGINAL_BF16_PREFLIGHT.json",
+      "status": "BLOCKED_INSUFFICIENT_DISK_AND_RAM_ON_VM",
+      "result": "Qwen/Qwen4-35B-A3B@c93e56b88723044caa5fb44d752795e41f7a0cc8 requires 113.647 GB (105.842 GiB, 33 safetensors shards, 1466 tensors), while T4 VM has 123.87 GiB total root disk (40.29 GiB free, max ~99.3 GiB even if all cached models deleted) and 31.34 GiB RAM + 0 swap. No fake BF16 reference created.",
+      "boundary": "VM physical resource ceiling blocker; requires >=160 GB disk + >=128 GB RAM or remote shard-streaming"
+    },
+    {
+      "artifact": "QUALITY_MATRIX.json",
+      "status": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST",
+      "result": "Transparent 18-item dev screen (dev_prompts.jsonl, temp=0, thinking=off) on CUDA/T4: KarLex CUDA (cache=512, share=0.5) 17/18 (94.44%, failed ['math_train'], 34.29s; matches CPU diagnostic 17/18); LAMQ 11.4 Distilled target-only 16/18 (88.89%, failed ['math_train', 'code_squares'], 52.56s).",
+      "boundary": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST; CUDA/T4 research evidence only; NOT closed benchmark, NOT original BF16 parity proof, NOT Windows/RX570"
+    },
+    {
+      "artifact": "PAIRED_QUALITATIVE_PROBES.json",
+      "status": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST",
+      "result": "3 paired greedy qualitative probes (math, Python dedupe_preserve_order, RU+PL MoE cache explanation) comparing KarLex CUDA (cache=512, share=0.5) vs LAMQ 11.4 Distilled target-only with raw outputs.",
+      "boundary": "Qualitative diagnostic comparison only; CUDA/T4 not RX570"
+    },
+    {
+      "id": "m5_t4_diverse_mct1_traces",
+      "milestone": "Milestone 5",
+      "timestamp_utc": "2026-12-11T21:48:11.357016+00:00",
+      "status": "MEASURED_T4_CUDA_NOT_RX570",
+      "hardware": "NVIDIA Tesla T4 15360 MiB SM75 Linux CUDA (NOT_RX570)",
+      "artifact": "results/boom_final/routing_traces_t4/TRACES_MANIFEST.json",
+      "summary": "6 greedy 112-token MCT1 traces (cal_math/code/en, held_math/code/multilingual) on KarLex cache512/share0.5 (--no-warmup); real ubatch<=8 hit rates 42.07%-57.79%, uploaded 8411.72-11620.10 MiB."
+    },
+    {
+      "id": "m5_t4_moe_cache_oracle",
+      "milestone": "Milestone 5",
+      "timestamp_utc": "2026-12-11T21:48:11.357025+00:00",
+      "status": "FAIL_ORACLE_far_above_1MB_per_token",
+      "hardware": "T4 CUDA MCT1 traces analyzed offline (NOT_RX570)",
+      "artifact": "results/boom_final/MOE_CACHE_ORACLE_COMBINED.json",
+      "summary": "Belady offline oracle mean miss: 186.34 MB/tok (256 MiB), 129.32 MB/tok (512 MiB), 84.23 MB/tok (1024 MiB), 64.11 MB/tok (1536 MiB) vs 1.00 MB/tok SSD cap (51x-210x over)."
+    },
+    {
+      "id": "m5_layer_component_cost_ledger",
+      "milestone": "Milestone 5",
+      "timestamp_utc": "2026-12-11T21:48:11.357028+00:00",
+      "status": "ANALYTICAL_FROM_EXACT_GGUF_AND_MCT1_NOT_MEASURED_WALL_SPLIT",
+      "hardware": "Static GGUF + T4 MCT1 (NOT_RX570)",
+      "artifact": "results/boom_final/LAYER_COMPONENT_COST_LEDGER.json",
+      "summary": "40-layer ledger: routed MoE 11.46 GB disk / 358.09 MB/tok active (2.013 GFLOPs/tok); dense 40 layers + output 1777.37 MB (4.632 GFLOPs/tok); global PLE 5760.13 MB sparse; K=4/8 coalescing 0.63-0.68x / 0.49-0.52x."
+    },
+    {
+      "id": "m5_vm_resource_check",
+      "milestone": "Milestone 5",
+      "timestamp_utc": "2026-12-11T21:48:11.357030+00:00",
+      "status": "BLOCKED_NO_EXPOSED_RESOURCE_SELECTOR",
+      "hardware": "Linux VM: 31.34 GiB RAM, 0 swap, 123.87 GiB disk (40.37 GiB free), 8 vCPU, Tesla T4",
+      "artifact": "results/boom_final/VM_RESOURCE_CHECK.json",
+      "summary": "Verified no free exposed control exists to select 128 GiB RAM / 512 GiB disk; standalone environments disabled; billing untouched."
+    },
+    {
+      "id": "m5_bottleneck_design_pilot_plan",
+      "milestone": "Milestone 5",
+      "timestamp_utc": "2026-12-11T21:48:11.357032+00:00",
+      "status": "DESIGN_AND_BOUNDED_PILOT_PLAN_NOT_RELEASE_GO",
+      "hardware": "T4 research VM design (NOT_RX570)",
+      "artifact": "results/boom_final/BOTTLENECK_DESIGN_AND_PILOT_PLAN.md",
+      "summary": "Concrete two-axis breakthrough plan (locality-aware hot-tier routing + packed/MTP execution) and 3 bounded pilots fitting current VM."
+    },
+    {
+      "id": "m6_pilot_c_topk_lamq11p4_t4",
+      "milestone": "Milestone 6",
+      "timestamp_utc": "2026-12-11T22:49:27.936882+00:00",
+      "status": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST_T4_NOT_RX570",
+      "hardware": "NVIDIA Tesla T4 15360 MiB SM75 Linux CUDA (NOT_RX570)",
+      "artifact": "results/boom_final/pilot_c_topk/PILOT_C_TOPK_SUMMARY.json",
+      "summary": "Pilot C top-k sweep on LAMQ 11.4: k=8 16/18 (15.13 tok/s, 305.8 MB/tok), k=6 17/18 (15.80 tok/s, 229.4 MB/tok), k=4 16/18 (16.82 tok/s, 152.9 MB/tok LAMQ / 179.0 MB/tok KarLex-eq)."
+    },
+    {
+      "id": "m6_pilot_a_router_gating_lamq11p4_t4",
+      "milestone": "Milestone 6",
+      "timestamp_utc": "2026-12-11T22:49:27.936882+00:00",
+      "status": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST_T4_NOT_RX570",
+      "hardware": "NVIDIA Tesla T4 15360 MiB SM75 Linux CUDA (NOT_RX570)",
+      "artifact": "results/boom_final/pilot_a_router_gating/PILOT_A_ROUTER_GATING_SUMMARY.json",
+      "summary": "Pilot A hot-tier router gating on LAMQ 11.4: hard masks collapse (M=64 9/18, M=48 2/18, M=32 0/18, M=16 1/18); soft escape at M=32 (1366 MiB) gives 16/18 @ 98.74 MB/tok (tau=0.5), 15/18 @ 51.49 MB/tok (tau=1.0, beats Belady 1536MiB), 5/18 @ 1.35 MB/tok (tau=2.0)."
+    },
+    {
+      "id": "m6_pilot_b_router_distill_lamq11p4_t4",
+      "milestone": "Milestone 6",
+      "timestamp_utc": "2026-12-11T22:49:27.936882+00:00",
+      "status": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST_T4_NOT_RX570",
+      "hardware": "NVIDIA Tesla T4 15360 MiB SM75 Linux CUDA (NOT_RX570)",
+      "artifact": "results/boom_final/pilot_b_router_distill/PILOT_B_ROUTER_DISTILL_SUMMARY.json",
+      "summary": "Pilot B router-only self-distillation (40 routers, 20.97M params, frozen experts, 506 cal tokens) did not rescue M=32: hot32 MSE 0.1032->0.1039/0.1042, dev screen 0/18 (B1 hard) and 3/18 (B2 soft); proves frozen 32 experts cannot span 224 cold experts without expert weight adaptation/merging."
+    }
+  ],
+  "blueprint": {
+    "build_job": "sbj-080337c61486473a9ded3f1989ce2a01",
+    "status": "success",
+    "driver": "nvidia-driver-580-server installed in snapshot",
+    "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
+  },
+  "updated_utc": "2026-12-11T22:49:27.936882+00:00",
+  "release_20261212_a_t4_independent_verify": {
+    "id": "release_20261212_a_t4_independent_verify",
+    "timestamp_utc": "2026-12-12T04:25:00Z",
+    "hardware_label": "CUDA_T4_SM75_NOT_RX570",
+    "release_tag": "boom-final-20261212-a",
+    "release_status": "DISTRIBUTION_FALLBACK_VERIFICATION_NOT_RELEASE_GO",
+    "artifacts": [
+      "results/boom_final/release_20261212_a_t4_verify/ASSET_VERIFICATION.json",
+      "results/boom_final/release_20261212_a_t4_verify/T4_RUNTIME_VERIFICATION.json",
+      "results/boom_final/release_20261212_a_t4_verify/smoke_text_17x23_cache512.log",
+      "results/boom_final/release_20261212_a_t4_verify/smoke_vision_mmproj_cache512.log",
+      "results/boom_final/release_20261212_a_t4_verify/bench_cache0_c2048.log",
+      "results/boom_final/release_20261212_a_t4_verify/bench_cache512_share0p5_c2048.log",
+      "results/boom_final/release_20261212_a_t4_verify/bench_cache512_share0p5_c2048_verbose.log"
+    ],
+    "summary": {
+      "parts_verified": "13/13",
+      "target_size_bytes": 18795708096,
+      "target_sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
+      "mmproj_size_bytes": 614194528,
+      "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+      "package_model_bytes": 19409902624,
+      "text_smoke_17x23": "PASS (391)",
+      "vision_smoke_mmproj": "PASS (a red square on a blue background)",
+      "bench_cache0_c2048_gen_tok_s": 24.0,
+      "bench_cache0_c2048_peak_vram_mib": 2518,
+      "bench_cache512_share0p5_c2048_gen_tok_s": "15.3 (cold OS cache) / 20.3 (warm OS cache)",
+      "bench_cache512_share0p5_c2048_peak_vram_mib": 3038,
+      "bench_cache512_share0p5_c2048_hit_rate_pct": 40.57
+    }
+  },
+  "release_20261212_a_paired_dev_screen_q3d6_vs_karlex_t4": {
+    "id": "release_20261212_a_paired_dev_screen_q3d6_vs_karlex_t4",
+    "timestamp_utc": "2026-12-12T04:31:00Z",
+    "hardware_label": "CUDA_T4_SM75_NOT_RX570",
+    "eval_label": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST",
+    "release_tag": "boom-final-20261212-a",
+    "release_status": "DISTRIBUTION_FALLBACK_VERIFICATION_NOT_RELEASE_GO",
+    "artifacts": [
+      "results/boom_final/release_20261212_a_t4_verify/PAIRED_DEV_SCREEN_Q3D6_VS_KARLEX_T4.json",
+      "results/boom_final/release_20261212_a_t4_verify/dev_screen_q3d6_release_20261212_a_t4/QUALITY_DEV_SUMMARY.json",
+      "results/boom_final/release_20261212_a_t4_verify/dev_screen_q3d6_release_20261212_a_t4/QUALITY_DEV_RAW.jsonl",
+      "results/boom_final/release_20261212_a_t4_verify/dev_screen_karlex_control_t4/QUALITY_DEV_SUMMARY.json",
+      "results/boom_final/release_20261212_a_t4_verify/dev_screen_karlex_control_t4/QUALITY_DEV_RAW.jsonl"
+    ],
+    "summary": {
+      "q3d6_release": "16/18 (88.89%), failed=[math_train, code_squares], wall=31.41s, peak_vram=3128MiB, peak_rss=21279.8MiB",
+      "karlex_control": "16/18 (88.89%), failed=[code_squares, en_bat_ball], wall=42.35s, peak_vram=3042MiB, peak_rss=14644.0MiB",
+      "paired_diffs": "q3d6 PASS / karlex FAIL: en_bat_ball; q3d6 FAIL / karlex PASS: math_train; both FAIL: code_squares"
+    }
+  },
+  "per_layer_selective_topk_t4": {
+    "id": "per_layer_selective_topk_t4",
+    "timestamp_utc": "2026-12-12T04:41:00Z",
+    "hardware_label": "CUDA_T4_SM75_NOT_RX570",
+    "eval_label": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST",
+    "release_status": "RESEARCH_EVIDENCE_NOT_RELEASE_GO",
+    "artifacts": [
+      "results/boom_final/per_layer_selective_topk_t4/PER_LAYER_SELECTIVE_TOPK_SUMMARY.json",
+      "results/boom_final/per_layer_selective_topk_t4/PER_LAYER_SELECTIVE_TOPK_SUMMARY.csv",
+      "results/boom_final/per_layer_selective_topk_t4/k8_all_baseline_dev_raw.jsonl",
+      "results/boom_final/per_layer_selective_topk_t4/k4_L0_23_k8_L24_39_dev_raw.jsonl",
+      "results/boom_final/per_layer_selective_topk_t4/k8_L0_23_k4_L24_39_inv_dev_raw.jsonl",
+      "results/boom_final/per_layer_selective_topk_t4/k6_L0_23_k8_L24_39_dev_raw.jsonl"
+    ],
+    "summary": {
+      "k8_all_baseline": "16/18, 14.69 tok/s, 305.81 MB/tok LAMQ / 358.09 MB/tok KarLex-eq",
+      "k4_L0_23_k8_L24_39": "16/18, 15.81 tok/s (+7.6%), 214.07 MB/tok LAMQ (-30.0%) / 255.07 MB/tok KarLex-eq (-28.77%)",
+      "k8_L0_23_k4_L24_39_inv": "16/18, 15.50 tok/s (+5.5%), 244.65 MB/tok LAMQ (-20.0%) / 282.07 MB/tok KarLex-eq (-21.23%)",
+      "k6_L0_23_k8_L24_39": "17/18, 15.20 tok/s (+3.5%), 259.94 MB/tok LAMQ (-15.0%) / 306.58 MB/tok KarLex-eq (-14.39%)"
+    }
+  },
+  "shared_basis_l10_t4_pilot_r256_r384": {
+    "id": "shared_basis_l10_t4_pilot_r256_r384",
+    "timestamp_utc": "2026-12-12T10:05:00Z",
+    "hardware_label": "CUDA_T4_SM75_NOT_RX570",
+    "status": "FP32_LAYERWISE_LATENT_DISTILLATION_DIAGNOSTIC_NOT_DEPLOYABLE_PROOF",
+    "bundle_sha256": "030625c3e02e9100202ee6aca1dc4e191481f159697d40fe13db84b9e77b6d92",
+    "artifacts": [
+      "results/boom_final/shared_basis_l10_t4/l10_r256_ep400_lr3e3_aux015.json",
+      "results/boom_final/shared_basis_l10_t4/l10_r256_ep400_lr3e3_aux015.log",
+      "results/boom_final/shared_basis_l10_t4/l10_r384_ep400_lr3e3_aux015.json",
+      "results/boom_final/shared_basis_l10_t4/l10_r384_ep400_lr3e3_aux015.log"
+    ],
+    "summary": {
+      "r256": "init_train=1.071182 init_test=1.050740 final_train=0.522526 final_test=0.737178 final_nmse=0.220620 wall=73.50s peak_vram=1094MiB",
+      "r384": "init_train=1.149229 init_test=1.108135 final_train=0.444072 final_test=0.728365 final_nmse=0.156385 wall=69.99s peak_vram=1444MiB"
+    }
+  },
+  "shared_basis_l10_t4_ablation_r384_aux0_r512_aux015": {
+    "id": "shared_basis_l10_t4_ablation_r384_aux0_r512_aux015",
+    "timestamp_utc": "2026-12-12T10:08:00Z",
+    "hardware_label": "CUDA_T4_SM75_NOT_RX570",
+    "status": "FP32_LAYERWISE_LATENT_DISTILLATION_DIAGNOSTIC_NOT_DEPLOYABLE_PROOF",
+    "bundle_sha256": "030625c3e02e9100202ee6aca1dc4e191481f159697d40fe13db84b9e77b6d92",
+    "artifacts": [
+      "results/boom_final/shared_basis_l10_t4/l10_r384_ep400_lr3e3_aux000.json",
+      "results/boom_final/shared_basis_l10_t4/l10_r384_ep400_lr3e3_aux000.log",
+      "results/boom_final/shared_basis_l10_t4/l10_r512_ep400_lr3e3_aux015.json",
+      "results/boom_final/shared_basis_l10_t4/l10_r512_ep400_lr3e3_aux015.log"
+    ],
+    "summary": {
+      "r384_aux000": "init_train=1.149229 init_test=1.108135 final_train=0.437890 final_test=0.761556 final_nmse=0.150663 wall=37.42s peak_vram=1346MiB",
+      "r512_aux015": "init_train=1.239543 init_test=1.176561 final_train=0.454845 final_test=0.757529 final_nmse=0.167550 wall=72.87s peak_vram=1844MiB"
+    }
+  },
+  "dynamic_channel_probe_l10_r8192_t4_sweep": {
+    "id": "dynamic_channel_probe_l10_r8192_t4_sweep",
+    "timestamp_utc": "2026-12-12T10:15:00Z",
+    "hardware_label": "CUDA_T4_SM75_NOT_RX570",
+    "status": "FP32_LAYERWISE_DYNAMIC_SELECTION_DIAGNOSTIC_NOT_DEPLOYABLE_PROOF",
+    "bundle_sha256": "08cbb50f63a0cae775449da9dfbbf60417f3b7f287656c5b1a243957191f204f",
+    "artifacts": [
+      "results/boom_final/dynamic_channel_probe_l10_t4/l10_r32_ep300_lr3e3.json",
+      "results/boom_final/dynamic_channel_probe_l10_t4/l10_r32_ep300_lr3e3.log",
+      "results/boom_final/dynamic_channel_probe_l10_t4/l10_r64_ep300_lr3e3.json",
+      "results/boom_final/dynamic_channel_probe_l10_t4/l10_r64_ep300_lr3e3.log",
+      "results/boom_final/dynamic_channel_probe_l10_t4/l10_r128_ep300_lr3e3.json",
+      "results/boom_final/dynamic_channel_probe_l10_t4/l10_r128_ep300_lr3e3.log",
+      "results/boom_final/dynamic_channel_probe_l10_t4/l10_r64_ep0_init_control.json",
+      "results/boom_final/dynamic_channel_probe_l10_t4/l10_r64_ep0_init_control.log"
+    ],
+    "summary": {
+      "oracle_mean_k64_128_256_384": [
+        0.441,
+        0.291,
+        0.1206,
+        0.0327
+      ],
+      "static_mean_k64_128_256_384": [
+        0.7566,
+        0.6482,
+        0.4731,
+        0.3
+      ],
+      "r32_ep300_probe_mean": [
+        0.6554,
+        0.5653,
+        0.4274,
+        0.2891
+      ],
+      "r64_ep300_probe_mean": [
+        0.6363,
+        0.5404,
+        0.4019,
+        0.2687
+      ],
+      "r128_ep300_probe_mean": [
+        0.6228,
+        0.5236,
+        0.3815,
+        0.2504
+      ],
+      "r64_ep0_init_probe_mean": [
+        0.6672,
+        0.5676,
+        0.4153,
+        0.2671
+      ]
+    }
+  }
+}

@@ -1,0 +1,127 @@
+diff --git a/src/llama-quant.cpp b/src/llama-quant.cpp
+index 2c93e16dc..54be34ec7 100644
+--- a/src/llama-quant.cpp
++++ b/src/llama-quant.cpp
+@@ -822,6 +822,101 @@ static ggml_type llama_tensor_get_type(quantize_state_impl & qs,
+     return new_type;
+ }
+ 
++// experimental local support for activation-selected Qwen expert width masks.
++// This is not an upstream llama.cpp feature; it is used only for Qwen4-Boom conversion experiments.
++struct qwen_expert_prune_entry {
++    uint32_t width = 0;
++    std::array<uint8_t, 512> keep{};
++};
++
++struct qwen_expert_prune_masks {
++    bool enabled = false;
++    std::unordered_map<uint32_t, qwen_expert_prune_entry> entries;
++
++    qwen_expert_prune_masks() {
++        const char * path = getenv("QWEN_EXPERT_PRUNE_MASKS");
++        if (!path || !path[0]) { return; }
++        std::ifstream in(path, std::ios::binary);
++        if (!in) { throw std::runtime_error(format("failed to open QWEN_EXPERT_PRUNE_MASKS %s", path)); }
++        char magic[8] = {};
++        in.read(magic, 8);
++        if (!in || memcmp(magic, "QWPRUNE1", 8) != 0) { throw std::runtime_error("invalid QWEN_EXPERT_PRUNE_MASKS magic"); }
++        uint32_t n = 0;
++        in.read((char *)&n, sizeof(n));
++        for (uint32_t i = 0; i < n; ++i) {
++            uint32_t layer = 0, expert = 0, width = 0;
++            in.read((char *)&layer, sizeof(layer));
++            in.read((char *)&expert, sizeof(expert));
++            in.read((char *)&width, sizeof(width));
++            if (!in || width == 0 || width > 512 || layer >= 256 || expert >= 256) {
++                throw std::runtime_error("invalid QWEN_EXPERT_PRUNE_MASKS entry");
++            }
++            qwen_expert_prune_entry e;
++            e.width = width;
++            for (uint32_t j = 0; j < width; ++j) {
++                uint16_t idx = 0;
++                in.read((char *)&idx, sizeof(idx));
++                if (!in || idx >= 512) { throw std::runtime_error("invalid QWEN_EXPERT_PRUNE_MASKS index"); }
++                e.keep[idx] = 1;
++            }
++            entries[layer*256 + expert] = e;
++        }
++        enabled = true;
++        LLAMA_LOG_INFO("%s: loaded %u expert width masks from %s\n", __func__, n, path);
++    }
++};
++
++static qwen_expert_prune_masks & qwen_prune_mask_state() {
++    static qwen_expert_prune_masks masks;
++    return masks;
++}
++
++enum qwen_prune_tensor_kind {
++    QWEN_PRUNE_NONE,
++    QWEN_PRUNE_GATE_UP,
++    QWEN_PRUNE_DOWN,
++};
++
++static qwen_prune_tensor_kind qwen_prune_tensor_kind_for(const std::string & name, uint32_t & layer) {
++    static const std::regex pattern(R"(^blk\.(\d+)\.ffn_(gate|up|gate_up|down)_exps\.weight$)");
++    std::smatch match;
++    if (!std::regex_match(name, match, pattern)) { return QWEN_PRUNE_NONE; }
++    layer = (uint32_t)std::stoul(match[1]);
++    return match[2] == "down" ? QWEN_PRUNE_DOWN : QWEN_PRUNE_GATE_UP;
++}
++
++static bool qwen_prune_tensor_is_active(const std::string & name) {
++    uint32_t layer = 0;
++    return qwen_prune_tensor_kind_for(name, layer) != QWEN_PRUNE_NONE;
++}
++
++static void qwen_apply_expert_prune_masks(float * data, int64_t first_row, int64_t nrows, int64_t nrows_per_expert, int64_t n_per_row, const std::string & name) {
++    auto & masks = qwen_prune_mask_state();
++    if (!masks.enabled) { return; }
++    uint32_t layer = 0;
++    const auto kind = qwen_prune_tensor_kind_for(name, layer);
++    if (kind == QWEN_PRUNE_NONE) { return; }
++    for (int64_t row = 0; row < nrows; ++row) {
++        const int64_t row_global = first_row + row;
++        const int64_t expert = row_global / nrows_per_expert;
++        const auto it = masks.entries.find(layer*256 + (uint32_t)expert);
++        if (it == masks.entries.end()) {
++            throw std::runtime_error(format("missing expert width mask for %s expert %d", name.c_str(), (int)expert));
++        }
++        float * row_data = data + row*n_per_row;
++        if (kind == QWEN_PRUNE_GATE_UP) {
++            const int64_t hidden = (row_global % nrows_per_expert) % 512;
++            if (!it->second.keep[hidden]) {
++                std::fill(row_data, row_data + n_per_row, 0.0f);
++            }
++        } else {
++            for (int64_t c = 0; c < 512 && c < n_per_row; ++c) {
++                if (!it->second.keep[c]) { row_data[c] = 0.0f; }
++            }
++        }
++    }
++}
++
+ // quantize rows [first_row, first_row + nrows), indexed globally across all expert matrices
+ // note: chunks never cross an expert boundary since each expert has its own imatrix slice
+ static size_t llama_tensor_quantize_impl(ggml_type new_type,
+@@ -3737,7 +3832,19 @@ static void llama_model_quantize_impl(const std::string & fname_inp, const std::
+                     const int64_t nchunk = (nelements_cur + chunk_size - 1)/chunk_size;
+                     const int64_t nthread_use = nthread > 1 ? std::max((int64_t)1, std::min((int64_t)nthread, nchunk)) : 1;
+ 
+-                    const size_t size_cur = llama_tensor_quantize_impl(new_type, f32_data, work.data(), chunk_size, ir, nrows_cur, nrows_per_expert, n_per_row, imatrix, workers, nthread_use);
++                    const float * f32_quant = f32_data;
++                    std::vector<float> f32_prune_copy;
++                    if (qwen_prune_mask_state().enabled && qwen_prune_tensor_is_active(tensor->name)) {
++                        if (tensor->type == GGML_TYPE_F32) {
++                            f32_prune_copy.assign(f32_data, f32_data + nelements_cur);
++                            qwen_apply_expert_prune_masks(f32_prune_copy.data(), ir, nrows_cur, nrows_per_expert, n_per_row, tensor->name);
++                            f32_quant = f32_prune_copy.data();
++                        } else {
++                            qwen_apply_expert_prune_masks((float *)f32_data, ir, nrows_cur, nrows_per_expert, n_per_row, tensor->name);
++                        }
++                    }
++
++                    const size_t size_cur = llama_tensor_quantize_impl(new_type, f32_quant, work.data(), chunk_size, ir, nrows_cur, nrows_per_expert, n_per_row, imatrix, workers, nthread_use);
+ 
+                     fout.write((const char *) work.data(), size_cur);
+                     new_size += size_cur;

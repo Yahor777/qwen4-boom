@@ -1,0 +1,390 @@
+diff --git a/common/speculative.cpp b/common/speculative.cpp
+index db54aef53..e3bb96862 100644
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -1967,6 +1967,10 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
+     int32_t n_batch_tgt = 0;
+     std::vector<int32_t> verify_row0; // [n_seq] device row of the first verify row, see verify_h_rows
+ 
++    std::vector<int32_t> adaptive_n_max;
++    std::vector<size_t> n_draft_last;
++    const bool adaptive_depth = std::getenv("LLAMA_MTP_ADAPTIVE") == nullptr || std::string(std::getenv("LLAMA_MTP_ADAPTIVE")) != "0";
++
+     common_speculative_impl_draft_mtp(const common_params_speculative & params, uint32_t n_seq)
+         : common_speculative_impl(COMMON_SPECULATIVE_TYPE_DRAFT_MTP, n_seq, params.draft.n_max)
+         , params(params.draft)
+@@ -2044,6 +2048,8 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
+ 
+         n_batch_tgt = (int32_t) llama_n_batch(ctx_tgt);
+         verify_row0.assign(n_seq, -1);
++        adaptive_n_max.assign(n_seq, this->params.n_max);
++        n_draft_last.assign(n_seq, 0);
+ 
+         // shared memory and chained heads keep the host rows
+         if (!is_mem_shared && !chain_heads) {
+@@ -2355,7 +2361,8 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
+                     dp.result_q->emplace_back(cur_p->data, cur_p->data + cur_p->size);
+                 }
+ 
+-                if (params.n_max <= (int) result.size()) {
++                const int32_t n_max_seq = adaptive_depth ? std::min(params.n_max, adaptive_n_max[seq_id]) : params.n_max;
++                if (n_max_seq <= (int) result.size()) {
+                     drafting[seq_id] = false;
+                     n_drafting--;
+                     continue;
+@@ -2402,6 +2409,7 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
+                 continue;
+             }
+ 
++            n_draft_last[seq_id] = dp.result->size();
+             if (dp.result->size() < (size_t) params.n_min) {
+                 dp.result->clear();
+             }
+@@ -2413,6 +2421,15 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
+             return;
+         }
+ 
++        if (adaptive_depth && n_draft_last[seq_id] > 0) {
++            const double f_acc = (double) n_accepted / (double) n_draft_last[seq_id];
++            if (f_acc < 0.40 && adaptive_n_max[seq_id] > 1) {
++                adaptive_n_max[seq_id]--;
++            } else if (f_acc >= 0.70 && adaptive_n_max[seq_id] < params.n_max) {
++                adaptive_n_max[seq_id]++;
++            }
++        }
++
+         const int32_t n_rows = verify_h_rows[seq_id];
+         if (n_rows <= 0) {
+             return;
+diff --git a/examples/simple/simple.cpp b/examples/simple/simple.cpp
+index ebb1969fb..84c4b1ff4 100644
+--- a/examples/simple/simple.cpp
++++ b/examples/simple/simple.cpp
+@@ -206,6 +206,9 @@ int main(int argc, char ** argv) {
+                 return 1;
+             }
+             std::string s(buf, n);
++            if (std::getenv("LLAMA_PRINT_TOKEN_IDS") != nullptr) {
++                fprintf(stderr, "TOK %d\n", new_token_id);
++            }
+             printf("%s", s.c_str());
+             fflush(stdout);
+ 
+diff --git a/examples/speculative-simple/speculative-simple.cpp b/examples/speculative-simple/speculative-simple.cpp
+index ec2c03176..ae9524e11 100644
+--- a/examples/speculative-simple/speculative-simple.cpp
++++ b/examples/speculative-simple/speculative-simple.cpp
+@@ -317,6 +317,9 @@ int main(int argc, char ** argv) {
+             }
+ 
+             const std::string token_str = common_token_to_piece(ctx_tgt, id_last);
++            if (std::getenv("LLAMA_PRINT_TOKEN_IDS") != nullptr) {
++                fprintf(stderr, "TOK %d\n", id_last);
++            }
+ 
+             if (params.use_color && i + 1 < ids.size()) {
+                 LOG("\u001b[%dm%s\u001b[37m", (36 - 0 % 6), token_str.c_str());
+diff --git a/src/llama-model.h b/src/llama-model.h
+index 768e513b6..006ab2f28 100644
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -914,6 +914,15 @@ struct llama_model {
+     struct ggml_tensor * per_layer_tok_embd_s = nullptr; // optional scalar scale of an FP8 table
+     float per_layer_tok_embd_scale            = 1.0f;    // value of per_layer_tok_embd_s, read after load
+ 
++    // optional row-hybrid packed PLE blob used by qwen4exp
++    struct ggml_tensor * per_layer_tok_embd_packed = nullptr;
++    mutable bool per_layer_tok_embd_packed_ready = false;
++    mutable uint64_t per_layer_tok_embd_packed_rows = 0;
++    mutable uint64_t per_layer_tok_embd_packed_q2 = 0;
++    mutable uint64_t per_layer_tok_embd_packed_q1_off = 0;
++    mutable uint64_t per_layer_tok_embd_packed_q2_off = 0;
++    mutable std::vector<uint32_t> per_layer_tok_embd_packed_q2_ids;
++
+     // limite value embeddings
+     struct ggml_tensor * value_embd = nullptr;
+ 
+diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
+index e88a12ee9..467f13677 100644
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -5,6 +5,8 @@
+ 
+ #include <algorithm>
+ #include <cinttypes>
++#include <cmath>
++#include <cstring>
+ 
+ // bad metadata must be catchable: GGML_ASSERT aborts the whole process
+ static void qwen4exp_require_nonzero(const llama_model_loader & ml, llm_kv kid, uint32_t value) {
+@@ -191,35 +193,47 @@ void llama_model_qwen4exp::load_arch_tensors(llama_model_loader & ml) {
+     hc_head_down = create_tensor(tn(LLM_TENSOR_HC_HEAD_DOWN, "weight"), { hc_dim, hc_lr }, trunk_flags);
+     hc_head_up   = create_tensor(tn(LLM_TENSOR_HC_HEAD_UP,   "weight"), { hc_lr, hc_dim }, trunk_flags);
+ 
+-    output = create_tensor(tn(LLM_TENSOR_OUTPUT, "weight"), { n_embd, n_vocab }, TENSOR_NOT_REQUIRED);
++    int64_t n_vocab_out = n_vocab;
++    if (const auto * d2t_meta = ml.get_tensor_meta("d2t")) {
++        n_vocab_out = d2t_meta->ne[0];
++        d2t = create_tensor(tn(LLM_TENSOR_D2T), { n_vocab_out }, 0);
++    }
++
++    output = create_tensor(tn(LLM_TENSOR_OUTPUT, "weight"), { n_embd, n_vocab_out }, TENSOR_NOT_REQUIRED);
+     if (output == NULL) {
+         output = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD, "weight"), { n_embd, n_vocab }, TENSOR_DUPLICATED);
+     }
+ 
+-    // flat [ple_head_dim, n_rows] gather target
++    // flat [ple_head_dim, n_rows] gather target, or a row-hybrid packed byte blob
+     if (hparams.ple_n_heads > 0) {
+-        // the head ranges are what the gather indexes, so they set the minimum row count
+-        int64_t ple_rows = 0;
+-        for (uint32_t h = 0; h < hparams.ple_n_heads; ++h) {
+-            ple_rows = std::max(ple_rows, (int64_t) hparams.ple_head_offsets[h] + hparams.ple_head_vocab_sizes[h]);
+-        }
++        const std::string packed_name = tn(LLM_TENSOR_PER_LAYER_TOKEN_EMBD, "packed").str();
++        if (const auto * packed_meta = ml.get_tensor_meta(packed_name.c_str())) {
++            per_layer_tok_embd_packed = create_tensor(tn(LLM_TENSOR_PER_LAYER_TOKEN_EMBD, "packed"),
++                                                      { packed_meta->ne[0] }, TENSOR_READ_LAZY);
++        } else {
++            // the head ranges are what the gather indexes, so they set the minimum row count
++            int64_t ple_rows = 0;
++            for (uint32_t h = 0; h < hparams.ple_n_heads; ++h) {
++                ple_rows = std::max(ple_rows, (int64_t) hparams.ple_head_offsets[h] + hparams.ple_head_vocab_sizes[h]);
++            }
+ 
+-        // the converter pads the table; a model synthesised from metadata has no tensor to ask
+-        const std::string ple_name = tn(LLM_TENSOR_PER_LAYER_TOKEN_EMBD, "weight").str();
+-        if (const auto * ple_w = ml.get_weight(ple_name.c_str())) {
+-            if (ple_w->tensor->ne[1] < ple_rows) {
+-                throw std::runtime_error(format("%s has %" PRId64 " rows, too few for the PLE head ranges (%" PRId64 ")",
+-                                                ple_name.c_str(), ple_w->tensor->ne[1], ple_rows));
++            // the converter pads the table; a model synthesised from metadata has no tensor to ask
++            const std::string ple_name = tn(LLM_TENSOR_PER_LAYER_TOKEN_EMBD, "weight").str();
++            if (const auto * ple_w = ml.get_weight(ple_name.c_str())) {
++                if (ple_w->tensor->ne[1] < ple_rows) {
++                    throw std::runtime_error(format("%s has %" PRId64 " rows, too few for the PLE head ranges (%" PRId64 ")",
++                                                    ple_name.c_str(), ple_w->tensor->ne[1], ple_rows));
++                }
++                ple_rows = ple_w->tensor->ne[1];
+             }
+-            ple_rows = ple_w->tensor->ne[1];
+-        }
+ 
+-        per_layer_tok_embd = create_tensor(tn(LLM_TENSOR_PER_LAYER_TOKEN_EMBD, "weight"),
+-                                           { hparams.ple_head_dim, ple_rows }, TENSOR_READ_LAZY);
+-        // an FP8 table keeps its checkpoint bytes, so its per-tensor scale is applied after the gather
+-        per_layer_tok_embd_s = create_tensor(tn(LLM_TENSOR_PER_LAYER_TOKEN_EMBD, "scale"), { 1 }, TENSOR_NOT_REQUIRED);
+-        if (per_layer_tok_embd_s && per_layer_tok_embd_s->type != GGML_TYPE_F32) {
+-            throw std::runtime_error(format("%s must be F32", per_layer_tok_embd_s->name));
++            per_layer_tok_embd = create_tensor(tn(LLM_TENSOR_PER_LAYER_TOKEN_EMBD, "weight"),
++                                               { hparams.ple_head_dim, ple_rows }, TENSOR_READ_LAZY);
++            // an FP8 table keeps its checkpoint bytes, so its per-tensor scale is applied after the gather
++            per_layer_tok_embd_s = create_tensor(tn(LLM_TENSOR_PER_LAYER_TOKEN_EMBD, "scale"), { 1 }, TENSOR_NOT_REQUIRED);
++            if (per_layer_tok_embd_s && per_layer_tok_embd_s->type != GGML_TYPE_F32) {
++                throw std::runtime_error(format("%s must be F32", per_layer_tok_embd_s->name));
++            }
+         }
+     }
+ 
+@@ -674,6 +688,20 @@ llama_model_qwen4exp::graph_mtp::graph_mtp(const llm_graph_params & params) :
+     res->t_embd = cur;
+ 
+     cur = build_lora_mm(model.output, cur);
++    if (model.d2t) {
++        const int64_t n_draft_vocab = cur->ne[0];
++        const int64_t n_outputs     = cur->ne[1];
++        const int64_t n_vocab       = (int64_t) model.vocab.n_tokens();
++
++        GGML_ASSERT(model.d2t->type == GGML_TYPE_I64);
++        GGML_ASSERT(model.d2t->ne[0] == n_draft_vocab);
++
++        ggml_tensor * logits = ggml_fill(ctx0, ggml_new_tensor_3d(ctx0, GGML_TYPE_F32, 1, n_vocab, n_outputs), -INFINITY);
++        cur = ggml_set_rows(ctx0, logits,
++                ggml_reshape_3d(ctx0, cur,       1,             n_draft_vocab, n_outputs),
++                ggml_reshape_3d(ctx0, model.d2t, n_draft_vocab, 1,             1));
++        cur = ggml_reshape_2d(ctx0, cur, n_vocab, n_outputs);
++    }
+     cb(cur, "result_output", -1);
+     res->t_logits = cur;
+ }
+@@ -1280,6 +1308,106 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_ffn(ggml_tensor * cur, co
+     return cur;
+ }
+ 
++static uint64_t qwen4exp_u64le(const uint8_t * p) {
++    uint64_t v;
++    std::memcpy(&v, p, sizeof(v));
++    return v;
++}
++
++static uint32_t qwen4exp_u32le(const uint8_t * p) {
++    uint32_t v;
++    std::memcpy(&v, p, sizeof(v));
++    return v;
++}
++
++static bool qwen4exp_init_packed_ple(const llama_model & model) {
++    if (model.per_layer_tok_embd_packed_ready) {
++        return true;
++    }
++
++    ggml_tensor * packed = model.per_layer_tok_embd_packed;
++    if (packed == nullptr || packed->type != GGML_TYPE_I8 || ggml_nbytes(packed) < 128) {
++        return false;
++    }
++
++    uint8_t header[128];
++    ggml_backend_tensor_get(packed, header, 0, sizeof(header));
++    if (std::memcmp(header, "QPLEH01\0", 8) != 0 || qwen4exp_u32le(header + 8) != 1 || qwen4exp_u32le(header + 12) != 128) {
++        throw std::runtime_error("per_layer_token_embd.packed has an unsupported header");
++    }
++
++    const uint64_t rows    = qwen4exp_u64le(header + 16);
++    const uint64_t n_q2    = qwen4exp_u64le(header + 24);
++    const uint64_t ids_off = qwen4exp_u64le(header + 32);
++    const uint64_t q1_off  = qwen4exp_u64le(header + 40);
++    const uint64_t q2_off  = qwen4exp_u64le(header + 48);
++    const uint64_t total   = qwen4exp_u64le(header + 56);
++    if (rows == 0 || n_q2 > rows || total != ggml_nbytes(packed) || ids_off + n_q2*4 > q1_off ||
++            q1_off + (rows - n_q2)*18 > q2_off || q2_off + n_q2*36 > total) {
++        throw std::runtime_error("per_layer_token_embd.packed has inconsistent offsets");
++    }
++
++    model.per_layer_tok_embd_packed_q2_ids.resize(n_q2);
++    if (n_q2 > 0) {
++        ggml_backend_tensor_get(packed, model.per_layer_tok_embd_packed_q2_ids.data(), ids_off, n_q2*4);
++    }
++    model.per_layer_tok_embd_packed_rows   = rows;
++    model.per_layer_tok_embd_packed_q2     = n_q2;
++    model.per_layer_tok_embd_packed_q1_off = q1_off;
++    model.per_layer_tok_embd_packed_q2_off = q2_off;
++    model.per_layer_tok_embd_packed_ready  = true;
++    return true;
++}
++
++static inline float qwen4exp_fp16_to_fp32(const uint8_t * p) {
++    uint16_t h;
++    std::memcpy(&h, p, sizeof(h));
++    return ggml_fp16_to_fp32((ggml_fp16_t) h);
++}
++
++static inline void qwen4exp_decode_packed_row(const uint8_t * src, bool is_q2, float * dst) {
++    if (!is_q2) {
++        const float d = qwen4exp_fp16_to_fp32(src);
++        const uint8_t * qs = src + 2;
++        for (int j = 0; j < 128; ++j) {
++            const bool bit = (qs[j/8] >> (j % 8)) & 1;
++            dst[j] = bit ? d : -d;
++        }
++        return;
++    }
++
++    for (int b = 0; b < 2; ++b) {
++        const uint8_t * block = src + 18*b;
++        const float d = qwen4exp_fp16_to_fp32(block);
++        const uint8_t * qs = block + 2;
++        for (int j = 0; j < 64; ++j) {
++            const int q = (qs[j/4] >> ((j % 4) * 2)) & 0x03;
++            dst[b*64 + j] = ((float) q - 1.0f) * d;
++        }
++    }
++}
++
++static inline void qwen4exp_read_packed_row(const llama_model & model, uint32_t row, float * dst) {
++    ggml_tensor * packed = model.per_layer_tok_embd_packed;
++    const auto & ids = model.per_layer_tok_embd_packed_q2_ids;
++    const auto it = std::lower_bound(ids.begin(), ids.end(), row);
++    const bool is_q2 = it != ids.end() && *it == row;
++    const uint64_t rankq2 = (uint64_t) (it - ids.begin());
++    const uint64_t off = is_q2
++        ? model.per_layer_tok_embd_packed_q2_off + rankq2*36
++        : model.per_layer_tok_embd_packed_q1_off + ((uint64_t) row - rankq2)*18;
++    const size_t size = is_q2 ? 36 : 18;
++
++    uint8_t buf[36];
++    const uint8_t * src = buf;
++    if (packed->buffer != nullptr && ggml_backend_buffer_is_host(packed->buffer) && packed->data != nullptr) {
++        src = (const uint8_t *) packed->data + off;
++    } else {
++        ggml_backend_tensor_get(packed, buf, off, size);
++    }
++    qwen4exp_decode_packed_row(src, is_q2, dst);
++}
++
+ // PLE n-gram hash embedding: each token gathers ple_n_heads rows of a shared table.
+ //   mixed_n = (t[p]*m[0]) ^ ... ^ (t[p-n+1]*m[n-1]);  row = mixed_n % vocab[h] + offset[h]
+ // The hash runs host-side because ggml has no int64 and no xor. EOS resets the window.
+@@ -1294,10 +1422,14 @@ public:
+ 
+     bool can_reuse(const llm_graph_params & params) override {
+         mctx = static_cast<const llama_memory_hybrid_idx_context *>(params.mctx)->get_attn();
+-        return rows->ne[0] == (int64_t) model.hparams.ple_n_heads * params.ubatch.n_tokens;
++        if (rows != nullptr) {
++            return rows->ne[0] == (int64_t) model.hparams.ple_n_heads * params.ubatch.n_tokens;
++        }
++        return embd != nullptr && embd->ne[1] == (int64_t) params.ubatch.n_tokens;
+     }
+ 
+     ggml_tensor * rows = nullptr;   // I32 [ple_n_heads * n_tokens]
++    ggml_tensor * embd = nullptr;   // F32 [ple_head_dim * ple_n_heads, n_tokens] for packed PLE
+ 
+     const llama_model & model;
+ 
+@@ -1369,6 +1501,22 @@ void llm_graph_input_qwen4exp_ple::set_input(const llama_ubatch * ubatch) {
+         }
+     }
+ 
++    if (model.per_layer_tok_embd_packed != nullptr) {
++        if (!qwen4exp_init_packed_ple(model)) {
++            throw std::runtime_error("failed to initialize per_layer_token_embd.packed");
++        }
++        if ((uint64_t) model.per_layer_tok_embd_packed_rows <= (uint64_t) *std::max_element(idx.begin(), idx.end())) {
++            throw std::runtime_error("PLE row index outside per_layer_token_embd.packed");
++        }
++
++        std::vector<float> values((size_t) idx.size() * 128);
++        for (size_t i = 0; i < idx.size(); ++i) {
++            qwen4exp_read_packed_row(model, (uint32_t) idx[i], values.data() + i*128);
++        }
++        ggml_backend_tensor_set(embd, values.data(), 0, values.size()*sizeof(float));
++        return;
++    }
++
+     {
+         ggml_tensor * ple = model.per_layer_tok_embd;
+ 
+@@ -1423,17 +1571,24 @@ ggml_tensor * llama_model_qwen4exp::graph::build_inp_ple(
+     // the attention cells see every ubatch regardless of the layer types
+     auto ple_inp = std::make_unique<llm_graph_input_qwen4exp_ple>(model, mctx_hyb->get_attn());
+ 
+-    ple_inp->rows = ggml_new_tensor_1d(ctx0, GGML_TYPE_I32, n_heads * n_tokens);
+-    ggml_set_input(ple_inp->rows);
+-    ggml_tensor * rows = ple_inp->rows;
+-    res->add_input(std::move(ple_inp));
+-
+-    // gather then flatten the heads: get_rows lays the head dimension out slowest, as the reference does
+-    ggml_tensor * emb = ggml_get_rows(ctx0, model.per_layer_tok_embd, rows);
+-    if (model.per_layer_tok_embd_s) {
+-        emb = ggml_scale(ctx0, emb, model.per_layer_tok_embd_scale);
++    ggml_tensor * emb = nullptr;
++    if (model.per_layer_tok_embd_packed != nullptr) {
++        ple_inp->embd = ggml_new_tensor_2d(ctx0, GGML_TYPE_F32, hparams.ple_head_dim * n_heads, n_tokens);
++        ggml_set_input(ple_inp->embd);
++        emb = ple_inp->embd;
++    } else {
++        ple_inp->rows = ggml_new_tensor_1d(ctx0, GGML_TYPE_I32, n_heads * n_tokens);
++        ggml_set_input(ple_inp->rows);
++        ggml_tensor * rows = ple_inp->rows;
++
++        // gather then flatten the heads: get_rows lays the head dimension out slowest, as the reference does
++        emb = ggml_get_rows(ctx0, model.per_layer_tok_embd, rows);
++        if (model.per_layer_tok_embd_s) {
++            emb = ggml_scale(ctx0, emb, model.per_layer_tok_embd_scale);
++        }
++        emb = ggml_reshape_2d(ctx0, emb, hparams.ple_head_dim * n_heads, n_tokens);
+     }
+-    emb = ggml_reshape_2d(ctx0, emb, hparams.ple_head_dim * n_heads, n_tokens);
++    res->add_input(std::move(ple_inp));
+     cb(emb, "ple_embd", -1);
+ 
+     return emb;

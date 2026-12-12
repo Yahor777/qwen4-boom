@@ -1,0 +1,43 @@
+{
+  "schema": "qwen4boom.ple-quant-error.v1",
+  "source": "/home/ubuntu/models/Qwen4-35B-A3B-bf16-fused-noNextn.gguf",
+  "tensor": "per_layer_token_embd.weight",
+  "sampled_rows": 4096,
+  "total_rows": 160003584,
+  "seed": 1,
+  "row_length": 128,
+  "source_stats": {
+    "mean": -0.00044295264524407685,
+    "std": 0.24601607024669647,
+    "absmax": 1.234375,
+    "abs_q999": 0.81640625,
+    "positive_fraction": 0.4994831085205078
+  },
+  "variants": {
+    "stock_q2_0_legacy_reference": {
+      "nmse": 0.5155269503593445,
+      "cosine_mean": 0.7786396741867065,
+      "cosine_p05": 0.6881862282752991,
+      "cosine_p50": 0.7833894491195679,
+      "cosine_p95": 0.8499040603637695,
+      "zero_fraction": 0.7968177795410156
+    },
+    "stock_q1_0_reference": {
+      "nmse": 0.36000603437423706,
+      "cosine_mean": 0.7996751070022583,
+      "cosine_p05": 0.7690420150756836,
+      "cosine_p50": 0.7998874187469482,
+      "cosine_p95": 0.8300581574440002,
+      "zero_fraction": 0.0
+    },
+    "diagnostic_symmetric_q2_scale0.5_not_stock": {
+      "nmse": 0.14804135262966156,
+      "cosine_mean": 0.9298796653747559,
+      "cosine_p05": 0.9038039445877075,
+      "cosine_p50": 0.9317258596420288,
+      "cosine_p95": 0.9493788480758667,
+      "zero_fraction": 0.0
+    }
+  },
+  "interpretation": "PLE rows are gathered sparsely. Stock q1_0 halves table bytes versus stock q2_0 and has lower reconstruction NMSE in this sample because legacy q2_0 zeroes most small-magnitude row values. End-to-end PPL/dev validation is still required."
+}

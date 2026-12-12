@@ -1,0 +1,2191 @@
+{
+  "evidence_labels": {
+    "kernel_times": "MEASURED on VM with synthetic QMoE-distribution controls; not target-hardware measurement",
+    "expert_projection_scaling": "PROJECTED by multiplying one representative projection time by projection count",
+    "gpu_dense_and_cache": "ANALYTICAL sensitivity assumptions inherited from PR20",
+    "target_rx570": "BLOCKED: no Vulkan/GPU device on this VM"
+  },
+  "hardware": "Intel(R) Xeon(R) Processor; not Ryzen 5 5600 and not RX570 evidence unless the sidecar explicitly says so",
+  "measurement_scope": "512x2048 representative projection, synthetic QMoE zero fraction 0.8752225575347742",
+  "selected_kernel_medians_seconds": {
+    "qmoe_rowdecode_avx2_b1_t6_warm": 0.000184876,
+    "qmoe_rowdecode_avx2_b8_t6_warm": 0.000523536
+  },
+  "execution_components": [
+    {
+      "component": "normal_batch1_main_routed_experts_qmoe_rowdecode_avx2",
+      "dependencies": [
+        "router output",
+        "x activation",
+        "expert weights resident"
+      ],
+      "projection_count": 960,
+      "measured_projection_time_s": 0.000184876,
+      "projected_component_s": 0.17748096,
+      "bandwidth_assumptions": "compressed weights mostly cache/DRAM resident; exact placement not measured"
+    },
+    {
+      "component": "mtp_batch3_unique_main_routed_experts_qmoe_rowdecode_avx2",
+      "dependencies": [
+        "router output for verification batch",
+        "CPU expert execution",
+        "GPU dense verification"
+      ],
+      "projection_count": 2790.9375,
+      "measured_projection_time_s": 0.000184876,
+      "projected_component_s": 0.51597736125,
+      "bandwidth_assumptions": "random unique expert model inherited from PR20; real routing correlation may reduce count"
+    },
+    {
+      "component": "pessimistic_cpu_placement_mtp_draft_and_catchup_routed_expert_projections",
+      "dependencies": [
+        "target verification output rows",
+        "draft cache catch-up",
+        "sequential draft proposals"
+      ],
+      "projection_count": 117.7734375,
+      "measured_projection_time_s": 0.000184876,
+      "projected_component_s": 0.02177348203125,
+      "bandwidth_assumptions": "lm_head and nonexpert MTP weights charged separately in PR20"
+    },
+    {
+      "component": "gpu_dense_weight_read_pr20_sensitivity",
+      "dependencies": [
+        "dense weights resident in VRAM",
+        "RX570 memory bandwidth"
+      ],
+      "projected_component_s": 0.010779263296703296,
+      "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth, not measured here"
+    }
+  ],
+  "derived_accepted_token_upper_views": {
+    "normal_batch1_expert_kernel_only_tok_per_s": 5.634407206271591,
+    "mtp_batch3_main_unique_expert_kernel_only_accepted_tok_per_s_at_1.35": 2.616393860245162,
+    "mtp_batch3_if_draft_catchup_experts_also_cpu_accepted_tok_per_s_at_1.35": 2.5104563142338656,
+    "mtp_expert_placement_note": "The first MTP view matches the PR20 capacity layout in which the single MTP layer is GPU-resident; the second is a pessimistic CPU-placement sensitivity, not the substituted PR20 schedule.",
+    "interpretation": "These are expert-kernel-only lower/upper views before dense GPU, attention, KV, GDN state, synchronization, PCIe and lm_head; they are not full-model predictions."
+  },
+  "pr20_schedule_with_measured_main_expert_cpu": {
+    "method": "replace only cpu_expert_weight_or_compute_s in PR20 scenarios with measured QMoE rowdecode AVX2 projection scaling; all attention/KV/indexer/GDN/MTP/dense/PCIe terms remain PR20 analytical sensitivities",
+    "scenarios": [
+      {
+        "name": "normal_ctx8192_pcie0",
+        "context_tokens": 8192,
+        "verify_batch_positions": 1,
+        "accepted_tokens_per_verification_step_assumed": 1.0,
+        "cache_assumed_offloaded_over_pcie": false,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 114181047.5,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 0,
+          "mtp_catchup_selected_kv": 0,
+          "mtp_catchup_weights_excluding_lm_head": 0,
+          "mtp_draft_indexer_scan": 0,
+          "mtp_draft_selected_kv": 0,
+          "mtp_draft_weights_including_reused_lm_head": 0,
+          "qsa_indexer_scan": 26214400,
+          "qsa_selected_kv": 42004480
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.17748096,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.0,
+          "mtp_catchup_weight_s": 0.0,
+          "mtp_draft_attention_s": 0.0,
+          "mtp_draft_weight_s": 0.0,
+          "qsa_indexer_and_selected_kv_s": 0.00046853626373626376
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.005991862857142856,
+        "measured_main_routed_expert_cpu_s": 0.17748096,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.18959297054945054,
+        "ideal_overlap_envelope_s_per_step": 0.17748096,
+        "serialized_estimate_accepted_tok_per_s": 5.274457154724391,
+        "ideal_overlap_envelope_accepted_tok_per_s": 5.634407206271591
+      },
+      {
+        "name": "mtp_b3_a1.35_ctx8192_pcie0",
+        "context_tokens": 8192,
+        "verify_batch_positions": 3,
+        "accepted_tokens_per_verification_step_assumed": 1.35,
+        "cache_assumed_offloaded_over_pcie": false,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 331950174.2260742,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 2621440,
+          "mtp_catchup_selected_kv": 12601344,
+          "mtp_catchup_weights_excluding_lm_head": 74961408.0,
+          "mtp_draft_indexer_scan": 5242880,
+          "mtp_draft_selected_kv": 8400896,
+          "mtp_draft_weights_including_reused_lm_head": 668055552,
+          "qsa_indexer_scan": 26214400,
+          "qsa_selected_kv": 126013440
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.51597736125,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.00010455208791208791,
+          "mtp_catchup_weight_s": 0.0005148448351648352,
+          "mtp_draft_attention_s": 9.370725274725275e-05,
+          "mtp_draft_weight_s": 0.004588293626373626,
+          "qsa_indexer_and_selected_kv_s": 0.001045520879120879
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.01797558857142857,
+        "measured_main_routed_expert_cpu_s": 0.51597736125,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.533967754217033,
+        "ideal_overlap_envelope_s_per_step": 0.51597736125,
+        "serialized_estimate_accepted_tok_per_s": 2.5282425564808317,
+        "ideal_overlap_envelope_accepted_tok_per_s": 2.616393860245162
+      },
+      {
+        "name": "mtp_b4_a1.50_ctx8192_pcie0",
+        "context_tokens": 8192,
+        "verify_batch_positions": 4,
+        "accepted_tokens_per_verification_step_assumed": 1.5,
+        "cache_assumed_offloaded_over_pcie": false,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 435757778.7815094,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 2621440,
+          "mtp_catchup_selected_kv": 16801792,
+          "mtp_catchup_weights_excluding_lm_head": 87831120.0,
+          "mtp_draft_indexer_scan": 7864320,
+          "mtp_draft_selected_kv": 12601344,
+          "mtp_draft_weights_including_reused_lm_head": 1002083328,
+          "qsa_indexer_scan": 26214400,
+          "qsa_selected_kv": 168017920
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.6773340287109375,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.00013340131868131867,
+          "mtp_catchup_weight_s": 0.0006032357142857143,
+          "mtp_draft_attention_s": 0.00014056087912087912,
+          "mtp_draft_weight_s": 0.006882440439560439,
+          "qsa_indexer_and_selected_kv_s": 0.0013340131868131869
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.023967451428571426,
+        "measured_main_routed_expert_cpu_s": 0.6773340287109375,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.6980711545351133,
+        "ideal_overlap_envelope_s_per_step": 0.6773340287109375,
+        "serialized_estimate_accepted_tok_per_s": 2.1487780869543855,
+        "ideal_overlap_envelope_accepted_tok_per_s": 2.214564655572838
+      },
+      {
+        "name": "normal_ctx8192_pcie1",
+        "context_tokens": 8192,
+        "verify_batch_positions": 1,
+        "accepted_tokens_per_verification_step_assumed": 1.0,
+        "cache_assumed_offloaded_over_pcie": true,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 114181047.5,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 0,
+          "mtp_catchup_selected_kv": 0,
+          "mtp_catchup_weights_excluding_lm_head": 0,
+          "mtp_draft_indexer_scan": 0,
+          "mtp_draft_selected_kv": 0,
+          "mtp_draft_weights_including_reused_lm_head": 0,
+          "qsa_indexer_scan": 26214400,
+          "qsa_selected_kv": 42004480
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.17748096,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.0,
+          "mtp_catchup_weight_s": 0.0,
+          "mtp_draft_attention_s": 0.0,
+          "mtp_draft_weight_s": 0.0,
+          "qsa_indexer_and_selected_kv_s": 0.0066619349420415815
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.005991862857142856,
+        "measured_main_routed_expert_cpu_s": 0.17748096,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.19578636922775586,
+        "ideal_overlap_envelope_s_per_step": 0.17748096,
+        "serialized_estimate_accepted_tok_per_s": 5.107607868434969,
+        "ideal_overlap_envelope_accepted_tok_per_s": 5.634407206271591
+      },
+      {
+        "name": "mtp_b3_a1.35_ctx8192_pcie1",
+        "context_tokens": 8192,
+        "verify_batch_positions": 3,
+        "accepted_tokens_per_verification_step_assumed": 1.35,
+        "cache_assumed_offloaded_over_pcie": true,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 331950174.2260742,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 2621440,
+          "mtp_catchup_selected_kv": 12601344,
+          "mtp_catchup_weights_excluding_lm_head": 74961408.0,
+          "mtp_draft_indexer_scan": 5242880,
+          "mtp_draft_selected_kv": 8400896,
+          "mtp_draft_weights_including_reused_lm_head": 668055552,
+          "qsa_indexer_scan": 26214400,
+          "qsa_selected_kv": 126013440
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.51597736125,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.001486585482563647,
+          "mtp_catchup_weight_s": 0.0005148448351648352,
+          "mtp_draft_attention_s": 0.0013323869884083164,
+          "mtp_draft_weight_s": 0.004588293626373626,
+          "qsa_indexer_and_selected_kv_s": 0.014865854825636468
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.01797558857142857,
+        "measured_main_routed_expert_cpu_s": 0.51597736125,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.5504088012938613,
+        "ideal_overlap_envelope_s_per_step": 0.51597736125,
+        "serialized_estimate_accepted_tok_per_s": 2.4527224071027165,
+        "ideal_overlap_envelope_accepted_tok_per_s": 2.616393860245162
+      },
+      {
+        "name": "mtp_b4_a1.50_ctx8192_pcie1",
+        "context_tokens": 8192,
+        "verify_batch_positions": 4,
+        "accepted_tokens_per_verification_step_assumed": 1.5,
+        "cache_assumed_offloaded_over_pcie": true,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 435757778.7815094,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 2621440,
+          "mtp_catchup_selected_kv": 16801792,
+          "mtp_catchup_weights_excluding_lm_head": 87831120.0,
+          "mtp_draft_indexer_scan": 7864320,
+          "mtp_draft_selected_kv": 12601344,
+          "mtp_draft_weights_including_reused_lm_head": 1002083328,
+          "qsa_indexer_scan": 26214400,
+          "qsa_selected_kv": 168017920
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.6773340287109375,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.0018967814767433912,
+          "mtp_catchup_weight_s": 0.0006032357142857143,
+          "mtp_draft_attention_s": 0.0019985804826124745,
+          "mtp_draft_weight_s": 0.006882440439560439,
+          "qsa_indexer_and_selected_kv_s": 0.01896781476743391
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.023967451428571426,
+        "measured_main_routed_expert_cpu_s": 0.6773340287109375,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.7193263558772878,
+        "ideal_overlap_envelope_s_per_step": 0.6773340287109375,
+        "serialized_estimate_accepted_tok_per_s": 2.085284360491151,
+        "ideal_overlap_envelope_accepted_tok_per_s": 2.214564655572838
+      },
+      {
+        "name": "normal_ctx131072_pcie0",
+        "context_tokens": 131072,
+        "verify_batch_positions": 1,
+        "accepted_tokens_per_verification_step_assumed": 1.0,
+        "cache_assumed_offloaded_over_pcie": false,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 114181047.5,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 0,
+          "mtp_catchup_selected_kv": 0,
+          "mtp_catchup_weights_excluding_lm_head": 0,
+          "mtp_draft_indexer_scan": 0,
+          "mtp_draft_selected_kv": 0,
+          "mtp_draft_weights_including_reused_lm_head": 0,
+          "qsa_indexer_scan": 419430400,
+          "qsa_selected_kv": 42004480
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.17748096,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.0,
+          "mtp_catchup_weight_s": 0.0,
+          "mtp_draft_attention_s": 0.0,
+          "mtp_draft_weight_s": 0.0,
+          "qsa_indexer_and_selected_kv_s": 0.0031691956043956044
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.005991862857142856,
+        "measured_main_routed_expert_cpu_s": 0.17748096,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.19229362989010987,
+        "ideal_overlap_envelope_s_per_step": 0.17748096,
+        "serialized_estimate_accepted_tok_per_s": 5.200380275578918,
+        "ideal_overlap_envelope_accepted_tok_per_s": 5.634407206271591
+      },
+      {
+        "name": "mtp_b3_a1.35_ctx131072_pcie0",
+        "context_tokens": 131072,
+        "verify_batch_positions": 3,
+        "accepted_tokens_per_verification_step_assumed": 1.35,
+        "cache_assumed_offloaded_over_pcie": false,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 331950174.2260742,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 41943040,
+          "mtp_catchup_selected_kv": 12601344,
+          "mtp_catchup_weights_excluding_lm_head": 74961408.0,
+          "mtp_draft_indexer_scan": 83886080,
+          "mtp_draft_selected_kv": 8400896,
+          "mtp_draft_weights_including_reused_lm_head": 668055552,
+          "qsa_indexer_scan": 419430400,
+          "qsa_selected_kv": 126013440
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.51597736125,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.00037461802197802195,
+          "mtp_catchup_weight_s": 0.0005148448351648352,
+          "mtp_draft_attention_s": 0.0006338391208791209,
+          "mtp_draft_weight_s": 0.004588293626373626,
+          "qsa_indexer_and_selected_kv_s": 0.0037461802197802196
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.01797558857142857,
+        "measured_main_routed_expert_cpu_s": 0.51597736125,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.5374786113598902,
+        "ideal_overlap_envelope_s_per_step": 0.51597736125,
+        "serialized_estimate_accepted_tok_per_s": 2.511727855708204,
+        "ideal_overlap_envelope_accepted_tok_per_s": 2.616393860245162
+      },
+      {
+        "name": "mtp_b4_a1.50_ctx131072_pcie0",
+        "context_tokens": 131072,
+        "verify_batch_positions": 4,
+        "accepted_tokens_per_verification_step_assumed": 1.5,
+        "cache_assumed_offloaded_over_pcie": false,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 435757778.7815094,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 41943040,
+          "mtp_catchup_selected_kv": 16801792,
+          "mtp_catchup_weights_excluding_lm_head": 87831120.0,
+          "mtp_draft_indexer_scan": 125829120,
+          "mtp_draft_selected_kv": 12601344,
+          "mtp_draft_weights_including_reused_lm_head": 1002083328,
+          "qsa_indexer_scan": 419430400,
+          "qsa_selected_kv": 168017920
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.6773340287109375,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.0004034672527472527,
+          "mtp_catchup_weight_s": 0.0006032357142857143,
+          "mtp_draft_attention_s": 0.0009507586813186813,
+          "mtp_draft_weight_s": 0.006882440439560439,
+          "qsa_indexer_and_selected_kv_s": 0.004034672527472528
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.023967451428571426,
+        "measured_main_routed_expert_cpu_s": 0.6773340287109375,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.7018520776120364,
+        "ideal_overlap_envelope_s_per_step": 0.6773340287109375,
+        "serialized_estimate_accepted_tok_per_s": 2.1372024787666963,
+        "ideal_overlap_envelope_accepted_tok_per_s": 2.214564655572838
+      },
+      {
+        "name": "normal_ctx131072_pcie1",
+        "context_tokens": 131072,
+        "verify_batch_positions": 1,
+        "accepted_tokens_per_verification_step_assumed": 1.0,
+        "cache_assumed_offloaded_over_pcie": true,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 114181047.5,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 0,
+          "mtp_catchup_selected_kv": 0,
+          "mtp_catchup_weights_excluding_lm_head": 0,
+          "mtp_draft_indexer_scan": 0,
+          "mtp_draft_selected_kv": 0,
+          "mtp_draft_weights_including_reused_lm_head": 0,
+          "qsa_indexer_scan": 419430400,
+          "qsa_selected_kv": 42004480
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.17748096,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.0,
+          "mtp_catchup_weight_s": 0.0,
+          "mtp_draft_attention_s": 0.0,
+          "mtp_draft_weight_s": 0.0,
+          "qsa_indexer_and_selected_kv_s": 0.045061559945703655
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.005991862857142856,
+        "measured_main_routed_expert_cpu_s": 0.17748096,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.23418599423141792,
+        "ideal_overlap_envelope_s_per_step": 0.17748096,
+        "serialized_estimate_accepted_tok_per_s": 4.270110188621357,
+        "ideal_overlap_envelope_accepted_tok_per_s": 5.634407206271591
+      },
+      {
+        "name": "mtp_b3_a1.35_ctx131072_pcie1",
+        "context_tokens": 131072,
+        "verify_batch_positions": 3,
+        "accepted_tokens_per_verification_step_assumed": 1.35,
+        "cache_assumed_offloaded_over_pcie": true,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 331950174.2260742,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 41943040,
+          "mtp_catchup_selected_kv": 12601344,
+          "mtp_catchup_weights_excluding_lm_head": 74961408.0,
+          "mtp_draft_indexer_scan": 83886080,
+          "mtp_draft_selected_kv": 8400896,
+          "mtp_draft_weights_including_reused_lm_head": 668055552,
+          "qsa_indexer_scan": 419430400,
+          "qsa_selected_kv": 126013440
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.51597736125,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.005326547982929854,
+          "mtp_catchup_weight_s": 0.0005148448351648352,
+          "mtp_draft_attention_s": 0.009012311989140731,
+          "mtp_draft_weight_s": 0.004588293626373626,
+          "qsa_indexer_and_selected_kv_s": 0.053265479829298544
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.01797558857142857,
+        "measured_main_routed_expert_cpu_s": 0.51597736125,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.600328313798622,
+        "ideal_overlap_envelope_s_per_step": 0.51597736125,
+        "serialized_estimate_accepted_tok_per_s": 2.2487694965739244,
+        "ideal_overlap_envelope_accepted_tok_per_s": 2.616393860245162
+      },
+      {
+        "name": "mtp_b4_a1.50_ctx131072_pcie1",
+        "context_tokens": 131072,
+        "verify_batch_positions": 4,
+        "accepted_tokens_per_verification_step_assumed": 1.5,
+        "cache_assumed_offloaded_over_pcie": true,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 435757778.7815094,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 41943040,
+          "mtp_catchup_selected_kv": 16801792,
+          "mtp_catchup_weights_excluding_lm_head": 87831120.0,
+          "mtp_draft_indexer_scan": 125829120,
+          "mtp_draft_selected_kv": 12601344,
+          "mtp_draft_weights_including_reused_lm_head": 1002083328,
+          "qsa_indexer_scan": 419430400,
+          "qsa_selected_kv": 168017920
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.6773340287109375,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.005736743977109599,
+          "mtp_catchup_weight_s": 0.0006032357142857143,
+          "mtp_draft_attention_s": 0.013518467983711096,
+          "mtp_draft_weight_s": 0.006882440439560439,
+          "qsa_indexer_and_selected_kv_s": 0.057367439771095985
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.023967451428571426,
+        "measured_main_routed_expert_cpu_s": 0.6773340287109375,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.7730858308824147,
+        "ideal_overlap_envelope_s_per_step": 0.6773340287109375,
+        "serialized_estimate_accepted_tok_per_s": 1.9402761505638666,
+        "ideal_overlap_envelope_accepted_tok_per_s": 2.214564655572838
+      },
+      {
+        "name": "normal_ctx1048576_pcie0",
+        "context_tokens": 1048576,
+        "verify_batch_positions": 1,
+        "accepted_tokens_per_verification_step_assumed": 1.0,
+        "cache_assumed_offloaded_over_pcie": false,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 114181047.5,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 0,
+          "mtp_catchup_selected_kv": 0,
+          "mtp_catchup_weights_excluding_lm_head": 0,
+          "mtp_draft_indexer_scan": 0,
+          "mtp_draft_selected_kv": 0,
+          "mtp_draft_weights_including_reused_lm_head": 0,
+          "qsa_indexer_scan": 3355443200,
+          "qsa_selected_kv": 42004480
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.17748096,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.0,
+          "mtp_catchup_weight_s": 0.0,
+          "mtp_draft_attention_s": 0.0,
+          "mtp_draft_weight_s": 0.0,
+          "qsa_indexer_and_selected_kv_s": 0.023334118681318683
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.005991862857142856,
+        "measured_main_routed_expert_cpu_s": 0.17748096,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.21245855296703295,
+        "ideal_overlap_envelope_s_per_step": 0.17748096,
+        "serialized_estimate_accepted_tok_per_s": 4.706800390169133,
+        "ideal_overlap_envelope_accepted_tok_per_s": 5.634407206271591
+      },
+      {
+        "name": "mtp_b3_a1.35_ctx1048576_pcie0",
+        "context_tokens": 1048576,
+        "verify_batch_positions": 3,
+        "accepted_tokens_per_verification_step_assumed": 1.35,
+        "cache_assumed_offloaded_over_pcie": false,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 331950174.2260742,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 335544320,
+          "mtp_catchup_selected_kv": 12601344,
+          "mtp_catchup_weights_excluding_lm_head": 74961408.0,
+          "mtp_draft_indexer_scan": 671088640,
+          "mtp_draft_selected_kv": 8400896,
+          "mtp_draft_weights_including_reused_lm_head": 668055552,
+          "qsa_indexer_scan": 3355443200,
+          "qsa_selected_kv": 126013440
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.51597736125,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.0023911103296703298,
+          "mtp_catchup_weight_s": 0.0005148448351648352,
+          "mtp_draft_attention_s": 0.004666823736263736,
+          "mtp_draft_weight_s": 0.004588293626373626,
+          "qsa_indexer_and_selected_kv_s": 0.023911103296703297
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.01797558857142857,
+        "measured_main_routed_expert_cpu_s": 0.51597736125,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.5636930113598901,
+        "ideal_overlap_envelope_s_per_step": 0.51597736125,
+        "serialized_estimate_accepted_tok_per_s": 2.394920591162149,
+        "ideal_overlap_envelope_accepted_tok_per_s": 2.616393860245162
+      },
+      {
+        "name": "mtp_b4_a1.50_ctx1048576_pcie0",
+        "context_tokens": 1048576,
+        "verify_batch_positions": 4,
+        "accepted_tokens_per_verification_step_assumed": 1.5,
+        "cache_assumed_offloaded_over_pcie": false,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 435757778.7815094,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 335544320,
+          "mtp_catchup_selected_kv": 16801792,
+          "mtp_catchup_weights_excluding_lm_head": 87831120.0,
+          "mtp_draft_indexer_scan": 1006632960,
+          "mtp_draft_selected_kv": 12601344,
+          "mtp_draft_weights_including_reused_lm_head": 1002083328,
+          "qsa_indexer_scan": 3355443200,
+          "qsa_selected_kv": 168017920
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.6773340287109375,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.0024199595604395604,
+          "mtp_catchup_weight_s": 0.0006032357142857143,
+          "mtp_draft_attention_s": 0.007000235604395604,
+          "mtp_draft_weight_s": 0.006882440439560439,
+          "qsa_indexer_and_selected_kv_s": 0.024199595604395604
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.023967451428571426,
+        "measured_main_routed_expert_cpu_s": 0.6773340287109375,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.7300829699197287,
+        "ideal_overlap_envelope_s_per_step": 0.6773340287109375,
+        "serialized_estimate_accepted_tok_per_s": 2.054561004436143,
+        "ideal_overlap_envelope_accepted_tok_per_s": 2.214564655572838
+      },
+      {
+        "name": "normal_ctx1048576_pcie1",
+        "context_tokens": 1048576,
+        "verify_batch_positions": 1,
+        "accepted_tokens_per_verification_step_assumed": 1.0,
+        "cache_assumed_offloaded_over_pcie": true,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 114181047.5,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 0,
+          "mtp_catchup_selected_kv": 0,
+          "mtp_catchup_weights_excluding_lm_head": 0,
+          "mtp_draft_indexer_scan": 0,
+          "mtp_draft_selected_kv": 0,
+          "mtp_draft_weights_including_reused_lm_head": 0,
+          "qsa_indexer_scan": 3355443200,
+          "qsa_selected_kv": 42004480
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.17748096,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.0,
+          "mtp_catchup_weight_s": 0.0,
+          "mtp_draft_attention_s": 0.0,
+          "mtp_draft_weight_s": 0.0,
+          "qsa_indexer_and_selected_kv_s": 0.3317787599730471
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.005991862857142856,
+        "measured_main_routed_expert_cpu_s": 0.17748096,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.5209031942587614,
+        "ideal_overlap_envelope_s_per_step": 0.3317787599730471,
+        "serialized_estimate_accepted_tok_per_s": 1.9197424992238477,
+        "ideal_overlap_envelope_accepted_tok_per_s": 3.014056716835151
+      },
+      {
+        "name": "mtp_b3_a1.35_ctx1048576_pcie1",
+        "context_tokens": 1048576,
+        "verify_batch_positions": 3,
+        "accepted_tokens_per_verification_step_assumed": 1.35,
+        "cache_assumed_offloaded_over_pcie": true,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 331950174.2260742,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 335544320,
+          "mtp_catchup_selected_kv": 12601344,
+          "mtp_catchup_weights_excluding_lm_head": 74961408.0,
+          "mtp_draft_indexer_scan": 671088640,
+          "mtp_draft_selected_kv": 8400896,
+          "mtp_draft_weights_including_reused_lm_head": 668055552,
+          "qsa_indexer_scan": 3355443200,
+          "qsa_selected_kv": 126013440
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.51597736125,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.0339982679856642,
+          "mtp_catchup_weight_s": 0.0005148448351648352,
+          "mtp_draft_attention_s": 0.06635575199460943,
+          "mtp_draft_weight_s": 0.004588293626373626,
+          "qsa_indexer_and_selected_kv_s": 0.33998267985664204
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.01797558857142857,
+        "measured_main_routed_expert_cpu_s": 0.51597736125,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 0.9730606738341685,
+        "ideal_overlap_envelope_s_per_step": 0.51597736125,
+        "serialized_estimate_accepted_tok_per_s": 1.3873749461897076,
+        "ideal_overlap_envelope_accepted_tok_per_s": 2.616393860245162
+      },
+      {
+        "name": "mtp_b4_a1.50_ctx1048576_pcie1",
+        "context_tokens": 1048576,
+        "verify_batch_positions": 4,
+        "accepted_tokens_per_verification_step_assumed": 1.5,
+        "cache_assumed_offloaded_over_pcie": true,
+        "traffic_bytes_per_verification_step": {
+          "dense_weights": 1569460736,
+          "expert_weights_random_unique": 435757778.7815094,
+          "gdn_state_read_write_external_once_per_step": 125829120,
+          "mtp_catchup_indexer_scan": 335544320,
+          "mtp_catchup_selected_kv": 16801792,
+          "mtp_catchup_weights_excluding_lm_head": 87831120.0,
+          "mtp_draft_indexer_scan": 1006632960,
+          "mtp_draft_selected_kv": 12601344,
+          "mtp_draft_weights_including_reused_lm_head": 1002083328,
+          "qsa_indexer_scan": 3355443200,
+          "qsa_selected_kv": 168017920
+        },
+        "optimistic_component_seconds_after_substitution": {
+          "cpu_expert_weight_or_compute_s": 0.6773340287109375,
+          "gdn_recurrent_state_rw_s": 0.000864210989010989,
+          "gpu_dense_weight_or_compute_s": 0.010779263296703296,
+          "mtp_catchup_attention_s": 0.03440846397984395,
+          "mtp_catchup_weight_s": 0.0006032357142857143,
+          "mtp_draft_attention_s": 0.09953362799191415,
+          "mtp_draft_weight_s": 0.006882440439560439,
+          "qsa_indexer_and_selected_kv_s": 0.34408463979843945
+        },
+        "component_dependencies": {
+          "cpu_expert_weight_or_compute_s": {
+            "dependencies": [
+              "router decisions",
+              "activation vector",
+              "expert weights resident in host memory"
+            ],
+            "evidence": "MEASURED VM kernel scaling after substitution; synthetic control, not Ryzen evidence",
+            "bandwidth_assumptions": "compressed QMoE expert payload plus activation operand loads; no hardware-counter measurement"
+          },
+          "gdn_recurrent_state_rw_s": {
+            "dependencies": [
+              "GDN recurrent state residency",
+              "host/device memory placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "state read+write charged once per verification step at sensitive memory bandwidth"
+          },
+          "gpu_dense_weight_or_compute_s": {
+            "dependencies": [
+              "dense weights resident in VRAM",
+              "RX570-compatible quantized dense kernels"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; RX570 execution not measured",
+            "bandwidth_assumptions": "145.6 GB/s sensitive RX570 bandwidth or compute roof, whichever is larger"
+          },
+          "mtp_catchup_attention_s": {
+            "dependencies": [
+              "target verification output rows",
+              "MTP cache catch-up",
+              "KV/indexer cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "cache traffic at 145.6 GB/s plus PCIe terms when offloaded"
+          },
+          "mtp_catchup_weight_s": {
+            "dependencies": [
+              "accepted verification rows",
+              "MTP nonexpert weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "reused dense/lm_head weights are not double-counted where PR20 marks reuse"
+          },
+          "mtp_draft_attention_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "draft KV/indexer cache"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft attention traffic at sensitive device bandwidth"
+          },
+          "mtp_draft_weight_s": {
+            "dependencies": [
+              "sequential draft proposals",
+              "MTP draft weights",
+              "dense weight residency"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity",
+            "bandwidth_assumptions": "draft weight reads at 145.6 GB/s; lm_head reuse rules inherited from PR20"
+          },
+          "qsa_indexer_and_selected_kv_s": {
+            "dependencies": [
+              "pooled indexer keys",
+              "top-k selected KV",
+              "context length",
+              "cache placement"
+            ],
+            "evidence": "ANALYTICAL PR20 sensitivity; fused F16 indexer not measured on Vulkan",
+            "bandwidth_assumptions": "current F32-materialized pooled-key traffic; PCIe added for offloaded cache scenarios"
+          }
+        },
+        "pr20_cpu_expert_weight_or_compute_s": 0.023967451428571426,
+        "measured_main_routed_expert_cpu_s": 0.6773340287109375,
+        "measured_kernel_scope": "batch-1 QMoE rowdecode AVX2 per unique expert projection; correlated routing or batching could reduce this, but is unmeasured",
+        "serialized_component_estimate_s_per_step": 1.1744899109206954,
+        "ideal_overlap_envelope_s_per_step": 0.6773340287109375,
+        "serialized_estimate_accepted_tok_per_s": 1.2771501790288975,
+        "ideal_overlap_envelope_accepted_tok_per_s": 2.214564655572838
+      }
+    ]
+  },
+  "strict_profile_analysis": {
+    "profile": "RAM<=2GiB, VRAM<=3GiB, CPU<=2 physical cores, SSD<=100MB/s, context 128K-1M",
+    "measured_kernel_scope": "warm batch-1 qmoe_rowdecode_avx2 at 2 VM threads; not strict target hardware",
+    "measured_projection_time_s": 0.000603502,
+    "normal_batch1_expert_kernel_only_s_per_token": 0.57936192,
+    "normal_batch1_expert_kernel_only_tok_per_s": 1.7260368095990846,
+    "expert_weight_bytes_per_normal_token_at_top8": 114181047.5,
+    "ssd100mbps_expert_streaming_only_s_per_token": 1.141810475,
+    "ssd100mbps_expert_streaming_only_tok_per_s": 0.8758020896594069,
+    "memory_verdict": "complete projected model cannot fit strict RAM+VRAM; strict f16 128K/1M cache rows spill heavily to disk even before OS/runtime overhead"
+  },
+  "memory_residency": {
+    "source": "CACHE_BUDGET.csv",
+    "model_resident_bytes_multimodal_mtp_projected": 9790135504,
+    "note": "host/gpu/disk placement is a byte-capacity budget, not a proven tensor placement schedule"
+  },
+  "speculative_acceptance": {
+    "values_are_assumptions_not_measurements": [
+      1.0,
+      1.35,
+      1.5
+    ],
+    "bitwise_exactness": "batched verification can alter FP accumulation order at near ties; strict deterministic kernels are unproven"
+  },
+  "measured_kernel_matrix": {
+    "qmoe_dense_dequant_matvec_warm": {
+      "1": {
+        "1": 4828541,
+        "2": 2474597,
+        "4": 1244134,
+        "6": 800811
+      },
+      "2": {
+        "1": 5069998,
+        "2": 2687301,
+        "4": 1341090,
+        "6": 898328
+      },
+      "4": {
+        "1": 4837735,
+        "2": 2423211,
+        "4": 1245521,
+        "6": 984962
+      },
+      "8": {
+        "1": 5223184,
+        "2": 2644355,
+        "4": 1318323,
+        "6": 1015973
+      }
+    },
+    "qmoe_dict_fused_scalar_warm": {
+      "1": {
+        "1": 3709062,
+        "2": 1861610,
+        "4": 909748,
+        "6": 595021
+      },
+      "2": {
+        "1": 3784522,
+        "2": 1897270,
+        "4": 1004505,
+        "6": 659099
+      },
+      "4": {
+        "1": 3731377,
+        "2": 1840870,
+        "4": 927604,
+        "6": 750129
+      },
+      "8": {
+        "1": 3790718,
+        "2": 1913197,
+        "4": 989821,
+        "6": 721333
+      }
+    },
+    "qmoe_rowdecode_avx2_warm": {
+      "1": {
+        "1": 1121289,
+        "2": 603502,
+        "4": 276271,
+        "6": 184876
+      },
+      "2": {
+        "1": 2781622,
+        "2": 1418102,
+        "4": 745075,
+        "6": 497730
+      },
+      "4": {
+        "1": 2799804,
+        "2": 1421303,
+        "4": 753634,
+        "6": 510271
+      },
+      "8": {
+        "1": 2882940,
+        "2": 1435162,
+        "4": 792294,
+        "6": 523536
+      }
+    },
+    "ternary_direct_avx2_warm": {
+      "1": {
+        "1": 876831,
+        "2": 424605,
+        "4": 218840,
+        "6": 149870
+      },
+      "2": {
+        "1": 2503259,
+        "2": 1266857,
+        "4": 665495,
+        "6": 428339
+      },
+      "4": {
+        "1": 2547859,
+        "2": 1262591,
+        "4": 653579,
+        "6": 431236
+      },
+      "8": {
+        "1": 2568353,
+        "2": 1272379,
+        "4": 757292,
+        "6": 467477
+      }
+    },
+    "ternary_direct_scalar_warm": {
+      "1": {
+        "1": 2448119,
+        "2": 1215966,
+        "4": 591143,
+        "6": 405068
+      },
+      "2": {
+        "1": 2360040,
+        "2": 1176135,
+        "4": 596680,
+        "6": 421942
+      },
+      "4": {
+        "1": 2496208,
+        "2": 1217797,
+        "4": 614753,
+        "6": 436975
+      },
+      "8": {
+        "1": 2353932,
+        "2": 1174814,
+        "4": 725840,
+        "6": 436923
+      }
+    }
+  }
+}

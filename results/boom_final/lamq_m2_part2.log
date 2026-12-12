@@ -1,0 +1,62 @@
+=== BYTE LEDGER ===
+{
+  "decimal_cap_bytes": 20000000000,
+  "mobile_3p5_17p1gb": {
+    "bytes": 19929169390,
+    "files": 140
+  },
+  "mtp_native": {
+    "bytes": 373651353,
+    "files": 7
+  },
+  "vision_variants": {
+    "2.5bpw": {
+      "bytes": 139626651,
+      "files": 8
+    },
+    "4.0bpw": {
+      "bytes": 223350790,
+      "files": 8
+    },
+    "5.5bpw": {
+      "bytes": 307085499,
+      "files": 8
+    },
+    "bf16": {
+      "bytes": 893182939,
+      "files": 6
+    }
+  },
+  "combinations": {
+    "mobile_only": {
+      "bytes": 19929169390,
+      "headroom_bytes": 70830610,
+      "within_20gb_decimal": true
+    },
+    "mobile_plus_vision_2p5bpw_no_mtp": {
+      "bytes": 20068796041,
+      "headroom_bytes": -68796041,
+      "within_20gb_decimal": false
+    },
+    "mobile_plus_vision_4p0bpw_no_mtp": {
+      "bytes": 20152520180,
+      "headroom_bytes": -152520180,
+      "within_20gb_decimal": false
+    },
+    "mobile_plus_vision_2p5bpw_plus_mtp": {
+      "bytes": 20442447394,
+      "headroom_bytes": -442447394,
+      "within_20gb_decimal": false
+    }
+  }
+}
+=== KV QUANT PROBE ===
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+[kv=q8_0] FAIL: TypeError("Qwen4CUDAModel.prefill() missing 1 required positional argument: 'cache'")
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+[kv=q4_0] FAIL: TypeError("Qwen4CUDAModel.prefill() missing 1 required positional argument: 'cache'")
+=== SM75 QSA ATTENTION PROBE ===
+[sm75_probe] seq=36: splits=1 0.1087 ms/layer (1.087 ms/10 layers); default splits=16 FAIL_SM75_SHMEM
+[sm75_probe] seq=512: splits=1 0.8118 ms/layer (8.118 ms/10 layers); default splits=16 FAIL_SM75_SHMEM
+[sm75_probe] seq=2048: splits=1 2.8102 ms/layer (28.102 ms/10 layers); default splits=16 FAIL_SM75_SHMEM
+DONE part2

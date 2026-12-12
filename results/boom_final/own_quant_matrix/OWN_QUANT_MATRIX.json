@@ -1,0 +1,1009 @@
+{
+  "bf16_teacher": {
+    "heldout_ppl": 5.4098,
+    "heldout_ppl_stderr": 0.26941,
+    "model": "/home/ubuntu/models/Qwen4-35B-A3B-bf16-fused-noNextn.gguf",
+    "note": "BF16 conversion of original Qwen4-35B-A3B without NextN trunk; same calibration/heldout file and llama.cpp build"
+  },
+  "bf16_teacher_imatrix": {
+    "file": "/home/ubuntu/models/qwen4boom_bf16_teacher.imatrix.gguf",
+    "note": "unlike the first q2k activation imatrix, this is measured from the BF16 teacher rather than an already quantized artifact",
+    "sha256": "11b4fb9c67b2a447f46c08f0b68a07fff084781d8b0d061f8da9646ec60a6723",
+    "size_bytes": 221626848,
+    "source": "BF16 teacher activations over mixed_activation_calib.txt with --process-output --no-ppl"
+  },
+  "context_memory_allocation_smoke_linux": {
+    "conclusion": "Even before model weight residency, one 128K slot allocates about 3.19GiB context memory and one 1M slot about 25.06GiB; strict RAM2 cannot satisfy long-context gates with this runtime architecture.",
+    "ctx_1048576": {
+      "host_compute_bytes": 2111688032,
+      "host_context_bytes": 26909704192,
+      "indexer_or_other_kv_buffer_mib": 20480,
+      "kv_buffer_mib": 5120,
+      "recurrent_state_mib": 63.09
+    },
+    "ctx_131072": {
+      "host_compute_bytes": 317967712,
+      "host_context_bytes": 3421601792,
+      "kv_buffer_mib": 640,
+      "recurrent_state_mib": 63.09
+    },
+    "method": "pinned llama.cpp verbose allocation logs, q3d6 final noNextn, one slot; allocation smoke only, not long-context quality validation"
+  },
+  "controlled_cold_speed_256x3": {
+    "exact_sequence_result": "all fixed/adaptive/integrated/external MTP variants produced content hashes different from the deterministic no-spec target on all three task types; therefore token-ID exactness fails by necessity and MTP is not release-default",
+    "items": [
+      {
+        "decode_after_ttft_tps_mean": 7.29769177671419,
+        "draft_acceptance_rate": null,
+        "end_to_end_tps_mean": 6.561128966562001,
+        "process_read_bytes_mean_per_request": 938895132.4444444,
+        "server_prompt_tps_mean": 17.39067315505717,
+        "ttft_seconds_mean": 4.005975520555593,
+        "variant": "nospec"
+      },
+      {
+        "decode_after_ttft_tps_mean": 6.608649455682681,
+        "draft_acceptance_rate": 0.5470972702806612,
+        "end_to_end_tps_mean": 5.963897843694014,
+        "process_read_bytes_mean_per_request": 1124580010.6666667,
+        "server_prompt_tps_mean": 16.889885067821538,
+        "ttft_seconds_mean": 4.265368541667865,
+        "variant": "mtp_fixed"
+      },
+      {
+        "decode_after_ttft_tps_mean": 5.61027790443297,
+        "draft_acceptance_rate": 0.5820962663067927,
+        "end_to_end_tps_mean": 5.097243119484545,
+        "process_read_bytes_mean_per_request": 1127556892.4444444,
+        "server_prompt_tps_mean": 15.102963575667836,
+        "ttft_seconds_mean": 4.728665332777989,
+        "variant": "mtp_server_adaptive"
+      },
+      {
+        "decode_after_ttft_tps_mean": 5.772361833050193,
+        "draft_acceptance_rate": 0.4684873949579832,
+        "end_to_end_tps_mean": 5.244398520881413,
+        "process_read_bytes_mean_per_request": 1094778880.0,
+        "server_prompt_tps_mean": 16.086877461375572,
+        "ttft_seconds_mean": 4.4389213803333405,
+        "variant": "mtp_external_full"
+      },
+      {
+        "decode_after_ttft_tps_mean": 6.287561376664943,
+        "draft_acceptance_rate": null,
+        "end_to_end_tps_mean": 5.67841010451471,
+        "process_read_bytes_mean_per_request": 933289528.8888888,
+        "server_prompt_tps_mean": 15.959167046398253,
+        "ttft_seconds_mean": 4.429778416443797,
+        "variant": "q3d6_nospec"
+      }
+    ],
+    "method": "Linux coordinator llama-server, temperature0/top_k1, 256 generated tokens, 3 task types x3 repeats, posix_fadvise cold model cache, threads4, CPU backend; Linux evidence, not RX570",
+    "mtp_decision": "REJECTED_DEFAULT: integrated fixed MTP decode 6.609 vs 7.298 tok/s no-spec; server adaptive 5.610; external full draft 5.772; none exact",
+    "q3d6_vs_q3d4": "q3d6 decode 6.288 vs q3d4 7.298 tok/s; q3d6 retained as quality-first fallback while unfused IQ experiments are measured"
+  },
+  "created_utc": "2026-12-11T23:49:08Z",
+  "evaluation": {
+    "dev_screen": "18 transparent deterministic prompts; tiny development screen only",
+    "heldout_file": "runtime/boom_final/eval/mixed_activation_heldout.txt",
+    "heldout_sha256": "94274b1e58c50b2403c17b13d221f527dfcc1b26f219d04416c22425ffb5875b",
+    "method": "llama-perplexity pinned llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523, c512, 13 chunks, t8, no warmup; lower PPL is better"
+  },
+  "hybrid_final_transparent_dev_screen_linuxcpu": {
+    "accuracy": 0.9444444444444444,
+    "artifact": "results/boom_final/dev_screen_hybrid_final_linuxcpu/QUALITY_DEV_SUMMARY.json",
+    "comparison_same_screen": "KarLex T4 control 16/18 and q3d6 release T4 16/18. Hybrid final passes code_squares and en_bat_ball but fails math_train; hardware/runtime differs, so this is a transparent quality signal only, not closed benchmark proof.",
+    "failed_items": [
+      "math_train"
+    ],
+    "passed": "17/18",
+    "status": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST_NOT_ORIGINAL_PARITY",
+    "wall_seconds": 48.92297250199772
+  },
+  "hybrid_ple_q3d6_freqforced_q2p10": {
+    "codec": "QPLEH01 q1 rows 144003226 + optimized asymmetric q2 rows 16000358; selection was error-first with calibration rows force-enabled, so only 314466/16000358 q2 rows were frequency-informed",
+    "comparison": "q3d6 baseline PPL 5.9156/KLD 0.215371/same-top 83.529; hybrid improves PPL by 0.0515 and same-top by 1.569 points at +352,012,040 bytes, with KLD essentially unchanged (+0.002409)",
+    "frequency_weighted_control_overlap": "A second principled excess*frequency selection differed in only 63/16,000,358 q2 row IDs (99.999606% overlap), so the measured frequency-forced artifact is effectively identical to the frequency-weighted iteration.",
+    "heldout_ppl": 5.8641,
+    "heldout_ppl_stderr": 0.29344,
+    "model": "/home/ubuntu/models/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "note": "Real packed codec and downstream PPL/KLD, not a simulation. A frequency-weighted selection iteration is in progress because forcing alone left most q2 rows allocated to rare high-error rows.",
+    "package_with_mmproj_bytes": 19761910616,
+    "packed_size_bytes": 3232072536,
+    "paired_teacher_kld": 0.21778,
+    "same_top_percent": 85.098,
+    "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "size_bytes": 19147716088,
+    "smoke": "PASS exact 391",
+    "status": "MEASURED_SELECTED_FINAL_QUALITY_CANDIDATE"
+  },
+  "hybrid_ple_q3d6_freqonly": {
+    "comparison": "q3d6 baseline PPL 5.9156/KLD 0.215371/same-top 83.529. Frequency-only hybrid has essentially unchanged PPL but better teacher fidelity at only +6.92MB.",
+    "conclusion": "Frequency locality alone does not explain the larger hybrid-Q2 PPL gain; most of that gain comes from error-selected rarely observed rows. Useful as a low-cost fidelity improvement but not selected over the measured 10% hybrid quality candidate.",
+    "heldout_ppl": 5.9147,
+    "heldout_ppl_stderr": 0.2986,
+    "model": "/home/ubuntu/models/Qwen4-Boom-q3d6-hybridplefreqonly-bfimatrix-noNextn.gguf",
+    "package_with_mmproj_bytes": 19416821000,
+    "packed_size_bytes": 2886982920,
+    "paired_teacher_kld": 0.206106,
+    "same_top_percent": 84.118,
+    "sha256": "b7a6ffcfa17714426a721d152e4ac99ccd5d60d8388a3803fd254c58be7c9bc6",
+    "size_bytes": 18802626472,
+    "size_increase_vs_q3d6_bytes": 6918408,
+    "smoke": "PASS exact 391",
+    "status": "MEASURED_TEACHER_FIDELITY_IMPROVEMENT_NO_PPL_GAIN"
+  },
+  "interpretation": [
+    "activation-aware imatrix reduced heldout PPL for Q2K from 7.1470 to 6.4320",
+    "q3_K down projection plus q4_K dense tensors further reduced PPL to 6.2877 while reducing estimated active bytes/token",
+    "KarLex still has lower heldout PPL 5.6884; no original/BF16 parity claim is made",
+    "dev-screen differences of one item are noise-level and subordinate to heldout PPL",
+    "PLE q1_0 plus q3_K experts and q4_K dense tensors reached heldout PPL 5.9346, versus KarLex 5.6884; q1_0 PLE did not cause the catastrophic degradation predicted for naive 1-bit weights",
+    "Controlled PLE comparison: q1_0 PLE heldout PPL 6.1911 versus q2_0 PLE 6.2877 on identical active weights, while reducing model size by 2.88GB; this validates the PLE sign-quantization hypothesis",
+    "q3_K expert artifacts are both closer to KarLex quality and faster in packed CPU probes: q3experts denseq4 median 8.4 tok/s and denseq6 8.1 tok/s versus KarLex 6.6 tok/s at t4; denseq6 quality is slightly better but uses more active bytes",
+    "BF16 teacher heldout PPL is 5.4098, so quantized candidates still have a real quality gap to the original; KarLex 5.6884 and best old-imatrix own q3dense6 5.8842 are not yet noninferior",
+    "q4_K down projection in the last 8 expert layers changed full heldout PPL only 5.9156 -> 5.8971 versus q3bf; this byte increase is not justified, so q4down8 is rejected",
+    "real packed hybrid PLE QPLEH01 was implemented and downstream-tested: PPL 5.9693 versus 5.9687 for q1 control; 2% symmetric-q2 rows do not justify their byte cost",
+    "fixed top-k4 expert routing is rejected by full heldout PPL 8.7350 despite small dev-screen survival; routing/working-set reduction remains unsolved",
+    "IQ1_S output head is rejected by full heldout PPL 7.7430; the shared output head is a major quality-sensitive always-active weight",
+    "KarLex reverse expert allocation with BF16 teacher imatrix did not reproduce KarLex quality: PPL 6.0054 versus KarLex 5.6884; the compact artifact is rejected unless the old-imatrix controlled repetition changes this result",
+    "Corrected fair Windows AVX2 comparison: vision-matched KarLex decode is 4.139 tok/s; cache-controlled final hybrid rerun 4.911 and q3d6 5.103. Hybrid is faster than KarLex but not faster than q3d6.",
+    "Broad dense q3 compression is rejected by quality: PPL 8.8612 and teacher KLD 0.533147 despite only approximately 446MiB savings versus q3d6.",
+    "Trace analysis shows top64 per-layer hot experts require about 2.7GiB resident expert bytes and still miss tens of MB/token; true expert working-set reduction requires materially smaller expert representations plus locality-aware adaptation, not cache tuning.",
+    "KarLex expert tensors are IQ3_XXS/IQ3_S despite the model name IQ1_S; homogeneous IQ1/IQ2 expert experiments are genuinely unexplored and are now being measured."
+  ],
+  "layout_experiment_conclusion": "Unfused separate gate/up and byte-verified re-fused gate/up reverse-KarLex controls have identical heldout PPL 6.0054 and identical paired KL 0.274529/same-top 82.353%. The KarLex quality gap is therefore not caused by fused-vs-unfused expert tensor layout; it is due to quantization/imatrix/allocation differences such as PLE q1 or importance data.",
+  "linux_q2opt_vs_karlex_control_256x3": {
+    "artifacts": [
+      "results/boom_final/linux_control/linux_karlex_bench256.json",
+      "results/boom_final/linux_control/linux_q2opt_bench256.json"
+    ],
+    "contamination_note": "One KarLex russian_explanation repeat (2.81 tok/s) overlapped briefly with a CPU-saturating hybrid-pack scan before that scan was paused; mean 10.5% speedup is therefore not accepted. Median decode rates are 6.35 q2opt vs 5.97 KarLex (+6.4%), but a clean rerun is required.",
+    "decode_speedup_percent": 10.52,
+    "end_to_end_speedup_percent": 10.58,
+    "karlex_decode_after_ttft_tps_mean": 5.78066449507913,
+    "karlex_end_to_end_tps_mean": 5.229687587828228,
+    "karlex_ttft_seconds_mean": 4.605320088111815,
+    "median_decode_after_ttft_tps": {
+      "karlex": 5.97,
+      "q2opt": 6.35,
+      "speedup_percent": 6.4
+    },
+    "method": "pinned llama-server, 256 generated tokens, 3 task types x3 repeats, threads4, c2048, mmap CPU, cold-model cache attempt",
+    "note": "Do not use the preliminary mean as a release claim; see contamination note.",
+    "q2opt_decode_after_ttft_tps_mean": 6.388567328514941,
+    "q2opt_end_to_end_tps_mean": 5.782973893559285,
+    "q2opt_ttft_seconds_mean": 4.259069530332959,
+    "status": "PRELIMINARY_REQUIRES_CLEAN_RERUN"
+  },
+  "optimized_q2_ple_codec": {
+    "blocks": 320007168,
+    "karlex_reference_comparison": {
+      "equal_byte_fraction": 0.9967285300517602,
+      "exact_block_fraction": 0.971245269105972,
+      "exact_blocks": 310805448,
+      "first100k_mean_reconstruction_mse_karlex": 0.007490967400372028,
+      "first100k_mean_reconstruction_mse_own": 0.007490993477404118,
+      "mismatch_blocks_where_own_was_better": "1907/2852",
+      "mse_ratio_own_over_karlex": 1.000003457069397,
+      "total_blocks": 320007168
+    },
+    "mean_block_mse": 0.0074740489,
+    "note": "This is an independent optimized-MSE implementation, not a copied tensor: byte equality is high because both encoders find nearly the same mathematical optimum. Stock max-scale Q2 control is separately rejected downstream.",
+    "optimization": "signed FP16 scale plus asymmetric ggml Q2_0 levels {-d,0,+d,+2d}, coarse-to-local exact fp16 MSE search, AVX2/OpenMP",
+    "output_sha256": "2b8288f63024e93768127f67391486ce1ef070989a5fe6c51398e77a5feb02d0",
+    "size_bytes": 5760129024,
+    "status": "implemented_real_packed_ggml_q2_0",
+    "tool": "runtime/boom_final/tools/quantize_ple_q2_0_opt.cpp",
+    "wrapper": "runtime/boom_final/tools/quantize_ple_q2_0_opt.py"
+  },
+  "q3d6_final_active_weight_byte_accounting": {
+    "conclusion": "Even perfect expert caching cannot make the ordinary routed layout viable under strict RAM/SSD limits; fixed low-k collapses quality in prior controls. This is a physical execution-layout constraint, not a cache-tuning issue.",
+    "dense_embed_mib_per_token_if_not_memory_resident": 1967.84814453125,
+    "method": "GGUF tensor byte accounting for Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf; routed bytes assume top-8 expert selection and count 8/256 of each routed expert tensor per token",
+    "routed_mib_per_token": 412.5,
+    "routed_read_at_100toks_gibps": 39.316,
+    "shared_expert_mib_per_token": 82.5,
+    "strict_ssd_budget_mib_per_token": 1.0,
+    "tensor_bytes": {
+      "dense_other": 1341231616,
+      "embed_output": 635699200,
+      "ple_table": 2880064512,
+      "routed_down": 4613734400,
+      "routed_gateup": 9227468800,
+      "shared_expert": 86507520
+    }
+  },
+  "rows": [
+    {
+      "active_weight_mib_per_token": 1996.379,
+      "dev_items": 18,
+      "dev_passed": 17,
+      "heldout_ppl": 5.6884,
+      "heldout_ppl_stderr": 0.28064,
+      "label": "karlex_reference",
+      "model": "/home/ubuntu/models/karlex/Qwen4-35B-A3B-KLX-IQ1_S.gguf",
+      "note": "working fallback/control",
+      "sha256": "ab5ce4cde336e368eb4f28ee9193cc45b2f0c542ea15120e9429e93c660a8794",
+      "size_bytes": 19293410912
+    },
+    {
+      "active_weight_mib_per_token": null,
+      "dev_items": 18,
+      "dev_passed": 17,
+      "heldout_ppl": 7.147,
+      "heldout_ppl_stderr": 0.36931,
+      "label": "own_q2k_speed_no_imatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q2k-speed.gguf",
+      "note": "first fused gate/up Q2K artifact",
+      "sha256": "1d161cdc051197b7ac9e8bc9226ab8d10644aec277d7f86a2fde56567423ce45",
+      "size_bytes": 18404215200
+    },
+    {
+      "active_weight_mib_per_token": null,
+      "dev_items": 18,
+      "dev_passed": 16,
+      "heldout_ppl": 6.7847,
+      "heldout_ppl_stderr": 0.34461,
+      "label": "own_q3k_sensitive_late_no_imatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q3k-sensitive-late.gguf",
+      "note": "negative measured iteration",
+      "sha256": "38133e7d27531a4bdba57ba03d60e6f9000a0b2e0e02c2648b46b7bced795925",
+      "size_bytes": 19058526624
+    },
+    {
+      "active_weight_mib_per_token": 1969.879,
+      "dev_items": 18,
+      "dev_passed": 17,
+      "heldout_ppl": 6.432,
+      "heldout_ppl_stderr": 0.32549,
+      "label": "own_q2k_imatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q2k-imatrix-v2.gguf",
+      "note": "activation-aware Q2K; vision smoke executed",
+      "sha256": "e00d7d121ff460745d33d2c3b49cb1e2aa220bfca63c6c4136e791d64b0a4661",
+      "size_bytes": 18404215424
+    },
+    {
+      "active_weight_mib_per_token": 1775.991,
+      "dev_items": 18,
+      "dev_passed": 16,
+      "heldout_ppl": 6.2877,
+      "heldout_ppl_stderr": 0.31794,
+      "label": "own_q2kup_q3kdown_denseq4_imatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q2kup-q3kdown-denseq4-imatrix.gguf",
+      "note": "best pre-PLE-q1 measured balance candidate",
+      "package_headroom_bytes": 128456736,
+      "package_with_q8_mmproj_bytes": 19871543264,
+      "sha256": "45296b958de0eedbb07bd2908a5dff9fd6ba52c8d94a09ac855d29cf758c79cb",
+      "size_bytes": 19257348736
+    },
+    {
+      "active_weight_mib_per_token": 1840.991,
+      "dev_items": 18,
+      "dev_passed": null,
+      "heldout_ppl": 5.9346,
+      "heldout_ppl_stderr": 0.2961,
+      "label": "own_q3kexperts_denseq4_pleq1_imatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq4-pleq1-imatrix.gguf",
+      "note": "first PLE q1_0 artifact; currently closest own candidate to KarLex heldout quality",
+      "package_headroom_bytes": 827483168,
+      "package_with_q8_mmproj_bytes": 19172516832,
+      "sha256": "87eb1d0ea352f2b3f781d7674df064ee7dfdaf70a8f4418b6dbac6cab0a61ffd",
+      "size_bytes": 18558322304
+    },
+    {
+      "active_weight_mib_per_token": 1775.991,
+      "dev_items": 18,
+      "dev_passed": null,
+      "heldout_ppl": 6.1911,
+      "heldout_ppl_stderr": 0.31226,
+      "label": "own_q2kup_q3kdown_denseq4_pleq1_imatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q2kup-q3kdown-denseq4-pleq1-imatrix.gguf",
+      "note": "PLE q1 isolation variant; better heldout PPL than same recipe with PLE q2",
+      "package_headroom_bytes": 3008521248,
+      "package_with_q8_mmproj_bytes": 16991478752,
+      "sha256": "aec194582a54bc3b9c351880ae21b9622f7359742abfdaf411a8c381be7c9ae5",
+      "size_bytes": 16377284224
+    },
+    {
+      "active_weight_mib_per_token": 2067.379,
+      "dev_items": 18,
+      "dev_passed": null,
+      "heldout_ppl": 5.8842,
+      "heldout_ppl_stderr": 0.2955,
+      "label": "own_q3kexperts_denseq6_pleq1_imatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq6-pleq1-imatrix.gguf",
+      "note": "best quality-oriented own candidate before MTP; dense tensor layout matches KarLex sensitivity more closely",
+      "package_headroom_bytes": 590097440,
+      "package_with_q8_mmproj_bytes": 19409902560,
+      "sha256": "71a0be84ed118e10229a10ccd684a3b48984d9c0617778c83a65bf5417b17800",
+      "size_bytes": 18795708032
+    },
+    {
+      "active_weight_mib_per_token": 2067.379,
+      "dev_items": 18,
+      "dev_passed": null,
+      "heldout_ppl": 5.9156,
+      "heldout_ppl_stderr": 0.29765,
+      "label": "own_q3kexperts_denseq6_pleq1_bfimatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq6-pleq1-bfimatrix.gguf",
+      "note": "same byte layout as old-imatrix q3dense6 but quantized using BF16 teacher activation imatrix Final stripped no-NextN candidate verified with real 17x23 smoke; exact size/hash updated after metadata-correct blk.40 removal.",
+      "package_headroom_bytes": 590097440,
+      "package_with_q8_mmproj_bytes": 19409902560,
+      "sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
+      "size_bytes": 18795708096
+    },
+    {
+      "active_weight_mib_per_token": null,
+      "dev_items": 18,
+      "dev_passed": null,
+      "heldout_ppl": 5.8971,
+      "heldout_ppl_stderr": 0.297,
+      "label": "own_q3kexperts_q4kdown8_denseq6_pleq1_bfimatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-q4kdown8-denseq6-pleq1-bfimatrix.gguf",
+      "note": "diagnostic only; q4_K down projection in layers 32-39 gave negligible PPL change versus q3bf and artifact was not retained",
+      "package_headroom_bytes": null,
+      "package_with_q8_mmproj_bytes": null,
+      "sha256": null,
+      "size_bytes": null
+    },
+    {
+      "heldout_ppl": 5.8956,
+      "heldout_ppl_stderr": 0.29592,
+      "label": "own_iq3sexperts_denseq6_pleq1_bfimatrix",
+      "note": "REJECTED: slower to quantize and worse paired KL/same-top than q3_K control; artifact deleted after measurement",
+      "sha256": "6e966eceb2b18f5ff549577a22081be258261bb2027e44d879277344be1ea837",
+      "size_bytes": 18795708032,
+      "teacher_kld_mean": 0.239341,
+      "teacher_same_top_percent": 80.784
+    },
+    {
+      "heldout_ppl": 6.0532,
+      "heldout_ppl_stderr": 0.30395,
+      "label": "own_q3kexperts_denseq4_pleq1_largeimatrix",
+      "note": "REJECTED: large mixed calibration imatrix was worse than the small teacher imatrix on identical q3_K/denseq4 allocation",
+      "sha256": "13820b290f1c6a1bf7b829c03e12f91fb9c517cb1565861578dad7ceb5d2dc5e",
+      "size_bytes": 18558322304,
+      "teacher_kld_mean": 0.252607,
+      "teacher_same_top_percent": 83.333
+    },
+    {
+      "final_noNextn_sha256": "5e74a1da80897874ecaf18389837b82343f8b9da16b4e4b8443dc58851ee32c2",
+      "final_noNextn_size_bytes": 18558322368,
+      "heldout_ppl": 5.9687,
+      "heldout_ppl_stderr": 0.29967,
+      "label": "own_q3kexperts_denseq4_pleq1_bfimatrix",
+      "note": "BF16 teacher imatrix did not improve the q3_K/denseq4 allocation versus the older small imatrix; retained as a controlled negative result Final stripped no-NextN candidate verified with real 17x23 smoke; hash/size fields refer to the exact stripped trunk.",
+      "sha256": "2a5015b254c82e52b8545ce0390b220be2997c413915dc0e695fc4373773b14d",
+      "size_bytes": 18558322304,
+      "teacher_kld_mean": 0.227365,
+      "teacher_same_top_percent": 83.725
+    },
+    {
+      "heldout_ppl": 5.9687,
+      "heldout_ppl_stderr": 0.29967,
+      "label": "own_q3kexperts_denseq4_pleq1_bfimatrix_integrated_mtp",
+      "note": "same trunk allocation plus in-file NextN tensors; target quality expected identical because MTP tensors are inactive in target-only execution, but this equality still needs explicit verification",
+      "sha256": "cd007ea83b500e9039216227aea76858053f312f164ff83d3f7d6639da29e554",
+      "size_bytes": 18942503936,
+      "teacher_kld_mean": 0.227365,
+      "teacher_same_top_percent": 83.725
+    },
+    {
+      "heldout_ppl": 5.9693,
+      "heldout_ppl_stderr": 0.29825,
+      "label": "own_q3kexperts_denseq4_plehybridq2p02_bfimatrix_integrated_mtp",
+      "note": "REAL PACKED QPLEH01 hybrid PLE codec validated end-to-end; downstream PPL is unchanged versus q1 control (5.9687) while adding about 70MB, so hybrid 2% q2 rows are rejected as not worth their bytes despite slightly better paired KL Exact hash recorded before rejected artifact deletion.",
+      "sha256": "b74b550b08e88a498eab8db15061a4e68e85d438574a938827c3b7fdcb926640",
+      "size_bytes": 19012905660,
+      "teacher_kld_mean": 0.220883,
+      "teacher_same_top_percent": 84.314
+    },
+    {
+      "heldout_ppl": 6.0054,
+      "heldout_ppl_stderr": 0.29827,
+      "label": "own_karlex_reverse_iq_denseq6_pleq1_bfimatrix",
+      "note": "REJECTED: reverse-engineered KarLex expert bit allocation plus q1 PLE is much smaller, but BF16-teacher-imatrix quantization is worse than both q3d4 control and KarLex PPL; artifact deleted after measurement",
+      "sha256": "e329c7a43d7a078f2365afc70d3f8d6bed3fc519b049b4f7d212555333a91aad",
+      "size_bytes": 16413343360,
+      "teacher_kld_mean": 0.274529,
+      "teacher_same_top_percent": 82.353
+    },
+    {
+      "heldout_ppl": 8.735,
+      "heldout_ppl_stderr": 0.47103,
+      "label": "own_q3kexperts_denseq4_pleq1_bfimatrix_integrated_mtp_topk4",
+      "note": "REJECTED: fixed expert_used_count=4 halves routed traffic but causes severe heldout quality degradation; not a viable intelligence-preserving expert working-set reduction",
+      "sha256": "ec88b5d3f4391fb339659d0714e77c03a9f7f69da14a55c4957557457ab667e1",
+      "size_bytes": 18942503936
+    },
+    {
+      "heldout_ppl": 7.743,
+      "heldout_ppl_stderr": 0.41484,
+      "label": "own_q3kexperts_denseq4_pleq1_outiq1_bfimatrix_integrated_mtp",
+      "note": "REJECTED: replacing the shared Q5_K output head with IQ1_S saves 252MB and would speed MTP logits, but causes severe target quality loss; output head is highly sensitive",
+      "sha256": "79d56d7ffd9ce19b32fd2fdf1182764a05e7b0480a83bc41043415d6d0cdc2ca",
+      "size_bytes": 18692197376
+    },
+    {
+      "active_weight_mib_per_token": 1996.379,
+      "artifact_status": "deleted_after_measurement_to_preserve_disk; hash and metrics retained",
+      "heldout_ppl": 6.0054,
+      "heldout_ppl_stderr": 0.29827,
+      "label": "own_reverse_karlex_fused_denseq6_pleq1_bfimatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-karlexiq-denseq6-pleq1-bfimatrix.gguf",
+      "note": "fused gate/up reverse-KarLex allocation with BF16 teacher imatrix; did not reproduce KarLex quality (PPL 6.0054 vs 5.6884), motivating the unfused gate/up control",
+      "package_headroom_bytes": 2972452112,
+      "package_with_q8_mmproj_bytes": 17027547888,
+      "sha256": "e329c7a43d7a078f2365afc70d3f8d6bed3fc519b049b4f7d212555333a91aad",
+      "size_bytes": 16413343360,
+      "teacher_kld_mean_2chunk": 0.274529,
+      "teacher_same_top_percent_2chunk": 82.353
+    },
+    {
+      "heldout_ppl": 6.0054,
+      "heldout_ppl_stderr": 0.29827,
+      "label": "own_reverse_karlex_unfused_denseq6_pleq1_bfimatrix_control",
+      "model": "/home/ubuntu/models/Qwen4-Boom-unfused-karlexiq-denseq6-pleq1-bfimatrix.gguf",
+      "note": "unfused reverse-KarLex control; exactly identical PPL/KL statistics to the fused reverse control, so separate gate/up layout does not explain the KarLex quality gap",
+      "package_headroom_bytes": 2972449296,
+      "package_with_q8_mmproj_bytes": 17027550704,
+      "sha256": "38f036e2ac5c66f64d64a2505d92b73a1ded0558fc7645a1e4283e0b95708549",
+      "size_bytes": 16413346176,
+      "smoke_17x23": "PASS_391",
+      "teacher_kld_mean_2chunk": 0.274529,
+      "teacher_same_top_percent_2chunk": 82.353
+    },
+    {
+      "active_weight_mib_per_token": 1996.379,
+      "fusion_verification": "results verify_quantized_fuse.py checked_layers=40 sampled_experts_per_layer=4 errors=[] ok=True",
+      "heldout_ppl": 6.0054,
+      "heldout_ppl_stderr": 0.29827,
+      "label": "own_reverse_karlex_fusedfromunfused_denseq6_pleq1_bfimatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-karlexiq-denseq6-pleq1-bfimatrix-unfusedcontrol.gguf",
+      "note": "byte-verified quantized re-fusion of the unfused control; 40/40 layers and 4 sampled experts per layer match exactly; preferred over unfused for execution because llama.cpp can use fused gate/up path",
+      "package_headroom_bytes": 2972452112,
+      "package_with_q8_mmproj_bytes": 17027547888,
+      "sha256": "cfedb2d7c4db03f89f5690013f6630ab99c3ce0c4a5cc12d17bb289eecc0a43d",
+      "size_bytes": 16413343360,
+      "teacher_kld_mean_2chunk": 0.274529,
+      "teacher_same_top_percent_2chunk": 82.353
+    },
+    {
+      "artifact": "results/boom_final/own_quant_matrix/bench256_reversekarlex_fused_nospec_cold.json",
+      "decode_after_ttft_tps_mean": 4.420371980157481,
+      "end_to_end_tps_mean": 3.9699352520148654,
+      "label": "bench_reverse_karlex_fused_nospec_linuxcpu_concurrentquant",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-karlexiq-denseq6-pleq1-bfimatrix-unfusedcontrol.gguf",
+      "note": "Linux CPU controlled 256x3 benchmark ran concurrently with heavy quantization jobs; use as operational evidence only, not a clean speed comparison",
+      "process_read_bytes_max_per_request": 6381592576,
+      "process_read_bytes_mean_per_request": 729813447.1111112,
+      "server_prompt_tps_mean": 10.134241661427316,
+      "ttft_seconds_mean": 6.59768462544485
+    },
+    {
+      "active_weight_mib_per_token": 2058.379,
+      "heldout_ppl": 5.8873,
+      "heldout_ppl_stderr": 0.29716,
+      "label": "own_highq_iq3sgateup_denseq6_pleq1_bfimatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-highq-iq3sgateup-denseq6-pleq1-bfimatrix.gguf",
+      "note": "BF16-imatrix fused artifact with all gate/up experts IQ3_S and late down experts IQ3_S; byte-verified quantized fusion passed 40/40 layers/4 sampled experts each. Quality is near q3d6 but does not beat KarLex.",
+      "package_headroom_bytes": 892087328,
+      "package_with_q8_mmproj_bytes": 19107912672,
+      "sha256": "28d9762af7a8bb1903a96435c5a6539c1a57383d791063661041929418b07b4a",
+      "size_bytes": 18493718144,
+      "smoke_17x23": "PASS_391",
+      "teacher_kld_mean_2chunk": 0.2466,
+      "teacher_same_top_percent_2chunk": 82.549
+    },
+    {
+      "activation_check": "deterministic 96-token output hash differs from k8 baseline, confirming the per-layer routing path is active",
+      "base_sha256": "28d9762af7a8bb1903a96435c5a6539c1a57383d791063661041929418b07b4a",
+      "expert_used_schedule": "layers0-23 top4, layers24-39 top8",
+      "heldout_ppl": 7.2696,
+      "heldout_ppl_stderr": 0.37652,
+      "label": "own_highq_iq3sgateup_selectk4e24_runtime_array",
+      "model": "/home/ubuntu/models/Qwen4-Boom-highq-iq3sgateup-denseq6-pleq1-bfimatrix-selectk4e24.gguf",
+      "note": "per-layer runtime is active and faster, but quality loss is large: PPL 7.2696 vs 5.8873 and teacher KLD 0.4875 vs 0.2466 for the same k8 high-q base; the 18-prompt dev screen was insensitive and is not sufficient evidence of intelligence preservation",
+      "quality_decision": "REJECT_QUALITY",
+      "size_bytes": 18493718336,
+      "smoke_17x23": "PASS_391",
+      "teacher_kld_mean_2chunk": 0.487501,
+      "teacher_same_top_percent_2chunk": 75.49
+    },
+    {
+      "heldout_ppl": 6.0266,
+      "heldout_ppl_stderr": 0.29939,
+      "label": "own_reverse_karlex_fused_denseq6_pleq1_oldimatrix_integrated",
+      "model": "/home/ubuntu/models/Qwen4-Boom-karlexiq-denseq6-pleq1-oldimatrix.gguf",
+      "note": "exact reverse-KarLex tensor allocation quantized with the old activation imatrix using fused input; blk.40 NextN tensors were quantized q5_K only as a workaround and then stripped. Old imatrix does not recover KarLex PPL.",
+      "package_headroom_bytes": 2972452048,
+      "package_with_q8_mmproj_bytes": 17027547952,
+      "quality_decision": "REJECT_INFERIOR_TO_BF16_IMATRIX_CONTROL",
+      "sha256": "f0f019f655d30f5918d850c396447d199aa87be4d2fa48a8c1819adcbf5031de",
+      "size_bytes": 16413343424,
+      "smoke_17x23": "PASS_391",
+      "teacher_kld_mean_2chunk": 0.294659,
+      "teacher_same_top_percent_2chunk": 80.588
+    },
+    {
+      "active_total_reduction_percent": 2.9,
+      "active_weight_mib_per_token": 1998.754,
+      "expert_used_schedule": "layers0-23 top6, layers24-39 top8",
+      "heldout_ppl": 6.15,
+      "heldout_ppl_stderr": 0.3086,
+      "label": "own_highq_iq3sgateup_selectk6e24_runtime_array",
+      "model": "/home/ubuntu/models/Qwen4-Boom-highq-iq3sgateup-denseq6-pleq1-bfimatrix-selectk6e24.gguf",
+      "note": "k6/k8 selective routing is only modestly faster in smoke (5.4 vs 4.7 tok/s, non-controlled) but significantly worse than the same k8 base: PPL 6.1500 vs 5.8873 and teacher KLD 0.3071 vs 0.2466. Not a free optimization and not default quality-first. Exact static total active bytes including dense backbone fall only 2.90% (2058.379 to 1998.754 MiB/token), so this does not solve the SSD bottleneck.",
+      "quality_decision": "REJECT_AS_DEFAULT_QUALITY_TRADEOFF",
+      "size_bytes": 18493718336,
+      "teacher_kld_mean_2chunk": 0.307124,
+      "teacher_same_top_percent_2chunk": 79.216
+    },
+    {
+      "heldout_ppl": 6.1898,
+      "heldout_ppl_stderr": 0.31033,
+      "label": "own_reverse_karlex_stockmaxscale_q2ple_denseq6_bfimatrix_control",
+      "model": "/home/ubuntu/models/Qwen4-Boom-reversekarlex-q2ple-denseq6-bfimatrix.gguf",
+      "note": "REJECTED control: stock max-scale Q2_0 PLE is much worse than q1 PLE (PPL 6.1898/KLD 0.327239 vs 6.0054/0.274529). This validates the audit warning that Q2 must use real optimized packing/scale selection, not diagnostic naive quantization.",
+      "sha256": "4feffa00e9485e913727783f6011903dfe6fff03b013143d9ab0c1372eee7ee0",
+      "size_bytes": 19293407872,
+      "smoke_17x23": "391",
+      "teacher_kld_mean": 0.327239,
+      "teacher_same_top_percent": 81.765
+    },
+    {
+      "active_weight_mib_per_token": 1996.379,
+      "heldout_ppl": 5.6976,
+      "heldout_ppl_stderr": 0.27992,
+      "label": "own_reverse_karlex_optmse_q2ple_denseq6_bfimatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-reversekarlex-q2pleoptmse-denseq6-bfimatrix.gguf",
+      "note": "Best PPL own candidate so far. Statistically tied with KarLex PPL 5.6884 within stderr, better paired teacher fidelity than KarLex (KLD 0.270738/82.353% same-top vs 0.303424/80.000%), but worse fidelity than q3d6 BF imatrix (KLD 0.215371/83.529%). Uses independent optimized-MSE ggml Q2_0 PLE and fused quantized gate/up experts.",
+      "package_headroom_bytes": 92397600,
+      "package_with_q8_mmproj_bytes": 19907602400,
+      "sha256": "99f4a4e10ed13a9d40ddecb8e57d9fcaca7b6d9c9b8f1f3609d149c71bef9e35",
+      "size_bytes": 19293407872,
+      "smoke_17x23": "391",
+      "teacher_kld_mean": 0.270738,
+      "teacher_same_top_percent": 82.353
+    }
+  ],
+  "rx570_final_vs_karlex_avx2_fair_cpuonly_comparison": {
+    "cache_boundary": "physical disk counters are whole-device upper bounds and page-cache state differs; speed values themselves are warm-server controlled comparisons after identical server startup/request methodology.",
+    "decode_speedup_percent": 23.350781767874572,
+    "end_to_end_speedup_percent": 19.799986229386548,
+    "final_decode_after_ttft_tps_mean": 6.098050058095005,
+    "final_end_to_end_tps_mean": 5.268141116002141,
+    "final_model_size_bytes": 19147716088,
+    "final_ttft_seconds_mean": 6.927441644443509,
+    "karlex_decode_after_ttft_tps_mean": 4.943665512854641,
+    "karlex_end_to_end_tps_mean": 4.397447179931214,
+    "karlex_model_size_bytes": 19293410912,
+    "karlex_ttft_seconds_mean": 6.454222033333887,
+    "quality_boundary": "final remains worse than KarLex full heldout PPL (5.8641 vs 5.6884) despite better paired BF16 teacher KLD/same-top; speed advantage does not prove noninferior intelligence.",
+    "size_reduction_bytes": 145694824,
+    "status": "SUPERSEDED_VISION_MISMATCH_AND_CACHE_BIAS",
+    "superseded_by": "rx570_corrected_avx2_vision_affinity_comparison"
+  },
+  "rx570_hybrid_final_api_and_vision_smoke": {
+    "actual_artifact": "results/boom_final/windows_rx570/hybrid_final_ACTUAL_GENERATION.json",
+    "api_status": "PASS_REAL_API_SMOKE",
+    "boundary": "synthetic image smoke only, not ChartQA/DocVQA/TextVQA; short API smoke, not quality benchmark",
+    "passed_text_kinds": [
+      "text",
+      "code",
+      "ru",
+      "pl"
+    ],
+    "peak_process_rss_bytes_observed": 13228683264,
+    "status": "PASS_REAL_API_SMOKE_AND_REAL_VISION_REQUEST",
+    "vision_artifact": "results/boom_final/windows_rx570/hybrid_final_VISION_SMOKE.json",
+    "vision_completion_tokens": 17,
+    "vision_content": "Dominant colors: red, blue, white.\nContains text: Yes.",
+    "vision_wall_seconds": 8.753417900006752
+  },
+  "rx570_hybrid_final_cpuonly_avx2_control_256x3": {
+    "artifact": "results/boom_final/windows_rx570/rx570_hybrid_final_cpuonly_avx2_bench256.json",
+    "boundary": "9 varied-task requests, 256 completion tokens each, 4 logical threads pinned to logical processors 0-3 (two physical cores plus SMT), ctx2048, parallel1, CPU-only. Physical disk counter is whole-device upper-bound and page-cache state is not cold-controlled after server startup.",
+    "decode_after_ttft_tps_mean": 6.098050058095005,
+    "end_to_end_tps_mean": 5.268141116002141,
+    "peak_private_bytes": 3211497472,
+    "peak_rss_bytes": 14825832448,
+    "physical_disk_read_bytes_mean_per_request": 983850211.5555556,
+    "physical_disk_read_bytes_total_delta": 8905091072,
+    "requests": 9,
+    "server_predicted_tps_mean": 6.074251272162306,
+    "server_prompt_tps_mean": 10.382197619882165,
+    "startup_seconds": 9.266037099994719,
+    "status": "MEASURED_WINDOWS_RX570_AVX2_CPUONLY",
+    "ttft_seconds_mean": 6.927441644443509,
+    "valid_256plus": 9
+  },
+  "rx570_hybrid_final_parallel10_cpu_avx2_short_isolation": {
+    "aggregate_end_to_end_tps": 2.7487502641055994,
+    "bench_artifact": "results/boom_final/windows_rx570/hybrid_final_PARALLEL_BENCH.csv",
+    "boundary": "one repeat of short sentinel requests (max64 tokens, only 174 total accepted completion tokens across 10 requests); proves configured 10 active slots completed without obvious output cross-talk, not sustained long 10-request performance",
+    "foreign_sentinel_leaks": 0,
+    "isolation_artifact": "results/boom_final/windows_rx570/hybrid_final_PARALLEL_ISOLATION.json",
+    "max_tokens_requested": 64,
+    "missing_own_sentinel": 0,
+    "parallel10_pass": true,
+    "peak_process_rss_bytes_observed": 12503523328,
+    "per_request_tps_avg": 0.2769294714811939,
+    "requests_completed": 10,
+    "requests_errored": 0,
+    "status": "MEASURED_SHORT_PARALLEL10_ISOLATION_PASS_NOT_LONG_WORKLOAD_PROOF",
+    "total_completion_tokens_accepted_output": 174,
+    "total_context": 20480,
+    "ttft_p50_seconds": 39.00935599999502,
+    "wall_seconds_barrier_to_last_completion": 63.30149459998938
+  },
+  "rx570_hybrid_final_vulkan_cache0_avx2_control_256x3": {
+    "artifact": "results/boom_final/windows_rx570/rx570_hybrid_final_vulkan_cache0_avx2_bench256.json",
+    "boundary": "9 varied-task requests, 256 completion tokens each, threads4 pinned logical processors 0-3, ctx2048 parallel1, -ngl99 -cmoe cache0. GPU counter is Windows process-dedicated telemetry, not full system-wide attribution.",
+    "conclusion": "VRAM3 process-dedicated telemetry passes at 2.904GiB < 3GiB, but Vulkan cache0 is slower than CPU-only AVX2 (4.703 vs 6.098 decode tok/s).",
+    "decode_after_ttft_tps_mean": 4.702515135324043,
+    "end_to_end_tps_mean": 4.24773205966616,
+    "peak_gpu_dedicated_bytes": 3118354432,
+    "peak_gpu_dedicated_gib": 2.904193878173828,
+    "peak_private_bytes": 5331841024,
+    "peak_rss_bytes": 14544531456,
+    "physical_disk_read_bytes_total_delta": 15326137856,
+    "requests": 9,
+    "server_predicted_tps_mean": 4.684177632078626,
+    "server_prompt_tps_mean": 11.78889893746756,
+    "startup_seconds": 17.880842500017025,
+    "status": "MEASURED_WINDOWS_RX570_AVX2_VULKAN_CACHE0",
+    "ttft_seconds_mean": 6.025021611111394,
+    "valid_256plus": 9
+  },
+  "rx570_karlex_cpuonly_avx2_control_256x3": {
+    "artifact": "results/boom_final/windows_rx570/rx570_karlex_cpuonly_avx2_bench256.json",
+    "boundary": "same AVX2 runtime, varied tasks, 256 completion tokens x3, threads4 pinned logical processors 0-3, ctx2048 parallel1 CPU-only.",
+    "decode_after_ttft_tps_mean": 4.943665512854641,
+    "end_to_end_tps_mean": 4.397447179931214,
+    "peak_private_bytes": 1989783552,
+    "peak_rss_bytes": 12757999616,
+    "physical_disk_read_bytes_total_delta": 2517445632,
+    "requests": 9,
+    "server_predicted_tps_mean": 4.924370753134423,
+    "server_prompt_tps_mean": 10.178147614708642,
+    "startup_seconds": 11.93224980001105,
+    "status": "MEASURED_WINDOWS_RX570_AVX2_CPUONLY_CONTROL",
+    "ttft_seconds_mean": 6.454222033333887,
+    "valid_256plus": 9
+  },
+  "rx570_q2opt_cpuonly_control_256x3": {
+    "artifact": "results/boom_final/windows_rx570/rx570_q2opt_cpuonly_bench256.json",
+    "comparison": "q2opt is slower on target Windows/RX570 than q3d6 (6.1931 tok/s decode, +26.75% vs q2opt) and KarLex (5.3011 tok/s). Linux fused-IQ speed results do not transfer to the target CPU/quant-kernel mix.",
+    "conclusion": "q2opt remains quality-interesting but is rejected as the final speed candidate on RX570.",
+    "decode_after_ttft_tps_mean": 4.886998018975955,
+    "end_to_end_tps_mean": 4.371862790548798,
+    "local_artifact": "E:/qwen4-boom-final/results/rx570_q2opt_cpuonly_bench256.json",
+    "method": "Windows RX570 controlled server benchmark, CPU-only mmap, 4 logical processors/2 physical cores, 256 generated tokens, 3 task types x3 repeats",
+    "peak_rss_bytes": 12840763392,
+    "physical_disk_read_bytes_mean_per_request": 485530737.7777778,
+    "status": "MEASURED_RX570_NOT_RELEASE_GO",
+    "ttft_seconds_mean": 6.202356288895114,
+    "valid_256plus": "9/9"
+  },
+  "rx570_q3d6_cpuonly_control_256x3": {
+    "artifact": "results/boom_final/windows_rx570/rx570_q3d6_cpuonly_bench256.json",
+    "decode_after_ttft_tps_mean": 6.1931227773274005,
+    "decode_speedup_vs_karlex_percent": 16.83,
+    "end_to_end_tps_mean": 5.3977774986548255,
+    "karlex_cpuonly_decode_after_ttft_tps_mean": 5.301114262266203,
+    "note": "Controlled Windows/RX570 CPU-only mmap 256 tokens x3 task types x3 repeats. q3d6 is faster than KarLex but remains far below 100 tok/s and strict RAM2.",
+    "status": "measured_windows_rx570",
+    "ttft_seconds_mean": 6.150276522216801
+  },
+  "rx570_q3d6_vulkan_control_256x3": {
+    "artifact": "results/boom_final/windows_rx570/rx570_q3d6_vulkan_cache0_bench256.json",
+    "cpuonly_decode_after_ttft_tps_mean": 6.193,
+    "decode_after_ttft_tps_mean": 4.929,
+    "decode_speedup_vs_karlex_percent": 12.9,
+    "end_to_end_tps_mean": 4.471,
+    "karlex_vulkan_decode_after_ttft_tps_mean": 4.364,
+    "note": "q3d6 passes the <=3GiB model-attributable VRAM budget in Vulkan cache0 mode (2.904GiB dedicated observed) and is faster than Karlex Vulkan, but CPU-only is faster on RX570 because Polaris transfer/offload overhead dominates.",
+    "peak_gpu_dedicated_gib": 2.904,
+    "peak_private_gib": 4.88,
+    "status": "measured_windows_rx570_vulkan",
+    "ttft_seconds_mean": 5.415
+  },
+  "rx570_windows_karlex_control_256x3": {
+    "artifact": "results/boom_final/windows_rx570/rx570_karlex_vulkan_cache0_bench256.json",
+    "conclusion": "KarLex control passes the <=3GiB VRAM telemetry budget in this configuration but is only about 4.36 accepted decode tok/s and uses far above 2GiB RSS/private memory; 100 tok/s remains failed by more than 20x.",
+    "config": "Windows RX570, Vulkan llama-server, -ngl99 -cmoe cache0, threads4 on logical CPUs 0-3 (two physical cores plus SMT), c2048, parallel1, temperature0/top_k1, 3 task types x3 repeats x256 completion tokens",
+    "decode_after_ttft_tps_mean": 4.364258490852159,
+    "end_to_end_tps_mean": 3.993349864121765,
+    "io_boundary": "Windows RX570 target evidence when run on the target. psutil IO is process-attributed IO, not proof of physical SSD bytes; Windows page cache/system-cache attribution is not fully observable. Accepted output tokens count final completion tokens only.",
+    "peak_gpu_dedicated_bytes": 3019722752,
+    "peak_gpu_dedicated_gib": 2.812335968017578,
+    "peak_private_bytes": 5186080768,
+    "peak_rss_bytes": 13120774144,
+    "server_prompt_tps_mean": 12.205405080685738,
+    "startup_seconds": 14.9367809999967,
+    "status": "PASS",
+    "ttft_seconds_mean": 5.484216655556035
+  },
+  "rx570_windows_karlex_control_cpuonly_256x3": {
+    "artifact": "results/boom_final/windows_rx570/rx570_karlex_cpuonly_bench256.json",
+    "conclusion": "CPU-only is faster than Vulkan cache0 on this RX570 system (5.30 vs 4.36 decode tok/s) because Polaris transfer/offload overhead outweighs GPU compute for this MoE workload; memory and 100 tok/s gates still fail.",
+    "config": "Windows RX570 machine but CPU-only llama-server, -ngl0, threads4 on logical CPUs 0-3, c2048, parallel1, temperature0/top_k1, 3 task types x3 repeats x256 completion tokens",
+    "decode_after_ttft_tps_mean": 5.301114262266203,
+    "end_to_end_tps_mean": 4.668111189048811,
+    "io_boundary": "Windows RX570 target evidence when run on the target. psutil IO is process-attributed IO, not proof of physical SSD bytes; Windows page cache/system-cache attribution is not fully observable. Accepted output tokens count final completion tokens only.",
+    "peak_gpu_dedicated_bytes": 1100505088,
+    "peak_private_bytes": 3072245760,
+    "peak_rss_bytes": 12760616960,
+    "server_prompt_tps_mean": 10.082381576414223,
+    "startup_seconds": 5.84485510000377,
+    "status": "PASS",
+    "ttft_seconds_mean": 6.603871866669376
+  },
+  "schema": "qwen4boom.own-quant-matrix.v1",
+  "selected_final_candidate_release_c": {
+    "github_asset_digest_verification": "14/14 manifest-covered model files matched exact sha256 and size; current runtime scripts zip sha256 417747ee29d9468a473e9c9e2c5d6315b2d0620feac71fd6e48888208be9838d (not part of model payload manifest)",
+    "manifest_sha256": "62f99d00682bdc89ab34dac8c4332d2d86bc1704e975778941b2e0ae7d0a309a",
+    "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+    "mmproj_size_bytes": 614194528,
+    "not_release_go": "QUALITY_ORIGINAL_NONINFERIOR, RAM2, SSD100, SPEED100, sustained long PARALLEL10 performance and long-context gates remain failed or unverified.",
+    "package_headroom_bytes": 238089384,
+    "package_model_bytes": 19761910616,
+    "quality": {
+      "heldout_ppl": 5.8641,
+      "heldout_ppl_stderr": 0.29344,
+      "same_top_percent": 85.098,
+      "smoke": "PASS exact 391",
+      "teacher_kld": 0.21778
+    },
+    "release_tag": "boom-final-20261212-c",
+    "release_url": "https://github.com/Yahor777/qwen4-boom/releases/tag/boom-final-20261212-c",
+    "selection_reason": "Best measured compact practical compromise: q3_K runtime is fastest on RX570, hybrid optimized-Q2 PLE improves heldout PPL/same-top over q3d6 while keeping package below 20GB and smaller than KarLex/q2opt. q2opt has better PPL but is larger and measured slower on RX570; frequency-only hybrid is smaller and better-KL but gives no PPL gain.",
+    "status": "PUBLISHED_DIGEST_VERIFIED_WINDOWS_RX570_VALIDATED_BEST_PARTIAL",
+    "target": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "target_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "target_size_bytes": 19147716088,
+    "windows_rx570_validation": {
+      "api_and_vision_smoke": "PASS_REAL_API_SMOKE and PASS_REAL_VISION_REQUEST",
+      "avx2_smoke_17x23": "PASS 391",
+      "cpuonly_control_256x3": "PASS 9/9 valid; decode 6.098050 tok/s",
+      "exact_download_hash": "PASS",
+      "parallel10": "SHORT_ISOLATION_PASS 10/10, not sustained long-workload proof",
+      "vulkan_cache0_control_256x3": "PASS 9/9 valid; decode 4.702515 tok/s; peak dedicated GPU 2.90419GiB"
+    },
+    "windows_transfer": {
+      "destination": "E:/qwen4-boom-models/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+      "network_target_bytes": 19147716088,
+      "parts": 13,
+      "worst_case_transient_disk_bytes": "about 21.0GB including script safety margin; mmproj reused exact"
+    }
+  },
+  "selective_topk_quality_conclusion": "k4 layers0-23 + k8 layers24-39 is rejected: despite 16/18 on a tiny transparent dev screen, controlled heldout PPL degrades from 5.8873 to 7.2696 and paired teacher KLD from 0.2466 to 0.4875. Dev-screen survival alone is not quality evidence.",
+  "selective_topk_t4_research": {
+    "artifact": "results/boom_final/per_layer_selective_topk_t4/PER_LAYER_SELECTIVE_TOPK_SUMMARY.json",
+    "boundary": "LAMQ 11.4 CUDA/T4 18-prompt transparent dev screen; NOT_RX570, not closed-test proof",
+    "conclusion": "selective per-layer top-k is the first measured working-set reduction without immediate dev-screen collapse; heldout PPL/KL on final GGUF is still required",
+    "k4_L0_23_k8_L24_39": {
+      "active_reduction_percent": 28.8,
+      "decode_delta_percent": 7.6,
+      "decode_tps": 15.81,
+      "dev_score": "16/18",
+      "karlex_equivalent_active_mb_per_token": 255.07
+    },
+    "k6_L0_23_k8_L24_39": {
+      "active_reduction_percent": 14.4,
+      "decode_delta_percent": 3.5,
+      "decode_tps": 15.2,
+      "dev_score": "17/18",
+      "karlex_equivalent_active_mb_per_token": 306.58
+    }
+  },
+  "speed_matrix_linux_t4": {
+    "file": "cli_speed_t4.jsonl",
+    "median_generation_tps": {
+      "karlex": 6.6,
+      "q2k_imatrix": 7.5,
+      "q2up_q3down_d4": 8.3,
+      "q3exp_d4_pleq1": 8.4,
+      "q3exp_d6_pleq1": 8.1
+    },
+    "note": "Linux parent CPU hot-cache smoke probes, not RX570",
+    "threads": 4
+  },
+  "status": "MEASURED_CPU_LINUX_PARENT_NOT_RX570_NOT_ORIGINAL_PARITY",
+  "strict_ssd_impossibility_accounting": {
+    "conclusion": "100 tok/s at 100MB/s SSD implies 1MiB/token. Even perfect 1-bit quantization of every routed expert weight would need 120MiB/token at top-8 before dense/output/shared-expert traffic. Without changing Qwen4-35B-A3B architecture or constraints, this gate is physically unreachable; cache reuse does not close the gap on measured traces.",
+    "expert_weight_elements_touched_per_token_top8": 1006632960,
+    "ideal_1bit_expert_read_mib_per_token_top1": 15.0,
+    "ideal_1bit_expert_read_mib_per_token_top8": 120.0,
+    "measured_karlex_routed_mib_per_token": 341.5,
+    "measured_q3d6_routed_mib_per_token": 412.5,
+    "offline_oracle_result": "Belady oracle on real routing traces remained tens-hundreds MiB/token at 512-1536MiB cache, far above 1MiB/token",
+    "required_bits_per_element_for_1mib_per_token_top8": 0.008333333333333333
+  },
+  "t4_paired_dev_screen_release_q3d6_vs_karlex": {
+    "artifact": "results/boom_final/release_20261212_a_t4_verify/PAIRED_DEV_SCREEN_Q3D6_VS_KARLEX_T4.json",
+    "boundary": "CUDA/T4 transparent dev screen only; NOT_RX570 and not a closed benchmark",
+    "conclusion": "paired tie on tiny transparent screen; release q3d6 finished 25.8% faster in this CUDA/T4 setting",
+    "karlex_eval_wall_seconds": 42.35,
+    "karlex_failed": [
+      "code_squares",
+      "en_bat_ball"
+    ],
+    "karlex_passed": "16/18",
+    "release_eval_wall_seconds": 31.41,
+    "release_failed": [
+      "math_train",
+      "code_squares"
+    ],
+    "release_q3d6_passed": "16/18"
+  },
+  "teacher_kl_2chunk": {
+    "base": "BF16 teacher logits saved on first two heldout chunks, c512",
+    "interpretation": "BF16 teacher imatrix improves fidelity monotonically versus q2-derived imatrix and is clearly closer to the original than KarLex on this paired two-chunk probe, even though full-heldout PPL differences are small/noisy",
+    "rows": [
+      {
+        "label": "karlex",
+        "mean_kld": 0.303424,
+        "mean_ln_ppl_ratio": 0.101279,
+        "ppl_ratio": 1.106585,
+        "same_top_percent": 80.0
+      },
+      {
+        "label": "own_q3kexperts_denseq6_pleq1_oldimatrix",
+        "mean_kld": 0.235507,
+        "mean_ln_ppl_ratio": 0.082898,
+        "ppl_ratio": 1.086431,
+        "same_top_percent": 82.745
+      },
+      {
+        "label": "own_q3kexperts_denseq6_pleq1_bfimatrix",
+        "mean_kld": 0.215371,
+        "mean_ln_ppl_ratio": 0.068753,
+        "ppl_ratio": 1.071171,
+        "same_top_percent": 83.529
+      }
+    ]
+  },
+  "updated_utc": "2026-12-12T08:26:39Z",
+  "windows_direct_io": {
+    "rx570_karlex_cpuonly_directio_bench256": {
+      "artifact": "results/boom_final/windows_rx570/rx570_karlex_cpuonly_directio_bench256.json",
+      "conclusion": "Direct unbuffered IO is slightly faster than mmap CPU-only (5.447 vs 5.301 decode tok/s) but much worse for memory accounting (14.48GB peak RSS, 16.60GB private vs 12.76GB RSS, 3.07GB private). It is rejected as a RAM2 mitigation. Per-request physical disk counters are whole-device upper bounds on an unconstrained 24GB machine and do not represent strict-cap traffic.",
+      "decode_after_ttft_tps_mean": 5.447295135845484,
+      "end_to_end_tps_mean": 4.92696578018295,
+      "peak_private_bytes": 16599748608,
+      "peak_rss_bytes": 14479036416,
+      "physical_disk_read_bytes_total_delta": 491362304,
+      "status": "measured",
+      "ttft_seconds_mean": 4.963108677779221
+    }
+  },
+  "windows_hybrid_final_avx2_smoke": {
+    "answer": "391",
+    "artifact": "results/boom_final/windows_rx570/hybrid_final_avx2_smoke.log",
+    "boundary": "short smoke only; not speed evidence",
+    "status": "PASS_EXACT_17X23"
+  },
+  "windows_hybrid_final_release_transfer": {
+    "artifact": "results/boom_final/windows_rx570/hybrid_final_download.log",
+    "destination": "E:/qwen4-boom-models/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "note": "All release-C parts hash-verified and exact target hash matched on Windows; existing Q8 mmproj reused.",
+    "package_model_bytes": 19761910616,
+    "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "status": "PASS_EXACT_TARGET_HASH_AND_SIZE",
+    "target_size_bytes": 19147716088
+  },
+  "windows_q2opt_release_transfer": {
+    "destination": "E:/qwen4-boom-models/Qwen4-Boom-q2pleopt-fusediq-denseq6-bfimatrix-finalcandidate.gguf",
+    "download_log": "E:/qwen4-boom-final/results/q2opt_release_download.log",
+    "package_model_bytes": 19907602400,
+    "status": "PASS_EXPERIMENTAL_CANDIDATE_TRANSFER",
+    "target_sha256": "99f4a4e10ed13a9d40ddecb8e57d9fcaca7b6d9c9b8f1f3609d149c71bef9e35",
+    "target_size_bytes": 19293407872
+  },
+  "windows_q3d6_release_transfer": {
+    "artifact": "results/boom_final/windows_rx570/q3d6_release_download.log",
+    "mmproj_reused": "E:/qwen4-boom-models/mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+    "note": "All 13 split parts were individually hash-verified before append; assembled target hash/size matched exactly; package under 20,000,000,000 bytes.",
+    "package_model_bytes": 19409902624,
+    "sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
+    "size_bytes": 18795708096,
+    "status": "PASS",
+    "target": "E:/qwen4-boom-models/Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf"
+  },
+  "rx570_hybrid_final_cpuonly_avx2_control_256x3_rerun": {
+    "artifact": "results/boom_final/windows_rx570/rx570_hybrid_final_cpuonly_avx2_bench256_rerun.json",
+    "status": "PASS_9OF9_256_TOKENS_AVX2_VISION_AFFINITY",
+    "decode_after_ttft_mean": 4.911146518546596,
+    "decode_after_ttft_warm_repeat1_2_mean": 5.117216114188233,
+    "end_to_end_mean": 4.321240964660116,
+    "end_to_end_warm_repeat1_2_mean": 4.558836329204277,
+    "ttft_seconds_mean": 7.409568244452304,
+    "peak_rss_bytes": 13439676416,
+    "peak_private_bytes": 3199844352,
+    "physical_disk_read_bytes_total_delta": 15336198656,
+    "note": "immediate rerun after q3d6 benchmark; corrects the first 6.098 run that was partially inflated by page-cache state"
+  },
+  "rx570_q3d6_cpuonly_avx2_control_256x3": {
+    "artifact": "results/boom_final/windows_rx570/rx570_q3d6_cpuonly_avx2_bench256.json",
+    "status": "PASS_9OF9_256_TOKENS_AVX2_VISION_AFFINITY",
+    "decode_after_ttft_mean": 5.1032719565807945,
+    "decode_after_ttft_warm_repeat1_2_mean": 5.410375530304503,
+    "end_to_end_mean": 4.486576741806617,
+    "end_to_end_warm_repeat1_2_mean": 4.805204572903636,
+    "ttft_seconds_mean": 7.322471722226409,
+    "peak_rss_bytes": 13958946816,
+    "peak_private_bytes": 3134529536,
+    "physical_disk_read_bytes_total_delta": 10797325824,
+    "note": "same AVX2 binary, mmproj vision profile, threads and affinity as final hybrid"
+  },
+  "rx570_karlex_cpuonly_avx2_mmproj_control_256x3": {
+    "artifact": "results/boom_final/windows_rx570/rx570_karlex_cpuonly_avx2_mmproj_bench256.json",
+    "status": "PASS_9OF9_256_TOKENS_AVX2_VISION_AFFINITY",
+    "decode_after_ttft_mean": 4.138931214649116,
+    "decode_after_ttft_warm_repeat1_2_mean": 4.262060458680906,
+    "end_to_end_mean": 3.7029934007139267,
+    "end_to_end_warm_repeat1_2_mean": 3.8482124981917067,
+    "ttft_seconds_mean": 7.377006488887774,
+    "peak_rss_bytes": 12082339840,
+    "peak_private_bytes": 3062697984,
+    "physical_disk_read_bytes_total_delta": 8238579712,
+    "note": "vision-matched KarLex control; fixes the earlier no-mmproj mismatch"
+  },
+  "rx570_corrected_avx2_vision_affinity_comparison": {
+    "status": "MEASURED_WINDOWS_RX570_AVX2_CONTROLLED",
+    "hybrid_decode_all_vs_karlex_percent": 18.6576,
+    "hybrid_decode_warm_vs_karlex_percent": 20.0597,
+    "q3d6_decode_all_vs_karlex_percent": 23.2901,
+    "q3d6_decode_warm_vs_karlex_percent": 26.9359,
+    "hybrid_decode_warm_vs_q3d6_percent": -5.4198,
+    "conclusion": "Final hybrid and q3d6 are both faster than vision-matched KarLex under identical AVX2/vision/affinity settings, but final hybrid is slightly slower than q3d6 in the cache-controlled rerun; the initial 6.098 vs 6.193 comparison was not a valid apples-to-apples proof.",
+    "boundary": "9 requests x 256 tokens x 3 tasks; Windows/RX570 CPU-only; physical disk counters are whole-device upper bounds"
+  },
+  "local_windows_cleanup": {
+    "manifest": "results/boom_final/cleanup/local_windows_cleanup_manifest.json",
+    "status": "COMPLETED_ASSISTANT_CREATED_WEIGHTS_ONLY",
+    "logical_bytes_freed_total": 41687828800,
+    "independent_audit_after": "results/boom_final/windows_rx570/karoX_independent_audit_after_cleanup.txt",
+    "audit_e_free_gib_after": 111.72,
+    "audit_unique_large_file_logical_bytes_after": 39055321528,
+    "deleted": [
+      "incomplete fused-q2k-speed copy 3598712832",
+      "q2opt 19293407872",
+      "q3d6 18795708096"
+    ],
+    "preserved": [
+      "best hybrid candidate",
+      "KarLex fallback",
+      "vision mmproj",
+      "runtime/build/sources",
+      "all benchmark/test results"
+    ]
+  },
+  "denseq3_activation_weight_reduction_experiment": {
+    "status": "REJECTED_QUALITY",
+    "model": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq3-pleq1-bfimatrix-noNextn.gguf",
+    "size_bytes": 18349426368,
+    "sha256": "48d412645317a148ef4f265b167cce0e0251c0d45a99904edd50fe61a9c01f74",
+    "heldout_ppl": 8.8612,
+    "heldout_ppl_stderr": 0.51391,
+    "teacher_kld_mean_2chunk": 0.533147,
+    "teacher_same_top_percent_2chunk": 79.804,
+    "note": "q3_K broad dense backbone compression saves only about 446MiB versus q3d6 but causes severe quality loss; dense backbone is highly sensitivity-limited",
+    "weight_error_probe": "results/boom_final/dense_q3_activation_weighted_error.json"
+  },
+  "routing_locality_trace_analysis": {
+    "artifact": "results/boom_final/routing_traces_t4/routing_locality_analysis.json",
+    "status": "MEASURED_T4_TRACE_FREQUENCY_NOT_RX570",
+    "key_result": "per-layer top64 frequency hotset covers about 88.6-93.9% routed bytes but needs about 2.71-2.73GiB resident expert bytes and still misses 21.9-40.7MB/token; top128 nearly eliminates expert misses but needs 4.11-5.02GiB before dense backbone",
+    "implication": "expert quantization must become roughly 2-3x smaller before locality-aware hot tiers can fit strict RAM, which motivates IQ1/IQ2 expert experiments"
+  },
+  "expert_weight_redundancy_probe": {
+    "artifact": "results/boom_final/expert_weight_redundancy_probe.json",
+    "status": "WEIGHT_CORRELATION_PROBE_NOT_DOWNSTREAM_CAUSALITY",
+    "key_result": "sampled BF16 expert weights have very low cross-expert/cross-layer correlation (mean abs about 0.008-0.010); naive shared bases across expert IDs/layers are unsupported",
+    "implication": "do not repeat global low-rank/shared-expert compression without joint adaptation that creates such structure"
+  }
+}

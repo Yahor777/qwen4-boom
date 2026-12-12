@@ -1,0 +1,153 @@
+{
+  "phase": "2C",
+  "decision": "NO_GO_PRODUCTION_RUNTIME_AND_STOP_CURRENT_RESEARCH_SERIES",
+  "branch": "devin/phase2c-sensitivity-codec",
+  "base_commit": "39b8248cc8cef4fffac51e2722d8308183898406",
+  "main_modified": false,
+  "merge_performed": false,
+  "experiment_budget": {
+    "max_seconds": 3600,
+    "elapsed_seconds_at_json_creation": 2037,
+    "within_budget_at_json_creation": true,
+    "training_started": false,
+    "paid_resources_used": false
+  },
+  "original_constraints_unchanged": true,
+  "reference_model_scope": "IQ3_XXS core + BF16 PLE surrogate, not original BF16 model",
+  "sensitivity_codec": {
+    "best_scalar_blockdiag_mean_improvement_vs_rms": {
+      "1bit": 0.00675,
+      "2bit": 0.01317
+    },
+    "lowrank_result": "rank-4/8/16/32 approximations are worse than full block-diagonal surrogate",
+    "vq_results": {
+      "vq4d_4bit_vs_scalar1_mean_ratio": 0.9843586582978769,
+      "vq4d_8bit_vs_scalar2_mean_ratio": 0.9532136958326948
+    },
+    "mixed_allocation_energy_vs_random_ratio": 1.0021281624936973,
+    "screen_threshold": 0.2,
+    "screen_passed": false,
+    "verdict": "NO-GO as breakthrough; cheap methods stopped per protocol"
+  },
+  "ple_storage": {
+    "rows": 160003584,
+    "scalar1_bytes": 2880064512,
+    "vq4d4_bytes_before_tiny_metadata": 2560057344,
+    "mixed_mean_bytes_before_index_overhead": 3492878000,
+    "scalar2_bytes": 5440121856,
+    "candidate_under_3500000000_validated": false
+  },
+  "math_probe": {
+    "aligned_tasks_evaluated": 22,
+    "aligned_tasks_skipped_unequal_answer_length": 8,
+    "scalar1": {
+      "base_accuracy": 0.8636363636363636,
+      "quantized_accuracy": 0.9090909090909091,
+      "mean_correct_answer_lp_delta": -0.16889465555115457,
+      "correct_answer_lp_ci95": [
+        -0.3658515654824316,
+        0.008072253306196944
+      ],
+      "mean_margin_delta": -0.20684008087070732,
+      "margin_ci95": [
+        -0.3965476804538198,
+        -0.007056373782521424
+      ]
+    },
+    "scalar2": {
+      "base_accuracy": 0.8636363636363636,
+      "quantized_accuracy": 0.8636363636363636,
+      "mean_correct_answer_lp_delta": 0.04214082522423997,
+      "correct_answer_lp_ci95": [
+        -0.07047508606465278,
+        0.14276063603291397
+      ],
+      "mean_margin_delta": -0.06981820065682497,
+      "margin_ci95": [
+        -0.25408288905488335,
+        0.103065284632052
+      ]
+    },
+    "free_form_solving_accuracy": "INCONCLUSIVE/BLOCKED; constrained teacher-forced selection is not generation accuracy",
+    "head12_single_head_mean_correct_lp_delta": -0.11020007735734877,
+    "head12_ci95": [
+      -0.2632178138010286,
+      -0.006576664979728537
+    ],
+    "dominant_head_proven": false
+  },
+  "bandwidth": {
+    "tokens": 512,
+    "distinct_routed_bytes": 8440897536,
+    "first_use_mb_per_token": 16.486128,
+    "first_use_bandwidth_only_tokens_per_s": 6.065705664786783,
+    "batch32_cross_window_lru": {
+      "1GiB": {
+        "miss_mb_per_token": 89.557264,
+        "tokens_per_s": 1.1166040088049138,
+        "second_pass_miss_mb_per_token": 89.389616
+      },
+      "4GiB": {
+        "miss_mb_per_token": 33.231232,
+        "tokens_per_s": 3.0092173531213047,
+        "second_pass_miss_mb_per_token": 29.881472
+      }
+    },
+    "required_mb_per_token_for_100tok_at_100MBps": 1.0,
+    "cached_replay_counted_as_new_generation": false,
+    "exact_long_horizon_offline_optimum": "BLOCKED by scalable byte-weighted formulation complexity; evidence already far above target",
+    "verdict": "NO-GO"
+  },
+  "total_feasibility": {
+    "core_routed_expert_bytes_decimal": 12561940480,
+    "core_nonexpert_bytes_decimal": 2964966912,
+    "core_total_file_bytes_decimal": 15537914144,
+    "routed_effective_bits_per_parameter_current": 3.1197916666666665,
+    "required_routed_effective_bits_if_dense_unchanged": {
+      "ple_vq4d4": 1.111386489868164,
+      "ple_scalar1": 1.0319136301676433
+    },
+    "best_confirmed_candidate_prior_phase": "~19.53 GiB / 20.97 decimal GB, WikiText-only evidence",
+    "rx570_measured": false,
+    "verdict": "NO-GO"
+  },
+  "answers": {
+    "math_degradation_concentrated": "PARTIAL/INCONCLUSIVE: heterogeneous token/task effects, no compact causal subset proven",
+    "sensitivity_weighted_scaling_improves_quality": "tensor surrogate only, max ~1.317%, downstream not proven",
+    "new_codec_better_equal_size": "cheap VQ slightly better surrogate (1.56-4.68%), below 20% threshold",
+    "validated_ple_candidate_le_3p5gb": false,
+    "new_routed_expert_compression_path": false,
+    "warm_joint_cache_changes_conclusion": false,
+    "continue_original_research_series": false,
+    "standalone_ple_technology": "only research instrumentation/negative results, not production runtime",
+    "publishable_result": "reproducible negative limits and methodology artifacts",
+    "do_not_repeat_without_new_basis": [
+      "scalar Lloyd variants",
+      "head-level mixed precision",
+      "projection-energy row allocation",
+      "cheap low-rank expert refit",
+      "fixed top-k reduction",
+      "non-cross-window traffic models",
+      "aggregate-only PPL quality claims",
+      "cached replay as throughput evidence"
+    ]
+  },
+  "limitations": [
+    "no original BF16 comparison",
+    "no free-form generation accuracy",
+    "small synthetic aligned probe with filler context",
+    "projection sensitivity is surrogate not full Jacobian",
+    "no RX570/Vulkan benchmark",
+    "long-horizon exact cache optimum not solved"
+  ],
+  "tests": {
+    "command": "PYTHONPATH=src python3 -m pytest tests -q",
+    "passed": 15,
+    "failed": 0
+  },
+  "final_recommendation": "STOP after Phase 2C; do not start Phase 3 automatically; future progress requires training-aware/architecture-level research rather than more post-hoc scalar/cache variants",
+  "integrity": {
+    "bf16_ple_sha256_after_phase2c": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49",
+    "matches_phase2_artifact_hash": true
+  }
+}
