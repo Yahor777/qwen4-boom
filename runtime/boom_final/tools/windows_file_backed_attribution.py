@@ -67,7 +67,7 @@ class PROCESS_MEMORY_COUNTERS_EX(ctypes.Structure):
 
 def implementation_contract() -> dict:
     return {
-        "status": "WINDOWS_PROTOTYPE_SYNTHETIC_VALIDATED_NOT_STRICT_GATE",
+        "status": "WINDOWS_PROTOTYPE_SYNTHETIC_AND_SINGLE_LIVE_LLAMA_VALIDATED_NOT_STRICT_GATE",
         "supported_api_inputs": [
             "VirtualQueryEx/MEMORY_BASIC_INFORMATION Type separates MEM_PRIVATE from MEM_MAPPED/MEM_IMAGE",
             "K32QueryWorkingSetEx/PSAPI_WORKING_SET_EX_INFORMATION detects resident valid pages in the process working set",

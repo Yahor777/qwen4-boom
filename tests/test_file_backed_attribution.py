@@ -109,9 +109,10 @@ def test_linux_synthetic_measurement_passes(tmp_path):
     assert data["private_file_control"]["pagemap_minus_smaps_rss_bytes"] == 0
 
 
-def test_windows_contract_is_concrete_but_unvalidated():
+def test_windows_contract_reflects_coordinator_synthetic_validation():
     contract = winattr.implementation_contract()
-    assert contract["status"] == "WINDOWS_PROTOTYPE_SYNTHETIC_VALIDATED_NOT_STRICT_GATE"
+    assert contract["status"] == "WINDOWS_PROTOTYPE_SYNTHETIC_AND_SINGLE_LIVE_LLAMA_VALIDATED_NOT_STRICT_GATE"
+
     assert any("VirtualQuery" in x for x in contract["supported_api_inputs"])
     assert any("ShareCount" in x or "share-count" in x for x in contract["uncertainties_requiring_windows_validation"])
     if sys.platform != "win32":
