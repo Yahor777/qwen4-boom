@@ -162,6 +162,17 @@ def main(argv=None):
         "proof_boundary": "process I/O counter attribution only; physical SSD sectors and file-backed page-cache residency remain unproven",
     }
 
+    attr_out = outdir / "windows_attribution_synthetic.json"
+    attr_tool = TOOLS / "windows_attribution_synthetic_validation.py"
+    attr_cp = subprocess.run([sys.executable, str(attr_tool), "--output", str(attr_out)], text=True, capture_output=True, timeout=90)
+    attr_doc = json.loads(attr_out.read_text()) if attr_out.exists() else {"status": "MISSING_ATTRIBUTION_JSON", "stdout": attr_cp.stdout, "stderr": attr_cp.stderr}
+    result["checks"]["memory_attribution_scan"] = {
+        "rc": attr_cp.returncode,
+        "validation": attr_doc,
+        "pass": attr_cp.returncode == 0 and attr_doc.get("status") == "PASS_SYNTHETIC_WINDOWS_MEMORY_ATTRIBUTION",
+        "proof_boundary": "synthetic MEM_PRIVATE versus MEM_MAPPED scan validation only; Vulkan ownership and runtime model attribution remain separate",
+    }
+
     pidfile = outdir / "tree_grandchild.json"
     rc, tree_doc = run_guard(outdir, "tree_stop", [sys.executable, str(treechild), str(pidfile)], job_mib=256, wall_limit_s=1.0, timeout=30)
     time.sleep(0.3)
@@ -180,10 +191,10 @@ def main(argv=None):
     passed = all(v.get("pass") for v in result["checks"].values())
     result["status"] = "PASS_SYNTHETIC_WINDOWS_GUARD" if passed else "FAIL_OR_INCONCLUSIVE_SYNTHETIC_WINDOWS_GUARD"
     result["remaining_unproven"] = [
-        "file-backed resident/page-cache attribution inside strict RAM budget",
+        "runtime file-backed resident/page-cache attribution inside strict RAM budget at controlled model execution points",
         "physical SSD sector attribution and throttling",
         "physical-core topology proof rather than logical affinity",
-        "VRAM/driver allocation attribution on RX570",
+        "VRAM/driver allocation attribution on RX570; MEM_PRIVATE is only a candidate category and cannot identify Vulkan ownership",
         "full-model mmap or inference remains prohibited until coordinator integration approval",
     ]
     final_path = outdir / "windows_synthetic_guard_validation.json"
