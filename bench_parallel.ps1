@@ -95,11 +95,12 @@ if (-not $NoGuard) {
         '--max-rss-bytes', "$MaxRssBytes",
         '--min-system-available-bytes', "$MinSystemAvailableBytes",
         '--min-disk-free-bytes', "$MinDiskFreeBytes",
+        '--use-windows-job',
         '--sample-ms', '100'
     )
     if ($MaxReadBps -gt 0) { $baseGuardArgs += @('--max-read-bps', "$MaxReadBps") }
     $guardArgs = $baseGuardArgs + @('--') + @($python) + $cmdArgs
-    Write-Output "Starting guarded parallel benchmark. Guard is diagnostic enforcement: RSS/system-memory/disk-free polling; file-backed cache, VRAM, physical SSD sectors and PCIe remain separate unproven attribution."
+    Write-Output "Starting guarded parallel benchmark. Guard uses a Windows Job Object private-memory hard cap plus RSS/system-memory/disk-free polling; file-backed cache, VRAM, physical SSD sectors and PCIe remain separate unproven attribution."
     & $python @guardArgs
 } else {
     Write-Output 'WARNING: running parallel benchmark without the resource guard. This is not allowed for full-model experiments under the owner development envelope.'

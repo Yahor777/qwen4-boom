@@ -113,6 +113,7 @@ if (-not $NoGuard) {
         '--max-rss-bytes', "$MaxRssBytes",
         '--min-system-available-bytes', "$MinSystemAvailableBytes",
         '--min-disk-free-bytes', "$MinDiskFreeBytes",
+        '--use-windows-job',
         '--sample-ms', '100',
         '--'
     ) + @($python) + $cmdArgs
@@ -126,11 +127,12 @@ if (-not $NoGuard) {
             '--min-system-available-bytes', "$MinSystemAvailableBytes",
             '--min-disk-free-bytes', "$MinDiskFreeBytes",
             '--max-read-bps', "$MaxReadBps",
+            '--use-windows-job',
             '--sample-ms', '100',
             '--'
         ) + @($python) + $cmdArgs
     }
-    Write-Output "Starting guarded benchmark. Guard is diagnostic enforcement: RSS/system-memory/disk-free polling; file-backed cache, VRAM, physical SSD sectors and PCIe remain separate unproven attribution."
+    Write-Output "Starting guarded benchmark. Guard uses a Windows Job Object private-memory hard cap plus RSS/system-memory/disk-free polling; file-backed cache, VRAM, physical SSD sectors and PCIe remain separate unproven attribution."
     & $python @guardArgs
 } else {
     Write-Output 'WARNING: running benchmark without the resource guard. This is not allowed for full-model experiments under the owner development envelope.'
