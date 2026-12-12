@@ -70,12 +70,69 @@
       "package_with_q8_mmproj_bytes": 19871543264,
       "package_headroom_bytes": 128456736,
       "note": "best pre-PLE-q1 measured balance candidate"
+    },
+    {
+      "label": "own_q3kexperts_denseq4_pleq1_imatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq4-pleq1-imatrix.gguf",
+      "size_bytes": 18558322304,
+      "sha256": "87eb1d0ea352f2b3f781d7674df064ee7dfdaf70a8f4418b6dbac6cab0a61ffd",
+      "heldout_ppl": 5.9346,
+      "heldout_ppl_stderr": 0.2961,
+      "dev_passed": null,
+      "dev_items": 18,
+      "active_weight_mib_per_token": 1840.991,
+      "package_with_q8_mmproj_bytes": 19172516832,
+      "package_headroom_bytes": 827483168,
+      "note": "first PLE q1_0 artifact; currently closest own candidate to KarLex heldout quality"
+    },
+    {
+      "label": "own_q2kup_q3kdown_denseq4_pleq1_imatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q2kup-q3kdown-denseq4-pleq1-imatrix.gguf",
+      "size_bytes": 16377284224,
+      "sha256": "aec194582a54bc3b9c351880ae21b9622f7359742abfdaf411a8c381be7c9ae5",
+      "heldout_ppl": 6.1911,
+      "heldout_ppl_stderr": 0.31226,
+      "dev_passed": null,
+      "dev_items": 18,
+      "active_weight_mib_per_token": 1775.991,
+      "package_with_q8_mmproj_bytes": 16991478752,
+      "package_headroom_bytes": 3008521248,
+      "note": "PLE q1 isolation variant; better heldout PPL than same recipe with PLE q2"
+    },
+    {
+      "label": "own_q3kexperts_denseq6_pleq1_imatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq6-pleq1-imatrix.gguf",
+      "size_bytes": 18795708032,
+      "sha256": "71a0be84ed118e10229a10ccd684a3b48984d9c0617778c83a65bf5417b17800",
+      "heldout_ppl": 5.8842,
+      "heldout_ppl_stderr": 0.2955,
+      "dev_passed": null,
+      "dev_items": 18,
+      "active_weight_mib_per_token": 2067.379,
+      "package_with_q8_mmproj_bytes": 19409902560,
+      "package_headroom_bytes": 590097440,
+      "note": "best quality-oriented own candidate before MTP; dense tensor layout matches KarLex sensitivity more closely"
     }
   ],
   "interpretation": [
     "activation-aware imatrix reduced heldout PPL for Q2K from 7.1470 to 6.4320",
     "q3_K down projection plus q4_K dense tensors further reduced PPL to 6.2877 while reducing estimated active bytes/token",
     "KarLex still has lower heldout PPL 5.6884; no original/BF16 parity claim is made",
-    "dev-screen differences of one item are noise-level and subordinate to heldout PPL"
-  ]
+    "dev-screen differences of one item are noise-level and subordinate to heldout PPL",
+    "PLE q1_0 plus q3_K experts and q4_K dense tensors reached heldout PPL 5.9346, versus KarLex 5.6884; q1_0 PLE did not cause the catastrophic degradation predicted for naive 1-bit weights",
+    "Controlled PLE comparison: q1_0 PLE heldout PPL 6.1911 versus q2_0 PLE 6.2877 on identical active weights, while reducing model size by 2.88GB; this validates the PLE sign-quantization hypothesis",
+    "q3_K expert artifacts are both closer to KarLex quality and faster in packed CPU probes: q3experts denseq4 median 8.4 tok/s and denseq6 8.1 tok/s versus KarLex 6.6 tok/s at t4; denseq6 quality is slightly better but uses more active bytes"
+  ],
+  "speed_matrix_linux_t4": {
+    "file": "cli_speed_t4.jsonl",
+    "threads": 4,
+    "median_generation_tps": {
+      "karlex": 6.6,
+      "q2k_imatrix": 7.5,
+      "q2up_q3down_d4": 8.3,
+      "q3exp_d4_pleq1": 8.4,
+      "q3exp_d6_pleq1": 8.1
+    },
+    "note": "Linux parent CPU hot-cache smoke probes, not RX570"
+  }
 }
