@@ -1,0 +1,22 @@
+Diagnostic-only patch used to capture qwen4exp final hidden rows.
+Do not integrate as a general correctness fix: public embedding stride/reorder semantics still use
+hparams.n_embd_out(); this is valid only for the single-output capture harness in this experiment.
+
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -2508,13 +2508,14 @@ int llama_context::decode(const llama_batch_ext & batch_inp) {
+                         // extract token embeddings
+                         GGML_ASSERT(embd.data != nullptr);
+                         const uint32_t n_embd_out = hparams.n_embd_out();
+-                        float * embd_out = embd.data + n_outputs_prev*n_embd_out;
++                        const uint32_t n_embd_copy = n_outputs > 0 ? ggml_nelements(t_embd)/n_outputs : 0;
++                        float * embd_out = embd.data + n_outputs_prev*n_embd_copy;
+ 
+                         if (n_outputs) {
+                             GGML_ASSERT( n_outputs_prev + n_outputs <= n_outputs_all);
+-                            GGML_ASSERT((n_outputs_prev + n_outputs)*n_embd_out <= (int64_t) embd.size);
+-                            ggml_backend_tensor_get_async(backend_embd, t_embd, embd_out, 0, n_outputs*n_embd_out*sizeof(float));
++                            GGML_ASSERT((n_outputs_prev + n_outputs)*n_embd_copy <= (int64_t) embd.size);
++                            ggml_backend_tensor_get_async(backend_embd, t_embd, embd_out, 0, n_outputs*n_embd_copy*sizeof(float));
+                         }
+                     } break;
