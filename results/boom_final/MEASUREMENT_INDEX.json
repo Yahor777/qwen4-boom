@@ -18,7 +18,7 @@
     {
       "artifact": "karlex_llama_bench_t8.log",
       "status": "MEASURED",
-      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 \u00b1 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
+      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 ± 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
       "boundary": "not RX570, not Vulkan, not target RAM envelope"
     },
     {
@@ -60,7 +60,7 @@
     {
       "artifact": "lamq_cuda_smoke.json",
       "status": "MEASURED",
-      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 \u00d7 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
+      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 × 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
       "boundary": "CUDA/T4 research evidence only; not target Windows/RX570 gate; split mobile pack with Triton FWHT fallback (ninja absent)"
     },
     {
@@ -280,6 +280,26 @@
       "bench_cache512_share0p5_c2048_gen_tok_s": "15.3 (cold OS cache) / 20.3 (warm OS cache)",
       "bench_cache512_share0p5_c2048_peak_vram_mib": 3038,
       "bench_cache512_share0p5_c2048_hit_rate_pct": 40.57
+    }
+  },
+  "release_20261212_a_paired_dev_screen_q3d6_vs_karlex_t4": {
+    "id": "release_20261212_a_paired_dev_screen_q3d6_vs_karlex_t4",
+    "timestamp_utc": "2026-12-12T04:31:00Z",
+    "hardware_label": "CUDA_T4_SM75_NOT_RX570",
+    "eval_label": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST",
+    "release_tag": "boom-final-20261212-a",
+    "release_status": "DISTRIBUTION_FALLBACK_VERIFICATION_NOT_RELEASE_GO",
+    "artifacts": [
+      "results/boom_final/release_20261212_a_t4_verify/PAIRED_DEV_SCREEN_Q3D6_VS_KARLEX_T4.json",
+      "results/boom_final/release_20261212_a_t4_verify/dev_screen_q3d6_release_20261212_a_t4/QUALITY_DEV_SUMMARY.json",
+      "results/boom_final/release_20261212_a_t4_verify/dev_screen_q3d6_release_20261212_a_t4/QUALITY_DEV_RAW.jsonl",
+      "results/boom_final/release_20261212_a_t4_verify/dev_screen_karlex_control_t4/QUALITY_DEV_SUMMARY.json",
+      "results/boom_final/release_20261212_a_t4_verify/dev_screen_karlex_control_t4/QUALITY_DEV_RAW.jsonl"
+    ],
+    "summary": {
+      "q3d6_release": "16/18 (88.89%), failed=[math_train, code_squares], wall=31.41s, peak_vram=3128MiB, peak_rss=21279.8MiB",
+      "karlex_control": "16/18 (88.89%), failed=[code_squares, en_bat_ball], wall=42.35s, peak_vram=3042MiB, peak_rss=14644.0MiB",
+      "paired_diffs": "q3d6 PASS / karlex FAIL: en_bat_ball; q3d6 FAIL / karlex PASS: math_train; both FAIL: code_squares"
     }
   }
 }
