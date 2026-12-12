@@ -1,0 +1,14 @@
+{
+ "schema": "qwen4-boom.architecture-inventory.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "findings": {
+  "architecture": "qwen4exp (custom experimental); GGUF general.name Qwen4-35B-A3B",
+  "vision": "NO vision/mmproj/vit tensors in ANY of the 3 BF16 shards \u2014 vision gate untestable with this weight package as-is; vision component either absent or separate artifact not in candidate/teacher",
+  "ple": "per_layer_token_embd.weight present as single tensor in shard3 \u2014 PLE exists, included in active-scan accounting discussions",
+  "mtp": "blk.40.* tensors (30) in shard2 \u2014 nextn MTP head present in weights",
+  "llamacpp_reduced_forward": "llama.cpp emits 'unused tensor' warnings for hc_attn_*/hc_ffn_*/indexer.*/blk.40.* \u2014 the executed forward SKIPS hybrid-compression attention components, indexer and MTP. Teacher/student measurements internally consistent (same reduced forward both sides) but absolute BF16-quality claims are bounded to the reduced architecture; this affects ALL downstream measurements program-wide including other lanes",
+  "implication_for_mtp_speed": "MTP head tensors exist in weights but are not executed \u2014 accepted-token rate measurements using speculative MTP require runtime support for those tensors, currently absent"
+ },
+ "evidence_boundary_note": "all quality-lane downstream KLD/PPL measurements compare reduced-forward vs reduced-forward; no measurement in the program reflects the full hc-attention architecture"
+}
