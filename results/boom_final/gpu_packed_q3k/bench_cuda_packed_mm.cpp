@@ -14,7 +14,7 @@
 
 int main(int argc, char ** argv) {
     if (argc < 5) {
-        fprintf(stderr, "usage: %s type input output batch [reps] [iters]\n", argv[0]);
+        fprintf(stderr, "usage: %s type input output batch [reps] [iters] [warmup]\n", argv[0]);
         return 2;
     }
     ggml_type type = GGML_TYPE_COUNT;
@@ -29,7 +29,8 @@ int main(int argc, char ** argv) {
     const int64_t batch = atoll(argv[4]);
     const int reps = argc > 5 ? atoi(argv[5]) : 8;
     const int iters = argc > 6 ? atoi(argv[6]) : 100;
-    if (type == GGML_TYPE_COUNT || nin <= 0 || nout <= 0 || batch <= 0 || reps <= 0 || iters <= 0) return 2;
+    const int warmup = argc > 7 ? atoi(argv[7]) : 5;
+    if (type == GGML_TYPE_COUNT || nin <= 0 || nout <= 0 || batch <= 0 || reps <= 0 || iters <= 0 || warmup < 0) return 2;
 
     ggml_time_init();
     ggml_backend_load_all();
@@ -93,7 +94,7 @@ int main(int argc, char ** argv) {
         return 6;
     }
 
-    for (int i = 0; i < 5; i++) ggml_backend_graph_compute(backend, gf);
+    for (int i = 0; i < warmup; i++) ggml_backend_graph_compute(backend, gf);
     ggml_backend_synchronize(backend);
     auto t0 = std::chrono::steady_clock::now();
     int ok = 1;
@@ -115,8 +116,8 @@ int main(int argc, char ** argv) {
         fnv ^= bits;
         fnv *= 1099511628211ULL;
     }
-    std::printf("{\"type\":\"%s\",\"input\":%lld,\"output\":%lld,\"batch\":%lld,\"weight_bytes_per_mat\":%.0f,\"reps\":%d,\"iters\":%d,\"ok\":%d,\"seconds\":%.9f,\"us_per_mat\":%.3f,\"packed_weight_gbps\":%.3f,\"flops_gflops\":%.3f,\"out_fnv\":\"%016llx\",\"out0\":%.9g,\"out0_finite\":%d}\n",
-        ggml_type_name(type),(long long)nin,(long long)nout,(long long)batch,weight_bytes,reps,iters,ok,sec,
+    std::printf("{\"type\":\"%s\",\"input\":%lld,\"output\":%lld,\"batch\":%lld,\"weight_bytes_per_mat\":%.0f,\"reps\":%d,\"iters\":%d,\"warmup\":%d,\"ok\":%d,\"seconds\":%.9f,\"us_per_mat\":%.3f,\"packed_weight_gbps\":%.3f,\"flops_gflops\":%.3f,\"out_fnv\":\"%016llx\",\"out0\":%.9g,\"out0_finite\":%d}\n",
+        ggml_type_name(type),(long long)nin,(long long)nout,(long long)batch,weight_bytes,reps,iters,warmup,ok,sec,
         sec*1e6/(reps*iters),total_weight_bytes/sec/1e9,flops/sec/1e9,(unsigned long long) fnv,out_host.empty() || !std::isfinite(out_host[0]) ? 0.0f : out_host[0],out_host.empty()?0:std::isfinite(out_host[0]));
     ggml_backend_free(backend);
     return ok ? 0 : 1;
