@@ -4,7 +4,7 @@ param(
     [string]$Mmproj,
     [string]$ProfilePath = "$PSScriptRoot/runtime/boom_final/ready_profile.json",
     [string]$LlamaServer,
-    [string]$BuildDir = "E:\qwen4-boom-llama.cpp-build",
+    [string]$BuildDir = "E:\qwen4-boom-llama.cpp-build-stream-avx2",
     [string]$WeightsRoot = "E:\qwen4-boom-models",
     [string]$OutputDir = '.\qwen4-boom-final-benchmark',
     [int]$Runs = 3,

@@ -1,6 +1,6 @@
 param(
     [string]$WeightsRoot = "E:\qwen4-boom-models",
-    [string]$BuildDir = "E:\qwen4-boom-llama.cpp-build",
+    [string]$BuildDir = "E:\qwen4-boom-llama.cpp-build-stream-avx2",
     [string]$OutputDir = ".\qwen4-boom-strict-validation",
     [int]$Threads = 2,
     [string]$GpuLayers = '99',

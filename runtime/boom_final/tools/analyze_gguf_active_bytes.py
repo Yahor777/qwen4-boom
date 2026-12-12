@@ -101,7 +101,43 @@ def main():
             rows=int(t.shape[1]); row_bytes=float(t.n_bytes)/rows if rows else 0.0
             ple_sparse.update({'status':'estimated_logical_row_bytes_only','row_bytes':row_bytes,'logical_bytes_per_token':row_bytes*ple_n_heads*max(1,len(ple_layers)),'table_rows':rows})
         elif t.name == 'per_layer_token_embd.packed':
-            ple_sparse.update({'status':'packed_rows_require_header_parse; bounded row size 18..36 bytes before physical page amplification','logical_bytes_per_token_upper':36.0*ple_n_heads*max(1,len(ple_layers))})
+            try:
+                with open(args.model, 'rb') as f:
+                    f.seek(int(t.data_offset))
+                    header = f.read(128)
+                if len(header) != 128 or header[:8] != b'QPLEH01\x00':
+                    raise ValueError('unsupported packed PLE header')
+                import struct
+                rows, n_q2, ids_off, q1_off, q2_off, total = struct.unpack('<6Q', header[16:64])
+                if rows <= 0 or n_q2 > rows or int(total) != int(t.n_bytes):
+                    raise ValueError('inconsistent packed PLE header')
+                row_payload_bytes = (rows - n_q2)*18 + n_q2*36
+                avg_row_bytes = row_payload_bytes/rows
+                logical = avg_row_bytes*ple_n_heads*max(1,len(ple_layers))
+                q2_frac = n_q2/rows
+                def aligned_expected(row_len, alignment):
+                    return alignment*(1.0 + (row_len - 1)/alignment)
+                row_reads = ple_n_heads*max(1,len(ple_layers))
+                expected_512 = row_reads*((1-q2_frac)*aligned_expected(18,512) + q2_frac*aligned_expected(36,512))
+                expected_4096 = row_reads*((1-q2_frac)*aligned_expected(18,4096) + q2_frac*aligned_expected(36,4096))
+                ple_sparse.update({
+                    'status':'packed_header_exact_logical_rows_physical amplification estimated separately',
+                    'table_rows':int(rows),
+                    'q2_rows':int(n_q2),
+                    'q1_rows':int(rows-n_q2),
+                    'q2_row_fraction':round(n_q2/rows,9),
+                    'average_logical_row_bytes':round(avg_row_bytes,6),
+                    'logical_bytes_per_token':round(logical,3),
+                    'logical_bytes_per_token_upper':36.0*ple_n_heads*max(1,len(ple_layers)),
+                    'directio_read_amplification_estimate':{
+                        'row_reads_per_token':ple_n_heads*max(1,len(ple_layers)),
+                        'approx_512B_aligned_bytes_per_token':round(expected_512,1),
+                        'approx_4096B_aligned_bytes_per_token':round(expected_4096,1),
+                        'boundary':'analytical scattered independent-row estimate only; approximation assumes independent uniformly scattered rows and table-average q2 frequency; exact row crossings, actual traffic q2 frequency, OS/device merging and cache behavior are not measured here'
+                    }
+                })
+            except Exception as exc:
+                ple_sparse.update({'status':'packed_header_parse_failed_upper_bound_only','error':repr(exc),'logical_bytes_per_token_upper':36.0*ple_n_heads*max(1,len(ple_layers))})
     kv_bytes_per_token=0
     if full_attn_layers and kv_heads and attn_key_len and attn_val_len:
         kv_bytes_per_token=len(full_attn_layers)*kv_heads*(attn_key_len+attn_val_len)*2
@@ -142,7 +178,7 @@ def main():
       'layers':layer_rows,
       'notes':[
         'routed expert bytes scaled linearly by expert_used_count/expert_count',
-        'PLE projection weights are counted fully per token; PLE table rows are counted only as logical gathered bytes and physical random-read page amplification is not included; blk.40+ MTP/NextN weights are resident footprints and are not counted as target trunk per-token reads',
+        'PLE projection weights are counted fully per token; packed PLE table rows use exact header q1/q2 row sizes for logical gathered bytes, while direct-I/O alignment amplification is reported only as a separate analytical estimate; blk.40+ MTP/NextN weights are resident footprints and are not counted as target trunk per-token reads',
         'KV/indexer cache is reported separately in kv_indexer_architecture; activations, dequantization scratch and runtime workspaces are excluded'
       ]
     }

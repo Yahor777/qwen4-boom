@@ -12,7 +12,7 @@ Release `boom-final-20261212-c`:
 
 `download.ps1` скачивает exact-size/sha256-verified release parts, собирает файл атомарно и не перезаписывает несовпадающий существующий файл.
 
-Runtime: pinned llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` плюс current combined local patch `runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch` (SHA256 `b6702d7954f2e2db54991bb9ef4d756c8e49eece2774a7886abd5f58c7ed84c5`).
+Runtime: pinned llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` плюс current combined local patch `runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch` (SHA256 `e32dfce92a2644b9633b0362e8f7a9d1e25cf0924e94efb6eeeab707a8125d42`).
 
 ## Windows install
 
@@ -25,7 +25,7 @@ powershell -ExecutionPolicy Bypass -File .\download.ps1 -WeightsRoot E:\qwen4-bo
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-`build.ps1` собирает pinned llama.cpp в отдельном build tree и применяет combined patch. Существующие пользовательские build/source directories не считаются доверенными, если их binary/shared-library hashes не совпадают с runtime manifest.
+`build.ps1` по умолчанию использует отдельные assistant-owned paths `E:\qwen4-boom-llama.cpp-stream-worktree` и `E:\qwen4-boom-llama.cpp-build-stream-avx2`, применяет combined patch и не изменяет старый пользовательский checkout `E:\qwen4-boom-llama.cpp`. Если streaming worktree уже существует с отличающимися local changes, скрипт fail-closed отказывается его модифицировать; используйте clean separate `-LlamaCppDir`/`-BuildDir` или восстановите worktree вручную. Существующие пользовательские build/source directories не считаются доверенными, если их binary/shared-library hashes не совпадают с current runtime manifest. На машине владельца текущие streaming binaries после read-only проверки признаны stale относительно canonical patch; до новых correctness/resource claims нужен rebuild.
 
 ## Windows guarded diagnostic start
 

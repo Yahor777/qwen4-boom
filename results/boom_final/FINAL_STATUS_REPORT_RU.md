@@ -1,6 +1,6 @@
 # Qwen4-Boom: итоговый статус
 
-Сформировано автоматически: 2026-12-12T19:22:12Z
+Сформировано автоматически: 2026-12-12T19:38:49Z
 
 ## Решение
 
@@ -45,7 +45,7 @@ Assets: `16`; manifest hash совпадает, размеры и sha256 все�
 .\start.ps1
 ```
 
-`download.ps1` проверяет SHA256 parts и assembled GGUF/mmproj. `build.ps1` применяет текущий combined local patch к pinned llama.cpp. `start.ps1` теперь по умолчанию запускает guarded direct-I/O streamed-expert diagnostic (parallel1, ctx512, batch/ubatch32, 1 GiB MoE cache, resource guard), а не stock mmap. Это всё ещё НЕ strict final gates: измеренная скорость streamed RX570 около 2.2-2.3 tok/s, старый non-streamed fallback около 5 tok/s использовал RSS порядка 12.3-13.2 GiB. Запуск является рабочим fallback/диагностикой, а не RELEASE_GO.
+`download.ps1` проверяет SHA256 parts и assembled GGUF/mmproj. `build.ps1` применяет текущий combined local patch к pinned llama.cpp в отдельных assistant-owned paths `E:\qwen4-boom-llama.cpp-stream-worktree` и `E:\qwen4-boom-llama.cpp-build-stream-avx2`, не изменяя старый пользовательский checkout; noncanonical dirty worktree fail-closed. На машине владельца текущие streaming binaries признаны stale относительно canonical patch, поэтому новые correctness/resource claims требуют rebuild и новых hashes. `start.ps1` теперь по умолчанию запускает guarded direct-I/O streamed-expert diagnostic (parallel1, ctx512, batch/ubatch32, 1 GiB MoE cache, resource guard), а не stock mmap. Это всё ещё НЕ strict final gates: измеренная скорость streamed RX570 около 2.2-2.3 tok/s, старый non-streamed fallback около 5 tok/s использовал RSS порядка 12.3-13.2 GiB. Запуск является рабочим fallback/диагностикой, а не RELEASE_GO.
 
 ## Pareto / главный bottleneck
 

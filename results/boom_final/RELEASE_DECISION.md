@@ -6,7 +6,7 @@
 
 **Решение: BEST_PARTIAL, не RELEASE_GO.**
 
-Собран и проверен реальный рабочий комплект Qwen4-Boom на базе именно Qwen4-35B-A3B. Это не переименованная KarLex: языковые весы локально конвертированы из fused BF16, квантованы собственной sensitivity/BF16-imatrix схемой, PLE-таблица упакована собственным гибридным QPLEH01 codec. NextN/MTP-тензоры не входят в fallback package, потому что measured speed benefit отсутствует/отрицателен, а strict exactness доказан только в controlled fixedsplit/exactfull cloud-CPU runtime, не на RX570/default kernels/long context. Runtime использует pinned llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` плюс current combined local patch `runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch`.
+Собран и проверен реальный рабочий комплект Qwen4-Boom на базе именно Qwen4-35B-A3B. Это не переименованная KarLex: языковые весы локально конвертированы из fused BF16, квантованы собственной sensitivity/BF16-imatrix схемой, PLE-таблица упакована собственным гибридным QPLEH01 codec. NextN/MTP-тензоры не входят в fallback package, потому что measured speed benefit отсутствует/отрицателен, а strict exactness доказан только в controlled fixedsplit/exactfull cloud-CPU runtime, не на RX570/default kernels/long context. Runtime использует pinned llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` плюс current combined local patch `runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch`. Важная provenance-поправка: существующие Windows streaming worktree/binaries на E: после read-only проверки признаны stale относительно canonical patch SHA256 `e32dfce92a2644b9633b0362e8f7a9d1e25cf0924e94efb6eeeab707a8125d42` (нет current fail-closed/alignment частей); их старые результаты остаются historical diagnostics, новые correctness/resource claims требуют rebuild и новых hashes. Артефакт: `results/boom_final/WINDOWS_STREAMING_BUILD_STALENESS_20261212.json`.
 
 Комплект реально скачивается, проходит exact SHA256 на Windows, запускается и отвечает `391` на smoke `17 x 23`. Однако главные strict gates миссии не выполнены: 100 tok/s, RAM 2GiB, SSD 100MB/s в совместном профиле, качество не хуже оригинального BF16, 128K/1M context и 10 активных параллельных запросов. Поэтому честный статус не может быть RELEASE_GO.
 
@@ -172,7 +172,7 @@ Final hybrid Vulkan cache0 validation завершена на RX570: `9/9` valid
 
 - model payload: `19,761,910,616` bytes;
 - Release binaries directory `E:\qwen4-boom-llama.cpp-build-avx2\bin\Release`: `70,935,552` bytes;
-- runtime scripts zip: `60,728` bytes, SHA256 `417747ee29d9468a473e9c9e2c5d6315b2d0620feac71fd6e48888208be9838d`;
+- runtime scripts zip: `476,350` bytes, SHA256 `7de808ceace0569b7f65ae03e9b5385d1d819ce845fef3a2d24e544afa271e6f`;
 - итого минимально необходимое measured файловое footprint: `19,832,906,896` bytes;
 - запас до decimal 20GB: `167,093,104` bytes.
 
@@ -222,16 +222,17 @@ Integrated MTP без дублирования embeddings/output был реал
 
 ## 12a. Интеграционные active-byte diagnostics после `812529d`
 
-Исправлен ledger: `blk.40` MTP/NextN является resident draft и не считается target-trunk scan per accepted output token; dense PLE projections учитываются per-token, sparse PLE gather учитывается отдельно logical-only. Corrected logical active estimates без KV/scratch/physical amplification:
+Исправлен ledger: `blk.40` MTP/NextN является resident draft и не считается target-trunk scan per accepted output token; dense PLE projections учитываются per-token, sparse PLE gather учитывается logical row bytes; для hybrid packed PLE q1/q2 состав теперь парсится exact из QPLEH01 header (`10%` q2 rows, `316.8` logical B/token), а scattered direct-I/O amplification указан отдельно analytical-only (`~8.5 KiB/token` при 512B alignment, `~65.8 KiB/token` при 4096B). Corrected logical active estimates без KV/scratch/physical amplification:
 
 | кандидат | logical active weight bytes/token | package+mmproj bytes | measured quality status |
 |---|---:|---:|---|
 | q3d6 noNextN baseline | 2107.536 MiB | 19,409,902,624 | PPL 5.9156, KLD 0.215371 |
+| q3d6/hybrid packed-PLE fallback | 2107.536 MiB | 19,761,910,616 | PPL 5.8641, KLD 0.217780 |
 | integrated attnqkvq3 + MTP | 2011.911 MiB | 19,703,349,088 | PPL 5.9754, KLD 0.221005 |
 | densemix1 transplant diagnostic | 1787.399 MiB | 19,467,931,488 | PPL 6.0054, KLD 0.245693 |
 | densemix2 hybrid-PLE transplant diagnostic | 1787.399 MiB | 19,819,939,520 | PPL 5.9003, KLD 0.241962 |
 
-Densemix candidates — integration diagnostics, не accepted quality candidates. Densemix1 показывает measured tradeoff: 11.2% less logical active bytes than integrated, but worse PPL/KLD. Densemix2 improves PPL relative to densemix1/q3d6 (`5.9003` против `6.0054/5.9156`) and stays inside the 20B package gate with only `180,060,480` bytes spare, but paired teacher KLD remains materially worse (`0.241962`) than q3d6 (`0.215371`), hybrid fallback (`0.217780`) and integrated (`0.221005`). Therefore neither densemix candidate is selected. Manifests: `results/boom_final/densemix1_quant_manifest.json`, `densemix2_quant_manifest.json`, `PARETO_QUALITY_BYTES_ACTIVE.json`.
+Densemix candidates — integration diagnostics, не accepted quality candidates. Densemix1 показывает measured tradeoff: 11.2% less logical active bytes than integrated, but worse PPL/KLD. Densemix2 improves PPL relative to densemix1/q3d6 (`5.9003` против `6.0054/5.9156`) and stays inside the 20B package gate with only `180,060,480` bytes spare, but paired teacher KLD remains materially worse (`0.241962`) than q3d6 (`0.215371`), hybrid fallback (`0.217780`) and integrated (`0.221005`). Therefore neither densemix candidate is selected. Exact packed-PLE correction makes densemix2 `1,874,223,932.8` logical B/token versus densemix1 `1,874,223,904.0`; rounded MiB remains `1787.399` for both. Manifests/ledgers: `results/boom_final/densemix1_quant_manifest.json`, `densemix2_quant_manifest.json`, `PARETO_QUALITY_BYTES_ACTIVE.json`, `hybrid_fallback_activebytes_v3.json`.
 - decisive numerics control: generic `ngram-simple` speculative verification тоже даёт exact token IDs только `1/3` (`firstdiff 20/64/27`), значит mismatch не специфичен для MTP head. Более сильный control без speculative вообще: если первые 32 generated tokens подать обратно как prefill одним batch и сравнить continuation с incremental generation, exact только `1/3` (`firstdiff 0/32/1`). Это прямое end-to-end доказательство, что текущие kernels/model execution не bitwise batch/incremental invariant. Поэтому strict exact-ID speculative decoding невозможен на текущем execution path независимо от качества draft; нужен batch-invariant kernel/verification design. `-fa off` не исправляет контроль (`1/3`, firstdiff `0/32/26`), значит это не только flash-attention kernel. Token-array input control exact `3/3`, поэтому incremental/prefill mismatch не artefact подачи prompt tokens. Isolated `ggml_mul_mat` q2_K/q3_K/q4_K/q5_K/q6_K/q8_0 batch1/2/4 bitwise exact even with 8 threads, поэтому источник — не generic quantized matmul, а комбинация attention/recurrent/conv/other graph execution numerics. Артефакты: `results/boom_final/ngram_spec_exact_smallcpu.json`, `results/boom_final/incremental_vs_prefill_smallcpu.json`, `results/boom_final/incremental_vs_prefill_faoff_smallcpu.json`.
 - upstream llama.cpp commits `a105b1924` и `0a069810e` показывают, что локальный pinned qwen4exp MTP graph был старой версии: `eh_proj` должен быть одним matmul over all streams/tokens, а `nextn.hnorm` — один RMS over full `hc*n_embd`, not per-stream. Эти исправления применены локально как research patch, но exact IDs всё равно `1/3` из-за общей batch/incremental non-invariance; они остаются полезны для correct draft semantics/acceptance, не как exactness fix.
 - external reduced32k MTP draft был проверен строже на 3 deterministic prompts/64 tokens: exact token IDs `0/3` и exact content `0/3`; ранняя одно-prompt byte-identical проверка была недостаточной и отклоняется как evidence. Divergence маленькие/semantic-near, но strict exactness fail. Пакетная оценка остаётся полезной: q3d6 `18,795,708,096` + rv32 draft `503,115,744` + mmproj `614,194,528` = `19,913,018,368` bytes, запас `86,981,632` до 20GB; final hybrid + тот же draft уже `20,265,026,360`, не проходит. Артефакт: `results/boom_final/external_rv32_mtp_exact_smallcpu.json`.
@@ -282,16 +283,16 @@ Fast exact-packed MRCA falsification pilot 2026-12-12 (layer10, реальные
 | QUALITY_ORIGINAL_NONINFERIOR | FAIL | final PPL `5.8641` vs BF16 teacher `5.4098` |
 | QUALITY_ORIGINAL_SUPERIOR | FAIL | нет превосходства над BF16 teacher |
 | QUALITY_BASE/KarLex parity | MIXED/FAIL | better teacher KLD/same-top, worse heldout PPL |
-| SPEED100_RX570_SINGLE | FAIL | final AVX2 CPU decode `4.911` tok/s cache-controlled rerun |
-| RAM2 | FAIL/strict unverified | peak RSS `13.44GB`, private `3.20GB`; strict page-cache accounting impossible under current layout |
-| VRAM3 | MEASURED PASS by process-dedicated telemetry | final Vulkan cache0 peak `2.90419GiB`; boundary: not full system-wide attribution |
+| SPEED100_RX570_SINGLE | FAIL | current streamed RX570 warm diagnostic `2.22-2.34` tok/s; older nonstreamed AVX2 decode `4.911` tok/s used unsafe high-RSS layout; both orders below `100` |
+| RAM2 | FAIL/strict unverified | best tiny streamed 32-token resident candidate `692.8 MiB` is not final/synchronized; older nonstreamed fallback had RSS `12-13+ GiB`; strict file-backed/cache/VRAM backing attribution unresolved |
+| VRAM3 | PARTIAL/UNVERIFIED | streamed lazy diagnostic device model+context+compute `2.731 GiB` with 1GiB MoE cache; only ~269MiB nominal margin and no full driver/system-wide attribution |
 | CPU2 | PARTIAL | 4 logical threads pinned to logical CPUs 0-3, interpreted as 2 physical cores + SMT |
 | SSD100 | FAIL | strict cap collapse measured on Linux; Windows physical disk traffic far above `1MB/token` budget |
 | VISION | MEASURED FUNCTIONAL PASS | real synthetic-image request passed on RX570; quality benchmark not run |
-| CONTEXT128K | FAIL for joint RAM2/UNVERIFIED standalone | context memory alone measured about `3.19GiB` before weights at 128K, already above RAM2 |
-| CONTEXT1M | FAIL for joint RAM2/UNVERIFIED standalone | context memory alone measured about `25.06GiB` before weights at 1M |
+| CONTEXT128K | FAIL for joint RAM2/UNVERIFIED standalone | owner q4 KV+indexer layout arithmetic alone `0.879 GiB`/sequence before weights/recurrent overhead; older runtime BF16 context estimate `3.19 GiB`; compact layout required |
+| CONTEXT1M | FAIL for joint RAM2/UNVERIFIED standalone | owner q4 KV+indexer layout arithmetic alone `7.031 GiB`/sequence before weights/recurrent overhead; older runtime BF16 estimate `25.06 GiB`; incompatible with strict memory |
 | PARALLEL10_ACTIVE | MEASURED SHORT PASS / LONG UNVERIFIED | 10/10 short sentinel requests completed with no cross-talk; aggregate only `2.749` tok/s |
-| SPEC_EXACT | FAIL for MTP, disabled by default | measured token-sequence mismatch and no speedup |
+| SPEC_EXACT | UNPROVEN ON TARGET, disabled by default | controlled fixedsplit/exactfull cloud CPU integrated/external MTP exact `3/3` short controls, but RX570/default-kernel/long-context parity open and measured speed break-even/negative |
 | JOINT_PROFILE | FAIL | RAM/SSD/speed combination not met |
 | COMPETITOR_PARETO | PARTIAL | smaller + better teacher fidelity than KarLex, worse heldout PPL |
 
