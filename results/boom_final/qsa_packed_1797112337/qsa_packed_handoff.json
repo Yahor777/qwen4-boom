@@ -21,7 +21,8 @@
   "rollback_interface_contract": "results/boom_final/qsa_packed_1797112337/rollback_interface_contract.json",
   "endtoend_reproduction": "results/boom_final/qsa_packed_1797112337/endtoend_reproduction.json",
   "concurrent_decode_32768x4": "results/boom_final/qsa_packed_1797112337/concurrent_32768x4_t8_decode.json",
-  "fp16_prescreen_validation": "results/boom_final/qsa_packed_1797112337/fp16_prescreen_validation.json"
+  "fp16_prescreen_validation": "results/boom_final/qsa_packed_1797112337/fp16_prescreen_validation.json",
+  "cache_quantization_ledger": "results/boom_final/qsa_packed_1797112337/cache_quantization_feasibility_ledger.json"
  },
  "base_model": "synthetic qwen4exp-moe.gguf control checkpoint; real target remains Qwen4-35B-A3B teacher-only",
  "branch_or_worktree": "devin/boom-worker-qsapacked-1797112337 based on devin/boom-final-integration-b65086 e947938",
@@ -520,7 +521,8 @@
    "conclusion": "single-request 8192 decode in concurrent harness: packed stable 3.76-3.83ms vs dense stable 2.63-2.71ms \u2014 ratio ~1.4x, note earlier bench harness measured larger 2.5x ratio at same scale (6.6 vs 2.7ms): harness-dependent absolute numbers, consistent direction packed-slower; strict-gate-relevant negative for naive CPU implementation; memory savings unchanged",
    "ratio_packed_over_dense": 1.42
   },
-  "fp16_prescreen_validated": "fp16 prescreen + fp32 rescore recovers exact fp32 top-k in 100% of sampled queries on captured tensors \u2014 rank-1 optimization hypothesis validated operator-level"
+  "fp16_prescreen_validated": "fp16 prescreen + fp32 rescore recovers exact fp32 top-k in 100% of sampled queries on captured tensors \u2014 rank-1 optimization hypothesis validated operator-level",
+  "cache_quantization": "q8_0 K+V works in packed path: 29% ctx memory reduction, near-lossless K-only proxy; recurrent SSM state has NO quantization control (hardcoded F32) \u2014 BLOCKER class"
  },
  "packed_graph": {
   "error_handling": "GGML_ASSERT fail-closed on shape/type mismatch; transposed-V supported only for F32/F16 scalar access; quantized transposed fail-closed",
