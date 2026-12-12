@@ -81,16 +81,23 @@
       "128": 17.264934475
     },
     "interpretation": "Even a perfect draft that always accepted 64 output tokens per full target scan would still require about 34.5 MB logical active traffic per output token before physical read amplification, PLE, KV, PCIe/cache and dense residency overhead. This is 34.5x the strict SSD budget; measured real MTP is far from perfect and can be net negative.",
-    "quality_compression_wall": "topK reduction, ordinary cache tuning, broad width reduction, correction/re-encoding, cross-expert sharing, simple PTQ allocation and low-rank/shared bases have measured or information-theoretic negative evidence in PR55; no validated 100x active-byte reduction route remains"
+    "quality_compression_wall": "topK reduction, ordinary cache tuning, broad width reduction, correction/re-encoding, cross-expert sharing, simple PTQ allocation and low-rank/shared bases have measured or information-theoretic negative evidence in PR55; no validated 100x active-byte reduction route remains",
+    "representation_independent_expert_traffic_floor": {
+      "assumption": "all 320 routed expert reads/token encoded at entropy-perfect 1 bit/weight",
+      "mb_per_token": 125.83,
+      "ratio_vs_1mb_per_output_token": 125.83,
+      "source": "results/devin2/cascade/REPRESENTATION_TRAFFIC_FLOOR.json",
+      "interpretation": "proof-level topology wall for full-expert streaming; dense/state/traffic amplification not included"
+    }
   },
   "decision": {
-    "joint_gate": "FAIL/NO_RELEASE_GO",
+    "joint_gate": "FAIL/NO_RELEASE_GO_OVERNIGHT_BEST_PARTIAL_ONLY",
     "best_use": "preserve as best partial fallback and diagnostic baseline only",
-    "required_for_any_future_go": "fundamental compressed execution/active-byte reduction plus exact high-amortization verification, validated quality, memory, SSD, speed, context and concurrency simultaneously on target hardware",
+    "required_for_any_future_go": "fundamentally different compact resident functional representation and compressed long-context state, jointly validated on target hardware; representation-only quantization, depth truncation, posthoc adapters, sparse blocks, cache tuning, or packed QSA alone are measured closed/insufficient",
     "architecture_requirement": "compact resident inference core inside strict memory, with cold teacher/package access rare enough to fit <=1MB/accepted token and compressed long-context state; streaming full MoE plus local corrections is not a credible simultaneous route"
   },
   "boundary": "Measured values are labeled by host/config and are not extrapolated into success. Oracle arithmetic is analytical and deliberately optimistic; it is not a measured speed claim.",
-  "updated_utc": "2026-12-12T21:10:17Z",
+  "updated_utc": "2026-12-12T22:08:50Z",
   "coordinator_update_b65086": {
     "active_integration": "https://github.com/Yahor777/qwen4-boom/pull/65",
     "new_measured_evidence": {
@@ -103,5 +110,24 @@
     "updated_wall_interpretation": "posthoc correction of the full 35B streaming model is further weakened; any plausible GO route now requires an architecture-changing compact resident core plus exact multi-token amortization and rare/amortized cold teacher memory access",
     "critical_path": "results/boom_final/CRITICAL_PATH.md",
     "next_executable_step": "results/boom_final/NEXT_EXECUTABLE_STEP.md"
+  },
+  "coordinator_update_b65086_overnight": {
+    "active_integration": "https://github.com/Yahor777/qwen4-boom/pull/65",
+    "new_measured_evidence": {
+      "representation_independent_traffic_floor": "Devin2 proof-grade arithmetic: even entropy-perfect 1bpw coding of all 320 expert reads/token is 125.83 MB/token, 125.83x the <=1MB/accepted-token budget at 100 tok/s, before dense/state bytes; representation efficiency cannot close strict traffic gap.",
+      "exact_long_context_state": "Devin3 packed-vs-dense QSA ledger: persistent K/V+indexer state is identical packed/dense, 1344 B/token/layer synthetic; derived 10-sparse-layer projection ~1.762GB at 1x128K, ~17.616GB at 10x128K, ~14.093GB at 1M before weights; exact layout cannot meet RAM gate.",
+      "packed_qsa_runtime": "dense-vs-packed same-checkpoint logits agree within max_abs 1.25e-6 tolerance on synthetic F32 control, but packed saves transient compute memory only and exact top-k scoring remains dense-cost; compressed retrieval is approximate on diffuse attention.",
+      "production_fallback_package_census": "exact local fallback package 19,761,910,616 B passes package byte gate narrowly: language 19,147,716,088 B + mmproj 614,194,528 B; routed experts 13.841GB, packed PLE 3.232GB, nonexpert/nonple language 2.074GB. This differs from Devin2 UD-Q3_K_XL census and must not be mixed.",
+      "depth_derivative_screen": "untrained depth-truncated derivatives catastrophic on mixed corpus: prefix8 PPL 105908, prefix16 72704, prefix24 85726, prefix32 11973 vs full teacher 3.9487; endblocks8/depthspread8 worse at 262754/374086. Zero-training depth removal is closed.",
+      "crosslayer_stitching_screen": "prefix8 hidden-state affine/lowrank correction overfits: train/all-row target PPL improves but validation remains 17.8k-46.3k vs teacher 3.94 and teacher KLD validation ~9-10; shuffled channel control nearly matches teacher-fit channel control, so no validated semantic correction structure.",
+      "sparse_expert_oracle": "layer10 oracle hidden-channel/block structure shows high-dimensional diffuse activation and low temporal reuse; supports Devin4 block-sparse FAIL and is not an operator/quality positive."
+    },
+    "artifact_caveats": {
+      "reduced_forward": "Devin2 architecture inventory reports llama.cpp skips hc_attn/indexer/blk40 tensors; downstream comparisons are reduced-vs-reduced, not full architecture proof.",
+      "vision": "local mmproj artifact exists separately, but vision runtime quality remains unverified; no claim that vision gate is testable end-to-end.",
+      "cloud_hardware": "CUDA/T4 or cloud CPU measurements are diagnostics only, never RX570/Windows target proof."
+    },
+    "updated_wall_interpretation": "Strict simultaneous gates now have independent proof-grade walls in at least two dimensions for the full streaming/exact topology: representation-independent expert traffic exceeds SSD budget by >=125x even at impossible-perfect 1bpw, and exact long-context state exceeds memory before weights. Remaining research is therefore limited to architecture-changing compressed recurrent/retrieval state plus a compact resident functional core; no measured candidate currently validates that route.",
+    "worker_coordination": "Devin2 quality synthesis/verification, Devin3 PR67 packed QSA evidence/manifest, Devin4 runtime fault/execution-cost ledger were explicitly coordinated from this session without restart."
   }
 }

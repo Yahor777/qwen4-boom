@@ -1,0 +1,54 @@
+{
+ "schema": "qwen4-boom.mixed-precision-allocation-pilot.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "verdict": "LOCALLY POSITIVE with honest tail cost \u2014 frequency-weighted allocation (hot50 q4/cold50 q2) at +3.6% bytes cuts local mixture error 36% vs uniform q3; hot25 variant at -10% bytes matches uniform. BUT improvement concentrated in hot-dominated rows; rare-domain tails slightly worse",
+ "exact_byte_ledger_per_expert": {
+  "q2_K": 1032192,
+  "q3_K": 1351680,
+  "q4_K": 1769472
+ },
+ "local_results_student_states": {
+  "uniform_q2": 0.3908,
+  "uniform_q3": 0.1985,
+  "uniform_q4": 0.0938,
+  "mixed_hot25_q4_cold_q2_at_0.90x_bytes": 0.1978,
+  "mixed_hot50_q4_cold_q2_at_1.036x_bytes": 0.1272
+ },
+ "rare_domain_tails": {
+  "low_cold_exposure": {
+   "mixed": 0.09636051207780838,
+   "uniform": 0.19724522531032562,
+   "n": 1152,
+   "mean_coldw": 0.014631477184593678
+  },
+  "mid": {
+   "mixed": 0.14452458918094635,
+   "uniform": 0.19957681000232697,
+   "n": 921,
+   "mean_coldw": 0.14325489103794098
+  },
+  "high_cold_tail": {
+   "mixed": 0.2123582661151886,
+   "uniform": 0.20018140971660614,
+   "n": 231,
+   "mean_coldw": 0.3506004214286804
+  },
+  "overall": {
+   "mixed": 0.12724359333515167,
+   "uniform": 0.19847162067890167
+  }
+ },
+ "key_honest_caveats": [
+  "LOCAL mixture error only \u2014 downstream teacher-KLD validation NOT done: requires actual mixed-precision GGUF conversion (~1-2h CPU) and precision deltas are not runtime-injectable. H10/lowrank history warns local != downstream, though precision allocation is weight-fidelity not correction class",
+  "comparison baseline is plain q3_K exact ggml, NOT production imatrix UD-Q3_K_XL \u2014 production imatrix already achieves part of this gain nonuniformly; marginal benefit vs imatrix calibration unknown without conversion",
+  "tail cost real but small: worst-decile cold-exposure rows degrade 0.200->0.212 (+6%) while median rows improve 2x",
+  "active-traffic positive: hot experts carry most reads, so q4-hot/q2-cold INCREASES frequency-weighted read bytes less than package bytes \u2014 deployment traffic must be computed per scenario, not assumed"
+ ],
+ "active_byte_estimate": "hot50 experts cover ~97% slot frequency at L10; traffic-weighted byte change approx +3-4% (tracks package). hot25 variant traffic-neutral-to-negative",
+ "next_step_if_warranted": "bounded conversion pilot: single-layer mixed override test is impossible in gguf (per-layer-type uniform) \u2014 full conversion needed, coordinator decision on CPU cost vs evidence value",
+ "reproducibility": {
+  "scripts": "mixedprec_pilot.py mixedprec_tails.py",
+  "inputs": "exact ggml dequant caches pilot/l10, student-state captures"
+ }
+}

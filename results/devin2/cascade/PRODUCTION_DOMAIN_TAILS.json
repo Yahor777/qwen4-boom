@@ -1,0 +1,24 @@
+{
+ "schema": "qwen4-boom.production-downstream-domain-tails.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "protocol": "per-document paired KLD: UD-Q3_K_XL vs BF16 teacher same-doc base logits, ctx256 x3 chunks over 768 tokens, val docs only, production weights unmodified",
+ "per_domain_mean_kld": {
+  "doc001_english": 0.075609,
+  "doc007_json_tool": 0.003742,
+  "doc011_math": 0.013165,
+  "doc017_polish": 0.087803,
+  "doc023_python_code": 0.060382,
+  "doc029_russian": 0.067288
+ },
+ "analysis": {
+  "spread": "24x heterogeneity: json_tool 0.0037 / math 0.0132 vs polish 0.0878 / english 0.0756 / russian 0.0673 / code 0.0604",
+  "interpretation": "quantization degradation is strongly domain-dependent; low-resource languages (polish/russian) and code degrade most \u2014 rare-domain tails confirmed downstream with real paired measurement, matching the expert-eviction tail-structure found in route-reassignment analysis",
+  "caveats": [
+   "768 tokens/doc \u2014 narrow CIs within doc but limited corpus coverage",
+   "single doc per domain",
+   "english doc001 surprisingly high \u2014 possibly domain register mismatch rather than language difficulty; needs multi-doc confirmation before strong claims"
+  ]
+ },
+ "val3_consistency": "mean of english/json/math = 0.0308 consistent with val3 concatenated measurement 0.0237 within chunk-statistics differences"
+}

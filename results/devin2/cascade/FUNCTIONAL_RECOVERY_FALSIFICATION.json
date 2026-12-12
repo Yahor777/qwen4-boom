@@ -1,0 +1,37 @@
+{
+ "schema": "qwen4-boom.functional-recovery-falsification.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "verdict": "REJECTED downstream \u2014 low-rank r16 corrections trained on ACTUAL STUDENT states with mixture loss give pairing-specific local gain but zero downstream teacher-divergence improvement, statistically identical to random-init control. Strengthens H10: local correction class closed for compact correctors",
+ "controls_structure": {
+  "frozen_val_rel": 0.1322,
+  "trained_lowrank_r16_student_states_val": 0.1204,
+  "trained_lowrank_r16_teacher_states_val": 0.1166,
+  "random_init_same_bytes_control_val": 0.1311,
+  "independent_reconstruction_equal_step_control_val": 0.1207,
+  "interpretation_local": "trained gain IS pairing-specific this time (random control ~frozen, unlike H10 shrinkage). Student vs teacher input states nearly identical outcome \u2014 state distribution shift NOT the issue. Mixture-weighted vs independent reconstruction identical \u2014 correction is simply reconstructing expert outputs locally"
+ },
+ "downstream_decisive": {
+  "kld_vs_bf16_teacher_mean": {
+   "uncorrected_compressed": 0.02371,
+   "lowrank_fit": 0.023901,
+   "random_control": 0.024007
+  },
+  "ln_ppl_ratio_fit_vs_bf16": "-0.004611 +/- 0.008036 (noise)",
+  "kld_vs_compressed_base_fit": 0.004702,
+  "interpretation": "correction changes output distribution (KLD-to-base 0.0047, similar to affine 0.0049) but directionless wrt teacher \u2014 downstream NULL despite real local pairing-specific gain"
+ },
+ "deployment_bytes": {
+  "lowrank_r16_fp16_per_expert": 81920,
+  "overhead_pct_vs_q3": 6.06,
+  "foldable": "NO \u2014 extra traffic class, deployment negative independent of quality"
+ },
+ "protocol": "UD-Q3_K_XL compressed model, L10 only, validation split document-disjoint, locked test untouched, paired logits KLD vs BF16 teacher base_logits + compressed q3xl_base; student states captured from actual UD-Q3 forward passes (capture_student/, 9 docs)",
+ "reproducibility": {
+  "training": "recovery_train_student.py recovery_indep.py in /home/ubuntu/work/devin2",
+  "injection": "QWEN_WIDTH_MODE=lowrank QWEN_LRA/QWEN_LRB/QWEN_LRR env, hook patch in perplexity.cpp",
+  "runs": "cascade/run_lowrank.sh, logs lrfit_vsbf16.log lrrand_vsbf16.log lrfit_vsbase.log"
+ },
+ "gpu_usage": "T4 training jobs ~1-3min each, util high during epochs; peak VRAM ~4GB",
+ "implication": "owner's premise tested honestly: fixed-weight substitution oracle indeed did NOT bound trained adaptation \u2014 trained low-rank correction achieves real pairing-specific local gain the oracle couldn't. But downstream gain is still zero: the bottleneck is not local function fidelity but compounding/input-dependent error structure. Class evidence now complete: affine (H10), sb-gain (H13), lowrank-student-trained (this) \u2014 all downstream-null"
+}
