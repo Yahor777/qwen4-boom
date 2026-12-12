@@ -250,7 +250,7 @@
     "driver": "nvidia-driver-580-server installed in snapshot",
     "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
   },
-  "updated_utc": "2026-12-12T15:38:52Z",
+  "updated_utc": "2026-12-12T15:41:50Z",
   "release_20261212_a_t4_independent_verify": {
     "id": "release_20261212_a_t4_independent_verify",
     "timestamp_utc": "2026-12-12T04:25:00Z",
@@ -606,5 +606,14 @@
     "status": "ACCEPT_LOCALIZED_KERNEL_EVIDENCE_NOT_SPEED_OR_MTP_PROOF",
     "artifact": "results/boom_final/repack_batch_invariance/DECISION.md",
     "summary": "Devin4 localized a real batch-shape divergence: CPU_REPACK Q4_K GEMV/GEMM float reduction granularity. Default-off GGML_CPU_REPACK_BATCH_INVARIANT fixed-order GEMV bitwise matches GEMM in isolated AVX512/AVX2 tests and direct chunk boundaries 1/2/3/5/17. Full exact environment also needs tiled/split FA controls and reaches 2/2 long prompt exactness twice, but AVX2 diagnostic decode cost rises 75.14 to 122.46 ms/token. No integrated MTP/RX570/speed proof."
+  },
+  "devin2_h5c_ptq_exhaustion_20261212": {
+    "status": "MEASURED_PROGRAM_LEVEL_NEGATIVE_NOT_DOWNSTREAM",
+    "artifacts": [
+      "results/devin2/CONTROLLED_PILOT_RESULTS.md",
+      "results/devin2/h4_residual_gate.json",
+      "results/devin2/expert_recipe_full.json"
+    ],
+    "summary": "H5c grouped GPTQ2: test rel 0.329 vs RTN2 0.491 vs q2_K 0.146 at 14% fewer bytes. Real compensation vs RTN but simple-grid GPTQ cannot overcome k-quant encoding at 2bpw or 3bpw; PTQ allocation/rounding direction exhausted. Full expert_recipe.v1 validates structurally (17/40 optimized, exact expert payload 13,841,203,200 B) but conversion is explicitly not recommended due execution-byte cost."
   }
 }

@@ -105,3 +105,13 @@ insufficient to overcome ggml k-quants' superblock encoding advantage at 3bpw. R
 Decisive strict-gate test moved to 2bpw territory (H5c): strict 1MB/token budget makes all >=3bpw work
 irrelevant for the actual acceptance gate; only <=2.5bpw width512 or <=1.25bpw width256 points matter
 (coordinator STRICT_STREAMING arithmetic).
+
+## Update 5: H5c decisive at 2bpw + program-level conclusion
+
+H5c grouped GPTQ2 (2.25bpw, 14% fewer bytes than q2_K): test rel 0.329 vs RTN2 control 0.491 vs q2_K 0.146.
+Error compensation again real (~33% vs RTN) but k-quants dominate by 2.2x. FINAL: simple-grid error-compensated
+rounding cannot beat ggml k-quants at any bitrate; the encoding itself (superblock nonlinear grids) is the
+bottleneck. PTQ-allocation and PTQ-rounding research directions are exhausted with hard negatives.
+Remaining candidates for the strict gate: (a) imatrix-weighted k-quants at fixed type (H6 running),
+(b) width/architecture-level changes — outside PTQ, (c) genuinely trained methods (teacher-logit QAT) —
+beyond PTQ scope and time.
