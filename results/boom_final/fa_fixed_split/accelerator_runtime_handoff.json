@@ -1,0 +1,251 @@
+{
+  "schema": "qwen4-boom.worker-handoff-interface.v1",
+  "created_utc": "2026-12-12T16:02:08Z",
+  "worker_role": "devin4_accelerator_runtime",
+  "session_id": "devin-1c076b68861a4585abd183f47bd92d83",
+  "branch_or_worktree": "devin/boom-worker-speed-20261212-1407",
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "teacher": "not used in this exactness kernel experiment",
+  "hypothesis": "fixed 64-token flash-attention KV chunks plus deterministic ascending merge remove prefill/decode batch-shape numerical divergence while preserving split-KV parallelism",
+  "status": "INCONCLUSIVE",
+  "decision": "NEEDS_DOWNSTREAM",
+  "artifacts": {
+    "decision": "results/boom_final/fa_fixed_split/DECISION.md",
+    "evidence_json": "results/boom_final/fa_fixed_split/fa_fixed_split.json",
+    "patch": "runtime/boom_final/patches/llama-cpu-flash-attn-fixed-split.patch",
+    "direct_harness": "runtime/boom_final/tools/test_long_chunk_state_invariance.cpp",
+    "raw_results_dir": "results/boom_final/fa_fixed_split/"
+  },
+  "hashes": {
+    "runtime_patch": "fa169fd26f80fecf32f5278f40041011195bc39295ba9f5edfee50b13f340f8d",
+    "native_server": "73a824096f316b6bef4d91d1f5a3592b550d7f4f626f15c9a1f83b290f8f41fe",
+    "avx2_server": "84b987573298792139e39fa405a96195b2f905acad70384d1832d5e7ba22b669",
+    "checkpoint": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2"
+  },
+  "train_val_test": {
+    "train": "none",
+    "validation": "two fixed natural long prompts plus fixed synthetic long token sequence",
+    "test": "downstream integrated MTP and target hardware not run locally"
+  },
+  "metrics": {
+    "analytical": {
+      "separate_from_measured": true,
+      "memory_model": "partials scale as heads*ceil(kv/64)*(DV+2) floats"
+    },
+    "measured": {
+      "long_server_exact": "2/2 in two independent runs",
+      "direct_long_bitwise": "0/248320 mismatch AVX512 and AVX2",
+      "speed": "inconclusive due run-to-run variance; see raw benchmark files",
+      "force_tiled_negative": "force MM/MMID batch1 decode about 299 ms/token vs 64 ms/token disable-based exact configuration; not viable"
+    }
+  },
+  "byte_ledger": {
+    "checkpoint_file_bytes": 18795708096,
+    "partial_memory_model": "n_q_heads*ceil(n_kv/64)*(2+DV)*4 bytes plus per-thread row partials",
+    "observed_compute_buffer_ctx768_bytes": 67659366,
+    "active_bytes_per_decode_token": "not measured"
+  },
+  "execution_cost": {
+    "vm": "32 vCPU Xeon cloud, not target hardware",
+    "approximate_additional_runtime_minutes": 60,
+    "benchmark_files": [
+      "fixedsplit64_bench_native_n12.txt",
+      "fixedsplit64_bench_avx2_n12.txt",
+      "fixedsplit64_bench_avx2_n12_repeat.txt",
+      "fixedsplit64_bench_avx2_n12_pinned.txt"
+    ]
+  },
+  "commands": {
+    "long_server": "GGML_CPU_REPACK_BATCH_INVARIANT=1 GGML_CPU_DISABLE_TILED_MM=1 GGML_CPU_DISABLE_TILED_MMID=1 GGML_CPU_DISABLE_LLAMAFILE=1 GGML_CPU_FA_FIXED_SPLIT=1 python3 runtime/boom_final/tools/test_longctx_incremental_vs_prefill.py fixedsplit64",
+    "direct_long": "SPLIT=1 NTH=8 same_env ./test_long_chunk_state_invariance"
+  },
+  "limitations": [
+    "not integrated MTP validated locally",
+    "speed inconclusive because AVX2 repeated runs vary by more than the effect",
+    "memory grows linearly with KV length",
+    "no Vulkan/RX570, sampling, concurrency, or 128K proof",
+    "prefill is not a fast tiled implementation",
+    "force-invariant tiled MM/MMID current implementation is too slow for batch1 decode"
+  ],
+  "accelerator_type": "cpu_fixed_split_flash_attention_kernel_patch",
+  "same_checkpoint_baseline": {
+    "path": "/home/ubuntu/models/release-20261212-a/Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf",
+    "sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2"
+  },
+  "exactness_vs_same_checkpoint": {
+    "accepted_token_ids": [
+      271,
+      18,
+      24,
+      16,
+      13,
+      3437,
+      369,
+      220,
+      16,
+      22,
+      2942,
+      220,
+      17,
+      18,
+      30,
+      220,
+      18,
+      24,
+      16,
+      13,
+      59670,
+      1445,
+      763,
+      328,
+      38,
+      9221,
+      23,
+      42,
+      487,
+      328,
+      7593,
+      763
+    ],
+    "prompts": {
+      "fixed_math_prompt_token_ids": [
+        3710,
+        369,
+        220,
+        16,
+        22,
+        2942,
+        220,
+        17,
+        18,
+        30,
+        21134,
+        440,
+        1132,
+        279,
+        1534,
+        1324,
+        13
+      ],
+      "natural_long_prompt_artifacts": [
+        "longctx_incremental_vs_prefill_fixedsplit64.json",
+        "longctx_incremental_vs_prefill_fixedsplit64_sharedmerge.json"
+      ]
+    },
+    "context_lengths": [
+      768,
+      704,
+      743
+    ],
+    "batch_shapes": [
+      "fresh768 chunked64",
+      "1+767 misaligned",
+      "prefill704_plus_greedy64",
+      "prefill743_plus_greedy64"
+    ]
+  },
+  "draft_acceptance": {
+    "accepted": 0,
+    "offered": 0,
+    "note": "not measured locally; coordinator measured integrated MTP separately"
+  },
+  "output_tokens_per_target_scan": 1.0,
+  "measured_speed": {
+    "cold": {
+      "note": "see raw files; speed inconclusive"
+    },
+    "warm": {
+      "note": "see raw files; speed inconclusive"
+    }
+  },
+  "analytical_traffic_model": {
+    "separate_from_measured": true,
+    "model": "no traffic reduction claim"
+  },
+  "kernel_environment": {
+    "GGML_CPU_REPACK_BATCH_INVARIANT": "1",
+    "GGML_CPU_DISABLE_TILED_MM": "1",
+    "GGML_CPU_DISABLE_TILED_MMID": "1",
+    "GGML_CPU_DISABLE_LLAMAFILE": "1",
+    "GGML_CPU_FA_FIXED_SPLIT": "1"
+  },
+  "runtime_patch_sha256_or_diff": "fa169fd26f80fecf32f5278f40041011195bc39295ba9f5edfee50b13f340f8d",
+  "long_context_exactness": {
+    "prompt_lengths": [
+      704,
+      743
+    ],
+    "fixedsplit64_first": [
+      true,
+      true
+    ],
+    "fixedsplit64_sharedmerge_repeat": [
+      true,
+      true
+    ],
+    "direct768_bitwise": "0/248320 AVX512 and AVX2"
+  },
+  "concurrency_exactness": {
+    "tested": false,
+    "parallel_sequences": 1
+  },
+  "exact_binary_sha256": "73a824096f316b6bef4d91d1f5a3592b550d7f4f626f15c9a1f83b290f8f41fe",
+  "exact_command_flags": "GGML_CPU_REPACK_BATCH_INVARIANT=1 GGML_CPU_DISABLE_TILED_MM=1 GGML_CPU_DISABLE_TILED_MMID=1 GGML_CPU_DISABLE_LLAMAFILE=1 GGML_CPU_FA_FIXED_SPLIT=1 -ngl 0 -t 8 -c 1536 --parallel 1",
+  "checkpoint_sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
+  "fixed_token_id_trace": {
+    "prompt_token_ids": [
+      3710,
+      369,
+      220,
+      16,
+      22,
+      2942,
+      220,
+      17,
+      18,
+      30,
+      21134,
+      440,
+      1132,
+      279,
+      1534,
+      1324,
+      13
+    ],
+    "generated_token_ids": [
+      271,
+      18,
+      24,
+      16,
+      13,
+      3437,
+      369,
+      220,
+      16,
+      22,
+      2942,
+      220,
+      17,
+      18,
+      30,
+      220,
+      18,
+      24,
+      16,
+      13,
+      59670,
+      1445,
+      763,
+      328,
+      38,
+      9221,
+      23,
+      42,
+      487,
+      328,
+      7593,
+      763
+    ],
+    "source": "runtime/boom_final/tools/test_long_chunk_state_invariance.cpp"
+  }
+}
