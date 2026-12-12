@@ -50,7 +50,8 @@
     "target-scale recurrent state, batching, 10 concurrent sequences and rollback snapshots beyond tiny synthetic allocation probes",
     "Windows/RX570 residency and page-cache attribution",
     "state save/load compatibility or migration for pre-compact states",
-    "ggml/backend integration of streaming top-k and per-token sparse attention using packed indices; current CUDA/Metal sparse paths still scan an allocated dense mask and existing kv_rows cannot represent per-token QSA selections"
+    "ggml/backend integration of streaming top-k and per-token sparse attention using packed indices; current CUDA/Metal sparse paths still scan an allocated dense mask and existing kv_rows cannot represent per-token QSA selections",
+    "real-model compressed/retrieval state quality evaluation against BF16 full attention at long context"
   ],
   "non_claims": [
     "not a universal KV format",
@@ -70,7 +71,7 @@
     "position_shift": "order-mode pooling membership is invariant under a common position shift; the CPU prototype models unrotated packed bytes as unchanged, while ggml rope-rotated pooled rows must be recomputed and retain the same row IDs",
     "measurement": "runtime/boom_final/tools/measure_qsa_memory_object.py"
   },
-  "updated_utc": "2026-12-12T20:20:10Z",
+  "updated_utc": "2026-12-12T20:49:41Z",
   "ggml_memory_integration": {
     "status": "CPU_GGML_GRAPH_PROTOTYPE_VALIDATED_ON_TINY_SYNTHETIC_QWEN4EXP_ONLY",
     "implementation_patch": "runtime/boom_final/patches/llama-qsa-compact-ggml.patch",
@@ -90,6 +91,9 @@
     "allocation_probe": "test-qsa-memory-scaling inspects actual ggml memory objects after one-token decode; after the ownership fix backend context bytes equal exact tensor sums for 2K/8K/32K/128K/1M and 10x128K tiny synthetic cases",
     "longctx_memory_placement": "Linux probe now separates RSS into anonymous/file/shmem and smaps private/shared clean/dirty classes: context/compute residency is private dirty anonymous memory, touched tiny GGUF model pages are file-backed/shared-clean; Windows/Vulkan driver placement remains unmeasured",
     "streaming_topk_prototype_artifact": "results/boom_final/qsa_longctx_1797150000/qsa_streaming_topk_prototype.json",
-    "streaming_topk_status": "bounded blockwise score-reduction and packed union-index algorithm prototype passes small exact controls; ggml/backend integration remains absent"
+    "streaming_topk_status": "bounded blockwise score-reduction and packed union-index algorithm prototype passes small exact controls; ggml/backend integration remains absent",
+    "compressed_retrieval_diffuse_artifact": "results/boom_final/compressed_retrieval_1797150000/compressed_retrieval_experiment.json",
+    "compressed_retrieval_sparse_artifact": "results/boom_final/compressed_retrieval_sparse_1797150000/compressed_retrieval_experiment.json",
+    "compressed_retrieval_status": "synthetic approximate retrieval experiment completed with exact streaming full-attention controls; diffuse random-key regime shows high needle recall does not imply attention equivalence, sparse best-case control is near-exact but nonzero-error; no model quality claim"
   }
 }

@@ -4,6 +4,9 @@
     "cloud_resources": "results/boom_final/qsa_longctx_1797150000/cloud_resources.json",
     "combined_llama_patch": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
     "combined_patch_manifest": "runtime/boom_final/patches/COMBINED_PATCH_MANIFEST.json",
+    "compressed_retrieval_diffuse": "results/boom_final/compressed_retrieval_1797150000/compressed_retrieval_experiment.json",
+    "compressed_retrieval_sparse": "results/boom_final/compressed_retrieval_sparse_1797150000/compressed_retrieval_experiment.json",
+    "compressed_retrieval_tests": "tests/test_compressed_retrieval_experiment.py",
     "context_test_log": "results/boom_final/qsa_longctx_1797150000/qsa_context_tests_after_pool_fix.log",
     "incremental_compact_qsa_patch": "runtime/boom_final/patches/llama-qsa-compact-ggml.patch",
     "integration_interface": "runtime/boom_final/qsa_compact_kv_interface.json",
@@ -37,6 +40,13 @@
   "cloud_resources": {
     "active_jobs_top_rss": [
       {
+        "cmdline": "/mnt/host_share/devin-remote",
+        "cpu_percent": 0.0,
+        "name": "devin-remote",
+        "pid": 937,
+        "rss_bytes": 317485056
+      },
+      {
         "cmdline": "/usr/bin/plasmashell",
         "cpu_percent": 0.0,
         "name": "plasmashell",
@@ -44,32 +54,25 @@
         "rss_bytes": 309346304
       },
       {
-        "cmdline": "/mnt/host_share/devin-remote",
-        "cpu_percent": 0.0,
-        "name": "devin-remote",
-        "pid": 937,
-        "rss_bytes": 298049536
-      },
-      {
         "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --disable-field-trial-config --disable-background-networking --enable-features=NetworkService,NetworkServiceInPr",
         "cpu_percent": 0.0,
         "name": "chrome",
         "pid": 2790,
-        "rss_bytes": 256094208
+        "rss_bytes": 256102400
       },
       {
         "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --type=gpu-process --gpu-recent-crash-count=0 --disable-dev-shm-usage --disable-breakpad --ozone-platform=x11 --",
         "cpu_percent": 0.0,
         "name": "chrome",
         "pid": 2828,
-        "rss_bytes": 227414016
+        "rss_bytes": 227434496
       },
       {
         "cmdline": "/lib/systemd/systemd-journald",
         "cpu_percent": 0.0,
         "name": "systemd-journald",
         "pid": 345,
-        "rss_bytes": 175779840
+        "rss_bytes": 192974848
       },
       {
         "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --type=renderer --crashpad-handler-pid=2797 --enable-crash-reporter=, --noerrdialogs --user-data-dir=/home/ubunt",
@@ -111,7 +114,7 @@
         "cpu_percent": 0.0,
         "name": "MainThread",
         "pid": 97219,
-        "rss_bytes": 101228544
+        "rss_bytes": 102850560
       },
       {
         "cmdline": "/usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock",
@@ -119,27 +122,6 @@
         "name": "dockerd",
         "pid": 939,
         "rss_bytes": 96002048
-      },
-      {
-        "cmdline": "/opt/.devin/vscode-serve-web-data/cli_data/serve-web/0958016b2af9f09bb4257e0df4a95e2f90590f9f/node /opt/.devin/vscode-serve-web-data/cli_data/serve-web/0958016b2af9f09bb4257e0df4a9",
-        "cpu_percent": 0.0,
-        "name": "node",
-        "pid": 2302,
-        "rss_bytes": 91742208
-      },
-      {
-        "cmdline": "/usr/lib/xorg/Xorg :0 -auth /home/ubuntu/.Xauthority -dpi 192 -nolisten tcp -noreset -novtswitch -sharevts vt7",
-        "cpu_percent": 0.0,
-        "name": "Xorg",
-        "pid": 1610,
-        "rss_bytes": 88141824
-      },
-      {
-        "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --type=renderer --crashpad-handler-pid=2797 --enable-crash-reporter=, --noerrdialogs --user-data-dir=/home/ubunt",
-        "cpu_percent": 0.0,
-        "name": "chrome",
-        "pid": 2944,
-        "rss_bytes": 81514496
       }
     ],
     "billing_quota_mode_evidence": {
@@ -150,9 +132,9 @@
     },
     "cpu": {
       "loadavg_1_5_15": [
-        0.1943359375,
-        0.5927734375,
-        1.080078125
+        1.49658203125,
+        4.47509765625,
+        3.4169921875
       ],
       "logical_count_os": 32,
       "lscpu_summary": "CPU(s):                                  32\nModel name:                              Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz\nThread(s) per core:                      1\nCore(s) per socket:                      32\nSocket(s):                               1",
@@ -172,27 +154,27 @@
         "user": 0.0
       }
     },
-    "created_utc": "2026-12-12T20:02:22Z",
+    "created_utc": "2026-12-12T20:49:14Z",
     "disk_root": {
-      "free_bytes": 511018295296,
+      "free_bytes": 510613676032,
       "total_bytes": 532608356352,
-      "used_bytes": 21573283840
+      "used_bytes": 21977903104
     },
     "gpu": {
       "nvidia_smi_csv": "name,memory_total_mib,memory_used_mib,memory_free_mib,utilization_gpu_percent,driver_version",
       "raw_error": null,
       "rows": [
-        "Tesla T4, 15360, 208, 14704, 2, 580.196.07"
+        "Tesla T4, 15360 MiB, 208 MiB, 14704 MiB, 0 %, 580.196.07"
       ]
     },
     "ram": {
-      "available_bytes": 131628584960,
+      "available_bytes": 131530952704,
       "cgroup": {},
-      "free_bytes": 124463804416,
-      "peak_available_evidence": "point-in-time psutil after parallel scaling probes; no session-long peak daemon",
-      "percent": 2.5,
+      "free_bytes": 123910782976,
+      "peak_available_evidence": "point-in-time psutil after compressed-retrieval experiments and dataset cleanup; no session-long peak daemon",
+      "percent": 2.6,
       "total_bytes": 135065141248,
-      "used_bytes": 3436556288
+      "used_bytes": 3534188544
     },
     "reserve_policy": {
       "current_disk_reserve_ok": true,
@@ -212,13 +194,16 @@
     "build": "cmake --build /home/ubuntu/repos/llama.cpp-qwen4boom-build --target test-qsa-memory-scaling test-llama-context llama-completion -j4 test-qsa-streaming-topk",
     "cases": "ctx_seq/n_seq pairs: 2048/1, 8192/1, 32768/1, 131072/1, 1048576/1, 131072/10",
     "checkpoint": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/llama-completion -m /tmp/boom-test-models/qwen4exp-moe.gguf -p hello -n 16 --no-warmup -ngl 0 --seed 1",
+    "compressed_retrieval_diffuse": "python3 runtime/boom_final/tools/compressed_retrieval_experiment.py --output-dir OUT --lengths 2048 8192 32768 131072 1048576 --seeds 17 23 --dim 64 --block-size 256 --top-blocks 8 32 --tail-blocks 1 --jobs 4 --needle-strength 8 --clean",
+    "compressed_retrieval_sparse": "python3 runtime/boom_final/tools/compressed_retrieval_experiment.py --output-dir OUT --lengths 32768 131072 1048576 --seeds 17 23 --dim 64 --block-size 256 --top-blocks 8 32 --tail-blocks 1 --jobs 4 --needle-strength 256 --clean",
+    "compressed_retrieval_tests": "python3 -m pytest -q tests/test_compressed_retrieval_experiment.py",
     "context_tests": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-llama-context -m /tmp/boom-test-models/qwen4exp-moe.gguf --test rollback\\|replay\\|shared",
     "patch_apply_check": "git archive HEAD pinned llama.cpp tree; git apply --check runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
     "probe_template": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-memory-scaling --model /tmp/boom-test-models/qwen4exp-moe.gguf --ctx-seq N --n-seq M --n-ubatch 512",
     "streaming_topk_test": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-streaming-topk"
   },
   "cpu_affinity_physical_core_method": "not constrained in cloud probe; no strict core claim",
-  "created_utc": "2026-12-12T20:21:25Z",
+  "created_utc": "2026-12-12T20:50:04Z",
   "decision": "NEEDS_RUNTIME",
   "execution_cost": {
     "approx_probe_wall_time": "each probe completed within the 300 s timeout; all six parallel cases completed in one batch",
@@ -234,6 +219,9 @@
   "guard_proven_before_full_model": "yes for prior synthetic Windows guard infrastructure as integrated by coordinator, but no new Windows validation and no full model run in this work",
   "hashes": {
     "combined_llama_patch_sha256": "5bb162dc311b7cf61f573c5289995d36c213a1f2ef571ffb6a92fedc3b4d8884",
+    "compressed_retrieval_diffuse_sha256": "163a5f7ce9b1a48d44768f8c64449b033e69308415dbf29a69300a39bc034d36",
+    "compressed_retrieval_script_sha256": "9a24b56fe2d8dbe69dbcaf02b63847c5ccbad3160d6c67814b21297f66db2ca6",
+    "compressed_retrieval_sparse_sha256": "b5b85d8a698752082cab39889b1c351057b4a6ee7e450a0696657bdda897320e",
     "incremental_compact_qsa_patch_sha256": "fcae76ee97215e382af667e61dc097d0cf1255722c33dde3b50f0c775d546308",
     "measurement_json_sha256": "f2fa5ef32b8c549f478a393b4ed946525f7727bafd86759d54dd33a74b2e73ea",
     "streaming_topk_prototype_sha256": "db3f94f4d0b492bb6fdf9a781db861f68cfaec33d7de0dcac1804911123c011f",
@@ -251,7 +239,10 @@
     "compute buffer measurements are scheduler reservations plus one-token-probe residency at n_ubatch=512, not long-prompt steady-state high-water measurements",
     "streaming top-k/packed union evidence is an exact small-case algorithm prototype only; no ggml operator/backend integration and target-shape bytes are logical/derived",
     "existing CUDA/Metal sparse flash-attention paths scan an already allocated dense mask, so they do not by themselves remove dense mask memory; packed attention requires backend/interface work",
-    "dense exact 1M/10x128K projected memory fails strict budgets before weights; any compressed/retrieval state must be labelled non-exact unless separately proven bitwise/semantically exact"
+    "dense exact 1M/10x128K projected memory fails strict budgets before weights; any compressed/retrieval state must be labelled non-exact unless separately proven bitwise/semantically exact",
+    "compressed retrieval evidence uses synthetic unit-norm random keys without model weights; diffuse/sparse controls are approximate algorithm evidence, not heldout real-model BF16 quality evidence",
+    "compressed retrieval memory measurements use memmap-backed synthetic K/V and Linux file-backed page-cache attribution, not anonymous model runtime KV placement or Windows behavior",
+    "topnorm compressed retrieval positive recall is favored by synthetic high-norm needle outliers; centroid failure/sparse contrast is more informative than topnorm recall alone"
   ],
   "metrics": {
     "analytical": {
@@ -351,6 +342,99 @@
           "total_tokens_across_sequences": 1310720
         }
       ]
+    },
+    "compressed_retrieval": {
+      "compressed_state_1m_dataset17": {
+        "centroid_f16_bytes": 524288,
+        "centroid_f32_bytes": 1048576,
+        "exact_kv_bytes": 268435456,
+        "topnorm_f16_bytes": 2162688
+      },
+      "diffuse_1m_centroid32": {
+        "exact_softmax_mass_captured_mean": 0.008078408755918766,
+        "full_peak_rss_bytes_max": 302448640,
+        "full_wall_seconds_mean": 0.5387563553328315,
+        "length": 1048576,
+        "logical_read_ratio_mean": 0.010009765625,
+        "method": "centroid_f16_top32_tail1",
+        "needle_block_recall": 0.6666666666666666,
+        "needle_exact_attention_mass_captured_mean": 1.726740212788248e-06,
+        "needle_exact_attention_mass_mean": 2.5915088716496393e-06,
+        "output_cosine_vs_full_mean": 0.031518210786971944,
+        "output_max_abs_error_vs_full_mean": 0.031002218698826103,
+        "query_file_backed_rss_delta_bytes_mean": 5767168.0,
+        "query_peak_rss_bytes_max": 39620608,
+        "query_rss_delta_bytes_mean": 6195882.666666667,
+        "wall_seconds_mean": 0.006714818333421135
+      },
+      "diffuse_1m_topnorm32": {
+        "exact_softmax_mass_captured_mean": 0.00805924254821495,
+        "full_peak_rss_bytes_max": 302448640,
+        "full_wall_seconds_mean": 0.5387563553328315,
+        "length": 1048576,
+        "logical_read_ratio_mean": 0.01611328125,
+        "method": "topnorm_f16_top32_tail1",
+        "needle_block_recall": 1.0,
+        "needle_exact_attention_mass_captured_mean": 2.5915088716496393e-06,
+        "needle_exact_attention_mass_mean": 2.5915088716496393e-06,
+        "output_cosine_vs_full_mean": 0.1350189256220825,
+        "output_max_abs_error_vs_full_mean": 0.03007589226927607,
+        "query_file_backed_rss_delta_bytes_mean": 7383722.666666667,
+        "query_peak_rss_bytes_max": 41287680,
+        "query_rss_delta_bytes_mean": 7844522.666666667,
+        "wall_seconds_mean": 0.00955230499979128
+      },
+      "full_exact_1m_memory_diffuse": {
+        "anonymous_rss_delta_bytes_max": 401408,
+        "file_backed_rss_delta_bytes_max": 268701696,
+        "length": 1048576,
+        "peak_rss_bytes_max": 302448640,
+        "rss_delta_bytes_max": 269103104,
+        "rss_delta_bytes_min": 269094912
+      },
+      "interpretation": [
+        "diffuse random-key control shows approximate compressed retrieval can achieve high needle recall yet poor full-attention equivalence because omitted tail mass dominates output",
+        "sparse best-case control shows near-exact output only when exact attention is already dominated by retrieved needle mass; output error remains nonzero",
+        "compressed retrieval is therefore a conditional approximation direction, not exact BF16 long-context proof",
+        "topnorm positive recall is oracle-like in the normalized synthetic construction because needle keys are high-norm outliers; it is not evidence for real-model trainable indexer quality"
+      ],
+      "script": "runtime/boom_final/tools/compressed_retrieval_experiment.py",
+      "sparse_1m_centroid32": {
+        "exact_softmax_mass_captured_mean": 0.9999999868248467,
+        "full_peak_rss_bytes_max": 302465024,
+        "full_wall_seconds_mean": 0.5292172358337363,
+        "length": 1048576,
+        "logical_read_ratio_mean": 0.010009765625,
+        "method": "centroid_f16_top32_tail1",
+        "needle_block_recall": 1.0,
+        "needle_exact_attention_mass_captured_mean": 1.0000009403922856,
+        "needle_exact_attention_mass_mean": 1.0000009403922856,
+        "output_cosine_vs_full_mean": 1.0,
+        "output_max_abs_error_vs_full_mean": 3.4648008758371894e-08,
+        "query_file_backed_rss_delta_bytes_mean": 5745322.666666667,
+        "query_peak_rss_bytes_max": 39587840,
+        "query_rss_delta_bytes_mean": 6171306.666666667,
+        "wall_seconds_mean": 0.007824296665906635
+      },
+      "sparse_1m_topnorm32": {
+        "exact_softmax_mass_captured_mean": 0.9999999868245961,
+        "full_peak_rss_bytes_max": 302465024,
+        "full_wall_seconds_mean": 0.5292172358337363,
+        "length": 1048576,
+        "logical_read_ratio_mean": 0.01611328125,
+        "method": "topnorm_f16_top32_tail1",
+        "needle_block_recall": 1.0,
+        "needle_exact_attention_mass_captured_mean": 1.0000009403922856,
+        "needle_exact_attention_mass_mean": 1.0000009403922856,
+        "output_cosine_vs_full_mean": 1.0000000000000002,
+        "output_max_abs_error_vs_full_mean": 3.464783763599636e-08,
+        "query_file_backed_rss_delta_bytes_mean": 7383722.666666667,
+        "query_peak_rss_bytes_max": 41291776,
+        "query_rss_delta_bytes_mean": 7841109.333333333,
+        "wall_seconds_mean": 0.011208972666887954
+      },
+      "status": "PASS_SYNTHETIC_ALGORITHM_CONTROL_APPROXIMATE_NOT_MODEL_QUALITY",
+      "tests": "tests/test_compressed_retrieval_experiment.py: 4 passed"
     },
     "measured": {
       "cases": [
@@ -558,6 +642,28 @@
         "status": "PASS_ALGORITHM_PROTOTYPE_NOT_GGML_INTEGRATION",
         "streaming_score_state_bytes": 136314880
       }
+    },
+    "residual_budget_analysis": {
+      "after_bf16_attention_plus_compact_qsa_10x128k_alone": {
+        "ram_residual_bytes": -28890365952,
+        "vram_residual_bytes": -27816624128
+      },
+      "after_bf16_attention_plus_compact_qsa_1m_alone": {
+        "ram_residual_bytes": -22682796032,
+        "vram_residual_bytes": -21609054208
+      },
+      "after_q4_kv_indexer_10x128k_alone": {
+        "ram_residual_bytes": -7289700352,
+        "vram_residual_bytes": -6215958528
+      },
+      "after_q4_kv_indexer_1m_alone": {
+        "ram_residual_bytes": -5402263552,
+        "vram_residual_bytes": -4328521728
+      },
+      "expert_cache_note": "residuals are already negative from exact KV/indexer alone before expert weights/cache, recurrent state, compute scratch, page cache, vision, driver allocations and batching; no positive residual exists to assign to expert caches under these exact layouts",
+      "label": "derived_projection_not_measured",
+      "strict_ram_bytes": 2147483648,
+      "strict_vram_bytes": 3221225472
     }
   },
   "ram_attribution_method_including_file_backed_resident_cache": "probe reports process RSS/peak RSS plus exact ggml tensor/backend allocation sizes; it does not attribute unmapped kernel page cache or Windows driver-backed commit",
