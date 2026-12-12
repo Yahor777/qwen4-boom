@@ -96,3 +96,12 @@ eval in progress.
 - H4 additive low-rank residual correction (rank 27 = q4-upgrade byte cost, GPU/CPU-trained on train rows only):
   corrections reduce error vs plain q3 in most experts, but error-reduction-per-byte is 0.12-1.0x of plain q4 upgrade
   (median ~0.4). REJECTED: at equal bytes, type upgrades dominate trained corrections in the PTQ regime.
+
+## Update 4: grouped GPTQ honest result + strict-gate redirect
+
+H5b grouped GPTQ3 (group=128, 3.25bpw, 5.5% fewer bytes than q3_K): test rel 0.0560 vs grouped-RTN control
+0.0827 vs q3_K 0.0378. Error compensation is REAL (32% improvement over RTN at identical encoding) but
+insufficient to overcome ggml k-quants' superblock encoding advantage at 3bpw. REJECTED at 3bpw.
+Decisive strict-gate test moved to 2bpw territory (H5c): strict 1MB/token budget makes all >=3bpw work
+irrelevant for the actual acceptance gate; only <=2.5bpw width512 or <=1.25bpw width256 points matter
+(coordinator STRICT_STREAMING arithmetic).
