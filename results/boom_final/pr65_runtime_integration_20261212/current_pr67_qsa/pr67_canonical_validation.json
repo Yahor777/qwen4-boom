@@ -1,0 +1,191 @@
+{
+  "schema": "qwen4boom.pr67-canonical-qsa-validation.v1",
+  "created_utc": "2026-12-12T23:41:44.281364Z",
+  "integration_branch_observed_head": "fbabdcb7c1287617b8581c9f413574fb35865425",
+  "source_state": "pristine llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523 + canonical PR67 full patch + worker v4",
+  "patch_layering": {
+    "canonical_full_apply_check": "PASS on reconstructed pristine tree",
+    "worker_v4_apply_check_after_canonical": "PASS",
+    "worker_v4_reverse_apply_check": "PASS",
+    "fresh_cpu_build": "PASS rc0 for test-qsa-packed, test-qsa-packed-bench, test-qsa-concurrent, test-qsa-rollback, llama-completion",
+    "test_env_patch_scope": "explicit LLAMA_QSA_PACKED_ENABLE in packed harness arms plus valid single-object JSON output fix in test-qsa-concurrent"
+  },
+  "binary_sha256": {
+    "test-qsa-packed": "8e4776ba0a2a7f1959514052e037ceac6ff8c3f7c500fbd3292ea4c1de67d417",
+    "test-qsa-packed-bench": "d9e7b2f73be601cbee2fb02afb45f79c5a209b29c719e383cca24121173fc32c",
+    "test-qsa-concurrent": "0c4692fe195e671ff49a53e14a3b11ddb15e9cac67f180653d9769049f887e0d",
+    "test-qsa-rollback": "6371ab8c9462217b6970ca1e1c14fe15bad3d14152c3e614c65c3a4426eee129",
+    "libllama.so.1.1.0": "5b91f49748a69e87cf1a52c50543dd2212b776646f8f94549ffee1ddd640d23d",
+    "libggml-cpu.so.1.1.1": "e9397ed6b6a5004fc8abe2e2671c76f9b25588f2d23e4e0430df2e9d7f60f2e6"
+  },
+  "synthetic_model": {
+    "generation_command": "test-llama-archs -a ^qwen4exp$ -s 1 -o /tmp/boom-test-models-devin4",
+    "base_sha256": "facaf29cc5c31da0ac38761b86202d4b9b1caaba74ec5cca74af8eeabd054bc1",
+    "rewrite_command": "rewrite_gguf_u32_metadata.py qwen4exp-moe.gguf qwen4exp-moe-topk2048.gguf qwen4exp.attention.indexer.top_k 2048",
+    "topk2048_sha256": "a5b5ed9dcfd68dda070887aebf14f50488fc072bd84dd2d37a15aad2b911488e",
+    "size_bytes": 19240928,
+    "boundary": "random synthetic two-layer checkpoint; performance/control evidence only, not teacher quality"
+  },
+  "correctness": {
+    "test_qsa_packed": "PASS OK; logits max_abs=0 bitwise=128/128; copy=0; mixed=0; tie/order/attention unit tests PASS",
+    "test_qsa_rollback": "dense and packed identical behavior in all 4 scenarios; in-coverage rollback cases bitwise 128/128; cross-ubatch two-batch-16 rollback-16 fails closed in both modes",
+    "concurrent_10x2048": "PASS ok=true; valid single-object JSON after harness fix; every decode-step parity max_abs=0; final logits bitwise 15360/15360",
+    "production_real_model_cpu": "see current_pr65_qsa/qsa_flashorder_validation.json: raw capture byte-identical dense sha256 74d814a4d14925ca8e549ddd5fbf537aeea394f4cf7e93112cca25dec65fe02c",
+    "scope": "within-topk/sorted-unique CPU path plus mixed/two-sequence and 10x2048 concurrent control; beyond-topk random-weight tie ordering remains a separate invalid exactness control as characterized by coordinator"
+  },
+  "performance_cloud_cpu_nontarget": {
+    "summary": "flash-order implementation makes packed attention much faster than the previous two-pass/scalar packed implementation, but packed is not reliably faster than dense end-to-end in this synthetic whole-model benchmark",
+    "packed_implementation_comparison": {
+      "2048": {
+        "flashorder": {
+          "runs": 3,
+          "packed_prefill_median_seconds": 0.553701,
+          "packed_decode_mean_median_seconds": 0.001778433,
+          "packed_over_dense_decode_ratios": [
+            1.0671712402940252,
+            1.0525651360248294,
+            1.0717671851200419
+          ],
+          "packed_over_dense_prefill_ratios": [
+            1.0318864833737427,
+            1.0550228357491267,
+            1.0417234015106995
+          ]
+        },
+        "old_two_pass": {
+          "runs": 3,
+          "packed_prefill_median_seconds": 1.060175,
+          "packed_decode_mean_median_seconds": 0.004958076,
+          "packed_over_dense_decode_ratios": [
+            2.49715323505039,
+            1.8878242911058107,
+            2.0904002839877918
+          ],
+          "packed_over_dense_prefill_ratios": [
+            2.0015652834155886,
+            1.8939337230735709,
+            2.076897157667285
+          ]
+        }
+      },
+      "8192": {
+        "flashorder": {
+          "runs": 2,
+          "packed_prefill_median_seconds": 3.7289304999999997,
+          "packed_decode_mean_median_seconds": 0.0041713259999999995,
+          "packed_over_dense_decode_ratios": [
+            0.9243061451561916,
+            1.3927254996393468
+          ],
+          "packed_over_dense_prefill_ratios": [
+            1.0507945380814225,
+            1.0458311749016866
+          ]
+        },
+        "old_two_pass": {
+          "runs": 2,
+          "packed_prefill_median_seconds": 7.149958,
+          "packed_decode_mean_median_seconds": 0.006507429,
+          "packed_over_dense_decode_ratios": [
+            1.6600874858992445,
+            1.3851323231994288
+          ],
+          "packed_over_dense_prefill_ratios": [
+            2.088998220306404,
+            2.1271052478487955
+          ]
+        }
+      },
+      "32768": {
+        "flashorder": {
+          "runs": 3,
+          "packed_prefill_median_seconds": 36.68752,
+          "packed_decode_mean_median_seconds": 0.017679092,
+          "packed_over_dense_decode_ratios": [
+            0.8395699803062985,
+            1.1941415970735005,
+            0.9460684311131551
+          ],
+          "packed_over_dense_prefill_ratios": [
+            0.9376404463224873,
+            0.9261985619178364,
+            1.0120107873780646
+          ]
+        },
+        "old_two_pass": {
+          "runs": 1,
+          "packed_prefill_median_seconds": 51.302427,
+          "packed_decode_mean_median_seconds": 0.015176738,
+          "packed_over_dense_decode_ratios": [
+            1.0488247148473697
+          ],
+          "packed_over_dense_prefill_ratios": [
+            1.3633546025192165
+          ]
+        }
+      }
+    },
+    "robust_improvement_vs_old_packed": "median packed prefill about 1.9x faster at ctx2048/8192 and about 1.4x faster in available ctx32768 evidence; packed decode about 2.8x faster at ctx2048 and about 1.6x at ctx8192",
+    "dense_control_honest_result": "flash-order packed remains about 5-7% slower than dense at ctx2048; ctx8192/32768 ratios are noisy and inconsistent across repetitions, so no dense-crossover or end-to-end speed claim",
+    "concurrent_10x2048": {
+      "dense_step_mean_seconds": 0.024399584,
+      "packed_step_mean_seconds": 0.038517778,
+      "packed_over_dense": 1.579,
+      "dense_prefill_rss_delta_bytes": 50102272,
+      "packed_prefill_rss_delta_bytes": 43393024,
+      "memory_delta_bytes": -6709248,
+      "interpretation": "packed is clearly slower in full-coverage 2048 concurrency in the valid post-fix run, but lowers measured prefill RSS delta by about 6.4 MiB"
+    }
+  },
+  "decision": "PASS integration correctness/build compatibility for canonical PR67+v4; PERFORMANCE INCONCLUSIVE for dense speedup. Keep packed default OFF; use explicit opt-in only for memory/long-context experiments after target-backend validation.",
+  "limitations": [
+    "cloud Xeon CPU only; no RX570/Windows evidence",
+    "synthetic random weights and periodic inputs; not BF16 teacher quality",
+    "32768 benchmark repetitions noisy; no reliable packed-over-dense decode crossover",
+    "production fallback execution remains expert/disk-bound; QSA improvements do not solve the strict active-byte wall",
+    "CUDA/Vulkan packed numerics are not exact acceptance evidence"
+  ],
+  "artifacts": {
+    "canonical_full_patch": {
+      "sha256": "5ee8b77628f612210f6cf1d0b09dec49765e30dda8573b557542cab5efaba8a8",
+      "size_bytes": 258672,
+      "source": "integration branch fbabdcb artifact runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch"
+    },
+    "worker_v4_patch": {
+      "sha256": "ab539dde49657d6a02e059258de14b5d74fc892846fc6c185723460a43b1dd0d",
+      "size_bytes": 21357
+    },
+    "test_env_patch": {
+      "sha256": "a091c4f57a7374fdf9295c84cb4d94168b32499eda5a3bdce5916f37e30f39ca",
+      "size_bytes": 2889
+    },
+    "metadata_rewrite_tool": {
+      "sha256": "58cfd8ccbaaca8b8a1c9892112b4b81f325d0757a9266d3a99d475bf465c7856",
+      "size_bytes": 2160
+    },
+    "qsa_bench_old_vs_flash.json": {
+      "sha256": "34838aea2ebad11090e02bdabcf1189e3c2aeb6fdfff3b046cda05f8afff2ee8",
+      "size_bytes": 7919
+    },
+    "qsa_bench_flash32_repeats.json": {
+      "sha256": "6f2f0c59b0ecf6a98f57be3773f6fc2563cb1060303d09080ead5dbcebe48dab",
+      "size_bytes": 1350
+    },
+    "qsa_concurrent_flash_2048.json": {
+      "sha256": "20360b20820706395a0813542602341ea15b1ec15694465528b371b785051163",
+      "size_bytes": 832
+    },
+    "test_qsa_packed_canonical.out": {
+      "sha256": "b7735f3e3f59e3caed1d95c9b65710335e2a73e4602d4590e651dde6c6e858d0",
+      "size_bytes": 169
+    },
+    "test_qsa_rollback_canonical.out": {
+      "sha256": "0953e230e030020552391d71a91f861414640147184523165b4a49e30c05731c",
+      "size_bytes": 1450
+    },
+    "qsa_concurrent_flash_2048.stdout": {
+      "sha256": "88a8e2ced7cce8e4e3c2b02f27355e0159532a3846352aa08b75daaac220fae2",
+      "size_bytes": 833
+    }
+  }
+}

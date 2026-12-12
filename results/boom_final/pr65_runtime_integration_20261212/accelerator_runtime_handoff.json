@@ -1,6 +1,6 @@
 {
   "schema": "qwen4-boom.worker-handoff.v1",
-  "created_utc": "2026-12-12T23:14:19.595553Z",
+  "created_utc": "2026-12-12T23:39:04.769057Z",
   "worker_role": "devin4_accelerator_runtime",
   "session_id": "devin-1c076b68861a4585abd183f47bd92d83",
   "branch_or_worktree": {
@@ -16,7 +16,7 @@
     "type": "same compressed checkpoint for exactness",
     "quality_teacher": "not evaluated in this runtime handoff"
   },
-  "hypothesis": "Current PR65 4cdffc plus worker runtime deltas can provide a guarded dense-QSA Linux CPU/CUDA/Vulkan integration path on exact production fallback. In addition, the packed-QSA exactness defect is root-caused as numerical-order mismatch and fixed for the bounded CPU flash one-chunk/ubatch<=8 path; packed remains default OFF pending target-backend validation.",
+  "hypothesis": "Canonical PR67 fbab-era runtime plus worker v4 can provide a guarded dense-QSA integration path and an opt-in CPU-exact packed-QSA implementation. Flash-order fixes packed CPU numerical-order exactness and greatly reduces prior packed overhead, but packed-over-dense speed benefit remains unproven; packed stays default OFF.",
   "status": "PASS",
   "decision": "NEEDS_WINDOWS_GUARD",
   "accelerator_type": "streamed direct-I/O MoE cache runtime correctness/portability controls; no final speed accelerator claimed",
@@ -184,7 +184,7 @@
     },
     "subgroup_warning": "T4 subgroup32 is not Polaris/gfx803 wavefront64"
   },
-  "runtime_patch_sha256_or_diff": "8feda968aaa33ad155b2394a2d4e22fc66799cda40163bafb7f088368320b332",
+  "runtime_patch_sha256_or_diff": "ab539dde49657d6a02e059258de14b5d74fc892846fc6c185723460a43b1dd0d",
   "long_context_exactness": {
     "status": "UNVERIFIED",
     "tested_context_server_probe": 2048,
@@ -271,13 +271,13 @@
   "artifacts": [
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/DECISION.md",
-      "sha256": "d87ce9c1bc990d0c87c6ac96fc9ee2e67d527d3a652a8e8af00b012709299094",
-      "size_bytes": 25090
+      "sha256": "1524c286acfb12fccd14a1df9ce179aef2e1c3de052f121080c32bf88d71ce4b",
+      "size_bytes": 27426
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/RX570_TARGET_RECIPE.md",
-      "sha256": "01768e50e2468e7631756d7638f0e601c50cfabf8d9d2febdf8138e01bc55799",
-      "size_bytes": 10675
+      "sha256": "f40ac62544ca7d0f4d163e790a80d80e8b7f625657dbcb878ff0401618189c5e",
+      "size_bytes": 11430
     },
     {
       "path": "runtime/boom_final/patches/llama-pr65-worker-runtime-deltas-v2.patch",
@@ -381,13 +381,13 @@
     },
     {
       "path": "results/boom_final/cloud_resources_worker_20261212.json",
-      "sha256": "e6834b7c4f8ab076132b16d7379d1c5cd37e17df3c198953d3f88f41d149475f",
-      "size_bytes": 3879
+      "sha256": "d145d3b1d6202c5bccc8dd498db9f9bfc5f40d61c1d164bd769147a6617a73f6",
+      "size_bytes": 4518
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/build_artifact_manifest.json",
-      "sha256": "8a2e79854bdef180592fe79c988ee93f0ffb03d7a7ec178b711ba5ccde36c742",
-      "size_bytes": 9350
+      "sha256": "9c8ca6f7a157c6ebb5f63c88353734bf2eb8fe2ea900d2c1fe4270659f2929d7",
+      "size_bytes": 10709
     },
     {
       "path": "runtime/boom_final/patches/llama-pr65-worker-runtime-deltas-v3.patch",
@@ -401,8 +401,8 @@
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr65_qsa/qsa_flashorder_validation.json",
-      "sha256": "2c0560cb20fa8a62a7c1f9079fa5e31d644848214f016331ab3ca18ac990f0f1",
-      "size_bytes": 5801
+      "sha256": "24e8f787fcc2f8eb244bd045ed9b80fd408bc469d7aec682013b0a5b85449c64",
+      "size_bytes": 7762
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr65_qsa/test_qsa_flash_compare_sorted.cpp",
@@ -438,6 +438,56 @@
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr65_qsa/qsa_memory_scaling_current_packed.json.gz",
       "sha256": "4d10a7d74152e26829dc16ea249c04a3c09cd5b13af0e4da229424d74a219723",
       "size_bytes": 1439
+    },
+    {
+      "path": "runtime/boom_final/patches/llama-pr67-worker-runtime-deltas-v4.patch",
+      "sha256": "ab539dde49657d6a02e059258de14b5d74fc892846fc6c185723460a43b1dd0d",
+      "size_bytes": 21357
+    },
+    {
+      "path": "runtime/boom_final/patches/llama-qsa-test-env-defaultoff.patch",
+      "sha256": "a091c4f57a7374fdf9295c84cb4d94168b32499eda5a3bdce5916f37e30f39ca",
+      "size_bytes": 2889
+    },
+    {
+      "path": "runtime/boom_final/tools/rewrite_gguf_u32_metadata.py",
+      "sha256": "58cfd8ccbaaca8b8a1c9892112b4b81f325d0757a9266d3a99d475bf465c7856",
+      "size_bytes": 2160
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/pr67_canonical_validation.json",
+      "sha256": "ecab045c81b7574849b1261881e9e8fc39c05c30d7a79d83ec77265718d23ea6",
+      "size_bytes": 9165
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/qsa_bench_old_vs_flash.json",
+      "sha256": "34838aea2ebad11090e02bdabcf1189e3c2aeb6fdfff3b046cda05f8afff2ee8",
+      "size_bytes": 7919
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/qsa_bench_flash32_repeats.json",
+      "sha256": "6f2f0c59b0ecf6a98f57be3773f6fc2563cb1060303d09080ead5dbcebe48dab",
+      "size_bytes": 1350
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/qsa_concurrent_flash_2048.json",
+      "sha256": "20360b20820706395a0813542602341ea15b1ec15694465528b371b785051163",
+      "size_bytes": 832
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/test_qsa_packed_canonical.out",
+      "sha256": "b7735f3e3f59e3caed1d95c9b65710335e2a73e4602d4590e651dde6c6e858d0",
+      "size_bytes": 169
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/test_qsa_rollback_canonical.out",
+      "sha256": "0953e230e030020552391d71a91f861414640147184523165b4a49e30c05731c",
+      "size_bytes": 1450
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/qsa_concurrent_flash_2048.stdout",
+      "sha256": "88a8e2ced7cce8e4e3c2b02f27355e0159532a3846352aa08b75daaac220fae2",
+      "size_bytes": 833
     }
   ],
   "hashes": {
@@ -461,7 +511,15 @@
     "qsa_flash_order_patch": "54bd20b83e91731a00b004fa93d53f6117fe83be21e5e41dc259a0f58b390f25",
     "vulkan_libggml_cpu_flashorder": "f37aa51228c387165a833ae1de9af6808c2b207a21db09c895878ef7c95a14f3",
     "cuda_libggml_cpu_flashorder": "bf1a701ca5aba7574a9d3c5edd4afef2981e91f26512f4543c9780b7b398730a",
-    "cpu_libggml_cpu_flashorder": "64046f2f1560ba0887a82554fd293d6b9af3e42e401821cefb0b0f1183b773a4"
+    "cpu_libggml_cpu_flashorder": "64046f2f1560ba0887a82554fd293d6b9af3e42e401821cefb0b0f1183b773a4",
+    "canonical_pr67_full_patch": "5ee8b77628f612210f6cf1d0b09dec49765e30dda8573b557542cab5efaba8a8",
+    "combined_worker_patch_v4": "ab539dde49657d6a02e059258de14b5d74fc892846fc6c185723460a43b1dd0d",
+    "qsa_test_env_patch": "a091c4f57a7374fdf9295c84cb4d94168b32499eda5a3bdce5916f37e30f39ca",
+    "canonical_test_qsa_packed": "8e4776ba0a2a7f1959514052e037ceac6ff8c3f7c500fbd3292ea4c1de67d417",
+    "canonical_test_qsa_packed_bench": "d9e7b2f73be601cbee2fb02afb45f79c5a209b29c719e383cca24121173fc32c",
+    "canonical_test_qsa_concurrent": "0c4692fe195e671ff49a53e14a3b11ddb15e9cac67f180653d9769049f887e0d",
+    "canonical_libllama": "5b91f49748a69e87cf1a52c50543dd2212b776646f8f94549ffee1ddd640d23d",
+    "canonical_libggml_cpu": "e9397ed6b6a5004fc8abe2e2671c76f9b25588f2d23e4e0430df2e9d7f60f2e6"
   },
   "train_val_test": {
     "type": "runtime regression/fixed capture only",
@@ -498,6 +556,14 @@
         "decode_read_bandwidth_bytes_per_second": 360833740.71494627,
         "peak_rss_bytes": 1208537088,
         "peak_process_gpu_mib": 2858
+      },
+      "canonical_pr67_qsa": {
+        "patching": "canonical full apply PASS; worker v4 apply/reverse PASS; fresh CPU build PASS",
+        "correctness": "test-qsa-packed bitwise 128/128; rollback dense/packed equivalent; 10x2048 concurrent final logits bitwise 15360/15360",
+        "concurrent_memory": "packed prefill RSS delta 43393024 B vs dense 50102272 B (6709248 B lower)",
+        "concurrent_speed": "packed step mean 38.52ms vs dense 24.40ms at 10x2048 threads8; packed slower in full coverage",
+        "implementation_speed": "flash-order packed prefill about 1.9x faster than prior two-pass/scalar packed at ctx2048/8192; no reliable packed-over-dense crossover",
+        "decision": "correctness/integration PASS; performance INCONCLUSIVE; default OFF"
       }
     },
     "analytical": {
@@ -675,7 +741,8 @@
     "packed sparse expert kernel not built because block-sparse oracle/byte screen was negative.",
     "packed QSA remains default OFF: CPU bounded path exact after flash-order patch, but target-backend/Vulkan/RX570 exactness is unproven and CUDA full logits diverge",
     "current strict decode cost is about 148.04 MB storage-attributed reads per accepted output token and 2.437 accepted tok/s after TTFT on cloud T4/Linux",
-    "packed QSA long-context tiled-FA and concurrency exactness remain unverified; CPU evidence covers bounded one-chunk/ubatch<=8 path"
+    "packed QSA long-context tiled-FA exactness and target-backend performance remain unverified; canonical synthetic 10x2048 concurrent control is bitwise exact within topk coverage, but no dense speedup is proven",
+    "packed opt-in does not overcome the expert active-byte/disk wall and is not a strict-speed breakthrough"
   ],
   "negative_results": {
     "cpu_moe_cache_relaxation": "segfault at/around first cache-backed MUL_MAT_ID; reverted; not a validated path",
@@ -684,30 +751,30 @@
     "packed_qsa_current_pr65": "pre-flash-order semantic full-logit mismatch; root cause localized to numerical-order mismatch. CPU fixed; CUDA still divergent because backend numerics do not match CPU custom op"
   },
   "next_independent_work": [
-    "leased Windows/RX570 guarded reproduction using RX570_TARGET_RECIPE with dense-QSA default-off build",
-    "evaluate whether backend-native Vulkan packed attention is worthwhile; CPU exactness alone is not RX570 acceptance",
-    "localize/quantify any real memory or latency benefit of packed QSA before considering opt-in target use",
+    "leased Windows/RX570 guarded reproduction using RX570_TARGET_RECIPE with canonical PR67 full patch plus worker v4 and dense-QSA default-off build",
+    "if packed memory saving matters for long-context gates, measure backend-native/target packed implementation; CPU exactness alone is not RX570 acceptance",
     "complete memory attribution and long-context/concurrency gates only after execution-cost bottleneck is reduced",
-    "coordinator integration of CPU_REPACK/exception/fault-injection/QSA heap/default-off/flash-order patches"
+    "coordinator integration of CPU_REPACK/exception/fault-injection/QSA heap/default-off/flash-order/test-env patches",
+    "do not claim packed speedup unless repeated packed-over-dense measurements become consistent; current evidence is inconclusive"
   ],
   "cloud_resources": {
     "schema": "qwen4boom.cloud-resources.v1",
-    "timestamp_utc": "2026-12-12T23:14:45.597222Z",
+    "timestamp_utc": "2026-12-12T23:39:36.166490Z",
     "cpu": {
       "count": 32,
       "model": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz",
       "loadavg_1_5_15": [
-        0.06396484375,
-        0.27392578125,
-        1.51318359375
+        0.21484375,
+        2.48828125,
+        3.29443359375
       ]
     },
     "ram": {
       "total_bytes": 135065149440,
-      "free_bytes": 58853994496,
-      "available_bytes": 131092537344,
+      "free_bytes": 57878396928,
+      "available_bytes": 131041632256,
       "cached_bytes": 70548209664,
-      "used_excluding_cache_bytes": 3972612096,
+      "used_excluding_cache_bytes": 4023517184,
       "peak_available_evidence": "current dense execution-cost llama-server peak VmRSS 1208537088 B; CPU_REPACK full baseline harness max RSS 19323916288 B during intentional whole-model load; no cgroup memory.peak exposed"
     },
     "gpu": {
@@ -716,7 +783,7 @@
       "vram_total_mib": 15360,
       "vram_used_mib": 212,
       "utilization_percent": 0.0,
-      "power_w": 8.68,
+      "power_w": 9.17,
       "sm_clock_mhz": 300,
       "pstate": "P8",
       "note": "post QSA flash-order validation sample; Tesla T4 non-target"
@@ -724,8 +791,8 @@
     "disk": {
       "path": "/home/ubuntu",
       "total_bytes": 532608356352,
-      "free_bytes": 448159125504,
-      "used_bytes": 84432453632,
+      "free_bytes": 447299506176,
+      "used_bytes": 85292072960,
       "reserved_minimum_bytes": 42949672960
     },
     "active_jobs": [
@@ -791,7 +858,11 @@
       "QSA packed flash-order CPU exact production validation",
       "model-level test-qsa-packed bitwise regression",
       "Vulkan/CUDA packed portability controls",
-      "current compact QSA memory probe dense/packed"
+      "current compact QSA memory probe dense/packed",
+      "canonical PR67+v4 fresh CPU build and apply/reverse validation",
+      "canonical synthetic packed correctness/rollback/10x2048 concurrent bitwise validation",
+      "old-vs-flash packed attention benchmark ctx2048/8192/32768",
+      "32K repetition control showing no reliable dense crossover"
     ],
     "billing_quota": {
       "devin_session_insights_acus_consumed": 0.0,
@@ -802,6 +873,14 @@
       "reserve_ram_bytes": 8589934592,
       "reserve_disk_bytes": 42949672960,
       "windows_access": "no coordinator lease; not used"
-    }
+    },
+    "job_utilization_observations": [
+      {
+        "job": "test-qsa-packed-bench 32768 threads8",
+        "observed_process_cpu_percent": "about 690-730% during active runs",
+        "gpu_utilization_percent": 0,
+        "note": "CPU-only synthetic benchmark; timings discarded if overlapped with compilation and repeated under quieter conditions"
+      }
+    ]
   }
 }

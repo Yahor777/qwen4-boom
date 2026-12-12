@@ -1,6 +1,6 @@
 {
   "schema": "qwen4boom.qsa-flashorder-validation.v1",
-  "created_utc": "2026-12-12T23:12:57.562490Z",
+  "created_utc": "2026-12-12T23:38:03.814641Z",
   "pr65_head": "4cdffc18abdf6682a3b7167993e97c1daef14f4e",
   "model_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
   "patch": {
@@ -59,6 +59,28 @@
       "argmax_positions": "position 3 differs: dense 760 vs packed 198",
       "raw_sha256": "8c8171c4fa59c07d081381719048b3a7744bd1bb3588dfead26a2173acdf5c58",
       "interpretation": "not exact and potentially semantic on CUDA; do not use CUDA generated-prefix equality as validation"
+    },
+    "vulkan_polarislike_chat_streamed": {
+      "generated_ids_dense": [
+        760,
+        1156,
+        16561,
+        328
+      ],
+      "generated_ids_packed": [
+        760,
+        1156,
+        16561,
+        328
+      ],
+      "generated_ids_equal": true,
+      "bitdiff": "1240138/1241600 logits",
+      "max_abs": 0.000726699999999525,
+      "mean_abs": 6.209534470096593e-05,
+      "argmax_positions": "all equal in this chat probe",
+      "raw_sha256": "6ee72bd1fe748c20dbf09e2e1afcac8c8e6881ba4c87608559992cece9711dc1",
+      "compressed_artifact": "vulkan_packed_flashorder_chat_raw.json.xz",
+      "interpretation": "same generated IDs in raw and chat probes, but logits remain non-bitwise because packed attention executes CPU custom op while dense attention uses backend execution path"
     }
   },
   "memory_probe_current": {
@@ -124,6 +146,18 @@
     "build_current_cuda_flashorder.log.gz": {
       "sha256": "b1bbabdb2cde2b61a0855692544f462c6224803410098345d6b4ec1c82145a80",
       "size_bytes": 525
-    }
+    },
+    "vulkan_packed_chat_raw_xz": "7796a2d99cb94f011caf41954bc0149ef4686b7cfbf7fe46f86b8fa1291995ce",
+    "vulkan_packed_chat_stderr_gz": "3b3172a85c5af0cbb2c25cd680f1ef4fd396ec8f972ef34d62e304d182f29743"
+  },
+  "canonical_pr67_compatibility": {
+    "integration_branch_observed_head": "fbabdcb7c1287617b8581c9f413574fb35865425",
+    "canonical_full_patch_sha256": "5ee8b77628f612210f6cf1d0b09dec49765e30dda8573b557542cab5efaba8a8",
+    "canonical_full_patch_apply_check": "PASS on pristine reconstructed 59b7165 tree",
+    "worker_v3_apply_check": "PASS on canonical fbab-era full tree; superseded by worker v4 with explicit-enable test harness fixes",
+    "heap_fix_apply_check": "PASS",
+    "flash_order_apply_check": "PASS",
+    "method": "pristine tree reconstructed by reverse-applying validated old full patch and worker v3 from /home/ubuntu/llama-pr65-current copy; canonical PR67 full patch then applied and validated with a fresh CMake CPU build",
+    "fresh_build": "PASS for canonical PR67 full + worker v4 CPU targets (test-qsa-packed, bench/concurrent/rollback, llama-completion); see current_pr67_qsa/pr67_canonical_validation.json"
   }
 }

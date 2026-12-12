@@ -30,6 +30,21 @@ Validated evidence:
 
 Decision остаётся консервативным: **packed QSA default OFF** до target-backend exactness/performance validation. CPU exactness теперь доказана для bounded one-chunk/ubatch<=8 path, но это не RX570/Vulkan acceptance и не long-context tiled-FA proof. Primary evidence: `current_pr65_qsa/qsa_flashorder_validation.json`; patch sha256 `54bd20b83e91731a00b004fa93d53f6117fe83be21e5e41dc259a0f58b390f25`; combined worker patch v3 sha256 `8feda968aaa33ad155b2394a2d4e22fc66799cda40163bafb7f088368320b332`.
 
+## Canonical PR67 compatibility и performance boundary (2026-12-12 23:40 UTC)
+
+Integration branch advanced до `fbabdcb7c1287617b8581c9f413574fb35865425`; canonical self-contained PR67 full patch sha256 `5ee8b77628f612210f6cf1d0b09dec49765e30dda8573b557542cab5efaba8a8`. Worker patch обновлён до v4: `llama-pr67-worker-runtime-deltas-v4.patch` sha256 `ab539dde49657d6a02e059258de14b5d74fc892846fc6c185723460a43b1dd0d`. v4 добавляет к v3 explicit `LLAMA_QSA_PACKED_ENABLE` в packed benchmark/concurrent/rollback harnesses: после default-off старые tests без этого patch фактически могли прогонять packed arm как dense.
+
+Validated на fresh CPU build canonical PR67+v4:
+
+- patch layering: canonical full apply PASS на reconstructed pristine `59b7165`; v4 apply/reverse PASS поверх canonical;
+- `test-qsa-packed`: PASS, logits `max_abs=0`, `bitwise=128/128`, copy/mixed zero;
+- rollback harness: dense и packed одинаковы во всех 4 scenarios; in-coverage rollback bitwise `128/128`; cross-ubatch case fail-closed в обоих modes;
+- 10 concurrent sequences x ctx2048: every decode-step parity `max_abs=0`, final logits bitwise `15360/15360`; packed prefill RSS delta ниже dense на 6,709,248 B, но packed step mean медленнее (38.52 ms против 24.40 ms, ratio 1.579);
+- flash-order packed implementation significantly faster than previous two-pass/scalar packed implementation: median packed prefill примерно 1.9x быстрее на ctx2048/8192 и около 1.4x в доступном ctx32768 evidence; packed decode около 2.8x быстрее ctx2048 и 1.6x ctx8192;
+- однако packed-vs-dense speed improvement **not proven**: ctx2048 packed slower, ctx8192/32768 ratios noisy/inconsistent across repetitions. No dense-crossover claim.
+
+Decision: canonical integration correctness PASS, packed performance INCONCLUSIVE. Packed остаётся default OFF; opt-in допустим только experimental. Primary evidence: `current_pr67_qsa/pr67_canonical_validation.json`, benchmark raw JSONs и test logs в том же directory. Это cloud Xeon CPU synthetic random-weight control, не RX570 и не BF16 quality evidence.
+
 ## Актуализация по текущему PR65 `4cdffc18`
 
 Этот раздел supersede stale e947-only части ниже там, где они расходятся. Current worktree: pinned llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` + current PR65 `4cdffc18abdf6682a3b7167993e97c1daef14f4e` + worker runtime deltas v2.
@@ -48,7 +63,7 @@ Decision остаётся консервативным: **packed QSA default OFF
 - Current packed-default CPU output отличается от dense во всех 1,241,600 captured logits; max abs 3.59625769. Generated greedy prefix `[20,271,40,2688]` совпал случайно, но на position 6 argmax packed `198` против dense `760`; это семантическое расхождение, не noise tolerance.
 - Forced-F32 cache control не устраняет mismatch: max abs 3.28994703. Следовательно, это не объясняется только quantized/F16 cache conversion.
 - Найден и исправлен отдельный real defect в packed top-k heap: comparator делал root best вместо worst; direct unit до fix выбирал `[0,1,2,3,9]` вместо `[2,3,6,7,9]`, после fix PASS. Однако production packed output после heap fix bitwise unchanged, поэтому heap fix необходим для long-context selection, но не является root cause tiny/logit mismatch.
-- Direct randomized packed-attention-vs-flash-attention control в shape dk/dv=128, heads=16, kv_heads=2, tokens=4, kv=256: max abs 1.1920929e-07, mean 1.41922202e-08; analytic multihead/transposed/multitoken tests PASS. Root cause оставшегося production mismatch пока не локализован; наиболее вероятная область — selection inputs/semantics или graph integration, но это не доказано.
+- Direct randomized packed-attention-vs-flash-attention control в shape dk/dv=128, heads=16, kv_heads=2, tokens=4, kv=256: max abs 1.1920929e-07, mean 1.41922202e-08; analytic multihead/transposed/multitoken tests PASS. В pre-fix analysis root cause ещё не был локализован; это предположение superseded flash-order breakthrough выше: production CPU mismatch объяснялся numerical implementation/order packed attention, а не selection/graph integration в tested cases.
 - Вывод: packed QSA нельзя включать default. `llama-qsa-packed-default-off.patch` делает explicit opt-in через `LLAMA_QSA_PACKED_ENABLE`, а `LLAMA_QSA_PACKED_DISABLE` остаётся override. Compile PASS; reverse apply checks для individual и combined v2 patches PASS.
 - Post-patch Vulkan polarislike default control без QSA env vars воспроизводит dense streamed capture byte-identically (`vulkan_finaldefault_streamed_raw.json.xz`, compare PASS против dense parity artifact), поэтому default-off behavior подтвержден на финальных binaries, а не только compile-time.
 
