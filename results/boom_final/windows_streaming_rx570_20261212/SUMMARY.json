@@ -91,7 +91,9 @@
     "This memory result is not final acceptance because file-backed/page-cache and Vulkan driver attribution remain unresolved, and private commit is still about 4.4 GiB.",
     "Generation remains only about 2.2-2.3 tokens/s even warm; direct measurement shows multiple GB read per short request and hundreds of MB/s sustained disk traffic, so speed and SSD traffic are the primary blockers.",
     "Ordinary expert-cache tuning is now falsified by trace-based oracle analysis; further cache-only optimization is not a credible route to the original gates.",
-    "Next engineering priority is reducing active expert bytes per token and/or changing execution layout, not increasing cache size."
+    "Next engineering priority is reducing active expert bytes per token and/or changing execution layout, not increasing cache size.",
+    "Two concurrent requests do not solve bandwidth: measured aggregate throughput stayed about 2 tok/s and bytes/output-token did not improve.",
+    "Static expert hotsets generalize poorly across prompt distributions; compressed computation/active-byte reduction must handle cold/rare experts, not just cache hot ones."
   ],
   "artifacts": [
     "smoke_stream_b2_cache1024_guard.json",
@@ -120,9 +122,11 @@
     "pdh_server_requests.json",
     "pdh_server_moe_cache_trace.mct",
     "trace_analysis/pdh.json",
-    "trace_analysis/pdh_oracle.json"
+    "trace_analysis/pdh_oracle.json",
+    "parallel2_results.json",
+    "trace_analysis/static_hotset_traffic.json"
   ],
-  "updated_utc": "2026-12-12T18:13:00Z",
+  "updated_utc": "2026-12-12T18:21:03Z",
   "zero_token_root_cause_and_fix": {
     "diagnostic_error_before_fix": "layer 39 no slot map (n_tokens=0, n_expert_used=8, max_batch=32, slot_map_len=256, group=0, group_slots=793)",
     "root_cause": "qwen4exp crops the last trunk layer to inp_out_ids; intermediate prefill microbatches can have zero output rows, so the final-layer MoE was constructed with n_tokens=0 and the MoE cache intentionally returned no slot map",
@@ -262,5 +266,34 @@
       "short deterministic development prompts only",
       "warm second request reads more because expert working set changes and cache capacity is only about 2.5 tokens worth"
     ]
+  },
+  "parallel2_measurement": {
+    "status": "MEASURED_NO_AMORTIZATION_DEVELOPMENT_DIAGNOSTIC",
+    "configuration": "two simultaneous owned server requests, parallel=2, batch/ubatch=2, 24 output tokens each, same lazy/direct-I/O streamed configuration",
+    "concurrent_wall_seconds": 24.280245304107666,
+    "total_output_tokens": 48,
+    "aggregate_output_tokens_per_second": 1.9769157765419896,
+    "process_read_delta_bytes": 10500841472,
+    "process_read_bytes_per_output_token": 218767530.66666666,
+    "physical_read_integral_bytes_approx": 10527469796,
+    "physical_peak_read_bps": 594143088.0,
+    "interpretation": "two-request batching did not amortize expert traffic in this disk-saturated layout; aggregate throughput was slightly worse than one request and read bytes/token stayed around 219 MB"
+  },
+  "static_hotset_generalization": {
+    "status": "MEASURED_NEGATIVE_DISTRIBUTION_SHIFT_DIAGNOSTIC",
+    "artifact": "trace_analysis/static_hotset_traffic.json",
+    "train_frequency_source": "activation_capture_c4 routed IDs; provenance warning retained",
+    "test_trace": "independent deterministic Windows/RX570 server trace",
+    "per_layer_top128": {
+      "hit_rate": 0.5506,
+      "miss_bytes_per_token": 194390000,
+      "resident_expert_bytes_q3": 6450000000
+    },
+    "per_layer_top192": {
+      "hit_rate": 0.7887,
+      "miss_bytes_per_token": 91400000,
+      "resident_expert_bytes_q3": 9670000000
+    },
+    "interpretation": "static hotsets trained on c4 do not generalize well enough to independent Windows prompts; even a 9.67 GiB q3 expert hotset would still miss about 91 MB/token before any quality cost. Static frequency residency alone is not a credible strict-gate route."
   }
 }
