@@ -131,9 +131,11 @@
     "trace_analysis/top8_oracle.json",
     "../file_backed_attribution_1797095900/windows_live_llama_fileattrib.json",
     "../file_backed_attribution_1797095900/windows_live_llama_guard.json",
-    "../file_backed_attribution_1797095900/windows_synthetic_validation.json"
+    "../file_backed_attribution_1797095900/windows_synthetic_validation.json",
+    "../file_backed_attribution_1797095900/windows_live_llama_fileattrib_32tok.json",
+    "../file_backed_attribution_1797095900/windows_live_llama_guard_32tok.json"
   ],
-  "updated_utc": "2026-12-12T18:32:44Z",
+  "updated_utc": "2026-12-12T18:35:13Z",
   "zero_token_root_cause_and_fix": {
     "diagnostic_error_before_fix": "layer 39 no slot map (n_tokens=0, n_expert_used=8, max_batch=32, slot_map_len=256, group=0, group_slots=793)",
     "root_cause": "qwen4exp crops the last trunk layer to inp_out_ids; intermediate prefill microbatches can have zero output rows, so the final-layer MoE was constructed with n_tokens=0 and the MoE cache intentionally returned no slot map",
@@ -328,24 +330,25 @@
   },
   "live_file_backed_attribution": {
     "status": "PASS_DIAGNOSTIC_NOT_FINAL_ACCEPTANCE",
-    "artifact": "../file_backed_attribution_1797095900/windows_live_llama_fileattrib.json",
-    "guard_artifact": "../file_backed_attribution_1797095900/windows_live_llama_guard.json",
-    "server_pid": 12120,
-    "tokens": 4,
+    "artifact": "../file_backed_attribution_1797095900/windows_live_llama_fileattrib_32tok.json",
+    "guard_artifact": "../file_backed_attribution_1797095900/windows_live_llama_guard_32tok.json",
+    "server_pid": 10076,
+    "tokens": 32,
     "after_request": {
-      "rss_bytes": 727289856,
-      "resident_private_bytes": 628641792,
-      "resident_mapped_or_image_bytes": 98570240,
-      "target_model_file_resident_bytes": 64720896,
+      "rss_bytes": 726544384,
+      "resident_private_bytes": 627843072,
+      "resident_mapped_or_image_bytes": 98619392,
+      "target_model_file_resident_bytes": 64753664,
       "resident_unclassified_bytes": 0,
-      "target_model_file_virtual_mapped_bytes": 19147718656
+      "target_model_file_virtual_mapped_bytes": 19147718656,
+      "target_model_file_resident_growth_after_load_bytes": 491520
     },
     "guard": {
-      "peak_rss_bytes": 853913600,
-      "peak_private_commit_bytes": 4397580288,
-      "physical_read_integral_bytes_approx": 4815883703,
-      "system_cache_delta_bytes": -589345880
+      "peak_rss_bytes": 853991424,
+      "peak_private_commit_bytes": 4397248512,
+      "physical_read_integral_bytes_approx": 8582965703,
+      "system_cache_delta_bytes": -780169216
     },
-    "interpretation": "the lazy-PLE/direct-I/O memory breakthrough is real for host resident memory in this tiny diagnostic: the 19.15 GB file is virtually mapped but only about 61.7 MiB of it is resident after inference, and resident bytes sum exactly to RSS. This strengthens the RAM diagnostic but does not solve SSD/speed or final simultaneous gates."
+    "interpretation": "the lazy-PLE/direct-I/O memory breakthrough is real for host resident memory in this 32-token diagnostic: the 19.15 GB file is virtually mapped but only about 61.8 MiB is resident after inference and grows by under 0.5 MiB after load. Resident bytes sum exactly to RSS. This strengthens the RAM diagnostic but does not solve SSD/speed or final simultaneous gates."
   }
 }
