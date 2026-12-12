@@ -6,9 +6,11 @@
     "full_patch": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
     "handoff": "results/boom_final/qsa_packed_1797112337/qsa_packed_handoff.json",
     "incremental_patch": "runtime/boom_final/patches/llama-qsa-compact-packed-runtime.patch",
+    "joint_memory_ledger": "results/boom_final/qsa_packed_1797112337/qsa_joint_longctx_memory_ledger.json",
     "memory_probes": "results/boom_final/qsa_packed_1797112337/memory-final-*.json",
     "packed_test_log": "results/boom_final/qsa_packed_1797112337/test-qsa-packed.stdout.log",
-    "regression": "results/boom_final/qsa_packed_1797112337/qsa_regression_suite_topk2048.json"
+    "regression": "results/boom_final/qsa_packed_1797112337/qsa_regression_suite_topk2048.json",
+    "reproduction_manifest": "results/boom_final/qsa_packed_1797112337/reproduction_manifest.json"
   },
   "base_model": "synthetic qwen4exp-moe.gguf control checkpoint; real target remains Qwen4-35B-A3B teacher-only",
   "branch_or_worktree": "devin/boom-worker-qsapacked-1797112337 based on devin/boom-final-integration-b65086 e947938",
@@ -162,10 +164,10 @@
   "guard_proven_before_full_model": "yes for prior synthetic Windows guard infrastructure as integrated by coordinator, but no new Windows validation and no full model run in this work",
   "hashes": {
     "captured_screen_sha256": "4947d5ab2bae2bc8ab778fa932ac4e4c658917a76a4c769a9ee197b04f3de60d",
-    "full_patch_sha256": "6f76958ff650041131c9e1b22f20fbb8399baedede77d9d2ef9068a4da301979",
-    "incremental_patch_sha256": "48a19d9de5da7dd4f0c7654b26ed88caecd03067c3ae932385ffacb1bea2e8fd",
+    "full_patch_sha256": "968f5f9b7ed97e8b3aaaecfe63d7331f77987663e654a710fb701ef289da4efb",
+    "incremental_patch_sha256": "51da832630df69d31a70036bc3c072f70d3d4fd31c8b4034f5be49a093e1e49e",
     "model_topk2048_sha256": "c597524683ee908ba2aed9636d6e85efe87c194ba780cc09e2f3c37edbeb5742",
-    "regression_sha256": "c0acbcb36028e79b1aa6b315ebd91551d17fa55bdbdcd4e2b046f850842a4d82"
+    "regression_sha256": "2875a5708d1ab4d5d78c8b6edc4c8e73589f5baf349dbb67acc8bddd5bae410f"
   },
   "hypothesis": "packed streaming top-k selection plus packed per-token attention can replace dense QSA score/mask tensors in the real ggml graph with tolerance-exact outputs and lower compute memory, but naive CPU implementation is slower than dense and compressed retrieval is approximate on diffuse attention",
   "limitations": [
@@ -288,6 +290,7 @@
       }
     },
     "mixed_two_seq_max_abs": 2.14576721e-06,
+    "quantized_q4km": "FAIL dense+packed binary_op f32 x q4_K (pre-existing qwen4exp incompatibility)",
     "rollback_max_abs": 1.44634396e-06,
     "same_checkpoint_bitwise": "0/128",
     "same_checkpoint_logits_max_abs": 1.25169754e-06,
@@ -312,6 +315,7 @@
         "dense_decode_mean_s": 0.002665164,
         "packed_decode_mean_s": 0.006608918
       },
+      "optimization_note": "heap-based top-k insertion + ggml_vec_dot_f32 scoring applied in final patch; packed 8K decode ~5.7ms vs dense ~2.7ms on quiet machine, cloud timings noisy; scoring cost is irreducible dense-cost scan O(n_pool*dim) per token",
       "verdict": "NEGATIVE for naive CPU implementation: packed is 2-3x slower than dense at tested sizes on Xeon cloud CPU; memory reduction is real but speed target fails badly; this is not a CUDA/Vulkan/RX570 verdict"
     }
   },
@@ -333,19 +337,19 @@
     "full": {
       "apply_check": "PASS on pristine 59b716523f1ba73be12a9f0f51eb4c072b7fa523",
       "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-      "sha256": "6f76958ff650041131c9e1b22f20fbb8399baedede77d9d2ef9068a4da301979",
-      "size_bytes": 236759
+      "sha256": "968f5f9b7ed97e8b3aaaecfe63d7331f77987663e654a710fb701ef289da4efb",
+      "size_bytes": 237027
     },
     "incremental_compact_packed": {
       "apply_check": "PASS on tree with integration full patch applied; contains compact-QSA M-RoPE hardening + packed runtime delta",
       "path": "runtime/boom_final/patches/llama-qsa-compact-packed-runtime.patch",
-      "sha256": "48a19d9de5da7dd4f0c7654b26ed88caecd03067c3ae932385ffacb1bea2e8fd",
-      "size_bytes": 67717
+      "sha256": "51da832630df69d31a70036bc3c072f70d3d4fd31c8b4034f5be49a093e1e49e",
+      "size_bytes": 67989
     }
   },
   "ram_attribution_method_including_file_backed_resident_cache": "probe reports process RSS/peak RSS plus exact ggml tensor/backend allocation sizes; it does not attribute unmapped kernel page cache or Windows driver-backed commit",
   "regression": {
-    "sha256": "c0acbcb36028e79b1aa6b315ebd91551d17fa55bdbdcd4e2b046f850842a4d82",
+    "sha256": "2875a5708d1ab4d5d78c8b6edc4c8e73589f5baf349dbb67acc8bddd5bae410f",
     "status": "PASS_SYNTHETIC_CPU_REGRESSION_NOT_RUNTIME_OR_TARGET_PROOF",
     "suite": "qsa_regression_suite_topk2048.json",
     "tests": 11
