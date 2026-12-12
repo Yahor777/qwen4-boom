@@ -89,7 +89,7 @@
     "The layer-39 zero-token blocker is fixed well enough for repeated streamed-expert generation on Windows/RX570 in tiny diagnostics.",
     "Lazy PLE plus direct-I/O expert streaming reduced measured peak RSS from about 4.02 GiB to 856 MiB and initial direct reads from about 5.30 GB to 2.07 GB in tiny development runs.",
     "This memory result is not final acceptance because file-backed/page-cache and Vulkan driver attribution remain unresolved, and private commit is still about 4.4 GiB.",
-    "Generation remains only about 2.1-2.3 tokens/s even warm; speed and SSD traffic are the primary blockers.",
+    "Generation remains only about 2.2-2.3 tokens/s even warm; direct measurement shows multiple GB read per short request and hundreds of MB/s sustained disk traffic, so speed and SSD traffic are the primary blockers.",
     "Ordinary expert-cache tuning is now falsified by trace-based oracle analysis; further cache-only optimization is not a credible route to the original gates.",
     "Next engineering priority is reducing active expert bytes per token and/or changing execution layout, not increasing cache size."
   ],
@@ -116,9 +116,13 @@
     "warm_server_stderr.log",
     "warm_server_moe_cache_trace.mct",
     "trace_analysis/warm.json",
-    "trace_analysis/warm_oracle.json"
+    "trace_analysis/warm_oracle.json",
+    "pdh_server_requests.json",
+    "pdh_server_moe_cache_trace.mct",
+    "trace_analysis/pdh.json",
+    "trace_analysis/pdh_oracle.json"
   ],
-  "updated_utc": "2026-12-12T18:09:27Z",
+  "updated_utc": "2026-12-12T18:13:00Z",
   "zero_token_root_cause_and_fix": {
     "diagnostic_error_before_fix": "layer 39 no slot map (n_tokens=0, n_expert_used=8, max_batch=32, slot_map_len=256, group=0, group_slots=793)",
     "root_cause": "qwen4exp crops the last trunk layer to inp_out_ids; intermediate prefill microbatches can have zero output rows, so the final-layer MoE was constructed with n_tokens=0 and the MoE cache intentionally returned no slot map",
@@ -229,6 +233,34 @@
       "trace_analysis/warm_oracle.csv",
       "trace_analysis/warm.json",
       "trace_analysis/warm.csv"
+    ]
+  },
+  "warm_server_pdh_measurement": {
+    "status": "MEASURED_DISK_BOUND_DEVELOPMENT_DIAGNOSTIC",
+    "configuration": "same lazy/direct-I/O streamed llama-server configuration, parallel=1, two sequential deterministic requests, 32 generated tokens each",
+    "cold_prime": {
+      "wall_seconds": 15.685729503631592,
+      "predicted_per_second": 2.335082887909995,
+      "process_read_delta_bytes": 5429899264,
+      "physical_read_integral_bytes_approx": 5423703997,
+      "physical_peak_read_bps": 521693351.0
+    },
+    "warm_second": {
+      "wall_seconds": 18.075005531311035,
+      "predicted_per_second": 2.2218764377242795,
+      "process_read_delta_bytes": 6844231680,
+      "physical_read_integral_bytes_approx": 6844747389,
+      "physical_peak_read_bps": 662365034.0
+    },
+    "derived": {
+      "warm_read_bytes_per_generated_token_including_prompt": 213882880,
+      "warm_average_physical_read_bps_during_request": 378730000,
+      "speed_interpretation": "measured traffic is consistent with the 1 GiB LRU/oracle simulation scale; generation is disk-bandwidth bound in this execution layout"
+    },
+    "limitations": [
+      "system-wide physical disk telemetry, not per-process attribution",
+      "short deterministic development prompts only",
+      "warm second request reads more because expert working set changes and cache capacity is only about 2.5 tokens worth"
     ]
   }
 }
