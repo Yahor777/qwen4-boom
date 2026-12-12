@@ -34,15 +34,23 @@ def main():
     r=gguf.GGUFReader(args.model)
     n_exp=int(field_value(r,'qwen4exp.expert_count',256))
     n_used_raw=field_value(r,'qwen4exp.expert_used_count',8)
+    ple_layers=field_value(r,'qwen4exp.ple.layers',[])
+    if not isinstance(ple_layers,list): ple_layers=[]
+    ple_ngram=int(field_value(r,'qwen4exp.ple.ngram_size',0) or 0)
+    ple_hpn=int(field_value(r,'qwen4exp.ple.heads_per_ngram',0) or 0)
+    ple_n_heads=max(0,ple_ngram-1)*ple_hpn if ple_ngram and ple_hpn else 0
     n_used=n_used_raw
     cats={}
     layers={}
+    patterns={}
     for t in r.tensors:
         name=t.name; size=int(t.n_bytes); typ=str(t.tensor_type).split('.')[-1]
         m=LAYER_RE.match(name)
         layer=int(m.group(1)) if m else -1
         base=m.group(2) if m else name
-        if any(x in base for x in ('ffn_gate_up_exps','ffn_down_exps','ffn_gate_exps','ffn_up_exps')):
+        if layer >= 40:
+            cat='mtp_nextn_resident'; active=0; active_cat=None
+        elif any(x in base for x in ('ffn_gate_up_exps','ffn_down_exps','ffn_gate_exps','ffn_up_exps')):
             cat='routed_experts_resident'
             if isinstance(n_used_raw,list) and 0 <= layer < len(n_used_raw):
                 n_used_layer=n_used_raw[layer]
@@ -57,7 +65,7 @@ def main():
         elif base.startswith(('attn_','ssm_','hc_','indexer.')) or base in ('attn_norm.weight','ffn_norm.weight'):
             cat='layer_dense'; active=size; active_cat=cat
         elif base.startswith('ple_'):
-            cat='layer_ple_resident'; active=0; active_cat=None
+            cat='layer_ple_projection'; active=size; active_cat=cat
         elif layer >= 0:
             cat='layer_other'; active=size; active_cat=cat
         elif name == 'output.weight':
@@ -71,13 +79,23 @@ def main():
         if active_cat:
             cats.setdefault(active_cat,{'resident_bytes':0,'active_bytes_per_token':0.0,'tensors':0,'types':{}})
             d['active_bytes_per_token']+=active
+        pd=patterns.setdefault(base if layer >= 0 else name,{'resident_bytes':0,'active_bytes_per_token':0.0,'tensors':0,'types':{},'category':cat,'layers':[]})
+        pd['resident_bytes']+=size; pd['active_bytes_per_token']+=active; pd['tensors']+=1; pd['types'][typ]=pd['types'].get(typ,0)+1
+        if layer not in pd['layers']: pd['layers'].append(layer)
         ld=layers.setdefault(layer,{'resident_bytes':0,'routed_resident_bytes':0,'routed_active_bytes_per_token':0.0,'dense_active_bytes_per_token':0.0})
         ld['resident_bytes']+=size
         if cat=='routed_experts_resident':
             ld['routed_resident_bytes']+=size; ld['routed_active_bytes_per_token']+=active
         elif active:
             ld['dense_active_bytes_per_token']+=active
-    active_total=sum(v['active_bytes_per_token'] for v in cats.values())
+    ple_sparse={'rows_gathered_per_token_per_ple_layer':ple_n_heads,'logical_bytes_per_token':0.0,'layers':ple_layers,'status':'not applicable'}
+    for t in r.tensors:
+        if t.name == 'per_layer_token_embd.weight' and len(t.shape) >= 2:
+            rows=int(t.shape[1]); row_bytes=float(t.n_bytes)/rows if rows else 0.0
+            ple_sparse.update({'status':'estimated_logical_row_bytes_only','row_bytes':row_bytes,'logical_bytes_per_token':row_bytes*ple_n_heads*max(1,len(ple_layers)),'table_rows':rows})
+        elif t.name == 'per_layer_token_embd.packed':
+            ple_sparse.update({'status':'packed_rows_require_header_parse; bounded row size 18..36 bytes before physical page amplification','logical_bytes_per_token_upper':36.0*ple_n_heads*max(1,len(ple_layers))})
+    active_total=sum(v['active_bytes_per_token'] for v in cats.values()) + float(ple_sparse.get('logical_bytes_per_token',0.0))
     layer_rows=[]
     for layer in sorted(k for k in layers if k>=0):
         v=layers[layer]
@@ -90,10 +108,12 @@ def main():
       'active_weight_bytes_per_token':round(active_total,3),
       'active_weight_mib_per_token':round(active_total/1048576,3),
       'categories':cats,
+      'tensor_patterns':patterns,
+      'ple_sparse_gather':ple_sparse,
       'layers':layer_rows,
       'notes':[
         'routed expert bytes scaled linearly by expert_used_count/expert_count',
-        'embedding and PLE tables are resident/sparse-read footprints and are not counted as full per-token reads',
+        'PLE projection weights are counted fully per token; PLE table rows are counted only as logical gathered bytes and physical random-read page amplification is not included; blk.40+ MTP/NextN weights are resident footprints and are not counted as target trunk per-token reads',
         'KV cache, activations, dequantization scratch and runtime workspaces are excluded'
       ]
     }

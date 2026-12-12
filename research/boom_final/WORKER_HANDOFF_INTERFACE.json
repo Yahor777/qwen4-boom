@@ -1,0 +1,141 @@
+{
+  "schema": "qwen4-boom.worker-handoff-interface.v1",
+  "created_utc": "2026-12-12T13:15:00Z",
+  "status": "ACTIVE_COORDINATOR_CONTRACT",
+  "coordinator_session": "devin-dd25fd44a97a4f42b8ed933b7d167281",
+  "integration_pr": "https://github.com/Yahor777/qwen4-boom/pull/55",
+  "integration_branch": "devin/boom-final-gpu",
+  "rules": {
+    "coordinator_is_only_pr55_writer": true,
+    "worker_branches_reviewed_read_only": true,
+    "negative_results_required": true,
+    "measured_and_analytical_values_must_be_separate": true,
+    "test_set_must_not_be_used_for_selection": true,
+    "strict_final_gates_are_unchanged": true
+  },
+  "common_artifact_envelope": {
+    "required_fields": [
+      "schema",
+      "created_utc",
+      "worker_role",
+      "session_id",
+      "branch_or_worktree",
+      "base_model",
+      "teacher",
+      "hypothesis",
+      "status",
+      "decision",
+      "artifacts",
+      "hashes",
+      "train_val_test",
+      "metrics",
+      "byte_ledger",
+      "execution_cost",
+      "commands",
+      "limitations"
+    ],
+    "status_enum": ["PASS", "FAIL", "INCONCLUSIVE", "REJECTED", "BLOCKED"],
+    "decision_enum": ["INTEGRATE_CANDIDATE", "KEEP_AS_CONTROL", "REJECT", "NEEDS_DOWNSTREAM", "NEEDS_RUNTIME", "NEEDS_WINDOWS_GUARD"]
+  },
+  "teacher_reference": {
+    "base_model": "Qwen/Qwen4-35B-A3B",
+    "bf16_teacher_heldout_ppl": 5.4098,
+    "bf16_teacher_heldout_ppl_stderr": 0.26941,
+    "teacher_logits_path_cloud": "/home/ubuntu/models/bf16_teacher_heldout_c512_2chunks.logits",
+    "quality_exactness_boundary": "compression quality is measured against BF16 teacher; accelerator exactness is measured against the same compressed checkpoint without accelerator"
+  },
+  "worker_interfaces": {
+    "devin2_quality_compression": {
+      "handoff_file": "quality_candidate_handoff.json",
+      "required_additional_fields": [
+        "source_gguf.path",
+        "source_gguf.sha256",
+        "output_gguf.path",
+        "output_gguf.sha256",
+        "output_gguf.size_bytes",
+        "quant_recipe_file",
+        "tensor_type_overrides",
+        "imatrix.path",
+        "imatrix.sha256",
+        "imatrix_calibration_manifest",
+        "actual_packed_byte_costs_by_tensor_class",
+        "heldout_ppl.mean",
+        "heldout_ppl.stderr",
+        "paired_teacher_kld",
+        "task_results",
+        "controls.uniform",
+        "controls.random_or_reverse",
+        "failed_variants"
+      ],
+      "must_not_claim": ["quality parity from local layer error", "lossless for approximate compression", "final acceptance from cloud eval"]
+    },
+    "devin3_windows_runtime_guard": {
+      "handoff_file": "windows_guard_runtime_handoff.json",
+      "required_additional_fields": [
+        "runtime_binaries[].path",
+        "runtime_binaries[].sha256",
+        "build_flags",
+        "guard_enforcement_mechanism",
+        "guard_proven_before_full_model",
+        "ram_attribution_method_including_file_backed_resident_cache",
+        "vram_budget_method",
+        "ssd_physical_counter_method",
+        "cpu_affinity_physical_core_method",
+        "stop_thresholds",
+        "telemetry_schema",
+        "failure_injection_results",
+        "unsupported_or_unenforceable_limits"
+      ],
+      "must_not_claim": ["memory safety from polling alone", "dev-envelope result as final gate", "stock mmap as enforceable bounded memory"]
+    },
+    "devin4_accelerator_runtime": {
+      "handoff_file": "accelerator_runtime_handoff.json",
+      "required_additional_fields": [
+        "accelerator_type",
+        "same_checkpoint_baseline.path",
+        "same_checkpoint_baseline.sha256",
+        "exactness_vs_same_checkpoint.accepted_token_ids",
+        "exactness_vs_same_checkpoint.prompts",
+        "exactness_vs_same_checkpoint.context_lengths",
+        "exactness_vs_same_checkpoint.batch_shapes",
+        "draft_acceptance.accepted",
+        "draft_acceptance.offered",
+        "output_tokens_per_target_scan",
+        "measured_speed.cold",
+        "measured_speed.warm",
+        "analytical_traffic_model.separate_from_measured",
+        "kernel_environment",
+        "runtime_patch_sha256_or_diff",
+        "long_context_exactness",
+        "concurrency_exactness"
+      ],
+      "must_not_claim": ["rejected drafts as output", "short-context exactness as 128K proof", "cloud/T4 speed as RX570 speed"]
+    }
+  },
+  "quant_manifest_minimum": {
+    "schema": "qwen4-boom.quant-manifest.v1",
+    "fields": {
+      "source": {"path": "string", "sha256": "string", "bytes": "integer"},
+      "output": {"path": "string", "sha256": "string", "bytes": "integer"},
+      "tensor_assignments": [{"pattern": "regex-or-exact-name", "type": "ggml-type", "bytes": "integer", "active_bytes_per_token": "number"}],
+      "fixed_resident": {"bytes": "integer"},
+      "active_estimate": {"tool": "analyze_gguf_active_bytes.py", "bytes_per_token": "number", "schema": "qwen4boom.active-bytes-estimate.v1"},
+      "quality": {"ppl": "number", "ppl_stderr": "number", "teacher_kld": "number"},
+      "selection_split": {"train_docs": "array", "validation_docs": "array", "locked_test_docs": "array"}
+    }
+  },
+  "runtime_manifest_minimum": {
+    "schema": "qwen4-boom.runtime-manifest.v1",
+    "fields": {
+      "binary": {"path": "string", "sha256": "string"},
+      "source_revision": "string",
+      "local_patch_sha256": "string",
+      "environment": "object",
+      "backend": "string",
+      "guard": "object",
+      "telemetry": "object",
+      "measured": "object",
+      "analytical": "object"
+    }
+  }
+}
