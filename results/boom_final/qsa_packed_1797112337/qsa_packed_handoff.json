@@ -4,6 +4,8 @@
     "captured_screen": "results/boom_final/qsa_packed_1797112337/captured_kvq_screen_2048.json",
     "cloud_resources": "results/boom_final/qsa_packed_1797112337/cloud_resources.json",
     "concurrent_decode": "results/boom_final/qsa_packed_1797112337/concurrent_2048x10_decode.json",
+    "concurrent_decode_2048_t2": "results/boom_final/qsa_packed_1797112337/concurrent_2048x10_t2_decode.json",
+    "concurrent_decode_8192": "results/boom_final/qsa_packed_1797112337/concurrent_8192x10_t8_decode.json",
     "full_patch": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
     "handoff": "results/boom_final/qsa_packed_1797112337/qsa_packed_handoff.json",
     "incremental_patch": "runtime/boom_final/patches/llama-qsa-compact-packed-runtime.patch",
@@ -275,6 +277,56 @@
       },
       "threads": 8
     },
+    "concurrent_2048x10_t2_real_execution": {
+      "ctx_tokens": 2048,
+      "decode_steps": 12,
+      "dense": {
+        "prefill_seconds": 10.579357,
+        "rss_delta_decode_bytes": 1007616,
+        "rss_delta_prefill_bytes": 49192960,
+        "step_max_seconds": 0.043989493,
+        "step_mean_seconds": 0.036655365,
+        "step_median_seconds": 0.0360813,
+        "tokens_per_step": 10
+      },
+      "n_seq": 10,
+      "ok": true,
+      "packed": {
+        "prefill_seconds": 23.103551,
+        "rss_delta_decode_bytes": 1040384,
+        "rss_delta_prefill_bytes": 43081728,
+        "step_max_seconds": 0.080994035,
+        "step_mean_seconds": 0.057686899,
+        "step_median_seconds": 0.053961361,
+        "tokens_per_step": 10
+      },
+      "threads": 2
+    },
+    "concurrent_8192x10_t8_real_execution": {
+      "ctx_tokens": 8192,
+      "decode_steps": 12,
+      "dense": {
+        "prefill_seconds": 39.36195,
+        "rss_delta_decode_bytes": 1396736,
+        "rss_delta_prefill_bytes": 126943232,
+        "step_max_seconds": 0.138785642,
+        "step_mean_seconds": 0.090288543,
+        "step_median_seconds": 0.083983194,
+        "tokens_per_step": 10
+      },
+      "n_seq": 10,
+      "ok": true,
+      "packed": {
+        "prefill_seconds": 71.076877,
+        "rss_delta_decode_bytes": 1314816,
+        "rss_delta_prefill_bytes": 56639488,
+        "step_max_seconds": 0.082004051,
+        "step_mean_seconds": 0.077847743,
+        "step_median_seconds": 0.077846744,
+        "tokens_per_step": 10
+      },
+      "threads": 8
+    },
     "copy_max_abs": 1.02445483e-06,
     "memory_probes": {
       "dense-1048576x1": {
@@ -319,6 +371,7 @@
       }
     },
     "mixed_two_seq_max_abs": 2.14576721e-06,
+    "packed_crossover_finding": "at 10x8192 aggregate 80K tokens packed decode step mean 77.8ms FASTER than dense 90.3ms and prefill RSS delta 56.6MB vs 126.9MB dense; at smaller 10x2048 packed remains slower. packed advantage emerges at larger populated context where dense transient score/mask traffic dominates. cloud Xeon synthetic 2-layer evidence only, not target hardware proof",
     "quantized_q4km": "naive quantize FAILS both paths (norm tensors quantized); with norm*=F32 recipe model RUNS quantized; rollback divergence 4e-4 unresolved numerics-vs-bug",
     "rollback_corrected": "RESOLVED: rollback bitwise-exact within last-ubatch snapshot coverage (128/128 dense+packed); cross-ubatch fails closed cleanly; MTP speculative rollback is a supported configuration",
     "rollback_max_abs": 1.44634396e-06,

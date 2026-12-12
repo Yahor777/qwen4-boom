@@ -5,6 +5,7 @@
     "capture": "QWEN_CAPTURE_DIR=<dir> QWEN_CAPTURE_NAMES=qsa_qcur,qsa_kcur,qsa_vcur QWEN_CAPTURE_MAX_RECORDS=100 llama-perplexity -m <model> -f input.txt --ctx-size 2048 --batch-size 2048 --ubatch-size 2048 --chunks 1 -t 16 --threads-batch 16 (requires coordinator-owned capture-hook patch llama-perplexity-capture-injection-hook.patch, NOT in canonical diff)",
     "capture_screen": "python3 runtime/boom_final/tools/captured_kvq_compressed_screen.py --export --capture-dir <dir> --output-dir <out> --block-size 64; python3 runtime/boom_final/tools/captured_kvq_compressed_screen.py --data <out> --output screen.json --positions 256 512 1024 1536 2046 --top-blocks 4 8 16 --tail-blocks 2 --jobs 16",
     "concurrent": "test-qsa-concurrent <model> <ctx_tokens> <n_seq> <decode_steps> <threads>",
+    "concurrent_8192": "test-qsa-concurrent <model> 8192 10 12 8",
     "memory_probe": "test-qsa-memory-scaling --model <model> --ctx-seq <n> --n-seq <s> --n-ubatch 512 (LLAMA_QSA_PACKED_DISABLE=1 for dense control)",
     "packed_test": "test-qsa-packed <model>",
     "regression": "python3 runtime/boom_final/tools/qsa_regression_suite.py --llama-build <builddir> --model <model> --output out.json --threads 16"
@@ -42,6 +43,7 @@
       "mixed_max_abs": 2.14576721e-06,
       "rollback_max_abs": 1.44634396e-06
     },
+    "packed_crossover_10x8192": "packed faster than dense at 10x8192 concurrent (77.8 vs 90.3 ms/step) with half prefill RSS; scale-dependent crossover",
     "pytest": {
       "captured_kvq_screen": 1,
       "compressed_retrieval": 4,
