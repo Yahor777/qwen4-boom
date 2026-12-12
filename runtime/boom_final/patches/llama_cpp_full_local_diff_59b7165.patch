@@ -322,7 +322,7 @@ index 15a17939c..00cb3c2c5 100644
      }
      if (!ggml_tiled_supported(dst->src[0], dst->src[1])) {
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 8de28ed38..eeb87cb25 100644
+index 8de28ed38..ff2fd0730 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
 @@ -487,6 +487,16 @@ llama_context::llama_context(
@@ -342,6 +342,16 @@ index 8de28ed38..eeb87cb25 100644
          backends.emplace_back(backend_cpu);
  
          // create a list of the set_n_threads functions in the backends
+@@ -593,6 +603,9 @@ llama_context::llama_context(
+             LLAMA_LOG_INFO("%s: pipeline parallelism enabled\n", __func__);
+         }
+ 
++        if (!model.expert_sources.empty() && cparams.moe_cache_size == 0) {
++            throw std::runtime_error("streamed MoE experts require a nonzero MoE cache size");
++        }
+         if (cparams.moe_cache_size > 0) {
+             moe_cache = std::make_unique<llama_moe_cache>(model, model.no_alloc(), backend_ptrs, backend_buft, cparams.moe_cache_size, cparams.moe_cache_cpu_share);
+         }
 diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
 index e14fd2a86..000c0d2df 100644
 --- a/src/llama-graph.cpp
@@ -392,11 +402,784 @@ index e14fd2a86..000c0d2df 100644
          // TODO: this graph-level rescaling should only be applied when the corresponding backend does not support
          //       ggml_prec_set_src(experts, GGML_PREC_BF16, 1);
          //       the amax op cannot be split across devices, so these architectures are denied -sm tensor [TAG_MOE_AMAX_SCALE]
+diff --git a/src/llama-mmap.cpp b/src/llama-mmap.cpp
+index 02e4ede7c..8bcc5f19b 100644
+--- a/src/llama-mmap.cpp
++++ b/src/llama-mmap.cpp
+@@ -9,6 +9,8 @@
+ #include <stdexcept>
+ #include <cerrno>
+ #include <algorithm>
++#include <atomic>
++#include <limits>
+ 
+ #ifdef __has_include
+     #if __has_include(<unistd.h>)
+@@ -61,6 +63,93 @@ static std::string llama_format_win_err(DWORD err) {
+ }
+ #endif
+ 
++size_t llama_boom_direct_io_stage_bytes() {
++    const char * env = std::getenv("LLAMA_BOOM_IO_STAGE_BYTES");
++    if (env == nullptr || *env == 0) {
++        return LLAMA_DIRECT_IO_BUFFER_SIZE;
++    }
++
++    char * end = nullptr;
++    errno = 0;
++    const unsigned long long value = std::strtoull(env, &end, 10);
++    if (errno != 0 || end == env || *end != 0 || value == 0 || value > 512ull*1024ull*1024ull) {
++        throw std::runtime_error(format("invalid LLAMA_BOOM_IO_STAGE_BYTES='%s' (expected 1..536870912 bytes)", env));
++    }
++    return (size_t) value;
++}
++
++bool llama_boom_direct_io_fail_closed() {
++    const char * env = std::getenv("LLAMA_BOOM_IO_FAIL_CLOSED");
++    if (env == nullptr) {
++        return false;
++    }
++    return std::strcmp(env, "1") == 0 || std::strcmp(env, "true") == 0 || std::strcmp(env, "yes") == 0 || std::strcmp(env, "on") == 0;
++}
++
++static size_t llama_boom_align_up(size_t value, size_t alignment) {
++    return alignment <= 1 ? value : (value + alignment - 1) & ~(alignment - 1);
++}
++
++static void * llama_boom_aligned_alloc(size_t alignment, size_t size) {
++#if defined(_WIN32)
++    return _aligned_malloc(size, alignment);
++#else
++    void * ptr = nullptr;
++    return posix_memalign(&ptr, alignment, size) == 0 ? ptr : nullptr;
++#endif
++}
++
++static void llama_boom_aligned_free(void * ptr) {
++#if defined(_WIN32)
++    _aligned_free(ptr);
++#else
++    free(ptr);
++#endif
++}
++
++struct llama_file_io_counters {
++    std::atomic<uint64_t> logical_read_bytes{0};
++    std::atomic<uint64_t> system_read_request_bytes{0};
++    std::atomic<uint64_t> system_read_returned_bytes{0};
++    std::atomic<uint64_t> read_syscalls{0};
++    std::atomic<uint64_t> direct_read_bytes{0};
++    std::atomic<uint64_t> buffered_read_bytes{0};
++    std::atomic<uint64_t> alignment_padding_bytes{0};
++    std::atomic<uint64_t> fallback_events{0};
++    std::atomic<uint64_t> stage_allocations{0};
++    std::atomic<uint64_t> stage_allocated_peak_bytes{0};
++
++    llama_file_io_stats snapshot() const {
++        llama_file_io_stats res;
++        res.logical_read_bytes         = logical_read_bytes.load();
++        res.system_read_request_bytes  = system_read_request_bytes.load();
++        res.system_read_returned_bytes = system_read_returned_bytes.load();
++        res.read_syscalls              = read_syscalls.load();
++        res.direct_read_bytes          = direct_read_bytes.load();
++        res.buffered_read_bytes        = buffered_read_bytes.load();
++        res.alignment_padding_bytes    = alignment_padding_bytes.load();
++        res.fallback_events            = fallback_events.load();
++        res.stage_allocations          = stage_allocations.load();
++        res.stage_allocated_peak_bytes = stage_allocated_peak_bytes.load();
++        return res;
++    }
++
++    void account_logical(uint64_t bytes) {
++        logical_read_bytes += bytes;
++    }
++
++    void account_syscall(uint64_t requested, uint64_t returned, bool direct) {
++        system_read_request_bytes  += requested;
++        system_read_returned_bytes += returned;
++        read_syscalls              += 1;
++        if (direct) {
++            direct_read_bytes += requested;
++        } else {
++            buffered_read_bytes += requested;
++        }
++    }
++};
++
+ // llama_file
+ 
+ struct llama_file::impl {
+@@ -93,6 +182,10 @@ struct llama_file::impl {
+         if (use_direct_io && std::strcmp(mode, "rb") == 0) {
+             DWORD error = ERROR_SUCCESS;
+             if (!init_direct_io(error)) {
++                if (llama_boom_direct_io_fail_closed()) {
++                    throw std::runtime_error(format("failed to open file '%s' with unbuffered I/O: %s",
++                                                    fname, GetErrorMessageWin32(error).c_str()));
++                }
+                 LLAMA_LOG_WARN("Failed to open file '%s' with unbuffered I/O: %s. Falling back to buffered I/O\n",
+                                fname, GetErrorMessageWin32(error).c_str());
+             }
+@@ -225,6 +318,7 @@ struct llama_file::impl {
+                 DWORD chunk_read = 0;
+                 BOOL result = ReadFile(fp_win32, reinterpret_cast<char *>(ptr) + bytes_read,
+                                        to_read, &chunk_read, NULL);
++                stats.account_syscall(to_read, chunk_read, false);
+                 if (!result) {
+                     throw std::runtime_error(format("read error: %s", GetErrorMessageWin32(GetLastError()).c_str()));
+                 }
+@@ -257,6 +351,7 @@ struct llama_file::impl {
+             DWORD chunk_read = 0;
+             BOOL result = ReadFile(fp_win32_direct, reinterpret_cast<char *>(ptr) + bytes_read,
+                                    to_read, &chunk_read, NULL);
++            stats.account_syscall(to_read, chunk_read, true);
+             if (!result) {
+                 error = GetLastError();
+                 if (error == ERROR_HANDLE_EOF && bytes_read == size - read_offset) {
+@@ -276,6 +371,11 @@ struct llama_file::impl {
+         }
+ 
+         if (error == ERROR_INVALID_PARAMETER || error == ERROR_INVALID_USER_BUFFER || error == ERROR_NOACCESS) {
++            if (llama_boom_direct_io_fail_closed()) {
++                throw std::runtime_error(format("unbuffered I/O alignment/read failure for '%s': %s",
++                                                fname.c_str(), GetErrorMessageWin32(error).c_str()));
++            }
++            stats.fallback_events += 1;
+             LLAMA_LOG_WARN("%s: file '%s' falling back to buffered I/O due to %s\n",
+                            __func__, fname.c_str(), GetErrorMessageWin32(error).c_str());
+             CloseHandle(fp_win32_direct);
+@@ -305,13 +405,15 @@ struct llama_file::impl {
+         const size_t aligned_offset = offset & ~(alignment - 1);
+         const size_t offset_from_alignment = offset - aligned_offset;
+         const size_t bytes_to_read = (offset_from_alignment + len + alignment - 1) & ~(alignment - 1);
+-        const size_t buffer_size = std::min<size_t>(bytes_to_read, LLAMA_DIRECT_IO_BUFFER_SIZE);
++        const size_t stage_size = llama_boom_align_up(llama_boom_direct_io_stage_bytes(), alignment);
++        const size_t buffer_size = std::min<size_t>(bytes_to_read, stage_size);
++        stats.alignment_padding_bytes += bytes_to_read - len;
+ 
+-        struct aligned_buffer_deleter {
+-            void operator()(void * p) const { _aligned_free(p); }
+-        };
+-        std::unique_ptr<void, aligned_buffer_deleter> buffer(_aligned_malloc(buffer_size, alignment));
+-        if (!buffer) {
++        if (!ensure_stage_buffer(buffer_size)) {
++            if (llama_boom_direct_io_fail_closed()) {
++                throw std::runtime_error(format("failed to allocate a %zu-byte bounded unbuffered I/O stage", buffer_size));
++            }
++            stats.fallback_events += 1;
+             LLAMA_LOG_WARN("%s: Falling back to buffered I/O due to %s\n",
+                            __func__, GetErrorMessageWin32(ERROR_NOT_ENOUGH_MEMORY).c_str());
+             CloseHandle(fp_win32_direct);
+@@ -328,11 +430,11 @@ struct llama_file::impl {
+         size_t copied = 0;
+         for (size_t done = 0; done < bytes_to_read; ) {
+             const size_t n = std::min(buffer_size, bytes_to_read - done);
+-            read_raw_unsafe(buffer.get(), n);
++            read_raw_unsafe(stage_buffer, n);
+ 
+             const size_t chunk_skip = std::min(skip, n);
+             const size_t count = std::min(n - chunk_skip, len - copied);
+-            memcpy(reinterpret_cast<char *>(dest) + copied, reinterpret_cast<char *>(buffer.get()) + chunk_skip, count);
++            memcpy(reinterpret_cast<char *>(dest) + copied, reinterpret_cast<char *>(stage_buffer) + chunk_skip, count);
+ 
+             copied += count;
+             skip   -= chunk_skip;
+@@ -391,6 +493,7 @@ struct llama_file::impl {
+     }
+ 
+     ~impl() {
++        free_stage_buffer();
+         if (fp_win32_direct != INVALID_HANDLE_VALUE) {
+             CloseHandle(fp_win32_direct);
+         }
+@@ -409,6 +512,9 @@ struct llama_file::impl {
+                                __func__, fname, alignment);
+                 return;
+             }
++            if (llama_boom_direct_io_fail_closed()) {
++                throw std::runtime_error(format("failed to open file '%s' with unbuffered I/O: %s", fname, strerror(errno)));
++            }
+             LLAMA_LOG_WARN("Failed to open file '%s' with unbuffered I/O: %s. Falling back to buffered I/O\n",
+                            fname, strerror(errno));
+         }
+@@ -493,6 +599,7 @@ struct llama_file::impl {
+             const size_t to_read = std::min(len, size - read_offset);
+ 
+             std::size_t ret = std::fread(ptr, to_read, 1, fp);
++            stats.account_syscall(to_read, ret == 1 ? to_read : 0, false);
+             if (ferror(fp)) {
+                 throw std::runtime_error(format("read error: %s", strerror(errno)));
+             }
+@@ -504,12 +611,18 @@ struct llama_file::impl {
+             while (bytes_read < len) {
+                 const size_t to_read = len - bytes_read;
+                 ssize_t ret = ::read(fd, reinterpret_cast<char *>(ptr) + bytes_read, to_read);
++                stats.account_syscall(to_read, ret > 0 ? (uint64_t) ret : 0, true);
+ 
+                 if (ret == -1) {
+                     if (errno == EINTR) {
+                         continue;
+                     }
+                     if (errno == EFAULT || errno == EINVAL || errno == EIO) {
++                        if (llama_boom_direct_io_fail_closed()) {
++                            throw std::runtime_error(format("unbuffered I/O alignment/read failure for '%s': %s",
++                                                            fname.c_str(), strerror(errno)));
++                        }
++                        stats.fallback_events += 1;
+                         LLAMA_LOG_WARN("%s: file '%s' falling back to buffered I/O due to %s\n",
+                                        __func__, fname.c_str(), strerror(errno));
+                         const size_t read_offset = tell();
+@@ -543,14 +656,18 @@ struct llama_file::impl {
+         off_t offset_from_alignment = offset - aligned_offset;
+         size_t bytes_to_read = (offset_from_alignment + len + alignment - 1) & ~(alignment - 1);
+ 
+-        // stage through a bounded buffer, so that a large tensor is not held in memory twice while it loads
+-        const size_t buffer_size = std::min<size_t>(bytes_to_read, LLAMA_DIRECT_IO_BUFFER_SIZE);
++        // stage through a bounded reusable buffer, so that a large tensor is not held in memory twice while it loads
++        const size_t stage_size = llama_boom_align_up(llama_boom_direct_io_stage_bytes(), alignment);
++        const size_t buffer_size = std::min<size_t>(bytes_to_read, stage_size);
++        stats.alignment_padding_bytes += bytes_to_read - len;
+ 
+-        void * raw_buffer = nullptr;
+-        int ret = posix_memalign(&raw_buffer, alignment, buffer_size);
+-        if (ret != 0) {
+-            LLAMA_LOG_WARN("%s: file '%s' falling back to buffered I/O due to %s\n",
+-                           __func__, fname.c_str(), strerror(ret));
++        if (!ensure_stage_buffer(buffer_size)) {
++            if (llama_boom_direct_io_fail_closed()) {
++                throw std::runtime_error(format("failed to allocate a %zu-byte bounded unbuffered I/O stage", buffer_size));
++            }
++            stats.fallback_events += 1;
++            LLAMA_LOG_WARN("%s: file '%s' falling back to buffered I/O due to allocation failure\n",
++                           __func__, fname.c_str());
+             close(fd);
+             fd = -1;
+             alignment = 1;
+@@ -560,21 +677,16 @@ struct llama_file::impl {
+             return;
+         }
+ 
+-        struct aligned_buffer_deleter {
+-            void operator()(void * p) const { free(p); }
+-        };
+-        std::unique_ptr<void, aligned_buffer_deleter> buffer(raw_buffer);
+-
+         seek(aligned_offset, SEEK_SET);
+ 
+         size_t skip   = offset_from_alignment;
+         size_t copied = 0;
+         for (size_t done = 0; done < bytes_to_read; ) {
+             const size_t n = std::min(buffer_size, bytes_to_read - done);
+-            read_raw_unsafe(buffer.get(), n);
++            read_raw_unsafe(stage_buffer, n);
+ 
+             const size_t count = std::min(n - skip, len - copied);
+-            memcpy(reinterpret_cast<char *>(dest) + copied, reinterpret_cast<char *>(buffer.get()) + skip, count);
++            memcpy(reinterpret_cast<char *>(dest) + copied, reinterpret_cast<char *>(stage_buffer) + skip, count);
+ 
+             copied += count;
+             skip    = 0;
+@@ -618,6 +730,7 @@ struct llama_file::impl {
+     }
+ 
+     ~impl() {
++        free_stage_buffer();
+         if (fd != -1) {
+             close(fd);
+         } else if (fp && owns_fp) {
+@@ -632,11 +745,45 @@ struct llama_file::impl {
+         return alignment;
+     }
+ 
++    bool ensure_stage_buffer(size_t size) {
++        if (stage_buffer != nullptr && stage_capacity >= size) {
++            return true;
++        }
++
++        llama_boom_aligned_free(stage_buffer);
++        stage_buffer = nullptr;
++        stage_capacity = 0;
++
++        const size_t alloc_size = llama_boom_align_up(size, alignment);
++        void * ptr = llama_boom_aligned_alloc(alignment, alloc_size);
++        if (ptr == nullptr) {
++            return false;
++        }
++
++        stage_buffer = ptr;
++        stage_capacity = alloc_size;
++        stats.stage_allocations += 1;
++        if (alloc_size > stats.stage_allocated_peak_bytes) {
++            stats.stage_allocated_peak_bytes = alloc_size;
++        }
++        return true;
++    }
++
++    void free_stage_buffer() {
++        llama_boom_aligned_free(stage_buffer);
++        stage_buffer = nullptr;
++        stage_capacity = 0;
++    }
++
+     size_t alignment = 1;
+ 
+     FILE * fp{};
+     size_t size{};
+     bool owns_fp = true;
++
++    llama_file_io_counters stats;
++    void * stage_buffer = nullptr;
++    size_t stage_capacity = 0;
+ };
+ 
+ llama_file::llama_file(const char * fname, const char * mode, const bool use_direct_io) :
+@@ -668,8 +815,18 @@ int llama_file::file_id() const {
+ }
+ 
+ void llama_file::seek(size_t offset, int whence) const { pimpl->seek(offset, whence); }
+-void llama_file::read_raw(void * ptr, size_t len) { pimpl->read_raw(ptr, len); }
+-void llama_file::read_raw_unsafe(void * ptr, size_t len) { pimpl->read_raw_unsafe(ptr, len); }
++void llama_file::read_raw(void * ptr, size_t len) {
++    pimpl->stats.account_logical(len);
++    pimpl->read_raw(ptr, len);
++}
++void llama_file::read_raw_unsafe(void * ptr, size_t len) {
++    pimpl->stats.account_logical(len);
++    pimpl->read_raw_unsafe(ptr, len);
++}
++
++const char * llama_file::name() const { return pimpl->fname.c_str(); }
++llama_file_io_stats llama_file::io_stats() const { return pimpl->stats.snapshot(); }
++void llama_file::account_alignment_padding(uint64_t bytes) { pimpl->stats.alignment_padding_bytes += bytes; }
+ 
+ uint32_t llama_file::read_u32() { return pimpl->read_u32(); }
+ 
+diff --git a/src/llama-mmap.h b/src/llama-mmap.h
+index 39715bfc3..c87b76ce8 100644
+--- a/src/llama-mmap.h
++++ b/src/llama-mmap.h
+@@ -1,14 +1,33 @@
+ #pragma once
+ 
+ #include <cstdint>
++#include <cstddef>
+ #include <memory>
+ #include <utility>
+ #include <vector>
+ #include <cstdio>
+ 
+-// staging buffer size for direct I/O reads, 64MB works well for NVMe drives
++// default staging buffer size for direct I/O reads, 64MB works well for NVMe drives
+ #define LLAMA_DIRECT_IO_BUFFER_SIZE (64 * 1024 * 1024)
+ 
++// Qwen4-Boom bounded-runtime controls. The defaults preserve upstream behavior;
++// the environment variables make the direct I/O path measurably bounded.
++size_t llama_boom_direct_io_stage_bytes();
++bool llama_boom_direct_io_fail_closed();
++
++struct llama_file_io_stats {
++    uint64_t logical_read_bytes         = 0;
++    uint64_t system_read_request_bytes  = 0;
++    uint64_t system_read_returned_bytes = 0;
++    uint64_t read_syscalls              = 0;
++    uint64_t direct_read_bytes          = 0;
++    uint64_t buffered_read_bytes        = 0;
++    uint64_t alignment_padding_bytes    = 0;
++    uint64_t fallback_events            = 0;
++    uint64_t stage_allocations          = 0;
++    uint64_t stage_allocated_peak_bytes = 0;
++};
++
+ struct llama_file;
+ struct llama_mmap;
+ struct llama_mlock;
+@@ -39,6 +58,9 @@ struct llama_file {
+ 
+     size_t read_alignment() const;
+     bool has_direct_io() const;
++    const char * name() const;
++    llama_file_io_stats io_stats() const;
++    void account_alignment_padding(uint64_t bytes);
+ private:
+     struct impl;
+     std::unique_ptr<impl> pimpl;
+diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
+index ca75d5830..a7148c82b 100644
+--- a/src/llama-model-loader.cpp
++++ b/src/llama-model-loader.cpp
+@@ -10,15 +10,103 @@
+ #include <array>
+ #include <cinttypes>
+ #include <cstdint>
++#include <cstdio>
+ #include <cstring>
+ #include <future>
+ #include <regex>
++#include <string>
+ #include <unordered_set>
+ 
+ static const size_t kiB = 1024;
+ static const size_t MiB = 1024*kiB;
+ static const size_t GiB = 1024*MiB;
+ 
++static std::string llama_boom_json_escape(const char * value) {
++    std::string res;
++    for (const char * p = value; p && *p; ++p) {
++        switch (*p) {
++            case '\\': res += "\\\\"; break;
++            case '"':  res += "\\\""; break;
++            case '\n': res += "\\n";  break;
++            case '\r': res += "\\r";  break;
++            case '\t': res += "\\t";  break;
++            default:   res += *p;
++        }
++    }
++    return res;
++}
++
++static void llama_boom_write_io_ledger(
++        const char * path,
++        const llama_files & files,
++        bool use_mmap,
++        bool use_direct_io,
++        size_t io_stage_bytes,
++        size_t staging_peak_bytes,
++        size_t tensor_bytes,
++        size_t external_bytes) {
++    if (path == nullptr || *path == 0) {
++        return;
++    }
++
++    llama_file_io_stats total;
++    for (const auto & file : files) {
++        const auto cur = file->io_stats();
++        total.logical_read_bytes         += cur.logical_read_bytes;
++        total.system_read_request_bytes  += cur.system_read_request_bytes;
++        total.system_read_returned_bytes += cur.system_read_returned_bytes;
++        total.read_syscalls              += cur.read_syscalls;
++        total.direct_read_bytes          += cur.direct_read_bytes;
++        total.buffered_read_bytes        += cur.buffered_read_bytes;
++        total.alignment_padding_bytes    += cur.alignment_padding_bytes;
++        total.fallback_events            += cur.fallback_events;
++        total.stage_allocations          += cur.stage_allocations;
++        total.stage_allocated_peak_bytes = std::max(total.stage_allocated_peak_bytes, cur.stage_allocated_peak_bytes);
++    }
++
++    FILE * out = fopen(path, "w");
++    if (out == nullptr) {
++        LLAMA_LOG_WARN("%s: failed to write I/O ledger '%s': %s\n", __func__, path, strerror(errno));
++        return;
++    }
++
++    fprintf(out, "{\n");
++    fprintf(out, "  \"schema\": \"qwen4boom.bounded-io-ledger.v1\",\n");
++    fprintf(out, "  \"use_mmap\": %s,\n", use_mmap ? "true" : "false");
++    fprintf(out, "  \"use_direct_io\": %s,\n", use_direct_io ? "true" : "false");
++    fprintf(out, "  \"configured_io_stage_bytes\": %zu,\n", io_stage_bytes);
++    fprintf(out, "  \"loader_staging_peak_bytes\": %zu,\n", staging_peak_bytes);
++    fprintf(out, "  \"tensor_logical_bytes\": %zu,\n", tensor_bytes);
++    fprintf(out, "  \"external_deferred_tensor_bytes\": %zu,\n", external_bytes);
++    fprintf(out, "  \"metadata_gguf_header_bytes_included\": false,\n");
++    fprintf(out, "  \"total\": {\n");
++    fprintf(out, "    \"logical_read_bytes\": %" PRIu64 ",\n", total.logical_read_bytes);
++    fprintf(out, "    \"system_read_request_bytes\": %" PRIu64 ",\n", total.system_read_request_bytes);
++    fprintf(out, "    \"system_read_returned_bytes\": %" PRIu64 ",\n", total.system_read_returned_bytes);
++    fprintf(out, "    \"read_syscalls\": %" PRIu64 ",\n", total.read_syscalls);
++    fprintf(out, "    \"direct_read_bytes\": %" PRIu64 ",\n", total.direct_read_bytes);
++    fprintf(out, "    \"buffered_read_bytes\": %" PRIu64 ",\n", total.buffered_read_bytes);
++    fprintf(out, "    \"alignment_padding_bytes\": %" PRIu64 ",\n", total.alignment_padding_bytes);
++    fprintf(out, "    \"fallback_events\": %" PRIu64 ",\n", total.fallback_events);
++    fprintf(out, "    \"file_stage_allocations\": %" PRIu64 ",\n", total.stage_allocations);
++    fprintf(out, "    \"file_stage_allocated_peak_bytes\": %" PRIu64 "\n", total.stage_allocated_peak_bytes);
++    fprintf(out, "  },\n");
++    fprintf(out, "  \"files\": [\n");
++    for (size_t i = 0; i < files.size(); ++i) {
++        const auto cur = files[i]->io_stats();
++        fprintf(out, "    {\"index\": %zu, \"name\": \"%s\", \"logical_read_bytes\": %" PRIu64 ", \"system_read_request_bytes\": %" PRIu64 ", \"system_read_returned_bytes\": %" PRIu64 ", \"read_syscalls\": %" PRIu64 ", \"direct_read_bytes\": %" PRIu64 ", \"buffered_read_bytes\": %" PRIu64 ", \"alignment_padding_bytes\": %" PRIu64 ", \"fallback_events\": %" PRIu64 ", \"stage_allocations\": %" PRIu64 ", \"stage_allocated_peak_bytes\": %" PRIu64 "}%s\n",
++                i, llama_boom_json_escape(files[i]->name()).c_str(),
++                cur.logical_read_bytes, cur.system_read_request_bytes, cur.system_read_returned_bytes,
++                cur.read_syscalls, cur.direct_read_bytes, cur.buffered_read_bytes, cur.alignment_padding_bytes,
++                cur.fallback_events, cur.stage_allocations, cur.stage_allocated_peak_bytes,
++                i + 1 == files.size() ? "" : ",");
++    }
++    fprintf(out, "  ],\n");
++    fprintf(out, "  \"boundary\": \"system_read_request_bytes counts byte lengths passed to file read APIs after direct-I/O alignment; it is workload accounting, not a kernel proof of physical device sectors. GGUF metadata parsing is not yet attributed.\"\n");
++    fprintf(out, "}\n");
++    fclose(out);
++}
++
+ const char * llama_file_version_name(llama_fver version) {
+     switch (version) {
+         case GGUF_FILE_VERSION_V1: return "GGUF V1 (support until nov 2023)";
+@@ -564,6 +652,10 @@ llama_model_loader::llama_model_loader(
+     this->use_mmap      = load_mode == LLAMA_LOAD_MODE_MMAP || load_mode == LLAMA_LOAD_MODE_MMAP_MLOCK || load_mode == LLAMA_LOAD_MODE_AUTO;
+     this->use_direct_io = load_mode == LLAMA_LOAD_MODE_DIRECT_IO;
+ 
++    if (const char * env = getenv("LLAMA_BOOM_STREAM_EXPERTS")) {
++        this->stream_experts = std::strcmp(env, "1") == 0 || std::strcmp(env, "true") == 0 || std::strcmp(env, "yes") == 0 || std::strcmp(env, "on") == 0;
++    }
++
+     if (!fname.empty()) {
+         // Load the main GGUF
+         struct ggml_context * ctx = NULL;
+@@ -1215,9 +1307,14 @@ struct ggml_tensor * llama_model_loader::create_tensor(
+         const buft_list_t * buft_list_layer, const LLM_TN_IMPL & tn, const std::initializer_list<int64_t> & ne, int flags) {
+     // set below, before buft_for_tensor() runs
+     bool is_lazy = false;
++    bool is_external = false;
++
++    if ((flags & TENSOR_EXTERNAL) && (flags & TENSOR_READ_LAZY)) {
++        throw std::runtime_error("TENSOR_EXTERNAL cannot be combined with TENSOR_READ_LAZY");
++    }
+ 
+     auto ctx_for_buft = [&](ggml_backend_buffer_type_t buft) -> ggml_context * {
+-        const ctx_key key { buft, is_lazy };
++        const ctx_key key { buft, is_lazy, is_external };
+ 
+         auto it = ctx_map.find(key);
+         if (it == ctx_map.end()) {
+@@ -1501,6 +1598,7 @@ struct ggml_tensor * llama_model_loader::create_tensor(
+         // the decision must not depend on the load mode, or the memory-fit pass (no_alloc, no mmap)
+         is_lazy = lazy.add(tn.str(), cur, no_alloc ? nullptr : &require_weight(tn.str().c_str()));
+     }
++    is_external = (flags & TENSOR_EXTERNAL) != 0;
+ 
+     ggml_tensor t_meta = *cur;
+     if (flags & TENSOR_ALLOW_RESHAPE) {
+@@ -1543,6 +1641,9 @@ struct ggml_tensor * llama_model_loader::create_tensor(
+     } else {
+         n_created++;
+     }
++    if (is_external) {
++        size_external += ggml_nbytes(&t_meta);
++    }
+ 
+     return tensor;
+ }
+@@ -1755,8 +1856,12 @@ bool llama_model_loader::load_all_data(
+         alignment = std::max(file->read_alignment(), alignment);
+     }
+ 
+-    // Buffer size: balance between memory usage and I/O efficiency
+-    const size_t buffer_size = alignment != 1 ? LLAMA_DIRECT_IO_BUFFER_SIZE + 2 * alignment : 1 * 1024 * 1024;
++    // Buffer size: balance between memory usage and I/O efficiency. Qwen4-Boom can lower
++    // the direct I/O stage explicitly; the default remains the upstream 64 MiB stage.
++    const size_t io_stage_bytes = alignment != 1 ?
++        ((llama_boom_direct_io_stage_bytes() + alignment - 1) & ~(alignment - 1)) : 1 * 1024 * 1024;
++    const size_t buffer_size = alignment != 1 ? io_stage_bytes + 2 * alignment : io_stage_bytes;
++    size_t staging_peak_bytes = 0;
+ 
+     std::vector<ggml_backend_buffer_t> host_buffers;
+     std::vector<ggml_backend_event_t> events;
+@@ -1808,11 +1913,15 @@ bool llama_model_loader::load_all_data(
+             auto * buf = ggml_backend_buft_alloc_buffer(host_buft, buffer_size);
+ 
+             if (!buf) {
++                if (llama_boom_direct_io_fail_closed()) {
++                    throw std::runtime_error(format("failed to allocate a %zu-byte async upload stage", buffer_size));
++                }
+                 LLAMA_LOG_DEBUG("%s: failed to allocate host buffer for async uploads for device %s\n", func,
+                     ggml_backend_dev_name(dev));
+                 return nullptr;
+             }
+ 
++            staging_peak_bytes = std::max(staging_peak_bytes, n_buffers*buffer_size);
+             host_buffers.emplace_back(buf);
+             host_ptrs.emplace_back(ggml_backend_buffer_get_base(buf));
+ 
+@@ -1943,9 +2052,10 @@ bool llama_model_loader::load_all_data(
+ 
+                     size_t bytes_read = 0;
+                     size_t data_read = 0;  // Actual tensor data copied (excluding padding)
++                    file->account_alignment_padding((read_end - read_start) - n_size);
+ 
+                     while (bytes_read < read_end - read_start) {
+-                        size_t read_size = std::min<size_t>(buffer_size, read_end - read_start - bytes_read);
++                        size_t read_size = std::min<size_t>(io_stage_bytes, read_end - read_start - bytes_read);
+ 
+                         // Align the destination pointer within the pinned buffer
+                         uintptr_t ptr_dest_aligned = (reinterpret_cast<uintptr_t>(host_ptrs[buffer_idx]) + alignment - 1) & ~(alignment - 1);
+@@ -1983,31 +2093,53 @@ bool llama_model_loader::load_all_data(
+                         buffer_idx %= n_buffers;
+                     }
+                 } else {
+-                    // with direct IO read the aligned range around the tensor and use the data inside it, so no bounce buffer is needed
+-                    const size_t align          = file->read_alignment();
+-                    const size_t aligned_offset = weight->offs & ~(align - 1);
+-                    const size_t pad            = weight->offs - aligned_offset;
+-                    const size_t read_size      = (pad + n_size + align - 1) & ~(align - 1);
+-                    const size_t buf_size       = read_size + align - 1;
+-
+-                    // tensors come biggest-first: shrink the buffer when it gets too large, so peak memory stays close to one tensor
++                    // Read every large tensor through one fixed-capacity stage. Direct I/O still uses
++                    // aligned requests, but the stage size no longer grows with the tensor size.
++                    const size_t align = file->read_alignment();
++                    size_t stage_span = io_stage_bytes;
++                    if (align > 1) {
++                        stage_span = (stage_span + align - 1) & ~(align - 1);
++                        stage_span = std::max(stage_span, 2*align);
++                    }
++                    const size_t logical_cap = align > 1 ? stage_span - align : stage_span;
++                    if (logical_cap == 0) {
++                        throw std::runtime_error("bounded I/O stage is smaller than two alignment units");
++                    }
++                    if (check_tensors && n_size > logical_cap) {
++                        throw std::runtime_error(format("tensor '%s' (%zu bytes) exceeds the %zu-byte bounded validation stage",
++                                                        ggml_get_name(cur), n_size, logical_cap));
++                    }
++
++                    const size_t fixed_buf_size = stage_span + (align > 1 ? align - 1 : 0);
+                     const size_t read_buf_size = read_buf ? ggml_backend_buffer_get_size(read_buf.get()) : 0;
+-                    if (!read_buf || read_buf_size < buf_size || read_buf_size > 2*buf_size) {
+-                        // free the old buffer first, so only one is alive
++                    if (!read_buf || read_buf_size < fixed_buf_size) {
+                         read_buf.reset();
+-                        read_buf.reset(ggml_backend_buft_alloc_buffer(ggml_backend_cpu_buffer_type(), buf_size));
++                        read_buf.reset(ggml_backend_buft_alloc_buffer(ggml_backend_cpu_buffer_type(), fixed_buf_size));
+                         if (!read_buf) {
+-                            throw std::runtime_error(format("failed to allocate a %zu-byte staging buffer", buf_size));
++                            throw std::runtime_error(format("failed to allocate a %zu-byte bounded staging buffer", fixed_buf_size));
+                         }
++                        staging_peak_bytes = std::max(staging_peak_bytes, fixed_buf_size);
+                     }
+-                    uint8_t * read_dst = (uint8_t *) GGML_PAD((uintptr_t) ggml_backend_buffer_get_base(read_buf.get()), align);
+-                    file->seek(aligned_offset, SEEK_SET);
+-                    file->read_raw_unsafe(read_dst, read_size);
+ 
+-                    const uint8_t * data = read_dst + pad;
+-                    ggml_backend_tensor_set(cur, data, 0, n_size);
+-                    if (check_tensors && !ggml_validate_row_data(cur->type, data, n_size)) {
+-                        throw std::runtime_error(format("tensor '%s' has invalid data", ggml_get_name(cur)));
++                    size_t tensor_done = 0;
++                    while (tensor_done < n_size) {
++                        const size_t data_to_copy = std::min(n_size - tensor_done, logical_cap);
++                        const size_t offset         = weight->offs + tensor_done;
++                        const size_t aligned_offset = align > 1 ? offset & ~(align - 1) : offset;
++                        const size_t pad            = offset - aligned_offset;
++                        const size_t read_size      = align > 1 ? (pad + data_to_copy + align - 1) & ~(align - 1) : data_to_copy;
++
++                        uint8_t * read_dst = (uint8_t *) GGML_PAD((uintptr_t) ggml_backend_buffer_get_base(read_buf.get()), align);
++                        file->seek(aligned_offset, SEEK_SET);
++                        file->read_raw_unsafe(read_dst, read_size);
++                        file->account_alignment_padding(read_size - data_to_copy);
++
++                        const uint8_t * data = read_dst + pad;
++                        ggml_backend_tensor_set(cur, data, tensor_done, data_to_copy);
++                        if (check_tensors && n_size <= logical_cap && !ggml_validate_row_data(cur->type, data, n_size)) {
++                            throw std::runtime_error(format("tensor '%s' has invalid data", ggml_get_name(cur)));
++                        }
++                        tensor_done += data_to_copy;
+                     }
+                 }
+             }
+@@ -2040,7 +2172,10 @@ bool llama_model_loader::load_all_data(
+     }
+ 
+     // check if this is the last call and do final cleanup
+-    if (size_done >= size_data) {
++    if (size_done + size_external >= size_data) {
++        llama_boom_write_io_ledger(getenv("LLAMA_BOOM_IO_LEDGER"), files, use_mmap, use_direct_io,
++                                   io_stage_bytes, staging_peak_bytes, size_done, size_external);
++
+         // unmap offloaded tensors and metadata
+         if (use_mmap) {
+             for (uint32_t idx = 0; idx < mappings.size(); idx++) {
+diff --git a/src/llama-model-loader.h b/src/llama-model-loader.h
+index e2db7395b..ea28e72a9 100644
+--- a/src/llama-model-loader.h
++++ b/src/llama-model-loader.h
+@@ -69,6 +69,7 @@ struct llama_model_loader {
+     static const int TENSOR_ALLOW_RESHAPE   = 1 << 4;
+     static const int TENSOR_READ_LAZY       = 1 << 5; // read rows on demand instead of loading whole tensor; requires mmap for now
+     static const int TENSOR_NO_SCALE        = 1 << 6; // this weight takes no dequantization scale
++    static const int TENSOR_EXTERNAL        = 1 << 7; // keep metadata only; data is supplied by an external bounded source
+ 
+     int n_kv      = 0;
+     int n_tensors = 0;
+@@ -76,9 +77,11 @@ struct llama_model_loader {
+ 
+     uint64_t n_elements = 0;
+     size_t   n_bytes    = 0;
++    size_t   size_external = 0;
+ 
+     bool use_mmap = false;
+     bool use_direct_io = false;
++    bool stream_experts = false;
+     bool check_tensors;
+     bool no_alloc;
+     bool load_mtp;
+@@ -150,6 +153,7 @@ struct llama_model_loader {
+     struct ctx_key {
+         ggml_backend_buffer_type_t buft;
+         bool lazy;
++        bool external;
+     };
+ 
+     struct ctx_key_comparator {
+@@ -157,6 +161,9 @@ struct llama_model_loader {
+             if (lhs.lazy != rhs.lazy) {
+                 return lhs.lazy < rhs.lazy;
+             }
++            if (lhs.external != rhs.external) {
++                return lhs.external < rhs.external;
++            }
+             return strcmp(ggml_backend_buft_name(lhs.buft), ggml_backend_buft_name(rhs.buft)) < 0;
+         }
+     };
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index 4de6e71c1..714f801f9 100644
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -2024,6 +2024,11 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
+             continue;
+         }
+ 
++        if (ctx_key.external) {
++            pimpl->ctxs_bufs.emplace_back(std::move(ctx_ptr), std::vector<ggml_backend_buffer_ptr>{});
++            continue;
++        }
++
+         // check if it is possible to use buffer_from_host_ptr with this buffer type
+         ggml_backend_dev_t dev = ggml_backend_buft_get_device(buft);
+         if (!dev) {
+@@ -4183,7 +4188,8 @@ llama_model_base::llama_model_base(const struct llama_model_params & params) : l
+     TENSOR_SKIP_IF_VIRTUAL(llama_model_loader::TENSOR_SKIP_IF_VIRTUAL),
+     TENSOR_ALLOW_RESHAPE  (llama_model_loader::TENSOR_ALLOW_RESHAPE),
+     TENSOR_READ_LAZY      (llama_model_loader::TENSOR_READ_LAZY),
+-    TENSOR_NO_SCALE       (llama_model_loader::TENSOR_NO_SCALE) {}
++    TENSOR_NO_SCALE       (llama_model_loader::TENSOR_NO_SCALE),
++    TENSOR_EXTERNAL       (llama_model_loader::TENSOR_EXTERNAL) {}
+ 
+ ggml_tensor * llama_model_base::create_tensor(const LLM_TN_IMPL & tn, const std::initializer_list<int64_t> & ne, int flags) {
+     GGML_ASSERT(ml != nullptr);
+@@ -4200,7 +4206,7 @@ void llama_model_base::create_tensor_gate_up_exps(llama_layer & layer, int bid,
+         return;
+     }
+ 
+-    layer.ffn_gate_up_exps = create_tensor(tn(LLM_TENSOR_FFN_GATE_UP_EXPS, "weight", bid), {n_embd_, n_ff_ * 2, n_expert_}, TENSOR_NOT_REQUIRED);
++    layer.ffn_gate_up_exps = create_tensor(tn(LLM_TENSOR_FFN_GATE_UP_EXPS, "weight", bid), {n_embd_, n_ff_ * 2, n_expert_}, flags | TENSOR_NOT_REQUIRED);
+     if (layer.ffn_gate_up_exps == nullptr) {
+         layer.ffn_gate_exps = create_tensor(tn(LLM_TENSOR_FFN_GATE_EXPS, "weight", bid), {n_embd_, n_ff_, n_expert_}, flags);
+         layer.ffn_up_exps   = create_tensor(tn(LLM_TENSOR_FFN_UP_EXPS,   "weight", bid), {n_embd_, n_ff_, n_expert_}, flags);
 diff --git a/src/llama-model.h b/src/llama-model.h
-index 768e513b6..006ab2f28 100644
+index 768e513b6..d19973666 100644
 --- a/src/llama-model.h
 +++ b/src/llama-model.h
-@@ -914,6 +914,15 @@ struct llama_model {
+@@ -814,6 +814,13 @@ struct llama_rope_params {
+     ggml_tensor * k_norm  = nullptr; // K norm weight applied after RoPE, a K-shift has to undo it
+ };
+ 
++struct llama_model_expert_source {
++    std::string path;
++    uint16_t    file_idx = 0;
++    size_t      offset   = 0;
++    size_t      nbytes   = 0;
++};
++
+ struct llama_model {
+     llm_type type = LLM_TYPE_UNKNOWN;
+     llm_arch arch = LLM_ARCH_UNKNOWN;
+@@ -914,6 +921,15 @@ struct llama_model {
      struct ggml_tensor * per_layer_tok_embd_s = nullptr; // optional scalar scale of an FP8 table
      float per_layer_tok_embd_scale            = 1.0f;    // value of per_layer_tok_embd_s, read after load
  
@@ -412,6 +1195,298 @@ index 768e513b6..006ab2f28 100644
      // limite value embeddings
      struct ggml_tensor * value_embd = nullptr;
  
+@@ -991,6 +1007,9 @@ struct llama_model {
+     // the gguf metadata string arrays kept after load, see load_hparams()
+     std::unordered_map<std::string, std::vector<std::string>> gguf_kv_arr;
+ 
++    // GGUF byte sources of externally streamed expert tensors, keyed by tensor name
++    std::unordered_map<std::string, llama_model_expert_source> expert_sources;
++
+     // list of devices used in this model
+     std::vector<llama_device> devices;
+ 
+@@ -1108,6 +1127,7 @@ struct llama_model_base : public llama_model {
+     const int TENSOR_ALLOW_RESHAPE;
+     const int TENSOR_READ_LAZY;
+     const int TENSOR_NO_SCALE;
++    const int TENSOR_EXTERNAL;
+ 
+     explicit llama_model_base(const llama_model_params & params);
+     virtual ~llama_model_base() = default;
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+index db30860ca..b6f768997 100644
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -4,6 +4,7 @@
+ #include "llama-impl.h"
+ #include "llama-memory.h"
+ #include "llama-model.h"
++#include "llama-mmap.h"
+ 
+ #include "ggml-cpp.h"
+ 
+@@ -13,6 +14,7 @@
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
++#include <mutex>
+ #include <stdexcept>
+ #include <unordered_map>
+ #include <vector>
+@@ -324,7 +326,32 @@ static bool llama_moe_cache_is_host_weight(const ggml_tensor * t) {
+ 
+ }
+ 
++static size_t llama_moe_cache_stream_stage_bytes() {
++    const char * env = getenv("LLAMA_BOOM_EXPERT_STREAM_STAGE_BYTES");
++    if (env == nullptr || *env == 0) {
++        return 1024*1024;
++    }
++    char * end = nullptr;
++    const unsigned long long value = strtoull(env, &end, 10);
++    if (end == env || *end != 0 || value == 0 || value > 64ull*1024ull*1024ull) {
++        throw std::runtime_error(format("invalid LLAMA_BOOM_EXPERT_STREAM_STAGE_BYTES='%s' (expected 1..67108864 bytes)", env));
++    }
++    return (size_t) value;
++}
++
+ struct llama_moe_cache::impl {
++    struct stream_file {
++        std::unique_ptr<llama_file> file;
++        std::mutex mutex;
++    };
++
++    const llama_model * model = nullptr;
++    std::unordered_map<std::string, std::unique_ptr<stream_file>> stream_files;
++    std::vector<uint8_t> stream_stage;
++    size_t stream_stage_size = 0;
++    uint64_t stream_read_requests = 0;
++    uint64_t stream_read_bytes = 0;
++
+     // a GPU with its own budget and banks, it caches the layers assigned to it
+     struct device {
+         ggml_backend_t backend;
+@@ -412,7 +439,7 @@ struct llama_moe_cache::impl {
+     ggml_context_ptr ctx_views;
+ 
+     impl(const llama_model & model, bool no_alloc, const std::vector<ggml_backend_t> & backends, const std::vector<ggml_backend_buffer_type_t> & bufts, size_t size, float cpu_share) :
+-            n_expert_used(model.hparams.n_expert_used_max()), layers(model.layers.size()), cpu_share(std::clamp(cpu_share, 0.0f, 1.0f)) {
++            model(&model), n_expert_used(model.hparams.n_expert_used_max()), layers(model.layers.size()), cpu_share(std::clamp(cpu_share, 0.0f, 1.0f)) {
+         for (size_t i = 0; i < backends.size(); ++i) {
+             const auto dev_type = ggml_backend_dev_type(ggml_backend_get_device(backends[i]));
+             if (dev_type == GGML_BACKEND_DEVICE_TYPE_GPU || dev_type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+@@ -431,11 +458,53 @@ struct llama_moe_cache::impl {
+             throw std::runtime_error("MoE cache requires a MoE model");
+         }
+ 
+-        // only cache layers that keep all of their experts in host memory, on the device the layer is assigned to
++        if (!model.expert_sources.empty()) {
++            if (cpu_share > 0.0f) {
++                throw std::runtime_error("streamed MoE experts do not support CPU-computed cache misses");
++            }
++            stream_stage_size = llama_moe_cache_stream_stage_bytes();
++            size_t max_expert_bytes = 0;
++            for (const auto & [name, source] : model.expert_sources) {
++                const ggml_tensor * t = model.get_tensor(name.c_str());
++                if (t == nullptr) {
++                    throw std::runtime_error(format("streamed expert tensor %s is missing", name.c_str()));
++                }
++                if (!ggml_is_contiguous(t)) {
++                    throw std::runtime_error(format("streamed expert tensor %s is not contiguous", name.c_str()));
++                }
++                if (source.nbytes != ggml_nbytes(t)) {
++                    throw std::runtime_error(format("streamed expert tensor %s has inconsistent GGUF bounds", name.c_str()));
++                }
++                max_expert_bytes = std::max(max_expert_bytes, t->nb[2]);
++                auto & sf = stream_files[source.path];
++                if (!sf) {
++                    sf = std::make_unique<stream_file>();
++                    sf->file = std::make_unique<llama_file>(source.path.c_str(), "rb", true);
++                    if (!sf->file->has_direct_io()) {
++                        throw std::runtime_error(format("streamed expert file %s could not be opened with unbuffered I/O", source.path.c_str()));
++                    }
++                }
++                if (source.offset + source.nbytes < source.offset || source.offset + source.nbytes > sf->file->size()) {
++                    throw std::runtime_error(format("streamed expert tensor %s is outside its GGUF file", name.c_str()));
++                }
++            }
++            if (max_expert_bytes > stream_stage_size) {
++                throw std::runtime_error(format("expert stream stage %zu bytes is smaller than one expert (%zu bytes)", stream_stage_size, max_expert_bytes));
++            }
++            stream_stage.resize(stream_stage_size);
++        }
++
++        auto is_streamed_weight = [&](const ggml_tensor * t) {
++            return model.expert_sources.find(t->name) != model.expert_sources.end();
++        };
++
++        // cache layers whose experts are host weights or externally streamed GGUF ranges
+         for (size_t il = 0; il < model.layers.size(); ++il) {
+             std::vector<llama_moe_cache_scales> scales;
+             auto experts = llama_moe_cache_layer_experts(model.layers[il], &model.w_scales, &scales);
+-            if (experts.empty() || !std::all_of(experts.begin(), experts.end(), llama_moe_cache_is_host_weight)) {
++            if (experts.empty() || !std::all_of(experts.begin(), experts.end(), [&](const ggml_tensor * t) {
++                return llama_moe_cache_is_host_weight(t) || is_streamed_weight(t);
++            })) {
+                 continue;
+             }
+             std::vector<std::array<int64_t, LLAMA_MOE_CACHE_SCALE_COUNT>> scale_rows(experts.size(), { 0, 0 });
+@@ -444,6 +513,9 @@ struct llama_moe_cache::impl {
+                 for (int k = 0; k < LLAMA_MOE_CACHE_SCALE_COUNT; ++k) {
+                     const ggml_tensor * s = scales[ip][k];
+                     if (s != nullptr) {
++                        if (is_streamed_weight(experts[ip])) {
++                            throw std::runtime_error(format("streamed expert tensor %s with a separate scale tensor is not supported", experts[ip]->name));
++                        }
+                         GGML_ASSERT(s->type == GGML_TYPE_F32 && ggml_is_contiguous(s));
+                         if (ggml_nelements(s) > 1) {
+                             GGML_ASSERT((s->ne[0] == experts[ip]->ne[2] && s->ne[1] == 1) ||
+@@ -661,6 +733,13 @@ struct llama_moe_cache::impl {
+             devices[g.id].buf_size += alloc_size(g, g.n_slots);
+         }
+ 
++        for (const auto & [name, source] : model.expert_sources) {
++            const ggml_tensor * t = model.get_tensor(name.c_str());
++            if (t == nullptr || bindings.find(t) == bindings.end()) {
++                throw std::runtime_error(format("streamed expert tensor %s is not backed by a MoE cache bank on its layer device", name.c_str()));
++            }
++        }
++
+         // with no_alloc, dummy buffers are attached so the memory use can still be measured, see llama_context::memory_breakdown
+         for (device & d : devices) {
+             if (!d.ctx) {
+@@ -827,6 +906,37 @@ struct llama_moe_cache::impl {
+         return it != bindings.end() ? it->second.scales[kind] : nullptr;
+     }
+ 
++    void read_streamed_experts(const ggml_tensor * w, int32_t first_expert, size_t n_experts, uint8_t * dst) {
++        const auto it = model->expert_sources.find(w->name);
++        if (it == model->expert_sources.end()) {
++            throw std::runtime_error(format("no GGUF stream source for expert tensor %s", w->name));
++        }
++        const llama_model_expert_source & source = it->second;
++        const size_t expert_size = w->nb[2];
++        if (n_experts == 0 || first_expert < 0 || (size_t) first_expert + n_experts > (size_t) w->ne[2]) {
++            throw std::runtime_error(format("expert range [%d, %zu) is outside tensor %s", first_expert, (size_t) first_expert + n_experts, w->name));
++        }
++        const size_t bytes = n_experts*expert_size;
++        if (bytes > stream_stage_size || bytes/expert_size != n_experts) {
++            throw std::runtime_error(format("expert read of %zu bytes exceeds the bounded stream stage of %zu bytes", bytes, stream_stage_size));
++        }
++        const size_t offset = source.offset + (size_t) first_expert*expert_size;
++        if (offset < source.offset || offset + bytes < offset || offset + bytes > source.offset + source.nbytes) {
++            throw std::runtime_error(format("expert range of tensor %s is outside its GGUF tensor payload", w->name));
++        }
++
++        const auto fit = stream_files.find(source.path);
++        if (fit == stream_files.end()) {
++            throw std::runtime_error(format("streamed expert file %s is not open", source.path.c_str()));
++        }
++        stream_file & sf = *fit->second;
++        std::lock_guard<std::mutex> lock(sf.mutex);
++        sf.file->seek(offset, SEEK_SET);
++        sf.file->read_raw(dst, bytes);
++        stream_read_requests++;
++        stream_read_bytes += bytes;
++    }
++
+     int64_t copy_experts(ggml_backend_t backend, const ggml_tensor * w, ggml_tensor * dst, int64_t e, int64_t last) {
+         const auto it = bindings.find(w);
+         if (it == bindings.end()) {
+@@ -944,7 +1054,25 @@ struct llama_moe_cache::impl {
+                 while (i + n < fills.size() && fills[i + n].expert == fills[i].expert + (int32_t) n && fills[i + n].slot == fills[i].slot + (int32_t) n) {
+                     n++;
+                 }
+-                ggml_backend_tensor_set_async(backend, bank, (const uint8_t *) w->data + fills[i].expert*expert_size, fills[i].slot*expert_size, n*expert_size);
++                if (model->expert_sources.find(w->name) != model->expert_sources.end()) {
++                    size_t done = 0;
++                    while (done < n) {
++                        const size_t n_chunk = std::min(n - done, stream_stage_size/expert_size);
++                        if (n_chunk == 0) {
++                            throw std::runtime_error(format("expert size %zu exceeds the stream stage of %zu bytes", expert_size, stream_stage_size));
++                        }
++                        try {
++                            read_streamed_experts(w, fills[i].expert + (int32_t) done, n_chunk, stream_stage.data());
++                        } catch (const std::exception & err) {
++                            GGML_ABORT("streamed expert read failed: %s", err.what());
++                        }
++                        ggml_backend_tensor_set_async(backend, bank, stream_stage.data(), (fills[i].slot + (int32_t) done)*expert_size, n_chunk*expert_size);
++                        ggml_backend_synchronize(backend);
++                        done += n_chunk;
++                    }
++                } else {
++                    ggml_backend_tensor_set_async(backend, bank, (const uint8_t *) w->data + fills[i].expert*expert_size, fills[i].slot*expert_size, n*expert_size);
++                }
+                 bytes += n*expert_size;
+                 for (int k = 0; k < LLAMA_MOE_CACHE_SCALE_COUNT; ++k) {
+                     if (ggml_tensor * scale_bank = g.scale_banks[ip][k]) {
+@@ -984,6 +1112,10 @@ struct llama_moe_cache::impl {
+         if (stats_copy.hits > 0) {
+             LLAMA_LOG_INFO("llama_moe_cache: large batches: %zu experts copied from the cache, %.2f MiB\n", stats_copy.hits, stats_copy.bytes/1024.0/1024.0);
+         }
++        if (stream_read_requests > 0) {
++            LLAMA_LOG_INFO("llama_moe_cache: streamed experts: %llu reads, %.2f MiB logical GGUF bytes\n",
++                (unsigned long long) stream_read_requests, stream_read_bytes/1024.0/1024.0);
++        }
+     }
+ };
+ 
+@@ -1001,8 +1133,19 @@ llama_moe_cache_lookup llama_moe_cache::build_lookup(const llm_graph_context & g
+     const int32_t il = layer.il;
+     ggml_context * ctx0 = g.ctx0;
+ 
++    const std::array<ggml_tensor *, 4> expert_weights = { layer.up_exps, layer.gate_exps, layer.down_exps, layer.gate_up_exps };
++    const bool streamed_layer = std::any_of(expert_weights.begin(), expert_weights.end(), [&](const ggml_tensor * w) {
++        return w != nullptr && pimpl->model->expert_sources.find(w->name) != pimpl->model->expert_sources.end();
++    });
++    auto no_lookup = [&](const char * reason) {
++        if (streamed_layer) {
++            throw std::runtime_error(format("streamed MoE experts cannot be used without a cache lookup in layer %d: %s", il, reason));
++        }
++        return llama_moe_cache_lookup{};
++    };
++
+     // part of the misses may be computed from the host experts, but not with weights before the FFN, LoRAs or rotated experts
+-    bool cpu_part = !layer.weight_before_ffn && g.loras->empty();
++    bool cpu_part = !streamed_layer && !layer.weight_before_ffn && g.loras->empty();
+     for (ggml_tensor * w : { layer.up_exps, layer.gate_exps, layer.down_exps, layer.gate_up_exps }) {
+         cpu_part = cpu_part && !(w != nullptr && g.hdmd != nullptr && g.hdmd->rot.count(w) > 0);
+     }
+@@ -1010,7 +1153,7 @@ llama_moe_cache_lookup llama_moe_cache::build_lookup(const llm_graph_context & g
+     ggml_tensor * cpu_map  = cpu_part ? pimpl->get_cpu_map(il, selected_experts->ne[1]) : nullptr;
+     ggml_tensor * slot_map = pimpl->get_slot_map(il, selected_experts->ne[1], selected_experts->ne[0], cpu_map != nullptr);
+     if (slot_map == nullptr) {
+-        return {};
++        return no_lookup("no slot map is available for this batch or layer");
+     }
+     for (ggml_tensor * w : { layer.up_exps, layer.gate_exps, layer.down_exps, layer.gate_up_exps }) {
+         if (w == nullptr) {
+@@ -1018,14 +1161,14 @@ llama_moe_cache_lookup llama_moe_cache::build_lookup(const llm_graph_context & g
+         }
+         ggml_tensor * experts = pimpl->get_experts(w);
+         if (experts == nullptr) {
+-            return {};
++            return no_lookup("the expert tensor is not bound to a cache bank");
+         }
+         // the device of the cache must compute the matmul, else the scheduler copies the cache to another backend
+         ggml_tensor * w_s = g.get_weight_scale(w) ? pimpl->get_scales(w, LLAMA_MOE_CACHE_SCALE_WEIGHT) : nullptr;
+         ggml_tensor * x_s = g.get_input_scale(w)  ? pimpl->get_scales(w, LLAMA_MOE_CACHE_SCALE_INPUT)  : nullptr;
+         ggml_tensor * b   = ggml_new_tensor_3d(ctx0, GGML_TYPE_F32, experts->ne[0], w == layer.down_exps ? selected_experts->ne[0] : 1, selected_experts->ne[1]);
+         if (!ggml_backend_supports_op(pimpl->backend(il), ggml_mul_mat_id_ext(ctx0, experts, b, selected_experts, w_s, x_s))) {
+-            return {};
++            return no_lookup("the cache backend does not support the cached expert matmul");
+         }
+     }
+ 
+@@ -1039,7 +1182,7 @@ llama_moe_cache_lookup llama_moe_cache::build_lookup(const llm_graph_context & g
+     // the callback reads the selected experts, uploads the missing ones and updates the slot map
+     ggml_tensor * slots = ggml_get_rows(ctx0, slot_map, ids); // [1, n_expert_used*n_tokens]
+     if (!ggml_backend_supports_op(pimpl->backend(il), slots)) {
+-        return {};
++        return no_lookup("the cache backend does not support the slot lookup");
+     }
+     ggml_backend_sched_set_tensor_backend(g.sched, slots, pimpl->backend(il));
+     g.cb(slots, "ffn_moe_slots", il);
 diff --git a/src/llama-quant.cpp b/src/llama-quant.cpp
 index 2c93e16dc..1f9de5d2f 100644
 --- a/src/llama-quant.cpp
@@ -548,8 +1623,23 @@ index 2c93e16dc..1f9de5d2f 100644
  
                      fout.write((const char *) work.data(), size_cur);
                      new_size += size_cur;
+diff --git a/src/llama.cpp b/src/llama.cpp
+index cee6a7dc4..40f89692b 100644
+--- a/src/llama.cpp
++++ b/src/llama.cpp
+@@ -321,6 +321,10 @@ static std::pair<int, llama_model *> llama_model_load(struct gguf_context * meta
+ 
+         ml.lazy.mode = params.lazy_mode;
+ 
++        if (ml.stream_experts && (ml.use_mmap || (!ml.use_direct_io && !params.no_alloc))) {
++            throw std::runtime_error("LLAMA_BOOM_STREAM_EXPERTS requires --load-mode dio; mmap or buffered expert streaming is not allowed");
++        }
++
+         ml.print_info();
+         std::unique_ptr<llama_model> model_ptr(llama_model_create(ml, params));
+ 
 diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
-index e88a12ee9..916dbc6ee 100644
+index e88a12ee9..f57a7e5dd 100644
 --- a/src/models/qwen4exp.cpp
 +++ b/src/models/qwen4exp.cpp
 @@ -5,6 +5,8 @@
@@ -561,7 +1651,7 @@ index e88a12ee9..916dbc6ee 100644
  
  // bad metadata must be catchable: GGML_ASSERT aborts the whole process
  static void qwen4exp_require_nonzero(const llama_model_loader & ml, llm_kv kid, uint32_t value) {
-@@ -191,35 +193,47 @@ void llama_model_qwen4exp::load_arch_tensors(llama_model_loader & ml) {
+@@ -191,38 +193,67 @@ void llama_model_qwen4exp::load_arch_tensors(llama_model_loader & ml) {
      hc_head_down = create_tensor(tn(LLM_TENSOR_HC_HEAD_DOWN, "weight"), { hc_dim, hc_lr }, trunk_flags);
      hc_head_up   = create_tensor(tn(LLM_TENSOR_HC_HEAD_UP,   "weight"), { hc_lr, hc_dim }, trunk_flags);
  
@@ -630,7 +1720,42 @@ index e88a12ee9..916dbc6ee 100644
          }
      }
  
-@@ -326,8 +340,8 @@ void llama_model_qwen4exp::load_arch_tensors(llama_model_loader & ml) {
++    const int expert_stream_flags = ml.stream_experts ? TENSOR_EXTERNAL : 0;
++    auto register_streamed_expert = [&](ggml_tensor * t) {
++        if (!ml.stream_experts || t == nullptr) {
++            return;
++        }
++        const auto * weight = ml.get_weight(t->name);
++        if (weight == nullptr) {
++            throw std::runtime_error(format("missing GGUF source for streamed expert tensor %s", t->name));
++        }
++        expert_sources[t->name] = {
++            ml.files.at(weight->idx)->name(),
++            weight->idx,
++            weight->offs,
++            ggml_nbytes(t),
++        };
++    };
++
+     auto load_block = [&](int il, int flags) {
+         auto & layer = layers[il];
+ 
+@@ -306,8 +337,12 @@ void llama_model_qwen4exp::load_arch_tensors(llama_model_loader & ml) {
+         }
+ 
+         layer.ffn_gate_inp  = create_tensor(tn(LLM_TENSOR_FFN_GATE_INP,  "weight", il), { n_embd, n_expert }, flags);
+-        layer.ffn_down_exps = create_tensor(tn(LLM_TENSOR_FFN_DOWN_EXPS, "weight", il), { n_ff_exp, n_embd, n_expert }, flags);
+-        create_tensor_gate_up_exps(layer, il, n_embd, n_ff_exp, n_expert, flags);
++        layer.ffn_down_exps = create_tensor(tn(LLM_TENSOR_FFN_DOWN_EXPS, "weight", il), { n_ff_exp, n_embd, n_expert }, flags | expert_stream_flags);
++        create_tensor_gate_up_exps(layer, il, n_embd, n_ff_exp, n_expert, flags | expert_stream_flags);
++        register_streamed_expert(layer.ffn_down_exps);
++        register_streamed_expert(layer.ffn_gate_up_exps);
++        register_streamed_expert(layer.ffn_gate_exps);
++        register_streamed_expert(layer.ffn_up_exps);
+ 
+         layer.ffn_gate_inp_shexp = create_tensor(tn(LLM_TENSOR_FFN_GATE_INP_SHEXP, "weight", il), { n_embd }, flags);
+         layer.ffn_gate_shexp     = create_tensor(tn(LLM_TENSOR_FFN_GATE_SHEXP,     "weight", il), { n_embd, n_ff_shexp }, flags);
+@@ -326,8 +361,8 @@ void llama_model_qwen4exp::load_arch_tensors(llama_model_loader & ml) {
          auto & nextn = layers[il].nextn;
          nextn.eh_proj      = create_tensor(tn(LLM_TENSOR_NEXTN_EH_PROJ,      "weight", il), { 2*n_embd, n_embd }, mtp_flags);
          nextn.enorm        = create_tensor(tn(LLM_TENSOR_NEXTN_ENORM,        "weight", il), { n_embd }, mtp_flags);
@@ -641,7 +1766,7 @@ index e88a12ee9..916dbc6ee 100644
          nextn.hc_head_norm = create_tensor(tn(LLM_TENSOR_NEXTN_HC_HEAD_NORM, "weight", il), { n_embd, hc }, mtp_flags | TENSOR_ALLOW_RESHAPE);
          nextn.hc_head_down = create_tensor(tn(LLM_TENSOR_NEXTN_HC_HEAD_DOWN, "weight", il), { hc_dim, hc_lr }, mtp_flags);
          nextn.hc_head_up   = create_tensor(tn(LLM_TENSOR_NEXTN_HC_HEAD_UP,   "weight", il), { hc_lr, hc_dim }, mtp_flags);
-@@ -639,14 +653,18 @@ llama_model_qwen4exp::graph_mtp::graph_mtp(const llm_graph_params & params) :
+@@ -639,14 +674,18 @@ llama_model_qwen4exp::graph_mtp::graph_mtp(const llm_graph_params & params) :
      ggml_tensor * inp_pos     = build_inp_pos();
      ggml_tensor * inp_out_ids = build_inp_out_ids();
  
@@ -662,7 +1787,7 @@ index e88a12ee9..916dbc6ee 100644
      cb(res_hc, "mtp_eh_proj", il);
  
      hc_mix attn_mix = build_hc_mix(res_hc, layer.hc_attn_norm, layer.hc_attn_down, layer.hc_attn_up, layer.hc_attn_inject, layer.hc_attn_down_inject, il);
-@@ -674,6 +692,20 @@ llama_model_qwen4exp::graph_mtp::graph_mtp(const llm_graph_params & params) :
+@@ -674,6 +713,20 @@ llama_model_qwen4exp::graph_mtp::graph_mtp(const llm_graph_params & params) :
      res->t_embd = cur;
  
      cur = build_lora_mm(model.output, cur);
@@ -683,7 +1808,7 @@ index e88a12ee9..916dbc6ee 100644
      cb(cur, "result_output", -1);
      res->t_logits = cur;
  }
-@@ -1243,7 +1275,7 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_ffn(ggml_tensor * cur, co
+@@ -1243,7 +1296,7 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_ffn(ggml_tensor * cur, co
              model.layers[il].ffn_gate_exps,
              model.layers[il].ffn_down_exps,
              nullptr,
@@ -692,7 +1817,7 @@ index e88a12ee9..916dbc6ee 100644
              LLM_FFN_SILU, true,
              hparams.expert_weights_scale,
              LLAMA_EXPERT_GATING_FUNC_TYPE_SOFTMAX, il,
-@@ -1280,6 +1312,106 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_ffn(ggml_tensor * cur, co
+@@ -1280,6 +1333,106 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_ffn(ggml_tensor * cur, co
      return cur;
  }
  
@@ -799,7 +1924,7 @@ index e88a12ee9..916dbc6ee 100644
  // PLE n-gram hash embedding: each token gathers ple_n_heads rows of a shared table.
  //   mixed_n = (t[p]*m[0]) ^ ... ^ (t[p-n+1]*m[n-1]);  row = mixed_n % vocab[h] + offset[h]
  // The hash runs host-side because ggml has no int64 and no xor. EOS resets the window.
-@@ -1294,10 +1426,14 @@ public:
+@@ -1294,10 +1447,14 @@ public:
  
      bool can_reuse(const llm_graph_params & params) override {
          mctx = static_cast<const llama_memory_hybrid_idx_context *>(params.mctx)->get_attn();
@@ -815,7 +1940,7 @@ index e88a12ee9..916dbc6ee 100644
  
      const llama_model & model;
  
-@@ -1369,6 +1505,22 @@ void llm_graph_input_qwen4exp_ple::set_input(const llama_ubatch * ubatch) {
+@@ -1369,6 +1526,22 @@ void llm_graph_input_qwen4exp_ple::set_input(const llama_ubatch * ubatch) {
          }
      }
  
@@ -838,7 +1963,7 @@ index e88a12ee9..916dbc6ee 100644
      {
          ggml_tensor * ple = model.per_layer_tok_embd;
  
-@@ -1423,17 +1575,24 @@ ggml_tensor * llama_model_qwen4exp::graph::build_inp_ple(
+@@ -1423,17 +1596,24 @@ ggml_tensor * llama_model_qwen4exp::graph::build_inp_ple(
      // the attention cells see every ubatch regardless of the layer types
      auto ple_inp = std::make_unique<llm_graph_input_qwen4exp_ple>(model, mctx_hyb->get_attn());
  
@@ -873,6 +1998,364 @@ index e88a12ee9..916dbc6ee 100644
      cb(emb, "ple_embd", -1);
  
      return emb;
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 46fd38d5f..669739bfe 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -449,3 +449,5 @@ if (TARGET gguf-model-data)
+     target_link_libraries(test-export-graph-ops PRIVATE gguf-model-data)
+     target_compile_definitions(test-export-graph-ops PRIVATE LLAMA_HF_FETCH)
+ endif()
++
++llama_build(test-llama-moe-stream.cpp)
+diff --git a/tests/test-llama-mmap.cpp b/tests/test-llama-mmap.cpp
+index 06f0be188..7986c44c0 100644
+--- a/tests/test-llama-mmap.cpp
++++ b/tests/test-llama-mmap.cpp
+@@ -184,6 +184,19 @@ static void check_direct_io_fallback(testing & t, const std::filesystem::path &
+     auto * unaligned = static_cast<uint8_t *>(buffer.data) + 1;
+     const size_t offset = 7 * alignment;
+     file.seek(offset, SEEK_SET);
++
++    if (llama_boom_direct_io_fail_closed()) {
++        bool threw = false;
++        try {
++            file.read_raw_unsafe(unaligned, alignment);
++        } catch (const std::runtime_error &) {
++            threw = true;
++        }
++        t.assert_true("unaligned read fails closed", threw);
++        t.assert_true("failed read does not silently disable direct I/O", file.has_direct_io());
++        return;
++    }
++
+     file.read_raw_unsafe(unaligned, alignment);
+ 
+ #ifdef _WIN32
+@@ -201,6 +214,57 @@ static void check_direct_io_fallback(testing & t, const std::filesystem::path &
+     t.assert_equal(offset + 2 * alignment, file.tell());
+ }
+ 
++static void set_test_env(const char * name, const char * value) {
++#if defined(_WIN32)
++    if (value) {
++        _putenv_s(name, value);
++    } else {
++        _putenv_s(name, "");
++    }
++#else
++    if (value) {
++        setenv(name, value, 1);
++    } else {
++        unsetenv(name);
++    }
++#endif
++}
++
++static void check_bounded_accounting(testing & t, const std::filesystem::path & path) {
++    set_test_env("LLAMA_BOOM_IO_STAGE_BYTES", "1048576");
++    llama_file file(path.string().c_str(), "rb", true);
++    if (!file.has_direct_io()) {
++        set_test_env("LLAMA_BOOM_IO_STAGE_BYTES", nullptr);
++        t.skip("direct I/O is unavailable for the test file");
++        return;
++    }
++
++    const size_t alignment = file.read_alignment();
++    std::vector<uint8_t> large(3 * 1024 * 1024 + 31);
++    file.seek(1, SEEK_SET);
++    file.read_raw(large.data(), large.size());
++    t.assert_true("large chunked read expected bytes", matches(large.data(), 1, large.size()));
++
++    std::vector<uint8_t> small(alignment + 3);
++    file.seek(alignment - 1, SEEK_SET);
++    file.read_raw(small.data(), small.size());
++    t.assert_true("small unaligned read expected bytes", matches(small.data(), alignment - 1, small.size()));
++
++    const auto stats = file.io_stats();
++    const size_t expected_logical = large.size() + small.size();
++    const size_t small_aligned = ((alignment - 1 + small.size() + alignment - 1) / alignment) * alignment;
++    t.assert_equal("logical bytes", expected_logical, stats.logical_read_bytes);
++    t.assert_true("direct bytes are attributed", stats.direct_read_bytes >= expected_logical);
++    t.assert_equal("buffered bytes after successful direct reads", uint64_t(0), stats.buffered_read_bytes);
++    t.assert_equal("fallback count after successful direct reads", uint64_t(0), stats.fallback_events);
++    t.assert_equal("one reusable stage allocation", uint64_t(1), stats.stage_allocations);
++    t.assert_true("stage allocation cap", stats.stage_allocated_peak_bytes <= 1024 * 1024);
++    t.assert_true("alignment padding is nonzero", stats.alignment_padding_bytes >= small_aligned - small.size());
++    t.assert_true("read calls are bounded", stats.system_read_request_bytes >= stats.system_read_returned_bytes);
++
++    set_test_env("LLAMA_BOOM_IO_STAGE_BYTES", nullptr);
++}
++
+ static void check_mmap(testing & t, const std::filesystem::path & path) {
+     if (!llama_mmap::SUPPORTED) {
+         return;
+@@ -227,6 +291,7 @@ int main() {
+     t.test("llama_file.buffered", [&] (testing & t) { check_file(t, test_file.path, false); });
+     t.test("llama_file.direct", [&] (testing & t) { check_file(t, test_file.path, true); });
+     t.test("llama_file.direct_fallback", [&] (testing & t) { check_direct_io_fallback(t, test_file.path); });
++    t.test("llama_file.bounded_accounting", [&] (testing & t) { check_bounded_accounting(t, test_file.path); });
+     t.test("llama_mmap", [&] (testing & t) { check_mmap(t, test_file.path); });
+     return t.summary();
+ }
+diff --git a/tests/test-llama-moe-stream.cpp b/tests/test-llama-moe-stream.cpp
+new file mode 100644
+index 000000000..e514bbc39
+--- /dev/null
++++ b/tests/test-llama-moe-stream.cpp
+@@ -0,0 +1,252 @@
++#include "../src/llama-mmap.h"
++#include "../src/llama-model.h"
++
++#include "ggml-backend.h"
++#include "llama.h"
++
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <fstream>
++#include <iostream>
++#include <limits>
++#include <stdexcept>
++#include <string>
++#include <vector>
++
++static size_t memory_total(llama_model & model) {
++    size_t total = 0;
++    for (const auto & [buft, size] : model.memory_breakdown()) {
++        total += size;
++    }
++    return total;
++}
++
++
++static bool proc_status_bytes(size_t & rss, size_t & vsize) {
++    std::ifstream in("/proc/self/status");
++    if (!in) {
++        return false;
++    }
++    rss = 0;
++    vsize = 0;
++    std::string key;
++    size_t value = 0;
++    std::string unit;
++    while (in >> key) {
++        if (key == "VmRSS:" || key == "VmSize:") {
++            in >> value >> unit;
++            if (key == "VmRSS:") {
++                rss = value*1024;
++            } else {
++                vsize = value*1024;
++            }
++        } else {
++            in.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
++        }
++    }
++    return rss != 0 && vsize != 0;
++}
++
++
++struct smaps_file_bytes {
++    size_t rss = 0;
++    size_t pss = 0;
++    size_t model_rss = 0;
++    size_t model_pss = 0;
++};
++
++static smaps_file_bytes proc_smaps_file_bytes(const std::string & model_path) {
++    smaps_file_bytes res;
++    std::ifstream in("/proc/self/smaps");
++    if (!in) {
++        return res;
++    }
++    bool file_mapping = false;
++    bool model_mapping = false;
++    std::string line;
++    while (std::getline(in, line)) {
++        if (!line.empty() && line[0] >= '0' && line[0] <= '9' && line.find('-') != std::string::npos) {
++            const bool has_path = line.find('/') != std::string::npos;
++            file_mapping = has_path;
++            model_mapping = has_path && line.find(model_path) != std::string::npos;
++            continue;
++        }
++        if (!file_mapping) {
++            continue;
++        }
++        size_t kb = 0;
++        if (sscanf(line.c_str(), "Rss: %zu kB", &kb) == 1) {
++            res.rss += kb*1024;
++            if (model_mapping) {
++                res.model_rss += kb*1024;
++            }
++        } else if (sscanf(line.c_str(), "Pss: %zu kB", &kb) == 1) {
++            res.pss += kb*1024;
++            if (model_mapping) {
++                res.model_pss += kb*1024;
++            }
++        }
++    }
++    return res;
++}
++
++static std::string json_escape(const std::string & value) {
++    std::string res;
++    for (char c : value) {
++        switch (c) {
++            case '\\': res += "\\\\"; break;
++            case '"':  res += "\\\""; break;
++            case '\n': res += "\\n"; break;
++            case '\r': res += "\\r"; break;
++            default:   res += c;
++        }
++    }
++    return res;
++}
++
++int main(int argc, char ** argv) {
++    if (argc < 2) {
++        std::cerr << "usage: " << argv[0] << " MODEL.gguf [OUT.json]\n";
++        return 2;
++    }
++    const std::string path = argv[1];
++    const std::string out_path = argc > 2 ? argv[2] : "";
++
++    setenv("LLAMA_BOOM_IO_STAGE_BYTES", "1048576", 1);
++    setenv("LLAMA_BOOM_IO_FAIL_CLOSED", "1", 1);
++
++    llama_backend_init();
++
++    auto load = [&](bool streamed) -> llama_model * {
++        if (streamed) {
++            setenv("LLAMA_BOOM_STREAM_EXPERTS", "1", 1);
++            setenv("LLAMA_BOOM_IO_LEDGER", "/tmp/test-llama-moe-stream-streamed-ledger.json", 1);
++        } else {
++            unsetenv("LLAMA_BOOM_STREAM_EXPERTS");
++            setenv("LLAMA_BOOM_IO_LEDGER", "/tmp/test-llama-moe-stream-baseline-ledger.json", 1);
++        }
++        llama_model_params params = llama_model_default_params();
++        params.load_mode = LLAMA_LOAD_MODE_DIRECT_IO;
++        params.progress_callback = nullptr;
++        llama_model * model = llama_model_load_from_file(path.c_str(), params);
++        if (model == nullptr) {
++            throw std::runtime_error("failed to load model");
++        }
++        return model;
++    };
++
++    try {
++        size_t rss0 = 0;
++        size_t vm0 = 0;
++        proc_status_bytes(rss0, vm0);
++
++        llama_model * baseline = load(false);
++        const size_t baseline_bytes = memory_total(*baseline);
++        size_t rss_baseline = 0;
++        size_t vm_baseline = 0;
++        proc_status_bytes(rss_baseline, vm_baseline);
++        llama_model_free(baseline);
++        size_t rss_after_free = 0;
++        size_t vm_after_free = 0;
++        proc_status_bytes(rss_after_free, vm_after_free);
++
++        llama_model * streamed = load(true);
++        const size_t streamed_bytes = memory_total(*streamed);
++        size_t rss_streamed = 0;
++        size_t vm_streamed = 0;
++        proc_status_bytes(rss_streamed, vm_streamed);
++        const smaps_file_bytes smaps_streamed = proc_smaps_file_bytes(path);
++
++        size_t expert_bytes = 0;
++        size_t expert_count = streamed->expert_sources.size();
++        for (const auto & [name, source] : streamed->expert_sources) {
++            const ggml_tensor * tensor = streamed->get_tensor(name.c_str());
++            if (tensor == nullptr) {
++                throw std::runtime_error("missing streamed tensor metadata: " + name);
++            }
++            if (tensor->data != nullptr || tensor->buffer != nullptr) {
++                throw std::runtime_error("streamed tensor has allocated data or a backend buffer: " + name);
++            }
++            if (!ggml_is_contiguous(tensor)) {
++                throw std::runtime_error("streamed tensor is not contiguous: " + name);
++            }
++            if (source.nbytes != ggml_nbytes(tensor)) {
++                throw std::runtime_error("streamed tensor byte count mismatch: " + name);
++            }
++            expert_bytes += source.nbytes;
++        }
++        if (expert_count == 0) {
++            throw std::runtime_error("no streamed expert sources were registered");
++        }
++
++        const int64_t reduction = (int64_t) baseline_bytes - (int64_t) streamed_bytes;
++        if (reduction < (int64_t) (expert_bytes*3/4)) {
++            throw std::runtime_error("model memory reduction is too small: baseline=" + std::to_string(baseline_bytes) +
++                " streamed=" + std::to_string(streamed_bytes) + " expert_bytes=" + std::to_string(expert_bytes));
++        }
++
++        const auto & first = streamed->expert_sources.begin()->second;
++        const ggml_tensor * first_tensor = streamed->get_tensor(streamed->expert_sources.begin()->first.c_str());
++        const size_t probe_size = first_tensor->nb[2];
++        std::vector<uint8_t> expected(probe_size);
++        std::vector<uint8_t> actual(probe_size);
++        {
++            std::ifstream input(first.path, std::ios::binary);
++            if (!input) {
++                throw std::runtime_error("failed to open GGUF for control read");
++            }
++            input.seekg((std::streamoff) first.offset);
++            input.read((char *) expected.data(), (std::streamsize) probe_size);
++            if (!input) {
++                throw std::runtime_error("short control read");
++            }
++        }
++        llama_file file(first.path.c_str(), "rb", true);
++        if (!file.has_direct_io()) {
++            throw std::runtime_error("direct I/O control file did not open unbuffered");
++        }
++        file.seek(first.offset, SEEK_SET);
++        file.read_raw(actual.data(), actual.size());
++        if (actual != expected) {
++            throw std::runtime_error("direct streamed expert bytes differ from the GGUF control bytes");
++        }
++        const llama_file_io_stats io_stats = file.io_stats();
++
++        if (!out_path.empty()) {
++            std::ofstream out(out_path);
++            out << "{\n"
++                << "  \"status\": \"PASS_METADATA_ONLY_EXPERT_LOAD\",\n"
++                << "  \"model\": \"" << json_escape(path) << "\",\n"
++                << "  \"baseline_model_buffer_bytes\": " << baseline_bytes << ",\n"
++                << "  \"streamed_model_buffer_bytes\": " << streamed_bytes << ",\n"
++                << "  \"buffer_reduction_bytes\": " << reduction << ",\n"
++                << "  \"expert_source_count\": " << expert_count << ",\n"
++                << "  \"expert_logical_bytes\": " << expert_bytes << ",\n"
++                << "  \"probe_expert_bytes\": " << probe_size << ",\n"
++                << "  \"probe_direct_stage_peak_bytes\": " << io_stats.stage_allocated_peak_bytes << ",\n"
++                << "  \"probe_buffered_read_bytes\": " << io_stats.buffered_read_bytes << ",\n"
++                << "  \"probe_fallback_events\": " << io_stats.fallback_events << ",\n"
++                << "  \"proc_rss_before_bytes\": " << rss0 << ",\n"
++                << "  \"proc_rss_baseline_bytes\": " << rss_baseline << ",\n"
++                << "  \"proc_rss_after_baseline_free_bytes\": " << rss_after_free << ",\n"
++                << "  \"proc_rss_streamed_bytes\": " << rss_streamed << ",\n"
++                << "  \"proc_rss_baseline_delta_bytes\": " << (int64_t) rss_baseline - (int64_t) rss0 << ",\n"
++                << "  \"proc_rss_streamed_delta_after_free_bytes\": " << (int64_t) rss_streamed - (int64_t) rss_after_free << ",\n"
++                << "  \"proc_vmsize_streamed_bytes\": " << vm_streamed << ",\n"
++                << "  \"proc_file_backed_rss_streamed_bytes\": " << smaps_streamed.rss << ",\n"
++                << "  \"proc_file_backed_pss_streamed_bytes\": " << smaps_streamed.pss << ",\n"
++                << "  \"proc_model_file_backed_rss_streamed_bytes\": " << smaps_streamed.model_rss << ",\n"
++                << "  \"proc_model_file_backed_pss_streamed_bytes\": " << smaps_streamed.model_pss << "\n"
++                << "}\n";
++        }
++
++        llama_model_free(streamed);
++        llama_backend_free();
++        return 0;
++    } catch (const std::exception & err) {
++        std::cerr << "FAIL: " << err.what() << "\n";
++        llama_backend_free();
++        return 1;
++    }
++}
 diff --git a/tools/imatrix/imatrix.cpp b/tools/imatrix/imatrix.cpp
 index 7abd83ead..6d285591e 100644
 --- a/tools/imatrix/imatrix.cpp
