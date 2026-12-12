@@ -287,5 +287,58 @@
     ],
     "interpretation": "BF16 teacher imatrix improves fidelity monotonically versus q2-derived imatrix and is clearly closer to the original than KarLex on this paired two-chunk probe, even though full-heldout PPL differences are small/noisy"
   },
-  "updated_utc": "2026-12-12T03:37:19Z"
+  "updated_utc": "2026-12-12T03:52:46Z",
+  "controlled_cold_speed_256x3": {
+    "method": "Linux coordinator llama-server, temperature0/top_k1, 256 generated tokens, 3 task types x3 repeats, posix_fadvise cold model cache, threads4, CPU backend; Linux evidence, not RX570",
+    "items": [
+      {
+        "variant": "nospec",
+        "decode_after_ttft_tps_mean": 7.29769177671419,
+        "end_to_end_tps_mean": 6.561128966562001,
+        "ttft_seconds_mean": 4.005975520555593,
+        "server_prompt_tps_mean": 17.39067315505717,
+        "draft_acceptance_rate": null,
+        "process_read_bytes_mean_per_request": 938895132.4444444
+      },
+      {
+        "variant": "mtp_fixed",
+        "decode_after_ttft_tps_mean": 6.608649455682681,
+        "end_to_end_tps_mean": 5.963897843694014,
+        "ttft_seconds_mean": 4.265368541667865,
+        "server_prompt_tps_mean": 16.889885067821538,
+        "draft_acceptance_rate": 0.5470972702806612,
+        "process_read_bytes_mean_per_request": 1124580010.6666667
+      },
+      {
+        "variant": "mtp_server_adaptive",
+        "decode_after_ttft_tps_mean": 5.61027790443297,
+        "end_to_end_tps_mean": 5.097243119484545,
+        "ttft_seconds_mean": 4.728665332777989,
+        "server_prompt_tps_mean": 15.102963575667836,
+        "draft_acceptance_rate": 0.5820962663067927,
+        "process_read_bytes_mean_per_request": 1127556892.4444444
+      },
+      {
+        "variant": "mtp_external_full",
+        "decode_after_ttft_tps_mean": 5.772361833050193,
+        "end_to_end_tps_mean": 5.244398520881413,
+        "ttft_seconds_mean": 4.4389213803333405,
+        "server_prompt_tps_mean": 16.086877461375572,
+        "draft_acceptance_rate": 0.4684873949579832,
+        "process_read_bytes_mean_per_request": 1094778880.0
+      },
+      {
+        "variant": "q3d6_nospec",
+        "decode_after_ttft_tps_mean": 6.287561376664943,
+        "end_to_end_tps_mean": 5.67841010451471,
+        "ttft_seconds_mean": 4.429778416443797,
+        "server_prompt_tps_mean": 15.959167046398253,
+        "draft_acceptance_rate": null,
+        "process_read_bytes_mean_per_request": 933289528.8888888
+      }
+    ],
+    "exact_sequence_result": "all fixed/adaptive/integrated/external MTP variants produced content hashes different from the deterministic no-spec target on all three task types; therefore token-ID exactness fails by necessity and MTP is not release-default",
+    "mtp_decision": "REJECTED_DEFAULT: integrated fixed MTP decode 6.609 vs 7.298 tok/s no-spec; server adaptive 5.610; external full draft 5.772; none exact",
+    "q3d6_vs_q3d4": "q3d6 decode 6.288 vs q3d4 7.298 tok/s; q3d6 retained as quality-first fallback while unfused IQ experiments are measured"
+  }
 }

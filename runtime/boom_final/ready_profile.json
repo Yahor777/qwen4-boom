@@ -1,72 +1,87 @@
 {
-  "schema_version": "qwen4-boom.final-candidate-profile.v1",
-  "profile_id": "boom_final_karlex_klx_iq1s_q8vision_stockllama",
-  "status": "PARTIAL_VALIDATED_CANDIDATE_NOT_RELEASE_GO",
+  "schema_version": "qwen4-boom.final-candidate-profile.v2",
+  "profile_id": "boom_final_q3d6_pleq1_bfimatrix_noNextn_q8vision",
+  "status": "BEST_PARTIAL_CANDIDATE_NOT_RELEASE_GO",
   "base_model": {
     "repo": "Qwen/Qwen4-35B-A3B",
-    "relation": "exact architecture/tokenizer/chat-template derivative quantized by KarLexAI; not a different student model"
+    "relation": "same architecture/tokenizer/chat template; locally converted fused BF16 trunk, quantized with a custom sensitivity-aware tensor allocation and q1_0 PLE table; blk.40/NextN removed after measured MTP rejection"
   },
-  "source": {
-    "repo": "KarLexAI/Qwen4-35B-A3B-GGUF",
-    "revision": "d92d79d5bcbe5028d3f296d3abb23cb4aaa572dd",
-    "license": "apache-2.0",
-    "publisher_claims_boundary": "publisher benchmark claims are evidence only as PUBLISHER until independently reproduced"
-  },
-  "target_model": "KarLexAI__Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-KLX-IQ1_S.gguf",
-  "target_sha256": "ab5ce4cde336e368eb4f28ee9193cc45b2f0c542ea15120e9429e93c660a8794",
-  "target_size_bytes": 19293410912,
-  "mmproj": "KarLexAI__Qwen4-35B-A3B-GGUF/mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+  "target_model": "Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf",
+  "target_sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
+  "target_size_bytes": 18795708096,
+  "mmproj": "mmproj-Qwen4-35B-A3B-Q8_0.gguf",
   "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
   "mmproj_size_bytes": 614194528,
   "mmproj_source_sha256": "1beaf1fe78ba5a6adfbcf3dd58e40997562f015bb1c126253d55fd11f4d186ab",
   "mmproj_source": "mmproj-Qwen4-35B-A3B-BF16.gguf quantized locally to mostly Q8_0 with stock llama-quantize at llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523; 27 ffn_down tensors fall back to F16 because ncols=4304 is not divisible by 32",
-  "model_payload_bytes": 19907605440,
+  "model_payload_bytes": 19409902624,
   "strict_decimal_model_cap_bytes": 20000000000,
-  "size_headroom_bytes": 92394560,
+  "size_headroom_bytes": 590097376,
+  "release": {
+    "tag": "boom-final-20261212-a",
+    "manifest_sha256": "5ae661bf8ec5075ab382d28c687f7c4b5cc6d13f29d391e5058870568c5e12db",
+    "download_script": "download.ps1",
+    "status": "fallback candidate package; unfused quality experiments may supersede it"
+  },
   "server_defaults": {
     "parallel": 10,
     "context_per_slot": 2048,
     "port": 9940,
-    "threads": 6,
+    "threads": 4,
     "gpu_layers": "99",
-    "draft_gpu_layers": "0",
-    "draft_width": 1,
     "lazy_mode": "on",
-    "reasoning_effort": "off",
+    "reasoning": "off",
     "cpu_moe": true,
     "moe_cache_mib": 0,
     "moe_cache_cpu_share": 0.0,
-    "note": "RX570 target matrix selected cache0: mean 3.13 accepted tok/s at 2 physical cores+SMT vs 3.27 CPU-only, 2.6 cache512, 2.4 cache256, 2.7 cache1024; measured process dedicated VRAM 2044MiB. T4 CUDA differs: cache512/share0.5 was best strict-VRAM mode there."
+    "note": "threads=4 represents two physical Ryzen cores plus SMT. RX570 KarLex fallback matrix favored cache0; final candidate must be remeasured on Windows/RX570."
   },
-  "draft_disabled_reason": "KarLex/ggml-org GGUF has no MTP layer; speculative decoding is unavailable, so exactness failure is avoided by not enabling speculation",
+  "mtp": {
+    "mode": "none",
+    "disabled_reason": "Controlled cold 256-token x3 benchmarks: integrated fixed MTP decode 6.609 tok/s, server-adaptive 5.610, external full-vocab draft 5.772, versus 7.298 without speculation on q3d4; all MTP variants had different content hashes from the deterministic target on all task types, so exact token-sequence identity fails. NextN tensors are therefore removed and no draft is shipped."
+  },
   "runtime": {
-    "kind": "stock llama.cpp",
+    "kind": "pinned llama.cpp; local Qwen4-Boom patch is optional for experiments and not required by this no-NextN standard-quant target",
     "pinned_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
-    "required_targets": [
-      "llama-server",
-      "llama-cli",
-      "llama-quantize"
-    ],
+    "required_targets": ["llama-server", "llama-cli", "llama-quantize"],
     "windows_backend": "Vulkan for Radeon RX570; CPU fallback supported"
   },
+  "measured_quality_linux_cpu": {
+    "heldout_ppl": 5.9156,
+    "heldout_ppl_stderr": 0.29765,
+    "bf16_teacher_heldout_ppl": 5.4098,
+    "karlex_heldout_ppl": 5.6884,
+    "teacher_kld_mean_2chunk": 0.215371,
+    "teacher_same_top_percent_2chunk": 83.529,
+    "honesty_boundary": "compressed model remains worse than BF16 teacher; KarLex has lower heldout PPL while this candidate has better paired BF16-teacher KL in the 2-chunk control"
+  },
+  "measured_speed_linux_cpu": {
+    "method": "llama-server CPU, threads4, cold posix_fadvise cache, 3 task types x3 repeats x256 generated tokens, temperature0/top_k1",
+    "decode_after_ttft_tps_mean": 6.287561376664943,
+    "end_to_end_tps_mean": 5.67841010451471,
+    "ttft_seconds_mean": 4.429778416443797,
+    "server_prompt_tps_mean": 15.959167046398253,
+    "first_request_process_read_bytes": 8154759168,
+    "steady_request_process_read_bytes_mean": 30605824,
+    "boundary": "Linux coordinator evidence only, not Windows/RX570 and not strict RAM/SSD/CPU joint cap evidence"
+  },
   "acceptance_independent_status": {
-    "RUNNABLE_OFFLINE_FULL": "MEASURED_WINDOWS_RX570_API_AND_VISION_SMOKE_PASS_SINGLE_SLOT; FULL_RELEASE_NOT_GO",
-    "MODEL_SIZE20": "MEASURED_PASS_19907605440_OF_20000000000_BYTES",
-    "INSTALLED_SIZE20": "PROJECTED_PASS_IF_BUILD_AND_DOWNLOAD_SCRATCH_ARE_OUTSIDE_MODEL_PAYLOAD; STRICT_INSTALLED_LAYOUT_UNVERIFIED_ON_WINDOWS",
-    "RAM2": "MEASURED_FAIL_OR_STRICT_UNVERIFIED_WINDOWS_RX570_RSS_6266089472_BYTES_IN_UNCAPPED_CACHE0_RUN; LINUX_STRICT_CAPPED_SHORT_REQUEST_SPEED_COLLAPSE_0.06_TOK_S",
-    "VRAM3": "MEASURED_WINDOWS_RX570_PASS_CACHE0_PROCESS_DEDICATED_PEAK_2143510528_BYTES_LT_3221225472; COMPLETE_DRIVER_ATTRIBUTION_UNVERIFIED",
-    "CPU2": "MEASURED_WINDOWS_RX570_CLI_MATRIX_AFFINITY_TWO_PHYSICAL_CORES; SERVER_STRICT_AFFINITY_UNVERIFIED",
-    "SSD100": "UNVERIFIED_ON_WINDOWS_RX570; LINUX_STRICT_CAP_CAUSES_MAJOR_SPEED_COLLAPSE",
-    "QUALITY_ORIGINAL_NONINFERIOR": "UNVERIFIED_LOCALLY; PUBLISHER_CLAIM_ACCURACY_92.0_VS_BF16_92.8",
-    "QUALITY_ORIGINAL_SUPERIOR": "FAIL_BY_PUBLISHER_CLAIM_FOR_ACCURACY; NO_LOCAL_SUPERIORITY_EVIDENCE",
-    "VISION": "MEASURED_WINDOWS_RX570_REAL_Q8_MMPROJ_REQUEST_EXECUTED; SYNTHETIC_COLOR_LAYOUT_RESPONSE_INCORRECT_ON_ONE_PROBE; VISION_QUALITY_GATE_UNVERIFIED",
-    "SPEED100_RX570_SINGLE": "MEASURED_FAIL_BEST_CPUONLY_MEAN_3.27_ACCEPTED_TOK_S_AND_VULKAN_CACHE0_MEAN_3.13_ACCEPTED_TOK_S_VS_100_REQUIRED",
+    "RUNNABLE_OFFLINE_FULL": "LINUX_CPU_SMOKE_PASS_17X23_AND_PPL; WINDOWS_RX570_FINAL_VALIDATION_PENDING",
+    "MODEL_SIZE20": "MEASURED_PASS_19409902624_OF_20000000000_BYTES",
+    "RAM2": "MEASURED_FAIL_OR_STRICT_UNVERIFIED; ACTIVE WEIGHT BYTES ESTIMATE ABOUT 2067MiB_PER_TOKEN AND LINUX STRICT-CAP KarLex COLLAPSED TO 0.06 TOK/S",
+    "VRAM3": "UNVERIFIED_FOR_FINAL_ON_WINDOWS_RX570; PRIOR KarLex cache0 PASSED PROCESS DEDICATED TELEMETRY",
+    "CPU2": "LINUX_BENCH_THREADS4_ONLY; WINDOWS STRICT AFFINITY FINAL VALIDATION_PENDING",
+    "SSD100": "UNVERIFIED_ON_WINDOWS; COLD FIRST REQUEST READ ABOUT 8.15GB AND STRICT-CAP SPEED IS EXPECTED TO COLLAPSE",
+    "QUALITY_ORIGINAL_NONINFERIOR": "MEASURED_FAIL_OR_UNPROVEN: PPL 5.9156 VS BF16 TEACHER 5.4098",
+    "QUALITY_ORIGINAL_SUPERIOR": "MEASURED_FAIL",
+    "VISION": "PENDING_FINAL_WINDOWS_RX570_VALIDATION; Q8 MMPROJ WAS PREVIOUSLY FUNCTIONAL WITH OWN q3 CANDIDATE",
+    "SPEED100_RX570_SINGLE": "MEASURED_FAIL_BY_LINUX_CPU_ORDER_OF_MAGNITUDE; FINAL RX570 MEASUREMENT_PENDING",
     "PARALLEL10_ACTIVE": "UNVERIFIED",
     "CONTEXT128K": "UNVERIFIED",
     "CONTEXT1M": "UNVERIFIED",
-    "SPEC_EXACT": "NOT_APPLICABLE_NO_MTP_SPECULATION",
-    "JOINT_PROFILE": "MEASURED_FAIL_SPEED_UNDER_LINUX_STRICT_CAPS; WINDOWS_FULL_SYSTEM_CACHE_ATTRIBUTION_UNVERIFIED",
-    "COMPETITOR_PARETO": "UNVERIFIED_LOCALLY"
+    "SPEC_EXACT": "MEASURED_FAIL_MTP_DISABLED",
+    "JOINT_PROFILE": "MEASURED_FAIL_OR_UNVERIFIED",
+    "COMPETITOR_PARETO": "PARTIAL: SMALLER_THAN KarLex WITH BETTER 2CHUNK TEACHER_KL BUT WORSE FULL_HELDOUT_PPL"
   },
-  "created_utc": "2026-12-11T18:29:40.005781Z"
+  "created_utc": "2026-12-12T03:52:00Z"
 }
