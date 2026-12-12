@@ -2,7 +2,7 @@
   "schema": "qwen4boom.longctx-provenance-repeat.v1",
   "created_utc": "2026-12-12T15:04:34Z",
   "status": "TILED_FA_IMplicated_NOT_MTP_PROOF_NOT_OPERATOR_CLOSED",
-  "summary": "Provenance-enabled matrix: default 0/2; selective controls without tiled-FA disable 1/2; adding GGML_CPU_DISABLE_TILED_FA made both fixed long prompts exact 2/2 in the incremental-vs-prefill control. This confirms tiled flash attention is one long-context batch-shape mismatch source, but does not prove MTP exactness and does not close operator attribution because CPU_REPACK GEMV/GEMM and other kernels remain under investigation.",
+  "summary": "Provenance-enabled matrix: default -t8 0/2; single-thread default -t1 1/2, so threading alone does not explain mismatch; selective controls without tiled-FA disable 1/2; adding GGML_CPU_DISABLE_TILED_FA made both fixed long prompts exact 2/2 in the incremental-vs-prefill control. Tiled flash attention is one long-context batch-shape mismatch source, but this is not MTP proof and CPU_REPACK GEMV/GEMM plus other kernels remain under worker investigation.",
   "rows": [
     {
       "artifact": "results/boom_final/kernel_invariance/longctx_incremental_vs_prefill_prov_default.json",
@@ -117,8 +117,43 @@
         "--log-disable"
       ],
       "threads": "8"
+    },
+    {
+      "artifact": "results/boom_final/kernel_invariance/longctx_incremental_vs_prefill_prov_t1_default.json",
+      "tag": "prov_t1_default",
+      "exact": [
+        false,
+        true
+      ],
+      "firstdiff": [
+        11,
+        32
+      ],
+      "binary_sha256": "92e6b745a9675f8b4a1529c5fa5b5e8b5b2f5513780510f5b49e8136d5007e17",
+      "model_sha256": "d3cc7a681c7bb05d9ea1d1b9c334fd0ec8a9e5d0908e6f919e56bb52200d1acc",
+      "env_controls": {},
+      "server_cmd": [
+        "/home/ubuntu/build-llama-qwen4/bin/llama-server",
+        "-m",
+        "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq6-attnqkvq3-pleq1-bfimatrix-integrated.gguf",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "18615",
+        "-c",
+        "1536",
+        "-t",
+        "1",
+        "-ngl",
+        "0",
+        "--parallel",
+        "1",
+        "--no-webui",
+        "--log-disable"
+      ],
+      "threads": "1"
     }
   ],
   "boundary": "two fixed natural prompts only; incremental-vs-prefill control, not MTP proof or speed measurement",
-  "updated_utc": "2026-12-12T15:23:31Z"
+  "updated_utc": "2026-12-12T15:27:58Z"
 }
