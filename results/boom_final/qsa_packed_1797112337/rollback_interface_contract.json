@@ -7,6 +7,11 @@
     "success_semantics": "seq_rm returns true, seq_pos_max drops correctly to p0-1, redecode accepted, and recurrent+attention+indexer state reproduce straight-through logits bitwise exactly (measured 128/128 in both dense and packed)"
   },
   "generated_utc": "2026-12-12T23:35:00Z",
+  "interface_fix_implemented": {
+    "api": "llama_memory_seq_rollback_max(mem, seq_id) added to llama.h; default -1 (unbounded) for attention-only memory; recurrent memory returns tail cell rs_max (0 when pending rollback consumed); hybrid returns recurrent value",
+    "probe_output": "results/boom_final/qsa_packed_1797112337/rollback_probe_output.txt",
+    "validation": "probe rows show rollback_max exactly predicts behavior in all 8 dense/packed scenarios: single-batch-32 -> 31 (rollback 16 ok); two-batch 16+16 -> 15 (rollback 16 fails closed, rollback 1 ok)"
+  },
   "measured_behavior": {
     "probe": "tests/test-qsa-rollback.cpp, machine-readable lines in rollback_probe_output",
     "scenarios": [
