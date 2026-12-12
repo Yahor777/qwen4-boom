@@ -1,0 +1,407 @@
+diff --git a/tools/perplexity/perplexity.cpp b/tools/perplexity/perplexity.cpp
+index 079c1625f..1a4c4db2a 100644
+--- a/tools/perplexity/perplexity.cpp
++++ b/tools/perplexity/perplexity.cpp
+@@ -24,6 +24,392 @@
+ #pragma warning(disable: 4244 4267) // possible loss of data
+ #endif
+ 
++
++// ===================== devin2 progressive-width injection hook =====================
++// Env-controlled (all optional; disabled when QWEN_WIDTH_K unset or 0):
++//   QWEN_WIDTH_K        int, channels kept of 512 per expert per token
++//   QWEN_WIDTH_LAYERS   comma list e.g. "10" or "0,10,20,39"
++//   QWEN_WIDTH_MODE     "gonly" (default) | "random"
++//   QWEN_WIDTH_WDN      directory with l<L>.f32 files [256,512] fp32 down-column norms
++// Quality-validation only: full compute happens anyway; this mutates swiglu output in place.
++#include <map>
++#include <set>
++
++struct width_inj_layer {
++    std::vector<int32_t> ids;   // strided copy of sel_ids
++    int64_t ids_ne[2] = {0,0};
++    bool has_ids = false;
++    std::vector<float> gate;    // strided copy of gate activations (pre-silu)
++    int64_t g_ne[3] = {0,0,0};
++    bool has_gate = false;
++    std::vector<float> logits;  // router logits copy [n_expert, ntok]
++    int64_t lg_ne[2] = {0,0};
++    bool has_logits = false;
++    std::vector<float> swig;    // swiglu output copy [nff, nslot, ntok] for lowrank correction
++    int64_t sw_ne[3] = {0,0,0};
++    bool has_swig = false;
++};
++
++struct width_inj_state {
++    std::set<int> layers;
++    int k = 0;
++    std::string mode = "gonly";
++    std::string wdn_dir;
++    std::map<int, width_inj_layer> ld;
++    std::map<int, std::vector<float>> wdn;
++    std::vector<float> affA;  // [256,2048] per-expert per-channel affine scale
++    std::vector<float> affB;  // [256,2048] shift
++    bool affine_loaded = false;
++    std::vector<float> lrA;  // [256,2048,r] lowrank down-proj correction: out += (h B^T) A^T
++    std::vector<float> lrB;  // [256,r,512]
++    int lr_r = 0;
++    bool lowrank_loaded = false;
++    int topk = 0;             // 0 = disabled; keep only top-k expert slots per token
++    std::string topk_mode = "top";  // top | bottom | random
++    bool initialized = false;
++};
++
++static width_inj_state W_state;
++
++static void width_inj_init() {
++    if (W_state.initialized) return;
++    W_state.initialized = true;
++    const char * ks = getenv("QWEN_WIDTH_K");
++    W_state.k = ks ? atoi(ks) : 0;
++    const char * ls = getenv("QWEN_WIDTH_LAYERS");
++    if (ls) {
++        std::stringstream ss(ls);
++        std::string item;
++        while (std::getline(ss, item, ',')) W_state.layers.insert(atoi(item.c_str()));
++    }
++    const char * ms = getenv("QWEN_WIDTH_MODE");
++    if (ms) W_state.mode = ms;
++    const char * ds = getenv("QWEN_WIDTH_WDN");
++    if (ds) W_state.wdn_dir = ds;
++    for (int L : W_state.layers) {
++        char fn[4096];
++        snprintf(fn, sizeof(fn), "%s/l%d.f32", W_state.wdn_dir.c_str(), L);
++        FILE * f = fopen(fn, "rb");
++        if (!f) { fprintf(stderr, "width_hook: missing wdnorms %s\n", fn); continue; }
++        std::vector<float> v(256*512);
++        size_t rd = fread(v.data(), 4, v.size(), f);
++        fclose(f);
++        if (rd == v.size()) W_state.wdn[L] = std::move(v);
++        fprintf(stderr, "width_hook: layer %d wdnorms loaded\n", L);
++    }
++    const char * tk = getenv("QWEN_TOPK");
++    if (tk) W_state.topk = atoi(tk);
++    const char * tkm = getenv("QWEN_TOPK_MODE");
++    if (tkm) W_state.topk_mode = tkm;
++    if (W_state.topk > 0) fprintf(stderr, "width_hook: topk=%d mode=%s\n", W_state.topk, W_state.topk_mode.c_str());
++    const char * af = getenv("QWEN_AFFINE_A");
++    const char * bf = getenv("QWEN_AFFINE_B");
++    if (af && bf) {
++        W_state.affA.resize(256*2048); W_state.affB.resize(256*2048);
++        FILE * fa = fopen(af, "rb"); FILE * fb = fopen(bf, "rb");
++        size_t ra = fa ? fread(W_state.affA.data(), 4, W_state.affA.size(), fa) : 0;
++        size_t rb = fb ? fread(W_state.affB.data(), 4, W_state.affB.size(), fb) : 0;
++        if (fa) fclose(fa); if (fb) fclose(fb);
++        W_state.affine_loaded = (ra == 256*2048 && rb == 256*2048);
++        fprintf(stderr, "width_hook: affine tables loaded=%d\n", (int)W_state.affine_loaded);
++    }
++    const char * la = getenv("QWEN_LRA");
++    const char * lb = getenv("QWEN_LRB");
++    const char * lr = getenv("QWEN_LRR");
++    if (la && lb && lr) {
++        int r = atoi(lr);
++        W_state.lr_r = r;
++        W_state.lrA.resize((size_t)256*2048*r);
++        W_state.lrB.resize((size_t)256*r*512);
++        FILE * fa = fopen(la, "rb"); FILE * fb = fopen(lb, "rb");
++        size_t ra = fa ? fread(W_state.lrA.data(), 4, W_state.lrA.size(), fa) : 0;
++        size_t rb = fb ? fread(W_state.lrB.data(), 4, W_state.lrB.size(), fb) : 0;
++        if (fa) fclose(fa); if (fb) fclose(fb);
++        W_state.lowrank_loaded = (ra == W_state.lrA.size() && rb == W_state.lrB.size());
++        fprintf(stderr, "width_hook: lowrank r=%d loaded=%d\n", r, (int)W_state.lowrank_loaded);
++    }
++    fprintf(stderr, "width_hook: k=%d layers=%zu mode=%s\n", W_state.k, W_state.layers.size(), W_state.mode.c_str());
++}
++
++// copy tensor content respecting strides into contiguous fp32/int32 buffer
++template <typename T>
++static void tensor_copy_strided(struct ggml_tensor * t, std::vector<T> & out, int64_t ne[3], int ndim) {
++    int64_t n0 = t->ne[0], n1 = ndim > 1 ? t->ne[1] : 1, n2 = ndim > 2 ? t->ne[2] : 1;
++    ne[0] = n0; ne[1] = n1; ne[2] = n2;
++    out.resize(n0*n1*n2);
++    std::vector<char> buf;
++    const char * base = (const char *) t->data;
++    if (!ggml_backend_buffer_is_host(t->buffer)) {
++        buf.resize(ggml_nbytes(t));
++        ggml_backend_tensor_get(t, buf.data(), 0, ggml_nbytes(t));
++        base = buf.data();
++    }
++    const int esize = (int) ggml_element_size(t);
++    for (int64_t i2 = 0; i2 < n2; i2++) {
++        for (int64_t i1 = 0; i1 < n1; i1++) {
++            for (int64_t i0 = 0; i0 < n0; i0++) {
++                const char * p = base + i0*t->nb[0] + i1*t->nb[1] + i2*t->nb[2];
++                T v;
++                if (t->type == GGML_TYPE_F32) v = (T)(*(const float*)p);
++                else if (t->type == GGML_TYPE_I32) v = (T)(*(const int32_t*)p);
++                else if (t->type == GGML_TYPE_F16) v = (T)ggml_fp16_to_fp32(*(const ggml_fp16_t*)p);
++                else if (t->type == GGML_TYPE_BF16) v = (T)ggml_bf16_to_fp32(*(const ggml_bf16_t*)p);
++                else v = T(0);
++                out[i0 + i1*n0 + i2*n0*n1] = v;
++            }
++        }
++    }
++    (void) esize;
++}
++
++static inline float fast_silu(float x) { return x / (1.0f + expf(-x)); }
++
++static bool width_hook(struct ggml_tensor * t, bool ask, void * user_data) {
++    GGML_UNUSED(user_data);
++    width_inj_init();
++    if (W_state.k <= 0 && W_state.mode != "affine" && W_state.mode != "lowrank" && W_state.topk <= 0) return false;
++    if (W_state.layers.empty()) return false;
++    const char * tn = t->name;
++    if (tn == nullptr) return false;
++    // parse "name-L"
++    const char * dash = strrchr(tn, '-');
++    if (!dash) return false;
++    int layer = atoi(dash+1);
++    if (W_state.layers.find(layer) == W_state.layers.end()) return false;
++    bool is_ids   = strstr(tn, "ffn_moe_sel_ids") != nullptr;
++    bool is_gate  = strstr(tn, "ffn_moe_gate-") != nullptr || (strstr(tn, "ffn_moe_gate") != nullptr && strstr(tn, "logits") == nullptr && strstr(tn, "inp") == nullptr);
++    bool is_swiglu= strstr(tn, "ffn_moe_swiglu") != nullptr;
++    bool is_down  = strstr(tn, "ffn_moe_down") != nullptr && strstr(tn, "biased") == nullptr;
++    bool want_down = ((W_state.mode == "affine") || (W_state.mode == "lowrank") || W_state.topk > 0) && is_down;
++    bool is_logits = strstr(tn, "ffn_moe_logits") != nullptr;
++    bool is_logits_cap = W_state.topk > 0 && is_logits;
++    if (!is_ids && !is_gate && !is_swiglu && !want_down && !is_logits_cap) return false;
++    if ((W_state.mode == "affine" || W_state.mode == "lowrank") && W_state.topk <= 0 && !is_ids && !want_down && !is_swiglu) return false;
++    if (W_state.topk > 0 && !is_ids && !want_down && !is_logits_cap) return false;
++    if (ask) return true;
++
++
++    if (want_down && !ask) {
++        auto & L = W_state.ld[layer];
++        if (W_state.topk > 0) {
++            if (!L.has_ids || !L.has_logits) return true;
++            const int64_t nout = t->ne[0], nslot = t->ne[1], ntok = t->ne[2];
++            const int64_t n_used = L.ids_ne[0];
++            if (n_used != nslot) return true;
++            if (!ggml_backend_buffer_is_host(t->buffer)) return true;
++            if (t->type != GGML_TYPE_F32) return true;
++            const int64_t nexp = L.lg_ne[0];
++            if (nexp != 256) return true;
++            char * base = (char *) t->data;
++            int K = W_state.topk;
++            for (int64_t j = 0; j < ntok; j++) {
++                // weights per slot from logits: softmax over experts then normalize over slots
++                float sw[64]; int eid[64];
++                for (int64_t s = 0; s < nslot && s < 64; s++) {
++                    int32_t e = L.ids[s + j*nslot];
++                    eid[s] = e;
++                    float lg = (e >= 0 && e < 256) ? L.logits[e + j*nexp] : -1e30f;
++                    sw[s] = lg;
++                }
++                // softmax over the 8 selected-slot logits (matches router top8 normalized weights ordering)
++                float mx = -1e30f;
++                for (int64_t s = 0; s < nslot && s < 64; s++) mx = std::max(mx, sw[s]);
++                float z = 0.0f;
++                for (int64_t s = 0; s < nslot && s < 64; s++) { sw[s] = expf(sw[s]-mx); z += sw[s]; }
++                for (int64_t s = 0; s < nslot && s < 64; s++) sw[s] /= z;
++                // rank slots by weight (top), inverted (bottom), or random priority
++                int ord[64];
++                for (int64_t s = 0; s < nslot && s < 64; s++) ord[s] = (int)s;
++                if (W_state.topk_mode == "random") {
++                    unsigned int seed = (unsigned int)(j*7919u + 13u);
++                    float keys[64];
++                    for (int64_t s = 0; s < nslot && s < 64; s++) { seed = seed*1664525u+1013904223u; keys[s] = (float)(seed & 0xFFFF); }
++                    for (int64_t a = 0; a < nslot; a++) for (int64_t b2 = a+1; b2 < nslot; b2++)
++                        if (keys[ord[a]] < keys[ord[b2]]) { int tmp=ord[a]; ord[a]=ord[b2]; ord[b2]=tmp; }
++                } else {
++                    const bool top = W_state.topk_mode == "top";
++                    for (int64_t a = 0; a < nslot; a++) for (int64_t b2 = a+1; b2 < nslot; b2++) {
++                        bool swap = top ? (sw[ord[a]] < sw[ord[b2]]) : (sw[ord[a]] > sw[ord[b2]]);
++                        if (swap) { int tmp=ord[a]; ord[a]=ord[b2]; ord[b2]=tmp; }
++                    }
++                }
++                float sum = 0.0f;
++                for (int s2 = 0; s2 < K && s2 < (int)nslot; s2++) sum += sw[ord[s2]];
++                if (sum <= 0.0f) sum = 1.0f;
++                for (int64_t s = 0; s < nslot; s++) {
++                    bool keep = false;
++                    for (int s2 = 0; s2 < K && s2 < (int)nslot; s2++) if (ord[s2] == (int)s) keep = true;
++                    float scale = keep ? 1.0f/sum : 0.0f;
++                    // NOTE: scaling by 1/sum converts normalized-over-8 weight w into renormalized-over-K weight w/sum.
++                    // Dropped slots are zeroed entirely.
++                    if (scale != 1.0f) {
++                        for (int64_t c = 0; c < nout; c++) {
++                            float * p = (float*)(base + c*t->nb[0] + s*t->nb[1] + j*t->nb[2]);
++                            *p *= scale;
++                        }
++                    }
++                }
++            }
++            return true;
++        }
++        if (W_state.mode == "lowrank") {
++            if (!L.has_ids || !L.has_swig || !W_state.lowrank_loaded) return true;
++            const int64_t nout = t->ne[0], nslot = t->ne[1], ntok = t->ne[2];
++            const int64_t n_used = L.ids_ne[0];
++            if (n_used != nslot) return true;
++            if ((int64_t)L.sw_ne[1] != nslot || (int64_t)L.sw_ne[2] != ntok) return true;
++            if (!ggml_backend_buffer_is_host(t->buffer)) return true;
++            if (t->type != GGML_TYPE_F32) return true;
++            const int64_t nff = L.sw_ne[0];
++            const int r = W_state.lr_r;
++            char * base = (char *) t->data;
++            std::vector<float> hb(r);
++            for (int64_t j = 0; j < ntok; j++) {
++                for (int64_t s = 0; s < nslot; s++) {
++                    int32_t e = L.ids[s + j*nslot];
++                    if (e < 0 || e >= 256) continue;
++                    const float * h = &L.swig[s*nff + j*nff*nslot];
++                    // hb[k] = dot(B[e][k], h)
++                    const float * Be = &W_state.lrB[(size_t)e*r*512];
++                    for (int k = 0; k < r; k++) {
++                        const float * brow = &Be[k*512];
++                        float acc = 0.0f;
++                        for (int64_t d = 0; d < nff && d < 512; d++) acc += brow[d]*h[d];
++                        hb[k] = acc;
++                    }
++                    const float * Ae = &W_state.lrA[(size_t)e*2048*r];
++                    for (int64_t c = 0; c < nout && c < 2048; c++) {
++                        float acc = 0.0f;
++                        const float * arow = &Ae[c*r];
++                        for (int k = 0; k < r; k++) acc += arow[k]*hb[k];
++                        float * p = (float*)(base + c*t->nb[0] + s*t->nb[1] + j*t->nb[2]);
++                        *p += acc;
++                    }
++                }
++            }
++            return true;
++        }
++        if (!L.has_ids || !W_state.affine_loaded) return true;
++        const int64_t nout = t->ne[0], nslot = t->ne[1], ntok = t->ne[2];
++        const int64_t n_used = L.ids_ne[0];
++        if (n_used != nslot) return true;
++        if (!ggml_backend_buffer_is_host(t->buffer)) return true;
++        char * base = (char *) t->data;
++        for (int64_t j = 0; j < ntok; j++) {
++            for (int64_t s = 0; s < nslot; s++) {
++                int32_t e = L.ids[s + j*nslot];
++                if (e < 0 || e >= 256) continue;
++                const float * arow = &W_state.affA[e*2048];
++                const float * brow = &W_state.affB[e*2048];
++                for (int64_t c = 0; c < nout && c < 2048; c++) {
++                    char * p = base + c*t->nb[0] + s*t->nb[1] + j*t->nb[2];
++                    if (t->type == GGML_TYPE_F32) {
++                        float v = *(float*)p;
++                        *(float*)p = v*arow[c] + brow[c];
++                    } else if (t->type == GGML_TYPE_F16) {
++                        float v = ggml_fp16_to_fp32(*(ggml_fp16_t*)p);
++                        *(ggml_fp16_t*)p = ggml_fp32_to_fp16(v*arow[c] + brow[c]);
++                    } else if (t->type == GGML_TYPE_BF16) {
++                        float v = ggml_bf16_to_fp32(*(ggml_bf16_t*)p);
++                        *(ggml_bf16_t*)p = ggml_fp32_to_bf16(v*arow[c] + brow[c]);
++                    }
++                }
++            }
++        }
++        return true;
++    }
++
++    auto & L = W_state.ld[layer];
++    if (is_ids && t->type == GGML_TYPE_I32) {
++        int64_t ne[3];
++        tensor_copy_strided<int32_t>(t, L.ids, ne, 2);
++        L.ids_ne[0] = ne[0]; L.ids_ne[1] = ne[1];
++        L.has_ids = true;
++        return true;
++    }
++    if (is_logits_cap) {
++        int64_t ne[3];
++        tensor_copy_strided<float>(t, L.logits, ne, 2);
++        L.lg_ne[0] = ne[0]; L.lg_ne[1] = ne[1];
++        L.has_logits = true;
++        return true;
++    }
++    if (is_gate && !is_swiglu) {
++        int64_t ne[3];
++        tensor_copy_strided<float>(t, L.gate, ne, 3);
++        L.g_ne[0] = ne[0]; L.g_ne[1] = ne[1]; L.g_ne[2] = ne[2];
++        L.has_gate = true;
++        return true;
++    }
++    if (is_swiglu) {
++        if (W_state.mode == "lowrank") {
++            int64_t ne[3];
++            tensor_copy_strided<float>(t, L.swig, ne, 3);
++            L.sw_ne[0] = ne[0]; L.sw_ne[1] = ne[1]; L.sw_ne[2] = ne[2];
++            L.has_swig = true;
++            return true;
++        }
++        if (!L.has_ids || !L.has_gate) return true;
++        auto wit = W_state.wdn.find(layer);
++        if (wit == W_state.wdn.end() && W_state.mode == "gonly") return true;
++        const int64_t nff = t->ne[0], nslot = t->ne[1], ntok = t->ne[2];
++        if ((int64_t)L.g_ne[0] != nff || L.g_ne[1] != nslot || L.g_ne[2] != ntok) {
++            fprintf(stderr, "width_hook: gate/swiglu shape mismatch L%d\n", layer);
++            return true;
++        }
++        const int64_t n_used = L.ids_ne[0];
++        if (n_used != nslot) {
++            // ids layout mismatch; bail safely
++            return true;
++        }
++        const float * wdn = W_state.mode == "gonly" ? wit->second.data() : nullptr;
++        std::vector<float> imp(nff);
++        std::vector<int> idx(nff);
++        for (int64_t j = 0; j < ntok; j++) {
++            for (int64_t s = 0; s < nslot; s++) {
++                int32_t e = L.ids[s + j*nslot];
++                if (e < 0 || e >= 256) continue;
++                const float * gcol = &L.gate[s*nff + j*nff*nslot];
++                if (W_state.mode == "random") {
++                    unsigned int seed = (unsigned int)(layer*1000003u + j*7919u + s*104729u);
++                    for (int64_t c = 0; c < nff; c++) {
++                        seed = seed*1664525u + 1013904223u;
++                        imp[c] = (float)(seed & 0xFFFF) / 65536.0f;
++                        idx[c] = (int) c;
++                    }
++                } else {
++                    for (int64_t c = 0; c < nff; c++) {
++                        float sv = fast_silu(gcol[c]);
++                        imp[c] = fabsf(sv) * wdn[e*512 + c];
++                        idx[c] = (int) c;
++                    }
++                }
++                std::partial_sort(idx.begin(), idx.begin() + W_state.k, idx.end(),
++                                  [&](int a, int b){ return imp[a] > imp[b]; });
++                std::vector<char> keep(nff, 0);
++                for (int c = 0; c < W_state.k; c++) keep[idx[c]] = 1;
++                // mutate swiglu output in place
++                char * base = (char *) t->data;
++                if (!ggml_backend_buffer_is_host(t->buffer)) {
++                    // quality validation is CPU-only; skip non-host safely
++                    continue;
++                }
++                for (int64_t c = 0; c < nff; c++) {
++                    if (!keep[c]) {
++                        char * p = base + c*t->nb[0] + s*t->nb[1] + j*t->nb[2];
++                        if (t->type == GGML_TYPE_F32) *(float*)p = 0.0f;
++                        else if (t->type == GGML_TYPE_F16) *(ggml_fp16_t*)p = ggml_fp32_to_fp16(0.0f);
++                        else if (t->type == GGML_TYPE_BF16) *(ggml_bf16_t*)p = ggml_fp32_to_bf16(0.0f);
++                    }
++                }
++            }
++        }
++        return true;
++    }
++    return true;
++}
++// =================== end devin2 progressive-width injection hook ===================
++
+ struct results_perplexity {
+     std::vector<llama_token> tokens;
+     double                   ppl_value;
+@@ -2024,6 +2410,9 @@ int llama_perplexity(int argc, char ** argv) {
+         params.n_ctx += params.ppl_stride/2;
+     }
+ 
++    params.cb_eval = width_hook;
++    params.cb_eval_user_data = nullptr;
++
+     llama_backend_init();
+     llama_numa_init(params.numa);
+ 
