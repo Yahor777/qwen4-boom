@@ -45,7 +45,7 @@
     "incomplete_pool_read": "reading the incomplete tail pool fails closed"
   },
   "runtime_integration_required_not_done": [
-    "ggml/llama.cpp memory object and backend kernel addressing",
+    "actual ggml/llama.cpp buffer split plus CUDA/Vulkan/backend kernel addressing using this memory-object contract",
     "CUDA/Vulkan implementation",
     "exact long-context token control against same compressed checkpoint",
     "interaction with recurrent state, batching, 10 concurrent sequences and rollback snapshots",
@@ -55,5 +55,17 @@
     "not a universal KV format",
     "not a claim that owner q4 7200 B/token decomposes into any particular indexer component",
     "not runtime proof or speed evidence"
-  ]
+  ],
+  "memory_object_integration": {
+    "status": "CPU_MEMORY_OBJECT_PROTOTYPE",
+    "implementation": "runtime/boom_final/tools/qsa_compact_memory_object.py",
+    "raw_row_addressing": "raw indexer rows remain indexed by global cache cell: raw_offset(layer,cell)=cell*256",
+    "pooled_row_addressing": "pooled rows live in a separate compact arena and are indexed by stable pool row IDs, not by the cache cell of the last member",
+    "unified_cache_pool_capacity_rows_per_layer": "floor(capacity_cells/kpool)+n_seq_max; the n_seq_max term bounds incomplete-block fragmentation across sequences sharing one cell cache",
+    "non_unified_cache_pool_capacity_rows_per_stream_layer": "floor(capacity_cells_per_stream/kpool)",
+    "llama_cpp_graph_mapping_consequence": "pool_cells and new_pool_rep must carry compact pooled-row IDs rather than global cache cell IDs; key_gate/raw gather uses cell IDs, pooled gather/scatter uses pool IDs",
+    "rollback": "stable raw prefix bytes are unchanged; invalid pool IDs are zeroed and returned to the free-row allocator",
+    "position_shift": "order-mode pooling is invariant under a common position shift; compact row IDs and packed bytes do not change",
+    "measurement": "runtime/boom_final/tools/measure_qsa_memory_object.py"
+  }
 }
