@@ -65,3 +65,27 @@ Projecting expert inputs to rank-k PCA subspace (256-2048 wide) and back: at k=1
 ## H2 update: GPTQ sign bug fixed, still rejected
 
 After correcting error-propagation sign (validated on synthetic), GPTQ b3 achieves train-set improvement but heldout covariance evaluation collapses (null-space overfitting) and at honest byte accounting loses to ggml q3_K. Rejected; error-compensated rounding benefits real in principle, but simple per-expert GPTQ is not a winning hypothesis under downstream-evaluable metrics.
+
+## Update 2: execution-byte Pareto (exact BF16 routing frequencies)
+
+Coordinator catch confirmed and quantified on real capture data. Routed bytes/token per layer,
+frequency-weighted from actual top8 assignments (document-disjoint test split):
+
+- uniform q3 reference: 10,813,440 B/token all layers
+- 13up/17down recipe: +5.0% (l0) to +7.2% (l20) routed bytes — package-byte equality was hiding execution cost
+- deep mixes (39up/51down, same package bytes): +8.6% to +14.9% routed bytes
+
+Equal-execution-byte comparison (mixed greedy vs uniform q2/q3/q4 chord, log-error interpolation):
+
+| layer | best mixed-vs-chord ratio | verdict |
+|---|---|---|
+| 0 | 0.88-0.98x | mixed slightly wins |
+| 10 | 1.02-1.7x | mixed LOSES to chord |
+| 20 | 1.01-1.46x | mixed LOSES to chord |
+| 39 | 0.69-0.78x | mixed wins 22-31% |
+
+Conclusion: the package-byte mixed-bit win is substantially an execution-cost artifact on middle layers;
+on the final layer the win survives honest accounting. Layer heterogeneity dominates. Allocation research
+direction de-prioritized; execution-aware greedy (benefit per routed byte) tested — lands close to chord,
+no free lunch. Positive path: improve error AT FIXED TYPE (activation-aware rounding) — H5 honest GPTQ
+eval in progress.

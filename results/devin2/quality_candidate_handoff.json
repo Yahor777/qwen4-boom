@@ -1,49 +1,142 @@
 {
-  "schema": "qwen4boom.worker-handoff.v1",
-  "created_utc": "2026-12-12T14:45:00Z",
-  "worker_role": "devin2_quality_compression",
-  "session_id": "devin-658de5e8a9964c75a1c86004c276bc61",
-  "branch_or_worktree": "devin/boom-worker-quality-r1",
-  "base_model": "Qwen/Qwen4-35B-A3B",
-  "teacher": "BF16 exact-verified unsloth GGUF conversion; cross-checked byte-exact vs original safetensors on blk.0/10/20/39 experts + embeddings",
-  "hypothesis": "same-byte mixed-bit expert allocation (q4 upgrades balanced by q2 downgrades) reduces local mixture error vs uniform q3 at exactly equal packed bytes; exact-marginal MRCA equals independent selection under honest methodology",
-  "status": "PASS",
-  "decision": "NEEDS_DOWNSTREAM",
-  "artifacts": [
-    "results/devin2/expert_recipe_pilot.json (validate_expert_recipe.py: valid, zero errors)",
-    "results/devin2/pilot_l0_select.json pilot_l10/l20/l39",
-    "results/devin2/CONTROLLED_PILOT_RESULTS.md",
-    "results/devin2/AUDIT_DECISION.md",
-    "runtime/boom_final/patches/devin2-imatrix-capture-hook.patch",
-    "runtime/boom_final/tools/devin2_*.py pipeline"
-  ],
-  "hashes": {},
-  "train_val_test": "document-disjoint 34 docs, 6 domains; train 16640 / val 4608 / test 4608 rows per layer; real BF16 teacher activations validated vs runtime logits",
-  "metrics": {
-    "layer10_uniform_q3_test_rel": 0.03782,
-    "layer10_mixedbit_13up17down_test_rel": 0.02908,
-    "layer10_mixedbit_26up34down_test_rel": 0.02558,
-    "layer10_random_control_test_rel": 0.04233,
-    "mrca_exact_vs_independent": "equal within noise on all 4 layers"
+ "schema": "qwen4boom.worker-handoff.v1",
+ "created_utc": "2026-12-12T15:00:00Z",
+ "worker_role": "devin2_quality_compression",
+ "session_id": "devin-658de5e8a9964c75a1c86004c276bc61",
+ "branch_or_worktree": "devin/boom-worker-quality-r1",
+ "base_model": "Qwen/Qwen4-35B-A3B",
+ "teacher": "BF16 exact-verified unsloth GGUF conversion; byte-exact cross-check vs original safetensors on sample tensors",
+ "hypothesis": "same-package-byte mixed-bit expert allocation reduces local mixture error vs uniform q3; exact-marginal MRCA equals independent selection; routing-frequency-weighted execution bytes/token now measured exactly",
+ "status": "PASS",
+ "decision": "NEEDS_DOWNSTREAM",
+ "router_probability_normalization": "top8_normalized",
+ "mrca_cache_content_hash": "17c044addf817e6c2abac3c65d76f0a1b9d686676a44b351868e459d5e95607e",
+ "up_down_overlap_check": {
+  "all_methods_overlap_count": 0,
+  "enforced": "mutually exclusive by construction, verified post-hoc per layer"
+ },
+ "expert_recipe": {
+  "path": "results/devin2/expert_recipe_pilot.json",
+  "schema": "qwen4-boom.expert-recipe.v1",
+  "validation": {
+   "tool": "runtime/boom_final/tools/validate_expert_recipe.py",
+   "valid": true,
+   "errors": 0
+  }
+ },
+ "actual_packed_byte_costs_by_layer_expert_projection": {
+  "note": "uniform expert shapes 256/layer x3 projections; packed bytes per expert all projections by type",
+  "per_expert_bytes": {
+   "q2_K": 1032192,
+   "q3_K": 1351680,
+   "q4_K": 1769472
   },
-  "byte_ledger": "13,841,203,200 expert payload bytes exact ggml packed; same as uniform q3 baseline (byte_err 0 per quota)",
-  "execution_cost": "unchanged vs q3 baseline: same tensor types family, expert widths unchanged",
-  "commands": [
-    "runtime/boom_final/tools/devin2_run_capture.sh",
-    "runtime/boom_final/tools/devin2_pilot_build_errors.py LAYER",
-    "runtime/boom_final/tools/devin2_pilot_select.py LAYER"
-  ],
-  "limitations": [
-    "local per-layer mixture objective, NOT downstream PPL/KLD proof",
-    "36/40 layers in recipe are provisional uniform q3 pending full optimization (running)",
-    "no imatrix-informed quantization in this controlled comparison",
-    "mixed per-expert types within a tensor require runtime support (KLX-style encoding or tensor splitting); conversion machinery not duplicated here"
-  ],
-  "source_gguf": {"path": "unsloth/Qwen4-35B-A3B-GGUF BF16 3 shards", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"},
-  "failed_variants": [
-    "H1 input Hadamard rotation: 1-6% weight error reduction, rejected",
-    "H2 naive GPTQ per-expert: heldout covariance eval collapses (null-space overfit), loses to ggml q3_K at equal-or-fewer bytes",
-    "H3 input subspace projection k512-1536: 4-8x error increase per byte saved, rejected",
-    "legacy MRCA signed covariance: confirmed no better than independent even with corrected methodology and real BF16 data"
-  ]
+  "recipe_total_payload_bytes": 13841203200,
+  "uniform_q3_total_payload_bytes": 13841203200,
+  "byte_err": 0
+ },
+ "actual_packed_byte_costs_by_tensor_class": {
+  "routed_experts": 13841203200,
+  "note": "pilot recipe provisional-uniform on 36 non-pilot layers; full optimization running"
+ },
+ "source_gguf": {
+  "path": "unsloth/Qwen4-35B-A3B-GGUF BF16 3 shards",
+  "sha256": "24362bfde7dce1e6447f67f25cdf6c0353a236290873dd7eb16cb28132b3c03a"
+ },
+ "artifacts": [
+  "results/devin2/expert_recipe_pilot.json",
+  "results/devin2/pilot_l0_select.json pilot_l10/l20/l39",
+  "results/devin2/CONTROLLED_PILOT_RESULTS.md",
+  "results/devin2/AUDIT_DECISION.md",
+  "runtime/boom_final/patches/devin2-imatrix-capture-hook.patch",
+  "runtime/boom_final/tools/devin2_*.py",
+  "pilot/l{0,10,20,39}/exec_bytes.json (in workdir; to be copied to results)"
+ ],
+ "hashes": {
+  "mrca_cache_content": "17c044addf817e6c2abac3c65d76f0a1b9d686676a44b351868e459d5e95607e"
+ },
+ "train_val_test": "document-disjoint 34 docs 6 domains; train 16640 / val 4608 / test 4608 rows per layer; real BF16 teacher activations validated vs runtime logits (5.2e-6)",
+ "metrics": {
+  "analytical": {
+   "note": "local per-layer mixture objective only; no downstream PPL/KLD yet"
+  },
+  "measured": {},
+  "layer10_uniform_q3_test_rel": 0.03782,
+  "layer10_mixedbit_13up17down_test_rel": 0.02908,
+  "layer10_mixedbit_26up34down_test_rel": 0.02558,
+  "layer10_mixedbit_39up51down_test_rel": 0.02328,
+  "layer10_random_control_test_rel": 0.04233,
+  "layer10_exec_bytes_ratio_mixed_vs_uniform": 1.0684,
+  "mrca_exact_vs_independent": "equal within noise on all 4 layers"
+ },
+ "controls": {
+  "uniform": {
+   "0": {
+    "train_rel": 0.014169458666498025,
+    "val_rel": 0.014093728826893739,
+    "test_rel": 0.014045449628827688
+   },
+   "10": {
+    "train_rel": 0.03721298033930013,
+    "val_rel": 0.03693205643799157,
+    "test_rel": 0.03781502427439513
+   },
+   "20": {
+    "train_rel": 0.044533677101756944,
+    "val_rel": 0.04526254430192776,
+    "test_rel": 0.04502704254963631
+   },
+   "39": {
+    "train_rel": 0.030693847861398702,
+    "val_rel": 0.028623350101567246,
+    "test_rel": 0.03076824873494778
+   }
+  },
+  "random_or_reverse": {
+   "0": {
+    "train_rel": 0.016173889597717678,
+    "val_rel": 0.01599872056200858,
+    "test_rel": 0.016022727406294037
+   },
+   "10": {
+    "train_rel": 0.04210662332385806,
+    "val_rel": 0.0404068147446323,
+    "test_rel": 0.042325561320934
+   },
+   "20": {
+    "train_rel": 0.05252371666300115,
+    "val_rel": 0.052593873411644454,
+    "test_rel": 0.05317029111949986
+   },
+   "39": {
+    "train_rel": 0.03465029814593457,
+    "val_rel": 0.032320645214019034,
+    "test_rel": 0.03549675329114619
+   }
+  },
+  "frequency_control": "included in pilot_select_results.json per layer"
+ },
+ "execution_cost": "NOT unchanged: mixed recipes increase routing-weighted bytes/token +5.0..+7.2% on test split (exact BF16 routing frequencies); see exec_bytes.json per layer. Package bytes unchanged.",
+ "byte_ledger": "package payload 13,841,203,200 B exact; execution bytes/token measured separately per recipe",
+ "commands": [
+  "runtime/boom_final/tools/devin2_run_capture.sh",
+  "runtime/boom_final/tools/devin2_pilot_build_errors.py LAYER",
+  "runtime/boom_final/tools/devin2_pilot_select.py LAYER",
+  "exec_bytes.py LAYER",
+  "frontier_exec.py"
+ ],
+ "limitations": [
+  "local per-layer mixture objective, NOT downstream PPL/KLD proof",
+  "36/40 layers in recipe provisional uniform q3 pending full optimization",
+  "no imatrix arm in controlled comparison",
+  "mixed per-expert types need runtime support; conversion machinery owned by coordinator",
+  "mixed-bit package-byte win partially or fully offset by execution-byte increase; equal-execution-byte frontier analysis in progress (pareto_exec.json)"
+ ],
+ "failed_variants": [
+  "H1 input Hadamard rotation: 1-6% weight error reduction, rejected",
+  "H2 naive GPTQ per-expert: heldout null-space overfit, loses to ggml q3_K; rejected",
+  "H3 input subspace projection k512-1536: 3.7x error increase per byte saved; rejected",
+  "legacy MRCA signed covariance: no better than independent even corrected; exploitation closed",
+  "execution-byte artifact: same-package-byte mixed bit increases routed bytes/token +5-9% because upgrades land on frequent experts"
+ ]
 }
