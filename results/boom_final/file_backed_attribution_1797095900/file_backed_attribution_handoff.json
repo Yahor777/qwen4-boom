@@ -1,0 +1,175 @@
+{
+  "artifacts": {
+    "guard_connection": "runtime/boom_final/tools/windows_resource_guard.py",
+    "interface": "runtime/boom_final/file_backed_attribution_interface.json",
+    "linux_attribution": "runtime/boom_final/tools/file_backed_attribution.py",
+    "measurement": "results/boom_final/file_backed_attribution_1797095900/file_backed_attribution_measurement.json",
+    "measurement_tool": "runtime/boom_final/tools/measure_file_backed_attribution.py",
+    "tests": "tests/test_file_backed_attribution.py",
+    "windows_prototype": "runtime/boom_final/tools/windows_file_backed_attribution.py"
+  },
+  "base_model": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+  "branch_or_worktree": "devin/boom-worker-fileattrib-1797095900 /home/ubuntu/repos/qwen4-boom-lazygraph-1797088828",
+  "build_flags": {
+    "language": "Python 3 stdlib/ctypes",
+    "linux_control": true,
+    "no_downloads": true,
+    "windows_execution": false
+  },
+  "byte_ledger": {
+    "categories": {
+      "private_anonymous": "non-file mappings and Anonymous bytes, including copy-on-write pages under MAP_PRIVATE file mappings",
+      "resident_file_backed_process_estimate": "sum(file-mapping Rss) minus sum(file-mapping Anonymous), with page granularity and kernel accounting limitations",
+      "shared_file_backed": "Shared_Clean/Shared_Dirty, with Pss divided among sharing processes",
+      "system_page_cache_unmapped": "not attributed to any process; remains global telemetry only"
+    },
+    "pagemap_control": "pagemap present bytes exactly matched smaps Rss in all three synthetic controls",
+    "synthetic_private_control": {
+      "anonymous_bytes_inside_file_mappings": 16384,
+      "attribution_boundary": "rss minus the Anonymous field estimates resident file-backed pages for target mappings; Anonymous bytes under MAP_PRIVATE mappings are private copies, and unmapped page-cache pages are not per-process attributable",
+      "control_status": "PASS_PRIVATE_COPY_ANONYMOUS_SEPARATION",
+      "estimated_resident_file_backed_bytes": 114688,
+      "fault_around_or_overlap_amplification_bytes": 65536,
+      "intended_dirty_bytes": 16384,
+      "intended_unique_touched_bytes": 65536,
+      "mapping_count": 1,
+      "pagemap_minus_smaps_rss_bytes": 0,
+      "pagemap_present_bytes": 131072,
+      "private_clean_bytes": 114688,
+      "private_dirty_bytes": 16384,
+      "process_anonymous_field_bytes": 9568256,
+      "process_file_mapping_rss_bytes": 7860224,
+      "process_nonfile_mapping_rss_bytes": 9113600,
+      "pss_bytes": 131072,
+      "rss_bytes": 131072,
+      "shared_clean_bytes": 0,
+      "shared_dirty_bytes": 0,
+      "target_path": "/tmp/boom-fileattr-q_611f23/private-control.bin",
+      "virtual_bytes": 524288
+    },
+    "synthetic_shared_control": {
+      "anonymous_bytes_inside_file_mappings": 0,
+      "attribution_boundary": "rss minus the Anonymous field estimates resident file-backed pages for target mappings; Anonymous bytes under MAP_PRIVATE mappings are private copies, and unmapped page-cache pages are not per-process attributable",
+      "control_status": "PASS_SHARED_CATEGORIES_PRESENT",
+      "estimated_resident_file_backed_bytes": 131072,
+      "fault_around_or_overlap_amplification_bytes": 65536,
+      "intended_dirty_bytes": 16384,
+      "intended_unique_touched_bytes": 65536,
+      "mapping_count": 1,
+      "pagemap_minus_smaps_rss_bytes": 0,
+      "pagemap_present_bytes": 131072,
+      "private_clean_bytes": 8192,
+      "private_dirty_bytes": 0,
+      "process_anonymous_field_bytes": 9056256,
+      "process_file_mapping_rss_bytes": 7794688,
+      "process_nonfile_mapping_rss_bytes": 8617984,
+      "pss_bytes": 69632,
+      "rss_bytes": 131072,
+      "shared_clean_bytes": 106496,
+      "shared_dirty_bytes": 16384,
+      "target_path": "/tmp/boom-fileattr-q_611f23/shared-control.bin",
+      "virtual_bytes": 524288
+    }
+  },
+  "commands": {
+    "measurement": "python3 runtime/boom_final/tools/measure_file_backed_attribution.py --output results/boom_final/file_backed_attribution_1797095900/file_backed_attribution_measurement.json",
+    "tests": "python3 -m pytest -q tests/test_file_backed_attribution.py tests/test_qsa_memory_object.py tests/test_boom_bounded_runtime.py tests/test_resident_streaming.py"
+  },
+  "cpu_affinity_physical_core_method": "not constrained in cloud unit test; no strict core claim",
+  "created_utc": "2026-12-12T17:50:16Z",
+  "decision": "NEEDS_RUNTIME",
+  "execution_cost": {
+    "cloud_vm_cpu_only": true,
+    "synthetic_anonymous_bytes": 65536,
+    "synthetic_file_bytes": 524288,
+    "wall_time": "small unit-test scale; no full model, no downloads, no GPU"
+  },
+  "failure_injection_results": {
+    "anonymous_control_vma_mismatch": "fail closed",
+    "duplicate_smaps_field": "fail closed",
+    "field_before_header": "fail closed",
+    "rss_category_invariant_mismatch": "fail closed",
+    "unaligned_or_short_pagemap": "fail closed in interface",
+    "windows_non_windows_execution": "fail closed"
+  },
+  "guard_enforcement_mechanism": "interface metadata connected to windows_resource_guard.py as file_backed_attribution_interface; guard enforcement and system-cache telemetry semantics unchanged",
+  "guard_proven_before_full_model": true,
+  "hashes": {
+    "results/boom_final/file_backed_attribution_1797095900/file_backed_attribution_measurement.json": "027a47acd4146fdba0d21bbdcb0731f7705684f038ea10b27758fe8f54f8a201",
+    "runtime/boom_final/file_backed_attribution_interface.json": "c4e79fcf975ea4ab89b665521b14716cede9043d6c332888583c9d79cb4a3fc9",
+    "runtime/boom_final/tools/file_backed_attribution.py": "7b9cd690255f07871477f12a5612875f556497acebd28eac2ab85a409032c5f9",
+    "runtime/boom_final/tools/measure_file_backed_attribution.py": "a85902ec8c728bfb31c03f73b8d2c671253260028195babc5c3c4b66fb79ff06",
+    "runtime/boom_final/tools/windows_file_backed_attribution.py": "d125b3685d3d6e0de744395aff2c054808b017362ec40ff58c9011baad0113f2",
+    "runtime/boom_final/tools/windows_resource_guard.py": "e18faeb797640fa328e06d92d04bf8c0d528f79b728b17b847c4f019ec7e073e",
+    "tests/test_file_backed_attribution.py": "e8a0451a04c55bf964a5b3c476de9ff30410ecd32f230aabd1d4483e9641d292"
+  },
+  "hypothesis": "Process memory gates must distinguish private anonymous memory, process-resident file-backed model pages, copy-on-write private pages under file mappings, and unmapped kernel page cache. Linux smaps plus pagemap controls can provide exact synthetic process-resident attribution; Windows requires a separately validated VirtualQuery/QueryWorkingSetEx implementation.",
+  "limitations": [
+    "Linux synthetic control only; no Windows execution in this cloud session.",
+    "smaps/pagemap exactness is for resident pages in process page tables, not ownership of kernel page cache; unmapped cache remains unattributable per process.",
+    "fault-around/readahead and sharing overlap are real resident amplification and are reported rather than hidden.",
+    "Pss varies with the number of sharing processes; shared-clean/shared-private terminology does not prove ownership.",
+    "Windows prototype uses supported APIs but its share-count bit decoding, file-name normalization, large-page and image-section behavior require validation on target Windows.",
+    "No full model, no strict RAM gate, no VRAM/PCIe/physical SSD/core enforcement evidence."
+  ],
+  "metrics": {
+    "analytical": {
+      "anonymous_control_touched_bytes": 65536,
+      "private_control_intended_dirty_bytes": 16384,
+      "shared_control_intended_touched_bytes": 65536,
+      "synthetic_file_virtual_bytes": 524288
+    },
+    "measured": {
+      "anonymous_exact_rss_bytes": 65536,
+      "anonymous_pagemap_minus_smaps_bytes": 0,
+      "fault_around_amplification_private_bytes": 65536,
+      "fault_around_amplification_shared_bytes": 65536,
+      "measurement_status": "PASS_LINUX_FILE_BACKED_ATTRIBUTION_CONTROL",
+      "private_file_anonymous_bytes": 16384,
+      "private_file_dirty_bytes": 16384,
+      "private_file_estimated_resident_file_backed_bytes": 114688,
+      "private_file_rss_bytes": 131072,
+      "private_pagemap_minus_smaps_bytes": 0,
+      "pytest": "29/29 passed focused bounded-runtime/file-attribution tests",
+      "shared_clean_bytes": 106496,
+      "shared_dirty_bytes": 16384,
+      "shared_file_pss_bytes": 69632,
+      "shared_file_rss_bytes": 131072
+    }
+  },
+  "ram_attribution_method_including_file_backed_resident_cache": "Linux /proc/self/smaps category parser with Anonymous-field separation plus /proc/self/pagemap present-bit equality controls; Windows design uses VirtualQueryEx MEM_PRIVATE vs MEM_MAPPED/MEM_IMAGE and QueryWorkingSetEx but is unvalidated",
+  "runtime_binaries": [
+    {
+      "path": "runtime/boom_final/tools/file_backed_attribution.py",
+      "sha256": "7b9cd690255f07871477f12a5612875f556497acebd28eac2ab85a409032c5f9"
+    },
+    {
+      "path": "runtime/boom_final/tools/windows_file_backed_attribution.py",
+      "sha256": "d125b3685d3d6e0de744395aff2c054808b017362ec40ff58c9011baad0113f2"
+    },
+    {
+      "path": "runtime/boom_final/tools/measure_file_backed_attribution.py",
+      "sha256": "a85902ec8c728bfb31c03f73b8d2c671253260028195babc5c3c4b66fb79ff06"
+    }
+  ],
+  "schema": "qwen4boom.file-backed-attribution-handoff.v1",
+  "session_id": "8d85b703a7e7472f9e37da15bb1ce364",
+  "ssd_physical_counter_method": "not applicable; synthetic files only, no physical-sector attribution added; coordinator PDH remains system-wide telemetry",
+  "status": "INCONCLUSIVE",
+  "stop_thresholds": "not applicable; small bounded synthetic allocations only",
+  "teacher": "Qwen4-35B-A3B BF16",
+  "telemetry_schema": "qwen4boom.file-backed-attribution-measurement.v1 plus qwen4boom.file-backed-attribution-interface.v1",
+  "train_val_test": "no training or teacher evaluation; deterministic synthetic mmap/file-backed pages; focused pytest 29/29 pass on cloud Linux CPU",
+  "unsupported_or_unenforceable_limits": [
+    "unmapped kernel page cache ownership",
+    "Windows target execution until validated",
+    "VRAM",
+    "PCIe",
+    "physical per-process SSD sectors",
+    "physical core topology",
+    "full model resident execution",
+    "strict final 2 GiB RAM gate"
+  ],
+  "vram_budget_method": "not applicable/not measured in CPU synthetic attribution prototype",
+  "worker_role": "devin3"
+}

@@ -25,6 +25,8 @@ try:
 except Exception as exc:
     raise SystemExit(f"psutil required: {exc}")
 
+from windows_file_backed_attribution import implementation_contract as windows_file_backed_contract
+
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -450,6 +452,12 @@ def main() -> int:
             "private_polling_stop": args.max_private_bytes > 0,
             "disk_read_rate_polling_stop": args.max_read_bps > 0,
             "physical_disk_rate_polling_stop": args.max_physical_disk_bps > 0,
+        },
+        "file_backed_attribution_interface": {
+            "status": "INTERFACE_CONNECTED_NOT_COLLECTED_BY_GUARD",
+            "linux_control": "runtime/boom_final/tools/file_backed_attribution.py plus measure_file_backed_attribution.py",
+            "windows_contract": windows_file_backed_contract(),
+            "semantics_preservation": "guard system_cache_bytes remains global telemetry; this interface is metadata only and does not alter enforcement, sampling, thresholds, or pass/fail semantics",
         },
         "unsupported_or_unenforceable_limits": [
             "polling cannot prove memory safety by itself; the job assignment race is closed only when the default suspended-before-assignment path is used and validated",
