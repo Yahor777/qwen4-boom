@@ -66,21 +66,22 @@ def expert_h(x,g,u):return torch.nn.functional.silu(x@g.T)*(x@u.T)
 
 def mixture(x,ids,weights,experts,downs=None):
     out=torch.zeros(len(x),HID)
-    downs=experts if downs is None else downs
     for e in weights:
         mask=(ids==e).any(dim=1)
         pos=mask.nonzero().reshape(-1)
         if len(pos)==0:continue
         p=weights[e][pos]
         g,u,d=experts[e]
-        dd=downs[e] if isinstance(downs,dict) else d
+        dd=downs[e] if downs is not None else d
         out.index_add_(0,pos,(expert_h(x[pos],g,u)@dd.T)*p.unsqueeze(1))
     return out
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('teacher_gguf');ap.add_argument('quant_gguf');ap.add_argument('activation_dump');ap.add_argument('--layer',type=int,default=10);ap.add_argument('--lam',type=float,default=30.0);ap.add_argument('--out',required=True)
+    ap=argparse.ArgumentParser();ap.add_argument('teacher_gguf');ap.add_argument('quant_gguf');ap.add_argument('activation_dump');ap.add_argument('--layer',type=int,default=10);ap.add_argument('--lam',type=float,default=30.0);ap.add_argument('--lam-grid',default='');ap.add_argument('--out',required=True);ap.add_argument('--max-rows',type=int,default=0);ap.add_argument('--max-experts',type=int,default=0)
     args=ap.parse_args()
     x,ids=load_act(args.activation_dump,args.layer)
+    if args.max_rows:
+        x=x[:args.max_rows];ids=ids[:args.max_rows]
     n=len(x); nfit=max(1,int(n*0.75))
     perm=torch.randperm(n,generator=torch.Generator().manual_seed(20261212))
     fit=perm[:nfit];test=perm[nfit:]
@@ -93,6 +94,9 @@ def main():
     top=torch.gather(probs,1,ids)
     top=top/top.sum(dim=1,keepdim=True).clamp_min(1e-30)
     used=sorted(set(ids.reshape(-1).tolist()))
+    if args.max_experts:
+        freq=torch.bincount(ids.reshape(-1),minlength=256)
+        used=sorted((torch.argsort(freq,descending=True)[:args.max_experts]).tolist())
     print('used experts',len(used),flush=True)
     teacher={};quant={};weights={}
     for i,e in enumerate(used):
@@ -122,26 +126,32 @@ def main():
         for lp in pos.tolist():
             row=int(fit[lp]);col=int((ids[row]==e).nonzero()[0,0]);p.append(float(top[row,col]))
         qslots[e]={'pos':pos,'p':torch.tensor(p)}
-    dcur={e:quant[e][2].clone() for e in qslots};d0={e:dcur[e].clone() for e in qslots}
-    M=torch.zeros(len(xfit),HID);contrib={}
-    for e,sl in qslots.items():
-        h=expert_h(xfit[sl['pos']],quant[e][0],quant[e][1])*sl['p'].unsqueeze(1)
-        c=h@dcur[e].T;contrib[e]=c;M.index_add_(0,sl['pos'],c)
-    hist=[float(rel(M,reffit).mean())]
-    for sweep in range(2):
+    d0={e:quant[e][2].clone() for e in qslots}
+    lam_values=[float(z) for z in args.lam_grid.split(',') if z] or [args.lam]
+    res['qa_refit_fp_down']={'lambda_results':{},'note':'refit down remains FP32 in this diagnostic; deployable packing/requantization is not yet proven'}
+    # cache hidden activations once; refit is repeated only for the regularization sweep
+    hcache={e:expert_h(xfit[sl['pos']],quant[e][0],quant[e][1])*sl['p'].unsqueeze(1) for e,sl in qslots.items()}
+    for lam in lam_values:
+        dcur={e:quant[e][2].clone() for e in qslots}
+        M=torch.zeros(len(xfit),HID);contrib={}
         for e,sl in qslots.items():
-            h=expert_h(xfit[sl['pos']],quant[e][0],quant[e][1])*sl['p'].unsqueeze(1)
-            base_target=reffit[sl['pos']]-(M[sl['pos']]-contrib[e])
-            gram=h.T@h
-            scale=torch.diag(gram).mean().clamp_min(1e-12);reg=args.lam*scale+1e-10
-            gram=gram+reg*torch.eye(INTER)
-            rhs=h.T@base_target+reg*d0[e].T
-            dn=torch.linalg.solve(gram,rhs).T
-            cn=h@dn.T
-            M.index_add_(0,sl['pos'],cn-contrib[e]);contrib[e]=cn;dcur[e]=dn
-        hist.append(float(rel(M,reffit).mean()))
-    qa=mixture(x,ids,weights,quant,dcur)
-    res['qa_refit_fp_down']={'fit_mean':float(rel(qa[fit],ref[fit]).mean()),'test_mean':float(rel(qa[test],ref[test]).mean()),'all_mean':float(rel(qa,ref).mean()),'fit_history':hist,'note':'refit down remains FP32 in this diagnostic; deployable packing/requantization is not yet proven'}
-    Path(args.out).parent.mkdir(parents=True,exist_ok=True);Path(args.out).write_text(json.dumps({'schema':'qwen4boom.iq-qa-refit-pilot.v1','status':'LAYERWISE_DIAGNOSTIC_NOT_DOWNSTREAM_PROOF','params':{'lam':args.lam},'results':res},indent=2)+'\n')
+            c=hcache[e]@dcur[e].T;contrib[e]=c;M.index_add_(0,sl['pos'],c)
+        hist=[float(rel(M,reffit).mean())]
+        for sweep in range(2):
+            for e,sl in qslots.items():
+                h=hcache[e]
+                base_target=reffit[sl['pos']]-(M[sl['pos']]-contrib[e])
+                gram=h.T@h
+                scale=torch.diag(gram).mean().clamp_min(1e-12);reg=lam*scale+1e-10
+                gram=gram+reg*torch.eye(INTER)
+                rhs=h.T@base_target+reg*d0[e].T
+                dn=torch.linalg.solve(gram,rhs).T
+                cn=h@dn.T
+                M.index_add_(0,sl['pos'],cn-contrib[e]);contrib[e]=cn;dcur[e]=dn
+            hist.append(float(rel(M,reffit).mean()))
+        dall={e:quant[e][2] for e in quant};dall.update(dcur)
+        qa=mixture(x,ids,weights,quant,dall)
+        res['qa_refit_fp_down']['lambda_results'][str(lam)]={'fit_mean':float(rel(qa[fit],ref[fit]).mean()),'test_mean':float(rel(qa[test],ref[test]).mean()),'all_mean':float(rel(qa,ref).mean()),'fit_history':hist}
+    Path(args.out).parent.mkdir(parents=True,exist_ok=True);Path(args.out).write_text(json.dumps({'schema':'qwen4boom.iq-qa-refit-pilot.v1','status':'LAYERWISE_DIAGNOSTIC_NOT_DOWNSTREAM_PROOF','params':{'lam':args.lam,'lam_grid':args.lam_grid},'results':res},indent=2)+'\n')
     print(json.dumps(res,indent=2))
 if __name__=='__main__':main()
