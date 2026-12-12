@@ -55,7 +55,7 @@ def main():
  groups=[]
  for ei,(e,g,u,d) in enumerate(experts):
   mask=rec_eidx_d==ei;idx=mask.nonzero().reshape(-1);groups.append(idx)
-  xx=x[rec_rows_d[idx]];h=act_h(xx,g,u);H[idx]=h;Y[idx]=h@d.T
+  xx=x[rec_rows_d[idx]];h=act_h(xx,G[ei],U[ei]);H[idx]=h;Y[idx]=h@D[ei].T
  print('prepared',{'rows':n,'assignments':len(rec_rows),'experts':len(experts),'device':str(dev)},flush=True)
  # Shared input PCA initialization from train rows only.
  xin=x[train_rows.to(dev)];mean=xin.mean(0,keepdim=True);xc=xin-mean;cov=xc.T@xc/len(xc);evecs=torch.linalg.eigh(cov).eigenvectors.flip(-1)
