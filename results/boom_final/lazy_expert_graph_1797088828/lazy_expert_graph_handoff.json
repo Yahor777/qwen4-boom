@@ -1,0 +1,116 @@
+{
+  "schema": "qwen4boom.lazy-expert-graph-integration.v1",
+  "created_utc": "2026-12-12T15:48:33Z",
+  "worker_role": "devin3",
+  "session_id": "8d85b703a7e7472f9e37da15bb1ce364",
+  "branch_or_worktree": "devin/boom-worker-lazygraph-1797088828 /home/ubuntu/repos/qwen4-boom-lazygraph-1797088828",
+  "base_model": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+  "teacher": "Qwen4-35B-A3B BF16",
+  "hypothesis": "Expert GGUF payloads can remain external metadata-only tensors, then be read lazily by exact byte range through bounded direct-I/O staging into fixed MoE-cache device banks without whole-tensor host materialization.",
+  "status": "INCONCLUSIVE",
+  "decision": "NEEDS_RUNTIME",
+  "artifacts": {
+    "llama_patch": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+    "metadata_proof": "results/boom_final/lazy_expert_graph_1797088828/moe_stream_metadata_proof.json",
+    "baseline_loader_ledger": "results/boom_final/lazy_expert_graph_1797088828/baseline_loader_ledger.json",
+    "streamed_loader_ledger": "results/boom_final/lazy_expert_graph_1797088828/streamed_loader_ledger.json",
+    "cpu_fail_closed_no_gpu": "results/boom_final/lazy_expert_graph_1797088828/cpu_fail_closed_no_gpu.log",
+    "fail_closed_no_moe_cache": "results/boom_final/lazy_expert_graph_1797088828/fail_closed_no_moe_cache.log"
+  },
+  "hashes": {
+    "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch": "809c36d616ed44b47f40a7f6124eba3b529e62be1a233037764deee97d790ce3",
+    "results/boom_final/lazy_expert_graph_1797088828/moe_stream_metadata_proof.json": "9be80c6d6b26a855aebd52ffe553bc9a9cce7f33ca0d1324ddb91a576a128931"
+  },
+  "train_val_test": "no training; synthetic qwen4exp exact-control GGUF /tmp/boom-test-models/qwen4exp-moe.gguf (19,240,928 B); no teacher quality evaluation",
+  "metrics": {
+    "analytical": {
+      "external_deferred_expert_bytes": 4718592,
+      "real_fallback_total_expert_bytes": 12561940480,
+      "real_fallback_max_single_expert_bytes": 589824
+    },
+    "measured": {
+      "synthetic_checks": {
+        "buffer_reduction_equals_expert_bytes": true,
+        "loader_logical_delta_equals_expert_bytes": true,
+        "direct_reads_only_loader": true,
+        "direct_reads_only_probe": true,
+        "model_file_backed_resident_zero": true,
+        "real_max_expert_fits_1mib_stage": true
+      },
+      "baseline_model_buffer_bytes": 19215072,
+      "streamed_model_buffer_bytes": 14496480,
+      "external_deferred_expert_bytes": 4718592,
+      "rss_baseline_delta_bytes": 21032960,
+      "rss_streamed_delta_after_free_bytes": 15564800,
+      "model_file_backed_rss_streamed_bytes": 0,
+      "real_fallback_max_single_expert_bytes": 589824,
+      "real_fallback_total_expert_bytes": 12561940480,
+      "default_expert_stream_stage_bytes": 1048576
+    }
+  },
+  "byte_ledger": {
+    "baseline_loader_logical_read_bytes": 19214884,
+    "streamed_loader_logical_read_bytes": 14496292,
+    "loader_logical_reduction_bytes": 4718592,
+    "streamed_loader_buffered_read_bytes": 0,
+    "streamed_loader_fallback_events": 0,
+    "boundary": "logical/direct system-call bytes only; not physical SSD sectors, PCIe bytes, page-cache insertion, or VRAM transfer proof"
+  },
+  "execution_cost": {
+    "cloud_vm": "Ubuntu CPU-only llama build on Tesla T4 machine without CUDA/Vulkan backend toolchain",
+    "gpu_execution": "not run; nvcc and Vulkan shader compiler absent, downloads prohibited",
+    "windows_rx570": "not run and not implied"
+  },
+  "commands": {
+    "metadata_proof": "LD_LIBRARY_PATH=. ./test-llama-moe-stream /tmp/boom-test-models/qwen4exp-moe.gguf /tmp/moe-stream-proof.json",
+    "cpu_fail_closed": "LLAMA_BOOM_STREAM_EXPERTS=1 LLAMA_BOOM_IO_FAIL_CLOSED=1 ./llama-completion -m synthetic.gguf -lm dio --fit off --moe-cache-mib 16 ...",
+    "required_gpu_control": "build CUDA/Vulkan llama-completion, then compare baseline and streamed fixed-seed output tokens with --fit off -lm dio --moe-cache-mib 16"
+  },
+  "limitations": [
+    "No graph execution proof: compile and metadata/load/read-control pass, but no CUDA or Vulkan backend toolchain exists in this VM and downloads are prohibited.",
+    "A CPU-only diagnostic attempt could not validate the cache path; the unsafe CPU-cache hook was removed. Streamed experts now fail closed without a GPU backend.",
+    "Upload path is synchronized after every staging chunk for correctness/backpressure; throughput and overlap are unmeasured.",
+    "Streamed tensors with separate scale tensors fail closed; embedded ggml quant scales are supported. External FP8/NVFP4-style scales need a future design.",
+    "Activation is diagnostic env-only LLAMA_BOOM_STREAM_EXPERTS plus --load-mode dio, not a final public model parameter or release interface.",
+    "Model file-backed RSS/PSS was zero in the Linux synthetic process because no model mmap exists; exact global page-cache attribution remains OS telemetry/noise-bound, not per-process proof.",
+    "No full model was run locally or on Windows/RX570; no 100+ accepted tok/s, 128K-1M context, ten-concurrency, or BF16-quality evidence."
+  ],
+  "runtime_binaries": [
+    {
+      "path": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-llama-moe-stream",
+      "sha256": "1545d251d3282adfc47316e5520eff36268e0ea34d37fe36e6122673fed6fee6",
+      "note": "local diagnostic binary; reproducible from patch, not shipped in repository"
+    }
+  ],
+  "build_flags": {
+    "cmake": "CPU-only release because CUDA/Vulkan shader toolchains absent",
+    "stream_activation": "LLAMA_BOOM_STREAM_EXPERTS=1 plus --load-mode dio",
+    "direct_io_stage_bytes": 1048576,
+    "expert_stream_stage_bytes": 1048576
+  },
+  "guard_enforcement_mechanism": "not exercised in this artifact; integrated PR55 Windows Job Object/PDH guard remains the enforcement layer",
+  "guard_proven_before_full_model": true,
+  "ram_attribution_method_including_file_backed_resident_cache": "Linux diagnostic: anonymous/model buffer RSS deltas from /proc/self/status plus file-backed RSS/PSS from /proc/self/smaps; model file-backed RSS/PSS was zero because direct-I/O path uses no model mmap. Global page-cache attribution remains OS telemetry/noise-bound and is not claimed exact.",
+  "vram_budget_method": "not measured; no CUDA/Vulkan backend toolchain in this VM",
+  "ssd_physical_counter_method": "not measured here; coordinator Windows PDH method is system-wide per-disk telemetry, not per-process attribution",
+  "cpu_affinity_physical_core_method": "not measured here; no physical-core topology proof",
+  "stop_thresholds": "not exercised in this artifact; integrated guard lease thresholds remain system available <=5 GiB stop, project <=6 GiB shared, E free >=40 GiB, <=2 physical cores",
+  "telemetry_schema": "qwen4boom.lazy-expert-graph-integration.v1 plus qwen4boom.bounded-io-ledger.v1 loader ledgers",
+  "failure_injection_results": {
+    "no_gpu_backend": "fail closed before inference: MoE cache requires a GPU backend",
+    "zero_moe_cache": "fail closed: streamed MoE experts require a nonzero MoE cache size",
+    "separate_scale_tensor": "fail closed by construction in cache validation",
+    "loader_io": "zero buffered bytes and zero fallback events in synthetic control"
+  },
+  "unsupported_or_unenforceable_limits": [
+    "physical per-process SSD sectors",
+    "PCIe bytes",
+    "VRAM/residency",
+    "Windows/RX570 execution",
+    "global page-cache exact attribution",
+    "100+ accepted tok/s",
+    "128K-1M context",
+    "10 concurrent requests",
+    "BF16-quality noninferiority"
+  ]
+}
