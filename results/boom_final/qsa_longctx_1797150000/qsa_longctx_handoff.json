@@ -1,0 +1,748 @@
+{
+  "artifacts": {
+    "checkpoint_output": "results/boom_final/qsa_longctx_1797150000/compact_tokens_16_after_pool_fix.hex",
+    "cloud_resources": "results/boom_final/qsa_longctx_1797150000/cloud_resources.json",
+    "combined_llama_patch": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+    "combined_patch_manifest": "runtime/boom_final/patches/COMBINED_PATCH_MANIFEST.json",
+    "compressed_retrieval_diffuse": "results/boom_final/compressed_retrieval_1797150000/compressed_retrieval_experiment.json",
+    "compressed_retrieval_sparse": "results/boom_final/compressed_retrieval_sparse_1797150000/compressed_retrieval_experiment.json",
+    "compressed_retrieval_tests": "tests/test_compressed_retrieval_experiment.py",
+    "context_test_log": "results/boom_final/qsa_longctx_1797150000/qsa_context_tests_after_pool_fix.log",
+    "incremental_compact_qsa_patch": "runtime/boom_final/patches/llama-qsa-compact-ggml.patch",
+    "integration_interface": "runtime/boom_final/qsa_compact_kv_interface.json",
+    "measurement": "results/boom_final/qsa_longctx_1797150000/qsa_longctx_memory_scaling.json",
+    "probe_outputs": [
+      "results/boom_final/qsa_longctx_1797150000/probe-1048576x1.json",
+      "results/boom_final/qsa_longctx_1797150000/probe-131072x1.json",
+      "results/boom_final/qsa_longctx_1797150000/probe-131072x10.json",
+      "results/boom_final/qsa_longctx_1797150000/probe-2048x1.json",
+      "results/boom_final/qsa_longctx_1797150000/probe-32768x1.json",
+      "results/boom_final/qsa_longctx_1797150000/probe-8192x1.json"
+    ],
+    "qsa_regression_script": "runtime/boom_final/tools/qsa_regression_suite.py",
+    "qsa_regression_suite": "results/boom_final/qsa_longctx_1797150000/qsa_regression_suite.json",
+    "streaming_topk_prototype": "results/boom_final/qsa_longctx_1797150000/qsa_streaming_topk_prototype.json",
+    "streaming_topk_test_log": "results/boom_final/qsa_longctx_1797150000/qsa_streaming_topk_test.log"
+  },
+  "base_model": "synthetic qwen4exp-moe.gguf control checkpoint; real target remains Qwen4-35B-A3B teacher-only",
+  "branch_or_worktree": "devin/boom-worker-qsaggml-clean-1797150000 /home/ubuntu/repos/qwen4-boom-qsaggml-1797150000",
+  "build_flags": {
+    "cuda_vulkan_toolchain_downloads": "none",
+    "gpu_layers": 0,
+    "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+    "platform": "cloud Linux x86_64 CPU"
+  },
+  "byte_ledger": {
+    "duplicate_pool_fix": "attention cache no longer allocates an unused compact pooled arena; indexer cache passes is_indexer=true and is the only owner of k_pool",
+    "exact_backend_tensor_reconciliation": "after duplicate pooled arena fix, context_minus_tensor_sum_bytes is 0 for every measured case",
+    "measured_indexer_row_bytes": "raw 256 B/token/layer in this synthetic checkpoint because 128 f16 elements; pooled rows additionally 256 B/pool-row including bounded scratch",
+    "measured_vs_derived": "measured_cases are exact tensor/backend bytes for tiny synthetic qwen4exp with 1 attention/indexer layer; real-scale budgets are analytical projections only",
+    "scratch_formula": "live rows=floor(ctx_seq/kpool)*n_seq; scratch bounded by floor(n_ubatch/kpool)+n_seq_max plus stream padding; included in measured pooled totals"
+  },
+  "cloud_resources": {
+    "active_jobs_top_rss": [
+      {
+        "cmdline": "/mnt/host_share/devin-remote",
+        "cpu_percent": 0.0,
+        "name": "devin-remote",
+        "pid": 937,
+        "rss_bytes": 331583488
+      },
+      {
+        "cmdline": "/usr/bin/plasmashell",
+        "cpu_percent": 0.0,
+        "name": "plasmashell",
+        "pid": 2450,
+        "rss_bytes": 309346304
+      },
+      {
+        "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --disable-field-trial-config --disable-background-networking --enable-features=NetworkServic",
+        "cpu_percent": 0.0,
+        "name": "chrome",
+        "pid": 2790,
+        "rss_bytes": 256086016
+      },
+      {
+        "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --type=gpu-process --gpu-recent-crash-count=0 --disable-dev-shm-usage --disable-breakpad --o",
+        "cpu_percent": 0.0,
+        "name": "chrome",
+        "pid": 2828,
+        "rss_bytes": 227434496
+      },
+      {
+        "cmdline": "/lib/systemd/systemd-journald",
+        "cpu_percent": 0.0,
+        "name": "systemd-journald",
+        "pid": 345,
+        "rss_bytes": 204578816
+      },
+      {
+        "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --type=renderer --crashpad-handler-pid=2797 --enable-crash-reporter=, --noerrdialogs --user-",
+        "cpu_percent": 0.0,
+        "name": "chrome",
+        "pid": 2905,
+        "rss_bytes": 165330944
+      },
+      {
+        "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --type=renderer --top-chrome-webui --crashpad-handler-pid=2797 --enable-crash-reporter=, --n",
+        "cpu_percent": 0.0,
+        "name": "chrome",
+        "pid": 2883,
+        "rss_bytes": 149655552
+      },
+      {
+        "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --type=renderer --crashpad-handler-pid=2797 --enable-crash-reporter=, --noerrdialogs --user-",
+        "cpu_percent": 0.0,
+        "name": "chrome",
+        "pid": 2891,
+        "rss_bytes": 134565888
+      },
+      {
+        "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbo",
+        "cpu_percent": 0.0,
+        "name": "chrome",
+        "pid": 2830,
+        "rss_bytes": 123006976
+      },
+      {
+        "cmdline": "/usr/bin/kwin_x11",
+        "cpu_percent": 0.0,
+        "name": "kwin_x11",
+        "pid": 2368,
+        "rss_bytes": 107274240
+      },
+      {
+        "cmdline": "/opt/.devin/devin-serve-web-data/cli_data/serve-web/stable-fd34b432f577cc995a45a16b9f07301b287dc589/node /opt/.devin/devin-serve-web-data/cli_data/serve-web/sta",
+        "cpu_percent": 0.0,
+        "name": "MainThread",
+        "pid": 97219,
+        "rss_bytes": 102879232
+      },
+      {
+        "cmdline": "/usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock",
+        "cpu_percent": 0.0,
+        "name": "dockerd",
+        "pid": 939,
+        "rss_bytes": 96006144
+      }
+    ],
+    "billing_quota_mode_evidence": {
+      "independent_billing_api": "not available in this session",
+      "octopus_review": "organization out of credits per PR bot comment",
+      "paid_resources_started_by_this_session": 0,
+      "user_reported_mode": "Free SWE-2.1 cloud VM"
+    },
+    "cpu": {
+      "loadavg_1_5_15": [
+        5.3037109375,
+        1.826171875,
+        1.455078125
+      ],
+      "logical_count_os": 32,
+      "lscpu_summary": "CPU(s):                                  32\nModel name:                              Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz\nThread(s) per core:                      1\nCore(s) per socket:                      32\nSocket(s):                               1",
+      "model": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz",
+      "physical_count": 32,
+      "psutil_logical_count": 32,
+      "times_percent": {
+        "guest": 0.0,
+        "guest_nice": 0.0,
+        "idle": 100.0,
+        "iowait": 0.0,
+        "irq": 0.0,
+        "nice": 0.0,
+        "softirq": 0.0,
+        "steal": 0.0,
+        "system": 0.0,
+        "user": 0.0
+      }
+    },
+    "created_utc": "2026-12-12T21:12:42.548490Z",
+    "disk_root": {
+      "free_bytes": 510374367232,
+      "total_bytes": 532608356352,
+      "used_bytes": 22217211904
+    },
+    "gpu": {
+      "nvidia_smi_csv": "name,memory_total_mib,memory_used_mib,memory_free_mib,utilization_gpu_percent,driver_version",
+      "raw_error": "unavailable",
+      "rows": [
+        "Tesla T4, 15360 MiB, 208 MiB, 14704 MiB, 0 %, 580.196.07"
+      ]
+    },
+    "ram": {
+      "available_bytes": 131205005312,
+      "cgroup": {},
+      "free_bytes": 123334754304,
+      "peak_available_evidence": "point-in-time psutil after synthetic CPU regression suite; no session-long peak daemon",
+      "percent": 2.9,
+      "total_bytes": 135065141248,
+      "used_bytes": 3860135936
+    },
+    "reserve_policy": {
+      "current_disk_reserve_ok": true,
+      "current_ram_reserve_ok": true,
+      "min_free_disk_bytes": 42949672960,
+      "min_free_ram_bytes": 8589934592
+    },
+    "schema": "qwen4boom.cloud-resources.v1",
+    "verification_against_owner_report": {
+      "disk_root_matches_512gb": true,
+      "gpu_present": true,
+      "owner_report": "128GB RAM/512GB SSD/GPU per VM",
+      "ram_matches_128gib": true
+    }
+  },
+  "commands": {
+    "arch_shift_controls": "for a in qwen4exp qwen3vl qwen2vl glm4; do /home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-llama-archs --kv-shift -a \"$a\" -s 1 -v 0; done",
+    "build": "cmake --build /home/ubuntu/repos/llama.cpp-qwen4boom-build --target test-qsa-memory-scaling test-llama-context llama-completion test-qsa-streaming-topk test-qsa-shift test-llama-archs -j8",
+    "cases": "ctx_seq/n_seq pairs: 2048/1, 8192/1, 32768/1, 131072/1, 1048576/1, 131072/10",
+    "checkpoint": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/llama-completion -m /tmp/boom-test-models/qwen4exp-moe.gguf -p hello -n 16 --no-warmup -ngl 0 --seed 1",
+    "compressed_retrieval_diffuse": "python3 runtime/boom_final/tools/compressed_retrieval_experiment.py --output-dir OUT --lengths 2048 8192 32768 131072 1048576 --seeds 17 23 --dim 64 --block-size 256 --top-blocks 8 32 --tail-blocks 1 --jobs 4 --needle-strength 8 --clean",
+    "compressed_retrieval_sparse": "python3 runtime/boom_final/tools/compressed_retrieval_experiment.py --output-dir OUT --lengths 32768 131072 1048576 --seeds 17 23 --dim 64 --block-size 256 --top-blocks 8 32 --tail-blocks 1 --jobs 4 --needle-strength 256 --clean",
+    "compressed_retrieval_tests": "python3 -m pytest -q tests/test_compressed_retrieval_experiment.py",
+    "context_tests": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-llama-context -m /tmp/boom-test-models/qwen4exp-moe.gguf --test rollback\\|replay\\|shared",
+    "mrope_shift_control": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-shift /tmp/boom-test-models/qwen4exp-moe.gguf",
+    "patch_apply_check": "git archive HEAD pinned llama.cpp tree; git apply --check runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+    "probe_template": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-memory-scaling --model /tmp/boom-test-models/qwen4exp-moe.gguf --ctx-seq N --n-seq M --n-ubatch 512",
+    "regression_suite": "python3 runtime/boom_final/tools/qsa_regression_suite.py --llama-build /home/ubuntu/repos/llama.cpp-qwen4boom-build --model /tmp/boom-test-models/qwen4exp-moe.gguf --output results/boom_final/qsa_longctx_1797150000/qsa_regression_suite.json --threads 32",
+    "streaming_topk_test": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-streaming-topk"
+  },
+  "cpu_affinity_physical_core_method": "not constrained in cloud probe; no strict core claim",
+  "created_utc": "2026-12-12T21:13:30.070695Z",
+  "decision": "NEEDS_RUNTIME",
+  "execution_cost": {
+    "approx_probe_wall_time": "each probe completed within the 300 s timeout; all six parallel cases completed in one batch",
+    "paid_resources_started": 0,
+    "parallelism": "six independent probe processes were run in parallel on the free cloud VM; observed post-run available RAM about 122.6 GiB and disk free about 475.9 GiB"
+  },
+  "failure_injection_results": {
+    "compact_allocator": "existing test-qsa-compact malformed empty key/capacity overflow/previous-row-out-of-range fail closed; no new memory-scaling fault injection",
+    "context_regression": "rollback/replay/shared pass after duplicate pooled arena fix",
+    "mrope_shift": "raw rows unchanged/pooled rows exact in test-qsa-shift; embedding M-RoPE cells fail closed for seq_add and seq_div remains scalar-only",
+    "streaming_topk": "zero block size and NaN mask fail closed in test-qsa-streaming-topk; exact no-tie streaming selection matches dense partial_sort and packed union matches dense finite-mask scan for small controls"
+  },
+  "guard_enforcement_mechanism": "not a Windows guard run; cloud probe uses process-local measurement only and does not enforce final RAM/VRAM/SSD/core limits",
+  "guard_proven_before_full_model": "yes for prior synthetic Windows guard infrastructure as integrated by coordinator, but no new Windows validation and no full model run in this work",
+  "hashes": {
+    "cloud_resources_sha256": "f39965319a204d412c19dbe005f78686533cead8bc8b69a61f7039551c3a0451",
+    "combined_llama_patch_sha256": "8f0f3e7ec893e7a1e7778a9bc48f395463430fa21181a50adad1cbc407f69de2",
+    "compressed_retrieval_diffuse_sha256": "163a5f7ce9b1a48d44768f8c64449b033e69308415dbf29a69300a39bc034d36",
+    "compressed_retrieval_script_sha256": "9a24b56fe2d8dbe69dbcaf02b63847c5ccbad3160d6c67814b21297f66db2ca6",
+    "compressed_retrieval_sparse_sha256": "b5b85d8a698752082cab39889b1c351057b4a6ee7e450a0696657bdda897320e",
+    "incremental_compact_qsa_patch_sha256": "3d0eebb1ed17586999f093feb64391ec7707a4564583648c17df71af8fa709b1",
+    "measurement_json_sha256": "f2fa5ef32b8c549f478a393b4ed946525f7727bafd86759d54dd33a74b2e73ea",
+    "qsa_regression_script_sha256": "ed6643160ed441f64bd27430bc6f4c4544711525e4b8fa773d721b39023d6833",
+    "qsa_regression_suite_sha256": "549faaf9c8d0c4089718bbe6b53881751aef5817409bc9d25064f5b8889a499e",
+    "streaming_topk_prototype_sha256": "db3f94f4d0b492bb6fdf9a781db861f68cfaec33d7de0dcac1804911123c011f",
+    "synthetic_model_sha256": "d1f9ff89e930b01952b7b80b7c80737a6f768472e70c0267f8e1d86dc1c522fb",
+    "test_llama_archs_binary_sha256": "cbce5e58e4c2f65aab806561faf7952bae6fb845f37078630e5e49e7441d3782",
+    "test_qsa_memory_scaling_binary_sha256": "4818139c2578bfb66f236bf5203b9b971855c856d964e291fd784a1ebb2f8fc7",
+    "test_qsa_shift_binary_sha256": "b72260b534a2a67c8b81c90c8708dfe760e37ff832dee8f640e56c818f8d8593",
+    "test_qsa_streaming_topk_binary_sha256": "64f86abcecfd899eedee3956d663aa6924802322f17e5f51ed785c5769f86b04"
+  },
+  "hypothesis": "exact allocated long-context memory can be measured from real ggml memory objects before expensive full runs; compact QSA lowers indexer storage, but dense exact KV at 1M/10x128K remains outside final strict budgets",
+  "limitations": [
+    "tiny synthetic qwen4exp only: 1 attention/indexer layer and no full 35B weights or vision path",
+    "cloud Linux CPU measurements are not Windows/RX570 proof and do not include Vulkan driver allocation or Windows page cache attribution",
+    "CUDA/Vulkan backend graph validation remains absent; no speed/throughput or accepted-token-rate claim",
+    "seq_add runtime shift evidence covers only additive uniform text-token M-RoPE shifts in tiny synthetic CPU controls; embedding/multimodal cells fail closed and seq_div remains unsupported for multi-position models",
+    "copy/defrag compact-row behavior is not separately proven beyond shared/replay/rollback context coverage",
+    "compute buffer measurements are scheduler reservations plus one-token-probe residency at n_ubatch=512, not long-prompt steady-state high-water measurements",
+    "streaming top-k/packed union evidence is an exact small-case algorithm prototype only; no ggml operator/backend integration and target-shape bytes are logical/derived",
+    "existing CUDA/Metal sparse flash-attention paths scan an already allocated dense mask, so they do not by themselves remove dense mask memory; packed attention requires backend/interface work",
+    "dense exact 1M/10x128K projected memory fails strict budgets before weights; any compressed/retrieval state must be labelled non-exact unless separately proven bitwise/semantically exact",
+    "compressed retrieval evidence uses synthetic unit-norm random keys without model weights; diffuse/sparse controls are approximate algorithm evidence, not heldout real-model BF16 quality evidence",
+    "compressed retrieval memory measurements use memmap-backed synthetic K/V and Linux file-backed page-cache attribution, not anonymous model runtime KV placement or Windows behavior",
+    "topnorm compressed retrieval positive recall is favored by synthetic high-norm needle outliers; centroid failure/sparse contrast is more informative than topnorm recall alone"
+  ],
+  "metrics": {
+    "analytical": {
+      "interpretation": [
+        "Even the owner q4 warning of 7200 B/token/sequence exceeds the strict 2 GiB RAM budget at 1M before weights, recurrent state, expert cache, page cache, driver allocations, or compute scratch.",
+        "BF16 attention plus compact QSA indexer is projected at 23680 B/token/sequence; exact dense long-context layout cannot fit the final 2 GiB RAM/3 GiB VRAM gates at 1M or 10x128K.",
+        "Therefore compressed/retrieval state would be a separate approximate or architecture-changing experiment and must not be labelled exact BF16 attention."
+      ],
+      "labels": "all entries in real_scale_projections are derived_projection_not_measured; do not confuse them with tiny synthetic measurements",
+      "real_scale_projections": [
+        {
+          "case": "1m_single_sequence",
+          "derived_bytes_per_token_per_sequence": 23040,
+          "derived_total_bytes": 24159191040,
+          "derived_total_gib": 22.5,
+          "label": "derived_projection_not_measured",
+          "layout": "bf16_attention_plus_single_row_indexer_reference",
+          "strict_ram_residual_bytes_after_this_component_only": -22011707392,
+          "strict_vram_residual_bytes_after_this_component_only": -20937965568,
+          "total_tokens_across_sequences": 1048576
+        },
+        {
+          "case": "1m_single_sequence",
+          "derived_bytes_per_token_per_sequence": 23680,
+          "derived_total_bytes": 24830279680,
+          "derived_total_gib": 23.125,
+          "label": "derived_projection_not_measured",
+          "layout": "bf16_attention_plus_compact_qsa_indexer_projection",
+          "strict_ram_residual_bytes_after_this_component_only": -22682796032,
+          "strict_vram_residual_bytes_after_this_component_only": -21609054208,
+          "total_tokens_across_sequences": 1048576
+        },
+        {
+          "case": "1m_single_sequence",
+          "derived_bytes_per_token_per_sequence": 25600,
+          "derived_total_bytes": 26843545600,
+          "derived_total_gib": 25.0,
+          "label": "derived_projection_not_measured",
+          "layout": "bf16_attention_plus_legacy_double_width_indexer_projection",
+          "strict_ram_residual_bytes_after_this_component_only": -24696061952,
+          "strict_vram_residual_bytes_after_this_component_only": -23622320128,
+          "total_tokens_across_sequences": 1048576
+        },
+        {
+          "case": "1m_single_sequence",
+          "derived_bytes_per_token_per_sequence": 7200,
+          "derived_total_bytes": 7549747200,
+          "derived_total_gib": 7.03125,
+          "label": "derived_projection_not_measured",
+          "layout": "owner_q4_kv_indexer_warning_not_decomposed",
+          "strict_ram_residual_bytes_after_this_component_only": -5402263552,
+          "strict_vram_residual_bytes_after_this_component_only": -4328521728,
+          "total_tokens_across_sequences": 1048576
+        },
+        {
+          "case": "10x128k_independent_sequences",
+          "derived_bytes_per_token_per_sequence": 23040,
+          "derived_total_bytes": 30198988800,
+          "derived_total_gib": 28.125,
+          "label": "derived_projection_not_measured",
+          "layout": "bf16_attention_plus_single_row_indexer_reference",
+          "strict_ram_residual_bytes_after_this_component_only": -28051505152,
+          "strict_vram_residual_bytes_after_this_component_only": -26977763328,
+          "total_tokens_across_sequences": 1310720
+        },
+        {
+          "case": "10x128k_independent_sequences",
+          "derived_bytes_per_token_per_sequence": 23680,
+          "derived_total_bytes": 31037849600,
+          "derived_total_gib": 28.90625,
+          "label": "derived_projection_not_measured",
+          "layout": "bf16_attention_plus_compact_qsa_indexer_projection",
+          "strict_ram_residual_bytes_after_this_component_only": -28890365952,
+          "strict_vram_residual_bytes_after_this_component_only": -27816624128,
+          "total_tokens_across_sequences": 1310720
+        },
+        {
+          "case": "10x128k_independent_sequences",
+          "derived_bytes_per_token_per_sequence": 25600,
+          "derived_total_bytes": 33554432000,
+          "derived_total_gib": 31.25,
+          "label": "derived_projection_not_measured",
+          "layout": "bf16_attention_plus_legacy_double_width_indexer_projection",
+          "strict_ram_residual_bytes_after_this_component_only": -31406948352,
+          "strict_vram_residual_bytes_after_this_component_only": -30333206528,
+          "total_tokens_across_sequences": 1310720
+        },
+        {
+          "case": "10x128k_independent_sequences",
+          "derived_bytes_per_token_per_sequence": 7200,
+          "derived_total_bytes": 9437184000,
+          "derived_total_gib": 8.7890625,
+          "label": "derived_projection_not_measured",
+          "layout": "owner_q4_kv_indexer_warning_not_decomposed",
+          "strict_ram_residual_bytes_after_this_component_only": -7289700352,
+          "strict_vram_residual_bytes_after_this_component_only": -6215958528,
+          "total_tokens_across_sequences": 1310720
+        }
+      ]
+    },
+    "compressed_retrieval": {
+      "compressed_state_1m_dataset17": {
+        "centroid_f16_bytes": 524288,
+        "centroid_f32_bytes": 1048576,
+        "exact_kv_bytes": 268435456,
+        "topnorm_f16_bytes": 2162688
+      },
+      "diffuse_1m_centroid32": {
+        "exact_softmax_mass_captured_mean": 0.008078408755918766,
+        "full_peak_rss_bytes_max": 302448640,
+        "full_wall_seconds_mean": 0.5387563553328315,
+        "length": 1048576,
+        "logical_read_ratio_mean": 0.010009765625,
+        "method": "centroid_f16_top32_tail1",
+        "needle_block_recall": 0.6666666666666666,
+        "needle_exact_attention_mass_captured_mean": 1.726740212788248e-06,
+        "needle_exact_attention_mass_mean": 2.5915088716496393e-06,
+        "output_cosine_vs_full_mean": 0.031518210786971944,
+        "output_max_abs_error_vs_full_mean": 0.031002218698826103,
+        "query_file_backed_rss_delta_bytes_mean": 5767168.0,
+        "query_peak_rss_bytes_max": 39620608,
+        "query_rss_delta_bytes_mean": 6195882.666666667,
+        "wall_seconds_mean": 0.006714818333421135
+      },
+      "diffuse_1m_topnorm32": {
+        "exact_softmax_mass_captured_mean": 0.00805924254821495,
+        "full_peak_rss_bytes_max": 302448640,
+        "full_wall_seconds_mean": 0.5387563553328315,
+        "length": 1048576,
+        "logical_read_ratio_mean": 0.01611328125,
+        "method": "topnorm_f16_top32_tail1",
+        "needle_block_recall": 1.0,
+        "needle_exact_attention_mass_captured_mean": 2.5915088716496393e-06,
+        "needle_exact_attention_mass_mean": 2.5915088716496393e-06,
+        "output_cosine_vs_full_mean": 0.1350189256220825,
+        "output_max_abs_error_vs_full_mean": 0.03007589226927607,
+        "query_file_backed_rss_delta_bytes_mean": 7383722.666666667,
+        "query_peak_rss_bytes_max": 41287680,
+        "query_rss_delta_bytes_mean": 7844522.666666667,
+        "wall_seconds_mean": 0.00955230499979128
+      },
+      "full_exact_1m_memory_diffuse": {
+        "anonymous_rss_delta_bytes_max": 401408,
+        "file_backed_rss_delta_bytes_max": 268701696,
+        "length": 1048576,
+        "peak_rss_bytes_max": 302448640,
+        "rss_delta_bytes_max": 269103104,
+        "rss_delta_bytes_min": 269094912
+      },
+      "interpretation": [
+        "diffuse random-key control shows approximate compressed retrieval can achieve high needle recall yet poor full-attention equivalence because omitted tail mass dominates output",
+        "sparse best-case control shows near-exact output only when exact attention is already dominated by retrieved needle mass; output error remains nonzero",
+        "compressed retrieval is therefore a conditional approximation direction, not exact BF16 long-context proof",
+        "topnorm positive recall is oracle-like in the normalized synthetic construction because needle keys are high-norm outliers; it is not evidence for real-model trainable indexer quality"
+      ],
+      "script": "runtime/boom_final/tools/compressed_retrieval_experiment.py",
+      "sparse_1m_centroid32": {
+        "exact_softmax_mass_captured_mean": 0.9999999868248467,
+        "full_peak_rss_bytes_max": 302465024,
+        "full_wall_seconds_mean": 0.5292172358337363,
+        "length": 1048576,
+        "logical_read_ratio_mean": 0.010009765625,
+        "method": "centroid_f16_top32_tail1",
+        "needle_block_recall": 1.0,
+        "needle_exact_attention_mass_captured_mean": 1.0000009403922856,
+        "needle_exact_attention_mass_mean": 1.0000009403922856,
+        "output_cosine_vs_full_mean": 1.0,
+        "output_max_abs_error_vs_full_mean": 3.4648008758371894e-08,
+        "query_file_backed_rss_delta_bytes_mean": 5745322.666666667,
+        "query_peak_rss_bytes_max": 39587840,
+        "query_rss_delta_bytes_mean": 6171306.666666667,
+        "wall_seconds_mean": 0.007824296665906635
+      },
+      "sparse_1m_topnorm32": {
+        "exact_softmax_mass_captured_mean": 0.9999999868245961,
+        "full_peak_rss_bytes_max": 302465024,
+        "full_wall_seconds_mean": 0.5292172358337363,
+        "length": 1048576,
+        "logical_read_ratio_mean": 0.01611328125,
+        "method": "topnorm_f16_top32_tail1",
+        "needle_block_recall": 1.0,
+        "needle_exact_attention_mass_captured_mean": 1.0000009403922856,
+        "needle_exact_attention_mass_mean": 1.0000009403922856,
+        "output_cosine_vs_full_mean": 1.0000000000000002,
+        "output_max_abs_error_vs_full_mean": 3.464783763599636e-08,
+        "query_file_backed_rss_delta_bytes_mean": 7383722.666666667,
+        "query_peak_rss_bytes_max": 41291776,
+        "query_rss_delta_bytes_mean": 7841109.333333333,
+        "wall_seconds_mean": 0.011208972666887954
+      },
+      "status": "PASS_SYNTHETIC_ALGORITHM_CONTROL_APPROXIMATE_NOT_MODEL_QUALITY",
+      "tests": "tests/test_compressed_retrieval_experiment.py: 4 passed"
+    },
+    "measured": {
+      "cases": [
+        {
+          "allocated_groups": {
+            "attention_k": 1048576,
+            "attention_v": 1048576,
+            "qsa_indexer_pooled_including_scratch": 164096,
+            "qsa_indexer_raw": 524288,
+            "recurrent_conv_or_ple": 36864,
+            "recurrent_r": 9216,
+            "recurrent_s": 131072
+          },
+          "backend_compute_bytes": 41696576,
+          "backend_context_bytes": 2962688,
+          "case": "2048x1",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 2048,
+          "memory_tensor_exact_sum_bytes": 2962688,
+          "n_seq": 1,
+          "peak_rss_after_context_bytes": 34078720,
+          "private_dirty_bytes": 6410240,
+          "resident_anonymous_bytes": 6410240,
+          "resident_file_backed_bytes": 28368896,
+          "rss_after_context_bytes": 34779136,
+          "shared_clean_bytes": 27693056,
+          "swap_bytes": 0
+        },
+        {
+          "allocated_groups": {
+            "attention_k": 4194304,
+            "attention_v": 4194304,
+            "qsa_indexer_pooled_including_scratch": 557312,
+            "qsa_indexer_raw": 2097152,
+            "recurrent_conv_or_ple": 36864,
+            "recurrent_r": 9216,
+            "recurrent_s": 131072
+          },
+          "backend_compute_bytes": 43373888,
+          "backend_context_bytes": 11220224,
+          "case": "8192x1",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 8192,
+          "memory_tensor_exact_sum_bytes": 11220224,
+          "n_seq": 1,
+          "peak_rss_after_context_bytes": 43253760,
+          "private_dirty_bytes": 15314944,
+          "resident_anonymous_bytes": 15314944,
+          "resident_file_backed_bytes": 28483584,
+          "rss_after_context_bytes": 43798528,
+          "shared_clean_bytes": 27676672,
+          "swap_bytes": 0
+        },
+        {
+          "allocated_groups": {
+            "attention_k": 16777216,
+            "attention_v": 16777216,
+            "qsa_indexer_pooled_including_scratch": 2130176,
+            "qsa_indexer_raw": 8388608,
+            "recurrent_conv_or_ple": 36864,
+            "recurrent_r": 9216,
+            "recurrent_s": 131072
+          },
+          "backend_compute_bytes": 100545856,
+          "backend_context_bytes": 44250368,
+          "case": "32768x1",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 32768,
+          "memory_tensor_exact_sum_bytes": 44250368,
+          "n_seq": 1,
+          "peak_rss_after_context_bytes": 78643200,
+          "private_dirty_bytes": 50970624,
+          "resident_anonymous_bytes": 50970624,
+          "resident_file_backed_bytes": 28463104,
+          "rss_after_context_bytes": 79433728,
+          "shared_clean_bytes": 27639808,
+          "swap_bytes": 0
+        },
+        {
+          "allocated_groups": {
+            "attention_k": 67108864,
+            "attention_v": 67108864,
+            "qsa_indexer_pooled_including_scratch": 8421632,
+            "qsa_indexer_raw": 33554432,
+            "recurrent_conv_or_ple": 36864,
+            "recurrent_r": 9216,
+            "recurrent_s": 131072
+          },
+          "backend_compute_bytes": 362296640,
+          "backend_context_bytes": 176370944,
+          "case": "131072x1",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 131072,
+          "memory_tensor_exact_sum_bytes": 176370944,
+          "n_seq": 1,
+          "peak_rss_after_context_bytes": 221511680,
+          "private_dirty_bytes": 193368064,
+          "resident_anonymous_bytes": 193368064,
+          "resident_file_backed_bytes": 28594176,
+          "rss_after_context_bytes": 221962240,
+          "shared_clean_bytes": 27787264,
+          "swap_bytes": 0
+        },
+        {
+          "allocated_groups": {
+            "attention_k": 671088640,
+            "attention_v": 671088640,
+            "qsa_indexer_pooled_including_scratch": 83921920,
+            "qsa_indexer_raw": 335544320,
+            "recurrent_conv_or_ple": 368640,
+            "recurrent_r": 92160,
+            "recurrent_s": 1310720
+          },
+          "backend_compute_bytes": 1252002816,
+          "backend_context_bytes": 1763415040,
+          "case": "131072x10",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 131072,
+          "memory_tensor_exact_sum_bytes": 1763415040,
+          "n_seq": 10,
+          "peak_rss_after_context_bytes": 1933049856,
+          "private_dirty_bytes": 1903738880,
+          "resident_anonymous_bytes": 1903738880,
+          "resident_file_backed_bytes": 28643328,
+          "rss_after_context_bytes": 1932382208,
+          "shared_clean_bytes": 3940352,
+          "swap_bytes": 0
+        },
+        {
+          "allocated_groups": {
+            "attention_k": 536870912,
+            "attention_v": 536870912,
+            "qsa_indexer_pooled_including_scratch": 67141888,
+            "qsa_indexer_raw": 268435456,
+            "recurrent_conv_or_ple": 36864,
+            "recurrent_r": 9216,
+            "recurrent_s": 131072
+          },
+          "backend_compute_bytes": 2072393024,
+          "backend_context_bytes": 1409496320,
+          "case": "1048576x1",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 1048576,
+          "memory_tensor_exact_sum_bytes": 1409496320,
+          "n_seq": 1,
+          "peak_rss_after_context_bytes": 1551106048,
+          "private_dirty_bytes": 1522159616,
+          "resident_anonymous_bytes": 1522159616,
+          "resident_file_backed_bytes": 28635136,
+          "rss_after_context_bytes": 1550794752,
+          "shared_clean_bytes": 27684864,
+          "swap_bytes": 0
+        }
+      ],
+      "context_tests_after_fix": "rollback/replay/shared 3/3 pass",
+      "duplicate_pooled_arena_fix_ab": [
+        {
+          "after_fix_backend_context_bytes": 1409496320,
+          "before_fix_backend_context_bytes": 1476605184,
+          "case": "1048576x1",
+          "measured_saving_bytes": 67108864
+        },
+        {
+          "after_fix_backend_context_bytes": 176370944,
+          "before_fix_backend_context_bytes": 184759552,
+          "case": "131072x1",
+          "measured_saving_bytes": 8388608
+        },
+        {
+          "after_fix_backend_context_bytes": 1763415040,
+          "before_fix_backend_context_bytes": 1847301120,
+          "case": "131072x10",
+          "measured_saving_bytes": 83886080
+        },
+        {
+          "after_fix_backend_context_bytes": 2962688,
+          "before_fix_backend_context_bytes": 3093760,
+          "case": "2048x1",
+          "measured_saving_bytes": 131072
+        },
+        {
+          "after_fix_backend_context_bytes": 44250368,
+          "before_fix_backend_context_bytes": 46347520,
+          "case": "32768x1",
+          "measured_saving_bytes": 2097152
+        },
+        {
+          "after_fix_backend_context_bytes": 11220224,
+          "before_fix_backend_context_bytes": 11744512,
+          "case": "8192x1",
+          "measured_saving_bytes": 524288
+        }
+      ],
+      "fixed_checkpoint_output_hex": "52735b7d643c6332606e1828245e151b7b",
+      "memory_placement": "Linux one-token probes: context/compute residency is private dirty anonymous memory; touched tiny GGUF model pages are file-backed/shared-clean; unmapped kernel page cache is outside process RSS; Windows/Vulkan driver placement not measured",
+      "mrope_shift": {
+        "glm4_shift_kq_max_error": 1.71e-13,
+        "qwen2vl_shift_kq_max_error": 2e-13,
+        "qwen3vl_shift_kq_max_error": 1.6e-13,
+        "qwen4exp_logits_max_error": 1.09e-14,
+        "qwen4exp_shift2_kq_max_error": 8.62e-14,
+        "qwen4exp_shift_kq_max_error": 8.22e-14,
+        "raw_indexer_key_control": "test-qsa-shift: raw indexer rows are bitwise unchanged across additive shift; recomputed pooled rows are bitwise equal to fresh positions-0 reference",
+        "scope": "uniform additive seq_add shifts of text-token M-RoPE cells only; multimodal/embedding cells fail closed and seq_div remains unsupported for n_pos_per_embd>1",
+        "status": "PASS_TINY_SYNTHETIC_CPU_ADDITIVE_TEXT_TOKEN_SHIFT_CONTROL"
+      },
+      "platform": "cloud Linux CPU ggml backend, Tesla T4 present but unused by probe",
+      "regression_suite": {
+        "artifact": "results/boom_final/qsa_longctx_1797150000/qsa_regression_suite.json",
+        "status": "PASS_SYNTHETIC_CPU_REGRESSION_NOT_RUNTIME_OR_TARGET_PROOF",
+        "tests": [
+          "qsa_compact_allocator",
+          "qsa_shift_raw_pool_control",
+          "qsa_streaming_topk",
+          "qsa_context_rollback_replay_shared",
+          "mrope_kv_shift_qwen4exp",
+          "mrope_kv_shift_qwen3vl",
+          "mrope_kv_shift_qwen2vl",
+          "mrope_kv_shift_glm4",
+          "fixed_checkpoint_completion",
+          "qsa_memory_scaling_2048x1"
+        ]
+      },
+      "streaming_topk_prototype": {
+        "dense_mask_f16_bytes": 1073741824,
+        "dense_score_bytes": 537135104,
+        "dense_score_plus_dense_mask_bytes": 1610876928,
+        "label": "small exact algorithm control passed; target shape bytes are logical/derived, not allocated runtime measurement",
+        "logical_total_reduction_bytes": 1206120448,
+        "packed_selection_i32_bytes": 268441600,
+        "packed_selection_plus_streaming_state_bytes": 404756480,
+        "status": "PASS_ALGORITHM_PROTOTYPE_NOT_GGML_INTEGRATION",
+        "streaming_score_state_bytes": 136314880
+      }
+    },
+    "residual_budget_analysis": {
+      "after_bf16_attention_plus_compact_qsa_10x128k_alone": {
+        "ram_residual_bytes": -28890365952,
+        "vram_residual_bytes": -27816624128
+      },
+      "after_bf16_attention_plus_compact_qsa_1m_alone": {
+        "ram_residual_bytes": -22682796032,
+        "vram_residual_bytes": -21609054208
+      },
+      "after_q4_kv_indexer_10x128k_alone": {
+        "ram_residual_bytes": -7289700352,
+        "vram_residual_bytes": -6215958528
+      },
+      "after_q4_kv_indexer_1m_alone": {
+        "ram_residual_bytes": -5402263552,
+        "vram_residual_bytes": -4328521728
+      },
+      "expert_cache_note": "residuals are already negative from exact KV/indexer alone before expert weights/cache, recurrent state, compute scratch, page cache, vision, driver allocations and batching; no positive residual exists to assign to expert caches under these exact layouts",
+      "label": "derived_projection_not_measured",
+      "strict_ram_bytes": 2147483648,
+      "strict_vram_bytes": 3221225472
+    }
+  },
+  "ram_attribution_method_including_file_backed_resident_cache": "probe reports process RSS/peak RSS plus exact ggml tensor/backend allocation sizes; it does not attribute unmapped kernel page cache or Windows driver-backed commit",
+  "runtime_binaries": [
+    {
+      "path": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/llama-completion",
+      "sha256": "0b554e78c0f5c86c7464ac7b3c301fcc9ab59cfd8618d4a33d2c8d3be9227d3c"
+    },
+    {
+      "path": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-memory-scaling",
+      "sha256": "4818139c2578bfb66f236bf5203b9b971855c856d964e291fd784a1ebb2f8fc7"
+    },
+    {
+      "path": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-streaming-topk",
+      "sha256": "64f86abcecfd899eedee3956d663aa6924802322f17e5f51ed785c5769f86b04"
+    }
+  ],
+  "schema": "qwen4boom.qsa-longctx-handoff.v1",
+  "session_id": "8d85b703a7e7472f9e37da15bb1ce364",
+  "ssd_physical_counter_method": "not measured; context allocation probe performs no model streaming benchmark",
+  "status": "INCONCLUSIVE",
+  "stop_thresholds": {
+    "observed_reserve_ok": {
+      "current_disk_reserve_ok": true,
+      "current_ram_reserve_ok": true,
+      "min_free_disk_bytes": 42949672960,
+      "min_free_ram_bytes": 8589934592
+    },
+    "reserve_disk_bytes": 42949672960,
+    "reserve_ram_bytes": 8589934592
+  },
+  "teacher": "Qwen4-35B-A3B BF16 teacher (not executed in this probe)",
+  "telemetry_schema": "qwen4boom.qsa-longctx-memory-scaling.v1 plus qwen4boom.cloud-resources.v1",
+  "train_val_test": "no training or quality split; synthetic fixed checkpoint allocation/control only",
+  "unsupported_or_unenforceable_limits": [
+    "Windows/RX570 VRAM and driver allocation",
+    "physical SSD per-process attribution",
+    "2 physical core enforcement",
+    "final 2 GiB attributable RAM including file-backed/page cache",
+    "full-model quality/vision/concurrency/throughput"
+  ],
+  "vram_budget_method": "not measured; CPU backend probe only, GPU explicitly unused",
+  "worker_role": "devin3"
+}

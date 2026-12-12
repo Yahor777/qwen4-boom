@@ -1,0 +1,65 @@
+{
+  "artifacts": {
+    "test_log": "qsa_streaming_topk_test.log"
+  },
+  "binary": {
+    "exit_code": 0,
+    "output": "test-qsa-streaming-topk: OK",
+    "path": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-streaming-topk",
+    "sha256": "64f86abcecfd899eedee3956d663aa6924802322f17e5f51ed785c5769f86b04"
+  },
+  "created_utc": "2026-12-12T20:19:17Z",
+  "ggml_integration_findings": [
+    {
+      "classification": "measured_source_layout",
+      "finding": "current ggml_lightning_indexer materializes dense score shape [n_pool,n_tokens] before ggml_top_k"
+    },
+    {
+      "classification": "source_semantics",
+      "finding": "ggml_top_k explicitly documents that output order is unimportant and even swaps the first two outputs; exactness therefore means selected IDs/scores as a set, not output ordering"
+    },
+    {
+      "classification": "measured_source_layout",
+      "finding": "default fused path still materializes dense f16 mask shape [n_kv,n_tokens]; removing dense score alone does not solve long-context compute memory"
+    },
+    {
+      "classification": "source_inspection_not_executed",
+      "finding": "CUDA/Metal sparse flash-attention paths scan the dense mask at runtime into compact union index lists; this can reduce attention work but does not remove dense mask allocation"
+    },
+    {
+      "classification": "source_inspection_not_executed",
+      "finding": "existing kv_rows attention interface shares rows across all tokens in a slice, while QSA selection is per-token, so it is not a drop-in exact representation for QSA packed selections"
+    }
+  ],
+  "implemented_evidence": [
+    "streaming blockwise score reduction uses a bounded block score buffer and fixed per-token top-k state",
+    "selected pool IDs and bitwise scores match canonical lexicographic exact reference for block sizes 1, 5, 64 and 1024",
+    "selected pool IDs and bitwise scores match std::partial_sort dense reference for the deterministic no-tie random control",
+    "exact tie control uses deterministic earliest-tied-pool lexicographic ordering; existing ggml partial-sort tie ordering is not treated as a stable semantic contract",
+    "zero block size and NaN mask inputs fail closed",
+    "packed per-query-group union indices/counts exactly match scanning a dense finite mask for ncols1 1 and 8, including capacity truncation"
+  ],
+  "measurement_class": "exact small-case algorithm control plus target-shaped logical byte accounting; not runtime memory or backend proof",
+  "not_proven": [
+    "no ggml graph operator, CUDA/Metal/Vulkan kernel or CPU backend integration",
+    "no real full-prefill or decode latency measurement",
+    "no real 1M execution; target-shaped bytes are logical/derived",
+    "tie behavior relative to existing ggml partial_sort is not claimed bitwise-compatible when scores tie",
+    "packed attention requires backend support for per-token sparse indices; current dense mask path remains required"
+  ],
+  "schema": "qwen4boom.qsa-streaming-topk-prototype.v1",
+  "status": "PASS_ALGORITHM_PROTOTYPE_NOT_GGML_INTEGRATION",
+  "target_shape_logical_accounting": {
+    "case": "synthetic 1M-like shape: n_kv=1048576, n_pool=262273 including fixed-shape scratch rows, n_tokens=512, n_top_pool=32768, kpool=4, block=1024",
+    "counts_tail_bytes_not_included": "small per-query-list count arrays and alignment are excluded from this logical prototype accounting",
+    "dense_mask_f16_bytes": 1073741824,
+    "dense_score_bytes": 537135104,
+    "dense_score_logical_reduction_bytes": 400820224,
+    "dense_score_plus_dense_mask_bytes": 1610876928,
+    "label": "derived_from_algorithm_layout_not_allocated",
+    "logical_total_reduction_bytes": 1206120448,
+    "packed_selection_i32_bytes": 268441600,
+    "packed_selection_plus_streaming_state_bytes": 404756480,
+    "streaming_score_state_bytes": 136314880
+  }
+}

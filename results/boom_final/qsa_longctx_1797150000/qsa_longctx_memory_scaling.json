@@ -1,0 +1,1430 @@
+{
+  "created_utc": "2026-12-12T20:17:52Z",
+  "derived_interpretation": [
+    "Even the owner q4 warning of 7200 B/token/sequence exceeds the strict 2 GiB RAM budget at 1M before weights, recurrent state, expert cache, page cache, driver allocations, or compute scratch.",
+    "BF16 attention plus compact QSA indexer is projected at 23680 B/token/sequence; exact dense long-context layout cannot fit the final 2 GiB RAM/3 GiB VRAM gates at 1M or 10x128K.",
+    "Therefore compressed/retrieval state would be a separate approximate or architecture-changing experiment and must not be labelled exact BF16 attention."
+  ],
+  "derived_real_scale_budgets": [
+    {
+      "case": "1m_single_sequence",
+      "derived_bytes_per_token_per_sequence": 23040,
+      "derived_total_bytes": 24159191040,
+      "derived_total_gib": 22.5,
+      "label": "derived_projection_not_measured",
+      "layout": "bf16_attention_plus_single_row_indexer_reference",
+      "strict_ram_residual_bytes_after_this_component_only": -22011707392,
+      "strict_vram_residual_bytes_after_this_component_only": -20937965568,
+      "total_tokens_across_sequences": 1048576
+    },
+    {
+      "case": "1m_single_sequence",
+      "derived_bytes_per_token_per_sequence": 23680,
+      "derived_total_bytes": 24830279680,
+      "derived_total_gib": 23.125,
+      "label": "derived_projection_not_measured",
+      "layout": "bf16_attention_plus_compact_qsa_indexer_projection",
+      "strict_ram_residual_bytes_after_this_component_only": -22682796032,
+      "strict_vram_residual_bytes_after_this_component_only": -21609054208,
+      "total_tokens_across_sequences": 1048576
+    },
+    {
+      "case": "1m_single_sequence",
+      "derived_bytes_per_token_per_sequence": 25600,
+      "derived_total_bytes": 26843545600,
+      "derived_total_gib": 25.0,
+      "label": "derived_projection_not_measured",
+      "layout": "bf16_attention_plus_legacy_double_width_indexer_projection",
+      "strict_ram_residual_bytes_after_this_component_only": -24696061952,
+      "strict_vram_residual_bytes_after_this_component_only": -23622320128,
+      "total_tokens_across_sequences": 1048576
+    },
+    {
+      "case": "1m_single_sequence",
+      "derived_bytes_per_token_per_sequence": 7200,
+      "derived_total_bytes": 7549747200,
+      "derived_total_gib": 7.03125,
+      "label": "derived_projection_not_measured",
+      "layout": "owner_q4_kv_indexer_warning_not_decomposed",
+      "strict_ram_residual_bytes_after_this_component_only": -5402263552,
+      "strict_vram_residual_bytes_after_this_component_only": -4328521728,
+      "total_tokens_across_sequences": 1048576
+    },
+    {
+      "case": "10x128k_independent_sequences",
+      "derived_bytes_per_token_per_sequence": 23040,
+      "derived_total_bytes": 30198988800,
+      "derived_total_gib": 28.125,
+      "label": "derived_projection_not_measured",
+      "layout": "bf16_attention_plus_single_row_indexer_reference",
+      "strict_ram_residual_bytes_after_this_component_only": -28051505152,
+      "strict_vram_residual_bytes_after_this_component_only": -26977763328,
+      "total_tokens_across_sequences": 1310720
+    },
+    {
+      "case": "10x128k_independent_sequences",
+      "derived_bytes_per_token_per_sequence": 23680,
+      "derived_total_bytes": 31037849600,
+      "derived_total_gib": 28.90625,
+      "label": "derived_projection_not_measured",
+      "layout": "bf16_attention_plus_compact_qsa_indexer_projection",
+      "strict_ram_residual_bytes_after_this_component_only": -28890365952,
+      "strict_vram_residual_bytes_after_this_component_only": -27816624128,
+      "total_tokens_across_sequences": 1310720
+    },
+    {
+      "case": "10x128k_independent_sequences",
+      "derived_bytes_per_token_per_sequence": 25600,
+      "derived_total_bytes": 33554432000,
+      "derived_total_gib": 31.25,
+      "label": "derived_projection_not_measured",
+      "layout": "bf16_attention_plus_legacy_double_width_indexer_projection",
+      "strict_ram_residual_bytes_after_this_component_only": -31406948352,
+      "strict_vram_residual_bytes_after_this_component_only": -30333206528,
+      "total_tokens_across_sequences": 1310720
+    },
+    {
+      "case": "10x128k_independent_sequences",
+      "derived_bytes_per_token_per_sequence": 7200,
+      "derived_total_bytes": 9437184000,
+      "derived_total_gib": 8.7890625,
+      "label": "derived_projection_not_measured",
+      "layout": "owner_q4_kv_indexer_warning_not_decomposed",
+      "strict_ram_residual_bytes_after_this_component_only": -7289700352,
+      "strict_vram_residual_bytes_after_this_component_only": -6215958528,
+      "total_tokens_across_sequences": 1310720
+    }
+  ],
+  "duplicate_pooled_arena_fix_ab": {
+    "measured": [
+      {
+        "after_fix_backend_context_bytes": 1409496320,
+        "before_fix_backend_context_bytes": 1476605184,
+        "case": "1048576x1",
+        "measured_saving_bytes": 67108864
+      },
+      {
+        "after_fix_backend_context_bytes": 176370944,
+        "before_fix_backend_context_bytes": 184759552,
+        "case": "131072x1",
+        "measured_saving_bytes": 8388608
+      },
+      {
+        "after_fix_backend_context_bytes": 1763415040,
+        "before_fix_backend_context_bytes": 1847301120,
+        "case": "131072x10",
+        "measured_saving_bytes": 83886080
+      },
+      {
+        "after_fix_backend_context_bytes": 2962688,
+        "before_fix_backend_context_bytes": 3093760,
+        "case": "2048x1",
+        "measured_saving_bytes": 131072
+      },
+      {
+        "after_fix_backend_context_bytes": 44250368,
+        "before_fix_backend_context_bytes": 46347520,
+        "case": "32768x1",
+        "measured_saving_bytes": 2097152
+      },
+      {
+        "after_fix_backend_context_bytes": 11220224,
+        "before_fix_backend_context_bytes": 11744512,
+        "case": "8192x1",
+        "measured_saving_bytes": 524288
+      }
+    ],
+    "root_cause": "llama_kv_cache allocated compact pooled rows for both the attention cache and indexer cache because hparams.indexer_kpool_compact is global and the indexer constructor did not pass is_indexer=true; fix gates k_pool allocation on is_indexer and passes true for mem_idx",
+    "validation": "rollback/replay/shared 3/3 pass and 16-token output unchanged after the fix"
+  },
+  "limitations": [
+    "tiny synthetic qwen4exp has 1 attention/indexer layer rather than the real 10 attention/indexer layers and 40 total layers",
+    "CPU ggml backend only; CUDA/Vulkan driver placement and Windows page cache not measured",
+    "peak RSS includes process/runtime noise and is not a strict per-component allocation proof",
+    "compute bytes are backend scheduler reservations for one-token decode with n_ubatch=512, not steady-state full prompt throughput",
+    "public seq_add runtime shift remains unsupported for qwen4exp M-RoPE"
+  ],
+  "measured_cases": [
+    {
+      "case": "2048x1",
+      "ctx_seq": 2048,
+      "measured": {
+        "allocated_groups": {
+          "attention_k": 1048576,
+          "attention_v": 1048576,
+          "qsa_indexer_pooled_including_scratch": 164096,
+          "qsa_indexer_raw": 524288,
+          "recurrent_conv_or_ple": 36864,
+          "recurrent_r": 9216,
+          "recurrent_s": 131072
+        },
+        "allocated_tensors": [
+          {
+            "bytes": 1048576,
+            "name": "cache_k_l1",
+            "ne": [
+              256,
+              2048,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 1048576,
+            "name": "cache_v_l1",
+            "ne": [
+              256,
+              2048,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 524288,
+            "name": "cache_idx_k_l1",
+            "ne": [
+              128,
+              2048,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 164096,
+            "name": "cache_idx_kpool_l1",
+            "ne": [
+              128,
+              641,
+              1,
+              1
+            ]
+          }
+        ],
+        "attention_memory_buffer_bytes": 2097152,
+        "backend_compute_bytes": 41696576,
+        "backend_context_bytes": 2962688,
+        "backend_model_bytes": 19214884,
+        "breakdown": [
+          {
+            "buffer_type": "CPU_Mapped",
+            "compute": 0,
+            "context": 0,
+            "model": 19214884,
+            "total": 19214884
+          },
+          {
+            "buffer_type": "CPU",
+            "compute": 41696576,
+            "context": 2962688,
+            "model": 0,
+            "total": 44659264
+          }
+        ],
+        "breakdown_compute_bytes": 41696576,
+        "breakdown_context_bytes": 2962688,
+        "breakdown_model_bytes": 19214884,
+        "context_minus_tensor_sum_bytes": 0,
+        "ctx_seq": 2048,
+        "groups": {
+          "attention_k": 1048576,
+          "attention_v": 1048576,
+          "other": 177152,
+          "qsa_indexer_raw": 524288
+        },
+        "kv_unified": false,
+        "memory_after_context": {
+          "anonymous_bytes": 6410240,
+          "private_clean_bytes": 675840,
+          "private_dirty_bytes": 6410240,
+          "rss_anon_bytes": 6410240,
+          "rss_file_bytes": 28368896,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 27693056,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 34779136
+        },
+        "memory_after_model": {
+          "anonymous_bytes": 1470464,
+          "private_clean_bytes": 0,
+          "private_dirty_bytes": 1470464,
+          "rss_anon_bytes": 1470464,
+          "rss_file_bytes": 26898432,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 26898432,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 28368896
+        },
+        "memory_at_start": {
+          "anonymous_bytes": 667648,
+          "private_clean_bytes": 0,
+          "private_dirty_bytes": 667648,
+          "rss_anon_bytes": 663552,
+          "rss_file_bytes": 5750784,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 5787648,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 6414336
+        },
+        "memory_tensor_exact_sum_bytes": 2962688,
+        "memory_tensor_total_bytes": 2798592,
+        "model": "/tmp/boom-test-models/qwen4exp-moe.gguf",
+        "n_batch": 2048,
+        "n_ctx_effective": 2048,
+        "n_ctx_seq_effective": 2048,
+        "n_ctx_total_param": 2048,
+        "n_seq": 1,
+        "n_ubatch": 512,
+        "peak_rss_after_context_bytes": 34078720,
+        "peak_rss_after_model_bytes": 28049408,
+        "qsa_indexer_memory_buffer_bytes": 688384,
+        "recurrent_memory_buffer_bytes": 177152,
+        "rss_after_context_bytes": 34779136,
+        "rss_after_model_bytes": 28368896,
+        "rss_context_delta_bytes": 6410240,
+        "schema": "qsa-memory-scaling-probe.v1",
+        "state_write_tensor_total_bytes": 2798592,
+        "tensors": [
+          {
+            "bytes": 1048576,
+            "name": "cache_k_l1 (view)",
+            "ne": [
+              256,
+              2048,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 1048576,
+            "name": "cache_v_l1 (view)",
+            "ne": [
+              256,
+              2048,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 9216,
+            "name": "cache_r_l0",
+            "ne": [
+              2304,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 131072,
+            "name": "cache_s_l0",
+            "ne": [
+              32768,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 36864,
+            "name": "cache_ple_r_l0",
+            "ne": [
+              9216,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 524288,
+            "name": "cache_idx_k_l1 (view)",
+            "ne": [
+              128,
+              2048,
+              1,
+              1
+            ]
+          }
+        ]
+      },
+      "n_batch": 2048,
+      "n_ctx_effective": 2048,
+      "n_ctx_seq_effective": 2048,
+      "n_seq": 1,
+      "n_ubatch": 512
+    },
+    {
+      "case": "8192x1",
+      "ctx_seq": 8192,
+      "measured": {
+        "allocated_groups": {
+          "attention_k": 4194304,
+          "attention_v": 4194304,
+          "qsa_indexer_pooled_including_scratch": 557312,
+          "qsa_indexer_raw": 2097152,
+          "recurrent_conv_or_ple": 36864,
+          "recurrent_r": 9216,
+          "recurrent_s": 131072
+        },
+        "allocated_tensors": [
+          {
+            "bytes": 4194304,
+            "name": "cache_k_l1",
+            "ne": [
+              256,
+              8192,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 4194304,
+            "name": "cache_v_l1",
+            "ne": [
+              256,
+              8192,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 2097152,
+            "name": "cache_idx_k_l1",
+            "ne": [
+              128,
+              8192,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 557312,
+            "name": "cache_idx_kpool_l1",
+            "ne": [
+              128,
+              2177,
+              1,
+              1
+            ]
+          }
+        ],
+        "attention_memory_buffer_bytes": 8388608,
+        "backend_compute_bytes": 43373888,
+        "backend_context_bytes": 11220224,
+        "backend_model_bytes": 19214884,
+        "breakdown": [
+          {
+            "buffer_type": "CPU_Mapped",
+            "compute": 0,
+            "context": 0,
+            "model": 19214884,
+            "total": 19214884
+          },
+          {
+            "buffer_type": "CPU",
+            "compute": 43373888,
+            "context": 11220224,
+            "model": 0,
+            "total": 54594112
+          }
+        ],
+        "breakdown_compute_bytes": 43373888,
+        "breakdown_context_bytes": 11220224,
+        "breakdown_model_bytes": 19214884,
+        "context_minus_tensor_sum_bytes": 0,
+        "ctx_seq": 8192,
+        "groups": {
+          "attention_k": 4194304,
+          "attention_v": 4194304,
+          "other": 177152,
+          "qsa_indexer_raw": 2097152
+        },
+        "kv_unified": false,
+        "memory_after_context": {
+          "anonymous_bytes": 15314944,
+          "private_clean_bytes": 806912,
+          "private_dirty_bytes": 15314944,
+          "rss_anon_bytes": 15314944,
+          "rss_file_bytes": 28483584,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 27676672,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 43798528
+        },
+        "memory_after_model": {
+          "anonymous_bytes": 1474560,
+          "private_clean_bytes": 0,
+          "private_dirty_bytes": 1474560,
+          "rss_anon_bytes": 1474560,
+          "rss_file_bytes": 26988544,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 26988544,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 28463104
+        },
+        "memory_at_start": {
+          "anonymous_bytes": 671744,
+          "private_clean_bytes": 0,
+          "private_dirty_bytes": 671744,
+          "rss_anon_bytes": 667648,
+          "rss_file_bytes": 5689344,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 5763072,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 6356992
+        },
+        "memory_tensor_exact_sum_bytes": 11220224,
+        "memory_tensor_total_bytes": 10662912,
+        "model": "/tmp/boom-test-models/qwen4exp-moe.gguf",
+        "n_batch": 2048,
+        "n_ctx_effective": 8192,
+        "n_ctx_seq_effective": 8192,
+        "n_ctx_total_param": 8192,
+        "n_seq": 1,
+        "n_ubatch": 512,
+        "peak_rss_after_context_bytes": 43253760,
+        "peak_rss_after_model_bytes": 28311552,
+        "qsa_indexer_memory_buffer_bytes": 2654464,
+        "recurrent_memory_buffer_bytes": 177152,
+        "rss_after_context_bytes": 43798528,
+        "rss_after_model_bytes": 28463104,
+        "rss_context_delta_bytes": 15335424,
+        "schema": "qsa-memory-scaling-probe.v1",
+        "state_write_tensor_total_bytes": 10662912,
+        "tensors": [
+          {
+            "bytes": 9216,
+            "name": "cache_r_l0",
+            "ne": [
+              2304,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 131072,
+            "name": "cache_s_l0",
+            "ne": [
+              32768,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 36864,
+            "name": "cache_ple_r_l0",
+            "ne": [
+              9216,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 2097152,
+            "name": "cache_idx_k_l1 (view)",
+            "ne": [
+              128,
+              8192,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 4194304,
+            "name": "cache_k_l1 (view)",
+            "ne": [
+              256,
+              8192,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 4194304,
+            "name": "cache_v_l1 (view)",
+            "ne": [
+              256,
+              8192,
+              1,
+              1
+            ]
+          }
+        ]
+      },
+      "n_batch": 2048,
+      "n_ctx_effective": 8192,
+      "n_ctx_seq_effective": 8192,
+      "n_seq": 1,
+      "n_ubatch": 512
+    },
+    {
+      "case": "32768x1",
+      "ctx_seq": 32768,
+      "measured": {
+        "allocated_groups": {
+          "attention_k": 16777216,
+          "attention_v": 16777216,
+          "qsa_indexer_pooled_including_scratch": 2130176,
+          "qsa_indexer_raw": 8388608,
+          "recurrent_conv_or_ple": 36864,
+          "recurrent_r": 9216,
+          "recurrent_s": 131072
+        },
+        "allocated_tensors": [
+          {
+            "bytes": 16777216,
+            "name": "cache_k_l1",
+            "ne": [
+              256,
+              32768,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 16777216,
+            "name": "cache_v_l1",
+            "ne": [
+              256,
+              32768,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 8388608,
+            "name": "cache_idx_k_l1",
+            "ne": [
+              128,
+              32768,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 2130176,
+            "name": "cache_idx_kpool_l1",
+            "ne": [
+              128,
+              8321,
+              1,
+              1
+            ]
+          }
+        ],
+        "attention_memory_buffer_bytes": 33554432,
+        "backend_compute_bytes": 100545856,
+        "backend_context_bytes": 44250368,
+        "backend_model_bytes": 19214884,
+        "breakdown": [
+          {
+            "buffer_type": "CPU_Mapped",
+            "compute": 0,
+            "context": 0,
+            "model": 19214884,
+            "total": 19214884
+          },
+          {
+            "buffer_type": "CPU",
+            "compute": 100545856,
+            "context": 44250368,
+            "model": 0,
+            "total": 144796224
+          }
+        ],
+        "breakdown_compute_bytes": 100545856,
+        "breakdown_context_bytes": 44250368,
+        "breakdown_model_bytes": 19214884,
+        "context_minus_tensor_sum_bytes": 0,
+        "ctx_seq": 32768,
+        "groups": {
+          "attention_k": 16777216,
+          "attention_v": 16777216,
+          "other": 177152,
+          "qsa_indexer_raw": 8388608
+        },
+        "kv_unified": false,
+        "memory_after_context": {
+          "anonymous_bytes": 50970624,
+          "private_clean_bytes": 823296,
+          "private_dirty_bytes": 50970624,
+          "rss_anon_bytes": 50970624,
+          "rss_file_bytes": 28463104,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 27639808,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 79433728
+        },
+        "memory_after_model": {
+          "anonymous_bytes": 1474560,
+          "private_clean_bytes": 4096,
+          "private_dirty_bytes": 1474560,
+          "rss_anon_bytes": 1474560,
+          "rss_file_bytes": 26968064,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 26963968,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 28442624
+        },
+        "memory_at_start": {
+          "anonymous_bytes": 671744,
+          "private_clean_bytes": 12288,
+          "private_dirty_bytes": 671744,
+          "rss_anon_bytes": 667648,
+          "rss_file_bytes": 5795840,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 5832704,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 6463488
+        },
+        "memory_tensor_exact_sum_bytes": 44250368,
+        "memory_tensor_total_bytes": 42120192,
+        "model": "/tmp/boom-test-models/qwen4exp-moe.gguf",
+        "n_batch": 2048,
+        "n_ctx_effective": 32768,
+        "n_ctx_seq_effective": 32768,
+        "n_ctx_total_param": 32768,
+        "n_seq": 1,
+        "n_ubatch": 512,
+        "peak_rss_after_context_bytes": 78643200,
+        "peak_rss_after_model_bytes": 28049408,
+        "qsa_indexer_memory_buffer_bytes": 10518784,
+        "recurrent_memory_buffer_bytes": 177152,
+        "rss_after_context_bytes": 79433728,
+        "rss_after_model_bytes": 28442624,
+        "rss_context_delta_bytes": 50991104,
+        "schema": "qsa-memory-scaling-probe.v1",
+        "state_write_tensor_total_bytes": 42120192,
+        "tensors": [
+          {
+            "bytes": 9216,
+            "name": "cache_r_l0",
+            "ne": [
+              2304,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 131072,
+            "name": "cache_s_l0",
+            "ne": [
+              32768,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 36864,
+            "name": "cache_ple_r_l0",
+            "ne": [
+              9216,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 8388608,
+            "name": "cache_idx_k_l1 (view)",
+            "ne": [
+              128,
+              32768,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 16777216,
+            "name": "cache_k_l1 (view)",
+            "ne": [
+              256,
+              32768,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 16777216,
+            "name": "cache_v_l1 (view)",
+            "ne": [
+              256,
+              32768,
+              1,
+              1
+            ]
+          }
+        ]
+      },
+      "n_batch": 2048,
+      "n_ctx_effective": 32768,
+      "n_ctx_seq_effective": 32768,
+      "n_seq": 1,
+      "n_ubatch": 512
+    },
+    {
+      "case": "131072x1",
+      "ctx_seq": 131072,
+      "measured": {
+        "allocated_groups": {
+          "attention_k": 67108864,
+          "attention_v": 67108864,
+          "qsa_indexer_pooled_including_scratch": 8421632,
+          "qsa_indexer_raw": 33554432,
+          "recurrent_conv_or_ple": 36864,
+          "recurrent_r": 9216,
+          "recurrent_s": 131072
+        },
+        "allocated_tensors": [
+          {
+            "bytes": 67108864,
+            "name": "cache_k_l1",
+            "ne": [
+              256,
+              131072,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 67108864,
+            "name": "cache_v_l1",
+            "ne": [
+              256,
+              131072,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 33554432,
+            "name": "cache_idx_k_l1",
+            "ne": [
+              128,
+              131072,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 8421632,
+            "name": "cache_idx_kpool_l1",
+            "ne": [
+              128,
+              32897,
+              1,
+              1
+            ]
+          }
+        ],
+        "attention_memory_buffer_bytes": 134217728,
+        "backend_compute_bytes": 362296640,
+        "backend_context_bytes": 176370944,
+        "backend_model_bytes": 19214884,
+        "breakdown": [
+          {
+            "buffer_type": "CPU_Mapped",
+            "compute": 0,
+            "context": 0,
+            "model": 19214884,
+            "total": 19214884
+          },
+          {
+            "buffer_type": "CPU",
+            "compute": 362296640,
+            "context": 176370944,
+            "model": 0,
+            "total": 538667584
+          }
+        ],
+        "breakdown_compute_bytes": 362296640,
+        "breakdown_context_bytes": 176370944,
+        "breakdown_model_bytes": 19214884,
+        "context_minus_tensor_sum_bytes": 0,
+        "ctx_seq": 131072,
+        "groups": {
+          "attention_k": 67108864,
+          "attention_v": 67108864,
+          "other": 177152,
+          "qsa_indexer_raw": 33554432
+        },
+        "kv_unified": false,
+        "memory_after_context": {
+          "anonymous_bytes": 193368064,
+          "private_clean_bytes": 806912,
+          "private_dirty_bytes": 193368064,
+          "rss_anon_bytes": 193368064,
+          "rss_file_bytes": 28594176,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 27787264,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 221962240
+        },
+        "memory_after_model": {
+          "anonymous_bytes": 1474560,
+          "private_clean_bytes": 0,
+          "private_dirty_bytes": 1474560,
+          "rss_anon_bytes": 1474560,
+          "rss_file_bytes": 27127808,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 27127808,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 28602368
+        },
+        "memory_at_start": {
+          "anonymous_bytes": 671744,
+          "private_clean_bytes": 0,
+          "private_dirty_bytes": 671744,
+          "rss_anon_bytes": 667648,
+          "rss_file_bytes": 5914624,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 5951488,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 6582272
+        },
+        "memory_tensor_exact_sum_bytes": 176370944,
+        "memory_tensor_total_bytes": 167949312,
+        "model": "/tmp/boom-test-models/qwen4exp-moe.gguf",
+        "n_batch": 2048,
+        "n_ctx_effective": 131072,
+        "n_ctx_seq_effective": 131072,
+        "n_ctx_total_param": 131072,
+        "n_seq": 1,
+        "n_ubatch": 512,
+        "peak_rss_after_context_bytes": 221511680,
+        "peak_rss_after_model_bytes": 28311552,
+        "qsa_indexer_memory_buffer_bytes": 41976064,
+        "recurrent_memory_buffer_bytes": 177152,
+        "rss_after_context_bytes": 221962240,
+        "rss_after_model_bytes": 28602368,
+        "rss_context_delta_bytes": 193359872,
+        "schema": "qsa-memory-scaling-probe.v1",
+        "state_write_tensor_total_bytes": 167949312,
+        "tensors": [
+          {
+            "bytes": 9216,
+            "name": "cache_r_l0",
+            "ne": [
+              2304,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 131072,
+            "name": "cache_s_l0",
+            "ne": [
+              32768,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 36864,
+            "name": "cache_ple_r_l0",
+            "ne": [
+              9216,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 33554432,
+            "name": "cache_idx_k_l1 (view)",
+            "ne": [
+              128,
+              131072,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 67108864,
+            "name": "cache_k_l1 (view)",
+            "ne": [
+              256,
+              131072,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 67108864,
+            "name": "cache_v_l1 (view)",
+            "ne": [
+              256,
+              131072,
+              1,
+              1
+            ]
+          }
+        ]
+      },
+      "n_batch": 2048,
+      "n_ctx_effective": 131072,
+      "n_ctx_seq_effective": 131072,
+      "n_seq": 1,
+      "n_ubatch": 512
+    },
+    {
+      "case": "131072x10",
+      "ctx_seq": 131072,
+      "measured": {
+        "allocated_groups": {
+          "attention_k": 671088640,
+          "attention_v": 671088640,
+          "qsa_indexer_pooled_including_scratch": 83921920,
+          "qsa_indexer_raw": 335544320,
+          "recurrent_conv_or_ple": 368640,
+          "recurrent_r": 92160,
+          "recurrent_s": 1310720
+        },
+        "allocated_tensors": [
+          {
+            "bytes": 671088640,
+            "name": "cache_k_l1",
+            "ne": [
+              256,
+              131072,
+              10,
+              1
+            ]
+          },
+          {
+            "bytes": 671088640,
+            "name": "cache_v_l1",
+            "ne": [
+              256,
+              131072,
+              10,
+              1
+            ]
+          },
+          {
+            "bytes": 335544320,
+            "name": "cache_idx_k_l1",
+            "ne": [
+              128,
+              131072,
+              10,
+              1
+            ]
+          },
+          {
+            "bytes": 83921920,
+            "name": "cache_idx_kpool_l1",
+            "ne": [
+              128,
+              32782,
+              10,
+              1
+            ]
+          }
+        ],
+        "attention_memory_buffer_bytes": 1342177280,
+        "backend_compute_bytes": 1252002816,
+        "backend_context_bytes": 1763415040,
+        "backend_model_bytes": 19214884,
+        "breakdown": [
+          {
+            "buffer_type": "CPU_Mapped",
+            "compute": 0,
+            "context": 0,
+            "model": 19214884,
+            "total": 19214884
+          },
+          {
+            "buffer_type": "CPU",
+            "compute": 1252002816,
+            "context": 1763415040,
+            "model": 0,
+            "total": 3015417856
+          }
+        ],
+        "breakdown_compute_bytes": 1252002816,
+        "breakdown_context_bytes": 1763415040,
+        "breakdown_model_bytes": 19214884,
+        "context_minus_tensor_sum_bytes": 0,
+        "ctx_seq": 131072,
+        "groups": {
+          "attention_k": 67108864,
+          "attention_v": 67108864,
+          "other": 1771520,
+          "qsa_indexer_raw": 33554432
+        },
+        "kv_unified": false,
+        "memory_after_context": {
+          "anonymous_bytes": 1903738880,
+          "private_clean_bytes": 24702976,
+          "private_dirty_bytes": 1903738880,
+          "rss_anon_bytes": 1903738880,
+          "rss_file_bytes": 28643328,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 3940352,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 1932382208
+        },
+        "memory_after_model": {
+          "anonymous_bytes": 1474560,
+          "private_clean_bytes": 0,
+          "private_dirty_bytes": 1474560,
+          "rss_anon_bytes": 1474560,
+          "rss_file_bytes": 27209728,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 27209728,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 28684288
+        },
+        "memory_at_start": {
+          "anonymous_bytes": 671744,
+          "private_clean_bytes": 0,
+          "private_dirty_bytes": 671744,
+          "rss_anon_bytes": 667648,
+          "rss_file_bytes": 5918720,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 5984256,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 6586368
+        },
+        "memory_tensor_exact_sum_bytes": 1763415040,
+        "memory_tensor_total_bytes": 169543680,
+        "model": "/tmp/boom-test-models/qwen4exp-moe.gguf",
+        "n_batch": 2048,
+        "n_ctx_effective": 1310720,
+        "n_ctx_seq_effective": 131072,
+        "n_ctx_total_param": 1310720,
+        "n_seq": 10,
+        "n_ubatch": 512,
+        "peak_rss_after_context_bytes": 1933049856,
+        "peak_rss_after_model_bytes": 28311552,
+        "qsa_indexer_memory_buffer_bytes": 419466240,
+        "recurrent_memory_buffer_bytes": 1771520,
+        "rss_after_context_bytes": 1932382208,
+        "rss_after_model_bytes": 28684288,
+        "rss_context_delta_bytes": 1903697920,
+        "schema": "qsa-memory-scaling-probe.v1",
+        "state_write_tensor_total_bytes": 169543680,
+        "tensors": [
+          {
+            "bytes": 92160,
+            "name": "cache_r_l0",
+            "ne": [
+              2304,
+              10,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 1310720,
+            "name": "cache_s_l0",
+            "ne": [
+              32768,
+              10,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 368640,
+            "name": "cache_ple_r_l0",
+            "ne": [
+              9216,
+              10,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 67108864,
+            "name": "cache_k_l1 (view)",
+            "ne": [
+              256,
+              131072,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 67108864,
+            "name": "cache_v_l1 (view)",
+            "ne": [
+              256,
+              131072,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 33554432,
+            "name": "cache_idx_k_l1 (view)",
+            "ne": [
+              128,
+              131072,
+              1,
+              1
+            ]
+          }
+        ]
+      },
+      "n_batch": 2048,
+      "n_ctx_effective": 1310720,
+      "n_ctx_seq_effective": 131072,
+      "n_seq": 10,
+      "n_ubatch": 512
+    },
+    {
+      "case": "1048576x1",
+      "ctx_seq": 1048576,
+      "measured": {
+        "allocated_groups": {
+          "attention_k": 536870912,
+          "attention_v": 536870912,
+          "qsa_indexer_pooled_including_scratch": 67141888,
+          "qsa_indexer_raw": 268435456,
+          "recurrent_conv_or_ple": 36864,
+          "recurrent_r": 9216,
+          "recurrent_s": 131072
+        },
+        "allocated_tensors": [
+          {
+            "bytes": 536870912,
+            "name": "cache_k_l1",
+            "ne": [
+              256,
+              1048576,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 536870912,
+            "name": "cache_v_l1",
+            "ne": [
+              256,
+              1048576,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 268435456,
+            "name": "cache_idx_k_l1",
+            "ne": [
+              128,
+              1048576,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 67141888,
+            "name": "cache_idx_kpool_l1",
+            "ne": [
+              128,
+              262273,
+              1,
+              1
+            ]
+          }
+        ],
+        "attention_memory_buffer_bytes": 1073741824,
+        "backend_compute_bytes": 2072393024,
+        "backend_context_bytes": 1409496320,
+        "backend_model_bytes": 19214884,
+        "breakdown": [
+          {
+            "buffer_type": "CPU_Mapped",
+            "compute": 0,
+            "context": 0,
+            "model": 19214884,
+            "total": 19214884
+          },
+          {
+            "buffer_type": "CPU",
+            "compute": 2072393024,
+            "context": 1409496320,
+            "model": 0,
+            "total": 3481889344
+          }
+        ],
+        "breakdown_compute_bytes": 2072393024,
+        "breakdown_context_bytes": 1409496320,
+        "breakdown_model_bytes": 19214884,
+        "context_minus_tensor_sum_bytes": 0,
+        "ctx_seq": 1048576,
+        "groups": {
+          "attention_k": 536870912,
+          "attention_v": 536870912,
+          "other": 177152,
+          "qsa_indexer_raw": 268435456
+        },
+        "kv_unified": false,
+        "memory_after_context": {
+          "anonymous_bytes": 1522159616,
+          "private_clean_bytes": 950272,
+          "private_dirty_bytes": 1522159616,
+          "rss_anon_bytes": 1522159616,
+          "rss_file_bytes": 28635136,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 27684864,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 1550794752
+        },
+        "memory_after_model": {
+          "anonymous_bytes": 1478656,
+          "private_clean_bytes": 94208,
+          "private_dirty_bytes": 1478656,
+          "rss_anon_bytes": 1478656,
+          "rss_file_bytes": 27238400,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 27144192,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 28717056
+        },
+        "memory_at_start": {
+          "anonymous_bytes": 675840,
+          "private_clean_bytes": 12288,
+          "private_dirty_bytes": 675840,
+          "rss_anon_bytes": 671744,
+          "rss_file_bytes": 5922816,
+          "rss_shmem_bytes": 0,
+          "shared_clean_bytes": 5976064,
+          "shared_dirty_bytes": 0,
+          "swap_bytes": 0,
+          "vm_rss_bytes": 6594560
+        },
+        "memory_tensor_exact_sum_bytes": 1409496320,
+        "memory_tensor_total_bytes": 1342354432,
+        "model": "/tmp/boom-test-models/qwen4exp-moe.gguf",
+        "n_batch": 2048,
+        "n_ctx_effective": 1048576,
+        "n_ctx_seq_effective": 1048576,
+        "n_ctx_total_param": 1048576,
+        "n_seq": 1,
+        "n_ubatch": 512,
+        "peak_rss_after_context_bytes": 1551106048,
+        "peak_rss_after_model_bytes": 28573696,
+        "qsa_indexer_memory_buffer_bytes": 335577344,
+        "recurrent_memory_buffer_bytes": 177152,
+        "rss_after_context_bytes": 1550794752,
+        "rss_after_model_bytes": 28717056,
+        "rss_context_delta_bytes": 1522077696,
+        "schema": "qsa-memory-scaling-probe.v1",
+        "state_write_tensor_total_bytes": 1342354432,
+        "tensors": [
+          {
+            "bytes": 9216,
+            "name": "cache_r_l0",
+            "ne": [
+              2304,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 131072,
+            "name": "cache_s_l0",
+            "ne": [
+              32768,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 36864,
+            "name": "cache_ple_r_l0",
+            "ne": [
+              9216,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 268435456,
+            "name": "cache_idx_k_l1 (view)",
+            "ne": [
+              128,
+              1048576,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 536870912,
+            "name": "cache_k_l1 (view)",
+            "ne": [
+              256,
+              1048576,
+              1,
+              1
+            ]
+          },
+          {
+            "bytes": 536870912,
+            "name": "cache_v_l1 (view)",
+            "ne": [
+              256,
+              1048576,
+              1,
+              1
+            ]
+          }
+        ]
+      },
+      "n_batch": 2048,
+      "n_ctx_effective": 1048576,
+      "n_ctx_seq_effective": 1048576,
+      "n_seq": 1,
+      "n_ubatch": 512
+    }
+  ],
+  "measurement_class": "measured synthetic tiny qwen4exp CPU allocation and one-token-probe residency; not full-prefill high-water, not GPU placement, not target hardware proof",
+  "memory_placement_interpretation": [
+    "Linux /proc memory placement was measured in the same probe: context/compute residency is private dirty anonymous memory; model GGUF pages are resident file-backed/shared-clean only for touched metadata/weights in this tiny diagnostic.",
+    "Unmapped kernel page cache is not attributable to this process RSS. This probe does not measure Windows page cache, Vulkan/VRAM driver allocations, or GPU-resident placement because the run is CPU-only.",
+    "peak RSS is the process high-water for this one-token probe only; allocated compute buffers can be larger than resident memory because untouched or sparsely touched pages are not resident."
+  ],
+  "model": {
+    "path": "/tmp/boom-test-models/qwen4exp-moe.gguf",
+    "sha256": "d1f9ff89e930b01952b7b80b7c80737a6f768472e70c0267f8e1d86dc1c522fb",
+    "size_bytes": 19240928,
+    "synthetic_attention_layers": 1,
+    "synthetic_indexer_layers": 1,
+    "synthetic_recurrent_layers": 1
+  },
+  "probe": {
+    "binary": "tests/test-qsa-memory-scaling.cpp compiled as test-qsa-memory-scaling",
+    "binary_sha256": "4818139c2578bfb66f236bf5203b9b971855c856d964e291fd784a1ebb2f8fc7",
+    "method": "construct llama context, decode one token, inspect actual backend memory objects through llama_memory_hybrid_idx/llama_kv_cache/llama_memory_recurrent; reports exact tensor bytes and backend buffer bytes",
+    "one_token_decode": "used only to expose state-write tensors; allocation is fixed at context creation"
+  },
+  "schema": "qwen4boom.qsa-longctx-memory-scaling.v1"
+}
