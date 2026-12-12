@@ -25,7 +25,7 @@ powershell -ExecutionPolicy Bypass -File .\download.ps1 -WeightsRoot E:\qwen4-bo
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-`build.ps1` собирает pinned llama.cpp в отдельном build tree и применяет combined patch. Существующие пользовательские build/source directories не считаются доверенными, если их binary/shared-library hashes не совпадают с runtime manifest.
+`build.ps1` по умолчанию использует отдельные assistant-owned paths `E:\qwen4-boom-llama.cpp-stream-worktree` и `E:\qwen4-boom-llama.cpp-build-stream-avx2`, применяет combined patch и не изменяет старый пользовательский checkout `E:\qwen4-boom-llama.cpp`. Если streaming worktree уже существует с отличающимися local changes, скрипт fail-closed отказывается его модифицировать; используйте clean separate `-LlamaCppDir`/`-BuildDir` или восстановите worktree вручную. Существующие пользовательские build/source directories не считаются доверенными, если их binary/shared-library hashes не совпадают с current runtime manifest. На машине владельца текущие streaming binaries после read-only проверки признаны stale относительно canonical patch; до новых correctness/resource claims нужен rebuild.
 
 ## Windows guarded diagnostic start
 

@@ -1,6 +1,6 @@
 param(
-    [string]$LlamaCppDir = "E:\qwen4-boom-llama.cpp",
-    [string]$BuildDir = "E:\qwen4-boom-llama.cpp-build",
+    [string]$LlamaCppDir = "E:\qwen4-boom-llama.cpp-stream-worktree",
+    [string]$BuildDir = "E:\qwen4-boom-llama.cpp-build-stream-avx2",
     [string]$PatchPath = "$PSScriptRoot/runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
     [int]$Jobs = 4,
     [switch]$CpuOnly,
@@ -17,6 +17,11 @@ $env:TEMP = $BuildTemp
 $env:TMP = $BuildTemp
 
 $PinnedSha = '59b716523f1ba73be12a9f0f51eb4c072b7fa523'
+
+$patchSha256 = $null
+if (Test-Path $PatchPath) {
+    $patchSha256 = (Get-FileHash -Algorithm SHA256 $PatchPath).Hash.ToLowerInvariant()
+}
 
 function Invoke-Checked {
     param([string]$File, [string[]]$CommandArgs)
@@ -58,7 +63,7 @@ if ($dirty) {
         $patchApplied = $true
         Write-Output 'Existing llama.cpp checkout already has the Qwen4-Boom runtime patch; reusing it.'
     } else {
-        throw "llama.cpp checkout has local changes; refusing to modify it: $LlamaCppDir"
+        throw "llama.cpp checkout has local changes that do not exactly match the canonical Qwen4-Boom patch; refusing to modify it. Use a clean separate -LlamaCppDir or restore the streaming worktree manually: $LlamaCppDir"
     }
 } else {
     Invoke-Checked git @('-C', $LlamaCppDir, 'fetch', 'origin', 'master')
@@ -105,10 +110,12 @@ $info = [ordered]@{
     actual_sha = $actualSha
     patched = [bool]$patchApplied
     patch_path = if ($patchApplied) { $PatchPath } else { $null }
+    patch_sha256 = if ($patchApplied) { $patchSha256 } else { $null }
     llama_cpp_dir = $LlamaCppDir
     build_dir = $BuildDir
     llama_cli = $cli
     llama_server = $server
+    llama_server_sha256 = (Get-FileHash -Algorithm SHA256 $server).Hash.ToLowerInvariant()
     llama_quantize = $quantize
     llama_speculative_simple = $specsimple
     vulkan_requested = (-not $CpuOnly)
