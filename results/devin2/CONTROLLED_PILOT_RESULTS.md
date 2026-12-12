@@ -115,3 +115,43 @@ bottleneck. PTQ-allocation and PTQ-rounding research directions are exhausted wi
 Remaining candidates for the strict gate: (a) imatrix-weighted k-quants at fixed type (H6 running),
 (b) width/architecture-level changes — outside PTQ, (c) genuinely trained methods (teacher-logit QAT) —
 beyond PTQ scope and time.
+
+## Update 6 FINAL: H6 imatrix-weighted k-quants — POSITIVE, production-transferable
+
+Honest controlled eval (same type, same bytes, real BF16 teacher activations, train-only importance,
+document-disjoint test). Corrected per-layer baselines:
+
+| layer | q2 plain -> imatrix | q3 plain -> imatrix |
+|---|---|---|
+| 0 | 0.0534 -> 0.0357 (-33%) | 0.0140 -> 0.0112 (-20%) |
+| 10 | 0.1461 -> 0.1042 (-29%) | 0.0378 -> 0.0324 (-14%) |
+| 20 | 0.1754 -> 0.1257 (-28%) | 0.0450 -> 0.0386 (-14%) |
+| 39 | 0.1159 -> 0.0658 (-43%) | 0.0308 -> 0.0233 (-24%) |
+
+CRITICAL production-transfer control: GLOBAL imatrix (single importance vector per fused tensor,
+exactly what llama-quantize applies) gives 28.0%/13.7% on l10 vs per-expert-conditional 28.7%/14.4% —
+the win does NOT depend on per-expert importance. Conversion-ready.
+
+Caveats: (1) production KarLex fallback already uses bf16-imatrix quantization — this is the first honest
+magnitude measurement with proper controls, not a new capability; (2) even q3+imatrix remains far above
+q4-plain error; imatrix shifts the frontier but does not close the strict-gate gap; (3) importance was
+computed from BF16-teacher train rows — production imatrix uses quantized-model calibration, small
+distribution shift possible.
+
+## Session-level synthesis (all hypotheses)
+
+| hypothesis | verdict | evidence |
+|---|---|---|
+| mixed-bit allocation (package bytes) | WIN but artifact | pareto_exec_l*.json |
+| mixed-bit allocation (execution bytes) | layer-dependent: loses l10/l20, wins l39 | exec_bytes/pareto |
+| MRCA exact-marginal vs independent | NULL (equal) | pilot_select per layer |
+| H1 Hadamard rotation | REJECTED (1-6%) | h1_rotation_gate.json |
+| H2/H5 GPTQ simple-grid 2/3bpw | REJECTED vs k-quants (2-2.6x worse) | h5b/h5c jsons |
+| — but compensation vs RTN control | REAL ~32% at both bitrates | same |
+| H3 input subspace projection | REJECTED (3.7x per byte) | h3 gate |
+| H4 low-rank residual correction | REJECTED (median 0.43x q4-per-byte) | h4 json, 32 experts |
+| H6 imatrix k-quants fixed-type | WIN 14-43%, production-transferable | h6 corrected json |
+
+Direction for the strict 1MB/token gate: no PTQ-only method suffices. Execution-byte accounting kills
+allocation games; encoding improvements (imatrix) help but are incremental. Remaining paths:
+dynamic width/execution layout (bytes per read), or true teacher-logit QAT — both outside PTQ scope.
