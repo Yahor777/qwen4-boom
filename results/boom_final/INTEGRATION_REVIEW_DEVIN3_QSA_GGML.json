@@ -1,0 +1,36 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T19:44:16Z",
+  "integration": "devin3_qsa_ggml_compact_pr63",
+  "status": "ACCEPTED_AS_QSA_LAYOUT_INFRASTRUCTURE_NEEDS_FULLMODEL_RUNTIME_NOT_GATE_EVIDENCE",
+  "pr": "https://github.com/Yahor777/qwen4-boom/pull/63",
+  "worker_branch": "devin/boom-worker-qsaggml-1797150000",
+  "handoff": "results/boom_final/qsa_ggml_compact_1797150000/qsa_ggml_compact_handoff.json",
+  "validation": {
+    "worker_handoff_validator": "PASS",
+    "combined_patch_sha256": "e32dfce92a2644b9633b0362e8f7a9d1e25cf0924e94efb6eeeab707a8125d42",
+    "incremental_patch_sha256": "5912a14e4bc6decb99dcc84045ccc993e8e447f01e6e7a984f0d48921fd702b6",
+    "combined_patch_apply_check": "PASS_CLEAN_APPLY to pinned 59b716523f1ba73be12a9f0f51eb4c072b7fa523 temporary worktree",
+    "incremental_apply_check_over_b670": "PASS"
+  },
+  "accepted_evidence": [
+    "tiny synthetic same-checkpoint output token sequence exact for 16 tokens under baseline and compact builds",
+    "rollback/shared/replay context tests 3/3 OK in worker artifact",
+    "allocator failure-injection cases fail closed in worker artifact",
+    "measured indexer layout bytes lower in tiny synthetic configurations while raw rows remain allocated"
+  ],
+  "integrator_interpretation": {
+    "memory_meaning": "This is only indexer-layout storage reduction, not total KV and not resident RAM proof. Owner q4 total K/V+indexer reference remains 7200 B/token per sequence; compact live indexer analytical projection is 3200 B/token across 10 layers before scratch.",
+    "correctness_meaning": "Tiny synthetic exact token control is useful but does not prove full qwen4exp, long context, concurrency, CUDA/Vulkan, Windows/RX570, speed, or quality.",
+    "runtime_dependency": "canonical direct-I/O full-model cloud CPU metadata test currently fails before streaming comparison due CPU_REPACK chunked set_tensor incompatibility; QSA integration does not resolve that P0 runtime defect."
+  },
+  "gaps_before_any_gate_claim": [
+    "full qwen4exp model allocation/high-water and correctness",
+    "128K-1M context and state serialization compatibility",
+    "10 concurrent active requests",
+    "physical RAM/file-backed/VRAM/SSD/core attribution",
+    "eager-vs-streamed parity and backend fault injection owned by Devin4",
+    "Windows rebuild with exact new combined patch hash"
+  ],
+  "decision": "integrate patch/artifacts but keep NEEDS_RUNTIME and NO_RELEASE_GO"
+}
