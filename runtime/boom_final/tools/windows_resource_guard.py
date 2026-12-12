@@ -324,6 +324,70 @@ class WinSuspendedProcess:
             pass
 
 
+class WinPdhDisk:
+    """English PDH physical-disk rate counters; telemetry, not per-process attribution."""
+
+    PDH_FMT_LARGE = 0x00000400
+
+    def __init__(self, instance: str):
+        self.instance = instance.strip()
+        self.supported = sys.platform == "win32" and bool(self.instance)
+        self.error = None
+        self.query = None
+        self.counters = {}
+        if not self.supported:
+            return
+        try:
+            class PDH_FMT_COUNTERVALUE_UNION(ctypes.Union):
+                _fields_ = [("longValue", ctypes.c_long), ("doubleValue", ctypes.c_double), ("largeValue", ctypes.c_longlong)]
+
+            class PDH_FMT_COUNTERVALUE(ctypes.Structure):
+                _fields_ = [("CStatus", ctypes.c_ulong), ("value", PDH_FMT_COUNTERVALUE_UNION)]
+            self._value_type = PDH_FMT_COUNTERVALUE
+            self.pdh = ctypes.windll.pdh
+            for name in ("PdhOpenQueryW", "PdhAddEnglishCounterW", "PdhCollectQueryData", "PdhGetFormattedCounterValue", "PdhCloseQuery"):
+                fn = getattr(self.pdh, name)
+                fn.restype = ctypes.c_ulong
+            query = ctypes.c_void_p()
+            status = self.pdh.PdhOpenQueryW(None, 0, ctypes.byref(query))
+            if status != 0:
+                raise OSError(f"PdhOpenQueryW status 0x{status:08x}")
+            self.query = query
+            for key, counter_name in (("read", "Disk Read Bytes/sec"), ("write", "Disk Write Bytes/sec")):
+                counter = ctypes.c_void_p()
+                path = rf"\PhysicalDisk({self.instance})\{counter_name}"
+                status = self.pdh.PdhAddEnglishCounterW(self.query, path, 0, ctypes.byref(counter))
+                if status != 0:
+                    raise OSError(f"PdhAddEnglishCounterW {path} status 0x{status:08x}")
+                self.counters[key] = counter
+            self.pdh.PdhCollectQueryData(self.query)
+        except Exception as exc:
+            self.error = str(exc)
+            self.close()
+            self.supported = False
+
+    def sample(self) -> dict:
+        if not self.supported or not self.query:
+            return {"read_bps": 0.0, "write_bps": 0.0, "total_bps": 0.0}
+        self.pdh.PdhCollectQueryData(self.query)
+        out = {}
+        for key, counter in self.counters.items():
+            value = self._value_type()
+            ctype = ctypes.c_ulong()
+            status = self.pdh.PdhGetFormattedCounterValue(counter, self.PDH_FMT_LARGE, ctypes.byref(ctype), ctypes.byref(value))
+            out[key + "_bps"] = float(value.value.largeValue) if status == 0 and value.CStatus == 0 else 0.0
+        out["total_bps"] = out.get("read_bps", 0.0) + out.get("write_bps", 0.0)
+        return out
+
+    def close(self) -> None:
+        if self.query:
+            try:
+                self.pdh.PdhCloseQuery(self.query)
+            except Exception:
+                pass
+            self.query = None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--output-dir", required=True)
@@ -333,6 +397,8 @@ def main() -> int:
     ap.add_argument("--max-rss-bytes", type=int, default=0)
     ap.add_argument("--max-private-bytes", type=int, default=0)
     ap.add_argument("--max-read-bps", type=float, default=0)
+    ap.add_argument("--max-physical-disk-bps", type=float, default=0, help="stop if combined physical disk read+write rate exceeds this; system-wide disk telemetry, not per-process attribution")
+    ap.add_argument("--physical-disk-instance", default="", help="Windows PhysicalDisk instance such as '2 E:'; empty disables PDH telemetry")
     ap.add_argument("--wall-limit-s", type=float, default=0)
     ap.add_argument("--min-system-available-bytes", type=int, default=0, help="stop the child if whole-system available memory falls to or below this threshold")
     ap.add_argument("--min-disk-free-bytes", type=int, default=0, help="stop the child if output-drive free space falls below this threshold")
@@ -365,6 +431,8 @@ def main() -> int:
         "disk_required_bytes_with_10pct_reserve": int(args.estimated_disk_write_bytes * 1.1),
         "max_rss_bytes": args.max_rss_bytes,
         "max_private_bytes": args.max_private_bytes,
+        "max_physical_disk_bps": args.max_physical_disk_bps,
+        "physical_disk_instance": args.physical_disk_instance,
         "min_system_available_bytes": args.min_system_available_bytes,
         "min_disk_free_bytes": args.min_disk_free_bytes,
     }
@@ -381,11 +449,12 @@ def main() -> int:
             "rss_polling_stop": args.max_rss_bytes > 0,
             "private_polling_stop": args.max_private_bytes > 0,
             "disk_read_rate_polling_stop": args.max_read_bps > 0,
+            "physical_disk_rate_polling_stop": args.max_physical_disk_bps > 0,
         },
         "unsupported_or_unenforceable_limits": [
             "polling cannot prove memory safety by itself; the job assignment race is closed only when the default suspended-before-assignment path is used and validated",
             "VRAM has no portable hard per-process limit in this guard; telemetry only unless backend allocation fails",
-            "physical SSD sectors are not per-process attributable from psutil; read bytes are process I/O counters",
+            "physical SSD sectors are not per-process attributable; PDH telemetry is system-wide per disk and integrated approximately from rate samples; psutil read bytes are process I/O counters",
             "system cache bytes are global upper-bound telemetry, not exact per-process file-backed/page-cache attribution",
             "CPU affinity uses logical processor IDs; physical-core topology must be verified separately",
         ],
@@ -411,6 +480,8 @@ def main() -> int:
     job_memory_limit = args.windows_job_memory_bytes or args.max_private_bytes or args.max_rss_bytes
     job = WinJob(job_memory_limit) if args.use_windows_job else None
     result["guard_enforcement"]["windows_job_memory_limit_bytes"] = job_memory_limit
+    physdisk = WinPdhDisk(args.physical_disk_instance)
+    result["physical_disk"] = {"instance": args.physical_disk_instance, "status": "active_english_pdh" if physdisk.supported else f"unavailable: {physdisk.error or 'not requested'}", "attribution": "system-wide physical disk, not per-process"}
     if job is not None:
         result["guard_enforcement"]["windows_job_process_memory"] = "created" if job.handle else f"unavailable: {job.error}"
     if args.use_windows_job and (job is None or not job.handle):
@@ -466,7 +537,8 @@ def main() -> int:
     cache0 = system_cache_bytes()
     rows = []
     stop_reason = None
-    peak = {"rss_bytes": 0, "private_bytes": 0, "read_bps": 0.0}
+    peak = {"rss_bytes": 0, "private_bytes": 0, "read_bps": 0.0, "physical_read_bps": 0.0, "physical_write_bps": 0.0, "physical_total_bps": 0.0}
+    physical_integrated = {"read_bytes": 0.0, "write_bytes": 0.0, "total_bytes": 0.0}
     last_io = io0
     last_t = t0
     while child.poll() is None:
@@ -479,9 +551,17 @@ def main() -> int:
         peak["rss_bytes"] = max(peak["rss_bytes"], rss)
         peak["private_bytes"] = max(peak["private_bytes"], private)
         peak["read_bps"] = max(peak["read_bps"], read_bps)
+        phys = physdisk.sample()
+        dt = max(0.0, now - last_t)
+        physical_integrated["read_bytes"] += phys["read_bps"] * dt
+        physical_integrated["write_bytes"] += phys["write_bps"] * dt
+        physical_integrated["total_bytes"] += phys["total_bps"] * dt
+        peak["physical_read_bps"] = max(peak["physical_read_bps"], phys["read_bps"])
+        peak["physical_write_bps"] = max(peak["physical_write_bps"], phys["write_bps"])
+        peak["physical_total_bps"] = max(peak["physical_total_bps"], phys["total_bps"])
         system_available = int(psutil.virtual_memory().available)
         disk_free = int(shutil.disk_usage(outdir).free)
-        rows.append({"elapsed_s": now - t0, "rss_bytes": rss, "private_bytes": private, "read_bps": read_bps, "read_bytes": int(io.read_bytes) if io else 0, "system_available_bytes": system_available, "disk_free_bytes": disk_free, "system_cache_bytes": system_cache_bytes()})
+        rows.append({"elapsed_s": now - t0, "rss_bytes": rss, "private_bytes": private, "read_bps": read_bps, "read_bytes": int(io.read_bytes) if io else 0, "system_available_bytes": system_available, "disk_free_bytes": disk_free, "system_cache_bytes": system_cache_bytes(), "physical_read_bps": phys["read_bps"], "physical_write_bps": phys["write_bps"], "physical_total_bps": phys["total_bps"], "physical_read_bytes_integral": physical_integrated["read_bytes"], "physical_write_bytes_integral": physical_integrated["write_bytes"], "physical_total_bytes_integral": physical_integrated["total_bytes"]})
         if args.max_rss_bytes and rss > args.max_rss_bytes:
             stop_reason = "rss_exceeded"
         elif args.max_private_bytes and private > args.max_private_bytes:
@@ -494,6 +574,8 @@ def main() -> int:
             stop_reason = "system_available_below_threshold"
         elif args.min_disk_free_bytes and disk_free < args.min_disk_free_bytes:
             stop_reason = "disk_free_below_threshold"
+        elif args.max_physical_disk_bps and phys["total_bps"] > args.max_physical_disk_bps:
+            stop_reason = "physical_disk_rate_exceeded"
         if stop_reason:
             job_assigned = bool(job is not None and job.handle and result["guard_enforcement"].get("windows_job_process_memory") == "assigned")
             if job_assigned and job.terminate():
@@ -510,7 +592,7 @@ def main() -> int:
         child.close_handles()
     wall = time.perf_counter() - t0
     with samples_path.open("w", newline="") as f:
-        fields = ["elapsed_s", "rss_bytes", "private_bytes", "read_bps", "read_bytes", "system_available_bytes", "disk_free_bytes", "system_cache_bytes"]
+        fields = ["elapsed_s", "rss_bytes", "private_bytes", "read_bps", "read_bytes", "system_available_bytes", "disk_free_bytes", "system_cache_bytes", "physical_read_bps", "physical_write_bps", "physical_total_bps", "physical_read_bytes_integral", "physical_write_bytes_integral", "physical_total_bytes_integral"]
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
         w.writerows(rows)
@@ -525,6 +607,7 @@ def main() -> int:
         "stderr": str(stderr_path),
         "samples": str(samples_path),
         "child_cwd_created_by_guard": str(created_dir),
+        "physical_disk_integrated_bytes_approx": {k: int(v) for k, v in physical_integrated.items()},
     })
     if stop_reason:
         result["status"] = "STOPPED_BY_GUARD"
@@ -542,6 +625,7 @@ def main() -> int:
             result["cleanup_error"] = str(exc)
     out_path = outdir / f"{args.label}_guard.json"
     result["guard_json"] = str(out_path)
+    physdisk.close()
     out_path.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
     print(json.dumps({"status": result["status"], "rc": rc, "peak": peak, "output": str(out_path)}, indent=2))
     return 0 if result["status"] == "PASS_PROCESS_EXITED" else 1

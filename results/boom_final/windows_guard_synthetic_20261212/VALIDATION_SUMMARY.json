@@ -81,13 +81,29 @@
         "min_system_available_bytes": 0,
         "min_disk_free_bytes": 0
       }
+    },
+    {
+      "label": "pdhio3",
+      "status": "PASS_PROCESS_EXITED",
+      "physical_disk": "active_english_pdh",
+      "peak_physical_write_bps": 1544377633.0,
+      "integrated_physical_write_bytes_approx": 134358572
     }
   ],
   "key_findings": [
     "Windows Job Object assigned successfully; 128 MiB private-memory job caused synthetic child MemoryError at 119 allocated MiB, peak private 127,897,600 B, while 512 MiB-job control completed 192 MiB with rc0",
     "polling-only guard stopped a separate child after RSS exceeded 128 MiB, peak RSS 141,852,672 B, demonstrating stop path but also polling overshoot",
     "guard race before job assignment remains documented; suspended-before-assignment is not yet proven",
-    "VRAM, physical SSD sectors, PCIe, file-backed cache attribution and physical-core topology remain unproven"
+    "VRAM, physical SSD sectors, PCIe, file-backed cache attribution and physical-core topology remain unproven",
+    "Corrected PDH physical disk telemetry validated nonzero: integrated write bytes approx 134.36 MB for a 128 MiB guard-created child write on physical instance 2 E:; this is system-wide disk telemetry, not per-process attribution"
   ],
-  "boundary": "synthetic validation is necessary but not sufficient for full-model or strict final gates"
+  "boundary": "synthetic validation is necessary but not sufficient for full-model or strict final gates",
+  "updated_utc": "2026-12-12T15:09:08Z",
+  "physical_disk_pdh_validation": {
+    "status": "PASS_SYSTEM_WIDE_PHYSICAL_DISK_TELEMETRY_ONLY",
+    "method": "ctypes PDH PdhAddEnglishCounterW with instance 2 E:, English counter names work on localized Russian Windows",
+    "write_test": "throttled guard-created 128 MiB child: integrated physical write bytes approximately 134,358,572 B, close to intended 134,217,728 B plus metadata/write amplification; read remained 0 because data was cache-resident",
+    "important_fix": "initial PDH value parser omitted DWORD CStatus and always read zero; corrected structure and validated nonzero write rate",
+    "boundary": "system-wide per-disk counter integrated from rate samples, not per-process attribution; cache/writeback timing means bytes are approximate"
+  }
 }

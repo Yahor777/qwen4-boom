@@ -27,6 +27,8 @@
     "weight_provider_interface": "runtime/boom_final/weight_provider_interface.json",
     "windows_coordinator_control512_guard": "results/boom_final/windows_guard_synthetic_20261212/control512_guard.json",
     "windows_coordinator_job128_guard": "results/boom_final/windows_guard_synthetic_20261212/job128_guard.json",
+    "windows_coordinator_pdhio3_guard": "results/boom_final/windows_guard_synthetic_20261212/pdhio3_guard.json",
+    "windows_coordinator_pdhio3_samples": "results/boom_final/windows_guard_synthetic_20261212/pdhio3_samples.csv",
     "windows_coordinator_synthetic_validation": "results/boom_final/windows_guard_synthetic_20261212/VALIDATION_SUMMARY.json",
     "windows_local_hands_blocker": "results/boom_final/resident_streaming_1797084334/windows_local_hands_blocker.json",
     "windows_resource_guard": "runtime/boom_final/tools/windows_resource_guard.py",
@@ -64,6 +66,7 @@
     "python3 runtime/boom_final/tools/streamed_inference_prototype.py --work-dir <work> --output <out> --stage-bytes 65536 --steps 6 --expert-slots 2 --ple-metadata-head-cap 16",
     "python3 runtime/boom_final/tools/bounded_io_microbench.py --output-dir <out> --file-size-mib 64 --stage-bytes 1048576 --slice-bytes 65536 --patterns sequential,random",
     "python3 runtime/boom_final/tools/windows_resource_guard.py --output-dir <out> --label directio --estimated-rss-bytes 268435456 --estimated-disk-write-bytes 10485760 -- python3 <abs>/bounded_io_microbench.py --output-dir <bench> --file-size-mib 64 --stage-bytes 1048576 --slice-bytes 65536 --patterns random --reuse-input",
+    "python3 runtime/boom_final/tools/windows_resource_guard.py --output-dir <out> --label pdh --estimated-rss-bytes <bytes> --physical-disk-instance \"2 E:\" --max-physical-disk-bps <bps> -- <child>  # Windows PDH telemetry is coordinator-validated but system-wide",
     "python3 -m pytest -q tests/test_boom_bounded_runtime.py tests/test_resident_streaming.py tests/test_controlled_vision_eval.py tests/test_expert_recipe_validator.py tests/test_longctx_passkey_harness.py tests/test_quant_manifest_validator.py tests/test_runtime_manifest_validator.py tests/test_worker_handoff_validator.py",
     "python3 runtime/boom_final/tools/windows_synthetic_guard_validation.py --output-dir E:\\<synthetic-dir>  # only after real Windows/Local Hands connection under coordinator lease"
   ],
@@ -121,6 +124,7 @@
   },
   "guard_enforcement_mechanism": {
     "own_tree_termination": "TerminateJobObject is used when the child is assigned to the guard-owned Job Object; psutil descendant termination is only a fallback when no job is assigned. Windows execution remains unvalidated in this session.",
+    "physical_disk_pdh": "integrated from coordinator PR55 dc5d447 without duplication; retained in merged guard alongside suspended-before-assignment changes",
     "polling": "system memory/disk stop thresholds remain telemetry/backstop, not memory-safety proof",
     "suspended_before_assignment": "implemented in this worker branch, but unvalidated because Local Hands is not connected to this cloud session",
     "synthetic_validation_suite": "windows_synthetic_guard_validation.py prepared to validate suspended assignment, unbuffered aligned I/O, process read attribution and own-tree cleanup after a real Windows/Local Hands connection",
@@ -143,7 +147,7 @@
     "ple_owner_format": "fa51d644c5bf31b3146c3e1dcb4fe3d03eb1c77681bccc415ab513241f9b93d8",
     "prototype_stdout": "77a74ac8a25b30064309397a84fa637edb78683ac367792fef6a145b80a970e1",
     "prototype_timev": "159c552c6796cb710600c469686a2c235f7811a2a28170e589b8d02507039c75",
-    "pytest_log": "21eae1d7f61262b9eb087eee4df625f78dc02f6de6918f8d578593362c6d42de",
+    "pytest_log": "1d70c64b561e3d1250cbc37026bbd8e1ff059771ca504a3baecddaab090036cc",
     "qsa_compact_slots": "2fc0ec2f425916460f1b9a404b08188d6fc5b65bacf950f81d2209f4f7959c9a",
     "resident_allocation_audit": "80f3603c2d6470fc8bb8fc35513890710cf0f36eb26ee61a5c434d4f20108c29",
     "resident_allocation_audit_tool": "9eaa21f837278ea63acecd3d0fb548b3ef0d40f7243cf86b2abaada57ab248ad",
@@ -156,9 +160,11 @@
     "weight_provider_interface": "c33020706bbebce0bf2ad1bb69869e45764b72ff34e4cbdd99d62f5800f34a93",
     "windows_coordinator_control512_guard": "9819f10a0c9650849c655ad44ea58d29423482d9955b1714633f0bdb9fb9fc92",
     "windows_coordinator_job128_guard": "91005c27805a53d986754506619e75e7cb435408af2afe7a159c00d6dafb63ed",
-    "windows_coordinator_synthetic_validation": "036d370fb6641a85b904e80e99b0fe977749429eddfe92047a3bb990653b139b",
+    "windows_coordinator_pdhio3_guard": "ca5180a44b774bd94a30fe3f77dfe98ecfc9bd78adf7e97c45514fe9ca071dc7",
+    "windows_coordinator_pdhio3_samples": "9d1fd40337b7484c67b1ea121c8efebce8fc327dbfa67418b9237663f8d70b57",
+    "windows_coordinator_synthetic_validation": "ad6f481f8381d67ddd3e519b9df90445b76255a88ebc95d8b7ce70fe69d4159b",
     "windows_local_hands_blocker": "68677ee5c0fbe79187b1ad5f1ad06e3bf88acca67850ea5b7f1e6bd76b8cf8f5",
-    "windows_resource_guard": "b0803611b3f93ea01c3b309286d9667be3209be9eacc6a0a4b8aa15ee5c78649",
+    "windows_resource_guard": "f48afec2db592646c5303e4183b868cc596b692a8e46408483b7ac3447b25e30",
     "windows_synthetic_guard_validation": "ab09ce11f4a68b322d50e81a3768fa26842887f55a09edb019b05d10909a0286"
   },
   "hypothesis": "Actual resident execution can be bounded only if per-token expert/PLE payloads are random-accessed into fixed slots with eviction/backpressure, rather than materializing complete expert tensors or PLE tables. Distinct compact QSA raw+pooled slots can reduce indexer bytes exactly, but full llama.cpp integration and Windows hard enforcement remain unproven.",
@@ -167,7 +173,7 @@
     "Python/numpy prototype is an execution-contract consumer, not model architecture/speed/quality evidence",
     "Linux direct-I/O measurements are not Windows proof",
     "baseline Windows Job Object hard cap is coordinator-proven synthetically, but this worker suspended-before-assignment race closure is not yet Windows-validated",
-    "file-backed/page-cache exact attribution, physical SSD sectors, physical-core topology, RX570 VRAM/PCIe attribution all remain unproven",
+    "file-backed/page-cache exact attribution, per-process physical SSD sector attribution, PCIe, physical-core topology, RX570 VRAM attribution all remain unproven",
     "strict 100+ accepted tok/s is not addressed by this prototype; dense active logical bytes/token remain far above SSD budget",
     "compact QSA distinct slots are Python controls only, not ggml/CUDA/Vulkan kernels or long-context token control"
   ],
@@ -250,7 +256,7 @@
           "method": "global OS file-cache bytes sampled in parallel; useful as an upper-bound/no-change signal but not exact per-process attribution"
         }
       },
-      "pytest": "32 passed in 6.34s for bounded-runtime/resident-streaming and available validator tests on Linux cloud VM; full tests requiring torch were not collected because torch is not installed",
+      "pytest": "32 passed in 6.37s after merging PR55 dc5d447 PDH update; bounded-runtime/resident-streaming and available validator tests on Linux cloud VM",
       "streamed_inference_balanced": {
         "buffered_read_bytes": 0,
         "controlled_resident_bound_bytes": 3035136,
@@ -325,6 +331,13 @@
         "polling_only_peak_rss_bytes": 141852672,
         "remaining_gap": "baseline used the pre-existing launch path; race-before-assignment/suspended creation was not proven",
         "status": "PASS_SYNTHETIC_WINDOWS_GUARD_ONLY"
+      },
+      "windows_physical_disk_pdh_coordinator": {
+        "boundary": "corrected English PDH counter telemetry on localized Windows; system-wide per-disk rate integration, not per-process sector attribution",
+        "guard_created_child_write_bytes_target": 134217728,
+        "integrated_physical_write_bytes_approx": 134358572,
+        "physical_disk_instance": "2 E:",
+        "status": "PASS_SYNTHETIC_WINDOWS_PDH_ONLY"
       }
     }
   },
@@ -343,7 +356,7 @@
   ],
   "schema": "qwen4boom.worker-handoff.v1",
   "session_id": "devin-8d85b703a7e7472f9e37da15bb1ce364",
-  "ssd_physical_counter_method": "UNPROVEN: Linux process read bytes and noisy whole-machine disk deltas measured; physical per-process Windows sectors unavailable",
+  "ssd_physical_counter_method": "PARTIAL WINDOWS PROOF INTEGRATED: coordinator PDH implementation uses PdhAddEnglishCounterW with instance \"2 E:\" and correct PDH_FMT_COUNTERVALUE CStatus layout; approx 134,358,572 physical write bytes integrated for guard-created 128 MiB write child. Boundary: system-wide per-disk rate integration, not per-process sector attribution.",
   "status": "INCONCLUSIVE",
   "stop_thresholds": {
     "guard_cli_flags": "--min-system-available-bytes/--min-disk-free-bytes plus optional RSS/private/read-rate polling stops",
@@ -366,7 +379,7 @@
   "unsupported_or_unenforceable_limits": [
     "suspended-before-assignment validation not executed in this cloud session because Local Hands tooling is not connected",
     "file-backed/page-cache exact attribution unavailable; only noisy global OS cache telemetry implemented",
-    "physical SSD sectors unavailable here",
+    "physical SSD PDH telemetry is system-wide per disk, not per-process sector attribution",
     "physical-core topology unavailable here",
     "VRAM/RX570 driver attribution unavailable here",
     "full-model integration absent by design and prohibition"

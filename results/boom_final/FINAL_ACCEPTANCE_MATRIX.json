@@ -34,25 +34,25 @@
       "gate": "vram",
       "requirement": "<=3 GiB",
       "status": "PARTIAL_MEASURED",
-      "best": "Vulkan cache0 peak process dedicated 2.904 GiB",
+      "best": "RX570 DXGI dedicated memory 8,531,038,208 B; Vulkan cache0 peak process dedicated 2.904 GiB",
       "evidence": "ready_profile.json measured_speed_windows_rx570.vulkan_cache0",
-      "gap": "not whole-device/system attribution and not joint with RAM/SSD/speed"
+      "gap": "process/device counter mapping and strict <=3 GiB joint enforcement not proven"
     },
     {
       "gate": "cpu",
       "requirement": "<=2 physical cores, SMT reported",
       "status": "PARTIAL_MEASURED",
-      "best": "benchmarks used 4 logical threads pinned to logical processors 0-3, interpreted as 2 physical cores+SMT",
-      "evidence": "ready_profile.json",
-      "gap": "physical topology enforcement not proven"
+      "best": "CPU topology measured: logical processors 0-3 exactly two physical cores with both SMT siblings; prior benchmarks used logical 0-3",
+      "evidence": "windows_hardware_topology_probes_20261212.json",
+      "gap": "affinity enforcement under all runtimes still needs validation; physical topology itself now confirmed"
     },
     {
       "gate": "ssd",
       "requirement": "<=100 MB/s physical SSD traffic",
       "status": "FAIL_OR_UNPROVEN",
-      "best": "strict arithmetic budget 1 MB/output token; current logical active scan ~1.87 GB/target scan before amplification",
-      "evidence": "STRICT_STREAMING_FEASIBILITY_ARITHMETIC.json",
-      "gap": "requires simultaneous dynamic/low-bit execution, exact amortization, near-1x physical reads"
+      "best": "Corrected PDH physical disk telemetry validated synthetically: 128 MiB child write -> approx 134.36 MB integrated physical write bytes on E:; full-model traffic still far/unsafe under stock mmap",
+      "evidence": "windows_guard_synthetic_20261212/VALIDATION_SUMMARY.json",
+      "gap": "system-wide rate integration is not per-process attribution; strict <=100 MB/s final enforcement and full-model measured traffic unresolved"
     },
     {
       "gate": "speed",
@@ -124,5 +124,5 @@
     ]
   },
   "boundary": "This matrix is a coordinated evidence index. PARTIAL means some measurement exists but the simultaneous original acceptance profile is not proven.",
-  "updated_utc": "2026-12-12T14:49:46Z"
+  "updated_utc": "2026-12-12T15:09:08Z"
 }
