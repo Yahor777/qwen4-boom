@@ -216,7 +216,7 @@
     "status": "ANALYTICAL_FIRST_ORDER",
     "summary": "SSD budget at strict gate is 1 MB/output token. Even routed experts alone require extreme simultaneous compression/dynamic width and exact multi-token amortization; dense/output/router/PLE/KV are additional. This dominates candidate selection beyond package bytes."
   },
-  "updated_utc": "2026-12-12T14:38:12Z",
+  "updated_utc": "2026-12-12T16:02:02Z",
   "devin2_real_bf16_same_byte_mixedbit_pilot": {
     "artifact": "results/devin2/CONTROLLED_PILOT_RESULTS.md",
     "integration_review": "results/boom_final/INTEGRATION_REVIEW_DEVIN2_QUALITY.json",
@@ -262,5 +262,77 @@
     "artifact": "results/boom_final/devin2_recipe_execution_bytes_legacyfreq.json",
     "status": "DIAGNOSTIC_NOT_REAL_BF16_CAPTURE",
     "summary": "same-package-byte mixed-bit recipe has nonuniform execution traffic: L10 +6.0% expected routed bytes/token under legacy frequency counts; mean +1.2% across pilot layers. Worker must measure exact real-BF16 split frequencies."
+  },
+  "devin2_execution_byte_revision": {
+    "status": "MEASURED_LOCAL_EXACT_BF16_ROUTING_FREQUENCY_NOT_DOWNSTREAM",
+    "mixed_13up17down_routed_ratio_vs_uniform_test": {
+      "layer0": 1.0503,
+      "layer10": 1.0684,
+      "layer20": 1.0721,
+      "layer39": 1.0553
+    },
+    "equal_execution_byte_verdict": "mixed slightly wins l0, loses l10/l20, wins l39; no whole-model conversion decision",
+    "boundary": "local mixture error only, not downstream PPL/KLD"
+  },
+  "devin2_h5b_grouped_gptq": {
+    "status": "REJECTED_LOCAL_REAL_ACTIVATION_NOT_DOWNSTREAM",
+    "layer": 10,
+    "gptq3g128_test_rel": 0.05594885469345961,
+    "rtn3g128_test_rel": 0.08266464165783555,
+    "q3k_test_rel": 0.03782,
+    "bytes_ratio_vs_q3k": 0.9454545454545454,
+    "interpretation": "real compensation over RTN but worse than q3_K; no conversion"
+  },
+  "devin2_h5c_grouped_gptq2": {
+    "status": "REJECTED_LOCAL_REAL_ACTIVATION_NOT_DOWNSTREAM",
+    "gptq2g128_test_rel": 0.329,
+    "rtn2_control_test_rel": 0.491,
+    "q2k_test_rel": 0.146,
+    "bytes_note": "14% fewer bytes than q2_K",
+    "interpretation": "real compensation vs RTN but q2_K dominates; simple PTQ rounding exhausted"
+  },
+  "dynamic_channel_probe": {
+    "status": "REJECTED_CURRENT_PROBE_NOT_ORACLE",
+    "layer10_oracle_k384_mixture_rel": 0.03266364336013794,
+    "best_probe_k384_mixture_rel": 0.234578341245651,
+    "interpretation": "possible execution-byte reduction exists only under near-oracle selection; current predictor quality is insufficient"
+  },
+  "autoexperts_denseq4": {
+    "status": "REJECTED_MEASURED_DOWNSTREAM",
+    "package_bytes": 18791108992,
+    "active_weight_mib_per_token": 1847.928,
+    "heldout_ppl": 6.2169,
+    "teacher_kld_2chunk": 0.313885,
+    "interpretation": "worse quality than q3d6 despite modest active reduction; not a candidate"
+  },
+  "devin2_h6_imatrix_fixed_type": {
+    "status": "POSITIVE_LOCAL_NOT_INCREMENTAL_TO_BFIMATRIX_FALLBACK",
+    "bytes_delta": 0,
+    "execution_cost_delta": 0,
+    "q2_error_improvement_by_layer": {
+      "0": "33%",
+      "10": "29%",
+      "20": "28%",
+      "39": "43%"
+    },
+    "q3_error_improvement_by_layer": {
+      "0": "20%",
+      "10": "14%",
+      "20": "14%",
+      "39": "24%"
+    },
+    "interpretation": "activation-aware fixed-type encoding genuinely shifts the local error frontier, but production fallback already uses imatrix and strict active-byte gap remains"
+  },
+  "exactfull_integrated_mtp_nmax2": {
+    "status": "EXACT_SMALL_CPU_BUT_TRAFFIC_FAR_FROM_STRICT",
+    "measured_exactness": "3/3 token/content in two independent runs",
+    "measured_scan_counts": "64 outputs in 26 target scans +45 draft tokens for first two fixed prompts; 38+56 for Russian prompt",
+    "analytical_logical_weight_traffic_mib_per_output": {
+      "english_math_code": 1074.7,
+      "russian": 1511.3,
+      "baseline_one_trunk_scan_per_output": 1971.754,
+      "strict_budget": 1.0
+    },
+    "measured_speed": "approximately break-even cloud CPU exactfull, not RX570"
   }
 }

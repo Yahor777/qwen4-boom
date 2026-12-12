@@ -50,9 +50,9 @@
       "gate": "ssd",
       "requirement": "<=100 MB/s physical SSD traffic",
       "status": "FAIL_OR_UNPROVEN",
-      "best": "PDH physical disk telemetry validated on Windows; direct bounded synthetic IO on Linux has zero buffered/fallback bytes; merged Windows guard measured approx 67.11 MB physical writes for 64 MiB synthetic child",
+      "best": "PDH physical disk telemetry validated on Windows; exact MTP nmax2 measured scan counts imply idealized logical weight traffic about 1074.7-1511.3 MiB/output before physical amplification",
       "evidence": "INTEGRATION_REVIEW_DEVIN3_RESIDENT_STREAMING.json; resident_streaming_1797084334/windows_validation/pdh_merged_guard.json",
-      "gap": "system-wide rate integration is not per-process attribution; strict <=100 MB/s final full-model measured traffic unresolved"
+      "gap": "strict 1 MiB/output budget remains roughly three orders away; per-process physical traffic and bounded full-model integration unresolved"
     },
     {
       "gate": "speed",
@@ -66,9 +66,9 @@
       "gate": "quality",
       "requirement": "near/noninferior BF16 teacher",
       "status": "MEASURED_FAIL_OR_UNPROVEN",
-      "best": "BF16 PPL 5.4098; hybrid fallback PPL 5.8641 KLD 0.217780; q3d6 KLD 0.215371",
+      "best": "BF16 PPL 5.4098; hybrid fallback PPL 5.8641 KLD 0.217780; q3d6 KLD 0.215371; densemix2 PPL 5.9003 KLD 0.241962 diagnostic",
       "evidence": "CANONICAL_TEACHER_EVAL_MANIFEST.json; quant manifests",
-      "gap": "quality gap remains; task-level noninferiority not proven"
+      "gap": "quality gap remains; broad q3 dense and raw IQ1 output compression measured rejected; current same-package mixed-bit expert recipe increases routed execution bytes/token and is not conversion-ready"
     },
     {
       "gate": "context128k_1m",
@@ -89,26 +89,26 @@
     {
       "gate": "vision",
       "requirement": "functional vision and quality near teacher",
-      "status": "FUNCTIONAL_SMOKE_ONLY",
-      "best": "real synthetic image request passed on Windows/RX570; controlled harness added but not run",
+      "status": "FUNCTIONAL_SMOKE_PASS_NOT_QUALITY_PROOF",
+      "best": "controlled Linux CPU synthetic eval PASS 6/6 with exact model/mmproj hashes; prior real synthetic image request also passed on Windows/RX570",
       "evidence": "ready_profile.json; eval_vision_controlled.py",
-      "gap": "controlled vision eval and BF16 comparison not run"
+      "gap": "synthetic smoke only; no broad vision benchmark, no BF16 teacher comparison, no strict-resource vision run"
     },
     {
       "gate": "offline",
       "requirement": "offline package/download then run offline",
       "status": "PARTIAL",
-      "best": "release boom-final-20261212-c exists publicly; manifest hash matches pinned value and all file/part asset size+sha256 metadata match",
+      "best": "release boom-final-20261212-c exists publicly; manifest hash and asset metadata match; already present Windows E: fallback model+mmproj exactly match release SHA256",
       "evidence": "results/boom_final/release_asset_verification_boom_final_20261212_c.json",
-      "gap": "full clean-directory offline validation incomplete"
+      "gap": "full clean-directory offline assembly validation incomplete; runtime strict gates unaffected"
     },
     {
       "gate": "exact_mtp",
       "requirement": "if acceleration/MTP used, exact token IDs vs same checkpoint",
-      "status": "FAIL_OR_INCONCLUSIVE",
-      "best": "small selective-control integrated MTP exact 3/3 short only; owner audit says not default/long proof",
+      "status": "SMALL_CPU_EXACT_PASS_NOT_FULL_PROOF",
+      "best": "integrated full-vocab MTP exact token/content 3/3 for nmax1 and nmax2; nmax2 repeated exact in two independent runs under exactfull CPU kernel environment with fixed IDs/model/binary/component hashes",
       "evidence": "kernel_invariance/decision.json",
-      "gap": "fixed IDs+binary/flags/checkpoint attribution and long-context proof missing"
+      "gap": "short fixed-prompt cloud CPU only; exactfull speed approximately break-even, default kernels not exact, long context/concurrency/RX570/strict resources unproven"
     }
   ],
   "summary": {
@@ -124,5 +124,11 @@
     ]
   },
   "boundary": "This matrix is a coordinated evidence index. PARTIAL means some measurement exists but the simultaneous original acceptance profile is not proven.",
-  "updated_utc": "2026-12-12T15:15:05Z"
+  "updated_utc": "2026-12-12T16:02:02Z",
+  "latest_measured_pivots": {
+    "execution_byte_pareto": "same-package mixed expert recipe +5.0/+6.8/+7.2/+5.5 percent routed B/token on layers 0/10/20/39; mixed loses equal-execution-byte chord on middle layers and wins layer39, so no full conversion",
+    "dense_compression": "broad q3 dense backbone PPL 8.8612/KLD 0.533147 and raw IQ1 output head PPL 7.7430 measured rejected",
+    "exactness": "adding DISABLE_TILED_FA made selective long incremental/prefill control 2/2; not MTP proof",
+    "runtime_guard": "Windows synthetic guard passes suspended Job Object, unbuffered IO, own-job termination and PDH telemetry; not full-model proof"
+  }
 }

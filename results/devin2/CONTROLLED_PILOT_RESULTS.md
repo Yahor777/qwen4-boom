@@ -43,3 +43,115 @@ eligibility symmetric (>=32 train assignments), up/down lists mutually exclusive
   validation: x@router^T vs dumped logits max err 5.2e-6; ids exact; norm weights exact 6e-8.
 - scripts in runtime/boom_final/tools/devin2_*.py (mirror of /home/ubuntu/work/devin2 pipeline)
 - machine-readable artifacts: pilot_select_results.json per layer, h1/h2 gate jsons, manifests.
+
+## Update 2026-12-12 evening: frontier saturation (layer 10, same-bytes quota-matched)
+
+Deeper mixes at EXACTLY uniform-q3 bytes keep improving:
+
+| n4↑/n2↓ | bytes/expert-layer | test rel |
+|---|---|---|
+| 0/0 uniform q3 | 0.346 GB | 0.0378 |
+| 13/17 | 0.346 | 0.0291 |
+| 26/34 | 0.346 | 0.0256 |
+| 39/51 | 0.346 | 0.0233 |
+| 64up/0down (higher budget) | 0.373 | 0.0166 |
+
+Gain monotone in mixing depth at fixed bytes; saturation point being measured (64/84, 90/118, 128/168 pending).
+
+## H3 rejected: input subspace projection
+
+Projecting expert inputs to rank-k PCA subspace (256-2048 wide) and back: at k=1536 (25% byte saving) error is 3.7x baseline — strictly dominated; rejected at gate without downstream cost.
+
+## H2 update: GPTQ sign bug fixed, still rejected
+
+After correcting error-propagation sign (validated on synthetic), GPTQ b3 achieves train-set improvement but heldout covariance evaluation collapses (null-space overfitting) and at honest byte accounting loses to ggml q3_K. Rejected; error-compensated rounding benefits real in principle, but simple per-expert GPTQ is not a winning hypothesis under downstream-evaluable metrics.
+
+## Update 2: execution-byte Pareto (exact BF16 routing frequencies)
+
+Coordinator catch confirmed and quantified on real capture data. Routed bytes/token per layer,
+frequency-weighted from actual top8 assignments (document-disjoint test split):
+
+- uniform q3 reference: 10,813,440 B/token all layers
+- 13up/17down recipe: +5.0% (l0) to +7.2% (l20) routed bytes — package-byte equality was hiding execution cost
+- deep mixes (39up/51down, same package bytes): +8.6% to +14.9% routed bytes
+
+Equal-execution-byte comparison (mixed greedy vs uniform q2/q3/q4 chord, log-error interpolation):
+
+| layer | best mixed-vs-chord ratio | verdict |
+|---|---|---|
+| 0 | 0.88-0.98x | mixed slightly wins |
+| 10 | 1.02-1.7x | mixed LOSES to chord |
+| 20 | 1.01-1.46x | mixed LOSES to chord |
+| 39 | 0.69-0.78x | mixed wins 22-31% |
+
+Conclusion: the package-byte mixed-bit win is substantially an execution-cost artifact on middle layers;
+on the final layer the win survives honest accounting. Layer heterogeneity dominates. Allocation research
+direction de-prioritized; execution-aware greedy (benefit per routed byte) tested — lands close to chord,
+no free lunch. Positive path: improve error AT FIXED TYPE (activation-aware rounding) — H5 honest GPTQ
+eval in progress.
+
+## Update 3: activation-aware rounding honest evals (real mixture activations, not covariance proxies)
+
+- H5 naive per-row affine GPTQ3: test rel 0.0997 vs q3_K 0.0378 — 2.6x WORSE. Per-row grid without grouping is encoding-crippled; not a fair GPTQ test. Superseded by H5b grouped test.
+- H4 additive low-rank residual correction (rank 27 = q4-upgrade byte cost, GPU/CPU-trained on train rows only):
+  corrections reduce error vs plain q3 in most experts, but error-reduction-per-byte is 0.12-1.0x of plain q4 upgrade
+  (median ~0.4). REJECTED: at equal bytes, type upgrades dominate trained corrections in the PTQ regime.
+
+## Update 4: grouped GPTQ honest result + strict-gate redirect
+
+H5b grouped GPTQ3 (group=128, 3.25bpw, 5.5% fewer bytes than q3_K): test rel 0.0560 vs grouped-RTN control
+0.0827 vs q3_K 0.0378. Error compensation is REAL (32% improvement over RTN at identical encoding) but
+insufficient to overcome ggml k-quants' superblock encoding advantage at 3bpw. REJECTED at 3bpw.
+Decisive strict-gate test moved to 2bpw territory (H5c): strict 1MB/token budget makes all >=3bpw work
+irrelevant for the actual acceptance gate; only <=2.5bpw width512 or <=1.25bpw width256 points matter
+(coordinator STRICT_STREAMING arithmetic).
+
+## Update 5: H5c decisive at 2bpw + program-level conclusion
+
+H5c grouped GPTQ2 (2.25bpw, 14% fewer bytes than q2_K): test rel 0.329 vs RTN2 control 0.491 vs q2_K 0.146.
+Error compensation again real (~33% vs RTN) but k-quants dominate by 2.2x. FINAL: simple-grid error-compensated
+rounding cannot beat ggml k-quants at any bitrate; the encoding itself (superblock nonlinear grids) is the
+bottleneck. PTQ-allocation and PTQ-rounding research directions are exhausted with hard negatives.
+Remaining candidates for the strict gate: (a) imatrix-weighted k-quants at fixed type (H6 running),
+(b) width/architecture-level changes — outside PTQ, (c) genuinely trained methods (teacher-logit QAT) —
+beyond PTQ scope and time.
+
+## Update 6 FINAL: H6 imatrix-weighted k-quants — POSITIVE, production-transferable
+
+Honest controlled eval (same type, same bytes, real BF16 teacher activations, train-only importance,
+document-disjoint test). Corrected per-layer baselines:
+
+| layer | q2 plain -> imatrix | q3 plain -> imatrix |
+|---|---|---|
+| 0 | 0.0534 -> 0.0357 (-33%) | 0.0140 -> 0.0112 (-20%) |
+| 10 | 0.1461 -> 0.1042 (-29%) | 0.0378 -> 0.0324 (-14%) |
+| 20 | 0.1754 -> 0.1257 (-28%) | 0.0450 -> 0.0386 (-14%) |
+| 39 | 0.1159 -> 0.0658 (-43%) | 0.0308 -> 0.0233 (-24%) |
+
+CRITICAL production-transfer control: GLOBAL imatrix (single importance vector per fused tensor,
+exactly what llama-quantize applies) gives 28.0%/13.7% on l10 vs per-expert-conditional 28.7%/14.4% —
+the win does NOT depend on per-expert importance. Conversion-ready.
+
+Caveats: (1) production KarLex fallback already uses bf16-imatrix quantization — this is the first honest
+magnitude measurement with proper controls, not a new capability; (2) even q3+imatrix remains far above
+q4-plain error; imatrix shifts the frontier but does not close the strict-gate gap; (3) importance was
+computed from BF16-teacher train rows — production imatrix uses quantized-model calibration, small
+distribution shift possible.
+
+## Session-level synthesis (all hypotheses)
+
+| hypothesis | verdict | evidence |
+|---|---|---|
+| mixed-bit allocation (package bytes) | WIN but artifact | pareto_exec_l*.json |
+| mixed-bit allocation (execution bytes) | layer-dependent: loses l10/l20, wins l39 | exec_bytes/pareto |
+| MRCA exact-marginal vs independent | NULL (equal) | pilot_select per layer |
+| H1 Hadamard rotation | REJECTED (1-6%) | h1_rotation_gate.json |
+| H2/H5 GPTQ simple-grid 2/3bpw | REJECTED vs k-quants (2-2.6x worse) | h5b/h5c jsons |
+| — but compensation vs RTN control | REAL ~32% at both bitrates | same |
+| H3 input subspace projection | REJECTED (3.7x per byte) | h3 gate |
+| H4 low-rank residual correction | REJECTED (median 0.43x q4-per-byte) | h4 json, 32 experts |
+| H6 imatrix k-quants fixed-type | WIN 14-43%, production-transferable | h6 corrected json |
+
+Direction for the strict 1MB/token gate: no PTQ-only method suffices. Execution-byte accounting kills
+allocation games; encoding improvements (imatrix) help but are incremental. Remaining paths:
+dynamic width/execution layout (bytes per read), or true teacher-logit QAT — both outside PTQ scope.

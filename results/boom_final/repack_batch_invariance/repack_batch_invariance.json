@@ -1,0 +1,271 @@
+{
+  "status": "PASS for localized repack kernel hypothesis; INCONCLUSIVE for end-to-end MTP speedup",
+  "decision": "NEEDS_DOWNSTREAM_INTEGRATION_BEHIND_DEFAULT_OFF_FLAG",
+  "date_utc": "2026-12-12T15:11:40Z",
+  "hypothesis": "Q4_K CPU_REPACK selects GEMV for batch sizes 1-3 and GEMM for batch size >=4. The default GEMV defers float scale application until the end of each QK_K superblock, while GEMM applies float FMA per two-subblock group. This changes floating-point reduction granularity and makes otherwise identical token prefixes diverge bitwise after chunk boundaries 1,2,3,5,17; boundaries 4,8,16,32 remain exact because both sides use GEMM. Fixed-order GEMV that applies the same two-subblock float FMA granularity matches GEMM bitwise.",
+  "formula": "q4_K superblock output difference is reduction-order-only: default GEMV computes sum_k float(sum_int_subblocks(k))*scale_k, fixed GEMV/GEMM compute sum_k sum_group float(int_group)*scale_group; integer arithmetic is exact, float rounding is not associative.",
+  "upstream": "ggml-org/llama.cpp pinned commit 59b716523f1ba73be12a9f0f51eb4c072b7fa523 plus local runtime patches",
+  "checkpoint": {
+    "path": "/home/ubuntu/models/release-20261212-a/Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf",
+    "size_bytes": 18795708096,
+    "sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2"
+  },
+  "runtime_patch": {
+    "path": "runtime/boom_final/patches/llama-cpu-repack-q4k-batch-invariance.patch",
+    "sha256": "5cce0420194f237b93f00aacb72b0b15563966cb3f636bea7c42de704c3a3e2d",
+    "flag": "GGML_CPU_REPACK_BATCH_INVARIANT",
+    "default": "OFF"
+  },
+  "kernel_test": {
+    "path": "runtime/boom_final/tools/test_repack_q4k_kernel.cpp",
+    "sha256": "1ce9146de8f3db23f993aa75d9497cc4e24eea5ed2ac015dc7c670f8c136413f",
+    "real_weight_tensor": "blk.0.attn_qkv_gate.weight",
+    "tensor_type": "Q4_K",
+    "tensor_dims": [
+      2048,
+      12288
+    ],
+    "tensor_size_bytes": 14155776,
+    "tested_rows": 128,
+    "tested_weight_bytes": 147456
+  },
+  "binaries": {
+    "native_server": {
+      "path": "/home/ubuntu/build-llama-qwen4/bin/llama-server",
+      "sha256": "f1c4441aec5914c31bc48dc7488dfb2616ff42d740b0826c2d389df6d572d71f"
+    },
+    "avx2_server": {
+      "path": "/home/ubuntu/build-llama-qwen4-avx2/bin/llama-server",
+      "sha256": "e7e559821052bf3b9500f5eae0d0599d44ded668321737932cb9f08e411df152"
+    }
+  },
+  "fixed_token_ids": {
+    "prompt_len17": [
+      3710,
+      369,
+      220,
+      16,
+      22,
+      2942,
+      220,
+      17,
+      18,
+      30,
+      21134,
+      440,
+      1132,
+      279,
+      1534,
+      1324,
+      13
+    ],
+    "generated_first32": [
+      271,
+      18,
+      24,
+      16,
+      13,
+      3437,
+      369,
+      220,
+      16,
+      22,
+      2942,
+      220,
+      17,
+      18,
+      30,
+      220,
+      18,
+      24,
+      16,
+      13,
+      59670,
+      1445,
+      763,
+      328,
+      38,
+      9221,
+      23,
+      42,
+      487,
+      328,
+      7593,
+      763
+    ]
+  },
+  "measurements": {
+    "isolated_kernel": {
+      "default_avx512": "GEMV vs GEMM mismatches in all tested B4/8/16 rows, max abs diff up to 6.10351562e-05",
+      "fixed_avx512": "0/128 mismatched columns for rows 0-3 at B4/B8/B16",
+      "default_avx2": "GEMV vs GEMM mismatches in all tested B4 rows, max abs diff up to 6.10351562e-05",
+      "fixed_avx2": "0/128 mismatched columns for rows 0-3 at B4/B8/B16"
+    },
+    "direct_chunk_exactness": {
+      "fixed_reduction_exactfull_NTH4_boundaries": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "5": true,
+        "17": true,
+        "compared_values": 248320,
+        "bitwise_equal": true
+      },
+      "avx2_exactdisable_short_boundaries": {
+        "1": true,
+        "5": true,
+        "17": true
+      },
+      "ablations": {
+        "repack_only": false,
+        "repack_plus_tiled_mm": false,
+        "repack_plus_llamafile": false,
+        "repack_tiled_llamafile": true,
+        "exactdisable_without_repack": false,
+        "exactdisable_with_repack": true
+      }
+    },
+    "long_natural_context": {
+      "prompt_tokens": [
+        704,
+        743
+      ],
+      "generated_greedy_tokens": 64,
+      "without_fa_controls": {
+        "exact": [
+          false,
+          false
+        ],
+        "firstdiff": [
+          16,
+          8
+        ]
+      },
+      "with_tiled_fa_and_split_fa_disabled": {
+        "exact": [
+          true,
+          true
+        ],
+        "firstdiff": [
+          32,
+          32
+        ],
+        "note": "positive evidence only, two prompts are not proof of robustness",
+        "repeat_exact": [
+          true,
+          true
+        ],
+        "repeat_note": "independent repeat also exact 2/2"
+      },
+      "without_split_fa_disable_but_with_tiled_fa_disable": {
+        "exact": [
+          false,
+          false
+        ],
+        "firstdiff": [
+          4,
+          2
+        ],
+        "conclusion": "both tiled-FA and split-FA controls are empirically required in this harness"
+      }
+    },
+    "speed_avx512_n12_short": {
+      "default": {
+        "prefill49_s": 1.211023,
+        "decode1_ms": 67.382023
+      },
+      "repack_only": {
+        "prefill49_s": 1.477134,
+        "decode1_ms": 69.961966
+      },
+      "exactforce": {
+        "prefill49_s": 2.297729,
+        "decode1_ms": 262.327272
+      },
+      "exactdisable_no_fa_controls": {
+        "prefill49_s": 1.55886,
+        "decode1_ms": 69.483265
+      },
+      "note": "single VM measurement; 32-core Xeon cloud, not Ryzen target evidence"
+    },
+    "thread_invariance": {
+      "boundary1_exactfull": {
+        "NTH1": "0/248320 bitwise equal",
+        "NTH8": "0/248320 bitwise equal",
+        "NTH12": "0/248320 bitwise equal"
+      }
+    },
+    "speed_avx2_n12_longctx": {
+      "default": {
+        "prefill768_s": 22.17794,
+        "decode1_ms": 75.143041
+      },
+      "exactshort_no_fa_controls": {
+        "prefill768_s": 26.508313,
+        "decode1_ms": 69.840375
+      },
+      "exactfull": {
+        "prefill768_s": 26.830767,
+        "decode1_ms": 122.455992
+      },
+      "useref": {
+        "prefill768_s": 27.899487,
+        "decode1_ms": 67.305589
+      },
+      "note": "single-run cloud AVX2 diagnostic; decode batch1 does not use tiled GEMM, so reference/decode costs can look similar; not target hardware evidence"
+    },
+    "useref_exactness_control": {
+      "boundary1": "248320/248320 mismatch, maxdiff 3.32290959",
+      "boundary5": "248320/248320 mismatch, maxdiff 3.28129673",
+      "conclusion": "GGML_CPU_USE_REF alone is not a reproducible exact configuration for this checkpoint because it does not control CPU_REPACK GEMV/GEMM shape divergence"
+    }
+  },
+  "exact_environment": {
+    "GGML_CPU_REPACK_BATCH_INVARIANT": "1",
+    "GGML_CPU_DISABLE_TILED_MM": "1",
+    "GGML_CPU_DISABLE_TILED_MMID": "1",
+    "GGML_CPU_DISABLE_LLAMAFILE": "1",
+    "GGML_CPU_DISABLE_TILED_FA": "1",
+    "GGML_CPU_DISABLE_SPLIT_FA": "1"
+  },
+  "byte_ledger": {
+    "checkpoint_file_bytes": 18795708096,
+    "q4k_qkvz_tensor_bytes": 14155776,
+    "kernel_test_weight_bytes": 147456,
+    "claimed_read_bytes_per_decode_token": null,
+    "note": "No SSD bytes/token or target-hardware traffic claim is made; this artifact only fixes measured floating-point batch-shape divergence."
+  },
+  "resources": {
+    "vm": "Intel Xeon Platinum 8259CL, 32 vCPU, 125.8 GiB RAM, NVIDIA T4 present but unused for CPU tests",
+    "threads_tested": [
+      1,
+      4,
+      8,
+      12
+    ]
+  },
+  "limitations": [
+    "`GGML_CPU_USE_REF=1` alone fails direct boundary 1/5 in this checkpoint; it is not a substitute for the repack fix here.",
+    "Only x86 q4_K repack GEMV is patched; other quant kernels may have analogous shape-order divergence.",
+    "FA disable requirements are established empirically for two long prompts, but split-FA vs tiled-FA operator attribution remains open.",
+    "No MTP integrated proof, no sampling distribution proof, no Vulkan proof, no 128K-context proof, no Ryzen/RX570 measurement.",
+    "Speed measurements are cloud Xeon diagnostics and must not be represented as target hardware results."
+  ],
+  "commands": {
+    "extract_weight": "python3 -c \"f=open(checkpoint,'rb');f.seek(3531254976);open('q4k_qkvz_full.bin','wb').write(f.read(14155776))\"",
+    "kernel_test": "./test_repack_q4k_kernel q4k_qkvz_full.bin; GGML_CPU_REPACK_BATCH_INVARIANT=1 ./test_repack_q4k_kernel q4k_qkvz_full.bin",
+    "direct_chunk": "SPLIT=<1|2|3|5|17> NTH=4 GGML_CPU_REPACK_BATCH_INVARIANT=1 GGML_CPU_DISABLE_TILED_MM=1 GGML_CPU_DISABLE_TILED_MMID=1 GGML_CPU_DISABLE_LLAMAFILE=1 GGML_CPU_DISABLE_TILED_FA=1 GGML_CPU_DISABLE_SPLIT_FA=1 ./test_chunk_state_invariance",
+    "long_context": "env exact_environment python3 runtime/boom_final/tools/test_longctx_incremental_vs_prefill.py exactdisable_fa"
+  },
+  "raw_files": [
+    "repack_kernel_default.txt",
+    "repack_kernel_fixed.txt",
+    "repack_kernel_default_avx2.txt",
+    "repack_kernel_fixed_avx2.txt",
+    "longctx_incremental_vs_prefill_exactdisable_nofa.json",
+    "longctx_incremental_vs_prefill_exactdisable_fa.json",
+    "longctx_incremental_vs_prefill_exactdisable_fa_repeat.json",
+    "longctx_incremental_vs_prefill_minus_splitfa.json",
+    "first_divergence_trace_analysis.txt"
+  ]
+}

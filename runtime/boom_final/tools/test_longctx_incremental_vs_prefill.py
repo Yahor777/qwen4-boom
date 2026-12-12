@@ -1,6 +1,6 @@
 import subprocess,time,urllib.request,json,hashlib,os,sys
-BIN='/home/ubuntu/build-llama-qwen4/bin/llama-server'
-MODEL='/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq6-attnqkvq3-pleq1-bfimatrix-integrated.gguf'
+BIN=os.environ.get('BIN','/home/ubuntu/build-llama-qwen4/bin/llama-server')
+MODEL=os.environ.get('MODEL','/home/ubuntu/models/release-20261212-a/Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf')
 tag=sys.argv[1] if len(sys.argv)>1 else 'default'
 
 def file_sha256(path):
@@ -9,11 +9,14 @@ def file_sha256(path):
   for chunk in iter(lambda:f.read(1<<20),b''):h.update(chunk)
  return h.hexdigest()
 
-OUT=f'/home/ubuntu/models/longctx_incremental_vs_prefill_{tag}.json'
+OUT=os.environ.get('OUT',f'/home/ubuntu/models/longctx_incremental_vs_prefill_{tag}.json')
 port=18464+(sum(tag.encode())%200)
 env=dict(os.environ)
-cmd=[BIN,'-m',MODEL,'--host','127.0.0.1','--port',str(port),'-c','1536','-t','8','-ngl','0','--parallel','1','--no-webui','--log-disable']
-p=subprocess.Popen(cmd,stdout=open(f'/home/ubuntu/models/longctx_incpre_{tag}.log','w'),stderr=subprocess.STDOUT,env=env)
+threads=os.environ.get('QWEN_TEST_THREADS','8')
+cmd=[BIN,'-m',MODEL,'--host','127.0.0.1','--port',str(port),'-c','1536','-t',threads,'-ngl','0','--parallel','1','--no-webui','--log-disable']
+log_path=os.path.join(os.path.dirname(OUT),f'longctx_incpre_{tag}.log')
+os.makedirs(os.path.dirname(OUT),exist_ok=True)
+p=subprocess.Popen(cmd,stdout=open(log_path,'w'),stderr=subprocess.STDOUT,env=env)
 def post(path,payload):
  data=json.dumps(payload).encode();req=urllib.request.Request(f'http://127.0.0.1:{port}{path}',data=data,headers={'Content-Type':'application/json'})
  with urllib.request.urlopen(req,timeout=900) as r:return json.loads(r.read().decode())

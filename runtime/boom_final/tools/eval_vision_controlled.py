@@ -5,7 +5,7 @@ Generates small deterministic images with known ground truth, sends them to a
 running OpenAI-compatible llama.cpp server, and records exact prompts/responses.
 This is a functional lower bound, not a broad vision-quality benchmark.
 """
-import argparse,base64,hashlib,json,os,time,urllib.request
+import argparse,base64,hashlib,json,os,time,urllib.error,urllib.request
 from io import BytesIO
 from pathlib import Path
 
@@ -60,6 +60,17 @@ def post(url,payload,timeout):
     req=urllib.request.Request(url,data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
     with urllib.request.urlopen(req,timeout=timeout) as r:return json.loads(r.read().decode())
 
+def post_with_retries(url,payload,timeout,retries,delay):
+    last=None
+    for attempt in range(max(1,retries)):
+        try:
+            return post(url,payload,timeout),attempt+1
+        except urllib.error.HTTPError as e:
+            last=e
+            if e.code!=503 or attempt+1>=max(1,retries):raise
+            time.sleep(delay)
+    raise last
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('--server-url',default='http://127.0.0.1:9940')
@@ -69,21 +80,23 @@ def main():
     ap.add_argument('--mmproj-sha256',default='')
     ap.add_argument('--timeout',type=float,default=180)
     ap.add_argument('--max-tokens',type=int,default=32)
+    ap.add_argument('--request-retries',type=int,default=4)
+    ap.add_argument('--retry-delay',type=float,default=5.0)
     args=ap.parse_args()
     outdir=Path(args.output_dir);outdir.mkdir(parents=True,exist_ok=True)
     rows=[]
     for case0 in cases():
         case=gen_case(case0,outdir)
-        payload={'model':args.model or 'local','messages':[{'role':'user','content':[{'type':'text','text':case['prompt']},{'type':'image_url','image_url':{'url':'data:image/png;base64,'+case['image_b64']}}]}],'temperature':0,'top_k':1,'max_tokens':args.max_tokens,'stream':False}
+        payload={'model':args.model or 'local','messages':[{'role':'user','content':[{'type':'text','text':case['prompt']},{'type':'image_url','image_url':{'url':'data:image/png;base64,'+case['image_b64']}}]}],'temperature':0,'top_k':1,'max_tokens':args.max_tokens,'stream':False,'chat_template_kwargs':{'enable_thinking':False}}
         t0=time.perf_counter()
         try:
-            res=post(args.server_url.rstrip('/')+'/v1/chat/completions',payload,args.timeout)
+            res,http_attempts=post_with_retries(args.server_url.rstrip('/')+'/v1/chat/completions',payload,args.timeout,args.request_retries,args.retry_delay)
             wall=time.perf_counter()-t0
             msg=(res.get('choices') or [{}])[0].get('message') or {}
             text=msg.get('content') or ''
             norm=' '.join(text.lower().strip().replace('.','').split())
             passed=any(x in norm for x in case['expected'])
-            rows.append({'id':case['id'],'prompt':case['prompt'],'expected':case['expected'],'response_text':text,'normalized_response':norm,'pass':passed,'wall_seconds':wall,'usage':res.get('usage'),'timings':res.get('timings'),'image_path':case['image_path'],'image_sha256':case['image_sha256']})
+            rows.append({'id':case['id'],'prompt':case['prompt'],'expected':case['expected'],'response_text':text,'normalized_response':norm,'pass':passed,'wall_seconds':wall,'http_attempts':http_attempts,'usage':res.get('usage'),'timings':res.get('timings'),'image_path':case['image_path'],'image_sha256':case['image_sha256']})
         except Exception as e:
             rows.append({'id':case['id'],'prompt':case['prompt'],'expected':case['expected'],'error':repr(e),'pass':False,'image_path':case['image_path'],'image_sha256':case['image_sha256']})
     passed=sum(1 for r in rows if r.get('pass'))

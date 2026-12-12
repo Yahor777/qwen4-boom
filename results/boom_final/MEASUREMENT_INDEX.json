@@ -250,7 +250,7 @@
     "driver": "nvidia-driver-580-server installed in snapshot",
     "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
   },
-  "updated_utc": "2026-12-12T15:15:05Z",
+  "updated_utc": "2026-12-12T16:02:02Z",
   "release_20261212_a_t4_independent_verify": {
     "id": "release_20261212_a_t4_independent_verify",
     "timestamp_utc": "2026-12-12T04:25:00Z",
@@ -561,5 +561,93 @@
     "status": "ACCEPT_AS_EXECUTION_CONTRACT_INFRASTRUCTURE_NOT_FULL_MODEL_PROOF",
     "artifact": "results/boom_final/INTEGRATION_REVIEW_DEVIN3_RESIDENT_STREAMING.json",
     "summary": "Resident streaming worker package integrated after staging: synthetic lazy GGUF/PLE exact controls, fixed slots/eviction/backpressure/fail-closed, Linux tests 25/25, Windows synthetic guard PASS with suspended-before-assignment, hard-cap contrast, unbuffered aligned I/O, own-job termination, and merged PDH physical disk write telemetry. Full qwen4exp integration, file-backed attribution, VRAM/PCIe and speed/quality remain unproven."
+  },
+  "devin2_execution_byte_pareto_20261212": {
+    "status": "CRITICAL_QUALITY_COST_REVISION_VALID_HANDOFF",
+    "artifact": "results/devin2/quality_candidate_handoff.json",
+    "summary": "Devin2 exact BF16 routing-frequency analysis confirms same-package-byte mixed-bit recipes increase routed execution bytes/token (+5.0% l0, +6.8% l10, +7.2% l20, +5.5% l39 for 13up/17down). Equal-execution-byte Pareto: mixed slightly wins layer0, loses on middle layers 10/20, wins 22-31% on layer39. Current mixed recipe must not be converted as an assumed win; fixed-type activation-aware rounding/layer-selective evidence is the positive path."
+  },
+  "denseq3_activation_weight_reduction_experiment": {
+    "status": "MEASURED_REJECTED_QUALITY_ARTIFACT_DELETED_AFTER_MEASUREMENT",
+    "evidence": "results/boom_final/own_quant_matrix/OWN_QUANT_MATRIX.json key denseq3_activation_weight_reduction_experiment plus dense_q3_activation_weighted_error.json",
+    "summary": "Broad q3_K dense backbone compression saved only about 446 MiB vs q3d6 but heldout PPL 8.8612 and teacher KLD 0.533147 vs BF16-quality candidates around 5.86-5.92/0.215-0.242; dense backbone is highly sensitivity-limited.",
+    "boundary": "Linux CPU measurement on then-existing artifact; artifact later deleted for disk control, logs/results retained"
+  },
+  "output_iq1_integrated_experiment": {
+    "status": "MEASURED_REJECTED_QUALITY_ARTIFACT_DELETED_AFTER_MEASUREMENT",
+    "evidence": "/home/ubuntu/models/ppl_q3d4_outiq1.{out,err}; /home/ubuntu/models/outiq1_mtp_smoke.{out,err}; output artifact sha256 79d56d7ffd9ce19b32fd2fdf1182764a05e7b0480a83bc41043415d6d0cdc2ca",
+    "summary": "Integrated q3kexperts/denseq4/outIQ1 experiment produced heldout PPL 7.7430 +/- 0.41484 versus BF16 teacher 5.4098 and hybrid/q3d6 candidates about 5.86-5.92. Raw IQ1 output-head compression is rejected.",
+    "boundary": "artifact deleted after measurement; sha/log evidence retained; not an RX570 result"
+  },
+  "longctx_tiled_fa_provenance_20261212": {
+    "status": "MEASURED_INCREMENTAL_PREFILL_CONTROL_NOT_MTP_PROOF",
+    "artifact": "results/boom_final/kernel_invariance/longctx_provenance_repeat_summary.json",
+    "summary": "With fixed token IDs, binary 92e6b745..., model d3cc7a... and exact env provenance, adding GGML_CPU_DISABLE_TILED_FA to selective controls made both long natural prompts exact 2/2, while the same controls without it were only 1/2 and default 0/2. Tiled flash attention is implicated as a long-context batch-shape mismatch source; CPU_REPACK GEMV/GEMM and other kernels remain unresolved."
+  },
+  "runtime_manifests_20261212": {
+    "status": "VALID_MACHINE_READABLE_PROVENANCE_NOT_RELEASE_PROOF",
+    "artifacts": [
+      "results/boom_final/runtime_manifest_linux_cpu_exactness.json",
+      "results/boom_final/runtime_manifest_windows_rx570_guard.json"
+    ],
+    "summary": "Runtime manifests now pin Linux binary/patch/model hashes plus Windows RX570 executable and component DLL hashes, guard capabilities, measured facts, analytical constraints, and explicit measured-vs-analytical separation. Both validate with validate_runtime_manifest.py."
+  },
+  "windows_local_fallback_asset_validation_20261212": {
+    "status": "PASS_EXISTING_WINDOWS_ASSET_HASHES_NOT_CLEAN_INSTALL",
+    "artifact": "results/boom_final/windows_local_fallback_asset_validation_20261212.json",
+    "summary": "Already present Windows E: fallback model and mmproj exactly match release manifest SHA256 values; combined payload 19,761,910,616 B. This validates local fallback payload integrity only, not clean install/runtime/strict gates."
+  },
+  "devin2_h5b_grouped_gptq_20261212": {
+    "status": "MEASURED_REJECTED_AT_3BPW",
+    "artifact": "results/devin2/h5b_grouped_gptq.json",
+    "summary": "Real-activation grouped GPTQ3 group128 on layer10: test rel 0.05595 vs grouped RTN 0.08266 but q3_K 0.03782, at 5.5% fewer bytes. Activation-aware compensation is real but insufficient against k-quant encoding; H5b rejected at 3bpw. H4 low-rank residual correction also rejected. Strict-gate research redirected to <=2bpw/dynamic width."
+  },
+  "devin4_repack_batch_invariance_20261212": {
+    "status": "ACCEPT_LOCALIZED_KERNEL_EVIDENCE_NOT_SPEED_OR_MTP_PROOF",
+    "artifact": "results/boom_final/repack_batch_invariance/DECISION.md",
+    "summary": "Devin4 localized a real batch-shape divergence: CPU_REPACK Q4_K GEMV/GEMM float reduction granularity. Default-off GGML_CPU_REPACK_BATCH_INVARIANT fixed-order GEMV bitwise matches GEMM in isolated AVX512/AVX2 tests and direct chunk boundaries 1/2/3/5/17. Full exact environment also needs tiled/split FA controls and reaches 2/2 long prompt exactness twice, but AVX2 diagnostic decode cost rises 75.14 to 122.46 ms/token. No integrated MTP/RX570/speed proof."
+  },
+  "devin2_h5c_ptq_exhaustion_20261212": {
+    "status": "MEASURED_PROGRAM_LEVEL_NEGATIVE_NOT_DOWNSTREAM",
+    "artifacts": [
+      "results/devin2/CONTROLLED_PILOT_RESULTS.md",
+      "results/devin2/h4_residual_gate.json",
+      "results/devin2/expert_recipe_full.json"
+    ],
+    "summary": "H5c grouped GPTQ2: test rel 0.329 vs RTN2 0.491 vs q2_K 0.146 at 14% fewer bytes. Real compensation vs RTN but simple-grid GPTQ cannot overcome k-quant encoding at 2bpw or 3bpw; PTQ allocation/rounding direction exhausted. Full expert_recipe.v1 validates structurally (17/40 optimized, exact expert payload 13,841,203,200 B) but conversion is explicitly not recommended due execution-byte cost."
+  },
+  "dynamic_channel_probe_rejection_20261212": {
+    "status": "REJECTED_CURRENT_PROBE_NOT_ORACLE",
+    "artifact": "results/boom_final/dynamic_channel_selection_decision.json",
+    "summary": "Oracle dynamic expert-channel truncation remains a useful upper bound (L10 mixture rel 0.0327 at k384), but current low-rank linear/MLP/hybrid and temporal predictors are far from oracle (best probe about 0.2346 at k384). Do not use dynamic channel truncation for release candidates or speed claims until a predictor has small heldout exact-mixture error and downstream PPL/KL pass."
+  },
+  "autoexperts_denseq4_rejected_20261212": {
+    "status": "REJECTED_QUALITY_AND_ACTIVE_TRAFFIC",
+    "artifact": "results/boom_final/autoexperts_denseq4_eval.json",
+    "summary": "Activation-aware tensor-level mixed-expert allocation under denseq4 pins: size 18,791,108,992 B, active 1847.928 MiB/token, PPL 6.2169, KLD 0.313885. Worse than q3d6 final and prior denseq4 uniform-q3 baseline; disk-size-only tensor allocation is not execution-cost-aware."
+  },
+  "vision_controlled_linuxcpu_20261212": {
+    "status": "PASS_FUNCTIONAL_SMOKE_NOT_BROAD_QUALITY",
+    "artifact": "results/boom_final/vision_controlled_linuxcpu_20261212_r3/controlled_vision_eval.json",
+    "summary": "Hybrid fallback plus Q8 mmproj passed 6/6 deterministic synthetic vision cases on Linux CPU: color/shape/count/text/spatial. Each prompt about 1060 image tokens; generation concise after enable_thinking=false. Wall about 52-55 s/case dominated by CPU prefill. Not BF16 comparison or broad vision-quality proof."
+  },
+  "devin2_h6_imatrix_effect_20261212": {
+    "status": "MEASURED_POSITIVE_FIXED_TYPE_EFFECT_NOT_NEW_CAPABILITY",
+    "artifacts": [
+      "results/devin2/h6_imatrix_corrected.json",
+      "results/devin2/h6g_imatrix_global.json",
+      "results/devin2/quality_candidate_handoff.json"
+    ],
+    "summary": "Imatrix-weighted fixed-type k-quants reduce real mixture error 28-43% q2 and 14-24% q3 at identical bytes/execution cost across layers 0/10/20/39; global production-format imatrix retains most benefit. Production fallback already uses bfimatrix, so this is explanatory frontier evidence, not incremental candidate quality gain."
+  },
+  "integrated_mtp_exactfull_20261212": {
+    "status": "SMALL_CPU_EXACT_PASS_NOT_SPEED_OR_RX570_PROOF",
+    "artifact": "results/boom_final/integrated_mtp_exactness/SUMMARY.json",
+    "summary": "Integrated full-vocab MTP exact token/content 3/3 for nmax1 and nmax2, with nmax2 repeated exact in two independent runs. Exactfull environment uses repack batch-invariant patch plus tiled/llamafile/FA disables. Draft scans reduced target decodes (64 outputs in 26 scans for first two prompts at nmax2), but measured cloud CPU speed is approximately break-even (mean ratios 1.069 and 1.000); no RX570/long-context/strict-resource proof."
+  },
+  "mtp_active_traffic_analysis_20261212": {
+    "status": "ANALYTICAL_LOGICAL_WEIGHT_TRAFFIC_USING_MEASURED_SCAN_COUNTS",
+    "artifact": "results/boom_final/MTP_ACTIVE_TRAFFIC_ANALYSIS.json",
+    "summary": "Measured nmax2 scan counts combined with tensor-derived logical bytes: exact MTP reduces idealized active weight traffic to about 1074.7 MiB/output on first two fixed prompts and 1511.3 MiB/output on Russian prompt versus 1971.8 MiB for one trunk scan/output. Full-vocab draft output head adds about 273.7-340.6 MiB/output. Strict 1 MiB/output remains roughly three orders away."
   }
 }

@@ -1,0 +1,288 @@
+{
+  "schema": "qwen4-boom.worker-handoff-interface.v1",
+  "created_utc": "2026-12-12T15:14:19Z",
+  "worker_role": "devin4_accelerator_runtime",
+  "session_id": "devin-1c076b68861a4585abd183f47bd92d83",
+  "branch_or_worktree": "devin/boom-worker-speed-20261212-1407",
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "teacher": "BF16 teacher reference from coordinator contract; not used in this exactness experiment",
+  "hypothesis": "CPU_REPACK Q4_K GEMV/GEMM float reduction granularity mismatch causes batch-shaped incremental/prefill divergence; fixed-order GEMV restores bitwise equality for measured cases.",
+  "status": "INCONCLUSIVE",
+  "decision": "NEEDS_DOWNSTREAM",
+  "artifacts": {
+    "decision": "results/boom_final/repack_batch_invariance/DECISION.md",
+    "evidence_json": "results/boom_final/repack_batch_invariance/repack_batch_invariance.json",
+    "kernel_test": "runtime/boom_final/tools/test_repack_q4k_kernel.cpp",
+    "direct_chunk_harness": "runtime/boom_final/tools/test_chunk_state_invariance.cpp",
+    "longctx_harness": "runtime/boom_final/tools/test_longctx_incremental_vs_prefill.py",
+    "raw_results_dir": "results/boom_final/repack_batch_invariance/"
+  },
+  "hashes": {
+    "runtime_patch": "5cce0420194f237b93f00aacb72b0b15563966cb3f636bea7c42de704c3a3e2d",
+    "kernel_test_cpp": "1ce9146de8f3db23f993aa75d9497cc4e24eea5ed2ac015dc7c670f8c136413f",
+    "native_server": "f1c4441aec5914c31bc48dc7488dfb2616ff42d740b0826c2d389df6d572d71f",
+    "avx2_server": "e7e559821052bf3b9500f5eae0d0599d44ded668321737932cb9f08e411df152",
+    "checkpoint": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2"
+  },
+  "train_val_test": {
+    "train": "not used; no learned selection",
+    "validation": "fixed synthetic token sequence and two fixed natural long prompts",
+    "test": "locked downstream MTP/target-hardware test not run"
+  },
+  "metrics": {
+    "analytical": {
+      "separate_from_measured": true,
+      "reduction_order_model": "integer accumulation exact; float FMA grouping not associative",
+      "no_speed_claim": true
+    },
+    "measured": {
+      "kernel_bitwise": "fixed GEMV 0/128 mismatched columns rows0-3 B4/B8/B16 AVX512/AVX2",
+      "short_chunk_bitwise": "0/248320 mismatched values boundaries 1,2,3,5,17",
+      "longctx": "704/743 exact 2/2 in two independent exactfull runs",
+      "threading": "boundary1 exact at NTH1/8/12",
+      "longctx_speed_avx2_n12": "default 75.14 ms/token; exactfull 122.46 ms/token; exactshort 69.84 ms/token; useref 67.31 ms/token",
+      "useref_exactness": "fails boundary1/5, 248320/248320 mismatch in this checkpoint",
+      "fa_ablation": "minus split-FA disable: 0/2 exact firstdiff 4/2; both FA controls required empirically"
+    }
+  },
+  "byte_ledger": {
+    "checkpoint_file_bytes": 18795708096,
+    "q4k_qkvz_tensor_bytes": 14155776,
+    "kernel_test_weight_bytes": 147456,
+    "active_bytes_per_decode_token": "not measured",
+    "claim": "no SSD/traffic speed claim"
+  },
+  "execution_cost": {
+    "vm": "32 vCPU Xeon 8259CL, 125.8 GiB RAM",
+    "approximate_measured_runtime_minutes": 150,
+    "longctx_one_run_seconds_approx": 220,
+    "benchmark_longctx_avx2_n12": {
+      "default": {
+        "prefill768_s": 22.17794,
+        "decode1_ms": 75.143041
+      },
+      "exactfull": {
+        "prefill768_s": 26.830767,
+        "decode1_ms": 122.455992
+      },
+      "exactshort_no_fa_controls": {
+        "prefill768_s": 26.508313,
+        "decode1_ms": 69.840375
+      },
+      "useref": {
+        "prefill768_s": 27.899487,
+        "decode1_ms": 67.305589
+      }
+    }
+  },
+  "commands": {
+    "long_context": "GGML_CPU_REPACK_BATCH_INVARIANT=1 GGML_CPU_DISABLE_TILED_MM=1 GGML_CPU_DISABLE_TILED_MMID=1 GGML_CPU_DISABLE_LLAMAFILE=1 GGML_CPU_DISABLE_TILED_FA=1 GGML_CPU_DISABLE_SPLIT_FA=1 python3 runtime/boom_final/tools/test_longctx_incremental_vs_prefill.py exactdisable_fa",
+    "kernel_test": "./test_repack_q4k_kernel q4k_qkvz_full.bin"
+  },
+  "limitations": [
+    "GGML_CPU_USE_REF alone is not exact for this checkpoint/repack path",
+    "no integrated MTP because q3d6 noNextn checkpoint lacks draft head",
+    "no sampling distribution proof",
+    "no Vulkan/RX570 or Ryzen measurement",
+    "longctx exactness is only two prompts twice, not broad proof",
+    "FA attribution empirical and not operator-closed",
+    "speed cost at long context is significant on cloud AVX2 diagnostic"
+  ],
+  "accelerator_type": "cpu_fixed_reduction_order_kernel_patch",
+  "same_checkpoint_baseline": {
+    "path": "/home/ubuntu/models/release-20261212-a/Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf",
+    "sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2"
+  },
+  "exactness_vs_same_checkpoint": {
+    "accepted_token_ids": [
+      271,
+      18,
+      24,
+      16,
+      13,
+      3437,
+      369,
+      220,
+      16,
+      22,
+      2942,
+      220,
+      17,
+      18,
+      30,
+      220,
+      18,
+      24,
+      16,
+      13,
+      59670,
+      1445,
+      763,
+      328,
+      38,
+      9221,
+      23,
+      42,
+      487,
+      328,
+      7593,
+      763
+    ],
+    "prompts": {
+      "fixed_math_prompt_token_ids": [
+        3710,
+        369,
+        220,
+        16,
+        22,
+        2942,
+        220,
+        17,
+        18,
+        30,
+        21134,
+        440,
+        1132,
+        279,
+        1534,
+        1324,
+        13
+      ],
+      "natural_long_prompt_artifacts": [
+        "longctx_incremental_vs_prefill_exactdisable_fa.json",
+        "longctx_incremental_vs_prefill_exactdisable_fa_repeat.json"
+      ]
+    },
+    "context_lengths": [
+      49,
+      704,
+      743
+    ],
+    "batch_shapes": [
+      "fresh49",
+      "1+48",
+      "2+47",
+      "3+46",
+      "5+44",
+      "17+32",
+      "prefill704_plus_greedy64",
+      "prefill743_plus_greedy64"
+    ]
+  },
+  "draft_acceptance": {
+    "accepted": 0,
+    "offered": 0,
+    "note": "not measured; checkpoint intentionally has no NextN draft head"
+  },
+  "output_tokens_per_target_scan": 1.0,
+  "measured_speed": {
+    "cold": {
+      "prefill768_s": 26.830767,
+      "decode1_ms": 122.455992,
+      "configuration": "exactfull AVX2 NTH12 cloud diagnostic"
+    },
+    "warm": {
+      "decode1_ms": 122.455992,
+      "configuration": "same process warm cache after 768-token prefill"
+    }
+  },
+  "analytical_traffic_model": {
+    "separate_from_measured": true,
+    "model": "no traffic model claimed in this handoff"
+  },
+  "kernel_environment": {
+    "GGML_CPU_REPACK_BATCH_INVARIANT": "1",
+    "GGML_CPU_DISABLE_TILED_MM": "1",
+    "GGML_CPU_DISABLE_TILED_MMID": "1",
+    "GGML_CPU_DISABLE_LLAMAFILE": "1",
+    "GGML_CPU_DISABLE_TILED_FA": "1",
+    "GGML_CPU_DISABLE_SPLIT_FA": "1"
+  },
+  "runtime_patch_sha256_or_diff": "5cce0420194f237b93f00aacb72b0b15563966cb3f636bea7c42de704c3a3e2d",
+  "long_context_exactness": {
+    "prompt_lengths": [
+      704,
+      743
+    ],
+    "exactfull_first_run": [
+      true,
+      true
+    ],
+    "exactfull_repeat": [
+      true,
+      true
+    ],
+    "without_fa_controls": [
+      false,
+      false
+    ],
+    "without_split_fa_disable_but_with_tiled_fa_disable": [
+      false,
+      false
+    ]
+  },
+  "concurrency_exactness": {
+    "tested": false,
+    "parallel_sequences": 1,
+    "note": "not measured"
+  },
+  "exact_binary_sha256": "f1c4441aec5914c31bc48dc7488dfb2616ff42d740b0826c2d389df6d572d71f",
+  "exact_command_flags": "GGML_CPU_REPACK_BATCH_INVARIANT=1 GGML_CPU_DISABLE_TILED_MM=1 GGML_CPU_DISABLE_TILED_MMID=1 GGML_CPU_DISABLE_LLAMAFILE=1 GGML_CPU_DISABLE_TILED_FA=1 GGML_CPU_DISABLE_SPLIT_FA=1 -ngl 0 -t 8 -c 1536 --parallel 1",
+  "checkpoint_sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
+  "fixed_token_id_trace": {
+    "prompt_token_ids": [
+      3710,
+      369,
+      220,
+      16,
+      22,
+      2942,
+      220,
+      17,
+      18,
+      30,
+      21134,
+      440,
+      1132,
+      279,
+      1534,
+      1324,
+      13
+    ],
+    "generated_token_ids": [
+      271,
+      18,
+      24,
+      16,
+      13,
+      3437,
+      369,
+      220,
+      16,
+      22,
+      2942,
+      220,
+      17,
+      18,
+      30,
+      220,
+      18,
+      24,
+      16,
+      13,
+      59670,
+      1445,
+      763,
+      328,
+      38,
+      9221,
+      23,
+      42,
+      487,
+      328,
+      7593,
+      763
+    ],
+    "source": "runtime/boom_final/tools/test_chunk_state_invariance.cpp"
+  }
+}
