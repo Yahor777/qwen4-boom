@@ -7,13 +7,19 @@ param(
     [string]$ParallelLevels = '1,2,4,8,10',
     [int]$ContextPerSlot = 2048,
     [int]$Port = 9941,
-    [int]$Threads = 6,
+    [int]$Threads = 4,
     [int]$MaxTokens = 24,
     [int]$Repeats = 3,
     [string]$GpuLayers = '0',
     [string]$ApiKey,
     [switch]$EnableSpec,
-    [switch]$CpuOnly
+    [switch]$CpuOnly,
+    [switch]$NoGuard,
+    [int64]$EstimatedRssBytes = 6442450944,
+    [int64]$MaxRssBytes = 6442450944,
+    [int64]$MinSystemAvailableBytes = 5368709120,
+    [int64]$MinDiskFreeBytes = 42949672960,
+    [double]$MaxReadBps = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,6 +48,9 @@ elseif (Get-Command py -ErrorAction SilentlyContinue) { $python = 'py'; $pythonA
 else { throw 'Python 3 not found in PATH' }
 
 $script = Join-Path $PSScriptRoot 'runtime/rc1/tools/benchmark_concurrent.py'
+if (-not [System.IO.Path]::IsPathRooted($OutputDir)) {
+    $OutputDir = [System.IO.Path]::GetFullPath((Join-Path (Get-Location).Path $OutputDir))
+}
 $cmdArgs = $pythonArgs + @(
     $script,
     '--server-exe', $LlamaServer,
@@ -74,6 +83,27 @@ if ($EnableSpec) {
     $cmdArgs += @('--enable-spec', '--spec-type', 'draft-mtp')
 }
 
-& $python @cmdArgs
-if ($LASTEXITCODE -ne 0) { throw "benchmark_concurrent.py failed or reported incomplete isolation; inspect $OutputDir" }
+if (-not $NoGuard) {
+    $guardScript = Join-Path $PSScriptRoot 'runtime/boom_final/tools/windows_resource_guard.py'
+    if (-not (Test-Path $guardScript)) { throw "Resource guard not found: $guardScript" }
+    $guardOut = Join-Path $OutputDir 'resource-guard'
+    $baseGuardArgs = $pythonArgs + @(
+        $guardScript,
+        '--output-dir', $guardOut,
+        '--label', 'parallel-benchmark',
+        '--estimated-rss-bytes', "$EstimatedRssBytes",
+        '--max-rss-bytes', "$MaxRssBytes",
+        '--min-system-available-bytes', "$MinSystemAvailableBytes",
+        '--min-disk-free-bytes', "$MinDiskFreeBytes",
+        '--sample-ms', '100'
+    )
+    if ($MaxReadBps -gt 0) { $baseGuardArgs += @('--max-read-bps', "$MaxReadBps") }
+    $guardArgs = $baseGuardArgs + @('--') + @($python) + $cmdArgs
+    Write-Output "Starting guarded parallel benchmark. Guard is diagnostic enforcement: RSS/system-memory/disk-free polling; file-backed cache, VRAM, physical SSD sectors and PCIe remain separate unproven attribution."
+    & $python @guardArgs
+} else {
+    Write-Output 'WARNING: running parallel benchmark without the resource guard. This is not allowed for full-model experiments under the owner development envelope.'
+    & $python @cmdArgs
+}
+if ($LASTEXITCODE -ne 0) { throw "benchmark_concurrent.py failed, was stopped, or reported incomplete isolation; inspect $OutputDir" }
 Write-Output "PARALLEL_BENCHMARK_PASS artifacts=$OutputDir"
