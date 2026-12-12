@@ -1,0 +1,544 @@
+{
+  "artifacts": {
+    "checkpoint_output": "results/boom_final/qsa_longctx_1797150000/compact_tokens_16_after_pool_fix.hex",
+    "cloud_resources": "results/boom_final/qsa_longctx_1797150000/cloud_resources.json",
+    "combined_llama_patch": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+    "combined_patch_manifest": "runtime/boom_final/patches/COMBINED_PATCH_MANIFEST.json",
+    "context_test_log": "results/boom_final/qsa_longctx_1797150000/qsa_context_tests_after_pool_fix.log",
+    "incremental_compact_qsa_patch": "runtime/boom_final/patches/llama-qsa-compact-ggml.patch",
+    "integration_interface": "runtime/boom_final/qsa_compact_kv_interface.json",
+    "measurement": "results/boom_final/qsa_longctx_1797150000/qsa_longctx_memory_scaling.json",
+    "probe_outputs": [
+      "results/boom_final/qsa_longctx_1797150000/probe-1048576x1.json",
+      "results/boom_final/qsa_longctx_1797150000/probe-131072x1.json",
+      "results/boom_final/qsa_longctx_1797150000/probe-131072x10.json",
+      "results/boom_final/qsa_longctx_1797150000/probe-2048x1.json",
+      "results/boom_final/qsa_longctx_1797150000/probe-32768x1.json",
+      "results/boom_final/qsa_longctx_1797150000/probe-8192x1.json"
+    ]
+  },
+  "base_model": "synthetic qwen4exp-moe.gguf control checkpoint; real target remains Qwen4-35B-A3B teacher-only",
+  "branch_or_worktree": "devin/boom-worker-qsaggml-clean-1797150000 /home/ubuntu/repos/qwen4-boom-qsaggml-1797150000",
+  "build_flags": {
+    "cuda_vulkan_toolchain_downloads": "none",
+    "gpu_layers": 0,
+    "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+    "platform": "cloud Linux x86_64 CPU"
+  },
+  "byte_ledger": {
+    "duplicate_pool_fix": "attention cache no longer allocates an unused compact pooled arena; indexer cache passes is_indexer=true and is the only owner of k_pool",
+    "exact_backend_tensor_reconciliation": "after duplicate pooled arena fix, context_minus_tensor_sum_bytes is 0 for every measured case",
+    "measured_indexer_row_bytes": "raw 256 B/token/layer in this synthetic checkpoint because 128 f16 elements; pooled rows additionally 256 B/pool-row including bounded scratch",
+    "measured_vs_derived": "measured_cases are exact tensor/backend bytes for tiny synthetic qwen4exp with 1 attention/indexer layer; real-scale budgets are analytical projections only",
+    "scratch_formula": "live rows=floor(ctx_seq/kpool)*n_seq; scratch bounded by floor(n_ubatch/kpool)+n_seq_max plus stream padding; included in measured pooled totals"
+  },
+  "cloud_resources": {
+    "active_jobs_top_rss": [
+      {
+        "cmdline": "/usr/bin/plasmashell",
+        "cpu_percent": 0.0,
+        "name": "plasmashell",
+        "pid": 2450,
+        "rss_bytes": 309346304
+      },
+      {
+        "cmdline": "/mnt/host_share/devin-remote",
+        "cpu_percent": 0.0,
+        "name": "devin-remote",
+        "pid": 937,
+        "rss_bytes": 298049536
+      },
+      {
+        "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --disable-field-trial-config --disable-background-networking --enable-features=NetworkService,NetworkServiceInPr",
+        "cpu_percent": 0.0,
+        "name": "chrome",
+        "pid": 2790,
+        "rss_bytes": 256094208
+      },
+      {
+        "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --type=gpu-process --gpu-recent-crash-count=0 --disable-dev-shm-usage --disable-breakpad --ozone-platform=x11 --",
+        "cpu_percent": 0.0,
+        "name": "chrome",
+        "pid": 2828,
+        "rss_bytes": 227414016
+      },
+      {
+        "cmdline": "/lib/systemd/systemd-journald",
+        "cpu_percent": 0.0,
+        "name": "systemd-journald",
+        "pid": 345,
+        "rss_bytes": 175779840
+      },
+      {
+        "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --type=renderer --crashpad-handler-pid=2797 --enable-crash-reporter=, --noerrdialogs --user-data-dir=/home/ubunt",
+        "cpu_percent": 0.0,
+        "name": "chrome",
+        "pid": 2905,
+        "rss_bytes": 165330944
+      },
+      {
+        "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --type=renderer --top-chrome-webui --crashpad-handler-pid=2797 --enable-crash-reporter=, --noerrdialogs --user-d",
+        "cpu_percent": 0.0,
+        "name": "chrome",
+        "pid": 2883,
+        "rss_bytes": 149655552
+      },
+      {
+        "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --type=renderer --crashpad-handler-pid=2797 --enable-crash-reporter=, --noerrdialogs --user-data-dir=/home/ubunt",
+        "cpu_percent": 0.0,
+        "name": "chrome",
+        "pid": 2891,
+        "rss_bytes": 134565888
+      },
+      {
+        "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --disabl",
+        "cpu_percent": 0.0,
+        "name": "chrome",
+        "pid": 2830,
+        "rss_bytes": 123006976
+      },
+      {
+        "cmdline": "/usr/bin/kwin_x11",
+        "cpu_percent": 0.0,
+        "name": "kwin_x11",
+        "pid": 2368,
+        "rss_bytes": 107274240
+      },
+      {
+        "cmdline": "/opt/.devin/devin-serve-web-data/cli_data/serve-web/stable-fd34b432f577cc995a45a16b9f07301b287dc589/node /opt/.devin/devin-serve-web-data/cli_data/serve-web/stable-fd34b432f577cc99",
+        "cpu_percent": 0.0,
+        "name": "MainThread",
+        "pid": 97219,
+        "rss_bytes": 101228544
+      },
+      {
+        "cmdline": "/usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock",
+        "cpu_percent": 0.0,
+        "name": "dockerd",
+        "pid": 939,
+        "rss_bytes": 96002048
+      },
+      {
+        "cmdline": "/opt/.devin/vscode-serve-web-data/cli_data/serve-web/0958016b2af9f09bb4257e0df4a95e2f90590f9f/node /opt/.devin/vscode-serve-web-data/cli_data/serve-web/0958016b2af9f09bb4257e0df4a9",
+        "cpu_percent": 0.0,
+        "name": "node",
+        "pid": 2302,
+        "rss_bytes": 91742208
+      },
+      {
+        "cmdline": "/usr/lib/xorg/Xorg :0 -auth /home/ubuntu/.Xauthority -dpi 192 -nolisten tcp -noreset -novtswitch -sharevts vt7",
+        "cpu_percent": 0.0,
+        "name": "Xorg",
+        "pid": 1610,
+        "rss_bytes": 88141824
+      },
+      {
+        "cmdline": "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome --type=renderer --crashpad-handler-pid=2797 --enable-crash-reporter=, --noerrdialogs --user-data-dir=/home/ubunt",
+        "cpu_percent": 0.0,
+        "name": "chrome",
+        "pid": 2944,
+        "rss_bytes": 81514496
+      }
+    ],
+    "billing_quota_mode_evidence": {
+      "independent_billing_api": "not available in this session",
+      "octopus_review": "organization out of credits per PR bot comment",
+      "paid_resources_started_by_this_session": 0,
+      "user_reported_mode": "Free SWE-2.1 cloud VM"
+    },
+    "cpu": {
+      "loadavg_1_5_15": [
+        0.1943359375,
+        0.5927734375,
+        1.080078125
+      ],
+      "logical_count_os": 32,
+      "lscpu_summary": "CPU(s):                                  32\nModel name:                              Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz\nThread(s) per core:                      1\nCore(s) per socket:                      32\nSocket(s):                               1",
+      "model": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz",
+      "physical_count": 32,
+      "psutil_logical_count": 32,
+      "times_percent": {
+        "guest": 0.0,
+        "guest_nice": 0.0,
+        "idle": 100.0,
+        "iowait": 0.0,
+        "irq": 0.0,
+        "nice": 0.0,
+        "softirq": 0.0,
+        "steal": 0.0,
+        "system": 0.0,
+        "user": 0.0
+      }
+    },
+    "created_utc": "2026-12-12T20:02:22Z",
+    "disk_root": {
+      "free_bytes": 511018295296,
+      "total_bytes": 532608356352,
+      "used_bytes": 21573283840
+    },
+    "gpu": {
+      "nvidia_smi_csv": "name,memory_total_mib,memory_used_mib,memory_free_mib,utilization_gpu_percent,driver_version",
+      "raw_error": null,
+      "rows": [
+        "Tesla T4, 15360, 208, 14704, 2, 580.196.07"
+      ]
+    },
+    "ram": {
+      "available_bytes": 131628584960,
+      "cgroup": {},
+      "free_bytes": 124463804416,
+      "peak_available_evidence": "point-in-time psutil after parallel scaling probes; no session-long peak daemon",
+      "percent": 2.5,
+      "total_bytes": 135065141248,
+      "used_bytes": 3436556288
+    },
+    "reserve_policy": {
+      "current_disk_reserve_ok": true,
+      "current_ram_reserve_ok": true,
+      "min_free_disk_bytes": 42949672960,
+      "min_free_ram_bytes": 8589934592
+    },
+    "schema": "qwen4boom.cloud-resources.v1",
+    "verification_against_owner_report": {
+      "disk_root_matches_512gb": true,
+      "gpu_present": true,
+      "owner_report": "128GB RAM/512GB SSD/GPU per VM",
+      "ram_matches_128gib": true
+    }
+  },
+  "commands": {
+    "build": "cmake --build /home/ubuntu/repos/llama.cpp-qwen4boom-build --target test-qsa-memory-scaling test-llama-context llama-completion -j4",
+    "cases": "ctx_seq/n_seq pairs: 2048/1, 8192/1, 32768/1, 131072/1, 1048576/1, 131072/10",
+    "checkpoint": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/llama-completion -m /tmp/boom-test-models/qwen4exp-moe.gguf -p hello -n 16 --no-warmup -ngl 0 --seed 1",
+    "context_tests": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-llama-context -m /tmp/boom-test-models/qwen4exp-moe.gguf --test rollback\\|replay\\|shared",
+    "patch_apply_check": "git archive HEAD pinned llama.cpp tree; git apply --check runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+    "probe_template": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-memory-scaling --model /tmp/boom-test-models/qwen4exp-moe.gguf --ctx-seq N --n-seq M --n-ubatch 512"
+  },
+  "cpu_affinity_physical_core_method": "not constrained in cloud probe; no strict core claim",
+  "created_utc": "2026-12-12T20:08:42Z",
+  "decision": "NEEDS_RUNTIME",
+  "execution_cost": {
+    "approx_probe_wall_time": "each probe completed within the 300 s timeout; all six parallel cases completed in one batch",
+    "paid_resources_started": 0,
+    "parallelism": "six independent probe processes were run in parallel on the free cloud VM; observed post-run available RAM about 122.6 GiB and disk free about 475.9 GiB"
+  },
+  "failure_injection_results": {
+    "compact_allocator": "existing test-qsa-compact malformed empty key/capacity overflow/previous-row-out-of-range fail closed; no new memory-scaling fault injection",
+    "context_regression": "rollback/replay/shared pass after duplicate pooled arena fix"
+  },
+  "guard_enforcement_mechanism": "not a Windows guard run; cloud probe uses process-local measurement only and does not enforce final RAM/VRAM/SSD/core limits",
+  "guard_proven_before_full_model": "yes for prior synthetic Windows guard infrastructure as integrated by coordinator, but no new Windows validation and no full model run in this work",
+  "hashes": {
+    "combined_llama_patch_sha256": "9e139d2d18575beb36a159b3af506af3623849e300fbd410e8a62f1f1ccb7f36",
+    "incremental_compact_qsa_patch_sha256": "3b1f37c8c573a5cbeb43022e84f31f14c0b7b992b8735d933600d5fde0239dea",
+    "measurement_json_sha256": "5c9d0be79b5f6d60de7dbe2610c615e8cdab10cff9d134977106ca0d17bbee22",
+    "synthetic_model_sha256": "d1f9ff89e930b01952b7b80b7c80737a6f768472e70c0267f8e1d86dc1c522fb",
+    "test_qsa_memory_scaling_binary_sha256": "897f03228b3664ac15c51249ba5501325e5962eb83173222008d43448f5fb5c6"
+  },
+  "hypothesis": "exact allocated long-context memory can be measured from real ggml memory objects before expensive full runs; compact QSA lowers indexer storage, but dense exact KV at 1M/10x128K remains outside final strict budgets",
+  "limitations": [
+    "tiny synthetic qwen4exp only: 1 attention/indexer layer and no full 35B weights or vision path",
+    "cloud Linux CPU measurements are not Windows/RX570 proof and do not include Vulkan driver allocation or Windows page cache attribution",
+    "CUDA/Vulkan backend graph validation remains absent; no speed/throughput or accepted-token-rate claim",
+    "public llama_memory_seq_add runtime shift remains unsupported for qwen4exp M-RoPE; shift evidence remains allocator-level invariance",
+    "copy/defrag compact-row behavior is not separately proven beyond shared/replay/rollback context coverage",
+    "compute buffer measurements are scheduler reservations for one-token decode at n_ubatch=512, not long-prompt steady-state measurements",
+    "dense exact 1M/10x128K projected memory fails strict budgets before weights; any compressed/retrieval state must be labelled non-exact unless separately proven bitwise/semantically exact"
+  ],
+  "metrics": {
+    "analytical": {
+      "interpretation": [
+        "Even the owner q4 warning of 7200 B/token/sequence exceeds the strict 2 GiB RAM budget at 1M before weights, recurrent state, expert cache, page cache, driver allocations, or compute scratch.",
+        "BF16 attention plus compact QSA indexer is projected at 23680 B/token/sequence; exact dense long-context layout cannot fit the final 2 GiB RAM/3 GiB VRAM gates at 1M or 10x128K.",
+        "Therefore compressed/retrieval state would be a separate approximate or architecture-changing experiment and must not be labelled exact BF16 attention."
+      ],
+      "labels": "all entries in real_scale_projections are derived_projection_not_measured; do not confuse them with tiny synthetic measurements",
+      "real_scale_projections": [
+        {
+          "case": "1m_single_sequence",
+          "derived_bytes_per_token_per_sequence": 23040,
+          "derived_total_bytes": 24159191040,
+          "derived_total_gib": 22.5,
+          "label": "derived_projection_not_measured",
+          "layout": "bf16_attention_plus_single_row_indexer_reference",
+          "strict_ram_residual_bytes_after_this_component_only": -22011707392,
+          "strict_vram_residual_bytes_after_this_component_only": -20937965568,
+          "total_tokens_across_sequences": 1048576
+        },
+        {
+          "case": "1m_single_sequence",
+          "derived_bytes_per_token_per_sequence": 23680,
+          "derived_total_bytes": 24830279680,
+          "derived_total_gib": 23.125,
+          "label": "derived_projection_not_measured",
+          "layout": "bf16_attention_plus_compact_qsa_indexer_projection",
+          "strict_ram_residual_bytes_after_this_component_only": -22682796032,
+          "strict_vram_residual_bytes_after_this_component_only": -21609054208,
+          "total_tokens_across_sequences": 1048576
+        },
+        {
+          "case": "1m_single_sequence",
+          "derived_bytes_per_token_per_sequence": 25600,
+          "derived_total_bytes": 26843545600,
+          "derived_total_gib": 25.0,
+          "label": "derived_projection_not_measured",
+          "layout": "bf16_attention_plus_legacy_double_width_indexer_projection",
+          "strict_ram_residual_bytes_after_this_component_only": -24696061952,
+          "strict_vram_residual_bytes_after_this_component_only": -23622320128,
+          "total_tokens_across_sequences": 1048576
+        },
+        {
+          "case": "1m_single_sequence",
+          "derived_bytes_per_token_per_sequence": 7200,
+          "derived_total_bytes": 7549747200,
+          "derived_total_gib": 7.03125,
+          "label": "derived_projection_not_measured",
+          "layout": "owner_q4_kv_indexer_warning_not_decomposed",
+          "strict_ram_residual_bytes_after_this_component_only": -5402263552,
+          "strict_vram_residual_bytes_after_this_component_only": -4328521728,
+          "total_tokens_across_sequences": 1048576
+        },
+        {
+          "case": "10x128k_independent_sequences",
+          "derived_bytes_per_token_per_sequence": 23040,
+          "derived_total_bytes": 30198988800,
+          "derived_total_gib": 28.125,
+          "label": "derived_projection_not_measured",
+          "layout": "bf16_attention_plus_single_row_indexer_reference",
+          "strict_ram_residual_bytes_after_this_component_only": -28051505152,
+          "strict_vram_residual_bytes_after_this_component_only": -26977763328,
+          "total_tokens_across_sequences": 1310720
+        },
+        {
+          "case": "10x128k_independent_sequences",
+          "derived_bytes_per_token_per_sequence": 23680,
+          "derived_total_bytes": 31037849600,
+          "derived_total_gib": 28.90625,
+          "label": "derived_projection_not_measured",
+          "layout": "bf16_attention_plus_compact_qsa_indexer_projection",
+          "strict_ram_residual_bytes_after_this_component_only": -28890365952,
+          "strict_vram_residual_bytes_after_this_component_only": -27816624128,
+          "total_tokens_across_sequences": 1310720
+        },
+        {
+          "case": "10x128k_independent_sequences",
+          "derived_bytes_per_token_per_sequence": 25600,
+          "derived_total_bytes": 33554432000,
+          "derived_total_gib": 31.25,
+          "label": "derived_projection_not_measured",
+          "layout": "bf16_attention_plus_legacy_double_width_indexer_projection",
+          "strict_ram_residual_bytes_after_this_component_only": -31406948352,
+          "strict_vram_residual_bytes_after_this_component_only": -30333206528,
+          "total_tokens_across_sequences": 1310720
+        },
+        {
+          "case": "10x128k_independent_sequences",
+          "derived_bytes_per_token_per_sequence": 7200,
+          "derived_total_bytes": 9437184000,
+          "derived_total_gib": 8.7890625,
+          "label": "derived_projection_not_measured",
+          "layout": "owner_q4_kv_indexer_warning_not_decomposed",
+          "strict_ram_residual_bytes_after_this_component_only": -7289700352,
+          "strict_vram_residual_bytes_after_this_component_only": -6215958528,
+          "total_tokens_across_sequences": 1310720
+        }
+      ]
+    },
+    "measured": {
+      "cases": [
+        {
+          "allocated_groups": {
+            "attention_k": 536870912,
+            "attention_v": 536870912,
+            "qsa_indexer_pooled_including_scratch": 67141888,
+            "qsa_indexer_raw": 268435456,
+            "recurrent_conv_or_ple": 36864,
+            "recurrent_r": 9216,
+            "recurrent_s": 131072
+          },
+          "backend_compute_bytes": 2072393024,
+          "backend_context_bytes": 1409496320,
+          "case": "1048576x1",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 1048576,
+          "memory_tensor_exact_sum_bytes": 1409496320,
+          "n_seq": 1,
+          "peak_rss_after_context_bytes": 1551106048
+        },
+        {
+          "allocated_groups": {
+            "attention_k": 67108864,
+            "attention_v": 67108864,
+            "qsa_indexer_pooled_including_scratch": 8421632,
+            "qsa_indexer_raw": 33554432,
+            "recurrent_conv_or_ple": 36864,
+            "recurrent_r": 9216,
+            "recurrent_s": 131072
+          },
+          "backend_compute_bytes": 362296640,
+          "backend_context_bytes": 176370944,
+          "case": "131072x1",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 131072,
+          "memory_tensor_exact_sum_bytes": 176370944,
+          "n_seq": 1,
+          "peak_rss_after_context_bytes": 221511680
+        },
+        {
+          "allocated_groups": {
+            "attention_k": 671088640,
+            "attention_v": 671088640,
+            "qsa_indexer_pooled_including_scratch": 83921920,
+            "qsa_indexer_raw": 335544320,
+            "recurrent_conv_or_ple": 368640,
+            "recurrent_r": 92160,
+            "recurrent_s": 1310720
+          },
+          "backend_compute_bytes": 1252002816,
+          "backend_context_bytes": 1763415040,
+          "case": "131072x10",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 131072,
+          "memory_tensor_exact_sum_bytes": 1763415040,
+          "n_seq": 10,
+          "peak_rss_after_context_bytes": 1933049856
+        },
+        {
+          "allocated_groups": {
+            "attention_k": 1048576,
+            "attention_v": 1048576,
+            "qsa_indexer_pooled_including_scratch": 164096,
+            "qsa_indexer_raw": 524288,
+            "recurrent_conv_or_ple": 36864,
+            "recurrent_r": 9216,
+            "recurrent_s": 131072
+          },
+          "backend_compute_bytes": 41696576,
+          "backend_context_bytes": 2962688,
+          "case": "2048x1",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 2048,
+          "memory_tensor_exact_sum_bytes": 2962688,
+          "n_seq": 1,
+          "peak_rss_after_context_bytes": 34340864
+        },
+        {
+          "allocated_groups": {
+            "attention_k": 16777216,
+            "attention_v": 16777216,
+            "qsa_indexer_pooled_including_scratch": 2130176,
+            "qsa_indexer_raw": 8388608,
+            "recurrent_conv_or_ple": 36864,
+            "recurrent_r": 9216,
+            "recurrent_s": 131072
+          },
+          "backend_compute_bytes": 100545856,
+          "backend_context_bytes": 44250368,
+          "case": "32768x1",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 32768,
+          "memory_tensor_exact_sum_bytes": 44250368,
+          "n_seq": 1,
+          "peak_rss_after_context_bytes": 78905344
+        },
+        {
+          "allocated_groups": {
+            "attention_k": 4194304,
+            "attention_v": 4194304,
+            "qsa_indexer_pooled_including_scratch": 557312,
+            "qsa_indexer_raw": 2097152,
+            "recurrent_conv_or_ple": 36864,
+            "recurrent_r": 9216,
+            "recurrent_s": 131072
+          },
+          "backend_compute_bytes": 43373888,
+          "backend_context_bytes": 11220224,
+          "case": "8192x1",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 8192,
+          "memory_tensor_exact_sum_bytes": 11220224,
+          "n_seq": 1,
+          "peak_rss_after_context_bytes": 43253760
+        }
+      ],
+      "context_tests_after_fix": "rollback/replay/shared 3/3 pass",
+      "duplicate_pooled_arena_fix_ab": [
+        {
+          "after_fix_backend_context_bytes": 1409496320,
+          "before_fix_backend_context_bytes": 1476605184,
+          "case": "1048576x1",
+          "measured_saving_bytes": 67108864
+        },
+        {
+          "after_fix_backend_context_bytes": 176370944,
+          "before_fix_backend_context_bytes": 184759552,
+          "case": "131072x1",
+          "measured_saving_bytes": 8388608
+        },
+        {
+          "after_fix_backend_context_bytes": 1763415040,
+          "before_fix_backend_context_bytes": 1847301120,
+          "case": "131072x10",
+          "measured_saving_bytes": 83886080
+        },
+        {
+          "after_fix_backend_context_bytes": 2962688,
+          "before_fix_backend_context_bytes": 3093760,
+          "case": "2048x1",
+          "measured_saving_bytes": 131072
+        },
+        {
+          "after_fix_backend_context_bytes": 44250368,
+          "before_fix_backend_context_bytes": 46347520,
+          "case": "32768x1",
+          "measured_saving_bytes": 2097152
+        },
+        {
+          "after_fix_backend_context_bytes": 11220224,
+          "before_fix_backend_context_bytes": 11744512,
+          "case": "8192x1",
+          "measured_saving_bytes": 524288
+        }
+      ],
+      "fixed_checkpoint_output_hex": "52735b7d643c6332606e1828245e151b7b",
+      "platform": "cloud Linux CPU ggml backend, Tesla T4 present but unused by probe"
+    }
+  },
+  "ram_attribution_method_including_file_backed_resident_cache": "probe reports process RSS/peak RSS plus exact ggml tensor/backend allocation sizes; it does not attribute unmapped kernel page cache or Windows driver-backed commit",
+  "runtime_binaries": [
+    {
+      "path": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-memory-scaling",
+      "sha256": "897f03228b3664ac15c51249ba5501325e5962eb83173222008d43448f5fb5c6"
+    },
+    {
+      "path": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/llama-completion",
+      "sha256": "0b554e78c0f5c86c7464ac7b3c301fcc9ab59cfd8618d4a33d2c8d3be9227d3c"
+    }
+  ],
+  "schema": "qwen4boom.qsa-longctx-handoff.v1",
+  "session_id": "8d85b703a7e7472f9e37da15bb1ce364",
+  "ssd_physical_counter_method": "not measured; context allocation probe performs no model streaming benchmark",
+  "status": "INCONCLUSIVE",
+  "stop_thresholds": {
+    "observed_reserve_ok": {
+      "current_disk_reserve_ok": true,
+      "current_ram_reserve_ok": true,
+      "min_free_disk_bytes": 42949672960,
+      "min_free_ram_bytes": 8589934592
+    },
+    "reserve_disk_bytes": 42949672960,
+    "reserve_ram_bytes": 8589934592
+  },
+  "teacher": "Qwen4-35B-A3B BF16 teacher (not executed in this probe)",
+  "telemetry_schema": "qwen4boom.qsa-longctx-memory-scaling.v1 plus qwen4boom.cloud-resources.v1",
+  "train_val_test": "no training or quality split; synthetic fixed checkpoint allocation/control only",
+  "unsupported_or_unenforceable_limits": [
+    "Windows/RX570 VRAM and driver allocation",
+    "physical SSD per-process attribution",
+    "2 physical core enforcement",
+    "final 2 GiB attributable RAM including file-backed/page cache",
+    "full-model quality/vision/concurrency/throughput"
+  ],
+  "vram_budget_method": "not measured; CPU backend probe only, GPU explicitly unused",
+  "worker_role": "devin3"
+}

@@ -46,10 +46,11 @@
   },
   "runtime_integration_required_not_done": [
     "CUDA/Vulkan/backend kernel validation of the compact ggml buffer split and addressing",
-    "exact long-context token control against same compressed checkpoint",
-    "interaction with recurrent state, batching, 10 concurrent sequences and rollback snapshots at target scale",
+    "exact long-context token/logit control against same compressed checkpoint",
+    "target-scale recurrent state, batching, 10 concurrent sequences and rollback snapshots beyond tiny synthetic allocation probes",
     "Windows/RX570 residency and page-cache attribution",
-    "state save/load compatibility or migration for pre-compact states"
+    "state save/load compatibility or migration for pre-compact states",
+    "streaming/blockwise top-k and sparse mask/attention memory reduction without dense score or dense mask materialization"
   ],
   "non_claims": [
     "not a universal KV format",
@@ -69,7 +70,7 @@
     "position_shift": "order-mode pooling membership is invariant under a common position shift; the CPU prototype models unrotated packed bytes as unchanged, while ggml rope-rotated pooled rows must be recomputed and retain the same row IDs",
     "measurement": "runtime/boom_final/tools/measure_qsa_memory_object.py"
   },
-  "updated_utc": "2026-12-12T19:31:28Z",
+  "updated_utc": "2026-12-12T20:07:05Z",
   "ggml_memory_integration": {
     "status": "CPU_GGML_GRAPH_PROTOTYPE_VALIDATED_ON_TINY_SYNTHETIC_QWEN4EXP_ONLY",
     "implementation_patch": "runtime/boom_final/patches/llama-qsa-compact-ggml.patch",
@@ -82,6 +83,10 @@
     "order_mode_shift": "common position shifts do not change order-mode keys or row IDs; pooled values are then recomputed only when rotation/position semantics require it",
     "failure_semantics": "empty keys, zero/insufficient live arena capacity, ambiguous row ownership, previous row outside the live arena and 32-bit cell overflow fail closed by exception; decode exception handling poisons the context instead of reusing inconsistent memory",
     "deviations_from_cpu_memory_object_prototype": "the ggml implementation adds fixed-shape scratch rows that are not part of the logical pooled-row format; logical live-row addressing is unchanged",
-    "measured_artifact": "results/boom_final/qsa_ggml_compact_1797150000/qsa_ggml_compact_measurements.json"
+    "measured_artifact": "results/boom_final/qsa_ggml_compact_1797150000/qsa_ggml_compact_measurements.json",
+    "ownership_invariant": "only the indexer cache owns compact pooled rows: llama_kv_cache allocates k_pool solely when is_indexer=true, preventing duplicate pooled arenas in the attention cache",
+    "longctx_measurement_artifact": "results/boom_final/qsa_longctx_1797150000/qsa_longctx_memory_scaling.json",
+    "longctx_handoff_artifact": "results/boom_final/qsa_longctx_1797150000/qsa_longctx_handoff.json",
+    "allocation_probe": "test-qsa-memory-scaling inspects actual ggml memory objects after one-token decode; after the ownership fix backend context bytes equal exact tensor sums for 2K/8K/32K/128K/1M and 10x128K tiny synthetic cases"
   }
 }
