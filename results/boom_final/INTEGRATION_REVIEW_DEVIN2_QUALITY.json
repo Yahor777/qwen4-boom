@@ -3,9 +3,9 @@
   "created_utc": "2026-12-12T14:22:02Z",
   "worker_session": "devin-658de5e8a9964c75a1c86004c276bc61",
   "worker_branch": "origin/devin/boom-worker-quality-r1",
-  "worker_head": "ba1b59a48c969c2d8e9cc686627837ae3beee2b8",
+  "worker_head": "c873ba022d6c92b3026e00c0089471472539d8f9",
   "integration_branch": "devin/integrate-quality-staging",
-  "decision": "ACCEPT_AS_REAL_BF16_CONTROLLED_QUALITY_PILOT_NOT_DOWNSTREAM_PROOF",
+  "decision": "ACCEPT_AS_REAL_BF16_CONTROLLED_EVIDENCE_EXECUTION_COST_REVISION_NOT_DOWNSTREAM_PROOF",
   "validated_by_integrator": {
     "merge": "clean automatic merge into current PR55 HEAD with no conflicts",
     "python_compile": "all devin2_*.py compile",
@@ -37,7 +37,8 @@
     "strict RAM/SSD/speed/context/concurrency gates",
     "global mixture interactions across layers",
     "imatrix-aware quantization",
-    "production portability of hardcoded worker scripts"
+    "production portability of hardcoded worker scripts",
+    "execution-byte-neutral quality improvement across the whole model"
   ],
   "integration_boundaries": [
     "scripts are reproduction snapshots with hardcoded worker paths; they are evidence/reproduction tools, not production CLI",
@@ -45,10 +46,10 @@
     "no release decision changes"
   ],
   "required_next_for_candidate": [
-    "produce byte-exact mixed-bit recipe/manifest across all layers",
-    "requantize BF16 teacher candidate",
-    "measure heldout PPL and paired teacher KLD",
-    "compare same bytes against q3d6/hybrid controls",
+    "do not use test split for selection",
+    "complete H5/fixed-type activation-aware or layer-selective evidence before any full conversion",
+    "if a converted candidate is proposed, include exact packed bytes plus routing-frequency-weighted execution bytes/token per layer",
+    "measure heldout PPL and paired teacher KLD against q3d6/hybrid controls",
     "only then consider runtime integration"
   ],
   "expert_recipe_pilot": {
@@ -59,5 +60,23 @@
     "quality_boundary": "same-byte local allocation recipe only; no converted GGUF and no downstream PPL/KLD yet",
     "package_boundary": "expert payload only; dense/shared/attention/PLE/vision/MTP not covered"
   },
-  "updated_utc": "2026-12-12T14:29:12Z"
+  "updated_utc": "2026-12-12T15:16:35Z",
+  "handoff_validation": "validate_worker_handoff.py valid=true at c873ba0; validate_expert_recipe.py valid=true computed_expert_bytes=13841203200",
+  "execution_byte_update": {
+    "status": "CRITICAL_REVISION",
+    "exact_bf16_frequency_weighted": "uniform q3 reference 10,813,440 routed B/token; 13up/17down mixed recipe +5.0% l0, +6.8% l10, +7.2% l20, +5.5% l39 on test routing frequencies",
+    "pareto_verdict": "equal-execution-byte comparison: mixed slightly wins layer0, loses to uniform q2/q3/q4 chord on middle layers 10/20, wins 22-31% on layer39; deep same-package mixes can increase routed bytes/token +8.6% to +14.9%",
+    "coordinator_implication": "do not convert current package-byte mixed recipe as an assumed quality win; allocation research de-prioritized pending activation-aware fixed-type rounding or layer-selective benefit",
+    "artifacts": [
+      "results/devin2/exec_bytes_l0.json",
+      "results/devin2/exec_bytes_l10.json",
+      "results/devin2/exec_bytes_l20.json",
+      "results/devin2/exec_bytes_l39.json",
+      "results/devin2/pareto_exec_l0.json",
+      "results/devin2/pareto_exec_l10.json",
+      "results/devin2/pareto_exec_l20.json",
+      "results/devin2/pareto_exec_l39.json",
+      "results/devin2/execaware_l10.json"
+    ]
+  }
 }
