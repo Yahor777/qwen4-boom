@@ -1,6 +1,6 @@
 # Qwen4-Boom: итоговый статус
 
-Сформировано автоматически: 2026-12-12T15:29:32Z
+Сформировано автоматически: 2026-12-12T15:46:02Z
 
 ## Решение
 
@@ -20,9 +20,9 @@
 | `quality` | MEASURED_FAIL_OR_UNPROVEN | BF16 PPL 5.4098; hybrid fallback PPL 5.8641 KLD 0.217780; q3d6 KLD 0.215371; densemix2 PPL 5.9003 KLD 0.241962 diagnostic | quality gap remains; broad q3 dense and raw IQ1 output compression measured rejected; current same-package mixed-bit expert recipe increases routed execution bytes/token and is not conversion-ready |
 | `context128k_1m` | UNVERIFIED | layout-specific arithmetic: q4 KV/indexer + densemix nonrouted weights alone require about 8.37 GiB at 1M single sequence and 10.13 GiB for 10x128K, before overhead | requires new compressed memory/attention layout or rejection of simultaneous strict 1M/concurrency gates |
 | `parallel10` | SHORT_PASS_NOT_FULL_PROOF | 10/10 short isolation requests completed; aggregate 2.749 tok/s, no sentinel leaks | not long workload, not joint strict memory/context/speed |
-| `vision` | FUNCTIONAL_SMOKE_ONLY | real synthetic image request passed on Windows/RX570; controlled harness added but not run | controlled vision eval and BF16 comparison not run |
+| `vision` | FUNCTIONAL_SMOKE_PASS_NOT_QUALITY_PROOF | controlled Linux CPU synthetic eval PASS 6/6 with exact model/mmproj hashes; prior real synthetic image request also passed on Windows/RX570 | synthetic smoke only; no broad vision benchmark, no BF16 teacher comparison, no strict-resource vision run |
 | `offline` | PARTIAL | release boom-final-20261212-c exists publicly; manifest hash and asset metadata match; already present Windows E: fallback model+mmproj exactly match release SHA256 | full clean-directory offline assembly validation incomplete; runtime strict gates unaffected |
-| `exact_mtp` | FAIL_OR_INCONCLUSIVE | selective no-tiled-FA controls exact 2/2 in long incremental-vs-prefill provenance control; short integrated MTP exact 3/3 only under selective controls | long control is not MTP proof; robust exact MTP under default/long context still unproven; worker attribution now implicates tiled FA plus CPU_REPACK GEMV/GEMM batch-shape behavior |
+| `exact_mtp` | FAIL_OR_INCONCLUSIVE | localized CPU_REPACK Q4_K batch-invariant patch plus exact kernel controls gives direct chunk bitwise exactness and 2/2 long prompt controls twice; short integrated MTP exactness remains only prior selective-control evidence | no integrated MTP proof; exactfull cloud AVX2 diagnostic is slower (122.46 vs 75.14 ms/token); FA attribution and fast batch-invariant implementation unresolved; no RX570 validation |
 
 ## Канонический teacher
 

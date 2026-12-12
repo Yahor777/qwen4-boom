@@ -250,7 +250,7 @@
     "driver": "nvidia-driver-580-server installed in snapshot",
     "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
   },
-  "updated_utc": "2026-12-12T15:41:50Z",
+  "updated_utc": "2026-12-12T15:46:02Z",
   "release_20261212_a_t4_independent_verify": {
     "id": "release_20261212_a_t4_independent_verify",
     "timestamp_utc": "2026-12-12T04:25:00Z",
@@ -615,5 +615,20 @@
       "results/devin2/expert_recipe_full.json"
     ],
     "summary": "H5c grouped GPTQ2: test rel 0.329 vs RTN2 0.491 vs q2_K 0.146 at 14% fewer bytes. Real compensation vs RTN but simple-grid GPTQ cannot overcome k-quant encoding at 2bpw or 3bpw; PTQ allocation/rounding direction exhausted. Full expert_recipe.v1 validates structurally (17/40 optimized, exact expert payload 13,841,203,200 B) but conversion is explicitly not recommended due execution-byte cost."
+  },
+  "dynamic_channel_probe_rejection_20261212": {
+    "status": "REJECTED_CURRENT_PROBE_NOT_ORACLE",
+    "artifact": "results/boom_final/dynamic_channel_selection_decision.json",
+    "summary": "Oracle dynamic expert-channel truncation remains a useful upper bound (L10 mixture rel 0.0327 at k384), but current low-rank linear/MLP/hybrid and temporal predictors are far from oracle (best probe about 0.2346 at k384). Do not use dynamic channel truncation for release candidates or speed claims until a predictor has small heldout exact-mixture error and downstream PPL/KL pass."
+  },
+  "autoexperts_denseq4_rejected_20261212": {
+    "status": "REJECTED_QUALITY_AND_ACTIVE_TRAFFIC",
+    "artifact": "results/boom_final/autoexperts_denseq4_eval.json",
+    "summary": "Activation-aware tensor-level mixed-expert allocation under denseq4 pins: size 18,791,108,992 B, active 1847.928 MiB/token, PPL 6.2169, KLD 0.313885. Worse than q3d6 final and prior denseq4 uniform-q3 baseline; disk-size-only tensor allocation is not execution-cost-aware."
+  },
+  "vision_controlled_linuxcpu_20261212": {
+    "status": "PASS_FUNCTIONAL_SMOKE_NOT_BROAD_QUALITY",
+    "artifact": "results/boom_final/vision_controlled_linuxcpu_20261212_r3/controlled_vision_eval.json",
+    "summary": "Hybrid fallback plus Q8 mmproj passed 6/6 deterministic synthetic vision cases on Linux CPU: color/shape/count/text/spatial. Each prompt about 1060 image tokens; generation concise after enable_thinking=false. Wall about 52-55 s/case dominated by CPU prefill. Not BF16 comparison or broad vision-quality proof."
   }
 }
