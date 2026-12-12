@@ -4,6 +4,7 @@
     "build": "cmake --build <builddir> -j --target llama-completion test-qsa-compact test-qsa-memory-scaling test-qsa-packed test-qsa-packed-bench test-qsa-shift test-qsa-streaming-topk test-llama-context",
     "capture": "QWEN_CAPTURE_DIR=<dir> QWEN_CAPTURE_NAMES=qsa_qcur,qsa_kcur,qsa_vcur QWEN_CAPTURE_MAX_RECORDS=100 llama-perplexity -m <model> -f input.txt --ctx-size 2048 --batch-size 2048 --ubatch-size 2048 --chunks 1 -t 16 --threads-batch 16 (requires coordinator-owned capture-hook patch llama-perplexity-capture-injection-hook.patch, NOT in canonical diff)",
     "capture_screen": "python3 runtime/boom_final/tools/captured_kvq_compressed_screen.py --export --capture-dir <dir> --output-dir <out> --block-size 64; python3 runtime/boom_final/tools/captured_kvq_compressed_screen.py --data <out> --output screen.json --positions 256 512 1024 1536 2046 --top-blocks 4 8 16 --tail-blocks 2 --jobs 16",
+    "concurrent": "test-qsa-concurrent <model> <ctx_tokens> <n_seq> <decode_steps> <threads>",
     "memory_probe": "test-qsa-memory-scaling --model <model> --ctx-seq <n> --n-seq <s> --n-ubatch 512 (LLAMA_QSA_PACKED_DISABLE=1 for dense control)",
     "packed_test": "test-qsa-packed <model>",
     "regression": "python3 runtime/boom_final/tools/qsa_regression_suite.py --llama-build <builddir> --model <model> --output out.json --threads 16"
@@ -20,19 +21,20 @@
     "full": {
       "apply_check": "PASS on pristine pinned tree",
       "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-      "sha256": "17563c3394873c38edf65d86b2ac2e3b8feaa1a4de4a2dd98a638d1c9a9299cd",
-      "size_bytes": 250501
+      "sha256": "064fda21c2c6eda2647453374ef4f556e59715377f87871c8c1bc808d5f573af",
+      "size_bytes": 256935
     },
     "incremental_compact_packed": {
       "apply_check": "PASS on tree with integration-base full patch applied",
       "path": "runtime/boom_final/patches/llama-qsa-compact-packed-runtime.patch",
-      "sha256": "aec0a2b1773786695ce56c3d17e2286b0ead34796b9f0c87e7e2799131f93926",
-      "size_bytes": 81444
+      "sha256": "7313f07bc05aa53ba732a05992141db7284c1a82573d1f88f227fc7562e094d8",
+      "size_bytes": 87889
     }
   },
   "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
   "schema": "qwen4boom.reproduction-manifest.v1",
   "validation_results": {
+    "concurrent_10x2048": "REAL populated execution (not allocation probe): dense step mean 14.3ms vs packed 20.9ms per 10-token step (8 threads cloud Xeon); packed prefill RSS delta lower (43.7MB vs 50.3MB)",
     "packed_controls": {
       "bitwise": "0/128",
       "copy_max_abs": 1.02445483e-06,
@@ -52,6 +54,7 @@
       "tests": 12
     },
     "rollback_characterization": "RESOLVED bitwise-exact within last-ubatch snapshot coverage; cross-ubatch fails closed; MTP speculative rollback supported configuration; see rollback_interface_contract.json",
-    "rollback_max_api": "llama_memory_seq_rollback_max implemented; probe-validated in all 8 dense/packed scenarios"
+    "rollback_max_api": "llama_memory_seq_rollback_max implemented; probe-validated in all 8 dense/packed scenarios",
+    "rollback_q4km": "rollback bitwise-exact 128/128 in all working scenarios on quantized q4km-normf32 model too; same interface contract"
   }
 }
