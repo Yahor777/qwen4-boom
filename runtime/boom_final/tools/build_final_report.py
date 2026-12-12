@@ -32,6 +32,7 @@ def main():
     lines += ['','## Доступный fallback-пакет','']
     if release:
         lines += [f"GitHub release `{release.get('release_tag')}` проверен: {release.get('status')}.",f"Assets: `{release.get('asset_count')}`; manifest hash совпадает, размеры и sha256 всех файлов/part assets совпадают с manifest metadata.",'Это лучший рабочий fallback, но не final release по strict gates.']
+    lines += ['','## Скачивание и запуск fallback на Windows','','Текущий проверенный fallback-пакет публикуется в GitHub release `boom-final-20261212-c`. Используются только E: для моделей/artifacts; C:/D: не трогать.','','```powershell','# из чистой папки проекта на Windows','.\download.ps1','.\\build.ps1','.\start.ps1','```','','`download.ps1` проверяет SHA256 parts и assembled GGUF/mmproj. `start.ps1` запускает текущий fallback, но это НЕ выполнение strict final gates: измеренный RSS около 12.3-13.2 GiB и decode около 5 tok/s. Запуск является рабочим fallback/диагностикой, а не RELEASE_GO.']
     lines += ['','## Pareto / главный bottleneck','']
     sf=(pareto.get('strict_streaming_feasibility') or {})
     if sf:lines.append(sf.get('summary',''))

@@ -1,6 +1,6 @@
 # Qwen4-Boom: итоговый статус
 
-Сформировано автоматически: 2026-12-12T14:20:12Z
+Сформировано автоматически: 2026-12-12T14:30:30Z
 
 ## Решение
 
@@ -33,6 +33,19 @@ BF16 teacher SHA256: `da4fab999440ce8039fa289293da1233cb4ad7575da4cff1562def3a9c
 GitHub release `boom-final-20261212-c` проверен: PASS_RELEASE_ASSETS_PRESENT_AND_MANIFEST_HASH_MATCH.
 Assets: `16`; manifest hash совпадает, размеры и sha256 всех файлов/part assets совпадают с manifest metadata.
 Это лучший рабочий fallback, но не final release по strict gates.
+
+## Скачивание и запуск fallback на Windows
+
+Текущий проверенный fallback-пакет публикуется в GitHub release `boom-final-20261212-c`. Используются только E: для моделей/artifacts; C:/D: не трогать.
+
+```powershell
+# из чистой папки проекта на Windows
+.\download.ps1
+.\build.ps1
+.\start.ps1
+```
+
+`download.ps1` проверяет SHA256 parts и assembled GGUF/mmproj. `start.ps1` запускает текущий fallback, но это НЕ выполнение strict final gates: измеренный RSS около 12.3-13.2 GiB и decode около 5 tok/s. Запуск является рабочим fallback/диагностикой, а не RELEASE_GO.
 
 ## Pareto / главный bottleneck
 

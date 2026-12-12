@@ -2,13 +2,20 @@ param(
     [string]$LlamaCppDir = "E:\qwen4-boom-llama.cpp",
     [string]$BuildDir = "E:\qwen4-boom-llama.cpp-build",
     [string]$PatchPath = "$PSScriptRoot/runtime/boom_final/patches/llama-qwen4exp-boom-runtime.patch",
-    [int]$Jobs = 6,
+    [int]$Jobs = 4,
     [switch]$CpuOnly,
     [switch]$StockRuntime,
     [switch]$Clean
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Keep compiler/build temporary files on E: with the rest of the project artifacts.
+$BuildTemp = 'E:\qwen4-boom-temp'
+New-Item -ItemType Directory -Force $BuildTemp | Out-Null
+$env:TEMP = $BuildTemp
+$env:TMP = $BuildTemp
+
 $PinnedSha = '59b716523f1ba73be12a9f0f51eb4c072b7fa523'
 
 function Invoke-Checked {
