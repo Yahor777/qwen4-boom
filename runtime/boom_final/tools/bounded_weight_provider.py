@@ -121,6 +121,12 @@ class BoundedWeightProvider:
             if fail_closed:
                 self.close()
                 raise BoundedIOError(f"unbuffered I/O is unavailable or failed for {self.path}")
+            if self.fd is not None:
+                try:
+                    os.close(self.fd)
+                except OSError:
+                    pass
+                self.fd = None
             self.stats.fallback_events += 1
             self.fd = self._open_buffered()
         if self.fd is None:
