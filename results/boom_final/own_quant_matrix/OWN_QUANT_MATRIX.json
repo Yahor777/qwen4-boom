@@ -121,7 +121,8 @@
     "dev-screen differences of one item are noise-level and subordinate to heldout PPL",
     "PLE q1_0 plus q3_K experts and q4_K dense tensors reached heldout PPL 5.9346, versus KarLex 5.6884; q1_0 PLE did not cause the catastrophic degradation predicted for naive 1-bit weights",
     "Controlled PLE comparison: q1_0 PLE heldout PPL 6.1911 versus q2_0 PLE 6.2877 on identical active weights, while reducing model size by 2.88GB; this validates the PLE sign-quantization hypothesis",
-    "q3_K expert artifacts are both closer to KarLex quality and faster in packed CPU probes: q3experts denseq4 median 8.4 tok/s and denseq6 8.1 tok/s versus KarLex 6.6 tok/s at t4; denseq6 quality is slightly better but uses more active bytes"
+    "q3_K expert artifacts are both closer to KarLex quality and faster in packed CPU probes: q3experts denseq4 median 8.4 tok/s and denseq6 8.1 tok/s versus KarLex 6.6 tok/s at t4; denseq6 quality is slightly better but uses more active bytes",
+    "BF16 teacher heldout PPL is 5.4098, so quantized candidates still have a real quality gap to the original; KarLex 5.6884 and best old-imatrix own q3dense6 5.8842 are not yet noninferior"
   ],
   "speed_matrix_linux_t4": {
     "file": "cli_speed_t4.jsonl",
@@ -134,5 +135,18 @@
       "q3exp_d6_pleq1": 8.1
     },
     "note": "Linux parent CPU hot-cache smoke probes, not RX570"
+  },
+  "bf16_teacher": {
+    "model": "/home/ubuntu/models/Qwen4-35B-A3B-bf16-fused-noNextn.gguf",
+    "heldout_ppl": 5.4098,
+    "heldout_ppl_stderr": 0.26941,
+    "note": "BF16 conversion of original Qwen4-35B-A3B without NextN trunk; same calibration/heldout file and llama.cpp build"
+  },
+  "bf16_teacher_imatrix": {
+    "file": "/home/ubuntu/models/qwen4boom_bf16_teacher.imatrix.gguf",
+    "size_bytes": 221626848,
+    "source": "BF16 teacher activations over mixed_activation_calib.txt with --process-output --no-ppl",
+    "note": "unlike the first q2k activation imatrix, this is measured from the BF16 teacher rather than an already quantized artifact",
+    "sha256": "11b4fb9c67b2a447f46c08f0b68a07fff084781d8b0d061f8da9646ec60a6723"
   }
 }
