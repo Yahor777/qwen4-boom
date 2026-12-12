@@ -250,7 +250,7 @@
     "driver": "nvidia-driver-580-server installed in snapshot",
     "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
   },
-  "updated_utc": "2026-12-12T16:02:02Z",
+  "updated_utc": "2026-12-12T16:26:34Z",
   "release_20261212_a_t4_independent_verify": {
     "id": "release_20261212_a_t4_independent_verify",
     "timestamp_utc": "2026-12-12T04:25:00Z",
@@ -649,5 +649,43 @@
     "status": "ANALYTICAL_LOGICAL_WEIGHT_TRAFFIC_USING_MEASURED_SCAN_COUNTS",
     "artifact": "results/boom_final/MTP_ACTIVE_TRAFFIC_ANALYSIS.json",
     "summary": "Measured nmax2 scan counts combined with tensor-derived logical bytes: exact MTP reduces idealized active weight traffic to about 1074.7 MiB/output on first two fixed prompts and 1511.3 MiB/output on Russian prompt versus 1971.8 MiB for one trunk scan/output. Full-vocab draft output head adds about 273.7-340.6 MiB/output. Strict 1 MiB/output remains roughly three orders away."
+  },
+  "external_reduced_vocab_mtp_exactness_20261212": {
+    "status": "SMALL_CPU_EXACT_PASS_NOT_RX570_OR_LONG_CONTEXT_PROOF",
+    "artifacts": [
+      "results/boom_final/integrated_mtp_exactness/external_rv32_mtp_exactfull_nmax2_r1.json",
+      "results/boom_final/integrated_mtp_exactness/external_rv64_mtp_exactfull_nmax2_r1.json",
+      "results/boom_final/integrated_mtp_exactness/external_rv64_mtp_lazyfixedsplit_nmax2_r1.json",
+      "results/boom_final/integrated_mtp_exactness/external_rv32_mtp_lazyfixedsplit_nmax3_r1.json",
+      "results/boom_final/integrated_mtp_exactness/external_rv64_mtp_lazyfixedsplit_nmax3_r1.json"
+    ],
+    "summary": "External reduced-vocabulary MTP drafts are exact token/content 3/3 under controlled batch-invariant CPU runtime. Prior 0/3 failure was execution non-invariance, not reduced-vocab correctness. Target q3d6 hash 803e227f; rv32 hash 43b4c741; rv64 hash 6a31042e. Full-vocabulary target verification is preserved.",
+    "measured_cloud_cpu_fixedsplit": "rv64 nmax3 speed ratios 1.119/1.221/0.749 on math/code/Russian; rv64 nmax2 1.107/1.196/0.816. Multilingual acceptance is the limiter. Exactness is independent of draft quality because target verifies full vocab.",
+    "logical_traffic": "rv64 nmax2 idealized logical weight traffic about 981-1081 MiB/output on first two prompts vs 2107.536 MiB one-trunk-scan baseline; Russian about 1552. Strict 1 MiB/output remains orders away."
+  },
+  "devin2_h7_progressive_width_20261212": {
+    "status": "LOCAL_CONTROLLED_POSITIVE_NEEDS_KERNEL_AND_DOWNSTREAM",
+    "artifacts": [
+      "results/devin2/h7_ksweep.json",
+      "results/devin2/h7_progressive.json",
+      "results/devin2/quality_candidate_handoff.json"
+    ],
+    "summary": "Input-side channel prediction rejected. Progressive revelation has zero predictor cost: compute gate, select top-k by |silu(g)|*||wd_col||, then compute selected up rows/down cols. Layer10 exact test mixture rel: k320 0.0293 at 25% expert-byte saving, below q3_K local quantization floor 0.0378; k384 0.00938 at 16.7%. Package bytes unchanged; downstream cascade unmeasured; custom per-token gather kernel required."
+  },
+  "devin4_fixed_split_attention_20261212": {
+    "status": "VALIDATED_DEFAULT_OFF_CORRECTNESS_INFRASTRUCTURE_SPEED_INCONCLUSIVE",
+    "artifacts": [
+      "results/boom_final/fa_fixed_split/DECISION.md",
+      "results/boom_final/INTEGRATION_REVIEW_DEVIN4_FIXEDSPLIT.json"
+    ],
+    "summary": "Fixed 64-token KV chunks plus deterministic ascending merge pass long exactness controls and downstream external-MTP exact 3/3. Allows dropping DISABLE_TILED_FA/DISABLE_SPLIT_FA in exact runtime; measured speed difference small/inconclusive. Force-invariant tiled MM/MMID remains too slow."
+  },
+  "devin3_lazy_expert_graph_20261212": {
+    "status": "DIAGNOSTIC_INFRASTRUCTURE_COMPILE_AND_DEFAULT_REGRESSION_PASS_NO_GRAPH_EXECUTION",
+    "artifacts": [
+      "results/boom_final/lazy_expert_graph_1797088828/lazy_expert_graph_handoff.json",
+      "results/boom_final/INTEGRATION_REVIEW_DEVIN3_LAZYGRAPH.json"
+    ],
+    "summary": "Metadata-only expert source with bounded direct-I/O staging integrated. Worker synthetic evidence valid; combined pinned llama.cpp builds; default external-MTP regression exact 3/3 with unchanged hashes. No CUDA/Vulkan graph execution, full-model, Windows/RX570, physical SSD/PCIe/VRAM proof."
   }
 }

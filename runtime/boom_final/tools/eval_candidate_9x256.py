@@ -62,7 +62,11 @@ def main():
   try:proc.wait(15)
   except Exception:proc.kill()
   log.close()
- res={'schema':'qwen4boom.candidate-9x256-eval.v1','status':'MEASURED_SINGLE_REQUEST_CLOUD_OR_HOST_NOT_RX570_UNLESS_HOST_IS_RX570','model':args.model,'model_sha256':args.model_sha256,'binary':args.bin,'binary_sha256':sha256_file(args.bin),'server_cmd':cmd,'env_controls':{k:env.get(k) for k in sorted(env) if k.startswith('GGML_CPU_')},'tag':args.tag,'rows':rows,'server_log':log_path}
+ components=[]
+ for name in ['libggml-cpu.so','libggml.so','libllama.so','libllama-common.so','libllama-server-impl.so']:
+  path=os.path.join(os.path.dirname(args.bin),name)
+  if os.path.exists(path):components.append({'path':path,'sha256':sha256_file(path),'size_bytes':os.path.getsize(path)})
+ res={'schema':'qwen4boom.candidate-9x256-eval.v1','status':'MEASURED_SINGLE_REQUEST_CLOUD_OR_HOST_NOT_RX570_UNLESS_HOST_IS_RX570','model':args.model,'model_sha256':args.model_sha256,'binary':args.bin,'binary_sha256':sha256_file(args.bin),'binary_components':components,'server_cmd':cmd,'env_controls':{k:env.get(k) for k in sorted(env) if k.startswith('GGML_CPU_')},'tag':args.tag,'rows':rows,'server_log':log_path}
  json.dump(res,open(args.out,'w'),indent=2)
  print(json.dumps({'tag':args.tag,'rows':len(rows),'token_hashes':{r['id']+':r'+str(r['repeat']):r['token_sha256'] for r in rows}},indent=2))
 
