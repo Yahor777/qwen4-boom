@@ -2010,15 +2010,18 @@ index e88a12ee9..f57a7e5dd 100644
  
      return emb;
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 46fd38d5f..669739bfe 100644
+index 46fd38d5f..4d1a75715 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -449,3 +449,5 @@ if (TARGET gguf-model-data)
+@@ -449,3 +449,8 @@ if (TARGET gguf-model-data)
      target_link_libraries(test-export-graph-ops PRIVATE gguf-model-data)
      target_compile_definitions(test-export-graph-ops PRIVATE LLAMA_HF_FETCH)
  endif()
 +
-+llama_build(test-llama-moe-stream.cpp)
++# Uses non-exported llama_file/model internals, so it is not linkable against the Windows DLL build.
++if (NOT WIN32)
++    llama_build(test-llama-moe-stream.cpp)
++endif()
 diff --git a/tests/test-llama-mmap.cpp b/tests/test-llama-mmap.cpp
 index 06f0be188..7986c44c0 100644
 --- a/tests/test-llama-mmap.cpp
