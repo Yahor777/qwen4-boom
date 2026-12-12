@@ -250,7 +250,7 @@
     "driver": "nvidia-driver-580-server installed in snapshot",
     "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
   },
-  "updated_utc": "2026-12-12T18:55:58Z",
+  "updated_utc": "2026-12-12T19:01:15Z",
   "release_20261212_a_t4_independent_verify": {
     "id": "release_20261212_a_t4_independent_verify",
     "timestamp_utc": "2026-12-12T04:25:00Z",
@@ -844,5 +844,22 @@
       "results/boom_final/INTEGRATION_REVIEW_DEVIN4_STREAMED_EXPERTS.json"
     ],
     "summary": "Cloud/T4 streamed external-expert q3d6 smoke generated two exact IDs matching host control, with invalid mmap/zero/too-small cache cases fail-closed. Physical ubatch 32 reduced logical streamed bytes for fixed 38-token prompt versus ub8/16 through intra-batch overlap. Supporting runtime evidence only; fixed-token full-logit parity remains open."
+  },
+  "devin2_h14_trained_basis_falsification_20261212": {
+    "status": "ACCEPTED_FINAL_STRUCTURAL_FALSIFICATION_QUALITY_TRACK_WRAPPED",
+    "artifacts": [
+      "results/devin2/cascade/TRAINED_BASIS_FALSIFICATION.json",
+      "results/boom_final/INTEGRATION_REVIEW_DEVIN2_H14_TRAINED_BASIS.json"
+    ],
+    "summary": "Even independent per-expert truncated SVD without sharing constraints has 68-81% weight error at ranks that would reduce traffic 9-20x, versus about 2.3% for q3_K. Trained r64 validation mixture error 0.906 versus q3 floor 0.199. Shared low-rank/tensor-train expert bases are information-theoretically rejected; no further distillation investment authorized."
+  },
+  "guarded_fallback_scripts_20261212": {
+    "status": "SAFE_DEFAULT_SCRIPT_UPDATE_SYNTAX_PASS_NOT_RUNTIME_RERUN",
+    "artifacts": [
+      "start.ps1",
+      "build.ps1",
+      "runtime/boom_final/ready_profile.json"
+    ],
+    "summary": "start.ps1 now defaults to guarded direct-I/O streamed experts (parallel1, ctx512, batch/ubatch32, 1 GiB MoE cache, resource guard, strict RSS stop candidate) instead of stock mmap. build.ps1 uses the current combined llama.cpp patch. Windows PowerShell syntax PASS for both scripts; no heavy runtime rerun performed."
   }
 }

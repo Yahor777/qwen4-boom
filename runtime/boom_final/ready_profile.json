@@ -24,21 +24,26 @@
     "status": "selected best compact practical candidate package; BEST_PARTIAL not RELEASE_GO"
   },
   "server_defaults": {
-    "parallel": 10,
-    "context_per_slot": 2048,
+    "parallel": 1,
+    "context_per_slot": 512,
     "port": 9940,
     "threads": 4,
     "gpu_layers": "99",
     "lazy_mode": "on",
     "reasoning": "off",
-    "cpu_moe": true,
-    "moe_cache_mib": 0,
+    "cpu_moe": false,
+    "moe_cache_mib": 1024,
     "moe_cache_cpu_share": 0.0,
-    "note": "threads=4 represents two physical Ryzen cores plus SMT. RX570 KarLex fallback matrix favored cache0; final candidate must be remeasured on Windows/RX570."
+    "note": "Safe guarded diagnostic default: streamed external experts with direct I/O, 1 GiB MoE cache, parallel1/context512, resource guard enabled. threads=4 represents two physical Ryzen cores plus SMT. This is not RELEASE_GO and not a strict-gate proof.",
+    "load_mode": "dio",
+    "stream_experts": true,
+    "batch": 32,
+    "micro_batch": 32,
+    "guarded_by_default": true
   },
   "mtp": {
     "mode": "none",
-    "disabled_reason": "Controlled cold 256-token x3 benchmarks: integrated fixed MTP decode 6.609 tok/s, server-adaptive 5.610, external full-vocab draft 5.772, versus 7.298 without speculation on q3d4; all MTP variants had different content hashes from the deterministic target on all task types, so exact token-sequence identity fails. NextN tensors are therefore removed and no draft is shipped."
+    "disabled_reason": "MTP exact token/content passed 3/3 only in controlled fixedsplit/exactfull cloud-CPU runtime, but measured speed was break-even or negative because batch verification reads unique expert bytes; exactness on RX570/default fast kernels/long context remains unproven. No reduced-vocab draft is shipped in the fallback release, so MTP remains disabled in the safe default profile."
   },
   "runtime": {
     "kind": "pinned llama.cpp plus required local Qwen4-Boom hybrid-PLE runtime patch",
@@ -84,7 +89,7 @@
     "COMPETITOR_PARETO": "PARTIAL_MEASURED: smaller than KarLex, +23.35% decode/+19.80% end-to-end in fair AVX2 CPU benchmark, better BF16 teacher KLD/same-top, but worse full-heldout PPL 5.8641 vs 5.6884"
   },
   "created_utc": "2026-12-12T03:52:00Z",
-  "updated_utc": "2026-12-12T11:10:00Z",
+  "updated_utc": "2026-12-12T19:01:15Z",
   "measured_speed_windows_rx570": {
     "status": "MEASURED_CPUONLY_AVX2_AND_VULKAN_CACHE0",
     "benchmark": "results/boom_final/windows_rx570/rx570_hybrid_final_cpuonly_avx2_bench256_rerun.json",
