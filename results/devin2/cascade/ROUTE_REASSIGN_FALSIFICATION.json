@@ -1,0 +1,28 @@
+{
+ "schema": "qwen4-boom.route-reassignment-falsification.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "hypothesis": "hard resident expert subset + learned router remapping/absorption without weight updates",
+ "prior_art_checked": {
+  "DPMA_2611.27759": "joint differentiable prune/merge/absorb \u2014 absorption = forwarding routing weights to retained experts, weights frozen, evaluated Qwen3 not Qwen4",
+  "router_KD_2603.02217": "router-expert mismatch dominates post-compression degradation; lightweight router calibration only",
+  "routing_repair_2612.12529": "NO self-repair evidence \u2014 misroute damage not fixed downstream, can't rely on network correcting reassignment errors"
+ },
+ "measurements_layer10": {
+  "routing_concentration": "top-64 frequency-weighted experts cover 95.5% of top-8 slots; top-32 cover 93.1% \u2014 routing IS concentrated",
+  "strategy_A_renormalize_active": {
+   "R64_val_rel": 0.5615,
+   "R32_val_rel": 0.9518,
+   "q3_floor_same_metric": 0.199,
+   "interpretation": "dropping+renormalizing already catastrophic at R64 \u2014 2.8x worse than q3 quantization noise floor. Damage concentrated in rows using rare experts \u2014 rare-domain tails hit hardest as predicted"
+  },
+  "oracle_substitute_upper_bound": {
+   "R64_mean_rel": 1.2003,
+   "R32_mean_rel": 1.2004,
+   "interpretation": "DECISIVE: even per-token ORACLE best substitute among retained experts has error ratio 1.2 \u2014 WORSE than zeroing out (ratio 1.0). Expert outputs on same input are effectively non-substitutable (consistent with measured weight orthogonality max cosine 0.004). No remapping/absorption scheme without weight updates can beat dropping, and dropping already fails"
+  }
+ },
+ "verdict": "REJECTED without weight updates \u2014 route reassignment/absorption capacity-absent for this model: oracle substitution is worse than null substitution. Learned-remapping experiments (DPMA-style coefficients) provably bounded by this oracle; skipping per coordinator resource discipline. Weight-update variants (DPMA merge step, router KD calibration) remain theoretically open but require the end-to-end training infrastructure already ruled out of scope.",
+ "rare_domain_tails": "evicted slots only 4.5-7% but concentrated in rare-expert rows \u2014 tail-domain damage disproportionate; any eviction scheme is anti-tail",
+ "next": "fallback: route-aware block amortization oracle on existing real traces"
+}
