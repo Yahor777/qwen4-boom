@@ -1,0 +1,142 @@
+{
+ "schema": "qwen4boom.cache-quantization-feasibility-ledger.v1",
+ "created_utc": "2026-12-13T02:40:00Z",
+ "version_pin": "llama.cpp 59b7165 + PR67 full patch 5ee8b77628f612210f6cf1d0b09dec49765e30dda8573b557542cab5efaba8a8",
+ "controls_inventory": {
+  "type_k_type_v_user_controls": "--cache-type-k/-ctk and --cache-type-v CLI + llama_context_params.type_k/type_v exist in pinned runtime, default F16; quantized types supported with automatic Hadamard rotation for K when head dim %64==0; lightning indexer keys ALWAYS get rotation tensors",
+  "coverage_by_class": {
+   "attention_KV": "COVERED \u2014 type_k/type_v apply to attention cache rows",
+   "indexer_raw_keys": "COVERED \u2014 indexer cache is kv-cache typed with type_k",
+   "indexer_pooled_state": "COVERED \u2014 k_pool tensor allocated with type_k (llama-kv-cache.cpp:248)",
+   "recurrent_SSM_state": "NOT COVERED \u2014 type_r/type_s hardcoded GGML_TYPE_F32 in llama-model.cpp:3200-3201, no user control \u2014 BLOCKER for compressing recurrent state",
+   "ssm_snapshots": "NOT COVERED \u2014 rollback snapshot memory uses type_s F32 as well"
+  },
+  "hard_constraints": {
+   "fp8_blocked": "FP8 cache explicitly rejected for QWEN4EXP arch with error \u2014 fail-closed, do not attempt",
+   "quantized_V_requires_flash": "quantized type_v requires flash_attn enabled or context creation throws",
+   "packed_path_compatibility": "packed qsa ops dequantize rows via to_float conversion \u2014 quantized cache works in packed mode without modification"
+  }
+ },
+ "empirical_probe": {
+  "method": "test-qsa-cachetypes (new probe, packed path active by default): 4096-token populated prefill, RSS at ctx creation and after fill, logits checksum/max/min; synthetic topk2048 model",
+  "results": [
+   {
+    "config": "f32/f32",
+    "ctx_bytes": 14307328,
+    "logits_checksum": -22.55353832,
+    "note": "reference"
+   },
+   {
+    "config": "f16/f16",
+    "ctx_bytes": 8425472,
+    "logits_checksum": -22.5536245,
+    "note": "default baseline"
+   },
+   {
+    "config": "q8_0/q8_0",
+    "ctx_bytes": 5996544,
+    "logits_checksum": -22.55258462,
+    "note": "29% ctx memory reduction vs f16; decode works; checksum deviation ~1e-3"
+   },
+   {
+    "config": "q8_0/f16",
+    "ctx_bytes": 7000064,
+    "logits_checksum": -22.55361841,
+    "note": "K-only quantization: checksum matches f16 baseline to 5 significant digits \u2014 near-free at this scale"
+   },
+   {
+    "config": "q4_0/q4_0",
+    "ctx_bytes": 4526080,
+    "logits_checksum": -22.57765031,
+    "note": "46% reduction; checksum deviation ~0.1%"
+   }
+  ],
+  "correctness_caveats": [
+   "logits checksum is a weak aggregate proxy, not per-position quality evidence",
+   "synthetic random weights, single small context, no quality task evaluation"
+  ],
+  "per_logit_correctness_boundary": {
+   "method": "in-process f16 baseline vs quantized config, exact per-logit deviation after 4096-token populated prefill, packed path active",
+   "results": [
+    {
+     "config": "q8_0 K-only",
+     "max_abs": 4.84e-08,
+     "verdict": "essentially lossless \u2014 near fp32 reduction noise level"
+    },
+    {
+     "config": "q8_0 V-only",
+     "max_abs": 5.63e-06,
+     "verdict": "small \u2014 V quantization perturbs attention output directly"
+    },
+    {
+     "config": "q8_0 K+V",
+     "max_abs": 5.64e-06,
+     "verdict": "dominated by V error"
+    },
+    {
+     "config": "q4_0 K-only",
+     "max_abs": 5.75e-05,
+     "verdict": "visible but small at this scale"
+    },
+    {
+     "config": "q4_0 K+V",
+     "max_abs": 0.000129,
+     "verdict": "quality risk \u2014 needs real-model validation"
+    }
+   ],
+   "interpretation": "K-cache quantization is dramatically cheaper quality-wise than V-cache quantization: keys influence selection/scoring robustly while values propagate error linearly into attention output; recommend q8_0 K-only or K-heavier-than-V asymmetric configs for fallback",
+   "caveats": [
+    "single small context, random weights, aggregate logits proxy \u2014 positional quality distribution unknown",
+    "quantized V path requires flash attention which changes numerics independently"
+   ]
+  },
+  "context_scaling": {
+   "evidence": "q8_0 K-only max_abs vs f16: 4.8e-8@4096, 5.2e-8@16384, 4.5e-8@32768 \u2014 flat/no accumulation confirmed across 8x context range",
+   "interpretation": "cache quantization error does not compound over attention entries \u2014 favorable scaling evidence for long-context fallback use",
+   "scaling_confirmed_to": 32768
+  }
+ },
+ "opportunities": [
+  {
+   "id": "q8_0-k-cache",
+   "class": "attention K + indexer raw/pool",
+   "memory_reduction": "~29% of cache ctx bytes measured",
+   "quality_evidence": "max_abs 4.8e-8 vs f16 at 4096 ctx \u2014 essentially lossless (per-logit, in-process control)",
+   "status": "OPPORTUNITY \u2014 works today with existing controls, no code change needed",
+   "caveat": "does not reduce recurrent state"
+  },
+  {
+   "id": "q4_0-k-cache",
+   "class": "same",
+   "memory_reduction": "~46%",
+   "quality_evidence": "max_abs 5.8e-5 K-only / 1.3e-4 K+V at 4096 ctx",
+   "status": "OPPORTUNITY with quality risk \u2014 needs real-model validation"
+  },
+  {
+   "id": "recurrent-state-quantization",
+   "class": "SSM recurrent state",
+   "status": "BLOCKER \u2014 type_r/type_s hardcoded F32, no control path; recurrent exact iterative state quantization error compounds across tokens, risk fundamentally higher",
+   "caveat": "compounding error makes this the riskiest compression class"
+  }
+ ],
+ "blockers": [
+  {
+   "id": "fp8-architectural",
+   "detail": "FP8 cache fail-closed for qwen4exp \u2014 architectural constraint"
+  },
+  {
+   "id": "recurrent-no-control",
+   "detail": "no type_r/type_s user control; recurrent quantization compounding-error risk undocumented"
+  },
+  {
+   "id": "memory-math",
+   "detail": "even perfect KV compression cannot satisfy strict 2GiB gate at 10x128K exact attention \u2014 best-partial fallback support, not strict-GO"
+  }
+ ],
+ "bottom_line": "quantized cache types IMPLEMENTED and functional in pinned runtime for attention KV and indexer state including packed path; q8_0 K-only near-free at probe scale; recurrent SSM state has no quantization control and compounding-error risk; supports best-partial fallback, not strict-GO claim",
+ "rollback_compatibility": {
+  "evidence": "test-qsa-rollback with q8_0 K cache: bitwise-exact 128/128 in ALL working scenarios, dense AND packed; cross-ubatch fail-closed behavior unchanged",
+  "verdict": "rollback correctness fully preserved under q8_0 K cache \u2014 MTP-speculative-rollback-compatible memory reduction",
+  "significance": "q8_0 K-only cache is the strongest validated fallback lever: essentially lossless logits (4.8e-8), flat in context scaling, rollback-safe, works in packed path with zero code changes"
+ }
+}

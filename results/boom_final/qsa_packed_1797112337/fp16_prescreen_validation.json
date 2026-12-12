@@ -1,0 +1,42 @@
+{
+ "schema": "qwen4boom.fp16-prescreen-validation.v1",
+ "created_utc": "2026-12-13T01:20:00Z",
+ "method": "captured runtime indexer q/k tensors (2048 positions, 2 heads, dim128); fp16 roundtrip keys; compare top-256 selection vs fp32 reference; then fp16 2x-oversample candidates + fp32 rescore",
+ "results": {
+  "fp16_direct_overlap_mean": 0.9998,
+  "fp16_direct_overlap_min": 0.9961,
+  "oversample_rescore_exact_recovery_mean": 1.0,
+  "oversample_rescore_exact_recovery_min": 1.0,
+  "sampled_queries": 20
+ },
+ "conclusion": "rank-1 backend optimization hypothesis VALIDATED at operator level: fp16 prescreen halves scoring bandwidth while 2x oversample + fp32 rescore recovers the exact fp32 top-k selection in 100% of sampled queries \u2014 selection semantics exactly preserved with half the memory bandwidth",
+ "caveats": [
+  "synthetic random-weight captures; ReLU-zero ties mean some selections are tie-equivalent anyway",
+  "2048 positions; boundary behavior at larger pools untested",
+  "operator-level, no runtime speed measurement"
+ ],
+ "implication": "target backend can use fp16 indexer key storage with exact-selection-preserving two-phase scoring; expected up to 2x scoring speedup bandwidth-bound",
+ "oversample_ratio_sensitivity": {
+  "1.0": {
+   "mean": 0.9998,
+   "min": 0.9961
+  },
+  "1.1": {
+   "mean": 1.0,
+   "min": 1.0
+  },
+  "1.25": {
+   "mean": 1.0,
+   "min": 1.0
+  },
+  "1.5": {
+   "mean": 1.0,
+   "min": 1.0
+  },
+  "2.0": {
+   "mean": 1.0,
+   "min": 1.0
+  }
+ },
+ "sensitivity_conclusion": "1.25x oversample already achieves exact recovery in all sampled queries; even 1.0x (no oversample) loses at most 0.4% of positions \u2014 rescore bandwidth cost minor"
+}

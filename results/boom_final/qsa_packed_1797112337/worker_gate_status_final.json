@@ -1,0 +1,90 @@
+{
+ "schema": "qwen4boom.worker-gate-status-final.v1",
+ "created_utc": "2026-12-13T01:10:00Z",
+ "worker": "devin3 (session 8d85b703a7e7472f9e37da15bb1ce364) \u2014 bounded memory/context runtime role",
+ "scope_note": "worker-level contribution status only; integration-level verdict belongs to coordinator FINAL_OVERNIGHT_REPORT",
+ "gates": [
+  {
+   "gate": "100+ accepted output tok/s single request on Ryzen5600/RX570",
+   "status": "FAILED_UNPROVEN",
+   "evidence": "no target-hardware measurement exists anywhere; cloud synthetic single-request decode: dense 2.63-2.71ms packed 3.76-3.83ms per token at 8192 ctx on 2-layer synthetic with 8 Xeon threads \u2014 numbers not transferable; naive CPU packed slower than dense; optimization hypotheses documented but untested",
+   "blockers": [
+    "no Windows/RX570 lease for this worker",
+    "no target backend implementation",
+    "real teacher weights absent"
+   ]
+  },
+  {
+   "gate": "<=2GiB attributable RAM incl mmap/cache",
+   "status": "PROVEN_IMPOSSIBLE_FOR_EXACT_LAYOUT",
+   "evidence": "persistent KV/indexer state identical dense/packed; derived exact attention state ~13.4KB/token/seq (10-layer projection of synthetic geometry) \u2014 1x128K ~1.76GB, 10x128K ~17.6GB before weights; compressed retrieval fails exactness on diffuse attention",
+   "blockers": [
+    "fundamental: exact attention state scales linearly with context; only approximate retrieval or recurrent-only compression could fit, both unproven for quality"
+   ]
+  },
+  {
+   "gate": "<=3GiB VRAM",
+   "status": "UNVERIFIED",
+   "evidence": "no Vulkan/GPU backend validation; coordinator CUDA screens exist for integration tree",
+   "blockers": [
+    "no CUDA/Vulkan toolchain on worker VM"
+   ]
+  },
+  {
+   "gate": "128K-1M context",
+   "status": "PARTIAL_NEGATIVE",
+   "evidence": "allocation-only probes to 1M measure compute/persistent bytes; real populated concurrent execution validated up to 4x32768 and 10x8192; packed memory advantage grows with scale (3.3x at 32K); but exact-state memory scaling makes strict gates impossible",
+   "blockers": [
+    "memory scaling fundamental",
+    "no 1M populated execution (cost prohibitive, evidence value marginal)"
+   ]
+  },
+  {
+   "gate": "10 concurrent active requests",
+   "status": "PARTIAL_POSITIVE_SMALL_SCALE",
+   "evidence": "real populated concurrent execution measured 10x2048/10x8192 (not allocation probes) with repetitions; correctness controls pass; scale far below gate requirement of 10x128K",
+   "blockers": [
+    "memory scaling",
+    "target hardware absent"
+   ]
+  },
+  {
+   "gate": "offline",
+   "status": "COMPATIBLE",
+   "evidence": "all worker runtime evidence offline; no network dependency in packed path"
+  },
+  {
+   "gate": "near/noninferior BF16 quality",
+   "status": "UNVERIFIED",
+   "evidence": "synthetic random weights only; compressed retrieval approximate; Q4 quantization flattens attention making retrieval worse",
+   "blockers": [
+    "teacher weights absent (network/download prohibited)"
+   ]
+  },
+  {
+   "gate": "<=20GB complete package",
+   "status": "OUT_OF_WORKER_SCOPE"
+  },
+  {
+   "gate": "vision",
+   "status": "OUT_OF_WORKER_SCOPE"
+  }
+ ],
+ "positive_contributions": [
+  "packed QSA real ggml CPU graph integration, exact within topk coverage (1.5e-8 per-step)",
+  "rollback bitwise-exact F32+Q4 with rollback_max preflight API \u2014 MTP speculative decoding unblocked architecturally",
+  "exactness boundary root cause resolved (ReLU-zero tie-ordering, not implementation bug)",
+  "quantized norm*=F32 runtime recipe",
+  "packed memory advantage statistically reproducible (2-3.3x RSS saving at scale)",
+  "first real populated concurrent multi-sequence execution measurements with repetition methodology",
+  "end-to-end reproduction proof from pristine tree",
+  "runtime execution coverage audit: full-forward execution, all tensor classes except blk40 MTP"
+ ],
+ "negative_contributions_honest": [
+  "packed CPU speed negative at small context, noise-parity at 32K; crossover retracted",
+  "compressed retrieval approximate; worse under quantization",
+  "strict memory gates mathematically impossible for exact layout",
+  "exact validation beyond topk impossible with random weights (structural ties)"
+ ],
+ "artifacts_index": "results/boom_final/qsa_packed_1797112337/ \u2014 24 machine-readable artifacts; reproduction_manifest.json is the entry point"
+}
