@@ -1,0 +1,92 @@
+{
+  "schema": "qwen4boom.canonical-cloud-build-test.v1",
+  "created_utc": "2026-12-12T19:43:45Z",
+  "status": "CANONICAL_LINUX_CPU_BUILD_PASS_UNIT_MMAP_PASS_FULL_MODEL_DIRECTIO_METADATA_FAIL_CPU_REPACK_CHUNKED_SET_TENSOR",
+  "cloud_resources": {
+    "cpu_count": 32,
+    "loadavg_1_5_15": [
+      0.0703125,
+      0.0849609375,
+      0.13427734375
+    ],
+    "meminfo_bytes": {
+      "MemTotal": 135065149440,
+      "MemFree": 111311998976,
+      "MemAvailable": 132560490496,
+      "Buffers": 154324992,
+      "Cached": 22238896128
+    },
+    "disk_total_bytes": 532608356352,
+    "disk_free_bytes": 205052198912,
+    "gpu": "absent: nvidia-smi not installed/found in coordinator VM",
+    "active_jobs": "no llama model job after aborted metadata test",
+    "billing_quota_observed": "session API acus_consumed 0.0/free-for-teams picker label, not authoritative runtime billing proof"
+  },
+  "llama_cpp": {
+    "pinned_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+    "working_tree_diff_sha256": "b6702d7954f2e2db54991bb9ef4d756c8e49eece2774a7886abd5f58c7ed84c5",
+    "canonical_expected_patch_sha256": "b6702d7954f2e2db54991bb9ef4d756c8e49eece2774a7886abd5f58c7ed84c5",
+    "patch_exact": true
+  },
+  "build": {
+    "dir": "/home/ubuntu/build-llama-qwen4",
+    "type": "Release native CPU, no Vulkan/CUDA in this cloud build",
+    "target_rc": 0,
+    "binary_hashes": {
+      "llama-server": {
+        "sha256": "92e6b745a9675f8b4a1529c5fa5b5e8b5b2f5513780510f5b49e8136d5007e17",
+        "size_bytes": 30840
+      },
+      "llama-cli": {
+        "sha256": "bb0fd37d014933411b33b93b9bb10821f56aa28f0bb470c1247aeaabeb4a9c16",
+        "size_bytes": 1599424
+      },
+      "llama-completion": {
+        "sha256": "64ffa3145c5b5b02965bba68caaa4fb846536e3dd7cf22b61c831ec0c8ebe243",
+        "size_bytes": 15968
+      },
+      "llama-perplexity": {
+        "sha256": "35c553f980f5a933655aa183e2a4006efc6f162c394cca11cb7df1d5745436c4",
+        "size_bytes": 15968
+      },
+      "llama-quantize": {
+        "sha256": "a1cb7568b473e7cd15477afa4acbf8d6eeba4fa9f04d3b0101135a066806b740",
+        "size_bytes": 17864
+      },
+      "libllama.so.1": {
+        "sha256": "b05c765f813ac2715092fbfcfee523866afa140fb6a64d99e0cc7665ff6d6680",
+        "size_bytes": 6103376
+      },
+      "libggml-cpu.so.1": {
+        "sha256": "6e05eac6e93426a20d4093ec9cc38e3b62da29929d41770edd523daa2080a8b9",
+        "size_bytes": 1610120
+      },
+      "libggml.so.1": {
+        "sha256": "85d71e929f6ec9390e6980be204e9d3dbff527d234a138482d3bcf12be6d9582",
+        "size_bytes": 55584
+      },
+      "libggml-base.so.1": {
+        "sha256": "dc19c72e3b3bffce3185e9edd135ce103cc1772e4a618f1dbcbf55c1a3d8fa23",
+        "size_bytes": 951992
+      },
+      "libllama-common.so": {
+        "sha256": "863f3dfd7d7ed1946da132786ce125fa63307dd740d9d4f5b85d5d42825d2e81",
+        "size_bytes": 7378656
+      }
+    }
+  },
+  "tests": {
+    "test_llama_mmap": {
+      "rc": 0,
+      "summary": "7 tests / 499 assertions / 0 failures"
+    },
+    "test_llama_moe_stream_hybrid": {
+      "rc": 134,
+      "status": "FAIL_ABORT_BEFORE_STREAMING_COMPARISON",
+      "log": "/home/ubuntu/repos/qwen4-boom/results/boom_final/canonical_cloud_build_20261212/test_llama_moe_stream_hybrid.log",
+      "failure": "CPU_REPACK buffer is classified non-host; bounded direct-I/O chunking calls ggml_backend_tensor_set with nonzero offset/partial size, but CPU_REPACK set_tensor asserts offset==0 and full tensor size",
+      "stack_anchor": "ggml-cpu/repack.cpp:5176 GGML_ASSERT(size == ggml_nbytes(tensor))"
+    }
+  },
+  "boundary": "Linux cloud CPU rebuild/test only; no Windows binary, no RX570, no speed/gate evidence. Windows canonical binaries remain stale because this VM has no Windows/MSVC toolchain and local write access is not approved."
+}
