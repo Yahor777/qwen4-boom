@@ -2732,10 +2732,10 @@ index e88a12ee9..6bbd34125 100644
  
      return emb;
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 46fd38d5f..2c7de01a2 100644
+index 46fd38d5f..ce1b68512 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -449,3 +449,11 @@ if (TARGET gguf-model-data)
+@@ -449,3 +449,12 @@ if (TARGET gguf-model-data)
      target_link_libraries(test-export-graph-ops PRIVATE gguf-model-data)
      target_compile_definitions(test-export-graph-ops PRIVATE LLAMA_HF_FETCH)
  endif()
@@ -2745,7 +2745,8 @@ index 46fd38d5f..2c7de01a2 100644
 +    llama_build(test-llama-moe-stream.cpp)
 +    llama_build(test-qsa-memory-scaling.cpp)
 +
-+llama_build_and_test(test-qsa-compact.cpp LABEL behavior)
++    llama_build_and_test(test-qsa-compact.cpp LABEL behavior)
++    llama_build_and_test(test-qsa-streaming-topk.cpp LABEL behavior)
 +endif()
 diff --git a/tests/test-llama-mmap.cpp b/tests/test-llama-mmap.cpp
 index 06f0be188..7986c44c0 100644
@@ -3208,10 +3209,10 @@ index 000000000..f9763c84f
 +}
 diff --git a/tests/test-qsa-memory-scaling.cpp b/tests/test-qsa-memory-scaling.cpp
 new file mode 100644
-index 000000000..794e1730f
+index 000000000..c9b0ca1da
 --- /dev/null
 +++ b/tests/test-qsa-memory-scaling.cpp
-@@ -0,0 +1,325 @@
+@@ -0,0 +1,413 @@
 +#include "../src/llama-ext.h"
 +#include "../src/llama-memory-hybrid-idx.h"
 +#include "../src/llama-kv-cache.h"
@@ -3230,6 +3231,7 @@ index 000000000..794e1730f
 +#include <iostream>
 +#include <map>
 +#include <string>
++#include <sstream>
 +#include <vector>
 +
 +static uint64_t rss_bytes() {
@@ -3245,6 +3247,86 @@ index 000000000..794e1730f
 +        std::getline(in, line);
 +    }
 +    return 0;
++}
++
++
++struct proc_memory {
++    uint64_t vm_rss = 0;
++    uint64_t rss_anon = 0;
++    uint64_t rss_file = 0;
++    uint64_t rss_shmem = 0;
++    uint64_t private_clean = 0;
++    uint64_t private_dirty = 0;
++    uint64_t shared_clean = 0;
++    uint64_t shared_dirty = 0;
++    uint64_t anonymous = 0;
++    uint64_t swap = 0;
++};
++
++static proc_memory read_proc_memory() {
++    proc_memory out;
++    {
++        std::ifstream in("/proc/self/status");
++        std::string line;
++        while (std::getline(in, line)) {
++            std::istringstream ls(line);
++            std::string key;
++            uint64_t kb = 0;
++            if (!(ls >> key >> kb)) {
++                continue;
++            }
++            if (key == "VmRSS:") {
++                out.vm_rss = kb*1024;
++            } else if (key == "RssAnon:") {
++                out.rss_anon = kb*1024;
++            } else if (key == "RssFile:") {
++                out.rss_file = kb*1024;
++            } else if (key == "RssShmem:") {
++                out.rss_shmem = kb*1024;
++            }
++        }
++    }
++    {
++        std::ifstream in("/proc/self/smaps_rollup");
++        std::string line;
++        while (std::getline(in, line)) {
++            std::istringstream ls(line);
++            std::string key;
++            uint64_t kb = 0;
++            if (!(ls >> key >> kb)) {
++                continue;
++            }
++            if (key == "Private_Clean:") {
++                out.private_clean = kb*1024;
++            } else if (key == "Private_Dirty:") {
++                out.private_dirty = kb*1024;
++            } else if (key == "Shared_Clean:") {
++                out.shared_clean = kb*1024;
++            } else if (key == "Shared_Dirty:") {
++                out.shared_dirty = kb*1024;
++            } else if (key == "Anonymous:") {
++                out.anonymous = kb*1024;
++            } else if (key == "Swap:") {
++                out.swap = kb*1024;
++            }
++        }
++    }
++    return out;
++}
++
++static void print_proc_memory(const char * name, const proc_memory & pm) {
++    std::printf("  \"%s\": {\n", name);
++    std::printf("    \"vm_rss_bytes\": %" PRIu64 ",\n", pm.vm_rss);
++    std::printf("    \"rss_anon_bytes\": %" PRIu64 ",\n", pm.rss_anon);
++    std::printf("    \"rss_file_bytes\": %" PRIu64 ",\n", pm.rss_file);
++    std::printf("    \"rss_shmem_bytes\": %" PRIu64 ",\n", pm.rss_shmem);
++    std::printf("    \"private_clean_bytes\": %" PRIu64 ",\n", pm.private_clean);
++    std::printf("    \"private_dirty_bytes\": %" PRIu64 ",\n", pm.private_dirty);
++    std::printf("    \"shared_clean_bytes\": %" PRIu64 ",\n", pm.shared_clean);
++    std::printf("    \"shared_dirty_bytes\": %" PRIu64 ",\n", pm.shared_dirty);
++    std::printf("    \"anonymous_bytes\": %" PRIu64 ",\n", pm.anonymous);
++    std::printf("    \"swap_bytes\": %" PRIu64 "\n", pm.swap);
++    std::printf("  },\n");
 +}
 +
 +static uint64_t peak_rss_bytes() {
@@ -3306,6 +3388,8 @@ index 000000000..794e1730f
 +        return 2;
 +    }
 +
++    const proc_memory pm_start = read_proc_memory();
++
 +    llama_backend_init();
 +
 +    llama_model_params mparams = llama_model_default_params();
@@ -3318,6 +3402,7 @@ index 000000000..794e1730f
 +
 +    const uint64_t rss_model = rss_bytes();
 +    const uint64_t peak_model = peak_rss_bytes();
++    const proc_memory pm_model = read_proc_memory();
 +
 +    llama_context_params cparams = llama_context_default_params();
 +    cparams.n_ctx     = (uint32_t) (ctx_seq*n_seq);
@@ -3477,6 +3562,7 @@ index 000000000..794e1730f
 +
 +    const uint64_t rss_ctx = rss_bytes();
 +    const uint64_t peak_ctx = peak_rss_bytes();
++    const proc_memory pm_ctx = read_proc_memory();
 +
 +    std::printf("{\n");
 +    std::printf("  \"schema\": \"qsa-memory-scaling-probe.v1\",\n");
@@ -3489,6 +3575,9 @@ index 000000000..794e1730f
 +    std::printf("  \"n_batch\": %u,\n", cparams.n_batch);
 +    std::printf("  \"n_ubatch\": %u,\n", cparams.n_ubatch);
 +    std::printf("  \"kv_unified\": %s,\n", unified ? "true" : "false");
++    print_proc_memory("memory_at_start", pm_start);
++    print_proc_memory("memory_after_model", pm_model);
++    print_proc_memory("memory_after_context", pm_ctx);
 +    std::printf("  \"rss_after_model_bytes\": %" PRIu64 ",\n", rss_model);
 +    std::printf("  \"peak_rss_after_model_bytes\": %" PRIu64 ",\n", peak_model);
 +    std::printf("  \"rss_after_context_bytes\": %" PRIu64 ",\n", rss_ctx);
@@ -3535,6 +3624,309 @@ index 000000000..794e1730f
 +    llama_free(ctx);
 +    llama_model_free(model);
 +    llama_backend_free();
++    return 0;
++}
+diff --git a/tests/test-qsa-streaming-topk.cpp b/tests/test-qsa-streaming-topk.cpp
+new file mode 100644
+index 000000000..494649e4c
+--- /dev/null
++++ b/tests/test-qsa-streaming-topk.cpp
+@@ -0,0 +1,297 @@
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <limits>
++#include <numeric>
++#include <random>
++#include <string>
++#include <vector>
++
++struct topk_entry {
++    float   score = -std::numeric_limits<float>::infinity();
++    int32_t id    = -1;
++};
++
++static bool better_lex(const topk_entry & a, const topk_entry & b) {
++    return a.score > b.score || (a.score == b.score && a.id < b.id);
++}
++
++static std::vector<topk_entry> canonical_topk(const std::vector<float> & score, int k) {
++    std::vector<topk_entry> all;
++    all.reserve(score.size());
++    for (int32_t i = 0; i < (int32_t) score.size(); ++i) {
++        all.push_back({score[i], i});
++    }
++    std::sort(all.begin(), all.end(), [](const topk_entry & a, const topk_entry & b) {
++        return better_lex(a, b);
++    });
++    all.resize(k);
++    return all;
++}
++
++static std::vector<topk_entry> streaming_topk(
++        const std::vector<float> & q,
++        const std::vector<float> & keys,
++        const std::vector<float> & weights,
++        const std::vector<float> & mask,
++        int dim,
++        int n_head,
++        int n_pool,
++        int block,
++        int k) {
++    if (dim <= 0 || n_head <= 0 || n_pool <= 0 || block <= 0 || k <= 0 || k > n_pool ||
++            q.size() != (size_t) n_head*dim || keys.size() != (size_t) n_pool*dim ||
++            weights.size() != (size_t) n_head || mask.size() != (size_t) n_pool) {
++        return {};
++    }
++    for (float x : q)       if (std::isnan(x)) return {};
++    for (float x : keys)    if (std::isnan(x)) return {};
++    for (float x : weights) if (std::isnan(x)) return {};
++    for (float x : mask)    if (std::isnan(x)) return {};
++
++    std::vector<topk_entry> state(k);
++    int n_state = 0;
++    std::vector<float> score_block(block);
++
++    for (int p0 = 0; p0 < n_pool; p0 += block) {
++        const int pn = std::min(block, n_pool - p0);
++        for (int p = 0; p < pn; ++p) {
++            float score = 0.0f;
++            for (int h = 0; h < n_head; ++h) {
++                float qk = 0.0f;
++                for (int d = 0; d < dim; ++d) {
++                    qk += q[h*dim + d]*keys[(p0 + p)*dim + d];
++                }
++                score += std::max(qk, 0.0f)*weights[h];
++            }
++            score_block[p] = score + mask[p0 + p];
++        }
++        for (int p = 0; p < pn; ++p) {
++            const topk_entry cur{score_block[p], p0 + p};
++            if (n_state < k) {
++                state[n_state++] = cur;
++                continue;
++            }
++            int worst = 0;
++            for (int i = 1; i < k; ++i) {
++                if (better_lex(state[worst], state[i])) {
++                    worst = i;
++                }
++            }
++            if (better_lex(cur, state[worst])) {
++                state[worst] = cur;
++            }
++        }
++    }
++
++    std::sort(state.begin(), state.end(), [](const topk_entry & a, const topk_entry & b) {
++        return better_lex(a, b);
++    });
++    return state;
++}
++
++static std::vector<float> dense_scores(
++        const std::vector<float> & q,
++        const std::vector<float> & keys,
++        const std::vector<float> & weights,
++        const std::vector<float> & mask,
++        int dim,
++        int n_head,
++        int n_pool) {
++    std::vector<float> dense(n_pool);
++    for (int p = 0; p < n_pool; ++p) {
++        float score = 0.0f;
++        for (int h = 0; h < n_head; ++h) {
++            float qk = 0.0f;
++            for (int d = 0; d < dim; ++d) {
++                qk += q[h*dim + d]*keys[p*dim + d];
++            }
++            score += std::max(qk, 0.0f)*weights[h];
++        }
++        dense[p] = score + mask[p];
++    }
++    return dense;
++}
++
++static bool same_set(const std::vector<topk_entry> & a, const std::vector<topk_entry> & b) {
++    if (a.size() != b.size()) {
++        return false;
++    }
++    std::vector<int32_t> aa;
++    std::vector<int32_t> bb;
++    for (size_t i = 0; i < a.size(); ++i) {
++        aa.push_back(a[i].id);
++        bb.push_back(b[i].id);
++    }
++    std::sort(aa.begin(), aa.end());
++    std::sort(bb.begin(), bb.end());
++    if (aa != bb) {
++        return false;
++    }
++    for (size_t i = 0; i < a.size(); ++i) {
++        if (std::memcmp(&a[i].score, &b[i].score, sizeof(float)) != 0) {
++            return false;
++        }
++    }
++    return true;
++}
++
++struct packed_union {
++    std::vector<int32_t> indices;
++    std::vector<int32_t> counts;
++};
++
++static packed_union dense_mask_union(const std::vector<std::vector<uint8_t>> & visible, int n_kv, int ncols1, int cap) {
++    const int n_tokens = (int) visible.size();
++    const int n_lists = (n_tokens + ncols1 - 1)/ncols1;
++    packed_union out{std::vector<int32_t>((size_t) n_lists*cap, -1), std::vector<int32_t>(n_lists, 0)};
++    for (int g = 0; g < n_lists; ++g) {
++        int row_count = 0;
++        for (int c = 0; c < n_kv; ++c) {
++            bool selected = false;
++            for (int q = g*ncols1; q < std::min(n_tokens, (g + 1)*ncols1); ++q) {
++                selected = selected || visible[q][c] != 0;
++            }
++            if (selected) {
++                if (row_count < cap) {
++                    out.indices[(size_t) g*cap + row_count] = c;
++                }
++                ++row_count;
++            }
++        }
++        out.counts[g] = std::min(row_count, cap);
++    }
++    return out;
++}
++
++static packed_union packed_selection_union(const std::vector<std::vector<int32_t>> & selected, int ncols1, int cap) {
++    const int n_tokens = (int) selected.size();
++    const int n_lists = (n_tokens + ncols1 - 1)/ncols1;
++    packed_union out{std::vector<int32_t>((size_t) n_lists*cap, -1), std::vector<int32_t>(n_lists, 0)};
++    for (int g = 0; g < n_lists; ++g) {
++        std::vector<int32_t> merged;
++        for (int q = g*ncols1; q < std::min(n_tokens, (g + 1)*ncols1); ++q) {
++            merged.insert(merged.end(), selected[q].begin(), selected[q].end());
++        }
++        std::sort(merged.begin(), merged.end());
++        merged.erase(std::unique(merged.begin(), merged.end()), merged.end());
++        const int count = std::min<int>((int) merged.size(), cap);
++        for (int i = 0; i < count; ++i) {
++            out.indices[(size_t) g*cap + i] = merged[i];
++        }
++        out.counts[g] = count;
++    }
++    return out;
++}
++
++static bool expect(bool ok, const char * name) {
++    if (!ok) {
++        std::fprintf(stderr, "FAIL: %s\n", name);
++        return false;
++    }
++    return true;
++}
++
++int main() {
++    bool ok = true;
++
++    {
++        constexpr int dim = 8;
++        constexpr int n_head = 3;
++        constexpr int n_pool = 173;
++        constexpr int k = 7;
++        std::mt19937 rng(1234);
++        std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
++        std::vector<float> q(n_head*dim), keys(n_pool*dim), weights(n_head), mask(n_pool, 0.0f);
++        for (auto & x : q)      x = dist(rng);
++        for (auto & x : keys)   x = dist(rng);
++        for (auto & x : weights) x = 1.0f/sqrtf((float) dim);
++        mask[17] = -std::numeric_limits<float>::infinity();
++        mask[88] = -std::numeric_limits<float>::infinity();
++
++        const auto dense = dense_scores(q, keys, weights, mask, dim, n_head, n_pool);
++        const auto ref = canonical_topk(dense, k);
++        std::vector<topk_entry> ps;
++        for (int32_t i = 0; i < n_pool; ++i) ps.push_back({dense[i], i});
++        std::partial_sort(ps.begin(), ps.begin() + k, ps.end(), [](const topk_entry & a, const topk_entry & b) {
++            return a.score > b.score;
++        });
++        ps.resize(k);
++        for (int block : {1, 5, 64, 1024}) {
++            const auto got = streaming_topk(q, keys, weights, mask, dim, n_head, n_pool, block, k);
++            ok &= expect(same_set(got, ref), "streaming top-k equals lexicographic exact reference");
++            ok &= expect(same_set(got, ps), "streaming top-k equals dense partial-sort reference without ties");
++        }
++        ok &= expect(streaming_topk(q, keys, weights, mask, dim, n_head, n_pool, 0, k).empty(), "zero block fails closed");
++        std::vector<float> bad_mask = mask;
++        bad_mask[3] = std::numeric_limits<float>::quiet_NaN();
++        ok &= expect(streaming_topk(q, keys, weights, bad_mask, dim, n_head, n_pool, 5, k).empty(), "NaN mask fails closed");
++    }
++
++    {
++        constexpr int dim = 1;
++        constexpr int n_head = 1;
++        constexpr int n_pool = 12;
++        constexpr int k = 4;
++        std::vector<float> q{1.0f}, weights{1.0f}, mask(n_pool, 0.0f);
++        std::vector<float> keys{5, 5, 5, 5, 6, 1, 6, 5, 2, 6, 5, 0};
++        const auto dense = dense_scores(q, keys, weights, mask, dim, n_head, n_pool);
++        const auto ref = canonical_topk(dense, k);
++        const auto got = streaming_topk(q, keys, weights, mask, dim, n_head, n_pool, 3, k);
++        ok &= expect(same_set(got, ref), "exact tie handling keeps earliest tied pool ids");
++        const std::vector<int32_t> want{4, 6, 9, 0};
++        std::vector<int32_t> ids;
++        for (const auto & x : got) ids.push_back(x.id);
++        ok &= expect(ids == want, "tie result order is deterministic lexicographic order");
++    }
++
++    {
++        constexpr int n_kv = 37;
++        constexpr int n_tokens = 17;
++        constexpr int cap = 19;
++        std::vector<std::vector<int32_t>> selected(n_tokens);
++        std::vector<std::vector<uint8_t>> visible(n_tokens, std::vector<uint8_t>(n_kv, 0));
++        for (int t = 0; t < n_tokens; ++t) {
++            for (int i = 0; i < 7; ++i) {
++                const int32_t c = (t*11 + i*5 + i*i) % n_kv;
++                selected[t].push_back(c);
++                visible[t][c] = 1;
++            }
++            std::sort(selected[t].begin(), selected[t].end());
++            selected[t].erase(std::unique(selected[t].begin(), selected[t].end()), selected[t].end());
++        }
++        for (int ncols1 : {1, 8}) {
++            const auto dense = dense_mask_union(visible, n_kv, ncols1, cap);
++            const auto packed = packed_selection_union(selected, ncols1, cap);
++            ok &= expect(dense.indices == packed.indices && dense.counts == packed.counts,
++                    "packed selection union matches dense finite-mask scan");
++        }
++    }
++
++    {
++        // target-shaped logical allocation accounting; not an allocation claim
++        const uint64_t n_pool = 262273; // live rows plus fixed-shape scratch rows
++        const uint64_t n_tokens = 512;
++        const uint64_t n_top_pool = 32768;
++        const uint64_t block = 1024;
++        const uint64_t kpool = 4;
++        const uint64_t n_kv = 1048576;
++        const uint64_t dense_score = 4*n_pool*n_tokens;
++        const uint64_t stream_state = 8*n_top_pool*n_tokens + 4*block*n_tokens;
++        const uint64_t dense_mask = 2*n_kv*n_tokens;
++        const uint64_t n_sel = kpool*n_top_pool + kpool - 1;
++        const uint64_t packed_sel = 4*n_sel*n_tokens;
++        ok &= expect(dense_score == 537135104, "target dense score bytes");
++        ok &= expect(stream_state == 136314880, "target streaming score state bytes");
++        ok &= expect(dense_mask == 1073741824, "target dense mask bytes");
++        ok &= expect(packed_sel == 268441600, "target packed selection bytes");
++    }
++
++    if (!ok) {
++        return 1;
++    }
++    std::printf("test-qsa-streaming-topk: OK\n");
 +    return 0;
 +}
 diff --git a/tools/imatrix/imatrix.cpp b/tools/imatrix/imatrix.cpp

@@ -15,7 +15,9 @@
       "results/boom_final/qsa_longctx_1797150000/probe-2048x1.json",
       "results/boom_final/qsa_longctx_1797150000/probe-32768x1.json",
       "results/boom_final/qsa_longctx_1797150000/probe-8192x1.json"
-    ]
+    ],
+    "streaming_topk_prototype": "results/boom_final/qsa_longctx_1797150000/qsa_streaming_topk_prototype.json",
+    "streaming_topk_test_log": "results/boom_final/qsa_longctx_1797150000/qsa_streaming_topk_test.log"
   },
   "base_model": "synthetic qwen4exp-moe.gguf control checkpoint; real target remains Qwen4-35B-A3B teacher-only",
   "branch_or_worktree": "devin/boom-worker-qsaggml-clean-1797150000 /home/ubuntu/repos/qwen4-boom-qsaggml-1797150000",
@@ -207,15 +209,16 @@
     }
   },
   "commands": {
-    "build": "cmake --build /home/ubuntu/repos/llama.cpp-qwen4boom-build --target test-qsa-memory-scaling test-llama-context llama-completion -j4",
+    "build": "cmake --build /home/ubuntu/repos/llama.cpp-qwen4boom-build --target test-qsa-memory-scaling test-llama-context llama-completion -j4 test-qsa-streaming-topk",
     "cases": "ctx_seq/n_seq pairs: 2048/1, 8192/1, 32768/1, 131072/1, 1048576/1, 131072/10",
     "checkpoint": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/llama-completion -m /tmp/boom-test-models/qwen4exp-moe.gguf -p hello -n 16 --no-warmup -ngl 0 --seed 1",
     "context_tests": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-llama-context -m /tmp/boom-test-models/qwen4exp-moe.gguf --test rollback\\|replay\\|shared",
     "patch_apply_check": "git archive HEAD pinned llama.cpp tree; git apply --check runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-    "probe_template": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-memory-scaling --model /tmp/boom-test-models/qwen4exp-moe.gguf --ctx-seq N --n-seq M --n-ubatch 512"
+    "probe_template": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-memory-scaling --model /tmp/boom-test-models/qwen4exp-moe.gguf --ctx-seq N --n-seq M --n-ubatch 512",
+    "streaming_topk_test": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-streaming-topk"
   },
   "cpu_affinity_physical_core_method": "not constrained in cloud probe; no strict core claim",
-  "created_utc": "2026-12-12T20:08:42Z",
+  "created_utc": "2026-12-12T20:21:25Z",
   "decision": "NEEDS_RUNTIME",
   "execution_cost": {
     "approx_probe_wall_time": "each probe completed within the 300 s timeout; all six parallel cases completed in one batch",
@@ -224,16 +227,19 @@
   },
   "failure_injection_results": {
     "compact_allocator": "existing test-qsa-compact malformed empty key/capacity overflow/previous-row-out-of-range fail closed; no new memory-scaling fault injection",
-    "context_regression": "rollback/replay/shared pass after duplicate pooled arena fix"
+    "context_regression": "rollback/replay/shared pass after duplicate pooled arena fix",
+    "streaming_topk": "zero block size and NaN mask fail closed in test-qsa-streaming-topk; exact no-tie streaming selection matches dense partial_sort and packed union matches dense finite-mask scan for small controls"
   },
   "guard_enforcement_mechanism": "not a Windows guard run; cloud probe uses process-local measurement only and does not enforce final RAM/VRAM/SSD/core limits",
   "guard_proven_before_full_model": "yes for prior synthetic Windows guard infrastructure as integrated by coordinator, but no new Windows validation and no full model run in this work",
   "hashes": {
-    "combined_llama_patch_sha256": "9e139d2d18575beb36a159b3af506af3623849e300fbd410e8a62f1f1ccb7f36",
-    "incremental_compact_qsa_patch_sha256": "3b1f37c8c573a5cbeb43022e84f31f14c0b7b992b8735d933600d5fde0239dea",
-    "measurement_json_sha256": "5c9d0be79b5f6d60de7dbe2610c615e8cdab10cff9d134977106ca0d17bbee22",
+    "combined_llama_patch_sha256": "5bb162dc311b7cf61f573c5289995d36c213a1f2ef571ffb6a92fedc3b4d8884",
+    "incremental_compact_qsa_patch_sha256": "fcae76ee97215e382af667e61dc097d0cf1255722c33dde3b50f0c775d546308",
+    "measurement_json_sha256": "f2fa5ef32b8c549f478a393b4ed946525f7727bafd86759d54dd33a74b2e73ea",
+    "streaming_topk_prototype_sha256": "db3f94f4d0b492bb6fdf9a781db861f68cfaec33d7de0dcac1804911123c011f",
     "synthetic_model_sha256": "d1f9ff89e930b01952b7b80b7c80737a6f768472e70c0267f8e1d86dc1c522fb",
-    "test_qsa_memory_scaling_binary_sha256": "897f03228b3664ac15c51249ba5501325e5962eb83173222008d43448f5fb5c6"
+    "test_qsa_memory_scaling_binary_sha256": "4818139c2578bfb66f236bf5203b9b971855c856d964e291fd784a1ebb2f8fc7",
+    "test_qsa_streaming_topk_binary_sha256": "64f86abcecfd899eedee3956d663aa6924802322f17e5f51ed785c5769f86b04"
   },
   "hypothesis": "exact allocated long-context memory can be measured from real ggml memory objects before expensive full runs; compact QSA lowers indexer storage, but dense exact KV at 1M/10x128K remains outside final strict budgets",
   "limitations": [
@@ -242,7 +248,9 @@
     "CUDA/Vulkan backend graph validation remains absent; no speed/throughput or accepted-token-rate claim",
     "public llama_memory_seq_add runtime shift remains unsupported for qwen4exp M-RoPE; shift evidence remains allocator-level invariance",
     "copy/defrag compact-row behavior is not separately proven beyond shared/replay/rollback context coverage",
-    "compute buffer measurements are scheduler reservations for one-token decode at n_ubatch=512, not long-prompt steady-state measurements",
+    "compute buffer measurements are scheduler reservations plus one-token-probe residency at n_ubatch=512, not long-prompt steady-state high-water measurements",
+    "streaming top-k/packed union evidence is an exact small-case algorithm prototype only; no ggml operator/backend integration and target-shape bytes are logical/derived",
+    "existing CUDA/Metal sparse flash-attention paths scan an already allocated dense mask, so they do not by themselves remove dense mask memory; packed attention requires backend/interface work",
     "dense exact 1M/10x128K projected memory fails strict budgets before weights; any compressed/retrieval state must be labelled non-exact unless separately proven bitwise/semantically exact"
   ],
   "metrics": {
@@ -348,63 +356,6 @@
       "cases": [
         {
           "allocated_groups": {
-            "attention_k": 536870912,
-            "attention_v": 536870912,
-            "qsa_indexer_pooled_including_scratch": 67141888,
-            "qsa_indexer_raw": 268435456,
-            "recurrent_conv_or_ple": 36864,
-            "recurrent_r": 9216,
-            "recurrent_s": 131072
-          },
-          "backend_compute_bytes": 2072393024,
-          "backend_context_bytes": 1409496320,
-          "case": "1048576x1",
-          "context_minus_tensor_sum_bytes": 0,
-          "ctx_seq": 1048576,
-          "memory_tensor_exact_sum_bytes": 1409496320,
-          "n_seq": 1,
-          "peak_rss_after_context_bytes": 1551106048
-        },
-        {
-          "allocated_groups": {
-            "attention_k": 67108864,
-            "attention_v": 67108864,
-            "qsa_indexer_pooled_including_scratch": 8421632,
-            "qsa_indexer_raw": 33554432,
-            "recurrent_conv_or_ple": 36864,
-            "recurrent_r": 9216,
-            "recurrent_s": 131072
-          },
-          "backend_compute_bytes": 362296640,
-          "backend_context_bytes": 176370944,
-          "case": "131072x1",
-          "context_minus_tensor_sum_bytes": 0,
-          "ctx_seq": 131072,
-          "memory_tensor_exact_sum_bytes": 176370944,
-          "n_seq": 1,
-          "peak_rss_after_context_bytes": 221511680
-        },
-        {
-          "allocated_groups": {
-            "attention_k": 671088640,
-            "attention_v": 671088640,
-            "qsa_indexer_pooled_including_scratch": 83921920,
-            "qsa_indexer_raw": 335544320,
-            "recurrent_conv_or_ple": 368640,
-            "recurrent_r": 92160,
-            "recurrent_s": 1310720
-          },
-          "backend_compute_bytes": 1252002816,
-          "backend_context_bytes": 1763415040,
-          "case": "131072x10",
-          "context_minus_tensor_sum_bytes": 0,
-          "ctx_seq": 131072,
-          "memory_tensor_exact_sum_bytes": 1763415040,
-          "n_seq": 10,
-          "peak_rss_after_context_bytes": 1933049856
-        },
-        {
-          "allocated_groups": {
             "attention_k": 1048576,
             "attention_v": 1048576,
             "qsa_indexer_pooled_including_scratch": 164096,
@@ -420,26 +371,13 @@
           "ctx_seq": 2048,
           "memory_tensor_exact_sum_bytes": 2962688,
           "n_seq": 1,
-          "peak_rss_after_context_bytes": 34340864
-        },
-        {
-          "allocated_groups": {
-            "attention_k": 16777216,
-            "attention_v": 16777216,
-            "qsa_indexer_pooled_including_scratch": 2130176,
-            "qsa_indexer_raw": 8388608,
-            "recurrent_conv_or_ple": 36864,
-            "recurrent_r": 9216,
-            "recurrent_s": 131072
-          },
-          "backend_compute_bytes": 100545856,
-          "backend_context_bytes": 44250368,
-          "case": "32768x1",
-          "context_minus_tensor_sum_bytes": 0,
-          "ctx_seq": 32768,
-          "memory_tensor_exact_sum_bytes": 44250368,
-          "n_seq": 1,
-          "peak_rss_after_context_bytes": 78905344
+          "peak_rss_after_context_bytes": 34078720,
+          "private_dirty_bytes": 6410240,
+          "resident_anonymous_bytes": 6410240,
+          "resident_file_backed_bytes": 28368896,
+          "rss_after_context_bytes": 34779136,
+          "shared_clean_bytes": 27693056,
+          "swap_bytes": 0
         },
         {
           "allocated_groups": {
@@ -458,7 +396,113 @@
           "ctx_seq": 8192,
           "memory_tensor_exact_sum_bytes": 11220224,
           "n_seq": 1,
-          "peak_rss_after_context_bytes": 43253760
+          "peak_rss_after_context_bytes": 43253760,
+          "private_dirty_bytes": 15314944,
+          "resident_anonymous_bytes": 15314944,
+          "resident_file_backed_bytes": 28483584,
+          "rss_after_context_bytes": 43798528,
+          "shared_clean_bytes": 27676672,
+          "swap_bytes": 0
+        },
+        {
+          "allocated_groups": {
+            "attention_k": 16777216,
+            "attention_v": 16777216,
+            "qsa_indexer_pooled_including_scratch": 2130176,
+            "qsa_indexer_raw": 8388608,
+            "recurrent_conv_or_ple": 36864,
+            "recurrent_r": 9216,
+            "recurrent_s": 131072
+          },
+          "backend_compute_bytes": 100545856,
+          "backend_context_bytes": 44250368,
+          "case": "32768x1",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 32768,
+          "memory_tensor_exact_sum_bytes": 44250368,
+          "n_seq": 1,
+          "peak_rss_after_context_bytes": 78643200,
+          "private_dirty_bytes": 50970624,
+          "resident_anonymous_bytes": 50970624,
+          "resident_file_backed_bytes": 28463104,
+          "rss_after_context_bytes": 79433728,
+          "shared_clean_bytes": 27639808,
+          "swap_bytes": 0
+        },
+        {
+          "allocated_groups": {
+            "attention_k": 67108864,
+            "attention_v": 67108864,
+            "qsa_indexer_pooled_including_scratch": 8421632,
+            "qsa_indexer_raw": 33554432,
+            "recurrent_conv_or_ple": 36864,
+            "recurrent_r": 9216,
+            "recurrent_s": 131072
+          },
+          "backend_compute_bytes": 362296640,
+          "backend_context_bytes": 176370944,
+          "case": "131072x1",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 131072,
+          "memory_tensor_exact_sum_bytes": 176370944,
+          "n_seq": 1,
+          "peak_rss_after_context_bytes": 221511680,
+          "private_dirty_bytes": 193368064,
+          "resident_anonymous_bytes": 193368064,
+          "resident_file_backed_bytes": 28594176,
+          "rss_after_context_bytes": 221962240,
+          "shared_clean_bytes": 27787264,
+          "swap_bytes": 0
+        },
+        {
+          "allocated_groups": {
+            "attention_k": 671088640,
+            "attention_v": 671088640,
+            "qsa_indexer_pooled_including_scratch": 83921920,
+            "qsa_indexer_raw": 335544320,
+            "recurrent_conv_or_ple": 368640,
+            "recurrent_r": 92160,
+            "recurrent_s": 1310720
+          },
+          "backend_compute_bytes": 1252002816,
+          "backend_context_bytes": 1763415040,
+          "case": "131072x10",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 131072,
+          "memory_tensor_exact_sum_bytes": 1763415040,
+          "n_seq": 10,
+          "peak_rss_after_context_bytes": 1933049856,
+          "private_dirty_bytes": 1903738880,
+          "resident_anonymous_bytes": 1903738880,
+          "resident_file_backed_bytes": 28643328,
+          "rss_after_context_bytes": 1932382208,
+          "shared_clean_bytes": 3940352,
+          "swap_bytes": 0
+        },
+        {
+          "allocated_groups": {
+            "attention_k": 536870912,
+            "attention_v": 536870912,
+            "qsa_indexer_pooled_including_scratch": 67141888,
+            "qsa_indexer_raw": 268435456,
+            "recurrent_conv_or_ple": 36864,
+            "recurrent_r": 9216,
+            "recurrent_s": 131072
+          },
+          "backend_compute_bytes": 2072393024,
+          "backend_context_bytes": 1409496320,
+          "case": "1048576x1",
+          "context_minus_tensor_sum_bytes": 0,
+          "ctx_seq": 1048576,
+          "memory_tensor_exact_sum_bytes": 1409496320,
+          "n_seq": 1,
+          "peak_rss_after_context_bytes": 1551106048,
+          "private_dirty_bytes": 1522159616,
+          "resident_anonymous_bytes": 1522159616,
+          "resident_file_backed_bytes": 28635136,
+          "rss_after_context_bytes": 1550794752,
+          "shared_clean_bytes": 27684864,
+          "swap_bytes": 0
         }
       ],
       "context_tests_after_fix": "rollback/replay/shared 3/3 pass",
@@ -501,18 +545,34 @@
         }
       ],
       "fixed_checkpoint_output_hex": "52735b7d643c6332606e1828245e151b7b",
-      "platform": "cloud Linux CPU ggml backend, Tesla T4 present but unused by probe"
+      "memory_placement": "Linux one-token probes: context/compute residency is private dirty anonymous memory; touched tiny GGUF model pages are file-backed/shared-clean; unmapped kernel page cache is outside process RSS; Windows/Vulkan driver placement not measured",
+      "platform": "cloud Linux CPU ggml backend, Tesla T4 present but unused by probe",
+      "streaming_topk_prototype": {
+        "dense_mask_f16_bytes": 1073741824,
+        "dense_score_bytes": 537135104,
+        "dense_score_plus_dense_mask_bytes": 1610876928,
+        "label": "small exact algorithm control passed; target shape bytes are logical/derived, not allocated runtime measurement",
+        "logical_total_reduction_bytes": 1206120448,
+        "packed_selection_i32_bytes": 268441600,
+        "packed_selection_plus_streaming_state_bytes": 404756480,
+        "status": "PASS_ALGORITHM_PROTOTYPE_NOT_GGML_INTEGRATION",
+        "streaming_score_state_bytes": 136314880
+      }
     }
   },
   "ram_attribution_method_including_file_backed_resident_cache": "probe reports process RSS/peak RSS plus exact ggml tensor/backend allocation sizes; it does not attribute unmapped kernel page cache or Windows driver-backed commit",
   "runtime_binaries": [
     {
-      "path": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-memory-scaling",
-      "sha256": "897f03228b3664ac15c51249ba5501325e5962eb83173222008d43448f5fb5c6"
-    },
-    {
       "path": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/llama-completion",
       "sha256": "0b554e78c0f5c86c7464ac7b3c301fcc9ab59cfd8618d4a33d2c8d3be9227d3c"
+    },
+    {
+      "path": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-memory-scaling",
+      "sha256": "4818139c2578bfb66f236bf5203b9b971855c856d964e291fd784a1ebb2f8fc7"
+    },
+    {
+      "path": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-streaming-topk",
+      "sha256": "64f86abcecfd899eedee3956d663aa6924802322f17e5f51ed785c5769f86b04"
     }
   ],
   "schema": "qwen4boom.qsa-longctx-handoff.v1",
