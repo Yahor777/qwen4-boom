@@ -5,8 +5,7 @@ H_e = sum over rows routed to e of x x^T, plus row counts. Train rows only.
 import sys, os, json
 import numpy as np, torch
 torch.set_num_threads(8)
-sys.path.insert(0, '/home/ubuntu/work/devin2')
-from parse_capture import parse_xfile
+from devin2_parse_capture import parse_xfile
 
 def build(layer):
     t0 = __import__('time').time()
@@ -21,6 +20,8 @@ def build(layer):
         recs = parse_xfile(f'{p}/x_blk_{layer}_ffn_gate_exps_weight.bin')
         X = np.concatenate([np.array(r[0], dtype=np.float32) for r in recs], 0)
         I = np.concatenate([np.array(r[1], dtype=np.int32) for r in recs], 0)
+        if len(X) != len(I):
+            raise ValueError(f'capture row mismatch in {p} layer {layer}: x={len(X)} ids={len(I)}')
         Xt = torch.from_numpy(X)
         for e in range(256):
             rows = np.unique(np.where((I == e).any(axis=1))[0])

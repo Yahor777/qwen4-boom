@@ -1,0 +1,25 @@
+{
+  "schema": "qwen4boom.capture-parser-defect-response.v1",
+  "created_utc": "2026-12-12T19:05:00Z",
+  "status": "PARSER_HARDENED_INVENTORY_PENDING_RESULTS_UNTRUSTED_UNTIL_PROVENANCE_CONFIRMED",
+  "confirmed_defects": [
+    "BF16 typ=30 x rows were interpreted numerically as uint16 instead of bit-converted to float32",
+    "partial capture headers/payloads were silently accepted",
+    "x/ids/logits row mismatches were truncated with min length",
+    "tensor payloads were interpreted as float32 without checking the recorded type",
+    "frequency-control router mass used all splits rather than train-only rows"
+  ],
+  "coordinator_fixes": [
+    "devin2_parse_capture.py now strict-rejects partial/unknown/malformed records and bit-converts BF16 through uint32<<16",
+    "devin2_pilot_build_errors.py now strict-rejects row mismatches and type-decodes tensor payloads",
+    "devin2_pilot_select.py now computes frequency control mass from train rows only",
+    "devin2_inventory_capture.py added for per-document type/alignment/hash inventory",
+    "tests/test_devin2_capture_parser.py covers BF16 conversion and malformed rejection"
+  ],
+  "not_yet_known": [
+    "whether actual historical captures contain BF16 x rows or non-F32 logits",
+    "which exact parser file/commit Devin2 used for each existing cache",
+    "which prior rankings must be regenerated"
+  ],
+  "rule": "prior compression rankings remain usable only as untrusted hypotheses until capture inventory and parser provenance prove no affected records were consumed"
+}

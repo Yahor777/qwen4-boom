@@ -135,7 +135,7 @@
     "../file_backed_attribution_1797095900/windows_live_llama_fileattrib_32tok.json",
     "../file_backed_attribution_1797095900/windows_live_llama_guard_32tok.json"
   ],
-  "updated_utc": "2026-12-12T18:35:13Z",
+  "updated_utc": "2026-12-12T18:41:07Z",
   "zero_token_root_cause_and_fix": {
     "diagnostic_error_before_fix": "layer 39 no slot map (n_tokens=0, n_expert_used=8, max_batch=32, slot_map_len=256, group=0, group_slots=793)",
     "root_cause": "qwen4exp crops the last trunk layer to inp_out_ids; intermediate prefill microbatches can have zero output rows, so the final-layer MoE was constructed with n_tokens=0 and the MoE cache intentionally returned no slot map",
@@ -196,11 +196,14 @@
       "device_compute_bytes": 2724196,
       "device_total_bytes": 8589934592,
       "device_free_bytes_after_load": 4767588480,
-      "host_model_bytes_reported_including_filebacked_mapped": 3518137208
+      "host_model_bytes_reported_including_filebacked_mapped": 3518137208,
+      "device_model_context_compute_bytes": 2932597604,
+      "device_model_context_compute_gib": 2.7311943508684635,
+      "device_total_bytes_interpretation": "device_total_bytes is total device capacity/heaps reported by backend, not allocated memory; do not subtract it as used VRAM"
     },
     "interpretation": [
       "Measured process RSS is below the final 2 GiB RAM gate in this tiny diagnostic, but strict attributable memory is not yet proven because Windows file-backed lazy pages, page cache, Vulkan driver commit and device allocations need exact attribution.",
-      "Reported device model+context+compute is about 2.93 GiB, nominally inside 3 GiB VRAM but with only about 100 MiB margin before driver/runtime variance.",
+      "Reported device model+context+compute is 2,932,597,604 B = 2.731 GiB, nominally inside 3 GiB VRAM with about 269 MiB margin before unknown driver/runtime variance.",
       "This is a development memory-layout breakthrough, not a speed or quality result."
     ]
   },
