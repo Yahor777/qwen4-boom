@@ -306,3 +306,7 @@ Fast exact-packed MRCA falsification pilot 2026-12-12 (layer10, реальные
 - `runtime/boom_final/ready_profile.json` — machine-readable final profile
 
 Нельзя выдавать fabricated pass: любые пункты, помеченные UNVERIFIED/PARTIAL/FAIL, нельзя округлять до PASS.
+
+## Devin3 bounded-runtime integration review, 2026-12-12
+
+Accepted into the integration branch as a diagnostic evidence package, not as Windows runtime proof. The handoff validator passes, Python bounded-runtime tests pass 7/7 in the merged staging tree after adding the missing `psutil` dependency, and the llama.cpp bounded-I/O patch applies cleanly against the pinned local tree. The evidence remains cloud Linux/synthetic only. It does not yet prove Windows Job Object enforcement, RX570/Vulkan budgets, file-backed resident/page-cache attribution, physical SSD sector attribution, physical-core topology, compact-QSA runtime layout, full-model exactness, or speed. It is useful infrastructure for the future guarded Windows probe, but the original strict gates remain open.

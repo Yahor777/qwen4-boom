@@ -1,0 +1,41 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T14:02:18Z",
+  "worker": "devin3_windows_runtime_guard",
+  "source_pr": "https://github.com/Yahor777/qwen4-boom/pull/56",
+  "source_branch": "devin/boom-worker-runtime-1797081096",
+  "source_head": "4af3ba3e2ceda08b09612b2d1bb174b75a055414",
+  "integration_branch": "devin/integrate-runtime-staging",
+  "decision": "ACCEPT_AS_BOUNDED_IO_EVIDENCE_PACKAGE_NOT_WINDOWS_RUNTIME_PROOF",
+  "validated_by_integrator": {
+    "handoff_validator": "valid=true, zero errors/warnings",
+    "python_tests": "7/7 passed in merged staging after adding missing psutil requirement",
+    "patch_apply_check": "git apply --check passes against local pinned llama.cpp with existing qwen4exp experimental patches",
+    "full_model_or_windows_tests": "not run; worker evidence explicitly cloud Linux/synthetic only"
+  },
+  "integration_changes": [
+    "requirements.txt adds psutil>=5.9 because windows_resource_guard.py hard-requires it"
+  ],
+  "accepted_parts": [
+    "fail-closed bounded direct-I/O patch artifact and byte ledger schema",
+    "fixed reusable staging evidence on tiny synthetic GGUF",
+    "weight-provider interface and Python reference implementation",
+    "Windows guard launcher as unproven candidate mechanism",
+    "allocation/KV/QSA warnings as static or control-model evidence"
+  ],
+  "not_accepted_as_proof": [
+    "Windows Job Object enforcement",
+    "RX570/Vulkan budgets",
+    "file-backed resident/page-cache attribution",
+    "physical SSD sector attribution",
+    "physical-core topology",
+    "compact QSA runtime layout",
+    "full-model exactness or speed"
+  ],
+  "next_required_before_windows_full_model": [
+    "validate guard on Windows with synthetic small process first",
+    "prove Job Object assignment and stop behavior",
+    "measure file-backed/page-cache and physical disk attribution",
+    "only then consider guarded small/full model probes inside owner thresholds"
+  ]
+}
