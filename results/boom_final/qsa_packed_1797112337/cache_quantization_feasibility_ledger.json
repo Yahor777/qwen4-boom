@@ -54,14 +54,49 @@
   "correctness_caveats": [
    "logits checksum is a weak aggregate proxy, not per-position quality evidence",
    "synthetic random weights, single small context, no quality task evaluation"
-  ]
+  ],
+  "per_logit_correctness_boundary": {
+   "method": "in-process f16 baseline vs quantized config, exact per-logit deviation after 4096-token populated prefill, packed path active",
+   "results": [
+    {
+     "config": "q8_0 K-only",
+     "max_abs": 4.84e-08,
+     "verdict": "essentially lossless \u2014 near fp32 reduction noise level"
+    },
+    {
+     "config": "q8_0 V-only",
+     "max_abs": 5.63e-06,
+     "verdict": "small \u2014 V quantization perturbs attention output directly"
+    },
+    {
+     "config": "q8_0 K+V",
+     "max_abs": 5.64e-06,
+     "verdict": "dominated by V error"
+    },
+    {
+     "config": "q4_0 K-only",
+     "max_abs": 5.75e-05,
+     "verdict": "visible but small at this scale"
+    },
+    {
+     "config": "q4_0 K+V",
+     "max_abs": 0.000129,
+     "verdict": "quality risk \u2014 needs real-model validation"
+    }
+   ],
+   "interpretation": "K-cache quantization is dramatically cheaper quality-wise than V-cache quantization: keys influence selection/scoring robustly while values propagate error linearly into attention output; recommend q8_0 K-only or K-heavier-than-V asymmetric configs for fallback",
+   "caveats": [
+    "single small context, random weights, aggregate logits proxy \u2014 positional quality distribution unknown",
+    "quantized V path requires flash attention which changes numerics independently"
+   ]
+  }
  },
  "opportunities": [
   {
    "id": "q8_0-k-cache",
    "class": "attention K + indexer raw/pool",
    "memory_reduction": "~29% of cache ctx bytes measured",
-   "quality_evidence": "near-lossless checksum proxy at small scale",
+   "quality_evidence": "max_abs 4.8e-8 vs f16 at 4096 ctx \u2014 essentially lossless (per-logit, in-process control)",
    "status": "OPPORTUNITY \u2014 works today with existing controls, no code change needed",
    "caveat": "does not reduce recurrent state"
   },
@@ -69,7 +104,7 @@
    "id": "q4_0-k-cache",
    "class": "same",
    "memory_reduction": "~46%",
-   "quality_evidence": "~0.1% checksum deviation",
+   "quality_evidence": "max_abs 5.8e-5 K-only / 1.3e-4 K+V at 4096 ctx",
    "status": "OPPORTUNITY with quality risk \u2014 needs real-model validation"
   },
   {
