@@ -15,7 +15,7 @@
    "idea": "store indexer keys in fp16 instead of fp32 in the persistent cache: halves scoring memory bandwidth, the dominant cost; exactness impact bounded \u2014 scoring is approximate-ranking tolerant if top-k rescore uses fp32 for the small selected candidate set (two-phase: fp16 prescreen oversampled 2x, fp32 exact rescore of candidates)",
    "expected_effect": "up to ~2x scoring speedup on bandwidth-bound CPU; larger on GPU",
    "risk": "changes selection semantics unless oversample+rescore implemented; quality impact zero if exact rescore keeps final ranking fp32-exact",
-   "validation": "same-checkpoint parity within topk coverage must stay <=1e-6; screen mass-capture on captured tensors"
+   "validation": "VALIDATED operator-level 2026-12-13: fp16-2x-oversample+fp32 rescore exact recovery 100% (20/20 queries) on captured tensors; see fp16_prescreen_validation.json"
   },
   {
    "id": "contiguous-pool-layout",
