@@ -155,3 +155,33 @@ distribution shift possible.
 Direction for the strict 1MB/token gate: no PTQ-only method suffices. Execution-byte accounting kills
 allocation games; encoding improvements (imatrix) help but are incremental. Remaining paths:
 dynamic width/execution layout (bytes per read), or true teacher-logit QAT — both outside PTQ scope.
+
+## Update 7: H7 dynamic-width channel selection — progressive revelation wins, prediction dead
+
+Task: close oracle(0.0327 ref)-vs-probe(0.2346) gap at layer 10, k384/512 channels. My oracle reproduces
+at 0.00086 (definition: per-token per-expert top-k by |h|*||wd_col||; discrepancy vs coordinator reference
+to reconcile — possibly shared-vs-per-expert mask or different importance definition).
+
+Exact mixture test rel error ladder (train-only fits, document-disjoint test):
+
+| method | test rel | deployable cost |
+|---|---|---|
+| oracle (not deployable) | 0.00086 | — |
+| **g-only progressive selection** | **0.00938** | **zero predictor cost; saves 16.7% expert exec bytes** |
+| fullh progressive | 0.00086 | zero; saves 8.3% exec bytes |
+| full linear probe (cost-ignored upper bound) | 0.07445 | NOT deployable (2048x512/expert) |
+| bilinear low-rank r32/r64/r128 | 0.118 / 0.096 / 0.075 | r128 cost ~expert-up-reading scale |
+| static per-expert channels | 0.10173 | zero |
+
+KEY POSITIVE: progressive-revelation selection needs NO predictor: compute gate rows first, select top-k
+by |silu(g)|*||wd_col||, then compute up rows and down cols ONLY for selected channels. Error 0.0094
+(11x worse than oracle but 8-25x better than any predictor) at 16.7% expert execution-byte saving with
+zero parameter cost. Two-stage refinement (g-select k1=448, h-reselect k2=384 before down) identified
+as design, not yet measured.
+
+KEY NEGATIVE (fast-reject satisfied): input-side prediction of channel importance is fundamentally weak —
+importance_j = |silu(g_j)*u_j| depends on x only through the two scalars being predicted; low-rank input
+approximation insufficient (top-32 PCA of x = 42% variance; rank scaling shows slow diminishing returns
+0.118->0.075 at 4x cost). Even cost-ignored full linear probe reaches only 0.074 vs oracle 0.0009.
+Direction: dynamic-width via input-prediction REJECTED; progressive-revelation execution is the only
+viable form found, and it needs custom kernel support (per-token channel gather) — execution-layout work.
