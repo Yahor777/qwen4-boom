@@ -1,0 +1,28 @@
+{
+ "schema": "qwen4boom.packed-exactness-boundary.v1",
+ "created_utc": "2026-12-13T02:55:00Z",
+ "within_topk_coverage": {
+  "result": "bitwise-exact or near-exact dense-vs-packed parity at small shapes where pool<=topk",
+  "evidence": "test-qsa-packed logits max_abs 1.25e-6 F32; rollback bitwise 128/128 both modes F32 and Q4"
+ },
+ "beyond_topk_oversubscribed": {
+  "measured_logit_divergence": {
+   "2048ctx+12decode_max_abs": 0.000117,
+   "4096ctx+10decode_max_abs": 0.00132
+  },
+  "interpretation": "both dense and packed implement the same sparse top-k selection semantic, so divergence is implementation-level, growing with oversubscription ratio",
+  "candidate_causes": [
+   "tie/ordering differences between ggml_top_k scatter path and packed heap selection",
+   "fp reduction ordering amplified at selection boundary"
+  ],
+  "score_gap_analysis": {
+   "adjacent_top_score_gap_median": 0.000215,
+   "p10": 3.5e-05,
+   "fp32_reduction_noise_est": "~1e-6-1e-7",
+   "conclusion": "raw score gaps are 100-1000x larger than fp32 reduction noise, so pure numeric amplification is NOT sufficient explanation; selection-set comparison is the decisive open test"
+  },
+  "caveat": "synthetic random-weight diffuse attention; trained concentrated attention would be far more robust to boundary effects",
+  "decisive_next_step": "dump and compare selected cell-index sets in dense vs packed modes for identical input; if sets equal, divergence is numerics-only; if different, tie/ordering logic divergence"
+ },
+ "honest_bottom_line": "packed QSA correctness validated exactly within topk coverage; beyond topk coverage selection-fidelity divergence is measured but root cause open; no quality claim either way"
+}
