@@ -12,6 +12,19 @@ def get(obj,path):
         cur=cur[part]
     return cur
 
+def has_path(obj,path):
+    parts=path.split('.')
+    def walk(cur,parts):
+        if not parts:return cur is not None
+        part=parts[0]
+        if part.endswith('[]'):
+            key=part[:-2]
+            if not isinstance(cur,dict) or key not in cur:return False
+            arr=cur[key]
+            return isinstance(arr,list) and any(walk(item,parts[1:]) for item in arr if isinstance(item,dict))
+        return isinstance(cur,dict) and part in cur and walk(cur[part],parts[1:])
+    return walk(obj,parts)
+
 def add(errs,kind,path,msg):
     errs.append({'severity':kind,'path':path,'message':msg})
 
@@ -22,7 +35,7 @@ def validate(handoff,iface,repo_root):
     errs=[];warn=[]
     role=handoff.get('worker_role')
     for f in iface['common_artifact_envelope']['required_fields']:
-        if get(handoff,f) is None:add(errs,'error',f,'missing required common field')
+        if not has_path(handoff,f):add(errs,'error',f,'missing required common field')
     status=handoff.get('status')
     if status and status not in iface['common_artifact_envelope']['status_enum']:
         add(errs,'error','status',f'unknown status {status!r}')
@@ -38,7 +51,7 @@ def validate(handoff,iface,repo_root):
     else:
         spec=iface['worker_interfaces'][role_key]
         for f in spec['required_additional_fields']:
-            if get(handoff,f) is None:add(errs,'error',f,'missing required role field')
+            if not has_path(handoff,f):add(errs,'error',f,'missing required role field')
     hashes=handoff.get('hashes')
     if isinstance(hashes,dict):
         for k,v in hashes.items():
