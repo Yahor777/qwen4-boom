@@ -32,6 +32,23 @@ def proc_state(proc):
         return {}
 
 
+def physical_disk_read_bytes(model_path):
+    try:
+        counters=psutil.disk_io_counters(perdisk=True)
+        drive=Path(model_path).drive.rstrip('\\:')
+        disk_no=None
+        if drive:
+            cmd=['powershell.exe','-NoProfile','-Command',f"(Get-Partition -DriveLetter {drive} | Get-Disk).Number"]
+            out=subprocess.check_output(cmd,stderr=subprocess.DEVNULL,timeout=5).decode('utf-8','replace').strip()
+            disk_no=int(out)
+        key=f'PhysicalDrive{disk_no}' if disk_no is not None else None
+        if key in counters:
+            return {'key':key,'read_bytes':int(counters[key].read_bytes)}
+        return {'key':'all_physical_drives','read_bytes':sum(int(x.read_bytes) for x in counters.values())}
+    except Exception:
+        return {'key':'unavailable','read_bytes':0}
+
+
 def wait_health(base,proc,timeout):
     t0=time.perf_counter()
     while time.perf_counter()-t0<timeout:
@@ -106,6 +123,7 @@ def main():
     ap.add_argument('--moe-cache-mib',type=int,default=0)
     ap.add_argument('--moe-cache-cpu-share',type=float,default=0.0)
     ap.add_argument('--cpu-only',action='store_true')
+    ap.add_argument('--load-mode',default='mmap',choices=['mmap','dio','direct_io'])
     ap.add_argument('--startup-timeout',type=float,default=900)
     ap.add_argument('--request-timeout',type=float,default=1800)
     ap.add_argument('--extra-server-arg',action='append',default=[])
@@ -118,7 +136,7 @@ def main():
     ]
     cmd=[args.server_exe,'-m',args.model,'-c',str(args.context),'--host','127.0.0.1','--port',str(args.port),
          '--parallel',str(args.parallel),'--cont-batching','--jinja','-t',str(args.threads),'-ngl','0' if args.cpu_only else args.gpu_layers,
-         '--lazy-mode','on','--load-mode','mmap','--reasoning','off']
+         '--lazy-mode','on','--load-mode','dio' if args.load_mode=='direct_io' else args.load_mode,'--reasoning','off']
     if args.mmproj: cmd += ['--mmproj',args.mmproj]
     if not args.cpu_only:
         cmd += ['-cmoe']
@@ -135,23 +153,30 @@ def main():
     try:
         startup=wait_health(base,proc,args.startup_timeout)
         initial=proc_state(psproc)
+        disk_initial=physical_disk_read_bytes(args.model)
         peak={'rss_bytes':initial.get('rss_bytes',0),'private_bytes':initial.get('private_bytes',0),'gpu_dedicated_bytes':initial.get('gpu_dedicated_bytes',0)}
         measurements=[]
         for task in tasks:
             for rep in range(args.repeats):
                 before=proc_state(psproc)
+                disk_before=physical_disk_read_bytes(args.model)
                 r=stream_completion(base,task['prompt'],args.max_tokens,args.request_timeout)
                 after=proc_state(psproc)
+                disk_after=physical_disk_read_bytes(args.model)
                 for k in peak:
                     peak[k]=max(peak[k],after.get(k,0))
                 r.update({'task':task['name'],'repeat':rep,
                           'process_io_read_bytes_delta':after.get('io_read_bytes',0)-before.get('io_read_bytes',0),
+                          'physical_disk_read_bytes_delta':disk_after['read_bytes']-disk_before['read_bytes'],
+                          'physical_disk_counter':disk_after['key'],
                           'process_rss_after_bytes':after.get('rss_bytes',0),
                           'process_gpu_dedicated_after_bytes':after.get('gpu_dedicated_bytes',0)})
                 measurements.append(r)
         final=proc_state(psproc)
+        disk_final=physical_disk_read_bytes(args.model)
         valid=[m for m in measurements if m['completion_tokens']>=args.max_tokens]
         reads=[m['process_io_read_bytes_delta'] for m in valid]
+        disk_reads=[m['physical_disk_read_bytes_delta'] for m in valid]
         out={
             'schema':'qwen4boom.windows-server-speed-benchmark.v1',
             'status':'PASS' if len(valid)==len(measurements) else 'INCOMPLETE',
@@ -159,6 +184,7 @@ def main():
             'affinity_logical_processors':args.affinity,'context':args.context,'parallel':args.parallel,
             'max_tokens':args.max_tokens,'repeats':args.repeats,
             'process_initial':initial,'process_final':final,'process_peak_observed':peak,
+            'physical_disk_initial':disk_initial,'physical_disk_final':disk_final,
             'summary':{
                 'requests':len(measurements),'valid_256plus':len(valid),
                 'end_to_end_tps_mean':mean(m['accepted_output_tokens_per_second'] for m in valid),
@@ -169,9 +195,12 @@ def main():
                 'ttft_seconds_mean':mean(m['ttft_seconds'] for m in valid),
                 'process_io_read_bytes_mean_per_request':mean(reads),
                 'process_io_read_bytes_max_per_request':max(reads) if reads else None,
+                'physical_disk_read_bytes_mean_per_request':mean(disk_reads),
+                'physical_disk_read_bytes_max_per_request':max(disk_reads) if disk_reads else None,
+                'physical_disk_read_bytes_total_delta':disk_final['read_bytes']-disk_initial['read_bytes'],
             },
             'measurements':measurements,
-            'boundary':'Windows RX570 target evidence when run on the target. psutil IO is process-attributed IO, not proof of physical SSD bytes; Windows page cache/system-cache attribution is not fully observable. Accepted output tokens count final completion tokens only.'
+            'boundary':'Windows RX570 target evidence when run on the target. Process IO is process-attributed and misses mmap/page-cache traffic. Physical-disk counters measure whole-device reads on the model disk, including unrelated background traffic, so they are an upper-bound workload signal rather than exact process attribution. Accepted output tokens count final completion tokens only.'
         }
         Path(args.output).write_text(json.dumps(out,indent=2,ensure_ascii=False)+'\n')
         print(json.dumps(out['summary'],indent=2))

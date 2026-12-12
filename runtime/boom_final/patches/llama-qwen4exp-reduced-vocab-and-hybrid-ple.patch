@@ -1,3 +1,89 @@
+diff --git a/common/speculative.cpp b/common/speculative.cpp
+index db54aef53..e3bb96862 100644
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -1967,6 +1967,10 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
+     int32_t n_batch_tgt = 0;
+     std::vector<int32_t> verify_row0; // [n_seq] device row of the first verify row, see verify_h_rows
+ 
++    std::vector<int32_t> adaptive_n_max;
++    std::vector<size_t> n_draft_last;
++    const bool adaptive_depth = std::getenv("LLAMA_MTP_ADAPTIVE") == nullptr || std::string(std::getenv("LLAMA_MTP_ADAPTIVE")) != "0";
++
+     common_speculative_impl_draft_mtp(const common_params_speculative & params, uint32_t n_seq)
+         : common_speculative_impl(COMMON_SPECULATIVE_TYPE_DRAFT_MTP, n_seq, params.draft.n_max)
+         , params(params.draft)
+@@ -2044,6 +2048,8 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
+ 
+         n_batch_tgt = (int32_t) llama_n_batch(ctx_tgt);
+         verify_row0.assign(n_seq, -1);
++        adaptive_n_max.assign(n_seq, this->params.n_max);
++        n_draft_last.assign(n_seq, 0);
+ 
+         // shared memory and chained heads keep the host rows
+         if (!is_mem_shared && !chain_heads) {
+@@ -2355,7 +2361,8 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
+                     dp.result_q->emplace_back(cur_p->data, cur_p->data + cur_p->size);
+                 }
+ 
+-                if (params.n_max <= (int) result.size()) {
++                const int32_t n_max_seq = adaptive_depth ? std::min(params.n_max, adaptive_n_max[seq_id]) : params.n_max;
++                if (n_max_seq <= (int) result.size()) {
+                     drafting[seq_id] = false;
+                     n_drafting--;
+                     continue;
+@@ -2402,6 +2409,7 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
+                 continue;
+             }
+ 
++            n_draft_last[seq_id] = dp.result->size();
+             if (dp.result->size() < (size_t) params.n_min) {
+                 dp.result->clear();
+             }
+@@ -2413,6 +2421,15 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
+             return;
+         }
+ 
++        if (adaptive_depth && n_draft_last[seq_id] > 0) {
++            const double f_acc = (double) n_accepted / (double) n_draft_last[seq_id];
++            if (f_acc < 0.40 && adaptive_n_max[seq_id] > 1) {
++                adaptive_n_max[seq_id]--;
++            } else if (f_acc >= 0.70 && adaptive_n_max[seq_id] < params.n_max) {
++                adaptive_n_max[seq_id]++;
++            }
++        }
++
+         const int32_t n_rows = verify_h_rows[seq_id];
+         if (n_rows <= 0) {
+             return;
+diff --git a/examples/simple/simple.cpp b/examples/simple/simple.cpp
+index ebb1969fb..84c4b1ff4 100644
+--- a/examples/simple/simple.cpp
++++ b/examples/simple/simple.cpp
+@@ -206,6 +206,9 @@ int main(int argc, char ** argv) {
+                 return 1;
+             }
+             std::string s(buf, n);
++            if (std::getenv("LLAMA_PRINT_TOKEN_IDS") != nullptr) {
++                fprintf(stderr, "TOK %d\n", new_token_id);
++            }
+             printf("%s", s.c_str());
+             fflush(stdout);
+ 
+diff --git a/examples/speculative-simple/speculative-simple.cpp b/examples/speculative-simple/speculative-simple.cpp
+index ec2c03176..ae9524e11 100644
+--- a/examples/speculative-simple/speculative-simple.cpp
++++ b/examples/speculative-simple/speculative-simple.cpp
+@@ -317,6 +317,9 @@ int main(int argc, char ** argv) {
+             }
+ 
+             const std::string token_str = common_token_to_piece(ctx_tgt, id_last);
++            if (std::getenv("LLAMA_PRINT_TOKEN_IDS") != nullptr) {
++                fprintf(stderr, "TOK %d\n", id_last);
++            }
+ 
+             if (params.use_color && i + 1 < ids.size()) {
+                 LOG("\u001b[%dm%s\u001b[37m", (36 - 0 % 6), token_str.c_str());
 diff --git a/src/llama-model.h b/src/llama-model.h
 index 768e513b6..006ab2f28 100644
 --- a/src/llama-model.h
@@ -199,7 +285,7 @@ index e88a12ee9..467f13677 100644
 +        const uint8_t * qs = block + 2;
 +        for (int j = 0; j < 64; ++j) {
 +            const int q = (qs[j/4] >> ((j % 4) * 2)) & 0x03;
-+            dst[b*64 + j] = ((float) q - 1.5f) * d;
++            dst[b*64 + j] = ((float) q - 1.0f) * d;
 +        }
 +    }
 +}

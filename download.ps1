@@ -1,7 +1,7 @@
 param(
     [string]$WeightsRoot = 'E:\qwen4-boom-models',
-    [string]$ReleaseTag = 'boom-final-20261212-a',
-    [string]$ManifestSha256 = '5ae661bf8ec5075ab382d28c687f7c4b5cc6d13f29d391e5058870568c5e12db',
+    [string]$ReleaseTag = 'boom-final-20261212-c',
+    [string]$ManifestSha256 = '62f99d00682bdc89ab34dac8c4332d2d86bc1704e975778941b2e0ae7d0a309a',
     [string]$Repo = 'Yahor777/qwen4-boom',
     [switch]$VerifyOnly,
     [switch]$SkipHashCheck

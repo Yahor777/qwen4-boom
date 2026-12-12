@@ -14,6 +14,8 @@
 #include <unistd.h>
 #include <vector>
 #include <omp.h>
+#include <unordered_map>
+#include <immintrin.h>
 
 static uint16_t fp16_from_fp32(float f) {
     uint32_t x;
@@ -78,8 +80,8 @@ struct row_err {
 static inline void encode_q1(const float * x, uint8_t * out) {
     float sum = 0.0f;
     for (int j = 0; j < 128; ++j) sum += std::abs(x[j]);
-    const float d = fp32_from_fp16(fp16_from_fp32(sum / 128.0f));
-    const uint16_t h = fp16_from_fp32(d);
+    const float d = _cvtsh_ss((uint16_t) _cvtss_sh(sum / 128.0f, _MM_FROUND_TO_NEAREST_INT));
+    const uint16_t h = (uint16_t) _cvtss_sh(d, _MM_FROUND_TO_NEAREST_INT);
     std::memcpy(out, &h, 2);
     std::memset(out + 2, 0, 16);
     for (int j = 0; j < 128; ++j) {
@@ -90,7 +92,7 @@ static inline void encode_q1(const float * x, uint8_t * out) {
 static inline float q1_error(const float * x) {
     float sum = 0.0f;
     for (int j = 0; j < 128; ++j) sum += std::abs(x[j]);
-    const float d = fp32_from_fp16(fp16_from_fp32(sum / 128.0f));
+    const float d = _cvtsh_ss((uint16_t) _cvtss_sh(sum / 128.0f, _MM_FROUND_TO_NEAREST_INT));
     float e = 0.0f;
     for (int j = 0; j < 128; ++j) {
         const float q = x[j] >= 0.0f ? d : -d;
@@ -100,26 +102,67 @@ static inline float q1_error(const float * x) {
     return e;
 }
 
+static inline uint16_t q2_fp16_bits(float x) {
+    return (uint16_t) _cvtss_sh(x, _MM_FROUND_TO_NEAREST_INT);
+}
+
+static inline float q2_fp16_float(uint16_t h) {
+    return _cvtsh_ss(h);
+}
+
+static inline float q2_block_error(const float * x, float d) {
+    const __m256 vd = _mm256_set1_ps(d);
+    const __m256 half = _mm256_set1_ps(0.5f);
+    const __m256 one = _mm256_set1_ps(1.0f);
+    const __m256 zero = _mm256_setzero_ps();
+    const __m256 three = _mm256_set1_ps(3.0f);
+    __m256 acc = zero;
+    for (int j = 0; j < 64; j += 8) {
+        const __m256 vx = _mm256_loadu_ps(x + j);
+        const __m256 zdiv = _mm256_div_ps(vx, vd);
+        __m256 q = _mm256_add_ps(_mm256_floor_ps(_mm256_add_ps(zdiv, half)), one);
+        q = _mm256_min_ps(_mm256_max_ps(q, zero), three);
+        const __m256 rec = _mm256_mul_ps(_mm256_sub_ps(q, one), vd);
+        const __m256 diff = _mm256_sub_ps(rec, vx);
+        acc = _mm256_add_ps(acc, _mm256_mul_ps(diff, diff));
+    }
+    alignas(32) float lanes[8];
+    _mm256_store_ps(lanes, acc);
+    float e = 0.0f;
+    for (float v : lanes) e += v;
+    return e;
+}
+
 static inline void q2_block_params(const float * x, float & best_d, float & best_e) {
-    float amax = 0.0f;
-    for (int j = 0; j < 64; ++j) amax = std::max(amax, std::abs(x[j]));
     best_e = 1e30f;
     best_d = 0.0f;
-    for (int k = 32; k <= 52; k += 2) {
-        const float d = fp32_from_fp16(fp16_from_fp32(amax * (float) k / 100.0f));
-        if (d == 0.0f) continue;
-        float e = 0.0f;
-        for (int j = 0; j < 64; ++j) {
-            int q = (int) std::floor(x[j] / d + 2.0f);
-            q = std::max(0, std::min(3, q));
-            const float z = ((float) q - 1.5f) * d - x[j];
-            e += z*z;
-        }
-        if (e < best_e) {
-            best_e = e;
-            best_d = d;
+    uint16_t best_bits = 0;
+    for (int sign = 0; sign <= 1; ++sign) {
+        const uint16_t base = sign ? 0xb000 : 0x3000;
+        const uint16_t end = sign ? 0xb700 : 0x3700;
+        for (uint16_t bits = base; bits < end; bits += 8) {
+            const float d = q2_fp16_float(bits);
+            const float e = q2_block_error(x, d);
+            if (e < best_e) {
+                best_e = e;
+                best_bits = bits;
+            }
         }
     }
+    const uint16_t signbit = best_bits & 0x8000;
+    const uint16_t lo = best_bits > 8 ? best_bits - 8 : best_bits;
+    const uint16_t hi = best_bits + 8;
+    for (uint16_t bits = lo; bits <= hi; ++bits) {
+        if ((bits & 0x8000) != signbit) continue;
+        if ((bits & 0x7fff) < 0x3000 || (bits & 0x7fff) >= 0x3700) continue;
+        const float d = q2_fp16_float(bits);
+        const float e = q2_block_error(x, d);
+        if (e < best_e) {
+            best_e = e;
+            best_bits = bits;
+        }
+    }
+    best_d = q2_fp16_float(best_bits);
 }
 
 static inline float q2_error_row(const float * x) {
@@ -138,11 +181,11 @@ static inline void encode_q2(const float * x, uint8_t * out) {
         uint8_t * ob = out + 18*b;
         float d, e;
         q2_block_params(xb, d, e);
-        const uint16_t h = fp16_from_fp32(d);
+        const uint16_t h = q2_fp16_bits(d);
         std::memcpy(ob, &h, 2);
         std::memset(ob + 2, 0, 16);
         for (int j = 0; j < 64; ++j) {
-            int q = (int) std::floor(xb[j] / d + 2.0f);
+            int q = (int) std::floor(xb[j] / d + 0.5f) + 1;
             q = std::max(0, std::min(3, q));
             ob[2 + j/4] |= (uint8_t) (q << ((j % 4) * 2));
         }
@@ -150,8 +193,8 @@ static inline void encode_q2(const float * x, uint8_t * out) {
 }
 
 int main(int argc, char ** argv) {
-    if (argc != 6) {
-        std::cerr << "usage: pack_ple_hybrid BF16.gguf ABS_TENSOR_OFFSET ROWS OUT.qpleh Q2_FRACTION\n";
+    if (argc != 6 && argc != 7) {
+        std::cerr << "usage: pack_ple_hybrid BF16.gguf ABS_TENSOR_OFFSET ROWS OUT.qpleh Q2_FRACTION [FREQ.plfq]\n";
         return 2;
     }
     const char * input = argv[1];
@@ -183,11 +226,33 @@ int main(int argc, char ** argv) {
         errs[r] = {e1 - e2, e1, e2};
     }
 
+    std::vector<uint32_t> freq(rows, 0);
+    uint64_t nforced = 0;
+    if (argc == 7) {
+        FILE * ff = fopen(argv[6], "rb");
+        if (!ff) throw std::runtime_error("open frequency file failed");
+        char magic[5] = {};
+        if (fread(magic, 1, 4, ff) != 4 || std::memcmp(magic, "PLFQ", 4) != 0) throw std::runtime_error("bad frequency file magic");
+        while (true) {
+            uint32_t row = 0, count = 0;
+            if (fread(&row, 4, 1, ff) != 1) break;
+            if (fread(&count, 4, 1, ff) != 1) throw std::runtime_error("truncated frequency file");
+            if (row < rows) {
+                if (!freq[row]) ++nforced;
+                freq[row] = count;
+            }
+        }
+        fclose(ff);
+        std::cerr << "frequency_rows=" << nforced << "\n";
+    }
+
     std::vector<uint32_t> ids(rows);
     std::iota(ids.begin(), ids.end(), 0);
     const size_t nq2 = std::max<size_t>(1, (size_t) (rows * frac));
     std::nth_element(ids.begin(), ids.begin() + nq2, ids.end(), [&](uint32_t a, uint32_t b) {
-        return errs[a].excess > errs[b].excess;
+        const double sa = errs[a].excess * ((double) freq[a] + 1e-6);
+        const double sb = errs[b].excess * ((double) freq[b] + 1e-6);
+        return sa > sb;
     });
     ids.resize(nq2);
     std::sort(ids.begin(), ids.end());
@@ -251,6 +316,7 @@ int main(int argc, char ** argv) {
     for (uint32_t id : ids) sum2sel += errs[id].excess;
     std::cerr << "q2_fraction=" << frac << " rows=" << rows << " nq2=" << nq2
               << " mean_excess_selected=" << (sum2sel / nq2)
+              << " frequency_forced_rows=" << nforced
               << " q1_sse=" << sum1 << " q2all_sse=" << sum2all << "\n";
     return 0;
 }

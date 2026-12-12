@@ -17,15 +17,14 @@ LAYER_RE = re.compile(r'^blk\.(\d+)\.(.+)$')
 def field_value(reader, key, default=None):
     f = reader.fields.get(key)
     if f is None: return default
-    # gguf-py exposes parts; use the first scalar/list content conservatively
     try:
-        vals = [x.value for x in f.parts if hasattr(x, 'value')]
-        if not vals: vals = list(f.parts)
-        if len(vals) == 1: return vals[0]
-        # last part usually carries array data in gguf-py
-        return vals[-1] if vals else default
+        if len(f.types) > 1 and str(f.types[0]).endswith('ARRAY'):
+            return [int(x[0]) for x in f.parts[5:]]
+        if len(f.parts) >= 4:
+            return int(f.parts[-1][0])
     except Exception:
-        return default
+        pass
+    return default
 
 def main():
     ap=argparse.ArgumentParser()
@@ -34,7 +33,8 @@ def main():
     args=ap.parse_args()
     r=gguf.GGUFReader(args.model)
     n_exp=int(field_value(r,'qwen4exp.expert_count',256))
-    n_used=int(field_value(r,'qwen4exp.expert_used_count',8))
+    n_used_raw=field_value(r,'qwen4exp.expert_used_count',8)
+    n_used=n_used_raw
     cats={}
     layers={}
     for t in r.tensors:
@@ -44,7 +44,13 @@ def main():
         base=m.group(2) if m else name
         if any(x in base for x in ('ffn_gate_up_exps','ffn_down_exps','ffn_gate_exps','ffn_up_exps')):
             cat='routed_experts_resident'
-            active=size*n_used/n_exp
+            if isinstance(n_used_raw,list) and 0 <= layer < len(n_used_raw):
+                n_used_layer=n_used_raw[layer]
+            elif isinstance(n_used_raw,int):
+                n_used_layer=n_used_raw
+            else:
+                n_used_layer=8
+            active=size*n_used_layer/n_exp
             active_cat='routed_experts_active_topk'
         elif base.startswith(('ffn_gate_shexp','ffn_up_shexp','ffn_down_shexp')):
             cat='shared_expert'; active=size; active_cat=cat

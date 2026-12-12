@@ -47,7 +47,7 @@ index 768e513b6..006ab2f28 100644
      struct ggml_tensor * value_embd = nullptr;
  
 diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
-index e88a12ee9..467f13677 100644
+index e88a12ee9..aa0a8499a 100644
 --- a/src/models/qwen4exp.cpp
 +++ b/src/models/qwen4exp.cpp
 @@ -5,6 +5,8 @@
@@ -149,6 +149,15 @@ index e88a12ee9..467f13677 100644
      cb(cur, "result_output", -1);
      res->t_logits = cur;
  }
+@@ -1243,7 +1271,7 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_ffn(ggml_tensor * cur, co
+             model.layers[il].ffn_gate_exps,
+             model.layers[il].ffn_down_exps,
+             nullptr,
+-            n_expert, n_expert_used,
++            n_expert, hparams.n_expert_used(il),
+             LLM_FFN_SILU, true,
+             hparams.expert_weights_scale,
+             LLAMA_EXPERT_GATING_FUNC_TYPE_SOFTMAX, il,
 @@ -1280,6 +1308,106 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_ffn(ggml_tensor * cur, co
      return cur;
  }
@@ -227,7 +236,7 @@ index e88a12ee9..467f13677 100644
 +        const uint8_t * qs = block + 2;
 +        for (int j = 0; j < 64; ++j) {
 +            const int q = (qs[j/4] >> ((j % 4) * 2)) & 0x03;
-+            dst[b*64 + j] = ((float) q - 1.5f) * d;
++            dst[b*64 + j] = ((float) q - 1.0f) * d;
 +        }
 +    }
 +}
