@@ -1,0 +1,11 @@
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -1070,7 +1070,7 @@
+                         try {
+                             read_streamed_experts(w, fills[i].expert + (int32_t) done, n_chunk, stream_stage.data());
+                         } catch (const std::exception & err) {
+-                            GGML_ABORT("streamed expert read failed: %s", err.what());
++                            throw std::runtime_error(format("streamed expert read failed: %s", err.what()));
+                         }
+                         ggml_backend_tensor_set_async(backend, bank, stream_stage.data(), (fills[i].slot + (int32_t) done)*expert_size, n_chunk*expert_size);
+                         ggml_backend_synchronize(backend);

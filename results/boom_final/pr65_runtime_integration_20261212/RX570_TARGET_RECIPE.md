@@ -1,0 +1,137 @@
+# RX570/Windows target benchmark recipe для coordinator
+
+## Обязательные условия
+
+Запускать только под exclusive coordinator lease. До старта и во время прогона:
+
+- свободная системная RAM >= 4 GiB; собственные experiment jobs остановить при <= 5 GiB available;
+- свободно на `E:` >= 40 GiB; новые project data только на `E:`, не на `C:`/`D:`;
+- GPU headroom >= 512 MiB;
+- не более 2 physical CPU cores. Пример `--affinity 0,1,2,3 --threads 4` предполагает SMT-pairs `(0,1)` и `(2,3)`; если topology другая, скорректировать logical IDs;
+- никаких параллельных inference/browser-heavy/coordinator jobs;
+- `LLAMA_BOOM_IO_TEST_FAIL_AFTER_READS` не должен быть установлен;
+- packed QSA в текущем PR65 default ON, но НЕ является acceptance path: на exact production fallback CPU packed-vs-dense full logits семантически расходятся (`current_pr65_qsa/qsa_packed_validation.json`). Перед target build обязательно применить `llama-qsa-packed-default-off.patch` либо, если patch ещё не интегрирован, явно установить `LLAMA_QSA_PACKED_DISABLE=1` и записать это как temporary guard. Не устанавливать `LLAMA_QSA_PACKED_ENABLE`; experimental packed mode допустим только после отдельного exactness PASS;
+- не копировать T4-only polarislike env (`GGML_VK_DISABLE_*`) в native RX570 run без необходимости: настоящий RX570 сам определяет available Vulkan features; все feature bits должны быть записаны из `vulkaninfo`/server log.
+
+Canonical production fallback:
+
+- model: `Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf`
+- model bytes: `19147716088`
+- model sha256: `1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1`
+
+## Windows build/runtime artifact layout
+
+Собрать отдельный Windows Vulkan build из того же source state: PR65 integration base + worker runtime deltas. Не смешивать DLL от старых builds. Рекомендуемая компоновка каталога `E:\boom-runtime\`:
+
+- executables: `llama-server.exe`, `llama-completion.exe`;
+- project shared libraries по фактической Windows dependency closure: ожидаемые аналоги Linux artifacts — `llama.dll`, `llama-common.dll`, `llama-server-impl.dll`, `llama-completion-impl.dll`, `mtmd.dll`, `ggml.dll`, `ggml-base.dll`, `ggml-cpu.dll`, `ggml-vulkan.dll`;
+- Vulkan loader/runtime (`vulkan-1.dll` или vendor-installed loader) должен приходить из установленного driver/Vulkan runtime, не из несогласованной копии старого build;
+- если server build требует дополнительные third-party DLL (например TLS/OpenSSL), их наличие и hashes должны быть записаны из фактической dependency closure, а не предполагаться по Linux build.
+
+Перед benchmark обязательно записать:
+
+```powershell
+Get-FileHash E:\boom-runtime\*.exe -Algorithm SHA256
+Get-FileHash E:\boom-runtime\*.dll -Algorithm SHA256
+vulkaninfo --summary | Out-File E:\boom-bench\logs\vulkaninfo-summary.txt
+```
+
+Если доступен MSVC toolchain, проверить closure через `dumpbin /DEPENDENTS` для каждого exe/DLL; иначе использовать эквивалентный dependency walker. PASS interface требует: все project DLL из одного build, Vulkan device является RX570/gfx803, driver version записан, нет случайного подхвата DLL из `PATH` вне `E:\boom-runtime`.
+
+Linux reference build использовал `-DGGML_VULKAN=ON` и `GGML_NATIVE=ON`; в CMake cache `GGML_AVX2` остаётся `OFF`, потому что native path сам подбирает ISA flags. Для Windows допустимы два воспроизводимых варианта: native build непосредственно на target machine (`GGML_NATIVE=ON`) или portable AVX2 build (`GGML_NATIVE=OFF`, `GGML_AVX2=ON`); нельзя смешивать artifacts этих вариантов. Coordinator должен записать точный compiler, CMake configure line, Vulkan SDK/version и все feature defines. Не включать test-only `LLAMA_BOOM_IO_TEST_FAIL_AFTER_READS` в normal benchmark environment.
+
+## Guarded smoke
+
+```powershell
+$env:LLAMA_BOOM_STREAM_EXPERTS="1"
+$env:LLAMA_BOOM_IO_FAIL_CLOSED="1"
+$env:LLAMA_QSA_PACKED_DISABLE="1"  # temporary guard if default-off patch is not integrated
+$env:LLAMA_BOOM_IO_LEDGER="E:\boom-bench\logs\smoke-io-ledger.json"
+E:\boom-runtime\llama-completion.exe `
+  -m E:\boom-models\Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf `
+  -c 512 -b 8 -ub 8 -ngl all --fit off `
+  --load-mode dio --lazy-mode on -cmoe --moe-cache-mib 1024 --moe-cache-cpu-share 0.0 `
+  -t 4 --reasoning off -st --temp 0 --top-k 1 `
+  -p "2+2=" -n 8
+```
+
+PASS smoke только если completion реально заканчивается без exception/assert; записать binary hashes, server/client output IDs, RSS/private bytes, GPU dedicated bytes и ledger. Это correctness smoke, не speed acceptance.
+
+## Single-request server benchmark
+
+`runtime/boom_final/tools/windows_server_benchmark.py` уже считает accepted output tokens, TTFT, server timings, process RSS/private/GPU telemetry и physical-disk counters. Пример:
+
+```powershell
+$env:LLAMA_BOOM_STREAM_EXPERTS="1"
+$env:LLAMA_BOOM_IO_FAIL_CLOSED="1"
+$env:LLAMA_QSA_PACKED_DISABLE="1"  # temporary guard if default-off patch is not integrated
+$env:LLAMA_BOOM_IO_LEDGER="E:\boom-bench\logs\server-io-ledger.json"
+python runtime\boom_final\tools\windows_server_benchmark.py `
+  --server-exe E:\boom-runtime\llama-server.exe `
+  --model E:\boom-models\Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf `
+  --output E:\boom-bench\rx570-c2048-p1-r3.json `
+  --threads 4 --affinity 0,1,2,3 `
+  --context 2048 --parallel 1 --max-tokens 256 --repeats 3 `
+  --gpu-layers all --load-mode dio `
+  --moe-cache-mib 1024 --moe-cache-cpu-share 0.0 `
+  --extra-server-arg=-b --extra-server-arg=8 --extra-server-arg=-ub --extra-server-arg=8 `
+  --extra-server-arg=--fit --extra-server-arg=off `
+  --startup-timeout 900 --request-timeout 1800
+```
+
+Минимально требуемые derived metrics:
+
+- `accepted_output_tokens_per_second` / `_after_ttft`, mean и min;
+- physical read bytes/request и derived generated-token traffic: `physical_disk_read_bytes_delta / completion_tokens`;
+- sustained physical B/s за measured decode window, отдельно от startup/prefill;
+- peak RSS/private commit/GPU dedicated. RSS не считать complete attributable RAM без page-file/file-backed attribution;
+- exact output text/IDs для smoke или frozen prompts; benchmark не должен считать rejected draft tokens.
+
+## 128K memory gate
+
+Отдельный bounded run, не смешивать с speed:
+
+```powershell
+python runtime\boom_final\tools\windows_server_benchmark.py `
+  --server-exe E:\boom-runtime\llama-server.exe `
+  --model E:\boom-models\Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf `
+  --output E:\boom-bench\rx570-c131072-memory.json `
+  --threads 4 --affinity 0,1,2,3 `
+  --context 131072 --parallel 1 --max-tokens 16 --repeats 1 `
+  --gpu-layers all --load-mode dio `
+  --moe-cache-mib 1024 --moe-cache-cpu-share 0.0 `
+  --extra-server-arg=-b --extra-server-arg=8 --extra-server-arg=-ub --extra-server-arg=8 `
+  --extra-server-arg=--fit --extra-server-arg=off `
+  --startup-timeout 1800 --request-timeout 1800
+```
+
+PASS memory gate требует complete attributable host RAM <= 2 GiB incl mmap/file-backed/cache и VRAM <= 3 GiB, не только RSS ниже 2 GiB.
+
+## Ten concurrent active requests
+
+`windows_server_benchmark.py` принимает `--parallel`, но отправляет requests последовательно; для concurrency gate использовать новый wave harness `runtime/boom_final/tools/windows_server_concurrent_benchmark.py`. Он одновременно submit 10 independent requests, измеряет overlap, wave wall, per-request accepted tokens и wave-level process/physical-disk counters; per-request I/O в overlapping window нельзя считать independent exact attribution.
+
+```powershell
+$env:LLAMA_BOOM_STREAM_EXPERTS="1"
+$env:LLAMA_BOOM_IO_FAIL_CLOSED="1"
+$env:LLAMA_QSA_PACKED_DISABLE="1"  # temporary guard if default-off patch is not integrated
+python runtime\boom_final\tools\windows_server_concurrent_benchmark.py `
+  --server-exe E:\boom-runtime\llama-server.exe `
+  --model E:\boom-models\Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf `
+  --output E:\boom-bench\rx570-c4096-p10-wave.json `
+  --threads 4 --affinity 0,1,2,3 `
+  --context 4096 --parallel 10 --max-tokens 64 --repeats 1 `
+  --gpu-layers all --load-mode dio `
+  --moe-cache-mib 1024 --moe-cache-cpu-share 0.0 `
+  --extra-server-arg=-b --extra-server-arg=8 --extra-server-arg=-ub --extra-server-arg=8 `
+  --extra-server-arg=--fit --extra-server-arg=off `
+  --startup-timeout 900 --request-timeout 1800
+```
+
+Minimum concurrency evidence: `overlap.max_observed_overlap == 10`, nonzero `full_parallel_overlap_seconds`, all 10 completions valid, plus aggregate and per-request accepted output tok/s. Это не заменяет stricter quality/latency criteria.
+
+## Интерпретация
+
+- Любой результат на T4/cloud является только portability/correctness evidence, не RX570.
+- `logical read bytes` не равны physical disk bytes; использовать physical-disk counters как whole-device upper-bound signal.
+- Не делать release claim из отдельных smoke/parity/benchmark runs. Strict PASS требует все gates одновременно на одном target configuration.

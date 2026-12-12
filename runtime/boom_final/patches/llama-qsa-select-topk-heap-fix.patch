@@ -1,0 +1,97 @@
+--- a/ggml/src/ggml-cpu/ops.cpp
++++ b/ggml/src/ggml-cpu/ops.cpp
+@@ -12416,22 +12416,22 @@
+         return score + GGML_CPU_FP16_TO_FP32(m);
+     };
+ 
+-    // entries are kept as a max-heap keyed by entry_worse, so the root is the worst entry
+-    auto entry_worse = [](const qsa_topk_entry & a, const qsa_topk_entry & b) {
+-        return qsa_topk_better(b, a);
++    // entries are kept as a heap ordered by better entries first, so the root is the worst entry
++    auto entry_better = [](const qsa_topk_entry & a, const qsa_topk_entry & b) {
++        return qsa_topk_better(a, b);
+     };
+     auto insert_entry = [&](qsa_topk_entry * entries, int & n_entries, int64_t n_keep, qsa_topk_entry cur) {
+         if (n_entries < n_keep) {
+             entries[n_entries++] = cur;
+             if (n_entries == n_keep) {
+-                std::make_heap(entries, entries + n_keep, entry_worse);
++                std::make_heap(entries, entries + n_keep, entry_better);
+             }
+             return;
+         }
+         if (qsa_topk_better(cur, entries[0])) {
+-            std::pop_heap(entries, entries + n_keep, entry_worse);
++            std::pop_heap(entries, entries + n_keep, entry_better);
+             entries[n_keep - 1] = cur;
+-            std::push_heap(entries, entries + n_keep, entry_worse);
++            std::push_heap(entries, entries + n_keep, entry_better);
+         }
+     };
+ 
+--- a/tests/test-qsa-packed.cpp
++++ b/tests/test-qsa-packed.cpp
+@@ -119,6 +119,54 @@
+     const bool ok = std::memcmp(out->data, expected, sizeof(expected)) == 0;
+     if (!ok) {
+         std::fprintf(stderr, "qsa tie selection mismatch:");
++        for (int i = 0; i < 5; ++i) std::fprintf(stderr, " %d", ((int32_t *) out->data)[i]);
++        std::fprintf(stderr, "\n");
++    }
++    ggml_free(ctx);
++    return ok;
++}
++
++static bool test_select_order() {
++    ggml_init_params params = { 1024*1024, nullptr, false };
++    ggml_context * ctx = ggml_init(params);
++    if (!ctx) {
++        return false;
++    }
++
++    ggml_tensor * q      = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, 1, 1, 1);
++    ggml_tensor * keys   = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, 1, 1, 5);
++    ggml_tensor * weight = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, 1, 1);
++    ggml_tensor * mask   = ggml_new_tensor_2d(ctx, GGML_TYPE_F16, 5, 1);
++    ggml_tensor * blocks = ggml_new_tensor_2d(ctx, GGML_TYPE_I32, 2, 5);
++    ggml_tensor * tail   = ggml_new_tensor_2d(ctx, GGML_TYPE_I32, 1, 1);
++
++    ((float *) q->data)[0] = 1.0f;
++    const float key_scores[5] = { 1.0f, 5.0f, 3.0f, 4.0f, 0.1f };
++    for (int i = 0; i < 5; ++i) {
++        ((float *) keys->data)[i] = key_scores[i];
++        ((ggml_fp16_t *) mask->data)[i] = ggml_fp32_to_fp16(0.0f);
++    }
++    ((float *) weight->data)[0] = 1.0f;
++    for (int p = 0; p < 5; ++p) {
++        ((int32_t *) blocks->data)[p*2 + 0] = 2*p;
++        ((int32_t *) blocks->data)[p*2 + 1] = 2*p + 1;
++    }
++    ((int32_t *) tail->data)[0] = 9;
++
++    ggml_tensor * args[] = { q, keys, weight, mask, blocks, tail };
++    ggml_tensor * out = ggml_custom_4d(ctx, GGML_TYPE_I32, 5, 1, 1, 1,
++            args, 6, nullptr, GGML_N_TASKS_MAX, const_cast<char *>("ggml_internal_qsa_select"));
++    const int32_t n_kv = 10;
++    memcpy(&out->op_params[GGML_INTERNAL_OP_PARAMS], &n_kv, sizeof(n_kv));
++
++    ggml_cgraph * gf = ggml_new_graph(ctx);
++    ggml_build_forward_expand(gf, out);
++    ggml_graph_compute_with_ctx(ctx, gf, 1);
++
++    const int32_t expected[5] = {2, 3, 6, 7, 9};
++    const bool ok = std::memcmp(out->data, expected, sizeof(expected)) == 0;
++    if (!ok) {
++        std::fprintf(stderr, "qsa order selection mismatch:");
+         for (int i = 0; i < 5; ++i) std::fprintf(stderr, " %d", ((int32_t *) out->data)[i]);
+         std::fprintf(stderr, "\n");
+     }
+@@ -283,7 +331,7 @@
+     // seq_rm partial rollback behavior and post-rollback position tracking are under
+     // investigation, so rollback results are informational and excluded from the verdict.
+     std::printf("test-qsa-packed: %s tie=%d attention=%d logits max_abs=%.9g bitwise=%d/%d rollback max_abs=%.9g copy max_abs=%.9g mixed max_abs=%.9g rollbackfailclosed=%d consistent=%d close=%d/%d/%d/%d\n",
+-            ok && close0 && close2 && closecopy ? "OK" : "FAIL", test_select_tie(), test_attention_values(),
++            ok && close0 && close2 && closecopy ? "OK" : "FAIL", test_select_tie() && test_select_order(), test_attention_values(),
+             c0.max_abs, c0.n_bitwise, c0.n, c1.max_abs, ccopy.max_abs, c2.max_abs, (int) rollback_failclosed, (int) failclosed_consistent, close0, close1, closecopy, close2);
+ 
+     llama_free(dense);

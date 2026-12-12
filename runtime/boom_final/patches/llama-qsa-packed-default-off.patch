@@ -1,0 +1,11 @@
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -314,7 +314,7 @@
+     // only the indexer models build this mask, skip the probe for the others
+     cparams.fused_top_k_mask = true;
+     cparams.auto_ftkm        = hparams.indexer_top_k > 0;
+-    cparams.qsa_packed       = hparams.indexer_top_k > 0 && getenv("LLAMA_QSA_PACKED_DISABLE") == nullptr;
++    cparams.qsa_packed       = hparams.indexer_top_k > 0 && getenv("LLAMA_QSA_PACKED_ENABLE") != nullptr && getenv("LLAMA_QSA_PACKED_DISABLE") == nullptr;
+ 
+     // with causal attention, the batch size is limited by the context size
+     cparams.n_batch = cparams.causal_attn ? std::min(cparams.n_ctx, params.n_batch) : params.n_batch;

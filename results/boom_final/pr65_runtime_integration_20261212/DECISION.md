@@ -1,0 +1,276 @@
+# PR65 runtime integration: ограниченная валидация и execution cost
+
+Дата: 2026-12-12. Worker branch: `devin/boom-worker-speed-20261212-1407`. Измерения выполнены на PR65 branch `devin/boom-final-integration-b65086` у ранее наблюдавшегося HEAD `e94793803f5dfcff4d40ce58169c380b6d827839`; к моменту handoff remote уже advanced до `4cdffc18abdf6682a3b7167993e97c1daef14f4e`. Локальный worktree: upstream llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` + PR65 diff + worker runtime deltas. Идентичный CPU_REPACK patch уже есть в текущем PR65; streamed exception propagation и test-only fault injection в `4cdffc18` отсутствуют.
+
+## Verdict
+
+**PASS только для ограниченного runtime-integration evidence** на exact production fallback:
+
+- CPU/CUDA/Vulkan Linux builds с worker deltas компилируются.
+- Exact production final GGUF загружается в streamed metadata-only режиме после исправления CPU_REPACK direct-I/O.
+- Vulkan polarislike same-backend hostcache-vs-streamed parity: BITEXACT на frozen full-logit captures.
+- CUDA same-backend hostcache-vs-streamed parity: BITEXACT по тому же protocol.
+- Injected direct-I/O read failure fail-closed с exit code `-4` на Vulkan polarislike и CUDA.
+- Compact QSA memory probe проходит на exact production final.
+- Joint execution-cost ledger разделяет startup/prefill/decode и logical vs storage-attributed bytes на Linux/T4.
+
+**FAIL/UNVERIFIED для final strict gates.** Это не target RX570 result и не release claim. Decode остаётся disk-bound: около 148.04 MB storage-attributed reads на accepted output token, около 347.8 MB/s decode disk read bandwidth и только 2.349 accepted output tok/s после TTFT в чистом Linux/T4 polarislike server probe. Strict target требует одновременно >=100 accepted output tok/s single request и <=100 MB/s physical SSD. 128K-1M context, ten active concurrent requests, quality/vision equivalence, Windows build execution и complete attributable RAM accounting остаются unverified.
+
+## Актуализация по текущему PR65 `4cdffc18`
+
+Этот раздел supersede stale e947-only части ниже там, где они расходятся. Current worktree: pinned llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` + current PR65 `4cdffc18abdf6682a3b7167993e97c1daef14f4e` + worker runtime deltas v2.
+
+**Ограниченный PASS для dense-QSA guarded runtime path:**
+
+- CPU/Vulkan/CUDA Linux builds current PR65+worker targets `llama-server`, `llama-completion`, `test-backend-ops`: PASS. Первый CUDA link failure был environment defect (`libcudart/libcublas` transitive library path), повторный build с `LIBRARY_PATH/LD_LIBRARY_PATH` на cu13 lib: PASS.
+- q3_K MMID operator controls на current build: CPU 16/16 PASS, CUDA 13/13 PASS, Vulkan polarislike 16/16 PASS (`current_pr65_qsa/test_backend_ops_*.gz`).
+- Dense-QSA same-backend hostcache-vs-streamed parity current PR65: Vulkan polarislike BITEXACT и CUDA BITEXACT. Raw generated IDs: Vulkan `[20,271,17,10]`, CUDA `[20,271,40,2688]`; chat generated `[760,1156,16561,328]` на обоих; zero mismatched full-logit rows. Evidence: `current_pr65_qsa/vulkan_dense_hostcache_streamed_summary.json`, `current_pr65_qsa/cuda_dense_hostcache_streamed_summary.json`.
+- Current injected direct-I/O fault controls: Vulkan polarislike и CUDA возвращают `first_decode_rc=-4`, `second_decode_rc=-4`, harness PASS (`current_pr65_qsa/failclosed_*.out`).
+- Current dense execution-cost ledger exact production fallback: PASS, content sha256 unchanged `70b58f68fcafd04315d2c9cd307c989b29f66012cbf08836ace8bac4ea190cd7`; TTFT 28.711 s, request wall 133.738 s, 256 accepted completion tokens, 1.914 accepted tok/s end-to-end и 2.437 accepted tok/s after TTFT. Decode storage-attributed reads 37,897,355,264 B = 148.04 MB/accepted token; decode disk bandwidth около 360.85 MB/s. Peak RSS 1,208,537,088 B, max process GPU memory 2,858 MiB. Evidence: `current_pr65_qsa/execution_cost_vulkan_dense_polarislike.json`. Это Linux/T4 polarislike control, не RX570.
+
+**FAIL для packed QSA exactness в current PR65:**
+
+- Current dense CPU output byte-identical ранее validated e947 CPU baseline (`74d814a4d14925ca8e549ddd5fbf537aeea394f4cf7e93112cca25dec65fe02c`), поэтому dense regression не обнаружен.
+- Current packed-default CPU output отличается от dense во всех 1,241,600 captured logits; max abs 3.59625769. Generated greedy prefix `[20,271,40,2688]` совпал случайно, но на position 6 argmax packed `198` против dense `760`; это семантическое расхождение, не noise tolerance.
+- Forced-F32 cache control не устраняет mismatch: max abs 3.28994703. Следовательно, это не объясняется только quantized/F16 cache conversion.
+- Найден и исправлен отдельный real defect в packed top-k heap: comparator делал root best вместо worst; direct unit до fix выбирал `[0,1,2,3,9]` вместо `[2,3,6,7,9]`, после fix PASS. Однако production packed output после heap fix bitwise unchanged, поэтому heap fix необходим для long-context selection, но не является root cause tiny/logit mismatch.
+- Direct randomized packed-attention-vs-flash-attention control в shape dk/dv=128, heads=16, kv_heads=2, tokens=4, kv=256: max abs 1.1920929e-07, mean 1.41922202e-08; analytic multihead/transposed/multitoken tests PASS. Root cause оставшегося production mismatch пока не локализован; наиболее вероятная область — selection inputs/semantics или graph integration, но это не доказано.
+- Вывод: packed QSA нельзя включать default. `llama-qsa-packed-default-off.patch` делает explicit opt-in через `LLAMA_QSA_PACKED_ENABLE`, а `LLAMA_QSA_PACKED_DISABLE` остаётся override. Compile PASS; reverse apply checks для individual и combined v2 patches PASS.
+- Post-patch Vulkan polarislike default control без QSA env vars воспроизводит dense streamed capture byte-identically (`vulkan_finaldefault_streamed_raw.json.xz`, compare PASS против dense parity artifact), поэтому default-off behavior подтвержден на финальных binaries, а не только compile-time.
+
+Patch hashes:
+
+- `llama-qsa-select-topk-heap-fix.patch`: sha256 `cd0d9e2083b3157220f64a97dc8c910d615ffadf34ec182fd4e23084b841072a`.
+- `llama-qsa-packed-default-off.patch`: sha256 `2c4997724ba4c57a5505bafef022bd1a9911e5e670def9bee8f5e475eaaaee65`.
+- combined v2 `llama-pr65-worker-runtime-deltas-v2.patch`: sha256 `5d8b85e461c84a811826673cf2ef03be23a504ed2ba834b891df82aff83d0d0f`, 10,842 B.
+
+Primary machine-readable evidence: `current_pr65_qsa/qsa_packed_validation.json`. RX570 target recipe обновлён: acceptance configuration должна использовать dense guard до отдельного packed exactness PASS.
+
+## Exact production artifact
+
+Model: `/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf`
+
+- bytes: 19,147,716,088
+- sha256: `1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1`
+
+## Source/binary hashes
+
+Worker runtime patch set:
+
+- combined worker patch `runtime/boom_final/patches/llama-pr65-worker-runtime-deltas.patch`: sha256 `618d16163afbd165bdf9038522aa183be836649f75084bfcdadafbddd3a870bf`, 5,508 B.
+- CPU_REPACK full-tensor direct-I/O patch: sha256 `74820642cf8d21a6bb8dc1974829652ea59bd12ebe722aa7534acde2d56abd17`, 2,903 B.
+- streamed read exception propagation patch: sha256 `c5ed4c004fc294f695e4a8cf12e91aad5d8d8d18acddd8a90ab19c03bbaa46eb`, 740 B.
+- test-only injected read failure patch: sha256 `93f0d091e5dddd93a04c65bb16ab35abae520579e6c087df72c42620ec8fc903`, 1,865 B.
+- full local diff `PR65 base + worker deltas`: sha256 `1acaa711d752188c18452a294545f5545aabc0786a3f5b3f372a7db5ccd37e7a`, 144,229 B, 29 files changed, 1,498 insertions, 166 deletions.
+
+Финальные CPU library hashes после отката unsuccessful CPU-MoE-cache experiment:
+
+- `build-cpu/bin/libllama.so.1.1.0`: sha256 `e88868b01fd8577505d48f328a987a585e239c1cb8fbd36c1c1309ed40499952`.
+- `build-cpu/bin/libggml-cpu.so.1.1.1`: sha256 `d43e97330393d12e81bb272c4378bc7eb30303b841ca47a86e1ecd3be4e30470`.
+
+Representative Vulkan artifact hashes:
+
+- `build-vulkan/bin/llama-server`: sha256 `16560d3c6c9376e211161a6fe004c90248840ac1d1307bd5039b0d5d561e2445`.
+- `build-vulkan/bin/libllama.so.1.1.0`: sha256 `02f2725135ea4aea5da315fdcd36b739e426e4e4688f396c10dcd3e63bdc6924`.
+- `build-vulkan/bin/libggml-vulkan.so.1.1.1`: sha256 `39d24038b51563658ec44549fe2d9359a25981e2678b93a3c8d051341c30e86e`.
+
+## Backend matrix
+
+| Backend/config | Result | Evidence |
+|---|---:|---|
+| CPU-only build | PASS compile | `artifacts/build_cpu.log.gz` |
+| CPU q3_K MMID backend ops | PASS 16/16 | `artifacts/test_backend_ops_cpu_q3k_mmid.out.gz` |
+| CUDA q3_K MMID backend ops | PASS 13/13 | `artifacts/test_backend_ops_cuda_q3k_mmid.out.gz` |
+| Vulkan q3_K MMID default/nodot/polarislike | PASS 16/16 each | `artifacts/test_backend_ops_vulkan_q3k_mmid_*.out.gz` |
+| CPU exact-final eager generation | PASS, generated `[20,271,40,2688]` | `artifacts/cpu_eager_digest.json`, `artifacts/cpu_eager_exact_final.err.gz` |
+| CPU exact-final direct-I/O streamed metadata load | PASS после CPU_REPACK fix | `artifacts/cpu_repack_positive_cpuonly.json` |
+| CPU exact-final streamed MoE cache | UNSUPPORTED by design | constructor требует GPU/IGPU backend; см. ниже |
+| CUDA same-backend hostcache-vs-streamed full logits | BITEXACT | `artifacts/cuda_SUMMARY.json` |
+| Vulkan polarislike same-backend hostcache-vs-streamed full logits | BITEXACT | `artifacts/vulkan_polarislike_SUMMARY.json` |
+| Vulkan polarislike injected read failure | PASS fail-closed, rc `-4` дважды | `artifacts/failclosed_final_vulkan_polarislike.out.gz` |
+| CUDA injected read failure | PASS fail-closed, rc `-4` дважды | `artifacts/failclosed_final_cuda.out.gz` |
+| Compact QSA memory probe exact final | PASS | `artifacts/qsa_memory_scaling_final.json.gz` |
+
+Vulkan polarislike control env:
+
+```sh
+GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1
+GGML_VK_DISABLE_COOPMAT=1
+GGML_VK_DISABLE_COOPMAT2=1
+GGML_VK_DISABLE_BFLOAT16=1
+GGML_VK_DISABLE_F16=1
+```
+
+Это отключает feature paths, недоступные или небезопасные для Polaris-like execution, но не является exact RX570/gfx803 emulation. В частности, T4 subgroup size 32 отличается от GCN subgroup/wavefront size 64, а Vulkan q3_K shader selection имеет subgroup/non-subgroup variants, но не полную Polaris performance model.
+
+## CPU_REPACK direct-I/O defect and fix
+
+Controlled negative до исправления: exact production final CPU direct-I/O load abort в `ggml_backend_cpu_repack_buffer_set_tensor`, потому что bounded chunking вызывал partial `tensor_set`, а CPU_REPACK требует full tensor write (`offset == 0 && size == ggml_nbytes(tensor)`). Evidence: `artifacts/cpu_repack_negative.err.gz`.
+
+Fix semantics: только для CPU non-host repack buffers, logical tensor bytes которых превышают fixed direct-I/O chunk cap, полный tensor читается bounded direct reads во временный full tensor buffer, при включённой validation проверяется complete raw tensor, затем выполняется ровно один full `ggml_backend_tensor_set`. Direct reads остаются chunked/bounded; transient additional host allocation равен largest affected tensor plus configured read stage.
+
+Для этой модели affected q4_K `attn_qkv_gate` tensors: 30 x 14,155,776 B, total 424,673,280 B; largest single full staging tensor 14,155,776 B. Это намного ниже прежнего whole-model baseline.
+
+Exact-final CPU-only positive control после fix:
+
+- baseline direct-I/O model buffer: 19,136,714,080 B;
+- streamed metadata-only model buffer: 5,295,510,880 B;
+- metadata-only reduction: 13,841,203,200 B;
+- external expert sources: 80;
+- probe expert bytes: 450,560 B; probe direct stage 451,072 B;
+- streamed RSS after close/free: 5,421,215,744 B;
+- model file-backed RSS/PSS in probe: 0 B.
+
+Evidence: `artifacts/cpu_repack_positive_cpuonly.json`.
+
+## Same-backend streamed parity
+
+Frozen full-logit capture protocol использует fixed raw prompt IDs `[17,10,17,28]`, forced suffix `[20,198,198,17]`, positions `[3,4,5,6,7]` и fixed chat prompt positions `[25,26,27,28,29]`; prompt cache/speculation/sampler influence disabled. Large raw capture JSONs не скопированы; exact digests находятся в `artifacts/raw_capture_digests.json`.
+
+Vulkan polarislike:
+
+- raw generated `[20,271,17,10]`;
+- chat generated `[760,1156,16561,328]`;
+- hostcache-vs-streamed full-logit rows mismatched: 0; verdict BITEXACT.
+- representative timings/RSS: raw hostcache 30.09 s RSS 14,254,132 KiB; raw streamed 14.87 s RSS 738,612 KiB; chat hostcache 32.81 s RSS 14,254,628 KiB; chat streamed 35.99 s RSS 737,580 KiB.
+
+CUDA:
+
+- raw generated `[20,271,40,2688]`;
+- chat generated `[760,1156,16561,328]`;
+- hostcache-vs-streamed full-logit rows mismatched: 0; verdict BITEXACT.
+
+CPU eager exact-final generated `[20,271,40,2688]`; это совпадает с CUDA raw IDs, но отличается от Vulkan polarislike raw IDs. Поэтому cross-backend exact numerical equivalence **не установлена**. Parity result означает same-backend storage-path equivalence, а не доказательство одинаковых greedy tokens на CPU/CUDA/Vulkan.
+
+## Streamed fault-injection behavior
+
+Test-only injection `LLAMA_BOOM_IO_TEST_FAIL_AFTER_READS` default OFF. При включении streamed expert read errors propagate as exceptions вместо abort inside cache worker, и context fail-closed.
+
+Exact production final result:
+
+- Vulkan polarislike: два independent runs exited `-4`; no generated output accepted as valid.
+- CUDA: два independent runs exited `-4`; no generated output accepted as valid.
+
+Evidence: `artifacts/failclosed_final_vulkan_polarislike.*`, `artifacts/failclosed_final_cuda.*`.
+
+## Compact QSA exact-final memory probe
+
+При context 8192, exact production final:
+
+- RSS after model: 19,323,916,288 B;
+- RSS after context: 19,694,026,752 B;
+- RSS context delta: 370,110,464 B;
+- memory tensor total: 254,902,272 B;
+- allocated pooled QSA indexer including scratch: 5,573,120 B против raw indexer memory 20,971,520 B;
+- attention K/V each: 83,886,080 B;
+- recurrent state: 62,914,560 B.
+
+Это validates compact QSA memory mechanics на small context. Это не доказывает strict <=2 GiB total RAM gate или 128K-1M context gates.
+
+Evidence: `artifacts/qsa_memory_scaling_final.json.gz`.
+
+## CPU MoE cache experiment negative
+
+One-line experimental relaxation позволила MoE cache constructor принимать CPU backend. Она не сохранена. После этого exact-final CPU hostcache/streamed captures segfaulted; eager CPU execution без cache прошёл. Node tracing заканчивается на `MUL_MAT_ID`, consuming cache slot lookup (`ffn_moe_slots` -> `ffn_moe_gate_up`). Evidence: `artifacts/cpu_moe_cache_experiment_trace.err.gz`, `artifacts/cpu_moe_cache_experiment_gdb.out.gz`.
+
+Supported conclusion: CPU-only streamed MoE cache сейчас не является validated backend path; upstream/PR65 cache design GPU/IGPU-oriented. Exact root cause не полностью fixed/validated, поэтому experimental constructor change reverted. Финальный worktree diff hash выше соответствует validated pre-experiment state.
+
+## Joint execution-cost ledger, Linux/T4 polarislike, non-target
+
+Clean quiescent full run artifact: `artifacts/execution_cost_vulkan_polarislike_clean.json`.
+
+Command shape:
+
+```sh
+GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1 \
+GGML_VK_DISABLE_COOPMAT=1 \
+GGML_VK_DISABLE_COOPMAT2=1 \
+GGML_VK_DISABLE_BFLOAT16=1 \
+GGML_VK_DISABLE_F16=1 \
+python3 runtime/boom_final/tools/linux_execution_cost_probe.py \
+  --server-exe /home/ubuntu/llama-pr65-check/build-vulkan/bin/llama-server \
+  --model /home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf \
+  --output /home/ubuntu/pr65_execution_cost_vulkan_polarislike_final_clean.json \
+  --threads 4 --context 2048 --batch 8 --ubatch 8 \
+  --gpu-layers all --moe-cache-mib 1024 \
+  --max-tokens 256 --startup-timeout 300 --request-timeout 600 \
+  --extra-server-arg=--fit --extra-server-arg=off
+```
+
+Important semantics: `rchar` — logical bytes returned by read-like syscalls; `/proc/pid/io read_bytes` — storage-attributed process I/O; `/proc/diskstats` — whole-device workload evidence и может включать unrelated activity. В этом clean run process and disk read-byte deltas совпали exactly for model-read phases. Accepted tokens — только final completion tokens; rejected speculative/draft tokens не считаются.
+
+Measured values:
+
+| Phase | Wall | Storage-attributed read bytes | Per-token bytes | Read bandwidth | Avg CPU core-equivalent |
+|---|---:|---:|---:|---:|---:|
+| startup/load | 6.425 s | 3,140,578,304 B | n/a | ~488.9 MB/s avg | 0.458 |
+| prefill until first content | 31.859 s | 10,139,799,552 B | 187.774 MB/prompt token (54 prompt tokens) | 318.27 MB/s | 0.455 |
+| decode after first content | 108.962 s | 37,897,355,264 B | 148.037 MB/accepted output token (256 tokens) | 347.80 MB/s | 0.570 |
+| total request | 140.821 s | 48,037,154,816 B | n/a | ~341.0 MB/s avg | 0.544 |
+
+Latency/throughput:
+
+- TTFT: 31.794 s.
+- end-to-end accepted output throughput including prefill: 1.819 tok/s.
+- accepted output throughput after TTFT: 2.349 tok/s.
+- server-reported predicted throughput: 2.340 tok/s.
+- content sha256: `70b58f68fcafd04315d2c9cd307c989b29f66012cbf08836ace8bac4ea190cd7` (same content as earlier diagnostic run).
+
+Resource peaks:
+
+- process VmRSS peak: 1,208,528,896 B;
+- RssAnon peak: 404,185,088 B;
+- RssFile peak: 804,343,808 B;
+- process GPU memory peak: 2,858 MiB;
+- total GPU memory peak: 3,072 MiB.
+
+Interpretation:
+
+1. Decode disk-bound by bytes: около 148 MB на accepted output token. Это несовместимо с <=100 MB/s SSD budget при >=100 tok/s примерно на два порядка по required bandwidth и на orders of magnitude по per-token bytes.
+2. Наблюдаемые 2.349 tok/s after TTFT примерно в 42.6 раза ниже 100 tok/s ещё до target hardware differences.
+3. Tiny-context RSS и tiny-context GPU memory близки или ниже некоторых individual budgets, но это не complete attributable memory evidence. RssFile/file-backed/driver/page-cache attribution, 128K-1M context, ten concurrent requests и Windows/RX570 behavior unverified.
+4. T4/Vulkan polarislike — только portability evidence, не RX570 performance evidence.
+
+## Windows/RX570 interface artifact
+
+`RX570_TARGET_RECIPE.md` теперь включает:
+
+- exact guarded single-request server benchmark command;
+- compact QSA/context memory command shape;
+- fail-closed injection smoke command;
+- wave-based ten-concurrent benchmark command через `runtime/boom_final/tools/windows_server_concurrent_benchmark.py`;
+- resource/lease guards и explicit non-claims.
+
+Старый `windows_server_benchmark.py --parallel` path отправляет requests sequentially и не должен представляться как ten-active-concurrent evidence.
+
+## Reproducibility artifacts
+
+Primary directory: `results/boom_final/pr65_runtime_integration_20261212/artifacts/`.
+
+Key machine-readable files:
+
+- `execution_cost_vulkan_polarislike_clean.json` — clean joint execution-cost ledger.
+- `vulkan_polarislike_SUMMARY.json`, `cuda_SUMMARY.json` — same-backend parity summaries.
+- `raw_capture_digests.json` — hashes/sizes of large full-logit captures.
+- `cpu_repack_positive_cpuonly.json` — exact-final streamed metadata load ledger.
+- `cpu_eager_digest.json` — CPU exact-final eager capture digest.
+- `build_artifact_manifest.json` — artifact hash manifest regenerated for final state.
+
+## Not done / explicit limitations
+
+- No Windows or owner PC run; coordinator lease не использовался.
+- No RX570 hardware evidence. T4/Vulkan feature-disabled results — non-target.
+- No complete strict memory attribution. RSS/VRAM tiny-context diagnostics не являются total attributable RAM/VRAM proof.
+- No 128K-1M context validation в этом worker handoff.
+- No true ten-active-concurrent measurement on target hardware; prepared только reproducible harness/interface.
+- No quality/vision benchmark здесь; это runtime correctness/resource integration evidence.
+- Cross-backend numerical equivalence не доказана; raw greedy IDs различаются между Vulkan polarislike и CPU/CUDA.
+- CPU-only streamed MoE cache unsupported; CPU eager execution нельзя выдавать за streamed-cache parity.
+- Packed sparse expert kernel не построен, потому что preceding H-speed oracle/byte screen был negative.
+- Strict final integrated gates remain unmet.
+
+## Decision
+
+**PASS_BOUNDED_INTEGRATION / FAIL_STRICT_FINAL / INCONCLUSIVE_TARGET_HARDWARE.**
+
+Integrate CPU_REPACK full-tensor staging patch, streamed exception propagation patch и default-off fault injection hook как runtime correctness controls. Использовать clean execution-cost ledger как current joint non-target baseline. Не integrate experimental CPU-MoE-cache relaxation. Не claim target readiness, пока Windows/RX570 leased run не воспроизведёт guarded recipe и execution-cost gates не улучшатся на orders of magnitude.

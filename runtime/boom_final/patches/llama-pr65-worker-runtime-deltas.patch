@@ -1,0 +1,106 @@
+--- a/src/llama-model-loader.cpp
++++ b/src/llama-model-loader.cpp
+@@ -16,6 +16,7 @@
+ #include <regex>
+ #include <string>
+ #include <unordered_set>
++#include <vector>
+ 
+ static const size_t kiB = 1024;
+ static const size_t MiB = 1024*kiB;
+@@ -2121,6 +2122,17 @@
+                         staging_peak_bytes = std::max(staging_peak_bytes, fixed_buf_size);
+                     }
+ 
++                    const ggml_backend_buffer_type_t cur_buft = ggml_backend_buffer_get_type(cur->buffer);
++                    const ggml_backend_dev_t cur_dev = cur_buft ? ggml_backend_buft_get_device(cur_buft) : nullptr;
++                    const bool cpu_full_tensor_set = cur_dev && ggml_backend_dev_type(cur_dev) == GGML_BACKEND_DEVICE_TYPE_CPU &&
++                        !ggml_backend_buft_is_host(cur_buft) && n_size > logical_cap;
++
++                    std::vector<uint8_t> full_stage;
++                    if (cpu_full_tensor_set) {
++                        full_stage.resize(n_size);
++                        staging_peak_bytes = std::max(staging_peak_bytes, fixed_buf_size + n_size);
++                    }
++
+                     size_t tensor_done = 0;
+                     while (tensor_done < n_size) {
+                         const size_t data_to_copy = std::min(n_size - tensor_done, logical_cap);
+@@ -2135,12 +2147,23 @@
+                         file->account_alignment_padding(read_size - data_to_copy);
+ 
+                         const uint8_t * data = read_dst + pad;
+-                        ggml_backend_tensor_set(cur, data, tensor_done, data_to_copy);
+-                        if (check_tensors && n_size <= logical_cap && !ggml_validate_row_data(cur->type, data, n_size)) {
+-                            throw std::runtime_error(format("tensor '%s' has invalid data", ggml_get_name(cur)));
++                        if (cpu_full_tensor_set) {
++                            memcpy(full_stage.data() + tensor_done, data, data_to_copy);
++                        } else {
++                            ggml_backend_tensor_set(cur, data, tensor_done, data_to_copy);
++                            if (check_tensors && n_size <= logical_cap && !ggml_validate_row_data(cur->type, data, n_size)) {
++                                throw std::runtime_error(format("tensor '%s' has invalid data", ggml_get_name(cur)));
++                            }
+                         }
+                         tensor_done += data_to_copy;
+                     }
++
++                    if (cpu_full_tensor_set) {
++                        if (check_tensors && !ggml_validate_row_data(cur->type, full_stage.data(), n_size)) {
++                            throw std::runtime_error(format("tensor '%s' has invalid data", ggml_get_name(cur)));
++                        }
++                        ggml_backend_tensor_set(cur, full_stage.data(), 0, n_size);
++                    }
+                 }
+             }
+         }
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -1070,7 +1070,7 @@
+                         try {
+                             read_streamed_experts(w, fills[i].expert + (int32_t) done, n_chunk, stream_stage.data());
+                         } catch (const std::exception & err) {
+-                            GGML_ABORT("streamed expert read failed: %s", err.what());
++                            throw std::runtime_error(format("streamed expert read failed: %s", err.what()));
+                         }
+                         ggml_backend_tensor_set_async(backend, bank, stream_stage.data(), (fills[i].slot + (int32_t) done)*expert_size, n_chunk*expert_size);
+                         ggml_backend_synchronize(backend);
+--- a/src/llama-mmap.cpp
++++ b/src/llama-mmap.cpp
+@@ -114,6 +114,23 @@
+         return false;
+     }
+     return std::strcmp(env, "1") == 0 || std::strcmp(env, "true") == 0 || std::strcmp(env, "yes") == 0 || std::strcmp(env, "on") == 0;
++}
++
++static uint64_t llama_boom_direct_io_test_fail_after_reads() {
++    static const uint64_t value = []() {
++        const char * env = std::getenv("LLAMA_BOOM_IO_TEST_FAIL_AFTER_READS");
++        if (env == nullptr || *env == 0) {
++            return uint64_t(0);
++        }
++        char * end = nullptr;
++        errno = 0;
++        const unsigned long long parsed = std::strtoull(env, &end, 10);
++        if (errno != 0 || end == env || *end != 0 || parsed == 0) {
++            throw std::runtime_error(format("invalid LLAMA_BOOM_IO_TEST_FAIL_AFTER_READS='%s'", env));
++        }
++        return uint64_t(parsed);
++    }();
++    return value;
+ }
+ 
+ static size_t llama_boom_align_up(size_t value, size_t alignment) {
+@@ -637,8 +654,13 @@
+                 throw std::runtime_error("unexpectedly reached end of file");
+             }
+         } else {
++            const uint64_t test_fail_after_reads = llama_boom_direct_io_test_fail_after_reads();
+             size_t bytes_read = 0;
+             while (bytes_read < len) {
++                if (test_fail_after_reads != 0 && stats.read_syscalls.load() >= test_fail_after_reads) {
++                    throw std::runtime_error(format("injected unbuffered I/O test failure for '%s' after %llu reads",
++                                                    fname.c_str(), (unsigned long long) test_fail_after_reads));
++                }
+                 const size_t to_read = len - bytes_read;
+                 ssize_t ret = ::read(fd, reinterpret_cast<char *>(ptr) + bytes_read, to_read);
+                 stats.account_syscall(to_read, ret > 0 ? (uint64_t) ret : 0, true);
