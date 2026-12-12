@@ -1,7 +1,7 @@
 {
   "schema": "qwen4boom.capture-parser-defect-response.v1",
   "created_utc": "2026-12-12T19:05:00Z",
-  "status": "PARSER_HARDENED_INVENTORY_PENDING_RESULTS_UNTRUSTED_UNTIL_PROVENANCE_CONFIRMED",
+  "status": "PARSER_HARDENED_INVENTORY_NEGATIVE_CONTROL_PASS_CAPTURE_DEPENDENT_RESULTS_VALID",
   "confirmed_defects": [
     "BF16 typ=30 x rows were interpreted numerically as uint16 instead of bit-converted to float32",
     "partial capture headers/payloads were silently accepted",
@@ -17,9 +17,15 @@
     "tests/test_devin2_capture_parser.py covers BF16 conversion and malformed rejection"
   ],
   "not_yet_known": [
-    "whether actual historical captures contain BF16 x rows or non-F32 logits",
-    "which exact parser file/commit Devin2 used for each existing cache",
-    "which prior rankings must be regenerated"
+    "whether future captures use BF16/F16 or malformed chunking; strict parser must remain mandatory",
+    "per-file full hash provenance is not exhaustively repeated in the summary artifact"
   ],
-  "rule": "prior compression rankings remain usable only as untrusted hypotheses until capture inventory and parser provenance prove no affected records were consumed"
+  "rule": "existing Devin2 H6/H7 capture-dependent results are valid for the consumed F32 captures; any future capture must pass strict inventory before use",
+  "updated_utc": "2026-12-12T19:07:01Z",
+  "inventory_resolution": {
+    "artifact": "results/devin2/cascade/CAPTURE_TYPE_INVENTORY.json",
+    "result": "all 34 documents have x/tensor records only typ=0 F32, zero typ=30 BF16 rows, zero malformed/partial headers, and exact row alignment in checked records",
+    "consequence": "the BF16 conversion defect existed in code but was never triggered by the consumed captures; exact parser commit provenance is no longer numerically material for F32-only well-formed rows",
+    "integration_review": "results/boom_final/INTEGRATION_REVIEW_DEVIN2_TOPK_STRUCTURAL_FINAL.json"
+  }
 }
