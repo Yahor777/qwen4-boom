@@ -1,0 +1,37 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T16:13:33Z",
+  "integration": "devin4_fixed_split_attention_downstream",
+  "status": "VALIDATED_EXACT_SMALL_CPU_DOWNSTREAM_SPEED_INCONCLUSIVE",
+  "worker_handoff": "results/boom_final/fa_fixed_split/accelerator_runtime_handoff.json",
+  "worker_patch": "runtime/boom_final/patches/llama-cpu-flash-attn-fixed-split.patch",
+  "worker_patch_sha256": "fa169fd26f80fecf32f5278f40041011195bc39295ba9f5edfee50b13f340f8d",
+  "coordinator_validation": {
+    "artifact": "results/boom_final/integrated_mtp_exactness/external_rv64_mtp_fixedsplit_nmax2_r1.json",
+    "target_model_sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
+    "draft_sha256": "6a31042e352a70ab53618229601f5820419a5f0168f6c04b9de1d01f1ece48d9",
+    "libggml_cpu_sha256": "6e05eac6e93426a20d4093ec9cc38e3b62da29929d41770edd523daa2080a8b9",
+    "environment": [
+      "GGML_CPU_REPACK_BATCH_INVARIANT=1",
+      "GGML_CPU_DISABLE_TILED_MM=1",
+      "GGML_CPU_DISABLE_TILED_MMID=1",
+      "GGML_CPU_DISABLE_LLAMAFILE=1",
+      "GGML_CPU_FA_FIXED_SPLIT=1"
+    ],
+    "exact_tokens": "3/3",
+    "exact_content": "3/3",
+    "draft_depth": 2,
+    "measured_speedup_vs_same_environment_base": [
+      1.072,
+      1.147,
+      0.781
+    ],
+    "comparison_to_disable_fa_exactfull": "base decode 11.997/12.059/12.101 tok/s vs 11.676/11.705/11.808; MTP 12.865/13.833/9.453 vs 13.016/13.818/9.529. Difference is small and within run variance; not a speed proof."
+  },
+  "important_warnings": [
+    "Fixed-split numerics are bitwise reproducible inside the fixed-split runtime but do not produce the same token hashes as the older disable-FA exactfull runtime for prompts 0 and 2; this is a deterministic numerical-reference change, not evidence of regression or improvement.",
+    "Small context MTP test does not independently prove 128K/concurrency/Vulkan/RX570.",
+    "Force-invariant tiled MM/MMID remains too slow; batch-invariant matmul is still the critical kernel gap."
+  ],
+  "decision": "ACCEPTED_AS_DEFAULT_OFF_CORRECTNESS_INFRASTRUCTURE_NOT_SPEED_PROOF"
+}
