@@ -1,9 +1,9 @@
 import subprocess,time,urllib.request,json,hashlib,os,sys
-BIN='/home/ubuntu/build-llama-qwen4/bin/llama-server'
-MODEL='/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq6-attnqkvq3-pleq1-bfimatrix-integrated.gguf'
+BIN=os.environ.get('BIN','/home/ubuntu/build-llama-qwen4/bin/llama-server')
+MODEL=os.environ.get('MODEL','/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq6-attnqkvq3-pleq1-bfimatrix-integrated.gguf')
 tag=sys.argv[1] if len(sys.argv)>1 else 'default'
 extra=sys.argv[2:] if len(sys.argv)>2 else []
-OUT=f'/home/ubuntu/models/incremental_vs_prefill_fresh_{tag}.json'
+OUT=os.environ.get('OUT',f'/home/ubuntu/models/incremental_vs_prefill_fresh_{tag}.json')
 prompts=['What is 17 times 23? Answer with only the final number.','Write Python code for a function that returns the nth Fibonacci number.','Ответь по-русски: чем перплексия отличается от точности?']
 port=18264 + (sum(tag.encode()) % 200)
 env=dict(os.environ)
