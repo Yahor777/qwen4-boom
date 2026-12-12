@@ -85,7 +85,8 @@ def main():
         if active_cat:
             cats.setdefault(active_cat,{'resident_bytes':0,'active_bytes_per_token':0.0,'tensors':0,'types':{}})
             d['active_bytes_per_token']+=active
-        pd=patterns.setdefault(base if layer >= 0 else name,{'resident_bytes':0,'active_bytes_per_token':0.0,'tensors':0,'types':{},'category':cat,'layers':[]})
+        pkey=('mtp.'+base) if layer >= 40 else (base if layer >= 0 else name)
+        pd=patterns.setdefault(pkey,{'resident_bytes':0,'active_bytes_per_token':0.0,'tensors':0,'types':{},'category':cat,'layers':[]})
         pd['resident_bytes']+=size; pd['active_bytes_per_token']+=active; pd['tensors']+=1; pd['types'][typ]=pd['types'].get(typ,0)+1
         if layer not in pd['layers']: pd['layers'].append(layer)
         ld=layers.setdefault(layer,{'resident_bytes':0,'routed_resident_bytes':0,'routed_active_bytes_per_token':0.0,'dense_active_bytes_per_token':0.0})

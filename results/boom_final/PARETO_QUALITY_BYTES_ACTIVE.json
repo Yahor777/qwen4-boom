@@ -197,7 +197,8 @@
     "status": "ANALYTICAL_NOT_RELEASE",
     "weight_streaming_gap": "best measured diagnostic logical active weight scan 1787.399 MiB/token versus strict SSD-derived 1 MiB/token at 100 tok/s and 100 MB/s; exact MTP analytical reductions are tens of percent, not orders of magnitude",
     "memory_gap": "dense/output/router projections alone are large relative to 2 GiB RAM before long-context KV. Tensor-derived BF16 KV+indexer upper reference is 2.812 GiB at 128Ki and 22.5 GiB at 1Mi per sequence; owner backlog q4 layout warning is 0.879/7.031 GiB. Either way strict memory gates cannot hold long-context KV in RAM for one sequence without explicit compressed/offloaded placement.",
-    "interpretation": "strict simultaneous gates require structural reduction/caching/placement far beyond current artifact; no current candidate is close"
+    "interpretation": "strict simultaneous gates require structural reduction/caching/placement far beyond current artifact; no current candidate is close",
+    "vision_memory_note": "mmproj adds 614,194,528 B package/fixed payload. Under strict attributable RAM including file-backed resident/cache, vision encoder residency must be explicitly attributed/evicted; it cannot be treated as free merely because image encoding is infrequent."
   },
   "pareto_assessment": {
     "status": "MULTI_OBJECTIVE_NO_SINGLE_WINNER",
@@ -208,5 +209,6 @@
       "densemix2 reduces active bytes more and retains hybrid PLE/MTP, but teacher KLD worsens and package headroom is only 180 MiB; not selected",
       "no current row is close to strict RAM/SSD/long-context simultaneous gates regardless of package fit"
     ]
-  }
+  },
+  "vision_mmproj_static_ledger": "results/boom_final/vision_mmproj_static_ledger.json"
 }
