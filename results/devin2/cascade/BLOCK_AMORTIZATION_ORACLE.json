@@ -1,0 +1,90 @@
+{
+ "expert_bytes": 1351680,
+ "stream_tokens": 16640,
+ "stream_sha256": "9ed3f510c5ae6005fea948c9829427be6a0217d93f5273137e7d6adc0ba4eda6",
+ "semantics": "real BF16 routing traces train docs natural order; cache unit = one expert all-projections uniform q3 bytes; miss = full expert bytes read when demanded nonresident; Belady clairvoyant = theoretical minimum, NOT achievable; block B = tokens processed together with intra-block sharing",
+ "intra_block_unique_bytes_per_token_MB": {
+  "1": 432.5376,
+  "2": 327.363,
+  "4": 250.707,
+  "8": 191.513,
+  "16": 143.233,
+  "32": 103.509,
+  "64": 71.497
+ },
+ "belady_miss_MB_per_token": {
+  "c512MiB": {
+   "1": 134.208096,
+   "2": 132.28414523076924,
+   "4": 128.9244406153846,
+   "8": 125.04136615384616,
+   "16": 109.85113107692307,
+   "32": 86.80035692307693,
+   "64": 63.1543236923077
+  },
+  "c1GiB": {
+   "1": 82.50917907692308,
+   "2": 82.08141784615384,
+   "4": 81.37536,
+   "8": 79.92376615384616,
+   "16": 77.73077907692307,
+   "32": 70.1601526153846,
+   "64": 54.803719384615384
+  },
+  "c2GiB": {
+   "1": 43.48762338461538,
+   "2": 43.4124036923077,
+   "4": 43.285927384615384,
+   "8": 43.03549292307692,
+   "16": 42.46639015384615,
+   "32": 41.14289723076923,
+   "64": 38.3182596923077
+  },
+  "c4GiB": {
+   "1": 16.41982523076923,
+   "2": 16.411864615384616,
+   "4": 16.39781169230769,
+   "8": 16.369299692307692,
+   "16": 16.27206646153846,
+   "32": 16.132999384615385,
+   "64": 15.802552615384617
+  }
+ },
+ "cache_scenarios": {
+  "c512MiB": {
+   "capacity_experts": 397,
+   "gib": 0.5
+  },
+  "c1GiB": {
+   "capacity_experts": 794,
+   "gib": 1.0
+  },
+  "c2GiB": {
+   "capacity_experts": 1588,
+   "gib": 2.0
+  },
+  "c4GiB": {
+   "capacity_experts": 3177,
+   "gib": 4.0
+  }
+ },
+ "reference": {
+  "no_cache_top8_MB_per_token": 432.5376,
+  "strict_gate_MB_per_token": 1.0
+ },
+ "crosscheck": "B1 no-cache 432.5376 MB/token exactly matches coordinator independent RX570 trace demand \u2014 validates stream reconstruction",
+ "interpretation": {
+  "necessary_condition_check": "strict SSD budget at 100tok/s & 100MB/s = 1.0 MB/token TOTAL physical incl dense/PLE/KV/verification. Best measured clairvoyant-oracle expert miss even at 4GiB cache (2x over total RAM gate) + implausible block64 = 15.8MB/token. Realistic 0.5-1GiB cache after dense residence: 55-134MB/token. Cold-expert traffic alone exceeds total budget by 16-134x before any dense/state bytes.",
+  "dense_floor_note": "dense+shared+attention q3 active scan ~1.2GB/token if streamed (infeasible) or ~1.2GiB RAM if resident \u2014 consuming majority of 2GiB RAM gate, leaving <=0.5GiB expert cache in any real design",
+  "verdict": "route-aware block amortization oracle INSUFFICIENT even as unachievable clairvoyant bound: 16-134x over necessary condition. Cache/prefetch/amortization class conclusively dead for strict gate \u2014 extends and sharpens coordinator Belady-98MB measurement with block-sharing included.",
+  "validation": "B1 no-cache reconstructs exactly coordinator independent RX570 trace 432.5376 MB/token"
+ },
+ "cloud_resources": {
+  "timestamp": "2026-12-12T19:47Z",
+  "cpu": "32 cores, load 8.21",
+  "ram": "125GB total, 2GB used, 121GB avail",
+  "gpu": "Tesla T4, 15360 MiB, 208 MiB, 2 %",
+  "disk": "497G total, 111G free",
+  "mode": "free cloud VM (SWE), no billing quota observed"
+ }
+}
