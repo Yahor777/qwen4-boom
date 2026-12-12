@@ -49,7 +49,7 @@ class PSAPI_WORKING_SET_EX_INFORMATION(ctypes.Structure):
 
 def implementation_contract() -> dict:
     return {
-        "status": "UNVALIDATED_WINDOWS_PROTOTYPE_NOT_EXECUTED_ON_WINDOWS",
+        "status": "WINDOWS_PROTOTYPE_SYNTHETIC_AND_SINGLE_LIVE_LLAMA_VALIDATED_NOT_STRICT_GATE",
         "supported_api_inputs": [
             "VirtualQuery/MEMORY_BASIC_INFORMATION Type separates MEM_PRIVATE from MEM_MAPPED/MEM_IMAGE",
             "kernel32 K32QueryWorkingSetEx/PSAPI_WORKING_SET_EX_INFORMATION detects resident valid pages in the process working set",
@@ -57,9 +57,9 @@ def implementation_contract() -> dict:
         ],
         "attribution_boundary": "resident MEM_PRIVATE is private process memory; resident MEM_MAPPED/MEM_IMAGE is file-backed candidate memory; nonresident system cache remains global/non-attributable",
         "uncertainties_requiring_windows_validation": [
-            "exact bit layout and share-count semantics of PSAPI_WORKING_SET_EX_INFORMATION on the target Windows version",
-            "GetMappedFileNameW device-path normalization and access failure modes",
-            "large pages, AWE/locked pages, image section sharing and memory-mapped pagefile-backed sections",
+            "share-count semantics of PSAPI_WORKING_SET_EX_INFORMATION remain unused/unproven; resident-valid attribution was validated on one target Windows machine",
+            "GetMappedFileNameW device-path normalization was validated for one ordinary E: path but not all failure modes/filesystems",
+            "large pages, AWE/locked pages, image section sharing, memory-mapped pagefile-backed sections, and non-4096-byte page assumptions",
         ],
     }
 
@@ -157,6 +157,112 @@ def scan_process_memory(pid: int, *, max_regions: int = 4096, target_path: str =
             regions += 1
             if address <= 0:
                 break
+        totals.update(implementation_contract())
+        return totals
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def query_working_set_pages(kernel32, handle, initial_pages: int = 8192) -> set[int]:
+    """Return resident virtual page numbers using the batch working-set API."""
+    capacity = max(1024, int(initial_pages))
+    for _ in range(8):
+        arr = (ctypes.c_size_t * (capacity + 1))()
+        nbytes = ctypes.sizeof(arr)
+        if kernel32.K32QueryWorkingSet(handle, arr, nbytes):
+            count = int(arr[0])
+            return {int(arr[i + 1]) >> 12 for i in range(min(count, capacity))}
+        capacity *= 2
+    raise WindowsAttributionError("K32QueryWorkingSet failed after growing the output buffer")
+
+
+def scan_process_memory_fast(pid: int, *, max_regions: int = 20000, target_path: str = "") -> dict:
+    """Scan committed region types once and intersect mapped target ranges with the batch working set."""
+    if sys.platform != "win32":
+        raise WindowsAttributionError("Windows attribution prototype is implementable but cannot execute on this platform")
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    handle = kernel32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid)
+    if not handle:
+        raise WindowsAttributionError(f"OpenProcess failed: {ctypes.get_last_error()}")
+    try:
+        totals = {
+            "private_committed_bytes": 0,
+            "mapped_committed_bytes": 0,
+            "image_committed_bytes": 0,
+            "target_committed_mapped_or_image_bytes": 0,
+            "target_mapping_regions": 0,
+            "target_path": target_path,
+        }
+        devices = dos_device_map()
+        target_norm = target_path.lower().replace("/", "\\") if target_path else ""
+        ranges = []
+        address = 0
+        regions = 0
+        mbi = MEMORY_BASIC_INFORMATION()
+        while regions < max_regions:
+            got = kernel32.VirtualQueryEx(handle, ctypes.c_void_p(address), ctypes.byref(mbi), ctypes.sizeof(mbi))
+            if not got:
+                break
+            if mbi.State == MEM_COMMIT:
+                if mbi.Type == MEM_PRIVATE:
+                    totals["private_committed_bytes"] += int(mbi.RegionSize)
+                elif mbi.Type == MEM_MAPPED:
+                    totals["mapped_committed_bytes"] += int(mbi.RegionSize)
+                elif mbi.Type == MEM_IMAGE:
+                    totals["image_committed_bytes"] += int(mbi.RegionSize)
+                if target_path and mbi.Type in (MEM_MAPPED, MEM_IMAGE):
+                    name = normalize_mapped_path(mapped_file_name(kernel32, handle, int(mbi.BaseAddress or 0)), devices).lower().replace("/", "\\")
+                    if name and (name == target_norm or name.endswith(target_norm) or target_norm.endswith(name)):
+                        start = int(mbi.BaseAddress or 0); end = start + int(mbi.RegionSize)
+                        ranges.append((start, end))
+                        totals["target_mapping_regions"] += 1
+                        totals["target_committed_mapped_or_image_bytes"] += int(mbi.RegionSize)
+            address = int(mbi.BaseAddress or 0) + int(mbi.RegionSize)
+            regions += 1
+            if address <= 0:
+                break
+        pages = query_working_set_pages(kernel32, handle)
+        # Re-scan region types once, then classify each resident page by binary search.
+        import bisect
+        committed = []
+        address = 0; regions = 0
+        while regions < max_regions:
+            got = kernel32.VirtualQueryEx(handle, ctypes.c_void_p(address), ctypes.byref(mbi), ctypes.sizeof(mbi))
+            if not got:
+                break
+            if mbi.State == MEM_COMMIT:
+                start = int(mbi.BaseAddress or 0); end = start + int(mbi.RegionSize)
+                is_target = any(start < re and end > rs for rs, re in ranges)
+                committed.append((start, end, int(mbi.Type), is_target))
+            address = int(mbi.BaseAddress or 0) + int(mbi.RegionSize)
+            regions += 1
+            if address <= 0:
+                break
+        starts = [x[0] for x in committed]
+        resident_private = 0
+        resident_mapped_or_image = 0
+        target_resident = 0
+        resident_unclassified = 0
+        for pg in sorted(pages):
+            addr = pg * 4096
+            i = bisect.bisect_right(starts, addr) - 1
+            if i >= 0 and committed[i][0] <= addr < committed[i][1]:
+                typ = committed[i][2]
+                if typ == MEM_PRIVATE:
+                    resident_private += 4096
+                elif typ in (MEM_MAPPED, MEM_IMAGE):
+                    resident_mapped_or_image += 4096
+                    if committed[i][3]:
+                        target_resident += 4096
+            else:
+                resident_unclassified += 4096
+        totals.update({
+            "working_set_page_count": len(pages),
+            "resident_private_bytes": resident_private,
+            "resident_mapped_or_image_bytes": resident_mapped_or_image,
+            "resident_unclassified_bytes": resident_unclassified,
+            "target_resident_mapped_or_image_bytes": target_resident,
+        })
         totals.update(implementation_contract())
         return totals
     finally:
