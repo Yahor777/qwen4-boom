@@ -250,7 +250,7 @@
     "driver": "nvidia-driver-580-server installed in snapshot",
     "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
   },
-  "updated_utc": "2026-12-12T15:16:35Z",
+  "updated_utc": "2026-12-12T15:22:06Z",
   "release_20261212_a_t4_independent_verify": {
     "id": "release_20261212_a_t4_independent_verify",
     "timestamp_utc": "2026-12-12T04:25:00Z",
@@ -566,5 +566,17 @@
     "status": "CRITICAL_QUALITY_COST_REVISION_VALID_HANDOFF",
     "artifact": "results/devin2/quality_candidate_handoff.json",
     "summary": "Devin2 exact BF16 routing-frequency analysis confirms same-package-byte mixed-bit recipes increase routed execution bytes/token (+5.0% l0, +6.8% l10, +7.2% l20, +5.5% l39 for 13up/17down). Equal-execution-byte Pareto: mixed slightly wins layer0, loses on middle layers 10/20, wins 22-31% on layer39. Current mixed recipe must not be converted as an assumed win; fixed-type activation-aware rounding/layer-selective evidence is the positive path."
+  },
+  "denseq3_activation_weight_reduction_experiment": {
+    "status": "MEASURED_REJECTED_QUALITY_ARTIFACT_DELETED_AFTER_MEASUREMENT",
+    "evidence": "results/boom_final/own_quant_matrix/OWN_QUANT_MATRIX.json key denseq3_activation_weight_reduction_experiment plus dense_q3_activation_weighted_error.json",
+    "summary": "Broad q3_K dense backbone compression saved only about 446 MiB vs q3d6 but heldout PPL 8.8612 and teacher KLD 0.533147 vs BF16-quality candidates around 5.86-5.92/0.215-0.242; dense backbone is highly sensitivity-limited.",
+    "boundary": "Linux CPU measurement on then-existing artifact; artifact later deleted for disk control, logs/results retained"
+  },
+  "output_iq1_integrated_experiment": {
+    "status": "MEASURED_REJECTED_QUALITY_ARTIFACT_DELETED_AFTER_MEASUREMENT",
+    "evidence": "/home/ubuntu/models/ppl_q3d4_outiq1.{out,err}; /home/ubuntu/models/outiq1_mtp_smoke.{out,err}; output artifact sha256 79d56d7ffd9ce19b32fd2fdf1182764a05e7b0480a83bc41043415d6d0cdc2ca",
+    "summary": "Integrated q3kexperts/denseq4/outIQ1 experiment produced heldout PPL 7.7430 +/- 0.41484 versus BF16 teacher 5.4098 and hybrid/q3d6 candidates about 5.86-5.92. Raw IQ1 output-head compression is rejected.",
+    "boundary": "artifact deleted after measurement; sha/log evidence retained; not an RX570 result"
   }
 }

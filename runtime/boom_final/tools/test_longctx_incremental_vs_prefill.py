@@ -12,7 +12,7 @@ def file_sha256(path):
 OUT=f'/home/ubuntu/models/longctx_incremental_vs_prefill_{tag}.json'
 port=18464+(sum(tag.encode())%200)
 env=dict(os.environ)
-cmd=[BIN,'-m',MODEL,'--host','127.0.0.1','--port',str(port),'-c','1536','-t','8','-ngl','0','--parallel','1','--no-webui','--log-disable']
+cmd=[BIN,'-m',MODEL,'--host','127.0.0.1','--port',str(port),'-c','1536','-t',os.environ.get('QWEN_TEST_THREADS','8'),'-ngl','0','--parallel','1','--no-webui','--log-disable']
 p=subprocess.Popen(cmd,stdout=open(f'/home/ubuntu/models/longctx_incpre_{tag}.log','w'),stderr=subprocess.STDOUT,env=env)
 def post(path,payload):
  data=json.dumps(payload).encode();req=urllib.request.Request(f'http://127.0.0.1:{port}{path}',data=data,headers={'Content-Type':'application/json'})
