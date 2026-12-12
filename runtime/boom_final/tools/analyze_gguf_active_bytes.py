@@ -40,6 +40,10 @@ def main():
     ple_hpn=int(field_value(r,'qwen4exp.ple.heads_per_ngram',0) or 0)
     ple_n_heads=max(0,ple_ngram-1)*ple_hpn if ple_ngram and ple_hpn else 0
     n_used=n_used_raw
+    kv_heads=int(field_value(r,'qwen4exp.attention.head_count_kv',0) or 0)
+    attn_key_len=int(field_value(r,'qwen4exp.attention.key_length',0) or 0)
+    attn_val_len=int(field_value(r,'qwen4exp.attention.value_length',0) or 0)
+    full_attn_layers=set(); indexer_key_dims={}
     cats={}
     layers={}
     patterns={}
@@ -48,6 +52,8 @@ def main():
         m=LAYER_RE.match(name)
         layer=int(m.group(1)) if m else -1
         base=m.group(2) if m else name
+        if 0 <= layer < 40 and base == 'indexer.k_proj.weight':
+            full_attn_layers.add(layer); indexer_key_dims[layer]=int(t.shape[-1])
         if layer >= 40:
             cat='mtp_nextn_resident'; active=0; active_cat=None
         elif any(x in base for x in ('ffn_gate_up_exps','ffn_down_exps','ffn_gate_exps','ffn_up_exps')):
@@ -95,6 +101,27 @@ def main():
             ple_sparse.update({'status':'estimated_logical_row_bytes_only','row_bytes':row_bytes,'logical_bytes_per_token':row_bytes*ple_n_heads*max(1,len(ple_layers)),'table_rows':rows})
         elif t.name == 'per_layer_token_embd.packed':
             ple_sparse.update({'status':'packed_rows_require_header_parse; bounded row size 18..36 bytes before physical page amplification','logical_bytes_per_token_upper':36.0*ple_n_heads*max(1,len(ple_layers))})
+    kv_bytes_per_token=0
+    if full_attn_layers and kv_heads and attn_key_len and attn_val_len:
+        kv_bytes_per_token=len(full_attn_layers)*kv_heads*(attn_key_len+attn_val_len)*2
+    indexer_bytes_per_token=sum(2*int(indexer_key_dims.get(layer,0)) for layer in full_attn_layers)
+    kv_indexer_architecture={
+      'status':'ARCHITECTURE_DERIVED_BF16_UPPER_REFERENCE_NOT_RUNTIME_ALLOCATION',
+      'full_attention_layers':sorted(full_attn_layers),
+      'kv_bf16_bytes_per_token_per_sequence':kv_bytes_per_token,
+      'indexer_bf16_bytes_per_token_per_sequence':indexer_bytes_per_token,
+      'combined_bf16_bytes_per_token_per_sequence':kv_bytes_per_token+indexer_bytes_per_token,
+      'combined_bf16_gib_per_sequence':{
+        '128Ki':round((kv_bytes_per_token+indexer_bytes_per_token)*131072/1073741824,3),
+        '1Mi':round((kv_bytes_per_token+indexer_bytes_per_token)*1048576/1073741824,3)
+      },
+      'owner_backlog_q4_layout_warning':{
+        'bytes_per_token_per_sequence':7200,
+        'gib_per_sequence':{'128Ki':0.879,'1Mi':7.031},
+        'status':'layout-specific q4_0 K/V plus indexer estimate from independent audit; recurrent state and overhead excluded'
+      },
+      'boundary':'KV/indexer cache memory is reported separately and is not included in active_weight_bytes_per_token'
+    }
     active_total=sum(v['active_bytes_per_token'] for v in cats.values()) + float(ple_sparse.get('logical_bytes_per_token',0.0))
     layer_rows=[]
     for layer in sorted(k for k in layers if k>=0):
@@ -110,11 +137,12 @@ def main():
       'categories':cats,
       'tensor_patterns':patterns,
       'ple_sparse_gather':ple_sparse,
+      'kv_indexer_architecture':kv_indexer_architecture,
       'layers':layer_rows,
       'notes':[
         'routed expert bytes scaled linearly by expert_used_count/expert_count',
         'PLE projection weights are counted fully per token; PLE table rows are counted only as logical gathered bytes and physical random-read page amplification is not included; blk.40+ MTP/NextN weights are resident footprints and are not counted as target trunk per-token reads',
-        'KV cache, activations, dequantization scratch and runtime workspaces are excluded'
+        'KV/indexer cache is reported separately in kv_indexer_architecture; activations, dequantization scratch and runtime workspaces are excluded'
       ]
     }
     s=json.dumps(out,indent=2)

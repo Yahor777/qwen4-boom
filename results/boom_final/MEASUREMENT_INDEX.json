@@ -250,7 +250,7 @@
     "driver": "nvidia-driver-580-server installed in snapshot",
     "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
   },
-  "updated_utc": "2026-12-12T13:32:01Z",
+  "updated_utc": "2026-12-12T13:43:25Z",
   "release_20261212_a_t4_independent_verify": {
     "id": "release_20261212_a_t4_independent_verify",
     "timestamp_utc": "2026-12-12T04:25:00Z",
@@ -440,5 +440,15 @@
     "status": "OBSERVED",
     "artifact": "results/boom_final/cloud_resource_status.json",
     "summary": "Four user sessions observed running (coordinator plus manually started Devin2/3/4); acus_consumed 0.0 at check time. No authoritative free-slot counter; no new sessions created."
+  },
+  "k3pack_allocator_portability_20261212": {
+    "status": "REJECTED_FOR_CURRENT_QWEN4_ALLOCATION_EQUAL_BYTES_EXPERT_LOCAL",
+    "artifacts": [
+      "results/boom_final/k3pack_transfer/k3pack_qwen_conformance_l10_e236.json",
+      "results/boom_final/k3pack_transfer/k3pack_codec_pilot_l10_calibrated.json",
+      "results/boom_final/k3pack_transfer/k3pack_codec_pilot_l10_actaware_e8.json"
+    ],
+    "summary": "Packed Qwen K3 codec exact roundtrip 6/6 matrices, but equal-byte g16 local mixture error ~0.2426 uncalibrated/~0.2343 calibrated versus Q3_K ~0.2106; activation-aware variant did not beat Q3_K either. Per-layer tables/indexes excluded against K3, so comparison is generous to K3. Format portability is technically possible but not currently quality-competitive.",
+    "provenance_warning": "uses activation_capture_c4 rows whose BF16 provenance is not self-describing; rejection is strong as a relative screen but should be revisited only if fresh BF16 captures reverse it"
   }
 }

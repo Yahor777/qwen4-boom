@@ -171,12 +171,32 @@
     },
     "plus": "recurrent state and runtime overhead not included",
     "source": "results/boom_final/independent_backlog_audit_20261212.json",
-    "impact": "not included in logical weight active bytes; must be added to RAM/VRAM/SSD feasibility for long-context and concurrency"
+    "impact": "not included in logical weight active bytes; must be added to RAM/VRAM/SSD feasibility for long-context and concurrency",
+    "architecture_derived_bf16_upper_reference": {
+      "bytes_per_token_per_sequence": 23040,
+      "gib_per_sequence": {
+        "128Ki": 2.812,
+        "1Mi": 22.5
+      },
+      "full_attention_layers": [
+        3,
+        7,
+        11,
+        15,
+        19,
+        23,
+        27,
+        31,
+        35,
+        39
+      ],
+      "status": "tensor-derived from GGUF layout; not runtime allocation"
+    }
   },
   "strict_gate_gap_analysis": {
     "status": "ANALYTICAL_NOT_RELEASE",
     "weight_streaming_gap": "best measured diagnostic logical active weight scan 1787.399 MiB/token versus strict SSD-derived 1 MiB/token at 100 tok/s and 100 MB/s; exact MTP analytical reductions are tens of percent, not orders of magnitude",
-    "memory_gap": "dense/output/router projections alone are large relative to 2 GiB RAM before long-context KV; 1Mi KV/indexer warning alone exceeds combined strict RAM+VRAM envelope for one sequence in the referenced layout",
+    "memory_gap": "dense/output/router projections alone are large relative to 2 GiB RAM before long-context KV. Tensor-derived BF16 KV+indexer upper reference is 2.812 GiB at 128Ki and 22.5 GiB at 1Mi per sequence; owner backlog q4 layout warning is 0.879/7.031 GiB. Either way strict memory gates cannot hold long-context KV in RAM for one sequence without explicit compressed/offloaded placement.",
     "interpretation": "strict simultaneous gates require structural reduction/caching/placement far beyond current artifact; no current candidate is close"
   }
 }

@@ -1853,6 +1853,37 @@
   "notes": [
     "routed expert bytes scaled linearly by expert_used_count/expert_count",
     "PLE projection weights are counted fully per token; PLE table rows are counted only as logical gathered bytes and physical random-read page amplification is not included; blk.40+ MTP/NextN weights are resident footprints and are not counted as target trunk per-token reads",
-    "KV cache, activations, dequantization scratch and runtime workspaces are excluded"
-  ]
+    "KV/indexer cache is reported separately in kv_indexer_architecture; activations, dequantization scratch and runtime workspaces are excluded"
+  ],
+  "kv_indexer_architecture": {
+    "status": "ARCHITECTURE_DERIVED_BF16_UPPER_REFERENCE_NOT_RUNTIME_ALLOCATION",
+    "full_attention_layers": [
+      3,
+      7,
+      11,
+      15,
+      19,
+      23,
+      27,
+      31,
+      35,
+      39
+    ],
+    "kv_bf16_bytes_per_token_per_sequence": 20480,
+    "indexer_bf16_bytes_per_token_per_sequence": 2560,
+    "combined_bf16_bytes_per_token_per_sequence": 23040,
+    "combined_bf16_gib_per_sequence": {
+      "128Ki": 2.812,
+      "1Mi": 22.5
+    },
+    "owner_backlog_q4_layout_warning": {
+      "bytes_per_token_per_sequence": 7200,
+      "gib_per_sequence": {
+        "128Ki": 0.879,
+        "1Mi": 7.031
+      },
+      "status": "layout-specific q4_0 K/V plus indexer estimate from independent audit; recurrent state and overhead excluded"
+    },
+    "boundary": "KV/indexer cache memory is reported separately and is not included in active_weight_bytes_per_token"
+  }
 }
