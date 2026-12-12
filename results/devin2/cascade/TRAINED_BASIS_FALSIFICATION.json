@@ -1,0 +1,62 @@
+{
+ "schema": "qwen4-boom.trained-shared-basis-falsification.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "task": "final falsification of structurally-sufficient trained representation: shared low-rank expert basis + tiny per-expert factors, layer10, frozen router/top8, document-disjoint",
+ "capacity_evidence_decisive": {
+  "q3K_exact_weightspace_error": {
+   "down": 0.02312,
+   "gate": 0.02407
+  },
+  "per_expert_INDEPENDENT_truncated_svd_error": {
+   "r32": 0.81,
+   "r64": 0.683,
+   "note": "even with NO sharing constraint \u2014 the theoretical capacity ceiling of low-rank factorization per expert \u2014 rank-64/512 retains 68% weight error vs 2.3% for q3 quantization. Expert matrices have flat spectra: effective rank near full. Low-rank structure does not exist even per-expert."
+  },
+  "shared_basis_can_only_be_worse": "adding cross-expert sharing constraint to a per-expert-dead representation monotonically increases error"
+ },
+ "training_evidence": {
+  "r64_8x_budget": {
+   "trained_val_mixture_rel": 0.906,
+   "untrained_random_control": 1.0,
+   "q3_floor_same_metric": 0.199,
+   "q2_floor": 0.392,
+   "traffic_bytes_per_token": 1179648,
+   "traffic_reduction_vs_q3": "9.2x",
+   "resident_bytes_full_layer": 7274496,
+   "resident_reduction": "47x vs q3 resident 345MB"
+  },
+  "r32_16x_budget": {
+   "trained_val": 0.919,
+   "untrained_random": 1.0,
+   "traffic": 540672,
+   "reduction": "20x"
+  },
+  "note": "Adam training did improve over random init (1.0\u21920.91) showing optimization signal exists, but converged nowhere near usability; capacity bounds above prove no amount of training can close this \u2014 weight-space representation error floor at these ranks is 68-81% before any sharing penalty"
+ },
+ "byte_ledger_exact": {
+  "formula": "traffic(r) = 3*r*2560*2 (shared bases, read once per token) + 8*3*r^2*2 (per-expert factors) bytes/token/layer",
+  "r64": {
+   "shared": 983040,
+   "per_expert": 24576,
+   "traffic": 1179648
+  },
+  "r32": {
+   "shared": 491520,
+   "per_expert": 6144,
+   "traffic": 540672
+  }
+ },
+ "controls": {
+  "untrained_random_basis": "val rel 1.0 both ranks \u2014 training signal real but capacity-bound",
+  "q3_q2_reference": "q3 0.199 / q2 0.392 val mixture rel same-metric \u2014 trained representation 4.6x worse than q3 at 9x fewer bytes; per-byte it loses catastrophically"
+ },
+ "verdict": "CLASS REJECTED \u2014 final structural falsification complete. Low-rank/tensor-train shared expert bases are information-theoretically incompatible with this model: expert weight matrices are spectrally flat near-full-rank random-like matrices. Quantization (not factorization) is the only viable compression mechanism for this architecture, and its floor is measured.",
+ "wrapup_quality_evidence": {
+  "positive": [
+   "H6 imatrix k-quants: 14-43% error reduction at identical bytes (production-realizable)",
+   "H7/H8/H9 progressive width: real selection signal validated downstream (2.3x vs random), interaction with quantization sub-additive/neutral, BUT broad application costs +34-94% teacher-KLD and saves max 25% traffic \u2014 structural max 1.3x"
+  ],
+  "negative_final": "no compression mechanism measured closes the strict-gate 100x active-bytes gap: quantization floor ~3x total, width 1.3x, topK catastrophic, cache-oracle 98x-short, cross-expert structure absent, low-rank capacity absent, all correction classes null. This is a measured information-theoretic wall for THIS model at THESE quality requirements, not a lack of effort."
+ }
+}

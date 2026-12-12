@@ -8,8 +8,7 @@ Correct mixture weights: softmax over dumped runtime logits, normalized over top
 import sys, os, json, subprocess, time, concurrent.futures
 import numpy as np, torch
 torch.set_num_threads(16)
-sys.path.insert(0, '/home/ubuntu/work/devin2')
-from parse_capture import parse_xfile, parse_tfile
+from devin2_parse_capture import parse_xfile, parse_tfile_float32
 
 WORK = '/home/ubuntu/work/devin2'
 CAP = f'{WORK}/capture'
@@ -27,10 +26,12 @@ def load_layer_rows(layer):
         recs = parse_xfile(xf)
         X = np.concatenate([np.array(r[0], dtype=np.float32) for r in recs], 0)
         I = np.concatenate([np.array(r[1], dtype=np.int32) for r in recs], 0)
-        lg = parse_tfile(f'{p}/t_ffn_moe_logits-{layer}.bin')
-        L = np.concatenate([np.frombuffer(d, dtype=np.float32).reshape(ne1, ne0) for ne0,ne1,_,d in lg], 0)
-        n = min(len(X), len(L))
-        Xs.append(X[:n]); Is.append(I[:n]); Ls.append(L[:n])
+        lg = parse_tfile_float32(f'{p}/t_ffn_moe_logits-{layer}.bin')
+        L = np.concatenate([arr for _, _, _, arr in lg], 0)
+        if len(X) != len(L) or len(I) != len(X):
+            raise ValueError(f'capture row mismatch in {p} layer {layer}: x={len(X)} ids={len(I)} logits={len(L)}')
+        n = len(X)
+        Xs.append(X); Is.append(I); Ls.append(L)
         Ds.append(np.full(n, di, dtype=np.int32))
         docs.append(ddir)
     return (np.concatenate(Xs,0), np.concatenate(Is,0), np.concatenate(Ls,0),

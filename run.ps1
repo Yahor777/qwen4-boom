@@ -25,6 +25,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+throw "run.ps1 is a legacy speculative/reference launcher, not the Qwen4-Boom final path. Use .\start.ps1 for the guarded direct-I/O streamed-expert diagnostic; do not run this legacy mmap/speculative path."
+
 function Invoke-CheckedToLog {
     param(
         [string]$File,

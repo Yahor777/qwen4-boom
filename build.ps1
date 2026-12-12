@@ -1,7 +1,7 @@
 param(
     [string]$LlamaCppDir = "E:\qwen4-boom-llama.cpp",
     [string]$BuildDir = "E:\qwen4-boom-llama.cpp-build",
-    [string]$PatchPath = "$PSScriptRoot/runtime/boom_final/patches/llama-qwen4exp-boom-runtime.patch",
+    [string]$PatchPath = "$PSScriptRoot/runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
     [int]$Jobs = 4,
     [switch]$CpuOnly,
     [switch]$StockRuntime,
@@ -76,7 +76,7 @@ if (-not $patchApplied -and -not $StockRuntime) {
 
 $vulkanSetting = if ($CpuOnly) { 'OFF' } else { 'ON' }
 Invoke-Checked cmake @('-S', $LlamaCppDir, '-B', $BuildDir, "-DGGML_VULKAN=$vulkanSetting", '-DCMAKE_BUILD_TYPE=Release', '-DGGML_NATIVE=OFF', '-DGGML_AVX2=ON', '-DGGML_BMI2=ON')
-Invoke-Checked cmake @('--build', $BuildDir, '--config', 'Release', '--parallel', "$Jobs", '--target', 'llama-cli', 'llama-server', 'llama-quantize', 'llama-speculative-simple', 'llama-mtmd-cli')
+Invoke-Checked cmake @('--build', $BuildDir, '--config', 'Release', '--parallel', "$Jobs", '--target', 'llama-cli', 'llama-server', 'llama-quantize', 'llama-speculative-simple', 'llama-mtmd-cli', 'llama-completion')
 
 function Find-BuiltExe {
     param([string]$Name)

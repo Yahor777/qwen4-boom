@@ -1,0 +1,306 @@
+{
+ "schema": "qwen4-boom.width-broad-scaling-validation.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "question": "does progressive width remain safe when applied broadly (all-layer)? scaling decision input for Tier-B repacked runtime investment",
+ "model": "UD-Q3_K_XL compressed substitute (documented caveat), injection via ggml hook mutation of ffn_moe_swiglu at all 40 MoE layers, bf16 wd-norm selection tables all layers",
+ "validation": {
+  "docs": [
+   "doc001",
+   "doc007",
+   "doc011"
+  ],
+  "scored_tokens": 2047,
+  "split": "validation-only document-disjoint, paired logits, fixed chunking"
+ },
+ "configs": {
+  "k384-alllayer": {
+   "per_chunk": [
+    {
+     "chunk": 1,
+     "ppl": 3.5594,
+     "ln_ratio": 0.01911,
+     "ln_ratio_unc": 0.01826,
+     "kld": 0.03617,
+     "kld_unc": 0.00729,
+     "same_top": 94.118
+    },
+    {
+     "chunk": 2,
+     "ppl": 3.4026,
+     "ln_ratio": 0.01918,
+     "ln_ratio_unc": 0.01078,
+     "kld": 0.02872,
+     "kld_unc": 0.00404,
+     "same_top": 91.765
+    },
+    {
+     "chunk": 3,
+     "ppl": 2.7819,
+     "ln_ratio": 0.01304,
+     "ln_ratio_unc": 0.00724,
+     "kld": 0.01972,
+     "kld_unc": 0.00273,
+     "same_top": 91.111
+    },
+    {
+     "chunk": 4,
+     "ppl": 2.5748,
+     "ln_ratio": 0.00864,
+     "ln_ratio_unc": 0.00572,
+     "kld": 0.01678,
+     "kld_unc": 0.00206,
+     "same_top": 92.353
+    }
+   ],
+   "final": {
+    "chunk": 4,
+    "ppl": 2.5748,
+    "ln_ratio": 0.00864,
+    "ln_ratio_unc": 0.00572,
+    "kld": 0.01678,
+    "kld_unc": 0.00206,
+    "same_top": 92.353
+   },
+   "mean_kld": 0.025347500000000002,
+   "mean_ln": 0.0149925
+  },
+  "k320-selective-noL0L20": {
+   "per_chunk": [
+    {
+     "chunk": 1,
+     "ppl": 3.4616,
+     "ln_ratio": -0.00878,
+     "ln_ratio_unc": 0.02119,
+     "kld": 0.06024,
+     "kld_unc": 0.00809,
+     "same_top": 93.725
+    },
+    {
+     "chunk": 2,
+     "ppl": 3.3562,
+     "ln_ratio": 0.00545,
+     "ln_ratio_unc": 0.01378,
+     "kld": 0.05242,
+     "kld_unc": 0.00601,
+     "same_top": 90.588
+    },
+    {
+     "chunk": 3,
+     "ppl": 2.7593,
+     "ln_ratio": 0.00486,
+     "ln_ratio_unc": 0.00922,
+     "kld": 0.03629,
+     "kld_unc": 0.0041,
+     "same_top": 88.235
+    },
+    {
+     "chunk": 4,
+     "ppl": 2.5602,
+     "ln_ratio": 0.00294,
+     "ln_ratio_unc": 0.00731,
+     "kld": 0.03142,
+     "kld_unc": 0.00312,
+     "same_top": 89.902
+    }
+   ],
+   "final": {
+    "chunk": 4,
+    "ppl": 2.5602,
+    "ln_ratio": 0.00294,
+    "ln_ratio_unc": 0.00731,
+    "kld": 0.03142,
+    "kld_unc": 0.00312,
+    "same_top": 89.902
+   },
+   "mean_kld": 0.04509250000000001,
+   "mean_ln": 0.0011175
+  },
+  "k320-alllayer-stress": {
+   "per_chunk": [
+    {
+     "chunk": 1,
+     "ppl": 3.552,
+     "ln_ratio": 0.017,
+     "ln_ratio_unc": 0.0236,
+     "kld": 0.05855,
+     "kld_unc": 0.00691,
+     "same_top": 93.333
+    },
+    {
+     "chunk": 2,
+     "ppl": 3.4273,
+     "ln_ratio": 0.02641,
+     "ln_ratio_unc": 0.01436,
+     "kld": 0.05229,
+     "kld_unc": 0.00588,
+     "same_top": 89.804
+    },
+    {
+     "chunk": 3,
+     "ppl": 2.796,
+     "ln_ratio": 0.01807,
+     "ln_ratio_unc": 0.00962,
+     "kld": 0.03598,
+     "kld_unc": 0.00401,
+     "same_top": 87.974
+    },
+    {
+     "chunk": 4,
+     "ppl": 2.5774,
+     "ln_ratio": 0.00965,
+     "ln_ratio_unc": 0.00754,
+     "kld": 0.03082,
+     "kld_unc": 0.00304,
+     "same_top": 90.196
+    }
+   ],
+   "final": {
+    "chunk": 4,
+    "ppl": 2.5774,
+    "ln_ratio": 0.00965,
+    "ln_ratio_unc": 0.00754,
+    "kld": 0.03082,
+    "kld_unc": 0.00304,
+    "same_top": 90.196
+   },
+   "mean_kld": 0.044410000000000005,
+   "mean_ln": 0.017782500000000003
+  },
+  "k384-alllayer-vs-teacher": {
+   "per_chunk": [
+    {
+     "chunk": 1,
+     "ppl": 3.5594,
+     "ln_ratio": -0.00938,
+     "ln_ratio_unc": 0.02532,
+     "kld": 0.06696,
+     "kld_unc": 0.01002,
+     "same_top": 92.941
+    },
+    {
+     "chunk": 2,
+     "ppl": 3.4026,
+     "ln_ratio": -0.00269,
+     "ln_ratio_unc": 0.01603,
+     "kld": 0.0552,
+     "kld_unc": 0.00599,
+     "same_top": 90.784
+    },
+    {
+     "chunk": 3,
+     "ppl": 2.7819,
+     "ln_ratio": -0.00117,
+     "ln_ratio_unc": 0.01075,
+     "kld": 0.03781,
+     "kld_unc": 0.00409,
+     "same_top": 87.974
+    },
+    {
+     "chunk": 4,
+     "ppl": 2.5748,
+     "ln_ratio": -4e-05,
+     "ln_ratio_unc": 0.00846,
+     "kld": 0.03189,
+     "kld_unc": 0.0031,
+     "same_top": 89.706
+    }
+   ],
+   "final": {
+    "chunk": 4,
+    "ppl": 2.5748,
+    "ln_ratio": -4e-05,
+    "ln_ratio_unc": 0.00846,
+    "kld": 0.03189,
+    "kld_unc": 0.0031,
+    "same_top": 89.706
+   },
+   "mean_kld": 0.047965,
+   "mean_ln": -0.0033199999999999996
+  },
+  "k320-alllayer-vs-teacher": {
+   "per_chunk": [
+    {
+     "chunk": 1,
+     "ppl": 3.552,
+     "ln_ratio": -0.01148,
+     "ln_ratio_unc": 0.03427,
+     "kld": 0.09869,
+     "kld_unc": 0.01245,
+     "same_top": 90.98
+    },
+    {
+     "chunk": 2,
+     "ppl": 3.4273,
+     "ln_ratio": 0.00455,
+     "ln_ratio_unc": 0.01967,
+     "kld": 0.07885,
+     "kld_unc": 0.00769,
+     "same_top": 88.431
+    },
+    {
+     "chunk": 3,
+     "ppl": 2.796,
+     "ln_ratio": 0.00385,
+     "ln_ratio_unc": 0.01316,
+     "kld": 0.05401,
+     "kld_unc": 0.00529,
+     "same_top": 85.621
+    },
+    {
+     "chunk": 4,
+     "ppl": 2.5774,
+     "ln_ratio": 0.00097,
+     "ln_ratio_unc": 0.01026,
+     "kld": 0.04604,
+     "kld_unc": 0.00402,
+     "same_top": 87.843
+    }
+   ],
+   "final": {
+    "chunk": 4,
+    "ppl": 2.5774,
+    "ln_ratio": 0.00097,
+    "ln_ratio_unc": 0.01026,
+    "kld": 0.04604,
+    "kld_unc": 0.00402,
+    "same_top": 87.843
+   },
+   "mean_kld": 0.0693975,
+   "mean_ln": -0.0005275000000000001
+  }
+ },
+ "reference_scales": {
+  "compressed_vs_teacher_kld": 0.02371,
+  "compressed_vs_teacher_ppl_ratio": -0.00867,
+  "teacher_ppl": 2.5749,
+  "compressed_ppl": 2.5527
+ },
+ "headline": {
+  "k384_all": {
+   "kld_added_vs_compressed": 0.01678,
+   "total_kld_vs_teacher": 0.03189,
+   "teacher_kld_increase_pct": 34,
+   "ln_ppl_vs_compressed": 0.00864,
+   "ln_ppl_vs_compressed_unc": 0.00572
+  },
+  "k320_all": {
+   "kld_added_vs_compressed": 0.03082,
+   "total_kld_vs_teacher": 0.04604,
+   "teacher_kld_increase_pct": 94,
+   "ln_ppl_vs_compressed": 0.00965,
+   "ln_ppl_vs_compressed_unc": 0.00754
+  },
+  "k320_selective_noL0L20": {
+   "kld_added": 0.03142,
+   "note": "NO improvement vs all-layer \u2014 H8-motivated 2-layer exclusion ineffective (only -5% injection volume); layer-selective design requires validated dose-response, not available"
+  }
+ },
+ "threshold_rationale": {
+  "strict_quality_bar": "width-added divergence <= 10% of quantization noise budget (KLD 0.0024) \u2014 BOTH configs FAIL (k384 7x over, k320 13x over)",
+  "ppl_neutrality_bar": "ln(PPL ratio) CI consistent with zero \u2014 k384-all borderline at final chunk (+0.86%\u00b10.57) but significantly positive in early chunks; FAILS strict neutrality",
+  "subadditivity_note": "total teacher-KLD is sub-additive (width+quant overlap), but k320-all still nearly doubles the compressed model's divergence from teacher"
+ },
+ "verdict": "CONDITIONAL-NEGATIVE for broad application: progressive width is NOT free downstream at scale. k384-all costs +34% teacher-KLD and ~+1% PPL; k320-all +94% KLD. Quality-first reading: REJECT broad width as currently formulated. Traffic-desperation reading: if strict SSD arithmetic admits no alternative, k384-all is the least-damaging measured broad point and its cost is now quantified. Tier-B runtime investment should be priced against this measured quality cost \u2014 it is a real tradeoff, not a free saving.",
+ "inferential_limits": "2047 validation tokens, 3 docs, compressed substitute artifact, bf16-norm selection approximation, single-seed evaluation; extrapolation to k448+ or hybrid per-layer-k untested; PPL CI \u00b10.4-0.7% limits detection of smaller effects"
+}

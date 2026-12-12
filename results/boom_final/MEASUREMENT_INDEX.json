@@ -18,7 +18,7 @@
     {
       "artifact": "karlex_llama_bench_t8.log",
       "status": "MEASURED",
-      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 ± 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
+      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 \u00b1 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
       "boundary": "not RX570, not Vulkan, not target RAM envelope"
     },
     {
@@ -60,7 +60,7 @@
     {
       "artifact": "lamq_cuda_smoke.json",
       "status": "MEASURED",
-      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 × 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
+      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 \u00d7 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
       "boundary": "CUDA/T4 research evidence only; not target Windows/RX570 gate; split mobile pack with Triton FWHT fallback (ninja absent)"
     },
     {
@@ -250,7 +250,7 @@
     "driver": "nvidia-driver-580-server installed in snapshot",
     "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
   },
-  "updated_utc": "2026-12-12T18:21:00Z",
+  "updated_utc": "2026-12-12T19:21:09Z",
   "release_20261212_a_t4_independent_verify": {
     "id": "release_20261212_a_t4_independent_verify",
     "timestamp_utc": "2026-12-12T04:25:00Z",
@@ -459,7 +459,7 @@
   "canonical_bf16_teacher_manifest_20261212": {
     "status": "CANONICAL_REFERENCE",
     "artifact": "results/boom_final/CANONICAL_TEACHER_EVAL_MANIFEST.json",
-    "summary": "BF16 unfused noNextN GGUF 111,092,612,544 B sha256 da4fab999440ce8039fa289293da1233cb4ad7575da4cff1562def3a9ca1f033; heldout PPL 5.4098 ±0.26941; calibration/heldout SHA256 recorded."
+    "summary": "BF16 unfused noNextN GGUF 111,092,612,544 B sha256 da4fab999440ce8039fa289293da1233cb4ad7575da4cff1562def3a9ca1f033; heldout PPL 5.4098 \u00b10.26941; calibration/heldout SHA256 recorded."
   },
   "devin3_bounded_runtime_integration_20261212": {
     "status": "ACCEPTED_DIAGNOSTIC_EVIDENCE_PACKAGE_NOT_WINDOWS_PROOF",
@@ -796,5 +796,86 @@
       "results/boom_final/windows_streaming_rx570_20261212/smoke_stream_zero_verbose_guard.json"
     ],
     "summary": "Root cause identified: last-layer crop can produce n_tokens=0 in intermediate prefill microbatches, causing MoE-cache slot-map failure. Experimental zero-token MoE no-op fix enabled first Windows/RX570 streamed-expert generation: 4 requested tokens, output starts [Start thinking], reported generation ~2.1 tok/s. Cache1024MiB: 793 slots/2.5 tokens worth, 4381 hits, 4090 misses, 5272.27MiB uploaded. Peak RSS 4.024GiB, private 7.592GiB, process reads 10.87GB. Strict gates remain far away."
+  },
+  "devin2_topk_capture_structural_final_20261212": {
+    "status": "ACCEPTED_CAPTURE_NEGATIVE_CONTROL_AND_PROGRAM_TRAFFIC_WALL_EVIDENCE",
+    "artifacts": [
+      "results/devin2/cascade/CAPTURE_TYPE_INVENTORY.json",
+      "results/devin2/cascade/TOPK_REDUCTION_PILOT.json",
+      "results/devin2/shared_probe.json",
+      "results/devin2/cascade/PACKED_REENCODING_PILOT.json",
+      "results/boom_final/INTEGRATION_REVIEW_DEVIN2_TOPK_STRUCTURAL_FINAL.json"
+    ],
+    "summary": "All devin2 consumed capture records are F32/no malformed rows, so BF16 parser defect never triggered. topK reduction rejected downstream: top4 216.2688 MB/token at KLD 0.150/+10.5% PPL, top2/top1 catastrophic. Packed reencoding fast-rejected at 2.1% local gain. Existing experts have no usable sharing/merging structure (mean expert 0.39% energy, max cosine ~0.004)."
+  },
+  "devin4_h7_directio_layout_20261212": {
+    "status": "ACCEPTED_NEGATIVE_LAYOUT_EVIDENCE_AND_ALIGNMENT_PRIMITIVE",
+    "artifacts": [
+      "results/boom_final/h7_q3k_directio_layout/DECISION.md",
+      "results/boom_final/h7_q3k_directio_layout/h7_q3k_directio_layout.json",
+      "results/boom_final/INTEGRATION_REVIEW_DEVIN4_H7_DIRECTIO_LAYOUT.json",
+      "runtime/boom_final/patches/COMBINED_PATCH_MANIFEST.json"
+    ],
+    "summary": "Current fused q3_K layout does not realize theoretical H7 width savings: scattered k320 direct-I/O physical reads remain about 92.3% of full expert bytes even after probed 512-byte alignment. Alignment probe integrated into combined patch as a primitive; runtime gather over current layout rejected."
+  },
+  "devin3_private_commit_residency_20261212": {
+    "status": "ACCEPTED_SEMANTIC_ATTRIBUTION_FRAMEWORK_32TOKEN_DIAGNOSTIC_NOT_FINAL_GATE",
+    "artifacts": [
+      "results/boom_final/private_commit_residency_1797097600/private_commit_residency_analysis_32tok.json",
+      "results/boom_final/INTEGRATION_REVIEW_DEVIN3_PRIVATE_COMMIT_RESIDENCY.json"
+    ],
+    "summary": "32-token RX570 streamed diagnostic exact resident candidate 726,462,464 B (692.8 MiB), zero unclassified resident pages. Private commit 4.217 GiB is not resident RAM and not proof of VRAM; MEM_PRIVATE cannot identify driver backing. Job memory caps constrain private commit, not the final resident-RAM gate."
+  },
+  "runtime_correctness_p0_harness_20261212": {
+    "status": "HARNESS_PREPARED_FAILCLOSED_COMPILE_VALIDATED_NO_PARITY_CLAIM",
+    "artifacts": [
+      "results/boom_final/RUNTIME_CORRECTNESS_P0_RESPONSE.json",
+      "runtime/boom_final/tools/forced_logits.cpp",
+      "runtime/boom_final/tools/paired_parity.py",
+      "runtime/boom_final/patches/COMBINED_PATCH_MANIFEST.json"
+    ],
+    "summary": "Strict BF16/type capture parser hardened with tests. Fixed-token eager-vs-streamed full-logit comparator and capture reader are prepared, fixture comparator 20/20 PASS. Decode exceptions now rollback/poison/fail closed in compile-validated patch. No heavy parity or backend fault-injection claim yet."
+  },
+  "devin4_streamed_experts_runtime_20261212": {
+    "status": "ACCEPTED_SUPPORTING_RUNTIME_EVIDENCE_NOT_FULL_PARITY_OR_TARGET_PROOF",
+    "artifacts": [
+      "results/boom_final/streamed_experts/DECISION.md",
+      "results/boom_final/streamed_experts/streamed_experts_summary.json",
+      "results/boom_final/INTEGRATION_REVIEW_DEVIN4_STREAMED_EXPERTS.json"
+    ],
+    "summary": "Cloud/T4 streamed external-expert q3d6 smoke generated two exact IDs matching host control, with invalid mmap/zero/too-small cache cases fail-closed. Physical ubatch 32 reduced logical streamed bytes for fixed 38-token prompt versus ub8/16 through intra-batch overlap. Supporting runtime evidence only; fixed-token full-logit parity remains open."
+  },
+  "devin2_h14_trained_basis_falsification_20261212": {
+    "status": "ACCEPTED_FINAL_STRUCTURAL_FALSIFICATION_QUALITY_TRACK_WRAPPED",
+    "artifacts": [
+      "results/devin2/cascade/TRAINED_BASIS_FALSIFICATION.json",
+      "results/boom_final/INTEGRATION_REVIEW_DEVIN2_H14_TRAINED_BASIS.json"
+    ],
+    "summary": "Even independent per-expert truncated SVD without sharing constraints has 68-81% weight error at ranks that would reduce traffic 9-20x, versus about 2.3% for q3_K. Trained r64 validation mixture error 0.906 versus q3 floor 0.199. Shared low-rank/tensor-train expert bases are information-theoretically rejected; no further distillation investment authorized."
+  },
+  "guarded_fallback_scripts_20261212": {
+    "status": "SAFE_DEFAULT_SCRIPT_UPDATE_SYNTAX_PASS_NOT_RUNTIME_RERUN",
+    "artifacts": [
+      "start.ps1",
+      "build.ps1",
+      "download.ps1",
+      "smoke.ps1",
+      "run.ps1",
+      "validate_strict_rx570.ps1",
+      "runtime/boom_final/ready_profile.json",
+      "research/boom_final/REPRODUCE.md",
+      "README.md"
+    ],
+    "summary": "start.ps1 defaults to guarded direct-I/O streamed experts; build.ps1 uses current combined patch; download instructions point to start.ps1; legacy smoke/run/strict-validation paths fail closed by default; README/REPRODUCE now state NO_RELEASE_GO and current fallback. Windows PowerShell syntax PASS for edited scripts; no heavy runtime rerun performed."
+  },
+  "release_runtime_zip_refresh_20261212": {
+    "status": "PASS_ASSET_REFRESHED_NOT_NEW_ACCEPTANCE_EVIDENCE",
+    "artifact": "https://github.com/Yahor777/qwen4-boom/releases/download/boom-final-20261212-c/qwen4-boom-windows-runtime-scripts.zip",
+    "summary": "stale runtime scripts zip was replaced with the current fail-closed/guarded script set plus current tools, patches, ready_profile and REPRODUCE. Refreshed zip size 465638 bytes, sha256 1ea01775ea28adb9d30a1217bbe7696c62b0ad06d60a25d9fb01d6586e0c4a51. Release notes now explicitly say BEST_PARTIAL/NO_RELEASE_GO. __pycache__ files excluded. Refreshed again after validated Windows attribution scanner integration."
+  },
+  "devin3_windows_attribution_scanner_20261212": {
+    "status": "PASS_WINDOWS_SYNTHETIC_SCANNER_VALIDATION_NOT_MODEL_RUNTIME_OR_STRICT_GATE",
+    "artifact": "results/boom_final/INTEGRATION_REVIEW_DEVIN3_WINDOWS_ATTRIBUTION_SCANNER.json",
+    "summary": "Integrated batched Windows memory attribution scanner after coordinator bugfix. Synthetic child scan exact target-file control PASS: 32 MiB mapped file matched exactly, 8 MiB touched resident, zero query errors; runtime ledger consistency residual 32 KiB working-set. MEM_PRIVATE/Vulkan ownership, shared-file policy, synchronized full-model scan and all strict gates remain unproven."
   }
 }

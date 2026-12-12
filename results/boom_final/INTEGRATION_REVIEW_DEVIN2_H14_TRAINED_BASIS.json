@@ -1,0 +1,31 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T21:10:00Z",
+  "worker": "devin2",
+  "source_branch": "devin/boom-worker-quality-r1",
+  "source_commit": "be8c54b",
+  "artifact": "final trained shared-basis representation falsification",
+  "decision": "ACCEPTED_FINAL_STRUCTURAL_FALSIFICATION_QUALITY_TRACK_WRAPPED",
+  "independent_validation": {
+    "handoff_validator": "PASS valid=true zero errors/warnings",
+    "coordinator_decision": "no further large end-to-end distillation investment authorized because the capacity bound is already decisive before training dynamics"
+  },
+  "accepted_findings": {
+    "capacity_bound": "q3_K exact weight-space error is about 2.3%, while even independent per-expert truncated SVD without any sharing constraint has about 81% error at r32 and 68.3% at r64; expert spectra are flat/near-full-rank",
+    "training_control": "Adam training improves validation mixture relative error from random 1.0 to about 0.906 at r64, proving signal exists, but q3 floor is 0.199 and q2 floor 0.392, so the representation is catastrophically worse even before sharing constraints",
+    "byte_tradeoff": "r64 gives about 9.2x traffic reduction and 47x resident reduction for layer10, but quality failure is decisive; r32 gives about 20x traffic reduction and is worse",
+    "program_wrapup": "low-rank/tensor-train shared expert bases are rejected information-theoretically; combined with prior evidence, quantization factorization/correction/topK/cache/width/sharing mechanisms do not close the strict 100x active-byte gap at required quality"
+  },
+  "integration_constraints": [
+    "do not invest in full end-to-end distillation infrastructure under current resource constraints",
+    "do not revive low-rank/shared-basis expert compression without fundamentally new evidence",
+    "H6 imatrix remains a measured fixed-type effect but not a new capability because production already uses bfimatrix",
+    "H7-H9 width evidence remains quality-costly and structurally insufficient"
+  ],
+  "limitations": [
+    "layer10 fast-falsification only, but capacity evidence is strong enough to reject the class for this objective",
+    "does not prove every conceivable re-architecture impossible; it rejects tested low-rank/shared expert compression at strict quality",
+    "results are validation/local-mixture oriented rather than full-model downstream conversion, but margins are large",
+    "the artifact's per_expert byte field is per single selected expert; the total traffic values correctly multiply that term by top8, so the verdict is unchanged but the label is potentially confusing"
+  ]
+}

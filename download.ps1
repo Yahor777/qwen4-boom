@@ -136,4 +136,4 @@ foreach ($file in $manifest.files) {
 }
 
 Write-Output "DOWNLOAD_QWEN4_BOOM_COMPLETE package_model_bytes=$($manifest.package_model_bytes) limit=$($manifest.package_limit_bytes)"
-Write-Output 'Next: run .\build.ps1 once, then .\smoke.ps1 or .\start.ps1.'
+Write-Output 'Next: run .\build.ps1 once, then .\start.ps1. Legacy smoke.ps1 is fail-closed by default.'

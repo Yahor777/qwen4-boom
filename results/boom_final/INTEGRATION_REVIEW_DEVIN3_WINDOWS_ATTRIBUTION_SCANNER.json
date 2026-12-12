@@ -1,0 +1,52 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T19:19:26Z",
+  "worker": "devin3",
+  "source_branch": "devin/boom-worker-fileattrib-1797095900",
+  "source_commit": "08d8668",
+  "artifact": "batched Windows memory attribution scanner, runtime ledger and synthetic validation harness",
+  "decision": "ACCEPTED_AFTER_COORDINATOR_BUGFIX_AND_WINDOWS_SYNTHETIC_PASS_NOT_FINAL_GATE",
+  "independent_validation": {
+    "linux_focused_tests": "PASS 9/9 tests/test_file_backed_attribution.py",
+    "python_compile": "PASS for edited scanner/validation tools",
+    "windows_synthetic_validation": "PASS_SYNTHETIC_WINDOWS_MEMORY_ATTRIBUTION in assistant-owned child process only",
+    "runtime_ledger_fixture": "PASS_SCAN_INTERNAL_CONSISTENCY_NOT_STRICT_GATE on the final synthetic scan; working-set minus scanned resident 32768 B, private usage minus private committed 2265088 B within conservative thresholds"
+  },
+  "coordinator_fixes_before_acceptance": [
+    "fixed scan status overwrite: implementation_contract() status previously replaced COMPLETE_SCAN status in the returned object, causing the first Windows synthetic validation to fail despite correct memory measurements",
+    "raised max_committed_pages default from 4,000,000 to 8,000,000 pages so a 19.1 GiB model mapping plus ordinary regions is not artificially partial",
+    "strengthened synthetic target checks to exact 32 MiB committed target-file match and at least 8 MiB touched resident bytes",
+    "hardened target path matching to exact file/path-prefix semantics instead of substring matching"
+  ],
+  "windows_synthetic_measurements": {
+    "target_file_committed_bytes": 33554432,
+    "target_file_resident_bytes": 8388608,
+    "target_regions": 1,
+    "queried_pages": 24208,
+    "valid_pages": 11041,
+    "query_errors": 0,
+    "scan_status": "COMPLETE_SCAN_WINDOWS_PROTOTYPE_NOT_STRICT_GATE"
+  },
+  "accepted_semantics": {
+    "resident_ram_candidate": "same-instant resident_private + resident_file_backed + resident_other, subject to shared ownership policy",
+    "private_commit": "commit charge, not resident RAM by itself and never proof of Vulkan/device backing",
+    "sharecount": "reported but ShareCount saturates and Shared means sharable, so it is not yet strict ownership accounting",
+    "unmapped_cache": "not per-process attributable"
+  },
+  "strict_gate_consequence": "This validates scanner mechanics on a small controlled Windows child process. It does not validate a synchronized full-model runtime scan, Vulkan object ownership, shared-file ownership policy, unmapped cache policy, speed, SSD, context, concurrency or quality gates.",
+  "limitations": [
+    "synthetic validation used a Python child with a 16 MiB private allocation and 32 MiB mapped file, not llama-server",
+    "large pages, AWE/locked pages, image-section sharing and filesystem/path edge cases remain uncertain",
+    "runtime_attribution_gap_analysis remains a historical gap analysis; no synchronized full-model scan exists yet",
+    "the scanner may be expensive on very large committed address spaces and samples only first 512 region rows in JSON output"
+  ],
+  "integrated_file_hashes": {
+    "runtime/boom_final/tools/windows_file_backed_attribution.py": "f5240e5ce37178b46e6a2e29a42f56b749130391df3bd42d7c32ff8f79ed5e26",
+    "runtime/boom_final/tools/windows_attribution_synthetic_validation.py": "43a5d7f093328b72f72713887a015b4a9f8d460bb1abb21267c009721efedfa4",
+    "runtime/boom_final/tools/runtime_attribution_ledger.py": "05c48a88fa3f461f1d33ea35fd8e02cc1cdb579121bc186e8638349ae4348c92",
+    "runtime/boom_final/tools/analyze_runtime_attribution_gap.py": "266c8718657e2edfb87d284131f43a8a7594d4a5dcd95edc7d738114222c6fd5",
+    "runtime/boom_final/tools/windows_synthetic_guard_validation.py": "ec8db3175a905b8124efb2da7fc1e70b5a3f888afa8483a8bbafaedec5336fec",
+    "runtime/boom_final/file_backed_attribution_interface.json": "aaaa82deafff645494bae424c1e2286fa035b1870a780071ae9928fc1363b189",
+    "tests/test_file_backed_attribution.py": "831e26a2004f30dc4b2687f89bc4528647a22d8f3525510c8df1c7617f46e812"
+  }
+}

@@ -217,5 +217,24 @@
   "artifact": "results/devin2/cascade/PACKED_CORRECTION_PILOT.json",
   "verdict": "REJECTED \u2014 affine correction no downstream teacher-KLD improvement (fit 0.0238 vs uncorrected 0.0237, random control indistinguishable); local gain mostly shrinkage effect; correction class not foldable losslessly \u2014 deployment negative",
   "recommendation": "do not pursue affine correction class further; qat-direction evidence now mostly negative at PTQ-correction level"
+ },
+ "h11_width_broad_scaling": {
+  "artifact": "results/devin2/cascade/WIDTH_BROAD_SCALING.json",
+  "verdict": "CONDITIONAL-NEGATIVE \u2014 broad width not free downstream: k384-all +34% teacher-KLD ~+1% PPL; k320-all +94% KLD; layer-selective exclusion ineffective; decision priced for Tier-B investment",
+  "tierb_recommendation_input": "invest only if traffic arithmetic admits no alternative; quality cost now quantified"
+ },
+ "h12_topk_reduction": {
+  "artifact": "results/devin2/cascade/TOPK_REDUCTION_PILOT.json",
+  "verdict": "REJECTED \u2014 topK proportional lever falsified: top4 KLD 0.150 (6.3x quant noise) at only 2x traffic saving; bottom-K control 7.8x worse validates router signal; no measured method closes 100x strict gate",
+  "capture_audit": "negative control PASS \u2014 all rows F32, parser defect never triggered, alignment exact; capture-dependent results VALID"
+ },
+ "h13_packed_reencoding": {
+  "artifact": "results/devin2/cascade/PACKED_REENCODING_PILOT.json",
+  "verdict": "FAST REJECTED \u2014 sb-gain re-encodable corrections 2.1% local, direction closed",
+  "structural_negative": "results/devin2/shared_probe.json \u2014 no cross-expert structure exists (mean 0.4%, max cosine 0.004)"
+ },
+ "h14_trained_shared_basis": {
+  "artifact": "results/devin2/cascade/TRAINED_BASIS_FALSIFICATION.json",
+  "verdict": "CLASS REJECTED \u2014 final structural falsification: expert matrices spectrally flat (independent-SVD r64 error 68% vs q3 2.3%), shared low-rank dead information-theoretically; quality evidence wrapup included"
  }
 }

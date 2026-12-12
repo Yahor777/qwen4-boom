@@ -1,0 +1,85 @@
+{
+  "after_request_minus_after_load": {
+    "attributed_resident_sum_delta_bytes": -57667584,
+    "non_target_file_backed_resident_delta_bytes": 450560,
+    "private_commit_delta_bytes": -61874176,
+    "private_nonresident_commit_delta_bytes": -3264512,
+    "resident_file_backed_mapped_or_image_delta_bytes": 942080,
+    "resident_private_delta_bytes": -58609664,
+    "resident_unclassified_delta_bytes": 0,
+    "rss_delta_bytes": -57667584,
+    "rss_minus_attributed_sum_delta_bytes": 0,
+    "target_model_file_committed_delta_bytes": 0,
+    "target_model_file_resident_delta_bytes": 491520,
+    "vms_delta_bytes": -61984768
+  },
+  "bounded_intervals_not_ownership": {
+    "unmapped_cache_bound_meaning": "coarse system-wide upper bound only; a global cache decrease does not prove zero model-cache growth because unrelated eviction/reuse can mask it",
+    "unmapped_model_page_cache_candidate_max_bytes": 8570777600,
+    "unmapped_model_page_cache_candidate_min_bytes": 0,
+    "vram_or_driver_backed_private_candidate_max_bytes": 3588988928,
+    "vram_or_driver_backed_private_candidate_min_bytes": 0
+  },
+  "guard_peak_context": {
+    "note": "guard peak is a peak over the run, while scan points are controlled live samples; do not subtract them as same-instant accounting",
+    "private_commit_bytes": 4397248512,
+    "private_commit_minus_peak_rss_bytes": 3543257088,
+    "rss_bytes": 853991424
+  },
+  "scan_points": [
+    {
+      "attributed_resident_sum_bytes": 784130048,
+      "name": "after_load",
+      "non_target_file_backed_resident_bytes": 33415168,
+      "private_commit_bytes": 4278706176,
+      "private_nonresident_commit_bytes": 3592253440,
+      "resident_file_backed_mapped_or_image_bytes": 97677312,
+      "resident_private_bytes": 686452736,
+      "resident_unclassified_bytes": 0,
+      "rss_bytes": 784211968,
+      "rss_minus_attributed_sum_bytes": 81920,
+      "rss_minus_attributed_sum_pages": 20,
+      "target_model_file_committed_bytes": 19147718656,
+      "target_model_file_resident_bytes": 64262144,
+      "vms_bytes": 4329979904
+    },
+    {
+      "attributed_resident_sum_bytes": 726462464,
+      "name": "after_request",
+      "non_target_file_backed_resident_bytes": 33865728,
+      "private_commit_bytes": 4216832000,
+      "private_nonresident_commit_bytes": 3588988928,
+      "resident_file_backed_mapped_or_image_bytes": 98619392,
+      "resident_private_bytes": 627843072,
+      "resident_unclassified_bytes": 0,
+      "rss_bytes": 726544384,
+      "rss_minus_attributed_sum_bytes": 81920,
+      "rss_minus_attributed_sum_pages": 20,
+      "target_model_file_committed_bytes": 19147718656,
+      "target_model_file_resident_bytes": 64753664,
+      "vms_bytes": 4267995136
+    }
+  ],
+  "schema": "qwen4boom.private-commit-residency-analysis.v1",
+  "status": "PASS_COMMIT_RESIDENCY_SEPARATION_DIAGNOSTIC_NOT_FINAL_GATE",
+  "strict_gate_consequence": {
+    "after_request_resident_ram_candidate_bytes": 726462464,
+    "after_request_resident_ram_candidate_mib": 692.80859375,
+    "not_final_acceptance_reason": "32-token streamed generation diagnostic, scan not a synchronized peak, shared-page policy/unmapped cache ownership unresolved, VRAM/SSD/core enforcement absent, long context/concurrency/quality unmeasured",
+    "within_2gib_resident_candidate_only": true
+  },
+  "strict_interpretation": {
+    "job_object": "Windows Job memory limits constrain private commit, not resident RAM; a 2 GiB Job cap is not semantically identical to the final 2 GiB resident-RAM gate when Vulkan/driver commit is large",
+    "private_commit": "commit charge/address-space backing, not resident RAM by itself",
+    "private_nonresident_commit": "not countable as current resident RAM, but also not countable as VRAM because MEM_PRIVATE does not identify driver/device backing",
+    "resident_mapped_or_image": "process-resident file-backed pages; include in resident RAM accounting, with any shared-page policy stated separately",
+    "resident_private": "process-attributable resident RAM candidate",
+    "vram": "requires Vulkan object/backend or vendor-validated per-process device-memory attribution; the private nonresident delta is only a candidate interval upper bound, never proof"
+  },
+  "system_cache_context": {
+    "initial_bytes": 9350946816,
+    "interpretation": "global cache did not grow in this diagnostic, supporting direct-I/O no-cache-growth evidence; it is not exact per-process cache attribution",
+    "last_live_sample_bytes": 8570777600,
+    "last_minus_initial_bytes": -780169216
+  }
+}

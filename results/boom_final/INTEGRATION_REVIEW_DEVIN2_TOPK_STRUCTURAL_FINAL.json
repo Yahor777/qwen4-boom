@@ -1,0 +1,26 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "worker": "devin2",
+  "source_branch": "devin/boom-worker-quality-r1",
+  "reviewed_by": "coordinator",
+  "created_utc": "2026-12-12T19:28:00Z",
+  "decision": "ACCEPTED_CAPTURE_NEGATIVE_CONTROL_TOPK_REJECT_BROAD_WIDTH_COST_AND_STRUCTURAL_DEAD_END_EVIDENCE",
+  "independent_validation": {
+    "handoff_validator": "PASS valid=true with zero errors/warnings",
+    "artifact_review": "machine-readable JSON artifacts inspected; raw llama-perplexity logs retained for topk and broad-width runs",
+    "parser_relation": "coordinator parser hardening is stricter than worker copy and is retained; worker inventory independently shows the defect never triggered because all consumed records are F32"
+  },
+  "accepted_findings": {
+    "capture_type_inventory": "34 documents: x/tensor records are all typ=0 F32, zero malformed records; H6/H7 capture-dependent results are valid rather than untrusted",
+    "topk_reduction": "REJECTED downstream: top4 KLD 0.15027 and +10.5% PPL while still requiring 216.2688 logical MB/token; top2/top1 catastrophically worse; bottom4 control confirms router ranking signal but does not rescue the lever",
+    "broad_width": "CONDITIONAL-NEGATIVE: k384-all costs about +34% teacher-KLD and k320-all about +94%; width is not free at scale and is structurally only 1.14-1.33x traffic reduction",
+    "packed_reencoding": "FAST REJECT: exact re-encodable superblock gain improves local error only about 2.1%, closing this correction class after GPTQ/low-rank/affine negatives",
+    "shared_structure_probe": "STRUCTURAL DEAD END: mean expert is about 0.39% energy, max pairwise cosine about 0.004, r128/512 shared input subspace captures only about 26% residual variance; no existing cross-expert sharing/merging structure"
+  },
+  "program_implication": "cache oracle, topK, width, extreme quantization and correction classes now have measured hard limits. No measured quality-preserving method closes the roughly 100x strict routed-traffic gap. Remaining trained representations must be treated as fast-falsification experiments, not assumed solutions.",
+  "limitations": [
+    "topK/width downstream evidence uses a compressed substitute model and validation-only 2047 tokens, though effects are large",
+    "shared_structure probe excludes exploiting existing structure but does not alone prove a newly trained shared architecture cannot work",
+    "capture inventory proves F32/no malformed rows but detailed per-file hashes are not all reproduced in the summary artifact"
+  ]
+}

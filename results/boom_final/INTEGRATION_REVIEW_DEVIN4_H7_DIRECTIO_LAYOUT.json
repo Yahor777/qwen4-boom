@@ -1,0 +1,28 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T19:58:00Z",
+  "worker": "devin4",
+  "source_branch": "devin/boom-worker-speed-20261212-1407",
+  "source_commit": "192734b",
+  "artifact": "H7 q3_K direct-I/O layout arithmetic, deterministic simulation and fine-grained read probe",
+  "decision": "ACCEPTED_NEGATIVE_LAYOUT_EVIDENCE_AND_ALIGNMENT_PRIMITIVE",
+  "independent_validation": {
+    "layout_script_rerun": "PASS numerical reproduction: tensor_metadata, layout_constants, scenarios, model_sha256 and status exactly match the worker artifact when rerun against the same sha256 model at the coordinator path",
+    "patch_dry_run_before_integration": "PASS git apply --check against pinned llama.cpp tree",
+    "combined_patch_build": "PASS incremental Linux compile for llama-cli, llama-server and llama-completion after integration; compile validation only",
+    "combined_patch_sha256": "b6702d7954f2e2db54991bb9ef4d756c8e49eece2774a7886abd5f58c7ed84c5"
+  },
+  "accepted_findings": {
+    "current_layout_failure": "random scattered k320 direct-I/O reads touch about 99.6-100.3% of full expert bytes after alignment/page amplification; even best-case contiguous k320 is about 87.9% at 4KiB",
+    "measured_alignment_primitive": "probed 512-byte O_DIRECT alignment reduces merged request bytes for the tested pattern by 8.17% versus hypothetical 4096-byte alignment; measured k320 merged physical is still about 92.3% of full expert bytes",
+    "traffic_conclusion": "H7 width is not an order-of-magnitude traffic optimization in current q3_K GGUF layout; any real saving requires offline repacked channel/cluster-granular layout plus downstream quality proof",
+    "model_wide_limit": "even perfect k320 width saves only about 25% of routed expert share and about 4.9% of total active scan in the integrated estimate"
+  },
+  "integration_decision": "integrated llama-direct-io-alignment-probe.patch into the combined local llama.cpp patch as a small enabling primitive, but H7 runtime gather over current q3_K layout is rejected as a speed investment",
+  "limitations": [
+    "Linux ext4/virtio cloud probe only, not Windows Lexar/RX570 evidence",
+    "random scattered indices are a neutral simulation, not tokenwise H7 selection traces",
+    "no downstream quality inference was performed in this layout probe",
+    "compile validation does not prove runtime correctness of the alignment path"
+  ]
+}

@@ -13,10 +13,15 @@ param(
     [string]$ApiKey,
     [switch]$EnableSpec,
     [switch]$CpuOnly,
-    [switch]$SkipHashCheck
+    [switch]$SkipHashCheck,
+    [switch]$AllowUnguardedLegacySmoke
 )
 
 $ErrorActionPreference = 'Stop'
+
+if (-not $AllowUnguardedLegacySmoke) {
+    throw "smoke.ps1 is a legacy unguarded mmap/API smoke harness and is not safe as a default full-model launcher. Use .\start.ps1 for the guarded direct-I/O streamed-expert diagnostic, or pass -AllowUnguardedLegacySmoke only for an explicitly bounded legacy experiment."
+}
 
 if (-not $LlamaServer) {
     $candidates = @(

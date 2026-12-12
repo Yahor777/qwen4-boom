@@ -4,11 +4,11 @@ param(
     [string]$BuildDir = "E:\qwen4-boom-llama.cpp-build",
     [string]$WeightsRoot = "E:\qwen4-boom-models",
     [int]$Port = 9940,
-    [int]$Parallel = 10,
-    [int]$ContextPerSlot = 2048,
+    [int]$Parallel = 1,
+    [int]$ContextPerSlot = 512,
     [int]$Threads = 4,
     [string]$GpuLayers = '99',
-    [int]$MoeCacheMiB = 0,
+    [int]$MoeCacheMiB = 1024,
     [double]$MoeCacheCpuShare = 0.0,
     [string]$ApiKey,
     [switch]$CpuOnly,
@@ -16,7 +16,14 @@ param(
     [switch]$EnableMtp,
     [switch]$DisableAdaptiveMtp,
     [int]$SpecDraftNMax = 3,
-    [switch]$SkipHashCheck
+    [switch]$SkipHashCheck,
+    [int]$Batch = 32,
+    [int]$MicroBatch = 32,
+    [string]$LoadMode = 'dio',
+    [switch]$DisableStreamExperts,
+    [switch]$AllowUnguarded,
+    [string]$GuardOutputDir = 'E:\qwen4-boom-assistant\start_guard',
+    [string]$PhysicalDiskInstance = '2 E:'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -72,13 +79,17 @@ $serverArgs = @(
     '-t', "$Threads",
     '-ngl', $GpuLayers,
     '--lazy-mode', 'on',
-    '--load-mode', 'mmap',
+    '-b', "$Batch",
+    '-ub', "$MicroBatch",
+    '--fit', 'off',
+    '--load-mode', $LoadMode,
     '--reasoning', 'off'
 )
 if (-not $CpuOnly) {
-    $serverArgs += @('-cmoe', '--moe-cache-mib', "$MoeCacheMiB", '--moe-cache-cpu-share', "$MoeCacheCpuShare")
+    $serverArgs += @('--moe-cache-mib', "$MoeCacheMiB", '--moe-cache-cpu-share', "$MoeCacheCpuShare")
 }
 if (-not $NoVision) { $serverArgs += @('--mmproj', $mmproj) }
+$serverArgs += @('--no-webui')
 if ($ApiKey) { $serverArgs += @('--api-key', $ApiKey) }
 
 $mtpMode = 'none'
@@ -97,10 +108,67 @@ if ($EnableMtp -and $mtpMode -ne 'none') {
     if ($DisableAdaptiveMtp) { $env:LLAMA_SERVER_SPEC_ADAPTIVE = '0' } else { $env:LLAMA_SERVER_SPEC_ADAPTIVE = '1' }
 }
 
+$streamExperts = -not $DisableStreamExperts
+if ($CpuOnly -and $streamExperts) {
+    throw 'Streamed experts require the GPU/external-backend path. Use GPU mode, or explicitly pass -DisableStreamExperts for the old mmap diagnostic.'
+}
+if ($streamExperts -and $LoadMode -ne 'dio') {
+    throw 'Streamed experts require -LoadMode dio; buffered or mmap expert streaming is disallowed.'
+}
+if ($streamExperts -and $MoeCacheMiB -le 0) {
+    throw 'Streamed experts require a nonzero -MoeCacheMiB.'
+}
+if ($streamExperts) {
+    $env:LLAMA_BOOM_STREAM_EXPERTS = '1'
+    $env:LLAMA_BOOM_IO_FAIL_CLOSED = '1'
+} else {
+    Remove-Item Env:LLAMA_BOOM_STREAM_EXPERTS -ErrorAction SilentlyContinue
+    Remove-Item Env:LLAMA_BOOM_IO_FAIL_CLOSED -ErrorAction SilentlyContinue
+    if ($LoadMode -eq 'dio' -and -not $AllowUnguarded) {
+        Write-Output 'WARNING: direct-I/O load without streamed experts is unusual; guard remains enabled.'
+    }
+}
+
 Write-Output "STARTING_QWEN4_BOOM_FINAL_CANDIDATE profile=$($profile.profile_id) status=$($profile.status)"
-Write-Output "parallel=$Parallel context_per_slot=$ContextPerSlot total_context=$totalContext gpu_layers=$GpuLayers port=$Port threads=$Threads"
+Write-Output "parallel=$Parallel context_per_slot=$ContextPerSlot total_context=$totalContext gpu_layers=$GpuLayers port=$Port threads=$Threads batch=$Batch ubatch=$MicroBatch"
+Write-Output "load_mode=$LoadMode stream_experts=$streamExperts moe_cache_mib=$MoeCacheMiB guarded=$(-not $AllowUnguarded)"
 Write-Output "mtp_mode=$(if ($EnableMtp) { $mtpMode } else { 'disabled' }) spec_n_max=$SpecDraftNMax adaptive=$(-not $DisableAdaptiveMtp)"
 Write-Output 'Accepted-token speed is the only valid generation speed measure; rejected speculative drafts are not output.'
-Write-Output 'Press Ctrl+C for graceful shutdown.'
-& $LlamaServer @serverArgs
-if ($LASTEXITCODE -ne 0) { throw "llama-server exited with code $LASTEXITCODE" }
+Write-Output 'This is a guarded diagnostic fallback, not RELEASE_GO. Press Ctrl+C for graceful shutdown.'
+
+if ($AllowUnguarded) {
+    Write-Output 'WARNING: running llama-server without the resource guard because -AllowUnguarded was explicitly passed.'
+    & $LlamaServer @serverArgs
+    if ($LASTEXITCODE -ne 0) { throw "llama-server exited with code $LASTEXITCODE" }
+    return
+}
+
+$guardScript = Join-Path $PSScriptRoot 'runtime/boom_final/tools/windows_resource_guard.py'
+if (-not (Test-Path $guardScript)) { throw "Resource guard not found: $guardScript" }
+$pythonCmd = Get-Command python.exe -ErrorAction SilentlyContinue
+if (-not $pythonCmd) { $pythonCmd = Get-Command python -ErrorAction SilentlyContinue }
+if (-not $pythonCmd) { throw 'python not found in PATH; required for the resource guard. Pass -AllowUnguarded only if you intentionally accept the risk.' }
+New-Item -ItemType Directory -Force $GuardOutputDir | Out-Null
+
+$guardArgs = @(
+    $guardScript,
+    '--output-dir', $GuardOutputDir,
+    '--label', 'qwen4boom_start_guarded',
+    '--estimated-rss-bytes', '2147483648',
+    '--max-rss-bytes', '2147483648',
+    '--use-windows-job',
+    '--windows-job-memory-bytes', '8589934592',
+    '--min-system-available-bytes', '5368709120',
+    '--min-disk-free-bytes', '42949672960',
+    '--affinity', '0,1,2,3',
+    '--sample-ms', '250'
+)
+if ($PhysicalDiskInstance) {
+    $guardArgs += @('--physical-disk-instance', $PhysicalDiskInstance, '--max-physical-disk-bps', '3221225472')
+}
+$guardArgs += @('--keep-created-files', '--', $LlamaServer)
+$guardArgs += $serverArgs
+
+$pythonExe = $pythonCmd.Source
+& $pythonExe @guardArgs
+if ($LASTEXITCODE -ne 0) { throw "guarded llama-server exited with code $LASTEXITCODE" }

@@ -1,0 +1,145 @@
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -2620,6 +2620,10 @@
+     std::map<ggml_backend_buffer_type_t, size_t> ret;
+     for (const auto & [ctx, bufs] : pimpl->ctxs_bufs) {
+         if (no_alloc()) {
++            if (bufs.empty()) {
++                // external tensors are metadata-only and do not own backend memory
++                continue;
++            }
+             GGML_ASSERT(bufs.size() == 1);
+             ggml_backend_buffer_t buf = bufs[0].get();
+             GGML_ASSERT(ggml_backend_buffer_get_base(buf) == nullptr);
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -319,6 +319,11 @@
+     cparams.n_batch = cparams.causal_attn ? std::min(cparams.n_ctx, params.n_batch) : params.n_batch;
+ 
+     cparams.n_ubatch = std::min(cparams.n_batch, params.n_ubatch == 0 ? params.n_batch : params.n_ubatch);
++    if (!model.expert_sources.empty() && cparams.n_ubatch > llama_moe_cache::max_ubatch_tokens) {
++        LLAMA_LOG_INFO("%s: streamed MoE experts require cache lookup ubatches: clamping n_ubatch from %u to %d\n",
++                __func__, cparams.n_ubatch, (int) llama_moe_cache::max_ubatch_tokens);
++        cparams.n_ubatch = (uint32_t) llama_moe_cache::max_ubatch_tokens;
++    }
+ 
+     cparams.n_outputs_max = params.n_outputs_max == 0 || llama_model_has_encoder(&model) ? cparams.n_batch : params.n_outputs_max;
+     cparams.n_outputs_max_per_seq = params.n_outputs_max_per_seq == 0 ?
+--- a/src/llama-graph.cpp
++++ b/src/llama-graph.cpp
+@@ -2435,6 +2435,11 @@
+     const int64_t n_tokens = cur->ne[1];
+     const bool weight_before_ffn = arch == LLM_ARCH_LLAMA4; // for llama4, we apply the sigmoid-ed weights before the FFN
+ 
++    if (n_tokens == 0) {
++        // empty batches can occur when output rows are cropped; the expert reduction is empty
++        return ggml_new_tensor_2d(ctx0, GGML_TYPE_F32, n_embd, 0);
++    }
++
+     ggml_tensor * logits = nullptr;
+ 
+     if (probs_in == nullptr) {
+--- a/src/llama-moe-cache.h
++++ b/src/llama-moe-cache.h
+@@ -40,6 +40,8 @@
+ // each layer has a slot map in host memory: when the scheduler copies it to the device, the copy callback uploads the missing experts
+ class llama_moe_cache {
+ public:
++    static constexpr int64_t max_ubatch_tokens = 32;
++
+     // backends are all the backends of the context, each GPU gets its own cache of the given size for the layers assigned to it
+     // cpu_share is the share of the misses computed on the CPU instead of uploaded
+     llama_moe_cache(const llama_model & model, bool no_alloc, const std::vector<ggml_backend_t> & backends, const std::vector<ggml_backend_buffer_type_t> & bufts, size_t size, float cpu_share);
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -349,6 +349,7 @@
+     std::unordered_map<std::string, std::unique_ptr<stream_file>> stream_files;
+     std::vector<uint8_t> stream_stage;
+     size_t stream_stage_size = 0;
++    size_t stream_file_stage_size = 0;
+     uint64_t stream_read_requests = 0;
+     uint64_t stream_read_bytes = 0;
+ 
+@@ -405,7 +406,7 @@
+         size_t bytes  = 0;
+     };
+ 
+-    static constexpr int64_t max_batch = 32;
++    static constexpr int64_t max_batch = llama_moe_cache::max_ubatch_tokens;
+ 
+     int32_t n_expert_used;
+ 
+@@ -492,6 +493,11 @@
+                 throw std::runtime_error(format("expert stream stage %zu bytes is smaller than one expert (%zu bytes)", stream_stage_size, max_expert_bytes));
+             }
+             stream_stage.resize(stream_stage_size);
++            for (const auto & it : stream_files) {
++                const size_t alignment = it.second->file->read_alignment();
++                const size_t stage_size = llama_boom_direct_io_stage_bytes();
++                stream_file_stage_size += alignment <= 1 ? stage_size : (stage_size + alignment - 1) & ~(alignment - 1);
++            }
+         }
+ 
+         auto is_streamed_weight = [&](const ggml_tensor * t) {
+@@ -1237,8 +1243,10 @@
+             res[ggml_backend_buffer_get_type(d.buf.get())] += d.buf_size;
+         }
+     }
++    ggml_backend_buffer_type_t buft_host = ggml_backend_cpu_buffer_type();
+     if (pimpl->buf_host) {
+         res[ggml_backend_buffer_get_type(pimpl->buf_host.get())] += pimpl->buf_host_size;
+     }
++    res[buft_host] += pimpl->stream_stage_size + pimpl->stream_file_stage_size;
+     return res;
+ }
+--- a/tests/test-llama-moe-stream.cpp
++++ b/tests/test-llama-moe-stream.cpp
+@@ -91,6 +91,23 @@
+     return res;
+ }
+ 
++
++static void set_env(const char * name, const char * value) {
++#ifdef _WIN32
++    _putenv_s(name, value);
++#else
++    setenv(name, value, 1);
++#endif
++}
++
++static void unset_env(const char * name) {
++#ifdef _WIN32
++    _putenv_s(name, "");
++#else
++    unsetenv(name);
++#endif
++}
++
+ static std::string json_escape(const std::string & value) {
+     std::string res;
+     for (char c : value) {
+@@ -113,18 +130,18 @@
+     const std::string path = argv[1];
+     const std::string out_path = argc > 2 ? argv[2] : "";
+ 
+-    setenv("LLAMA_BOOM_IO_STAGE_BYTES", "1048576", 1);
+-    setenv("LLAMA_BOOM_IO_FAIL_CLOSED", "1", 1);
++    set_env("LLAMA_BOOM_IO_STAGE_BYTES", "1048576");
++    set_env("LLAMA_BOOM_IO_FAIL_CLOSED", "1");
+ 
+     llama_backend_init();
+ 
+     auto load = [&](bool streamed) -> llama_model * {
+         if (streamed) {
+-            setenv("LLAMA_BOOM_STREAM_EXPERTS", "1", 1);
+-            setenv("LLAMA_BOOM_IO_LEDGER", "/tmp/test-llama-moe-stream-streamed-ledger.json", 1);
++            set_env("LLAMA_BOOM_STREAM_EXPERTS", "1");
++            set_env("LLAMA_BOOM_IO_LEDGER", "/tmp/test-llama-moe-stream-streamed-ledger.json");
+         } else {
+-            unsetenv("LLAMA_BOOM_STREAM_EXPERTS");
+-            setenv("LLAMA_BOOM_IO_LEDGER", "/tmp/test-llama-moe-stream-baseline-ledger.json", 1);
++            unset_env("LLAMA_BOOM_STREAM_EXPERTS");
++            set_env("LLAMA_BOOM_IO_LEDGER", "/tmp/test-llama-moe-stream-baseline-ledger.json");
+         }
+         llama_model_params params = llama_model_default_params();
+         params.load_mode = LLAMA_LOAD_MODE_DIRECT_IO;

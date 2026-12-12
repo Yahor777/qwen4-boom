@@ -153,8 +153,13 @@ def run(layer):
     up_ind = sorted(pool, key=lambda e: ind_loss[e]['up_benefit'])[:nup]
     forbid_after_up = set(up_ind)
     down_ind = sorted([e for e in pool if e not in forbid_after_up], key=lambda e: ind_loss[e]['down_cost'])[:ndown]
-    # method 2: frequency control
-    mass = {s['e']: s.get('mass', 0.0) for s in stats}
+    # method 2: frequency control. The control must be train-only; using mass
+    # aggregated over validation/test rows leaks the evaluation split.
+    w8 = c['w8'].float() if isinstance(c.get('w8'), torch.Tensor) else torch.tensor(c['w8'], dtype=torch.float32)
+    mass = {}
+    for e in range(256):
+        rr, pp = rows_train(e)
+        mass[e] = float(w8[torch.from_numpy(rr.astype(np.int64)), torch.from_numpy(pp.astype(np.int64))].sum().item()) if len(rr) else 0.0
     up_freq = sorted(pool, key=lambda e: -mass.get(e, 0))[:nup]
     down_freq = sorted([e for e in pool if e not in set(up_freq)], key=lambda e: mass.get(e, 0))[:ndown]
     # method 3: exact greedy mrca fixed
@@ -180,14 +185,14 @@ def run(layer):
     out = {'schema': 'qwen4boom.devin2-controlled-pilot.v1', 'layer': layer, 'rows': nrows,
            'splits': {'train': len(train_rows), 'val': len(val_rows), 'test': len(test_rows),
                       'rule': 'document-disjoint; each document wholly in one split'},
-           'router_weights': 'softmax over dumped runtime logits, normalized over top8 (norm_w)',
+           'router_weights': 'softmax over dumped runtime logits, normalized over top8 (norm_w); capture rows must pass strict type/alignment validation',
            'eligibility': f'min {MINASSIGN} train assignments, same for up/down candidacy; up/down mutually exclusive for all methods',
            'bytes_per_expert': bpp, 'quota': {'up': nup, 'down': ndown, 'byte_err': errq},
            'baseline_uniform_q3': base, 'results': results, 'random_median': med,
            'overlap_check': {r['label']: r['overlap'] for r in results},
            'elapsed_sec': time.time()-t0,
            'limitations': ['local mixture objective per layer, not downstream', 'single layer at a time',
-                           'no imatrix in quantization recipes', 'greedy not globally optimal']}
+                           'no imatrix in quantization recipes', 'greedy not globally optimal', 'results invalid unless capture inventory proves types and parser provenance']}
     json.dump(out, open(f'{D}/pilot_select_results.json','w'), indent=1)
     print(json.dumps({'base': base, 'results': [{k: r[k] for k in ['label','train_rel','val_rel','test_rel','overlap']} for r in results], 'random': med}, indent=1), flush=True)
 

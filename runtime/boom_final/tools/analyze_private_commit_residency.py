@@ -42,7 +42,7 @@ def scan_metrics(scan: dict) -> dict:
     }
 
 
-def analyze(live: dict, guard: dict) -> dict:
+def analyze(live: dict, guard: dict, diagnostic_scope: str = "tiny 4-token diagnostic") -> dict:
     scans = [scan_metrics(live["scan_after_load"]), scan_metrics(live["scan_after_request"])]
     after_load, after_request = scans
     deltas = {}
@@ -92,7 +92,7 @@ def analyze(live: dict, guard: dict) -> dict:
             "after_request_resident_ram_candidate_bytes": after_request["attributed_resident_sum_bytes"],
             "after_request_resident_ram_candidate_mib": after_request["attributed_resident_sum_bytes"] / (1024 * 1024),
             "within_2gib_resident_candidate_only": after_request["attributed_resident_sum_bytes"] < 2 * 1024**3,
-            "not_final_acceptance_reason": "tiny 4-token diagnostic, scan not a synchronized peak, shared-page policy/unmapped cache ownership unresolved, VRAM/SSD/core enforcement absent, long context/concurrency/quality unmeasured",
+            "not_final_acceptance_reason": f"{diagnostic_scope}, scan not a synchronized peak, shared-page policy/unmapped cache ownership unresolved, VRAM/SSD/core enforcement absent, long context/concurrency/quality unmeasured",
         },
     }
     return result
@@ -103,8 +103,9 @@ def main() -> int:
     ap.add_argument("--live-attribution", required=True)
     ap.add_argument("--guard", required=True)
     ap.add_argument("--output", required=True)
+    ap.add_argument("--diagnostic-scope", default="tiny 4-token diagnostic")
     args = ap.parse_args()
-    result = analyze(_load(args.live_attribution), _load(args.guard))
+    result = analyze(_load(args.live_attribution), _load(args.guard), args.diagnostic_scope)
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")

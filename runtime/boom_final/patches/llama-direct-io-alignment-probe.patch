@@ -1,0 +1,48 @@
+--- a/src/llama-mmap.cpp	2026-12-12 17:29:50.959511082 +0000
++++ b/src/llama-mmap.cpp	2026-12-12 18:25:47.913944996 +0000
+@@ -63,6 +63,36 @@
+ }
+ #endif
+ 
++#if defined(__linux__)
++static size_t llama_boom_probe_direct_io_alignment(int fd, size_t file_size, size_t fallback) {
++    static const size_t candidates[] = { 4096, 2048, 1024, 512 };
++
++    void * ptr = nullptr;
++    if (posix_memalign(&ptr, 4096, 4096) != 0) {
++        return fallback;
++    }
++
++    size_t best = 0;
++    for (const size_t candidate : candidates) {
++        if (candidate > file_size) {
++            continue;
++        }
++        errno = 0;
++        const ssize_t n = pread(fd, ptr, candidate, 0);
++        if (n == (ssize_t) candidate) {
++            best = candidate;
++            continue;
++        }
++        if (errno != EINVAL) {
++            break;
++        }
++    }
++
++    free(ptr);
++    return best != 0 ? best : fallback;
++}
++#endif
++
+ size_t llama_boom_direct_io_stage_bytes() {
+     const char * env = std::getenv("LLAMA_BOOM_IO_STAGE_BYTES");
+     if (env == nullptr || *env == 0) {
+@@ -531,7 +561,7 @@
+             fstat(fd, &file_stats);
+ 
+             size = file_stats.st_size;
+-            alignment = file_stats.st_blksize;
++            alignment = llama_boom_probe_direct_io_alignment(fd, size, file_stats.st_blksize);
+ 
+             off_t ret = lseek(fd, 0, SEEK_SET);
+             if (ret == -1) {
