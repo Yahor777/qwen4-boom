@@ -124,9 +124,13 @@
     "trace_analysis/pdh.json",
     "trace_analysis/pdh_oracle.json",
     "parallel2_results.json",
-    "trace_analysis/static_hotset_traffic.json"
+    "trace_analysis/static_hotset_traffic.json",
+    "trace_analysis/top1_oracle.json",
+    "trace_analysis/top2_oracle.json",
+    "trace_analysis/top4_oracle.json",
+    "trace_analysis/top8_oracle.json"
   ],
-  "updated_utc": "2026-12-12T18:21:03Z",
+  "updated_utc": "2026-12-12T18:23:22Z",
   "zero_token_root_cause_and_fix": {
     "diagnostic_error_before_fix": "layer 39 no slot map (n_tokens=0, n_expert_used=8, max_batch=32, slot_map_len=256, group=0, group_slots=793)",
     "root_cause": "qwen4exp crops the last trunk layer to inp_out_ids; intermediate prefill microbatches can have zero output rows, so the final-layer MoE was constructed with n_tokens=0 and the MoE cache intentionally returned no slot map",
@@ -295,5 +299,28 @@
       "resident_expert_bytes_q3": 9670000000
     },
     "interpretation": "static hotsets trained on c4 do not generalize well enough to independent Windows prompts; even a 9.67 GiB q3 expert hotset would still miss about 91 MB/token before any quality cost. Static frequency residency alone is not a credible strict-gate route."
+  },
+  "topk_truncation_oracle": {
+    "status": "ANALYTICAL_TRACE_DIAGNOSTIC_ORDERED_ARGSORT_NOT_QUALITY_PROOF",
+    "method": "existing decode trace truncated to first k ordered expert IDs; ggml_argsort_top_k is descending, so this approximates unchanged-router top-k traffic, not downstream quality",
+    "lru_1024_mib_miss_bytes_per_token": {
+      "top8": 175929177.76889244,
+      "top4": 53890000,
+      "top2": 27820000,
+      "top1": 15630000
+    },
+    "belady_1024_mib_miss_bytes_per_token": {
+      "top8": 98406195.28188725,
+      "top4": 47340000,
+      "top2": 27710000,
+      "top1": 15630000
+    },
+    "demand_bytes_per_token": {
+      "top8": 432537600,
+      "top4": 216268800,
+      "top2": 108134400,
+      "top1": 54067200
+    },
+    "interpretation": "even top1 with a 1 GiB oracle/resident cache remains about 15.6 MB/token, roughly 15x the strict budget, before quality collapse; topK reduction alone is not sufficient. Downstream quality measurement is delegated as a falsification pilot."
   }
 }
