@@ -1,6 +1,6 @@
 {
   "schema": "qwen4boom.joint-candidate-ledger.v1",
-  "created_utc": "2026-12-12T22:15:05Z",
+  "created_utc": "2026-12-12T22:30:14Z",
   "status": "FAIL_NO_RELEASE_GO_SINGLE_CONFIGURATION_LEDGER",
   "candidate": {
     "language_gguf": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
@@ -24,11 +24,9 @@
       "boundary": "runtime binary/source provisioning not separately packaged here"
     },
     "quality_near_bf16": {
-      "status": "FAIL",
-      "measured_prior_candidate_ppl": 5.8641,
-      "measured_prior_bf16_teacher_ppl": 5.4098,
-      "measured_prior_candidate_teacher_kld": 0.21778,
-      "boundary": "prior reduced/surrogate program measurements; Devin2 architecture inventory says llama.cpp reduced-forward skips hc/indexer/MTP tensors, so even these are not full-architecture comparisons"
+      "status": "UNVERIFIED_WITH_NEGATIVE_SURROGATE_EVIDENCE",
+      "active_candidate_measured_ppl_ctx2048_mixed": 2.6476,
+      "boundary": "same-artifact production active fallback PPL measured locally on mixed_activation_calib_large ctx2048, but no BF16 paired teacher comparison on identical chunks yet; prior reduced/surrogate candidate comparisons are not evidence for this exact artifact. Devin2 KLX measurement is legacy control, not final active candidate."
     },
     "speed_single_request": {
       "required_accepted_tokens_per_second": 100,
@@ -37,7 +35,11 @@
       "cloud_t4_config": "ngl all, n-cpu-moe 4, RSS ~19.6GB, VRAM peak ~14.0GiB; not target legal",
       "status": "FAIL",
       "required_speedup_vs_best_cloud_diagnostic": 2.26,
-      "required_speedup_vs_rx570_streamed": "42.7-45.0x"
+      "required_speedup_vs_rx570_streamed": "42.7-45.0x",
+      "owner_rx570_hybrid_single_generation_tokens_per_second": 4.3,
+      "owner_rx570_hybrid_single_prompt_tokens_per_second": 10.7,
+      "owner_rx570_hybrid_boundary": "short greedy AVX2 smoke on exact active artifact, warm cache diagnostic; not strict same-configuration gate",
+      "required_speedup_vs_rx570_hybrid_smoke": 23.3
     },
     "ram_attributable": {
       "limit_bytes": 2147483648,
@@ -46,19 +48,28 @@
       "cloud_t4_peak_rss_bytes": 19637907456,
       "exact_longctx_state_projection_bytes_1x128k": 1761937920,
       "exact_longctx_state_projection_bytes_10x128k": 17616435200,
-      "status": "FAIL_AT_LONG_CONTEXT_AND_UNVERIFIED_SHORT",
-      "note": "1x128K exact state projection alone nearly consumes RAM gate before weights/runtime; 10x128K exceeds it by order of magnitude"
+      "status": "FAIL_MEASURED_TARGET_SHORT_AND_PROOF_LEVEL_LONG_CONTEXT",
+      "note": "Even one exact 128K request needs 3023 MiB persistent state before weights/runtime, exceeding 2GiB RAM alone; Windows short-context server RSS was 11.6-12.3GiB unguarded diagnostic.",
+      "windows_hybrid_server_peak_rss_bytes_short_ctx2048": 13228683264,
+      "windows_hybrid_parallel10_ctx2048_peak_rss_bytes": 12503523328,
+      "measured_real_persistent_state_bytes_1x128k": 3175083049,
+      "measured_real_persistent_state_mib_1x128k": 3023.4,
+      "projected_real_persistent_state_bytes_10x128k": 31750830490,
+      "projected_real_persistent_state_bytes_1x1m_singleseq": 24939708416,
+      "real_state_measurement": "REAL_MEMORY_SCALING.json: full attention K+V 2560 MiB + indexer 400.31 MiB + recurrent 63.09 MiB at 1x131072 total context before weights/runtime"
     },
     "vram": {
       "limit_bytes": 3221225472,
       "owner_streamed_lazy_nominal_bytes": 2933916058,
       "status": "UNVERIFIED_LIKELY_FAIL_WITH_CONTEXT_CONCURRENCY",
-      "boundary": "prior nominal device allocation only; cloud T4 configs exceed limit"
+      "boundary": "guarded diagnostic process counter near but below 3GiB before any output token; strict complete driver/system attribution unresolved; stopped by RAM guard",
+      "windows_guarded_vulkan_peak_process_dedicated_bytes": 2993389568
     },
     "physical_cpu_cores": {
       "limit": 2,
       "status": "UNVERIFIED",
-      "note": "cloud diagnostics used 4 threads and 32-vCPU host; owner strict topology enforcement not yet rerun on final artifact"
+      "note": "cloud diagnostics used 4 threads and 32-vCPU host; owner strict topology enforcement not yet rerun on final artifact",
+      "windows_hybrid_topology": "AVX2 hybrid smoke used -t4 without strict one-thread-per-core enforcement; separate KarLex matrix enforced affinity but is legacy artifact"
     },
     "physical_ssd": {
       "limit_bytes_per_second": 100000000,
@@ -71,12 +82,15 @@
     },
     "context_128k_1m": {
       "status": "FAIL",
-      "measured_or_projected_exact_state": "packed/dense persistent state identical; 1344 B/token/layer synthetic; derived 10-sparse-layer projection ~1.762GB at 1x128K, ~17.616GB at 10x128K, ~14.093GB at 1M before weights/runtime"
+      "measured_or_projected_exact_state": "packed/dense persistent state identical; 1344 B/token/layer synthetic; derived 10-sparse-layer projection ~1.762GB at 1x128K, ~17.616GB at 10x128K, ~14.093GB at 1M before weights/runtime",
+      "measured_real_exact_state": "REAL_MEMORY_SCALING.json: 1x128K 3023.4 MiB per sequence before weights/runtime; 1x1M estimated 23776 MiB; packed QSA changes transient compute memory but not this persistent-state requirement"
     },
     "concurrent_10_active": {
       "status": "FAIL",
       "prior_evidence": "10/10 short sentinel completed only aggregate ~2.749 tok/s; streamed parallel2 aggregate ~1.977 tok/s; memory scales with sequences",
-      "boundary": "not a strict active concurrency proof"
+      "boundary": "not a strict active concurrency proof",
+      "owner_rx570_hybrid_parallel10": "10/10 sentinel requests completed at aggregate 2.74875 accepted output tok/s end-to-end, per-request avg 0.2769 tok/s, peak RSS 12503523328 B at only 2048 ctx/slot; not a speed/concurrency pass",
+      "projected_state_10x128k_mib": 30230
     },
     "vision": {
       "status": "UNVERIFIED",
@@ -95,6 +109,9 @@
     "results/devin2/cascade/REPRESENTATION_TRAFFIC_FLOOR.json",
     "results/boom_final/qsa_packed_1797112337/qsa_joint_longctx_memory_ledger.json",
     "results/boom_final/qsa_packed_1797112337/rollback_interface_contract.json",
-    "results/boom_final/coordinator_cuda_b65086/CUDA_CONFIG_SCREEN.json"
+    "results/boom_final/coordinator_cuda_b65086/CUDA_CONFIG_SCREEN.json",
+    "results/boom_final/coordinator_cuda_b65086/REAL_MEMORY_SCALING.json",
+    "results/boom_final/windows_rx570/RX570_SPEED_RESOURCE_SUMMARY.json",
+    "results/boom_final/windows_rx570/hybrid_final_PARALLEL_ISOLATION.json"
   ]
 }
