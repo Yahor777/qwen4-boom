@@ -314,3 +314,7 @@ Accepted into the integration branch as a diagnostic evidence package, not as Wi
 ## Strict streaming feasibility arithmetic, 2026-12-12
 
 Analytical first-order arithmetic is recorded in `results/boom_final/STRICT_STREAMING_FEASIBILITY_ARITHMETIC.json`. At `100 MB/s` and `100 output tok/s`, the entire physical SSD budget is only `1 MB/output token`. Even if dense/output/router/PLE/KV state were free or resident, routed expert traffic alone does not fit at current measured small-diagnostic MTP amortization (`1.83-2.37` output tokens per target scan) except for extreme quality-unproven design points such as about width128 at <=2.5 bpw or width256 at <=1.25 bpw. This is not quality or speed evidence. It means strict gates require simultaneous dense-resident reduction, dynamic/low-bit routed execution, robust exact multi-token verification, and near-1x physical read efficiency; no current candidate is close to RELEASE_GO.
+
+## Final acceptance matrix, 2026-12-12
+
+`results/boom_final/FINAL_ACCEPTANCE_MATRIX.json` is now the machine-readable gate index. It confirms NO_RELEASE_GO: package size and model identity pass only in fallback/partial scope; VRAM, CPU, offline packaging, short parallel isolation and vision are partial; RAM, SSD, speed, BF16 quality, 128K-1M context and exact MTP remain blocking or unproven under the simultaneous original acceptance profile.

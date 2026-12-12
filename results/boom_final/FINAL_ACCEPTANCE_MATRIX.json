@@ -1,0 +1,127 @@
+{
+  "schema": "qwen4boom.final-acceptance-matrix.v1",
+  "created_utc": "2026-12-12T14:16:30Z",
+  "status": "NO_RELEASE_GO",
+  "profiles": {
+    "final_acceptance": "strict original simultaneous gates",
+    "development_diagnostic": "relaxed local development envelope only, not final success"
+  },
+  "gates": [
+    {
+      "gate": "model_identity",
+      "requirement": "Qwen4-35B-A3B derivative only",
+      "status": "PASS_PARTIAL",
+      "evidence": "ready_profile.json base_model; all candidates derive from Qwen4-35B-A3B",
+      "gap": "none for identity"
+    },
+    {
+      "gate": "package_bytes",
+      "requirement": "<=20,000,000,000 B complete incl vision/MTP/adapters",
+      "status": "PASS_FOR_FALLBACK_ONLY",
+      "best": "hybrid fallback 19,761,910,616 B with mmproj; densemix2 19,819,939,520 B",
+      "evidence": "canonical quant manifests",
+      "gap": "package gate alone passes, but joint profile fails"
+    },
+    {
+      "gate": "ram",
+      "requirement": "<=2 GiB attributable incl file-backed resident/cache",
+      "status": "FAIL_OR_UNPROVEN",
+      "best": "best logical active scan densemix 1787.399 MiB/token before physical amplification; Windows smoke RSS about 12.3-13.2 GiB",
+      "evidence": "ACTIVE_BYTE_LEDGER_SUMMARY.json; ready_profile.json",
+      "gap": "orders of magnitude; no bounded runtime proof"
+    },
+    {
+      "gate": "vram",
+      "requirement": "<=3 GiB",
+      "status": "PARTIAL_MEASURED",
+      "best": "Vulkan cache0 peak process dedicated 2.904 GiB",
+      "evidence": "ready_profile.json measured_speed_windows_rx570.vulkan_cache0",
+      "gap": "not whole-device/system attribution and not joint with RAM/SSD/speed"
+    },
+    {
+      "gate": "cpu",
+      "requirement": "<=2 physical cores, SMT reported",
+      "status": "PARTIAL_MEASURED",
+      "best": "benchmarks used 4 logical threads pinned to logical processors 0-3, interpreted as 2 physical cores+SMT",
+      "evidence": "ready_profile.json",
+      "gap": "physical topology enforcement not proven"
+    },
+    {
+      "gate": "ssd",
+      "requirement": "<=100 MB/s physical SSD traffic",
+      "status": "FAIL_OR_UNPROVEN",
+      "best": "strict arithmetic budget 1 MB/output token; current logical active scan ~1.87 GB/target scan before amplification",
+      "evidence": "STRICT_STREAMING_FEASIBILITY_ARITHMETIC.json",
+      "gap": "requires simultaneous dynamic/low-bit execution, exact amortization, near-1x physical reads"
+    },
+    {
+      "gate": "speed",
+      "requirement": ">=100 accepted output tok/s single request",
+      "status": "MEASURED_FAIL",
+      "best": "hybrid Windows RX570 CPU-only AVX2 decode 4.911 tok/s warm 5.117; Vulkan cache0 4.703",
+      "evidence": "ready_profile.json measured_speed_windows_rx570",
+      "gap": "about 20x speed gap before stricter memory enforcement"
+    },
+    {
+      "gate": "quality",
+      "requirement": "near/noninferior BF16 teacher",
+      "status": "MEASURED_FAIL_OR_UNPROVEN",
+      "best": "BF16 PPL 5.4098; hybrid fallback PPL 5.8641 KLD 0.217780; q3d6 KLD 0.215371",
+      "evidence": "CANONICAL_TEACHER_EVAL_MANIFEST.json; quant manifests",
+      "gap": "quality gap remains; task-level noninferiority not proven"
+    },
+    {
+      "gate": "context128k_1m",
+      "requirement": "128K-1M measured",
+      "status": "UNVERIFIED",
+      "best": "no validated long-context full-model result; KV/indexer memory is a hard warning",
+      "evidence": "ACTIVE_BYTE_LEDGER_SUMMARY.json KV references",
+      "gap": "memory layout/compression/offload required"
+    },
+    {
+      "gate": "parallel10",
+      "requirement": "10 active concurrent requests measured",
+      "status": "SHORT_PASS_NOT_FULL_PROOF",
+      "best": "10/10 short isolation requests completed; aggregate 2.749 tok/s, no sentinel leaks",
+      "evidence": "ready_profile.json measured_parallel10_windows_rx570",
+      "gap": "not long workload, not joint strict memory/context/speed"
+    },
+    {
+      "gate": "vision",
+      "requirement": "functional vision and quality near teacher",
+      "status": "FUNCTIONAL_SMOKE_ONLY",
+      "best": "real synthetic image request passed on Windows/RX570; controlled harness added but not run",
+      "evidence": "ready_profile.json; eval_vision_controlled.py",
+      "gap": "controlled vision eval and BF16 comparison not run"
+    },
+    {
+      "gate": "offline",
+      "requirement": "offline package/download then run offline",
+      "status": "PARTIAL",
+      "best": "release download scripts and exact hashes exist for fallback package",
+      "evidence": "download.ps1 and release manifest",
+      "gap": "full clean-directory offline validation incomplete"
+    },
+    {
+      "gate": "exact_mtp",
+      "requirement": "if acceleration/MTP used, exact token IDs vs same checkpoint",
+      "status": "FAIL_OR_INCONCLUSIVE",
+      "best": "small selective-control integrated MTP exact 3/3 short only; owner audit says not default/long proof",
+      "evidence": "kernel_invariance/decision.json",
+      "gap": "fixed IDs+binary/flags/checkpoint attribution and long-context proof missing"
+    }
+  ],
+  "summary": {
+    "pass_or_partial_count": 5,
+    "total": 13,
+    "blocking_hard_gates": [
+      "ram",
+      "ssd",
+      "speed",
+      "quality",
+      "context128k_1m",
+      "exact_mtp"
+    ]
+  },
+  "boundary": "This matrix is a coordinated evidence index. PARTIAL means some measurement exists but the simultaneous original acceptance profile is not proven."
+}
