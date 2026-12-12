@@ -3476,10 +3476,10 @@ index e88a12ee9..b51fabbbe 100644
  
      return emb;
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 46fd38d5f..15df18825 100644
+index 46fd38d5f..7c0327731 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -449,3 +449,17 @@ if (TARGET gguf-model-data)
+@@ -449,3 +449,18 @@ if (TARGET gguf-model-data)
      target_link_libraries(test-export-graph-ops PRIVATE gguf-model-data)
      target_compile_definitions(test-export-graph-ops PRIVATE LLAMA_HF_FETCH)
  endif()
@@ -3493,6 +3493,7 @@ index 46fd38d5f..15df18825 100644
 +llama_build(test-qsa-packed-bench.cpp)
 +llama_build(test-qsa-rollback.cpp)
 +llama_build(test-qsa-concurrent.cpp)
++llama_build(test-qsa-cachetypes.cpp)
 +
 +    llama_build_and_test(test-qsa-compact.cpp LABEL behavior)
 +    llama_build_and_test(test-qsa-streaming-topk.cpp LABEL behavior)
@@ -3874,6 +3875,145 @@ index 000000000..654d73240
 +        llama_backend_free();
 +        return 1;
 +    }
++}
+diff --git a/tests/test-qsa-cachetypes.cpp b/tests/test-qsa-cachetypes.cpp
+new file mode 100644
+index 000000000..fa346e5d8
+--- /dev/null
++++ b/tests/test-qsa-cachetypes.cpp
+@@ -0,0 +1,133 @@
++// cache-type quantization feasibility probe: memory bytes + logits parity per cache type config
++
++#include "../src/llama-ext.h"
++
++#include "llama.h"
++
++#include <chrono>
++#include <cmath>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <fstream>
++#include <iostream>
++#include <sstream>
++#include <string>
++#include <vector>
++
++static uint64_t rss_bytes() {
++    std::ifstream in("/proc/self/status");
++    std::string key;
++    while (in >> key) {
++        if (key == "VmRSS:") {
++            uint64_t kb = 0;
++            in >> kb;
++            return kb*1024;
++        }
++        std::string line;
++        std::getline(in, line);
++    }
++    return 0;
++}
++
++static bool decode_tokens(llama_context * ctx, const std::vector<llama_token> & tokens, llama_pos pos0, bool logits) {
++    llama_batch_ext * batch = llama_batch_ext_init(ctx);
++    for (size_t i = 0; i < tokens.size(); ++i) {
++        const int32_t idx = llama_batch_ext_add_token(batch, 0, tokens[i]);
++        if (idx < 0) { llama_batch_ext_free(batch); return false; }
++        const llama_pos p = pos0 + (llama_pos) i;
++        const llama_pos pos[4] = { p, p, p, 0 };
++        if (!llama_batch_ext_set_pos(batch, idx, pos)) { llama_batch_ext_free(batch); return false; }
++        if (!llama_batch_ext_set_output_logits(batch, idx, logits && i + 1 == tokens.size())) { llama_batch_ext_free(batch); return false; }
++    }
++    const int err = llama_process(ctx, LLAMA_PROCESS_TYPE_DECODE, batch);
++    llama_batch_ext_free(batch);
++    return err == 0;
++}
++
++static ggml_type parse_type(const char * s) {
++    if (!strcmp(s, "f16")) return GGML_TYPE_F16;
++    if (!strcmp(s, "f32")) return GGML_TYPE_F32;
++    if (!strcmp(s, "q8_0")) return GGML_TYPE_Q8_0;
++    if (!strcmp(s, "q4_0")) return GGML_TYPE_Q4_0;
++    if (!strcmp(s, "q4_1")) return GGML_TYPE_Q4_1;
++    if (!strcmp(s, "q5_0")) return GGML_TYPE_Q5_0;
++    if (!strcmp(s, "q5_1")) return GGML_TYPE_Q5_1;
++    return GGML_TYPE_COUNT;
++}
++
++int main(int argc, char ** argv) {
++    if (argc != 5) {
++        std::fprintf(stderr, "usage: %s MODEL CTX_TOKENS TYPE_K TYPE_V\n", argv[0]);
++        return 2;
++    }
++    const int ctx_tokens = std::atoi(argv[2]);
++    const ggml_type tk = parse_type(argv[3]);
++    const ggml_type tv = parse_type(argv[4]);
++    if (tk == GGML_TYPE_COUNT || tv == GGML_TYPE_COUNT) {
++        return 2;
++    }
++
++    llama_backend_init();
++    llama_model_params mparams = llama_model_default_params();
++    mparams.n_gpu_layers = 0;
++    llama_model * model = llama_model_load_from_file(argv[1], mparams);
++    if (!model) {
++        return 1;
++    }
++
++    llama_context_params cparams = llama_context_default_params();
++    cparams.n_ctx = ctx_tokens + 32;
++    cparams.n_batch = 512;
++    cparams.n_ubatch = 512;
++    cparams.n_seq_max = 1;
++    cparams.n_rs_seq = 32;
++    cparams.kv_unified = true;
++    cparams.n_threads = 8;
++    cparams.n_threads_batch = 8;
++    cparams.type_k = tk;
++    cparams.type_v = tv;
++    cparams.flash_attn_type = ggml_is_quantized(tv) ? LLAMA_FLASH_ATTN_TYPE_ENABLED : LLAMA_FLASH_ATTN_TYPE_DISABLED;
++
++    const uint64_t rss0 = rss_bytes();
++    llama_context * ctx = llama_init_from_model(model, cparams);
++    if (!ctx) {
++        std::printf("{\"type_k\":\"%s\",\"type_v\":\"%s\",\"ctx_ok\":false}\n", argv[3], argv[4]);
++        llama_model_free(model);
++        llama_backend_free();
++        return 0;
++    }
++    const uint64_t rss_ctx = rss_bytes();
++
++    bool ok = true;
++    for (int pos = 0; pos < ctx_tokens && ok; pos += 512) {
++        const int len = std::min(512, ctx_tokens - pos);
++        std::vector<llama_token> chunk(len);
++        for (int i = 0; i < len; ++i) chunk[i] = 1 + ((pos + i)*17 + (pos+i)/7)%127;
++        ok = decode_tokens(ctx, chunk, pos, pos + len >= ctx_tokens) && ok;
++    }
++    const uint64_t rss_fill = rss_bytes();
++
++    const float * lg = llama_get_logits_ith(ctx, -1);
++    double checksum = 0.0;
++    float lmax = 0.0f, lmin = 0.0f;
++    if (lg) {
++        const int nv = llama_vocab_n_tokens(llama_model_get_vocab(model));
++        for (int i = 0; i < nv; ++i) {
++            checksum += lg[i]*(i + 1);
++            if (i == 0 || lg[i] > lmax) lmax = lg[i];
++            if (i == 0 || lg[i] < lmin) lmin = lg[i];
++        }
++    } else {
++        ok = false;
++    }
++
++    std::printf("{\"type_k\":\"%s\",\"type_v\":\"%s\",\"ctx_ok\":true,\"decode_ok\":%s,\"ctx_tokens\":%d,\"rss_ctx_bytes\":%llu,\"rss_fill_delta_bytes\":%llu,\"logits_checksum\":%.9e,\"logits_max\":%.6e,\"logits_min\":%.6e}\n",
++            argv[3], argv[4], ok ? "true" : "false", ctx_tokens,
++            (unsigned long long) (rss_ctx - rss0), (unsigned long long) (rss_fill - rss_ctx), checksum, lmax, lmin);
++
++    llama_free(ctx);
++    llama_model_free(model);
++    llama_backend_free();
++    return ok ? 0 : 1;
 +}
 diff --git a/tests/test-qsa-compact.cpp b/tests/test-qsa-compact.cpp
 new file mode 100644
