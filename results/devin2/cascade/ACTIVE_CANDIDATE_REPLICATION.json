@@ -12,14 +12,18 @@
    "doc007_json": 0.010407,
    "doc017_polish": 0.359268,
    "doc029_russian": 0.217345,
-   "mean4": 0.2533
+   "mean4": 0.2533,
+   "doc011_math": 0.026275,
+   "doc023_code": 0.16818
   },
   "udq3_same_runtime_control": {
    "doc001_english": 0.075609,
    "doc007_json": 0.003742,
    "doc017_polish": 0.087803,
    "doc029_russian": 0.067288,
-   "mean4": 0.0586
+   "mean4": 0.0586,
+   "doc011_math": 0.013165,
+   "doc023_code": 0.060382
   },
   "ratio_hybrid_vs_udq3": {
    "english": 5.64,
@@ -27,6 +31,20 @@
    "polish": 4.09,
    "russian": 3.23,
    "mean": 4.32
+  },
+  "full_6domain": {
+   "hybrid_mean6": 0.2013,
+   "udq3_mean6": 0.0513,
+   "ratio_mean": 3.92,
+   "per_domain_ratio": {
+    "english": 5.64,
+    "json_tool": 2.78,
+    "polish": 4.09,
+    "russian": 3.23,
+    "math": 2.0,
+    "python_code": 2.79
+   },
+   "pattern": "same heterogeneity amplified: math/json least damaged, natural language worst \u2014 low-resource tails degrade most, consistent with frequency-driven compression cost"
   }
  },
  "verdicts": [
@@ -36,5 +54,6 @@
   "runtime compatibility: artifact requires patched runtime (per_layer_token_embd.packed custom tensor) \u2014 stock pinned llama.cpp cannot load it; patched runtime is in the release patches and builds clean"
  ],
  "correction_to_prior_inventory": "IMPORTANT: trunk layers 0-39 execute indexer/QSA/hc tensors in BOTH stock pinned and patched runtimes \u2014 only blk.40 MTP/nextn unused. Earlier ARCHITECTURE_INVENTORY reduced-forward claim overgeneralized: the caveat is MTP-only, teacher/student comparisons were full-trunk all along. Strengthens, not weakens, prior measurements.",
- "reproducibility": "release tag boom-final-20261212-c parts concatenated+sha256-verified; build commands and patch in /tmp/rtscripts; eval script work/devin2/rt_replication.sh copied to results/devin2/scripts/"
+ "reproducibility": "release tag boom-final-20261212-c parts concatenated+sha256-verified; build commands and patch in /tmp/rtscripts; eval script work/devin2/rt_replication.sh copied to results/devin2/scripts/",
+ "vision_on_active_candidate": "PASS \u2014 llama-mtmd-cli patched runtime + hybrid + mmproj-Q8: accurate test image description; vision functional on the actual integration artifact"
 }
