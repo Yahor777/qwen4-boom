@@ -50,7 +50,19 @@ def validate(handoff,iface,repo_root):
         add(errs,'error','worker_role',f'cannot map role {role!r} to interface worker')
     else:
         spec=iface['worker_interfaces'][role_key]
+        # Pilot evidence is useful before a converted GGUF exists. It must still
+        # carry selection provenance and controls, but conversion/downstream-only
+        # fields become mandatory once the handoff claims an integrable candidate
+        # or actually includes an output object.
+        conversion_required = decision in ('INTEGRATE_CANDIDATE','NEEDS_RUNTIME') or isinstance(handoff.get('output_gguf'),dict)
+        pilot_optional_prefixes = (
+            'output_gguf.', 'quant_recipe_file', 'tensor_type_overrides', 'imatrix.',
+            'imatrix_calibration_manifest', 'actual_packed_byte_costs_by_tensor_class',
+            'heldout_ppl.', 'paired_teacher_kld', 'task_results'
+        )
         for f in spec['required_additional_fields']:
+            if role_key == 'devin2_quality_compression' and not conversion_required and any(f.startswith(x) for x in pilot_optional_prefixes):
+                continue
             if not has_path(handoff,f):add(errs,'error',f,'missing required role field')
     hashes=handoff.get('hashes')
     if isinstance(hashes,dict):
