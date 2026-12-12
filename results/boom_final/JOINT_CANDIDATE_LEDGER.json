@@ -1,0 +1,100 @@
+{
+  "schema": "qwen4boom.joint-candidate-ledger.v1",
+  "created_utc": "2026-12-12T22:15:05Z",
+  "status": "FAIL_NO_RELEASE_GO_SINGLE_CONFIGURATION_LEDGER",
+  "candidate": {
+    "language_gguf": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "language_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "language_bytes": 19147716088,
+    "mmproj": "mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+    "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+    "mmproj_bytes": 614194528,
+    "package_total_bytes": 19761910616
+  },
+  "rules": "All values below refer to this same fallback artifact unless explicitly marked diagnostic. Cloud T4/Linux measurements are not target proof. Accepted-output-token accounting only; rejected drafts excluded.",
+  "gates": {
+    "package_bytes": {
+      "limit": 20000000000,
+      "measured_bytes": 19761910616,
+      "status": "PASS_BYTES_ONLY",
+      "headroom_bytes": 238089384
+    },
+    "offline": {
+      "status": "PASS_BY_CONSTRUCTION_FOR_LOCAL_PACKAGE",
+      "boundary": "runtime binary/source provisioning not separately packaged here"
+    },
+    "quality_near_bf16": {
+      "status": "FAIL",
+      "measured_prior_candidate_ppl": 5.8641,
+      "measured_prior_bf16_teacher_ppl": 5.4098,
+      "measured_prior_candidate_teacher_kld": 0.21778,
+      "boundary": "prior reduced/surrogate program measurements; Devin2 architecture inventory says llama.cpp reduced-forward skips hc/indexer/MTP tensors, so even these are not full-architecture comparisons"
+    },
+    "speed_single_request": {
+      "required_accepted_tokens_per_second": 100,
+      "owner_rx570_streamed_warm_tokens_per_second": "2.22-2.34 diagnostic",
+      "cloud_t4_max_tokens_per_second": 44.3,
+      "cloud_t4_config": "ngl all, n-cpu-moe 4, RSS ~19.6GB, VRAM peak ~14.0GiB; not target legal",
+      "status": "FAIL",
+      "required_speedup_vs_best_cloud_diagnostic": 2.26,
+      "required_speedup_vs_rx570_streamed": "42.7-45.0x"
+    },
+    "ram_attributable": {
+      "limit_bytes": 2147483648,
+      "windows_streamed_tiny_resident_candidate_bytes": 726807347,
+      "windows_boundary": "32-token diagnostic only, not synchronized full attribution incl cache/driver/context/concurrency",
+      "cloud_t4_peak_rss_bytes": 19637907456,
+      "exact_longctx_state_projection_bytes_1x128k": 1761937920,
+      "exact_longctx_state_projection_bytes_10x128k": 17616435200,
+      "status": "FAIL_AT_LONG_CONTEXT_AND_UNVERIFIED_SHORT",
+      "note": "1x128K exact state projection alone nearly consumes RAM gate before weights/runtime; 10x128K exceeds it by order of magnitude"
+    },
+    "vram": {
+      "limit_bytes": 3221225472,
+      "owner_streamed_lazy_nominal_bytes": 2933916058,
+      "status": "UNVERIFIED_LIKELY_FAIL_WITH_CONTEXT_CONCURRENCY",
+      "boundary": "prior nominal device allocation only; cloud T4 configs exceed limit"
+    },
+    "physical_cpu_cores": {
+      "limit": 2,
+      "status": "UNVERIFIED",
+      "note": "cloud diagnostics used 4 threads and 32-vCPU host; owner strict topology enforcement not yet rerun on final artifact"
+    },
+    "physical_ssd": {
+      "limit_bytes_per_second": 100000000,
+      "budget_bytes_per_accepted_token_at_100tps": 1000000,
+      "fallback_logical_active_weight_bytes_per_token": 2209911612.8,
+      "fallback_logical_over_budget_factor": 2209.9,
+      "representation_independent_expert_floor_bytes_per_token_at_1bpw": 125830000,
+      "representation_independent_over_budget_factor": 125.83,
+      "status": "FAIL_PROOF_LEVEL_FOR_FULL_STREAMING_TOPOLOGY"
+    },
+    "context_128k_1m": {
+      "status": "FAIL",
+      "measured_or_projected_exact_state": "packed/dense persistent state identical; 1344 B/token/layer synthetic; derived 10-sparse-layer projection ~1.762GB at 1x128K, ~17.616GB at 10x128K, ~14.093GB at 1M before weights/runtime"
+    },
+    "concurrent_10_active": {
+      "status": "FAIL",
+      "prior_evidence": "10/10 short sentinel completed only aggregate ~2.749 tok/s; streamed parallel2 aggregate ~1.977 tok/s; memory scales with sequences",
+      "boundary": "not a strict active concurrency proof"
+    },
+    "vision": {
+      "status": "UNVERIFIED",
+      "positive": "separate mmproj artifact exists locally and controlled synthetic vision smoke passed previously",
+      "negative": "vision runtime/quality against BF16 not validated; Devin2 reports no vision tensors in BF16 language shards and reduced-forward caveats"
+    },
+    "rollback_mtp_interface": {
+      "status": "SUPPORTED_WITHIN_UBATCH_NOT_SPEED_PROOF",
+      "evidence": "Devin3 rollback root-cause: within-last-ubatch rollback/redecode bitwise exact; cross-ubatch fail-closed. MTP requires n_ubatch >= draft len + 1; acceptance/speed still unproven."
+    }
+  },
+  "overall": "FAIL: package and offline byte constraints are the only passes; speed, SSD traffic, long-context memory, quality and concurrency are failed or unverified under one joint configuration. No fake READY label.",
+  "sources": [
+    "results/boom_final/JOINT_FEASIBILITY.json",
+    "results/boom_final/PRODUCTION_FALLBACK_PACKAGE_CENSUS.json",
+    "results/devin2/cascade/REPRESENTATION_TRAFFIC_FLOOR.json",
+    "results/boom_final/qsa_packed_1797112337/qsa_joint_longctx_memory_ledger.json",
+    "results/boom_final/qsa_packed_1797112337/rollback_interface_contract.json",
+    "results/boom_final/coordinator_cuda_b65086/CUDA_CONFIG_SCREEN.json"
+  ]
+}
