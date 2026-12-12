@@ -30,8 +30,8 @@
       },
       {
         "path": "/home/ubuntu/build-llama-qwen4/bin/libllama.so",
-        "sha256": "e625e75aca959a2f6f1919d30db54ec7cc64b302727558ebc84c04a2ba42ebd8",
-        "size_bytes": 6065320
+        "sha256": "c9e32ef9ba19220ce32d4f7556bf91749a449d563825b1361957cdde3627426d",
+        "size_bytes": 6103256
       },
       {
         "path": "/home/ubuntu/build-llama-qwen4/bin/libllama-common.so",
@@ -47,7 +47,7 @@
   },
   "source_revision": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
   "local_patch_path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-  "local_patch_sha256": "9998b029dafe3f6417e1b7590f5066df3d0b4ecf8c9b1f8c81302396cc0d9625",
+  "local_patch_sha256": "1c57b55f735ca8b28e57790fc1626b13caf40d3842959c4dead5cc98118cb9d7",
   "model": {
     "path": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq6-attnqkvq3-pleq1-bfimatrix-integrated.gguf",
     "sha256": "d3cc7a681c7bb05d9ea1d1b9c334fd0ec8a9e5d0908e6f919e56bb52200d1acc"
@@ -136,13 +136,18 @@
     "current_problem": "logical active weight traffic remains orders of magnitude above strict budget even before KV/cache/page amplification",
     "boundary": "analytical constraint only, never measured speed"
   },
-  "updated_utc": "2026-12-12T16:13:33Z",
-  "local_patch_size_bytes": 50567,
+  "updated_utc": "2026-12-12T16:19:45Z",
+  "local_patch_size_bytes": 121298,
   "fixed_split_attention": {
     "patch": "runtime/boom_final/patches/llama-cpu-flash-attn-fixed-split.patch",
     "patch_sha256": "fa169fd26f80fecf32f5278f40041011195bc39295ba9f5edfee50b13f340f8d",
     "default": "off",
     "validated_downstream": "results/boom_final/INTEGRATION_REVIEW_DEVIN4_FIXEDSPLIT.json",
     "status": "exact small CPU MTP pass; speed inconclusive"
+  },
+  "lazy_expert_graph": {
+    "status": "diagnostic infrastructure; no GPU graph proof",
+    "review": "results/boom_final/INTEGRATION_REVIEW_DEVIN3_LAZYGRAPH.json",
+    "activation": "LLAMA_BOOM_STREAM_EXPERTS=1 plus --load-mode dio and nonzero moe cache; fail-closed on CPU-only backend"
   }
 }

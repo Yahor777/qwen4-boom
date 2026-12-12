@@ -58,9 +58,9 @@
       "gate": "speed",
       "requirement": ">=100 accepted output tok/s single request",
       "status": "MEASURED_FAIL",
-      "best": "hybrid Windows RX570 CPU-only AVX2 decode 4.911 tok/s warm 5.117; Vulkan cache0 4.703",
+      "best": "controlled exact external reduced-vocab MTP on cloud CPU reaches at most about 1.22x on code prompt and regresses on Russian; Windows/RX570 fallback remains around 5 tok/s measured diagnostic",
       "evidence": "ready_profile.json measured_speed_windows_rx570",
-      "gap": "about 20x speed gap before stricter memory enforcement"
+      "gap": "still about 20x below 100 tok/s on Windows fallback before strict memory enforcement; multilingual acceptance and active bytes dominate"
     },
     {
       "gate": "quality",
@@ -106,9 +106,9 @@
       "gate": "exact_mtp",
       "requirement": "if acceleration/MTP used, exact token IDs vs same checkpoint",
       "status": "SMALL_CPU_EXACT_PASS_NOT_FULL_PROOF",
-      "best": "integrated full-vocab MTP exact token/content 3/3 for nmax1 and nmax2; nmax2 repeated exact in two independent runs under exactfull CPU kernel environment with fixed IDs/model/binary/component hashes",
+      "best": "integrated and external reduced-vocab MTP exact token/content 3/3 in controlled fixedsplit/exactfull CPU runtime; rv32/rv64 nmax2/nmax3 pass",
       "evidence": "kernel_invariance/decision.json",
-      "gap": "short fixed-prompt cloud CPU only; exactfull speed approximately break-even, default kernels not exact, long context/concurrency/RX570/strict resources unproven"
+      "gap": "default kernels, long context, 10 concurrency, RX570/Vulkan and fast batch-invariant matmul unproven"
     }
   ],
   "summary": {
@@ -124,11 +124,11 @@
     ]
   },
   "boundary": "This matrix is a coordinated evidence index. PARTIAL means some measurement exists but the simultaneous original acceptance profile is not proven.",
-  "updated_utc": "2026-12-12T16:02:02Z",
+  "updated_utc": "2026-12-12T16:26:34Z",
   "latest_measured_pivots": {
-    "execution_byte_pareto": "same-package mixed expert recipe +5.0/+6.8/+7.2/+5.5 percent routed B/token on layers 0/10/20/39; mixed loses equal-execution-byte chord on middle layers and wins layer39, so no full conversion",
-    "dense_compression": "broad q3 dense backbone PPL 8.8612/KLD 0.533147 and raw IQ1 output head PPL 7.7430 measured rejected",
-    "exactness": "adding DISABLE_TILED_FA made selective long incremental/prefill control 2/2; not MTP proof",
-    "runtime_guard": "Windows synthetic guard passes suspended Job Object, unbuffered IO, own-job termination and PDH telemetry; not full-model proof"
+    "external_reduced_vocab_mtp": "exact correctness fixed; speed benefit modest and language-dependent",
+    "h7_progressive_width": "local positive at k320/k384 but requires custom kernel",
+    "lazy_expert_graph": "diagnostic infrastructure integrated; graph execution unproven",
+    "fixed_split_attention": "correctness infrastructure validated; speed inconclusive"
   }
 }

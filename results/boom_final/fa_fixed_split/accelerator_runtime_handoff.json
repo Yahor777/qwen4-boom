@@ -35,8 +35,24 @@
     "measured": {
       "long_server_exact": "2/2 in two independent runs",
       "direct_long_bitwise": "0/248320 mismatch AVX512 and AVX2",
-      "speed": "inconclusive due run-to-run variance; see raw benchmark files",
-      "force_tiled_negative": "force MM/MMID batch1 decode about 299 ms/token vs 64 ms/token disable-based exact configuration; not viable"
+      "speed": "inconclusive; exact fixedsplit is near decode parity but verification scan cost scales strongly with batch width",
+      "force_tiled_negative": "force MM/MMID batch1 decode about 299 ms/token vs 64 ms/token disable-based exact configuration; not viable",
+      "scan_median_ms": {
+        "batch1": {
+          "default": 68.372,
+          "exactfull": 67.395,
+          "fixedsplit": 67.486
+        },
+        "batch2": {
+          "default": 107.391,
+          "exactfull": 111.432,
+          "fixedsplit": 111.483
+        },
+        "batch3": {
+          "default": 146.494,
+          "fixedsplit": 149.557
+        }
+      }
     }
   },
   "byte_ledger": {
@@ -52,7 +68,10 @@
       "fixedsplit64_bench_native_n12.txt",
       "fixedsplit64_bench_avx2_n12.txt",
       "fixedsplit64_bench_avx2_n12_repeat.txt",
-      "fixedsplit64_bench_avx2_n12_pinned.txt"
+      "fixedsplit64_bench_avx2_n12_pinned.txt",
+      "decode1_bench_avx2_dist.txt",
+      "verify_batch_bench_avx2_dist.txt",
+      "verify_batch3_bench_avx2_dist.txt"
     ]
   },
   "commands": {
@@ -155,7 +174,15 @@
       "note": "see raw files; speed inconclusive"
     },
     "warm": {
-      "note": "see raw files; speed inconclusive"
+      "scan_median_ms": {
+        "batch1_fixedsplit": 67.486,
+        "batch2_fixedsplit": 111.483,
+        "batch3_fixedsplit": 149.557,
+        "batch1_default": 68.372,
+        "batch2_default": 107.391,
+        "batch3_default": 146.494
+      },
+      "method": "48 scans after prefill768, pinned taskset 0-11, NTH12, repeated interleaved runs"
     }
   },
   "analytical_traffic_model": {

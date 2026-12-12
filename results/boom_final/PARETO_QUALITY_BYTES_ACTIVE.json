@@ -216,7 +216,7 @@
     "status": "ANALYTICAL_FIRST_ORDER",
     "summary": "SSD budget at strict gate is 1 MB/output token. Even routed experts alone require extreme simultaneous compression/dynamic width and exact multi-token amortization; dense/output/router/PLE/KV are additional. This dominates candidate selection beyond package bytes."
   },
-  "updated_utc": "2026-12-12T16:02:02Z",
+  "updated_utc": "2026-12-12T16:26:34Z",
   "devin2_real_bf16_same_byte_mixedbit_pilot": {
     "artifact": "results/devin2/CONTROLLED_PILOT_RESULTS.md",
     "integration_review": "results/boom_final/INTEGRATION_REVIEW_DEVIN2_QUALITY.json",
@@ -334,5 +334,29 @@
       "strict_budget": 1.0
     },
     "measured_speed": "approximately break-even cloud CPU exactfull, not RX570"
+  },
+  "devin2_h7_progressive_width": {
+    "status": "LOCAL_POSITIVE_NOT_DOWNSTREAM",
+    "layer10_exact_test_mixture_rel": {
+      "k256": 0.0651,
+      "k320": 0.0293,
+      "k384": 0.00938,
+      "q3k_local_floor": 0.0378
+    },
+    "expert_execution_byte_saving": {
+      "k256": "33.3%",
+      "k320": "25%",
+      "k384": "16.7%"
+    },
+    "total_active_traffic_estimate": "routed experts are only a minority of active scan; k320 expert saving is roughly 103 MiB/token if applied uniformly to 412 MiB/token routed expert traffic, about 5% of q3d6 total logical scan before amplification",
+    "cost": "package bytes unchanged; requires dynamic per-token channel gather kernel",
+    "boundary": "local single-layer objective; cascade/PPL/KLD unmeasured"
+  },
+  "external_reduced_vocab_mtp": {
+    "status": "EXACT_SMALL_CPU_PASS",
+    "package_bytes": "q3d6+rv32draft+mmproj 19,913,018,368 B; q3d6+rv64draft+mmproj 19,926,387,712 B",
+    "best_measured_cloud_cpu": "rv64 nmax3 speed ratios 1.119/1.221/0.749; exact 3/3",
+    "analytical_logical_weight_traffic": "roughly 981-1081 MiB/output on first two prompts under rv64 nmax2 measured scan counts vs 2107.536 baseline; strict 1 MiB/output remains ~1000x away",
+    "boundary": "not RX570, long-context, concurrency, or fast-kernel proof"
   }
 }

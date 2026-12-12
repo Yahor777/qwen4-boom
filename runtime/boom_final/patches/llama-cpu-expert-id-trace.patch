@@ -1,0 +1,34 @@
+diff --git a/ggml/src/ggml-cpu/ops.cpp b/ggml/src/ggml-cpu/ops.cpp
+index d960e94c4..28850e757 100644
+--- a/ggml/src/ggml-cpu/ops.cpp
++++ b/ggml/src/ggml-cpu/ops.cpp
+@@ -11,6 +11,11 @@
+ #include <algorithm>
+ #include <cfloat>
+ #include <cmath>
++#include <vector>
++#include <mutex>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
+ 
+ // ggml_compute_forward_dup
+ 
+@@ -8880,6 +8885,17 @@ static void ggml_compute_forward_argsort_f32(
+             default:
+                 GGML_ABORT("invalid sort order");
+         }
++
++        static const bool trace_experts = getenv("GGML_CPU_TRACE_EXPERT_IDS") != nullptr;
++        if (trace_experts && strncmp(dst->name, "ffn_moe_argsort", 15) == 0) {
++            static std::mutex trace_mutex;
++            std::lock_guard<std::mutex> lock(trace_mutex);
++            fprintf(stderr, "EXPERTIDS %s row %lld", dst->name, (long long) i);
++            for (int64_t j = 0; j < MIN((int64_t) 8, ne0); j++) {
++                fprintf(stderr, " %d", dst_data[j]);
++            }
++            fprintf(stderr, "\n");
++        }
+     }
+ }
+ 

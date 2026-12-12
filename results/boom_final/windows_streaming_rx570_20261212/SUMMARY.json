@@ -1,0 +1,103 @@
+{
+  "schema": "qwen4boom.windows-streaming-rx570.v1",
+  "created_utc": "2026-12-12T17:38:00Z",
+  "status": "DIRECT_IO_LOAD_AND_CACHE_PATH_MEASURED_BUT_ZERO_OUTPUT_TOKENS_LAYER39_SLOTMAP_FAILURE",
+  "hardware_boundary": "Windows/RX570/Vulkan development diagnostic only. This is not final strict-gate acceptance and not a speed result.",
+  "build": {
+    "source": "E:/qwen4-boom-llama.cpp-stream-worktree at pinned llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523 plus combined local patch",
+    "patch_sha256": "cf6657d3af9b6790eb01e2c30ddf03ee1c77b16cb26dda61ba366f1ac63844bf",
+    "compile_status": "PASS full CMake Release build after coordinator portability/load-path fixes",
+    "binary_sha256": {
+      "llama-cli.exe": "7269b5d9b763267d5ed13e521dd947149b34a2454827e72c734158ccde19fe06",
+      "llama.dll": "b8461c02d8c21e0fa8266692260531bcd6c7e90e87b3313b5f78cc2bb5844fde",
+      "ggml-vulkan.dll": "23e99ff8d77f6ab1d0cb00d34541d2f5d27405cec7d544727e650e6c4d581157"
+    },
+    "fixes_required": [
+      "skip externally streamed tensor contexts with no backend buffer in no_alloc memory_breakdown",
+      "use _putenv_s on Windows in test-llama-moe-stream.cpp",
+      "do not link test-llama-moe-stream on Windows because it uses non-exported internals"
+    ]
+  },
+  "model": {
+    "path": "E:/qwen4-boom-models/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "size_bytes": 19147716088,
+    "server_reported_size_bytes": 19136714072,
+    "note": "existing local fallback artifact; no new weights downloaded"
+  },
+  "positive_measured_evidence": {
+    "direct_io_load": {
+      "nonexpert_tensor_logical_bytes": 5295510872,
+      "external_deferred_expert_bytes": 13841203200,
+      "logical_read_bytes": 5298623320,
+      "system_read_request_bytes": 5298630656,
+      "direct_read_bytes": 5298630656,
+      "buffered_read_bytes": 0,
+      "fallback_events": 0,
+      "read_syscalls": 819,
+      "file_stage_allocated_peak_bytes": 67108864,
+      "system_cache_last_minus_initial_bytes": -12910592
+    },
+    "runtime_reached_decode": "with LLAMA_BOOM_STREAM_EXPERTS=1, --load-mode dio, nonzero MoE cache and small context, the server initialized and began decode instead of failing at model load",
+    "moe_cache_observed_512mib": {
+      "device_cache_mib": 511.76,
+      "host_experts_mib": 13200.0,
+      "slots": 396,
+      "slots_percent": 3.9,
+      "tokens_worth_reported": 1.2,
+      "hits_before_failure": 0,
+      "misses_before_failure": 1033,
+      "uploaded_mib_before_failure": 1331.6,
+      "streamed_expert_reads": 2011
+    },
+    "vulkan_memory_report_512mib_verbose": {
+      "device_model_bytes": 1777373696,
+      "device_context_bytes": 615882752,
+      "device_total_bytes": 8589934592,
+      "device_free_bytes_after_load": 5300916352,
+      "host_model_bytes": 3518137216
+    }
+  },
+  "blocking_failure": {
+    "exact_error": "decode() failed: streamed MoE experts cannot be used without a cache lookup in layer 39: no slot map is available for this batch or layer",
+    "output_tokens": 0,
+    "reproduced_configurations": [
+      "512 MiB cache, batch/ubatch 8",
+      "768 MiB cache, batch/ubatch 8",
+      "1024 MiB cache, batch/ubatch 2"
+    ],
+    "other_diagnostic_failures": [
+      "default large prefill failed at layer 0 before microbatching/fit-off was used",
+      "batch/ubatch 1 hit common.cpp get_sub_batch failure before MoE execution",
+      "1 GiB cache with automatic fit/default large context failed Vulkan device-memory allocation; fixed small ctx/fit-off later removed that artifact",
+      "Windows Job commit cap 6 GiB caused ggml context allocation failure even though RSS peak was about 4.02 GiB; private commit includes driver/device allocations and cannot yet be attributed as RAM"
+    ]
+  },
+  "best_guarded_run_batch2_cache1024": {
+    "command_shape": "llama-cli hybrid model, prompt '2+2=', n=4, ctx=512, batch=2, ubatch=2, ngl=all, fit=off, load-mode=dio, moe-cache-mib=1024, temp=0, top-k=1",
+    "wall_seconds": 7.4818527000024915,
+    "peak_rss_bytes": 4024573952,
+    "peak_private_bytes": 7598391296,
+    "process_read_bytes_last_live_sample": 6393200487,
+    "physical_disk_integrated_read_bytes_approx": 6380408985,
+    "physical_disk_integrated_write_bytes_approx": 15987231,
+    "peak_process_read_bps": 2654215938.5712852,
+    "output_tokens": 0,
+    "guard": "physical RSS cap 6 GiB, system available-memory stop threshold 5 GiB, disk-free threshold 40 GiB, Job Object assigned; 8 GiB job commit ceiling used only because Windows commit mixes Vulkan/driver allocations and RSS remained below 4.03 GiB"
+  },
+  "interpretation": [
+    "Unbuffered direct-I/O loading is real on Windows: buffered fallback is zero and global file-cache telemetry does not increase.",
+    "Dense/non-expert weights still cost about 5.30 GiB of logical reads at load before any token; strict SSD and startup constraints remain far away.",
+    "The MoE cache design currently thrashes catastrophically for prefill: 396 slots at 512 MiB are only 1.2 tokens worth across 40 layers, and 1331.6 MiB was uploaded before failure with zero hits.",
+    "The layer-39 slot-map failure is structural/runtime-integration, not explained merely by increasing cache from 512 MiB to 1 GiB.",
+    "No output token was produced, so there is no RX570 generation speed measurement yet."
+  ],
+  "artifacts": [
+    "smoke_stream_b2_cache1024_guard.json",
+    "smoke_stream_b2_cache1024_stdout.log",
+    "smoke_stream_b2_cache1024_stderr.log",
+    "io_ledger.json",
+    "diag_cache512_verbose_stderr.log",
+    "diag_cache512_verbose_guard.json",
+    "smoke_stream_cache512_stdout.log"
+  ]
+}

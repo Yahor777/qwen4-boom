@@ -185,3 +185,18 @@ approximation insufficient (top-32 PCA of x = 42% variance; rank scaling shows s
 0.118->0.075 at 4x cost). Even cost-ignored full linear probe reaches only 0.074 vs oracle 0.0009.
 Direction: dynamic-width via input-prediction REJECTED; progressive-revelation execution is the only
 viable form found, and it needs custom kernel support (per-token channel gather) — execution-layout work.
+
+## Update 8 FINAL: progressive-selection width frontier (layer 10, exact test mixture rel)
+
+| k/512 | g-only (saves (1-k/512)*2/3 expert bytes) | fullh (saves (1-k/512)*1/3) |
+|---|---|---|
+| 128 | 0.2005 | 0.0696 |
+| 256 | 0.0651 (33.3% saving) | 0.0118 |
+| 320 | 0.0294 (25% saving) | 0.0038 |
+| 384 | 0.0094 (16.7% saving) | 0.0009 |
+| 448 | 0.0013 | 0.0001 |
+
+Operating-point significance: g-only k320 error 0.029 is BELOW the q3_K quantization error floor (0.038)
+at the same layer — width reduction is quality-wise cheaper than the quantization already accepted.
+But: needs per-token dynamic channel gather in kernels; benefit is execution-traffic only, package bytes
+unchanged; cascade/downstream effects unmeasured (local objective only).

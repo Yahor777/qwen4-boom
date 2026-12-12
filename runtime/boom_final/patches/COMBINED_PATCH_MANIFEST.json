@@ -1,0 +1,39 @@
+{
+  "schema": "qwen4boom.combined-llama-patch-manifest.v1",
+  "updated_utc": "2026-12-12T17:55:00Z",
+  "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+  "current_patch": {
+    "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+    "sha256": "5c0210a4def5f787afd77bb9f6708cc2c9f9a1a0e61268057a24f7e34893509d",
+    "size_bytes": 123251,
+    "linux_incremental_build": {
+      "targets": [
+        "llama-server",
+        "test-llama-moe-stream"
+      ],
+      "status": "PASS",
+      "scope": "compile validation only, not a runtime proof"
+    },
+    "windows_avx2_vulkan_build": {
+      "status": "PASS_COMPILE",
+      "scope": "full CMake Release build completed after fixes; this is compile validation only",
+      "binary_sha256": {
+        "llama-cli.exe": "7269b5d9b763267d5ed13e521dd947149b34a2454827e72c734158ccde19fe06",
+        "llama.dll": "b8461c02d8c21e0fa8266692260531bcd6c7e90e87b3313b5f78cc2bb5844fde",
+        "ggml-vulkan.dll": "23e99ff8d77f6ab1d0cb00d34541d2f5d27405cec7d544727e650e6c4d581157"
+      }
+    }
+  },
+  "previous_patch": {
+    "sha256": "1c57b55f735ca8b28e57790fc1626b13caf40d3842959c4dead5cc98118cb9d7",
+    "size_bytes": 121298,
+    "note": "historical hash used by earlier exactness/runtime manifests; those manifests are evidence for the binaries they actually measured and are not rewritten"
+  },
+  "delta_20261212_windows_streaming_fix": [
+    "tests/test-llama-moe-stream.cpp: use _putenv_s on Windows and setenv/unsetenv elsewhere so the full Windows build does not fail on POSIX-only environment functions",
+    "src/llama-model.cpp memory_breakdown no_alloc path: skip externally streamed tensor contexts that intentionally own no backend weight buffer instead of asserting bufs.size()==1",
+    "tests/CMakeLists.txt: build test-llama-moe-stream only on non-Windows because it links non-exported llama_file/model internals and cannot link against the Windows DLL build",
+    "llama-moe-cache.cpp: streamed-expert no-slot-map errors now report n_tokens, n_expert_used, max_batch, slot-map length, cache group and group slots for layer-39 diagnosis"
+  ],
+  "known_runtime_boundary": "Windows/RX570 streamed-expert execution reaches decode but still produces zero output tokens: layer 39 has no MoE-cache slot map. Direct-I/O loading itself is measured working. See results/boom_final/windows_streaming_rx570_20261212."
+}

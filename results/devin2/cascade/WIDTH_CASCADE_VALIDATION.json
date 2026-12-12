@@ -1,0 +1,666 @@
+{
+ "schema": "qwen4-boom.width-cascade-validation.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "scope_exact": "PILOT: emulation-based downstream validation of progressive width truncation injected in real BF16 forward pass via ggml tensor callback mutation of ffn_moe_swiglu output at layer 10 (single-layer sensitivity sweep L0/10/20/39 and multi-layer L0+10+20+39). Validation split ONLY (3 document-disjoint val docs, 768 trunc tokens each, 2048 scored tokens in 4x512 chunks). NOT full validation set, NOT test split. q3_K downstream quantization-noise control NOT measured (requires per-layer quantized GGUF conversion \u2014 emulation cost too high); instead negative control = random channel selection at same k, plus published local-error calibration k320 0.029 < q3_K 0.038 (same metric, layer 10).",
+ "model": {
+  "gguf_sha256_concat": "24362bfde7dce1e6447f67f25cdf6c0353a236290873dd7eb16cb28132b3c03a",
+  "gguf": "unsloth/Qwen4-35B-A3B-GGUF BF16 3-shard",
+  "perplexity_binary_sha256": "66faeec55c7f12f5d4663b79302fa5d2a7b7dfdfc27a43ec0ac66371db86f5b3",
+  "patch": "results/devin2/cascade/width_hook.patch",
+  "llamacpp_pinned": "fork with qwen4exp arch",
+  "runtime": "CPU-only AVX512 8-16 threads, mmap BF16, ctx 512, batch 512, kl-divergence paired mode vs exact BF16 baseline logits"
+ },
+ "validation_split": {
+  "docs": [
+   "doc001",
+   "doc007",
+   "doc011"
+  ],
+  "trunc_tokens_per_doc": 768,
+  "scored_tokens": 2047,
+  "note": "document-disjoint from train (used for importance calibration) and test (untouched); same docs/chunking across all configs; baseline logits paired"
+ },
+ "configs": {
+  "k256-gonly-L10": {
+   "mean_over_chunks": {
+    "ln_ratio_mean": 0.0035575000000000003,
+    "ln_ratio_unc_mean": 0.0108925,
+    "kld_mean": 0.013964999999999998,
+    "kld_unc_mean": 0.002,
+    "same_top_mean": 95.245,
+    "dp_rms_mean": 3.6105
+   },
+   "final_chunk": {
+    "chunk": 4,
+    "ppl": 2.5768,
+    "ppl_unc": 0.1466,
+    "ln_ratio": 0.00071,
+    "ln_ratio_unc": 0.00569,
+    "kld": 0.00862,
+    "kld_unc": 0.00102,
+    "dp_rms": 2.802,
+    "dp_rms_unc": 0.326,
+    "same_top": 95.686,
+    "same_top_unc": 0.636
+   },
+   "per_chunk": [
+    {
+     "chunk": 1,
+     "ppl": 3.6171,
+     "ppl_unc": 0.565,
+     "ln_ratio": 0.00669,
+     "ln_ratio_unc": 0.0195,
+     "kld": 0.02147,
+     "kld_unc": 0.00364,
+     "dp_rms": 4.85,
+     "dp_rms_unc": 0.722,
+     "same_top": 95.686,
+     "same_top_unc": 1.275
+    },
+    {
+     "chunk": 2,
+     "ppl": 3.426,
+     "ppl_unc": 0.3457,
+     "ln_ratio": 0.00417,
+     "ln_ratio_unc": 0.01102,
+     "kld": 0.01534,
+     "kld_unc": 0.00199,
+     "dp_rms": 3.721,
+     "dp_rms_unc": 0.483,
+     "same_top": 94.706,
+     "same_top_unc": 0.992
+    },
+    {
+     "chunk": 3,
+     "ppl": 2.7926,
+     "ppl_unc": 0.1997,
+     "ln_ratio": 0.00266,
+     "ln_ratio_unc": 0.00736,
+     "kld": 0.01043,
+     "kld_unc": 0.00135,
+     "dp_rms": 3.069,
+     "dp_rms_unc": 0.392,
+     "same_top": 94.902,
+     "same_top_unc": 0.796
+    },
+    {
+     "chunk": 4,
+     "ppl": 2.5768,
+     "ppl_unc": 0.1466,
+     "ln_ratio": 0.00071,
+     "ln_ratio_unc": 0.00569,
+     "kld": 0.00862,
+     "kld_unc": 0.00102,
+     "dp_rms": 2.802,
+     "dp_rms_unc": 0.326,
+     "same_top": 95.686,
+     "same_top_unc": 0.636
+    }
+   ]
+  },
+  "k320-gonly-L10": {
+   "mean_over_chunks": {
+    "ln_ratio_mean": -0.0020175,
+    "ln_ratio_unc_mean": 0.0082525,
+    "kld_mean": 0.00929,
+    "kld_unc_mean": 0.0013825,
+    "same_top_mean": 96.05399999999999,
+    "dp_rms_mean": 2.6065
+   },
+   "final_chunk": {
+    "chunk": 4,
+    "ppl": 2.5678,
+    "ppl_unc": 0.1455,
+    "ln_ratio": -0.00277,
+    "ln_ratio_unc": 0.00432,
+    "kld": 0.00613,
+    "kld_unc": 0.00079,
+    "dp_rms": 2.092,
+    "dp_rms_unc": 0.228,
+    "same_top": 96.373,
+    "same_top_unc": 0.586
+   },
+   "per_chunk": [
+    {
+     "chunk": 1,
+     "ppl": 3.5846,
+     "ppl_unc": 0.5527,
+     "ln_ratio": -0.00234,
+     "ln_ratio_unc": 0.0149,
+     "kld": 0.01312,
+     "kld_unc": 0.00216,
+     "dp_rms": 3.418,
+     "dp_rms_unc": 0.53,
+     "same_top": 96.863,
+     "same_top_unc": 1.094
+    },
+    {
+     "chunk": 2,
+     "ppl": 3.4062,
+     "ppl_unc": 0.3421,
+     "ln_ratio": -0.00161,
+     "ln_ratio_unc": 0.00827,
+     "kld": 0.01068,
+     "kld_unc": 0.00154,
+     "dp_rms": 2.691,
+     "dp_rms_unc": 0.348,
+     "same_top": 95.294,
+     "same_top_unc": 0.939
+    },
+    {
+     "chunk": 3,
+     "ppl": 2.7815,
+     "ppl_unc": 0.198,
+     "ln_ratio": -0.00135,
+     "ln_ratio_unc": 0.00552,
+     "kld": 0.00723,
+     "kld_unc": 0.00104,
+     "dp_rms": 2.225,
+     "dp_rms_unc": 0.282,
+     "same_top": 95.686,
+     "same_top_unc": 0.735
+    },
+    {
+     "chunk": 4,
+     "ppl": 2.5678,
+     "ppl_unc": 0.1455,
+     "ln_ratio": -0.00277,
+     "ln_ratio_unc": 0.00432,
+     "kld": 0.00613,
+     "kld_unc": 0.00079,
+     "dp_rms": 2.092,
+     "dp_rms_unc": 0.228,
+     "same_top": 96.373,
+     "same_top_unc": 0.586
+    }
+   ]
+  },
+  "k384-gonly-L10": {
+   "mean_over_chunks": {
+    "ln_ratio_mean": 0.00421,
+    "ln_ratio_unc_mean": 0.0070825,
+    "kld_mean": 0.008257500000000001,
+    "kld_unc_mean": 0.0012225,
+    "same_top_mean": 96.20075,
+    "dp_rms_mean": 2.3337499999999998
+   },
+   "final_chunk": {
+    "chunk": 4,
+    "ppl": 2.576,
+    "ppl_unc": 0.1473,
+    "ln_ratio": 0.0004,
+    "ln_ratio_unc": 0.00392,
+    "kld": 0.00546,
+    "kld_unc": 0.0007,
+    "dp_rms": 1.905,
+    "dp_rms_unc": 0.172,
+    "same_top": 95.98,
+    "same_top_unc": 0.615
+   },
+   "per_chunk": [
+    {
+     "chunk": 1,
+     "ppl": 3.6259,
+     "ppl_unc": 0.5683,
+     "ln_ratio": 0.00911,
+     "ln_ratio_unc": 0.01195,
+     "kld": 0.01116,
+     "kld_unc": 0.00189,
+     "dp_rms": 2.989,
+     "dp_rms_unc": 0.383,
+     "same_top": 97.647,
+     "same_top_unc": 0.951
+    },
+    {
+     "chunk": 2,
+     "ppl": 3.4275,
+     "ppl_unc": 0.348,
+     "ln_ratio": 0.00463,
+     "ln_ratio_unc": 0.00747,
+     "kld": 0.00974,
+     "kld_unc": 0.00137,
+     "dp_rms": 2.401,
+     "dp_rms_unc": 0.251,
+     "same_top": 95.882,
+     "same_top_unc": 0.881
+    },
+    {
+     "chunk": 3,
+     "ppl": 2.7927,
+     "ppl_unc": 0.2008,
+     "ln_ratio": 0.0027,
+     "ln_ratio_unc": 0.00499,
+     "kld": 0.00667,
+     "kld_unc": 0.00093,
+     "dp_rms": 2.04,
+     "dp_rms_unc": 0.206,
+     "same_top": 95.294,
+     "same_top_unc": 0.766
+    },
+    {
+     "chunk": 4,
+     "ppl": 2.576,
+     "ppl_unc": 0.1473,
+     "ln_ratio": 0.0004,
+     "ln_ratio_unc": 0.00392,
+     "kld": 0.00546,
+     "kld_unc": 0.0007,
+     "dp_rms": 1.905,
+     "dp_rms_unc": 0.172,
+     "same_top": 95.98,
+     "same_top_unc": 0.615
+    }
+   ]
+  },
+  "k320-random-L10(neg-ctrl)": {
+   "mean_over_chunks": {
+    "ln_ratio_mean": 0.014297499999999998,
+    "ln_ratio_unc_mean": 0.013212499999999999,
+    "kld_mean": 0.022539999999999998,
+    "kld_unc_mean": 0.0041425,
+    "same_top_mean": 94.4605,
+    "dp_rms_mean": 4.2255
+   },
+   "final_chunk": {
+    "chunk": 4,
+    "ppl": 2.5865,
+    "ppl_unc": 0.1478,
+    "ln_ratio": 0.00448,
+    "ln_ratio_unc": 0.00699,
+    "kld": 0.0143,
+    "kld_unc": 0.00209,
+    "dp_rms": 3.338,
+    "dp_rms_unc": 0.492,
+    "same_top": 94.706,
+    "same_top_unc": 0.701
+   },
+   "per_chunk": [
+    {
+     "chunk": 1,
+     "ppl": 3.7124,
+     "ppl_unc": 0.5871,
+     "ln_ratio": 0.0327,
+     "ln_ratio_unc": 0.02309,
+     "kld": 0.03313,
+     "kld_unc": 0.0076,
+     "dp_rms": 5.618,
+     "dp_rms_unc": 1.14,
+     "same_top": 96.078,
+     "same_top_unc": 1.218
+    },
+    {
+     "chunk": 2,
+     "ppl": 3.4545,
+     "ppl_unc": 0.3501,
+     "ln_ratio": 0.01245,
+     "ln_ratio_unc": 0.01365,
+     "kld": 0.02547,
+     "kld_unc": 0.00411,
+     "dp_rms": 4.349,
+     "dp_rms_unc": 0.746,
+     "same_top": 93.333,
+     "same_top_unc": 1.106
+    },
+    {
+     "chunk": 3,
+     "ppl": 2.8063,
+     "ppl_unc": 0.2016,
+     "ln_ratio": 0.00756,
+     "ln_ratio_unc": 0.00912,
+     "kld": 0.01726,
+     "kld_unc": 0.00277,
+     "dp_rms": 3.597,
+     "dp_rms_unc": 0.603,
+     "same_top": 93.725,
+     "same_top_unc": 0.877
+    },
+    {
+     "chunk": 4,
+     "ppl": 2.5865,
+     "ppl_unc": 0.1478,
+     "ln_ratio": 0.00448,
+     "ln_ratio_unc": 0.00699,
+     "kld": 0.0143,
+     "kld_unc": 0.00209,
+     "dp_rms": 3.338,
+     "dp_rms_unc": 0.492,
+     "same_top": 94.706,
+     "same_top_unc": 0.701
+    }
+   ]
+  },
+  "k320-gonly-L0": {
+   "mean_over_chunks": {
+    "ln_ratio_mean": 0.0170225,
+    "ln_ratio_unc_mean": 0.008794999999999999,
+    "kld_mean": 0.0142275,
+    "kld_unc_mean": 0.0022575,
+    "same_top_mean": 94.951,
+    "dp_rms_mean": 2.5582499999999997
+   },
+   "final_chunk": {
+    "chunk": 4,
+    "ppl": 2.5999,
+    "ppl_unc": 0.1506,
+    "ln_ratio": 0.00963,
+    "ln_ratio_unc": 0.005,
+    "kld": 0.00984,
+    "kld_unc": 0.00123,
+    "dp_rms": 2.171,
+    "dp_rms_unc": 0.202,
+    "same_top": 95.294,
+    "same_top_unc": 0.663
+   },
+   "per_chunk": [
+    {
+     "chunk": 1,
+     "ppl": 3.6948,
+     "ppl_unc": 0.5924,
+     "ln_ratio": 0.02795,
+     "ln_ratio_unc": 0.01419,
+     "kld": 0.01745,
+     "kld_unc": 0.00377,
+     "dp_rms": 2.972,
+     "dp_rms_unc": 0.315,
+     "same_top": 96.078,
+     "same_top_unc": 1.218
+    },
+    {
+     "chunk": 2,
+     "ppl": 3.4745,
+     "ppl_unc": 0.3575,
+     "ln_ratio": 0.01823,
+     "ln_ratio_unc": 0.00958,
+     "kld": 0.01765,
+     "kld_unc": 0.0024,
+     "dp_rms": 2.783,
+     "dp_rms_unc": 0.306,
+     "same_top": 93.922,
+     "same_top_unc": 1.059
+    },
+    {
+     "chunk": 3,
+     "ppl": 2.8196,
+     "ppl_unc": 0.2053,
+     "ln_ratio": 0.01228,
+     "ln_ratio_unc": 0.00641,
+     "kld": 0.01197,
+     "kld_unc": 0.00163,
+     "dp_rms": 2.307,
+     "dp_rms_unc": 0.249,
+     "same_top": 94.51,
+     "same_top_unc": 0.824
+    },
+    {
+     "chunk": 4,
+     "ppl": 2.5999,
+     "ppl_unc": 0.1506,
+     "ln_ratio": 0.00963,
+     "ln_ratio_unc": 0.005,
+     "kld": 0.00984,
+     "kld_unc": 0.00123,
+     "dp_rms": 2.171,
+     "dp_rms_unc": 0.202,
+     "same_top": 95.294,
+     "same_top_unc": 0.663
+    }
+   ]
+  },
+  "k320-gonly-L20": {
+   "mean_over_chunks": {
+    "ln_ratio_mean": 0.022137499999999997,
+    "ln_ratio_unc_mean": 0.008255,
+    "kld_mean": 0.0129575,
+    "kld_unc_mean": 0.0034125,
+    "same_top_mean": 95.28575000000001,
+    "dp_rms_mean": 3.21325
+   },
+   "final_chunk": {
+    "chunk": 4,
+    "ppl": 2.6,
+    "ppl_unc": 0.1511,
+    "ln_ratio": 0.00967,
+    "ln_ratio_unc": 0.00428,
+    "kld": 0.00696,
+    "kld_unc": 0.00166,
+    "dp_rms": 2.413,
+    "dp_rms_unc": 0.509,
+    "same_top": 95.98,
+    "same_top_unc": 0.615
+   },
+   "per_chunk": [
+    {
+     "chunk": 1,
+     "ppl": 3.7476,
+     "ppl_unc": 0.6032,
+     "ln_ratio": 0.04212,
+     "ln_ratio_unc": 0.01499,
+     "kld": 0.0229,
+     "kld_unc": 0.00649,
+     "dp_rms": 4.438,
+     "dp_rms_unc": 1.095,
+     "same_top": 94.902,
+     "same_top_unc": 1.38
+    },
+    {
+     "chunk": 2,
+     "ppl": 3.4875,
+     "ppl_unc": 0.3613,
+     "ln_ratio": 0.02197,
+     "ln_ratio_unc": 0.00824,
+     "kld": 0.01315,
+     "kld_unc": 0.00329,
+     "dp_rms": 3.303,
+     "dp_rms_unc": 0.742,
+     "same_top": 95.098,
+     "same_top_unc": 0.957
+    },
+    {
+     "chunk": 3,
+     "ppl": 2.8267,
+     "ppl_unc": 0.207,
+     "ln_ratio": 0.01479,
+     "ln_ratio_unc": 0.00551,
+     "kld": 0.00882,
+     "kld_unc": 0.00221,
+     "dp_rms": 2.699,
+     "dp_rms_unc": 0.606,
+     "same_top": 95.163,
+     "same_top_unc": 0.776
+    },
+    {
+     "chunk": 4,
+     "ppl": 2.6,
+     "ppl_unc": 0.1511,
+     "ln_ratio": 0.00967,
+     "ln_ratio_unc": 0.00428,
+     "kld": 0.00696,
+     "kld_unc": 0.00166,
+     "dp_rms": 2.413,
+     "dp_rms_unc": 0.509,
+     "same_top": 95.98,
+     "same_top_unc": 0.615
+    }
+   ]
+  },
+  "k320-gonly-L39": {
+   "mean_over_chunks": {
+    "ln_ratio_mean": -0.00021500000000000035,
+    "ln_ratio_unc_mean": 0.0051925,
+    "kld_mean": 0.0041600000000000005,
+    "kld_unc_mean": 0.000625,
+    "same_top_mean": 96.6585,
+    "dp_rms_mean": 2.701
+   },
+   "final_chunk": {
+    "chunk": 4,
+    "ppl": 2.5836,
+    "ppl_unc": 0.1464,
+    "ln_ratio": 0.00336,
+    "ln_ratio_unc": 0.00327,
+    "kld": 0.00379,
+    "kld_unc": 0.00053,
+    "dp_rms": 2.611,
+    "dp_rms_unc": 0.34,
+    "same_top": 95.784,
+    "same_top_unc": 0.629
+   },
+   "per_chunk": [
+    {
+     "chunk": 1,
+     "ppl": 3.5485,
+     "ppl_unc": 0.5428,
+     "ln_ratio": -0.01246,
+     "ln_ratio_unc": 0.00693,
+     "kld": 0.00205,
+     "kld_unc": 0.00025,
+     "dp_rms": 1.738,
+     "dp_rms_unc": 0.206,
+     "same_top": 99.608,
+     "same_top_unc": 0.392
+    },
+    {
+     "chunk": 2,
+     "ppl": 3.4283,
+     "ppl_unc": 0.3441,
+     "ln_ratio": 0.00484,
+     "ln_ratio_unc": 0.00631,
+     "kld": 0.00616,
+     "kld_unc": 0.00102,
+     "dp_rms": 3.528,
+     "dp_rms_unc": 0.499,
+     "same_top": 96.471,
+     "same_top_unc": 0.818
+    },
+    {
+     "chunk": 3,
+     "ppl": 2.7947,
+     "ppl_unc": 0.1989,
+     "ln_ratio": 0.0034,
+     "ln_ratio_unc": 0.00426,
+     "kld": 0.00464,
+     "kld_unc": 0.0007,
+     "dp_rms": 2.927,
+     "dp_rms_unc": 0.403,
+     "same_top": 94.771,
+     "same_top_unc": 0.805
+    },
+    {
+     "chunk": 4,
+     "ppl": 2.5836,
+     "ppl_unc": 0.1464,
+     "ln_ratio": 0.00336,
+     "ln_ratio_unc": 0.00327,
+     "kld": 0.00379,
+     "kld_unc": 0.00053,
+     "dp_rms": 2.611,
+     "dp_rms_unc": 0.34,
+     "same_top": 95.784,
+     "same_top_unc": 0.629
+    }
+   ]
+  },
+  "k320-gonly-multi-L0+10+20+39": {
+   "mean_over_chunks": {
+    "ln_ratio_mean": 0.0066175,
+    "ln_ratio_unc_mean": 0.011405,
+    "kld_mean": 0.02485,
+    "kld_unc_mean": 0.004245,
+    "same_top_mean": 92.32825000000001,
+    "dp_rms_mean": 4.6515
+   },
+   "final_chunk": {
+    "chunk": 4,
+    "ppl": 2.5923,
+    "ppl_unc": 0.1478,
+    "ln_ratio": 0.00671,
+    "ln_ratio_unc": 0.00662,
+    "kld": 0.01725,
+    "kld_unc": 0.00242,
+    "dp_rms": 4.013,
+    "dp_rms_unc": 0.553,
+    "same_top": 92.843,
+    "same_top_unc": 0.808
+   },
+   "per_chunk": [
+    {
+     "chunk": 1,
+     "ppl": 3.5837,
+     "ppl_unc": 0.5567,
+     "ln_ratio": -0.00259,
+     "ln_ratio_unc": 0.01752,
+     "kld": 0.02997,
+     "kld_unc": 0.00659,
+     "dp_rms": 4.723,
+     "dp_rms_unc": 0.67,
+     "same_top": 94.51,
+     "same_top_unc": 1.429
+    },
+    {
+     "chunk": 2,
+     "ppl": 3.458,
+     "ppl_unc": 0.3494,
+     "ln_ratio": 0.01348,
+     "ln_ratio_unc": 0.01287,
+     "kld": 0.03084,
+     "kld_unc": 0.00476,
+     "dp_rms": 5.404,
+     "dp_rms_unc": 0.815,
+     "same_top": 90.98,
+     "same_top_unc": 1.27
+    },
+    {
+     "chunk": 3,
+     "ppl": 2.81,
+     "ppl_unc": 0.2013,
+     "ln_ratio": 0.00887,
+     "ln_ratio_unc": 0.00861,
+     "kld": 0.02134,
+     "kld_unc": 0.00321,
+     "dp_rms": 4.466,
+     "dp_rms_unc": 0.66,
+     "same_top": 90.98,
+     "same_top_unc": 1.036
+    },
+    {
+     "chunk": 4,
+     "ppl": 2.5923,
+     "ppl_unc": 0.1478,
+     "ln_ratio": 0.00671,
+     "ln_ratio_unc": 0.00662,
+     "kld": 0.01725,
+     "kld_unc": 0.00242,
+     "dp_rms": 4.013,
+     "dp_rms_unc": 0.553,
+     "same_top": 92.843,
+     "same_top_unc": 0.808
+    }
+   ]
+  }
+ },
+ "controls": {
+  "negative_control_random_k320_l10": "random channel selection same k/layer: validates selection mechanism \u2014 KLD 2.3x worse than importance selection (chunk4: 0.01430 vs 0.00613)",
+  "positive_control_q3k_downstream": "NOT MEASURED \u2014 emulation cost too high (per-layer quantized conversion). Proxy: local mixture rel error ordering k320 0.029 < q3_K 0.038 at layer 10 (H7 measurement, same metric) implies width-k320 noise magnitude below accepted quantization noise at injection point.",
+  "ordering_validation": "KLD monotone in k at L10: k384 0.00546 < k320 0.00613 < k256 0.00862 \u2014 hook mechanics validated"
+ },
+ "threshold_rationale": {
+  "pass_definition": "PASS cascade if multi-layer ln(PPL ratio) < +0.02 (+2%) with paired CI not overlapping worse-than-2%, AND KLD small relative to known-rejected quantization noise scale (denseq3 KLD 0.533 rejected in PR55) \u2014 operational: KLD < 0.02 at final chunk.",
+  "note": "thresholds chosen a-posteriori-transparent: stated explicitly, not fitted to a desired verdict; degradation this small must be weighed against 25% expert-traffic saving by integrator"
+ },
+ "verdict": {
+  "multi_k320": {
+   "ln_ppl_ratio_final": 0.00671,
+   "unc": 0.00662,
+   "kld_final": 0.01725,
+   "kld_unc": 0.00242,
+   "ppl_pass": true,
+   "kld_pass": true,
+   "verdict": "PASS_WITH_CAVEATS",
+   "detail": "multi-layer k320 at 4/40 layers: PPL degradation +0.67%\u00b10.66% (final chunk, ~1sigma) and +0.9-1.3% mean over chunks; KLD 0.017-0.031 per chunk \u2014 real but small noise; single-layer heterogeneity large: L0/L20 significant +1% PPL degradation, L10/L39 neutral. Recommendation: k384 or layer-selective application; cascading is sub-additive in KLD (multi 0.017 < sum of singles 0.027)."
+  },
+  "selection_mechanism": "VALIDATED \u2014 importance selection beats random 2.3x in KLD at identical bytes/k"
+ },
+ "baseline_ppl": 2.5749,
+ "baseline_ppl_unc": 0.14658
+}

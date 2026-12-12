@@ -15,7 +15,7 @@ Default prefill uses tiled attention while long decode uses split-KV attention w
 
 ## Preliminary speed, cloud only
 
-Native AVX512 NTH12 first run: default 73.21 ms/token, fixedsplit 74.94, exactfull 82.31. AVX2 NTH12 first run: default 86.22 ms/token, fixedsplit 69.42, exactfull 76.45. These are single-run diagnostics with significant variance and are not Ryzen/RX570 or speed proof.
+Pinned AVX2 NTH12 repeated medians after 768-token prefill show no large single-token penalty: batch1 scans are default 68.372 ms, exactfull 67.395 ms, fixedsplit 67.486 ms. Verification-like scans scale substantially with width: batch2 default 107.391 ms versus fixedsplit 111.483 ms; batch3 default 146.494 ms versus fixedsplit 149.557 ms. Thus exactness infrastructure is near decode cost parity, but multi-token verification remains expensive. These are cloud diagnostics only, not Ryzen/RX570 or speed proof.
 
 ## Cost and limitations
 

@@ -41,7 +41,7 @@ def main():
  ap.add_argument('--port',type=int,default=18640)
  ap.add_argument('--ctx',type=int,default=2048)
  ap.add_argument('--threads',type=int,default=8)
- ap.add_argument('--extra',nargs='*',default=[])
+ ap.add_argument('--extra',nargs=argparse.REMAINDER,default=[])
  args=ap.parse_args()
  env=dict(os.environ)
  cmd=[args.bin,'-m',args.model,'--host','127.0.0.1','--port',str(args.port),'-c',str(args.ctx),'-t',str(args.threads),'-ngl','0','--parallel','1','--no-webui','--log-disable']+args.extra
@@ -62,7 +62,11 @@ def main():
   try:proc.wait(15)
   except Exception:proc.kill()
   log.close()
- res={'schema':'qwen4boom.candidate-9x256-eval.v1','status':'MEASURED_SINGLE_REQUEST_CLOUD_OR_HOST_NOT_RX570_UNLESS_HOST_IS_RX570','model':args.model,'model_sha256':args.model_sha256,'binary':args.bin,'binary_sha256':sha256_file(args.bin),'server_cmd':cmd,'env_controls':{k:env.get(k) for k in sorted(env) if k.startswith('GGML_CPU_')},'tag':args.tag,'rows':rows,'server_log':log_path}
+ components=[]
+ for name in ['libggml-cpu.so','libggml.so','libllama.so','libllama-common.so','libllama-server-impl.so']:
+  path=os.path.join(os.path.dirname(args.bin),name)
+  if os.path.exists(path):components.append({'path':path,'sha256':sha256_file(path),'size_bytes':os.path.getsize(path)})
+ res={'schema':'qwen4boom.candidate-9x256-eval.v1','status':'MEASURED_SINGLE_REQUEST_CLOUD_OR_HOST_NOT_RX570_UNLESS_HOST_IS_RX570','model':args.model,'model_sha256':args.model_sha256,'binary':args.bin,'binary_sha256':sha256_file(args.bin),'binary_components':components,'server_cmd':cmd,'env_controls':{k:env.get(k) for k in sorted(env) if k.startswith('GGML_CPU_')},'tag':args.tag,'rows':rows,'server_log':log_path}
  json.dump(res,open(args.out,'w'),indent=2)
  print(json.dumps({'tag':args.tag,'rows':len(rows),'token_hashes':{r['id']+':r'+str(r['repeat']):r['token_sha256'] for r in rows}},indent=2))
 
