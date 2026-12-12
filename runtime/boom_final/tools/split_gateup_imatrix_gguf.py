@@ -64,6 +64,9 @@ def main():
             source = by_name[t['source_name']]
             copy_chunks(dst, src, t['bytes'], data_start + source['offset'])
             cur += t['bytes']
+        final_pad = align(cur, alignment) - cur
+        if final_pad:
+            dst.write(b'\0' * final_pad)
     os.replace(args.output + '.tmp', args.output)
     print({'output': args.output, 'size': os.path.getsize(args.output), 'input_tensors': nt, 'output_tensors': nt + n_split, 'split_entries': n_split})
 

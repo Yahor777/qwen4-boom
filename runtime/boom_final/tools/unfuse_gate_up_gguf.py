@@ -174,6 +174,9 @@ def main():
                     pos = src_base + expert * fused_per_expert + which * half_per_expert
                     copy_chunks(dst, src, half_per_expert, pos)
             cur += t['bytes']
+        final_pad = align(cur, alignment) - cur
+        if final_pad:
+            dst.write(b'\0' * final_pad)
     os.replace(tmp, args.output)
     print({
         'output': args.output,

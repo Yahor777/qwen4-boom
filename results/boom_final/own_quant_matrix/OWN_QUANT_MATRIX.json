@@ -218,6 +218,21 @@
       "heldout_ppl": 7.743,
       "heldout_ppl_stderr": 0.41484,
       "note": "REJECTED: replacing the shared Q5_K output head with IQ1_S saves 252MB and would speed MTP logits, but causes severe target quality loss; output head is highly sensitive"
+    },
+    {
+      "label": "own_reverse_karlex_fused_denseq6_pleq1_bfimatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-karlexiq-denseq6-pleq1-bfimatrix.gguf",
+      "artifact_status": "deleted_after_measurement_to_preserve_disk; hash and metrics retained",
+      "size_bytes": 16413343360,
+      "sha256": "e329c7a43d7a078f2365afc70d3f8d6bed3fc519b049b4f7d212555333a91aad",
+      "heldout_ppl": 6.0054,
+      "heldout_ppl_stderr": 0.29827,
+      "teacher_kld_mean_2chunk": 0.274529,
+      "teacher_same_top_percent_2chunk": 82.353,
+      "active_weight_mib_per_token": 1996.379,
+      "package_with_q8_mmproj_bytes": 17027547888,
+      "package_headroom_bytes": 2972452112,
+      "note": "fused gate/up reverse-KarLex allocation with BF16 teacher imatrix; did not reproduce KarLex quality (PPL 6.0054 vs 5.6884), motivating the unfused gate/up control"
     }
   ],
   "interpretation": [
@@ -287,7 +302,7 @@
     ],
     "interpretation": "BF16 teacher imatrix improves fidelity monotonically versus q2-derived imatrix and is clearly closer to the original than KarLex on this paired two-chunk probe, even though full-heldout PPL differences are small/noisy"
   },
-  "updated_utc": "2026-12-12T03:52:46Z",
+  "updated_utc": "2026-12-12T04:08:36Z",
   "controlled_cold_speed_256x3": {
     "method": "Linux coordinator llama-server, temperature0/top_k1, 256 generated tokens, 3 task types x3 repeats, posix_fadvise cold model cache, threads4, CPU backend; Linux evidence, not RX570",
     "items": [
@@ -340,5 +355,32 @@
     "exact_sequence_result": "all fixed/adaptive/integrated/external MTP variants produced content hashes different from the deterministic no-spec target on all three task types; therefore token-ID exactness fails by necessity and MTP is not release-default",
     "mtp_decision": "REJECTED_DEFAULT: integrated fixed MTP decode 6.609 vs 7.298 tok/s no-spec; server adaptive 5.610; external full draft 5.772; none exact",
     "q3d6_vs_q3d4": "q3d6 decode 6.288 vs q3d4 7.298 tok/s; q3d6 retained as quality-first fallback while unfused IQ experiments are measured"
+  },
+  "q3d6_final_active_weight_byte_accounting": {
+    "method": "GGUF tensor byte accounting for Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf; routed bytes assume top-8 expert selection and count 8/256 of each routed expert tensor per token",
+    "tensor_bytes": {
+      "embed_output": 635699200,
+      "dense_other": 1341231616,
+      "ple_table": 2880064512,
+      "routed_down": 4613734400,
+      "shared_expert": 86507520,
+      "routed_gateup": 9227468800
+    },
+    "routed_mib_per_token": 412.5,
+    "shared_expert_mib_per_token": 82.5,
+    "dense_embed_mib_per_token_if_not_memory_resident": 1967.84814453125,
+    "routed_read_at_100toks_gibps": 39.316,
+    "strict_ssd_budget_mib_per_token": 1.0,
+    "conclusion": "Even perfect expert caching cannot make the ordinary routed layout viable under strict RAM/SSD limits; fixed low-k collapses quality in prior controls. This is a physical execution-layout constraint, not a cache-tuning issue."
+  },
+  "strict_ssd_impossibility_accounting": {
+    "expert_weight_elements_touched_per_token_top8": 1006632960,
+    "ideal_1bit_expert_read_mib_per_token_top8": 120.0,
+    "ideal_1bit_expert_read_mib_per_token_top1": 15.0,
+    "required_bits_per_element_for_1mib_per_token_top8": 0.008333333333333333,
+    "measured_q3d6_routed_mib_per_token": 412.5,
+    "measured_karlex_routed_mib_per_token": 341.5,
+    "offline_oracle_result": "Belady oracle on real routing traces remained tens-hundreds MiB/token at 512-1536MiB cache, far above 1MiB/token",
+    "conclusion": "100 tok/s at 100MB/s SSD implies 1MiB/token. Even perfect 1-bit quantization of every routed expert weight would need 120MiB/token at top-8 before dense/output/shared-expert traffic. Without changing Qwen4-35B-A3B architecture or constraints, this gate is physically unreachable; cache reuse does not close the gap on measured traces."
   }
 }

@@ -97,6 +97,8 @@ def main():
    pad=t['new_offset']-cur
    if pad: dst.write(b'\0'*pad); cur+=pad
    copy_chunks(dst,src,t['bytes'],data_start+t['offset']); cur+=t['bytes']
+  final_pad=align(cur,alignment)-cur
+  if final_pad: dst.write(b'\0'*final_pad)
  os.replace(args.output+'.tmp',args.output)
  print({'output':args.output,'size':os.path.getsize(args.output),'tensors':len(ordered),'removed_nextn_tensors':removed})
 if __name__=='__main__': main()
