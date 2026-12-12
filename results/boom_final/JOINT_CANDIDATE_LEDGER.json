@@ -24,9 +24,28 @@
       "boundary": "runtime binary/source provisioning not separately packaged here"
     },
     "quality_near_bf16": {
-      "status": "UNVERIFIED_WITH_NEGATIVE_SURROGATE_EVIDENCE",
+      "status": "FAIL_MEASURED_PAIRED_TEACHER_GAP_INDEPENDENTLY_REPLICATED",
       "active_candidate_measured_ppl_ctx2048_mixed": 2.6476,
-      "boundary": "same-artifact production active fallback PPL measured locally on mixed_activation_calib_large ctx2048, but no BF16 paired teacher comparison on identical chunks yet; prior reduced/surrogate candidate comparisons are not evidence for this exact artifact. Devin2 KLX measurement is legacy control, not final active candidate."
+      "ready_profile_heldout_ppl": 5.8641,
+      "bf16_teacher_heldout_ppl": 5.4098,
+      "teacher_kld_mean_2chunk": 0.21778,
+      "teacher_same_top_percent_2chunk": 85.098,
+      "karlex_legacy_teacher_kld_mean": 0.303424,
+      "boundary": "runtime/boom_final/ready_profile.json contains exact active-artifact paired BF16-teacher measurements. They show a real quality gap, so near/noninferior BF16 is not passed. Separate local mixed-corpus PPL 2.6476 is not comparable to the ready-profile heldout PPL because corpus/context differ.",
+      "domain_tail_evidence": "Devin2 reduced-vs-reduced paired matrix shows 24x downstream heterogeneity; Polish/Russian/code tails worst. Coverage gap: no dedicated reasoning document.",
+      "independent_replication": {
+        "artifact": "results/devin2/cascade/ACTIVE_CANDIDATE_REPLICATION.json",
+        "active_hybrid_teacher_kld_mean": 0.2533,
+        "ud_q3_control_same_runtime_kld_mean": 0.0586,
+        "active_over_ud_q3_factor": 4.3,
+        "domain_kld": {
+          "english": 0.426,
+          "json_tool": 0.01,
+          "polish": 0.359,
+          "russian": 0.217
+        },
+        "runtime_boundary": "stock pinned runtime cannot load artifact; patched required runtime used for both candidate and BF16 teacher; trunk layers 0-39 execute indexer/QSA/hc in both runtimes, only blk.40 MTP unused"
+      }
     },
     "speed_single_request": {
       "required_accepted_tokens_per_second": 100,
@@ -113,5 +132,6 @@
     "results/boom_final/coordinator_cuda_b65086/REAL_MEMORY_SCALING.json",
     "results/boom_final/windows_rx570/RX570_SPEED_RESOURCE_SUMMARY.json",
     "results/boom_final/windows_rx570/hybrid_final_PARALLEL_ISOLATION.json"
-  ]
+  ],
+  "updated_utc": "2026-12-12T23:07:35Z"
 }

@@ -1,0 +1,43 @@
+{
+  "schema": "qwen4boom.compact-student-resource-arithmetic.v1",
+  "created_utc": "2026-12-12T23:04:24Z",
+  "status": "ANALYTIC_DESIGN_BOUNDARY_NOT_MEASURED_TARGET_PROOF",
+  "hardware_assumptions": {
+    "rx570_theoretical_memory_bandwidth_bytes_per_second": 224000000000,
+    "rx570_fp32_peak_flops_approx": 5095000000000,
+    "note": "public Polaris RX570 class specification; exact owner card clocks/backend utilization unmeasured. Treat as optimistic upper bound, not target measurement."
+  },
+  "strict_derived_budgets_at_100_accepted_tokens_per_second": {
+    "physical_ssd_bytes_per_accepted_token": 1000000,
+    "theoretical_rx570_memory_scan_bytes_per_trunk_token_at_100_percent_bandwidth": 2240000000,
+    "plausible_scan_bytes_per_trunk_token_at_70_percent_bandwidth": 1568000000,
+    "plausible_scan_bytes_per_trunk_token_at_50_percent_bandwidth": 1120000000
+  },
+  "current_fallback": {
+    "logical_active_weight_bytes_per_token": 2209911612.8,
+    "theoretical_max_tokens_per_second_from_scan_alone_at_224gbps": 101.37,
+    "interpretation": "Even if all active fallback weights were resident in VRAM with zero streaming and zero KV/activation overhead, the current active-byte scan consumes essentially the entire theoretical RX570 memory bandwidth at 100 tok/s. Realistic utilization, dequant overhead, KV/state, vision and driver work make strict speed impossible for this topology. MTP verification could amortize weight scans across multiple drafted positions only if acceptance is high and rollback/exactness holds."
+  },
+  "prefix_derivative_reference_points": {
+    "prefix8_analytic_active_scan_bytes_per_token_upper_no_mtp": 727181824,
+    "prefix8_file_bytes": 6969796384,
+    "prefix8_nonple_resident_candidate_bytes": 3726764544,
+    "prefix8_ple_packed_bytes": 3232072536,
+    "prefix8_zero_training_ppl_mixed_ctx512": 105908.3452,
+    "prefix32_zero_training_ppl_mixed_ctx512": 11973.2199,
+    "teacher_full40_mixed_ppl_same_chunks": 3.9487,
+    "interpretation": "Depth-reduced derivatives have scan volumes in a physically interesting range, but their resident footprint still exceeds VRAM because PLE/experts were copied without architectural redesign, and zero-training quality is catastrophic. They are substrates for distillation research, not candidates."
+  },
+  "design_implications": {
+    "active_scan_target": "A strict-speed derivative likely needs <=1.1-1.6 GB/token effective scan before multi-token amortization, or <=2.24 GB/token with perfect bandwidth plus high-acceptance MTP.",
+    "resident_capacity_target": "All per-token weights plus compressed context/vision/runtime state must fit the same <=3 GiB VRAM and <=2 GiB RAM joint ledger. Package size alone is insufficient.",
+    "state_target": "Exact production persistent state measured at 3023.4 MiB for one 128K sequence already exceeds total RAM; exact dense-KV long context is architecturally closed.",
+    "quality_risk": "No evidence yet that a <=3 GiB resident student can be near/nonninferior to Qwen4-35B-A3B BF16. Teacher-logit distillation of architecturally small blocks is the open experiment, not a validated solution."
+  },
+  "falsified_nonpaths": [
+    "representation-only compression of the existing 320 routed expert reads/token",
+    "packed QSA as persistent-memory reduction",
+    "zero-training depth truncation and affine/lowrank stitching",
+    "simple dense SwiGLU replacement of conditional routed MoE at current screen quality"
+  ]
+}
