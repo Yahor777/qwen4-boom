@@ -1,0 +1,82 @@
+{
+  "context_totals": {
+    "128Ki": {
+      "derived_bf16_kv_plus_compact_distinct_slot_indexer_scenario_bytes": 3103784960,
+      "derived_bf16_kv_plus_current_double_width_indexer_scenario_bytes": 3355443200,
+      "indexer_compact_distinct_slots_bytes": 419430400,
+      "indexer_current_double_width_bytes": 671088640,
+      "indexer_saving_bytes": 251658240,
+      "owner_q4_layout_warning_total_bytes": 943718400,
+      "tensor_bf16_kv_only_bytes_layout_reference": 2684354560,
+      "tensor_bf16_kv_plus_single_row_indexer_upper_reference_bytes": 3019898880,
+      "tokens": 131072
+    },
+    "1Mi": {
+      "derived_bf16_kv_plus_compact_distinct_slot_indexer_scenario_bytes": 24830279680,
+      "derived_bf16_kv_plus_current_double_width_indexer_scenario_bytes": 26843545600,
+      "indexer_compact_distinct_slots_bytes": 3355443200,
+      "indexer_current_double_width_bytes": 5368709120,
+      "indexer_saving_bytes": 2013265920,
+      "owner_q4_layout_warning_total_bytes": 7549747200,
+      "tensor_bf16_kv_only_bytes_layout_reference": 21474836480,
+      "tensor_bf16_kv_plus_single_row_indexer_upper_reference_bytes": 24159191040,
+      "tokens": 1048576
+    }
+  },
+  "interpretation": {
+    "compact_formula": "2560*(T+ceil(T/4)) bytes across 10 QSA layers = raw T rows plus one pooled row per complete block reservation",
+    "legacy_formula": "5120*T bytes across 10 QSA layers = raw|pooled double-width row for every token",
+    "q4_warning_boundary": "the owner 7200 B/token warning is reported as a total layout-specific reference; this artifact does not decompose it or subtract indexer savings without owner layout detail"
+  },
+  "layout_boundary": "layout-specific prototype; owner q4 warning and tensor BF16 reference are distinct references and are not merged into a universal claim",
+  "measured_child_processes": {
+    "compact": {
+      "analytical_data_bytes": 26214400,
+      "analytical_total_with_crc32_metadata_bytes": 26624000,
+      "crc32_metadata_bytes": 409600,
+      "integrity_verified": true,
+      "kind": "compact",
+      "kpool": 4,
+      "layers": 10,
+      "rss_after_bytes": 55177216,
+      "rss_before_bytes": 28434432,
+      "rss_delta_bytes": 26742784,
+      "tokens": 8192,
+      "write_count": 81920
+    },
+    "legacy": {
+      "analytical_data_bytes": 41943040,
+      "analytical_total_with_crc32_metadata_bytes": 41943040,
+      "crc32_metadata_bytes": 0,
+      "kind": "legacy",
+      "layers": 10,
+      "rss_after_bytes": 70430720,
+      "rss_before_bytes": 28442624,
+      "rss_delta_bytes": 41988096,
+      "tokens": 8192,
+      "write_count": 163840
+    }
+  },
+  "measured_memory_comparison": {
+    "compact_analytical_data_bytes": 26214400,
+    "compact_analytical_total_with_crc32_metadata_bytes": 26624000,
+    "compact_rss_delta_bytes": 26742784,
+    "compact_rss_delta_over_analytical_total_bytes": 118784,
+    "legacy_analytical_data_bytes": 41943040,
+    "legacy_rss_delta_bytes": 41988096,
+    "legacy_rss_delta_over_analytical_data_bytes": 45056,
+    "logical_data_saving_bytes": 15728640,
+    "measured_rss_delta_saving_bytes": 15245312
+  },
+  "references": {
+    "compact_indexer_asymptotic_bytes_per_token_per_sequence": 3200,
+    "current_double_width_indexer_bytes_per_token_per_sequence": 5120,
+    "owner_q4_layout_warning_bytes_per_token_per_sequence": 7200,
+    "owner_q4_warning_status": "layout-specific q4_0 K/V plus indexer estimate from independent audit; recurrent state and overhead excluded",
+    "tensor_bf16_kv_bytes_per_token_per_sequence": 20480,
+    "tensor_bf16_single_row_indexer_bytes_per_token_per_sequence": 2560,
+    "tensor_bf16_upper_reference_bytes_per_token_per_sequence": 23040
+  },
+  "schema": "qwen4boom.qsa-compact-layout-measurement.v1",
+  "status": "PASS_CPU_LAYOUT_CONTROL_NOT_RUNTIME_INTEGRATION"
+}

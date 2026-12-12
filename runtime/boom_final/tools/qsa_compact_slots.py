@@ -7,6 +7,10 @@ Python prototype, not a llama.cpp CUDA/Vulkan cache integration.
 """
 from __future__ import annotations
 
+from array import array
+import sys
+import zlib
+
 import numpy as np
 
 try:
@@ -22,17 +26,35 @@ class QSACompactError(RuntimeError):
     pass
 
 
+class QSACompactCorruptionError(QSACompactError):
+    pass
+
+
 class CompactQSAIndexSlots:
     """Per-layer compact indexer storage: T raw slots + ceil(T/kpool) pooled slots."""
 
-    def __init__(self, *, tokens: int, layers: int = 10, kpool: int = 4):
+    def __init__(self, *, tokens: int, layers: int = 10, kpool: int = 4, integrity: bool = False, max_bytes: int | None = None):
         if tokens < 0 or layers <= 0 or kpool <= 0:
             raise QSACompactError("invalid tokens/layers/kpool")
+        if tokens > sys.maxsize // max(1, INDEXER_ROW_BYTES):
+            raise QSACompactError("raw slot byte count overflows the host size type")
+        pools = pooled_count(tokens, kpool)
+        if pools > sys.maxsize // max(1, INDEXER_ROW_BYTES):
+            raise QSACompactError("pooled slot byte count overflows the host size type")
+        raw_bytes = tokens * INDEXER_ROW_BYTES * layers
+        pooled_bytes = pools * INDEXER_ROW_BYTES * layers
+        crc_bytes = (tokens + pools) * 4 * layers if integrity else 0
+        total_bytes = raw_bytes + pooled_bytes + crc_bytes
+        if max_bytes is not None and total_bytes > max_bytes:
+            raise QSACompactError(f"compact QSA allocation of {total_bytes} bytes exceeds the {max_bytes}-byte budget")
         self.tokens = tokens
         self.layers = layers
         self.kpool = kpool
+        self.integrity = integrity
         self.raw = [bytearray(tokens * INDEXER_ROW_BYTES) for _ in range(layers)]
-        self.pooled = [bytearray(pooled_count(tokens, kpool) * INDEXER_ROW_BYTES) for _ in range(layers)]
+        self.pooled = [bytearray(pools * INDEXER_ROW_BYTES) for _ in range(layers)]
+        self.raw_crc = [array("I", bytes(4*tokens)) for _ in range(layers)] if integrity else []
+        self.pooled_crc = [array("I", bytes(4*pools)) for _ in range(layers)] if integrity else []
         self.appended = [0] * layers
         self.complete_pools = [0] * layers
         self.write_count = 0
@@ -43,6 +65,12 @@ class CompactQSAIndexSlots:
 
     def expected_bytes(self) -> int:
         return compact_indexer_bytes(self.tokens, kpool=self.kpool, layers=self.layers)
+
+    def metadata_bytes(self) -> int:
+        return sum(len(x) * x.itemsize for x in self.raw_crc) + sum(len(x) * x.itemsize for x in self.pooled_crc)
+
+    def total_allocated_bytes(self) -> int:
+        return self.allocated_bytes + self.metadata_bytes()
 
     def legacy_bytes(self) -> int:
         return legacy_indexer_bytes(self.tokens, layers=self.layers)
@@ -76,6 +104,8 @@ class CompactQSAIndexSlots:
             raise QSACompactError("raw packed row size mismatch")
         off = self.raw_offset(layer, token)
         self.raw[layer][off:off + INDEXER_ROW_BYTES] = raw_bytes
+        if self.integrity:
+            self.raw_crc[layer][token] = zlib.crc32(raw_bytes)
         self.write_count += 1
         self.appended[layer] += 1
         if self.appended[layer] % self.kpool == 0:
@@ -84,7 +114,10 @@ class CompactQSAIndexSlots:
             block = np.stack([self.read_key_f16(layer, i) for i in range(start, start + self.kpool)])
             pooled = block.astype(np.float32).mean(axis=0, dtype=np.float32).astype(np.float16)
             poff = self.pooled_offset(layer, pool)
-            self.pooled[layer][poff:poff + INDEXER_ROW_BYTES] = pooled.astype("<f2").tobytes()
+            pooled_bytes = pooled.astype("<f2").tobytes()
+            self.pooled[layer][poff:poff + INDEXER_ROW_BYTES] = pooled_bytes
+            if self.integrity:
+                self.pooled_crc[layer][pool] = zlib.crc32(pooled_bytes)
             self.complete_pools[layer] = pool + 1
         return token
 
@@ -112,6 +145,9 @@ class CompactQSAIndexSlots:
             start = prefix_pools * INDEXER_ROW_BYTES
             end = old_complete * INDEXER_ROW_BYTES
             self.pooled[layer][start:end] = b"\0" * (end - start)
+            if self.integrity:
+                for pool in range(prefix_pools, old_complete):
+                    self.pooled_crc[layer][pool] = 0
         self.appended[layer] = new_tokens
         self.complete_pools[layer] = prefix_pools
 
@@ -132,6 +168,23 @@ class CompactQSAIndexSlots:
         if token < 0 or token >= self.tokens:
             raise QSACompactError("raw token slot outside allocation")
 
+    def verify_integrity(self) -> bool:
+        """Verify logical-prefix row checksums. Detects corruption in occupied raw/pooled slots."""
+        if not self.integrity:
+            raise QSACompactError("integrity metadata is disabled")
+        for layer in range(self.layers):
+            for token in range(self.appended[layer]):
+                off = self.raw_offset(layer, token)
+                row = bytes(self.raw[layer][off:off + INDEXER_ROW_BYTES])
+                if zlib.crc32(row) != self.raw_crc[layer][token]:
+                    raise QSACompactCorruptionError(f"raw slot corruption at layer {layer}, token {token}")
+            for pool in range(self.complete_pools[layer]):
+                off = self.pooled_offset(layer, pool)
+                row = bytes(self.pooled[layer][off:off + INDEXER_ROW_BYTES])
+                if zlib.crc32(row) != self.pooled_crc[layer][pool]:
+                    raise QSACompactCorruptionError(f"pooled slot corruption at layer {layer}, pool {pool}")
+        return True
+
     def stats_dict(self) -> dict:
         return {
             "tokens": self.tokens,
@@ -139,6 +192,9 @@ class CompactQSAIndexSlots:
             "kpool": self.kpool,
             "row_bytes": INDEXER_ROW_BYTES,
             "allocated_bytes": self.allocated_bytes,
+            "metadata_bytes": self.metadata_bytes(),
+            "total_allocated_bytes": self.total_allocated_bytes(),
+            "integrity": self.integrity,
             "expected_compact_bytes": self.expected_bytes(),
             "legacy_bytes": self.legacy_bytes(),
             "write_count": self.write_count,

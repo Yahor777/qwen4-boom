@@ -341,3 +341,79 @@ def test_windows_job_unavailable_fails_closed_before_child_launch(tmp_path):
     assert doc["status"] == "BLOCKED_WINDOWS_JOB_UNAVAILABLE"
     assert not marker.exists()
 
+
+
+def test_qsa_compact_slots_corruption_overflow_and_budget_injection():
+    slots = qslots.CompactQSAIndexSlots(tokens=8, layers=1, kpool=4, integrity=True)
+    key = np.arange(128, dtype=np.float16)
+    for _ in range(8):
+        slots.append_key_f16(0, key)
+    assert slots.verify_integrity() is True
+    assert slots.metadata_bytes() == (8 + 2) * 4
+    assert slots.total_allocated_bytes() == slots.allocated_bytes + slots.metadata_bytes()
+
+    slots.raw[0][0] ^= 1
+    with pytest.raises(qslots.QSACompactCorruptionError, match="raw slot corruption"):
+        slots.verify_integrity()
+
+    slots = qslots.CompactQSAIndexSlots(tokens=8, layers=1, kpool=4, integrity=True)
+    for _ in range(4):
+        slots.append_key_f16(0, key)
+    assert slots.verify_integrity() is True
+    slots.pooled[0][0] ^= 1
+    with pytest.raises(qslots.QSACompactCorruptionError, match="pooled slot corruption"):
+        slots.verify_integrity()
+
+    exact_budget = qslots.CompactQSAIndexSlots(tokens=8, layers=1, kpool=4, integrity=True).total_allocated_bytes()
+    with pytest.raises(qslots.QSACompactError, match="exceeds"):
+        qslots.CompactQSAIndexSlots(tokens=8, layers=1, kpool=4, integrity=True, max_bytes=exact_budget - 1)
+    qslots.CompactQSAIndexSlots(tokens=8, layers=1, kpool=4, integrity=True, max_bytes=exact_budget)
+
+    full = qslots.CompactQSAIndexSlots(tokens=1, layers=1, kpool=4)
+    full.append_key_f16(0, key)
+    with pytest.raises(qslots.QSACompactError, match="arena exhausted"):
+        full.append_key_f16(0, key)
+    with pytest.raises(qslots.QSACompactError):
+        qslots.CompactQSAIndexSlots(tokens=-1)
+
+
+def test_qsa_compact_slots_rollback_reappend_bitexact_with_integrity():
+    slots = qslots.CompactQSAIndexSlots(tokens=8, layers=1, kpool=4, integrity=True)
+    rng = np.random.default_rng(17)
+    keys = rng.normal(size=(8, 128)).astype(np.float16)
+    for key in keys:
+        slots.append_key_f16(0, key)
+    assert slots.verify_integrity() is True
+    slots.rollback(0, 5)
+    assert slots.complete_pools[0] == 1
+    for key in keys[5:]:
+        slots.append_key_f16(0, key)
+    assert slots.complete_pools[0] == 2
+    assert slots.verify_integrity() is True
+    for i in range(8):
+        np.testing.assert_array_equal(slots.read_key_f16(0, i), keys[i])
+    for pool in range(2):
+        expected = keys[pool * 4:(pool + 1) * 4].astype(np.float32).mean(axis=0, dtype=np.float32).astype(np.float16)
+        np.testing.assert_array_equal(slots.read_pool_f16(0, pool), expected)
+
+
+def test_qsa_compact_layout_measurement_artifact_small(tmp_path):
+    script = ROOT / "runtime/boom_final/tools/measure_qsa_compact_layout.py"
+    out = tmp_path / "qsa_measure.json"
+    cp = subprocess.run(
+        [sys.executable, str(script), "--output", str(out), "--tokens", "1024", "--layers", "2"],
+        text=True, capture_output=True, timeout=30,
+    )
+    assert cp.returncode == 0, cp.stderr
+    doc = json.loads(out.read_text())
+    comp = doc["measured_memory_comparison"]
+    assert doc["status"] == "PASS_CPU_LAYOUT_CONTROL_NOT_RUNTIME_INTEGRATION"
+    assert comp["compact_analytical_data_bytes"] == 256 * (1024 + 256) * 2
+    assert comp["legacy_analytical_data_bytes"] == 2 * 256 * 1024 * 2
+    assert comp["compact_rss_delta_bytes"] > 0
+    assert comp["legacy_rss_delta_bytes"] > 0
+    assert comp["logical_data_saving_bytes"] == comp["legacy_analytical_data_bytes"] - comp["compact_analytical_data_bytes"]
+    refs = doc["context_totals"]["128Ki"]
+    assert refs["owner_q4_layout_warning_total_bytes"] == 7200 * 131072
+    assert refs["tensor_bf16_kv_plus_single_row_indexer_upper_reference_bytes"] == 23040 * 131072
+    assert refs["indexer_current_double_width_bytes"] - refs["indexer_compact_distinct_slots_bytes"] == refs["indexer_saving_bytes"]
