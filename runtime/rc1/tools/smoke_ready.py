@@ -65,7 +65,7 @@ def build_server_cmd(args, profile):
         "-ngl", str("0" if args.cpu_backend else (args.gpu_layers or d["gpu_layers"])),
         "--lazy-mode", str(d["lazy_mode"]),
         "--load-mode", "mmap",
-        "--reasoning-effort", str(args.reasoning_effort or d["reasoning_effort"]),
+        "--reasoning", str(args.reasoning or d.get("reasoning", "off")),
     ]
     if d.get("cpu_moe") and not args.cpu_backend:
         cmd.append("-cmoe")
@@ -76,9 +76,15 @@ def build_server_cmd(args, profile):
     if args.api_key:
         cmd += ["--api-key", args.api_key]
     if args.enable_spec:
-        if not args.draft_model:
-            raise RuntimeError("--enable-spec requires --draft-model")
-        cmd += ["-md", str(args.draft_model), "--spec-type", "draft-dflash2", "--spec-draft-n-max", str(args.draft_width), "-ngld", str(args.draft_gpu_layers or d["draft_gpu_layers"])]
+        mtp = profile.get("mtp") or {}
+        mode = mtp.get("mode", "external" if args.draft_model else "none")
+        if mode == "external":
+            if not args.draft_model:
+                raise RuntimeError("--enable-spec with external MTP requires --draft-model")
+            cmd += ["-md", str(args.draft_model)]
+        elif mode != "integrated":
+            raise RuntimeError(f"--enable-spec requested but profile MTP mode is {mode}")
+        cmd += ["--spec-type", "draft-mtp", "--spec-draft-n-max", str(args.draft_width)]
     return cmd
 
 
@@ -105,9 +111,9 @@ def main(argv=None):
     ap.add_argument("--cpu-backend", action="store_true", help="diagnostic CPU-only mode: disable GPU layers and GPU MoE cache")
     ap.add_argument("--draft-gpu-layers")
     ap.add_argument("--draft-width", type=int, default=1)
-    ap.add_argument("--reasoning-effort")
+    ap.add_argument("--reasoning")
     ap.add_argument("--api-key")
-    ap.add_argument("--enable-spec", action="store_true", help="diagnostic opt-in; Phase13 exactness failed")
+    ap.add_argument("--enable-spec", action="store_true", help="opt-in experimental speculative MTP; exact-sequence compliance is not guaranteed")
     ap.add_argument("--skip-hash-check", action="store_true")
     ap.add_argument("--max-tokens", type=int, default=24)
     ap.add_argument("--startup-timeout", type=float, default=300)
@@ -119,7 +125,8 @@ def main(argv=None):
     target = Path(args.target_model).expanduser() if args.target_model else resolve_profile_path(root, profile["target_model"])
     second = target.with_name(target.name.replace("00001-of-00002", "00002-of-00002"))
     has_second = second != target and bool(profile.get("target_second_sha256"))
-    draft_rel = profile.get("draft_model")
+    mtp_profile = profile.get("mtp") or {}
+    draft_rel = mtp_profile.get("draft_model") or profile.get("draft_model")
     draft = Path(args.draft_model).expanduser() if args.draft_model else (resolve_profile_path(root, draft_rel) if draft_rel else None)
     mmproj_rel = profile.get("mmproj")
     mmproj = Path(args.mmproj).expanduser() if args.mmproj else (resolve_profile_path(root, mmproj_rel) if mmproj_rel else None)
@@ -138,7 +145,7 @@ def main(argv=None):
         if args.enable_spec:
             if not draft or not draft.exists():
                 raise RuntimeError("--enable-spec requires an existing draft model")
-            verify(draft, profile["draft_sha256"], "draft")
+            verify(draft, mtp_profile.get("draft_sha256") or profile["draft_sha256"], "draft")
     args.target_model = target
     args.draft_model = draft if draft and draft.exists() else None
     args.mmproj = mmproj if mmproj and mmproj.exists() else None
@@ -221,7 +228,7 @@ def main(argv=None):
         "server_log": str(log_path),
         "peak_process_rss_bytes_observed": peak_rss or None,
         "speculative_enabled": bool(args.enable_spec),
-        "spec_default_reason": profile.get("draft_disabled_reason"),
+        "spec_default_reason": (profile.get("mtp") or {}).get("disabled_reason") or profile.get("draft_disabled_reason"),
         "results": text_results,
     }
     (out / "ACTUAL_GENERATION.json").write_text(json.dumps(actual, indent=2, ensure_ascii=False), encoding="utf-8")

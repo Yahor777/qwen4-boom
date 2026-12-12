@@ -46,7 +46,7 @@ def launch_server(args, parallel, total_context):
         "-ngl", str(args.gpu_layers),
         "--lazy-mode", str(args.lazy_mode),
         "--load-mode", "mmap",
-        "--reasoning-effort", str(args.reasoning_effort),
+        "--reasoning", str(args.reasoning),
     ]
     if args.api_key:
         cmd += ["--api-key", args.api_key]
@@ -57,13 +57,13 @@ def launch_server(args, parallel, total_context):
     if args.mmproj:
         cmd += ["--mmproj", str(args.mmproj)]
     if args.enable_spec:
-        if not args.draft_model:
-            raise RuntimeError("--enable-spec requires --draft-model")
+        if args.spec_type != "draft-mtp" and not args.draft_model:
+            raise RuntimeError("--enable-spec requires --draft-model unless using integrated draft-mtp")
+        if args.draft_model:
+            cmd += ["-md", str(args.draft_model), "-ngld", str(args.draft_gpu_layers)]
         cmd += [
-            "-md", str(args.draft_model),
             "--spec-type", args.spec_type,
             "--spec-draft-n-max", str(args.draft_width),
-            "-ngld", str(args.draft_gpu_layers),
         ]
     assert_port_free("127.0.0.1", args.port)
     log_path = args.output_dir / f"server_parallel{parallel}.log"
@@ -242,13 +242,13 @@ def main(argv=None):
     ap.add_argument("--gpu-layers", default="0")
     ap.add_argument("--draft-gpu-layers", default="0")
     ap.add_argument("--draft-width", type=int, default=1)
-    ap.add_argument("--spec-type", default="draft-dflash2")
-    ap.add_argument("--enable-spec", action="store_true", help="opt-in only; Phase13 measured DFlash2/MTP exactness FAIL")
+    ap.add_argument("--spec-type", default="draft-mtp")
+    ap.add_argument("--enable-spec", action="store_true", help="opt-in experimental speculative MTP; exact-sequence compliance is not guaranteed")
     ap.add_argument("--cpu-moe", action=argparse.BooleanOptionalAction, default=False)
     ap.add_argument("--moe-cache-mib", type=int, default=0)
     ap.add_argument("--moe-cache-cpu-share", type=float, default=0.0)
     ap.add_argument("--lazy-mode", choices=["on", "auto", "off"], default="on")
-    ap.add_argument("--reasoning-effort", default="off")
+    ap.add_argument("--reasoning", default="off")
     ap.add_argument("--max-tokens", type=int, default=24)
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--api-key")
@@ -316,7 +316,7 @@ def main(argv=None):
         "levels": isolations,
         "commands": commands,
         "speculative_enabled": bool(args.enable_spec),
-        "spec_default_reason": "KarLex/ggml-org final GGUF has no MTP layer; speculation is disabled unless an explicit compatible draft is provided",
+        "spec_default_reason": "speculative MTP is opt-in because exact token-sequence identity is not guaranteed",
         "parallel10_pass": any(x["concurrency"] == 10 and x["status"] == "PASS" for x in isolations),
     }
     (args.output_dir / "PARALLEL_ISOLATION.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")

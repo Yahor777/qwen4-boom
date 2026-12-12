@@ -50,8 +50,8 @@ try {
 }
 
 Write-Output 'VALIDATION_STEP download_verify'
-& (Join-Path $PSScriptRoot 'download.ps1') -Destination $WeightsRoot -BuildDir $BuildDir -VerifyOnly
-$manifestPath = Join-Path $WeightsRoot 'qwen4-boom-final-manifest.json'
+& (Join-Path $PSScriptRoot 'download.ps1') -WeightsRoot $WeightsRoot -VerifyOnly
+$manifestPath = Join-Path $WeightsRoot 'qwen4-boom-release-manifest.json'
 $manifest = Read-JsonFile $manifestPath
 if (-not $manifest) { throw "Manifest missing after verification: $manifestPath" }
 
@@ -64,7 +64,7 @@ if (Test-Path $WeightsRoot) {
     }
 }
 
-Add-Gate $gates 'MODEL_SIZE20' $(if ([int64]$manifest.model_payload_bytes -le 20000000000) { 'MEASURED_PASS' } else { 'MEASURED_FAIL' }) "payload_bytes=$($manifest.model_payload_bytes)" 'exact model payload files only, decimal cap'
+Add-Gate $gates 'MODEL_SIZE20' $(if ([int64]$manifest.package_model_bytes -le 20000000000) { 'MEASURED_PASS' } else { 'MEASURED_FAIL' }) "payload_bytes=$($manifest.package_model_bytes)" 'exact model payload files only, decimal cap'
 Add-Gate $gates 'INSTALLED_SIZE20' $(if ($installedBytes -le 20000000000) { 'MEASURED_PASS_MODEL_DIRECTORY_ONLY' } else { 'MEASURED_FAIL' }) "weights_root_bytes_excluding_hf_cache=$installedBytes" 'runtime/build scratch and Windows dependency footprint are reported separately, not hidden'
 Add-Gate $gates 'RAM2' 'UNVERIFIED' 'strict page-cache/PSS/system-commit attribution not yet implemented in this validator' 'never infer PASS from one RSS sample'
 Add-Gate $gates 'VRAM3' 'UNVERIFIED' 'Windows GPU budget telemetry not yet implemented in this validator' 'nvidia-smi alone would be insufficient and is not used as proof'
@@ -119,8 +119,16 @@ if ($parallelIsolation -and $parallelIsolation.parallel10_pass) {
 foreach ($name in @('QUALITY_ORIGINAL_NONINFERIOR','QUALITY_ORIGINAL_SUPERIOR','QUALITY_BASE','CONTEXT128K','CONTEXT1M','SPEC_EXACT','JOINT_PROFILE','COMPETITOR_PARETO')) {
     Add-Gate $gates $name 'UNVERIFIED' 'not executed by this validator yet' 'must be measured separately; no pass is inherited from smoke or size'
 }
-$gates['SPEC_EXACT'].status = 'NOT_APPLICABLE_NO_MTP_IN_CANDIDATE'
-$gates['SPEC_EXACT'].evidence = 'KarLex/ggml-org GGUF has no MTP layer and speculation is disabled'
+$profilePath = Join-Path $PSScriptRoot 'runtime/boom_final/ready_profile.json'
+$profile = Read-JsonFile $profilePath
+if ($profile -and $profile.mtp -and $profile.mtp.mode -ne 'none') {
+    $gates['SPEC_EXACT'].status = 'MEASURED_FAIL_EXACT_SEQUENCE'
+    $gates['SPEC_EXACT'].evidence = 'controlled 256-token cold benchmark content hashes differed from the no-spec target; see OWN_SPEED_COMPARISON'
+    $gates['SPEC_EXACT'].boundary = 'MTP remains opt-in experimental acceleration, not exactness-compliant default execution'
+} else {
+    $gates['SPEC_EXACT'].status = 'NOT_APPLICABLE_MTP_DISABLED'
+    $gates['SPEC_EXACT'].evidence = 'speculative MTP is disabled in the default final profile'
+}
 
 $releaseGo = $false
 $report = [ordered]@{

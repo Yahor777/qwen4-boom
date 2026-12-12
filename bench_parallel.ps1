@@ -31,7 +31,7 @@ if (-not $LlamaServer) {
 if (-not $LlamaServer -or -not (Test-Path $LlamaServer)) { throw "llama-server not found; run .\build.ps1 first or pass -LlamaServer" }
 
 $target = Join-Path $WeightsRoot ($profile.target_model -replace '/', [System.IO.Path]::DirectorySeparatorChar)
-$draft = if ($profile.draft_model) { Join-Path $WeightsRoot ($profile.draft_model -replace '/', [System.IO.Path]::DirectorySeparatorChar) } else { $null }
+$draft = if ($profile.mtp -and $profile.mtp.draft_model) { Join-Path $WeightsRoot ($profile.mtp.draft_model -replace '/', [System.IO.Path]::DirectorySeparatorChar) } elseif ($profile.draft_model) { Join-Path $WeightsRoot ($profile.draft_model -replace '/', [System.IO.Path]::DirectorySeparatorChar) } else { $null }
 $mmproj = if ($profile.mmproj) { Join-Path $WeightsRoot ($profile.mmproj -replace '/', [System.IO.Path]::DirectorySeparatorChar) } else { $null }
 if (-not (Test-Path $target)) { throw "Target model missing: $target. Run .\download.ps1 first." }
 
@@ -54,7 +54,7 @@ $cmdArgs = $pythonArgs + @(
     '--gpu-layers', $(if ($CpuOnly) { '0' } else { $GpuLayers }),
     '--max-tokens', "$MaxTokens",
     '--repeats', "$Repeats",
-    '--reasoning-effort', 'off'
+    '--reasoning', 'off'
 )
 if (-not $CpuOnly) {
     $cmdArgs += @('--cpu-moe', '--moe-cache-mib', '0', '--moe-cache-cpu-share', '0')
@@ -64,8 +64,14 @@ if (-not $CpuOnly) {
 if ($mmproj -and (Test-Path $mmproj)) { $cmdArgs += @('--mmproj', $mmproj) }
 if ($ApiKey) { $cmdArgs += @('--api-key', $ApiKey) }
 if ($EnableSpec) {
-    if (-not $draft -or -not (Test-Path $draft)) { throw 'Draft model missing; final KarLex candidate has no MTP draft' }
-    $cmdArgs += @('--draft-model', $draft, '--enable-spec')
+    $mtpMode = if ($profile.mtp -and $profile.mtp.mode) { [string]$profile.mtp.mode } else { 'none' }
+    if ($mtpMode -eq 'external') {
+        if (-not $draft -or -not (Test-Path $draft)) { throw 'External MTP draft missing; run .\download.ps1 first' }
+        $cmdArgs += @('--draft-model', $draft)
+    } elseif ($mtpMode -ne 'integrated') {
+        throw "Speculation requested, but profile MTP mode is $mtpMode"
+    }
+    $cmdArgs += @('--enable-spec', '--spec-type', 'draft-mtp')
 }
 
 & $python @cmdArgs
