@@ -3,7 +3,7 @@
   "model": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-densemix2-hybridple-attnqkvq3-bfimatrix-integrated.gguf",
   "expert_count": 256,
   "expert_used_count": 8,
-  "active_weight_bytes_per_token": 1874223616.0,
+  "active_weight_bytes_per_token": 1874223932.8,
   "active_weight_mib_per_token": 1787.399,
   "categories": {
     "output": {
@@ -1754,12 +1754,23 @@
   },
   "ple_sparse_gather": {
     "rows_gathered_per_token_per_ple_layer": 16,
-    "logical_bytes_per_token": 0.0,
+    "logical_bytes_per_token": 316.8,
     "layers": [
       1
     ],
-    "status": "packed_rows_require_header_parse; bounded row size 18..36 bytes before physical page amplification",
-    "logical_bytes_per_token_upper": 576.0
+    "status": "packed_header_exact_logical_rows_physical amplification estimated separately",
+    "table_rows": 160003584,
+    "q2_rows": 16000358,
+    "q1_rows": 144003226,
+    "q2_row_fraction": 0.099999998,
+    "average_logical_row_bytes": 19.8,
+    "logical_bytes_per_token_upper": 576.0,
+    "directio_read_amplification_estimate": {
+      "row_reads_per_token": 16,
+      "approx_512B_aligned_bytes_per_token": 8492.8,
+      "approx_4096B_aligned_bytes_per_token": 65836.8,
+      "boundary": "analytical scattered independent-row estimate only; approximation assumes independent uniformly scattered rows and table-average q2 frequency; exact row crossings, actual traffic q2 frequency, OS/device merging and cache behavior are not measured here"
+    }
   },
   "kv_indexer_architecture": {
     "status": "ARCHITECTURE_DERIVED_BF16_UPPER_REFERENCE_NOT_RUNTIME_ALLOCATION",
@@ -2124,7 +2135,7 @@
   ],
   "notes": [
     "routed expert bytes scaled linearly by expert_used_count/expert_count",
-    "PLE projection weights are counted fully per token; PLE table rows are counted only as logical gathered bytes and physical random-read page amplification is not included; blk.40+ MTP/NextN weights are resident footprints and are not counted as target trunk per-token reads",
+    "PLE projection weights are counted fully per token; packed PLE table rows use exact header q1/q2 row sizes for logical gathered bytes, while direct-I/O alignment amplification is reported only as a separate analytical estimate; blk.40+ MTP/NextN weights are resident footprints and are not counted as target trunk per-token reads",
     "KV/indexer cache is reported separately in kv_indexer_architecture; activations, dequantization scratch and runtime workspaces are excluded"
   ]
 }

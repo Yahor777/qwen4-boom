@@ -15,8 +15,9 @@
       },
       "analytical_active": {
         "logical_weight_mib_per_token": 2107.536,
-        "logical_gb_per_second_at_100tok": 220.9911668736,
-        "boundary": "static logical weight bytes, excludes KV/scratch/physical page amplification; not measured speed"
+        "logical_gb_per_second_at_100tok": 220.9911584,
+        "boundary": "static logical weight bytes, excludes KV/scratch/physical page amplification; not measured speed",
+        "logical_weight_bytes_per_token": 2209911584.0
       },
       "mtp": {
         "included": false
@@ -38,8 +39,29 @@
       },
       "analytical_active": {
         "logical_weight_mib_per_token": 2107.536,
-        "logical_gb_per_second_at_100tok": 220.9911668736,
-        "boundary": "static logical weight bytes, excludes KV/scratch/physical page amplification; not measured speed"
+        "logical_gb_per_second_at_100tok": 220.99116128,
+        "boundary": "static logical weight bytes, excludes KV/scratch/physical page amplification; packed PLE q1/q2 logical rows exact from header, direct-I/O row amplification analytical-only; not measured speed",
+        "logical_weight_bytes_per_token": 2209911612.8,
+        "ple_sparse_gather": {
+          "rows_gathered_per_token_per_ple_layer": 16,
+          "logical_bytes_per_token": 316.8,
+          "layers": [
+            1
+          ],
+          "status": "packed_header_exact_logical_rows_physical amplification estimated separately",
+          "table_rows": 160003584,
+          "q2_rows": 16000358,
+          "q1_rows": 144003226,
+          "q2_row_fraction": 0.099999998,
+          "average_logical_row_bytes": 19.8,
+          "logical_bytes_per_token_upper": 576.0,
+          "directio_read_amplification_estimate": {
+            "row_reads_per_token": 16,
+            "approx_512B_aligned_bytes_per_token": 8492.8,
+            "approx_4096B_aligned_bytes_per_token": 65836.8,
+            "boundary": "analytical scattered independent-row estimate only; approximation assumes independent uniformly scattered rows and table-average q2 frequency; exact row crossings, actual traffic q2 frequency, OS/device merging and cache behavior are not measured here"
+          }
+        }
       },
       "mtp": {
         "included": false
@@ -47,7 +69,7 @@
       "notes": [
         "current Windows fallback",
         "package+vision 19,761,910,616 B",
-        "active logical same as q3d6; PLE compression reduces resident/package, not projection traffic"
+        "packed PLE exact header: 10% q2 rows, 316.8 logical B/token sparse gather; rounded logical active same as q3d6, exact total differs by +28.8 B/token"
       ]
     },
     {
@@ -62,8 +84,9 @@
       },
       "analytical_active": {
         "logical_weight_mib_per_token": 2011.911,
-        "logical_gb_per_second_at_100tok": 210.9641588736,
-        "boundary": "static logical weight bytes, excludes KV/scratch/physical page amplification; not measured speed"
+        "logical_gb_per_second_at_100tok": 210.9641504,
+        "boundary": "static logical weight bytes, excludes KV/scratch/physical page amplification; not measured speed",
+        "logical_weight_bytes_per_token": 2109641504.0
       },
       "mtp": {
         "included": true,
@@ -87,8 +110,9 @@
       },
       "analytical_active": {
         "logical_weight_mib_per_token": 1787.399,
-        "logical_gb_per_second_at_100tok": 187.4223693824,
-        "boundary": "static logical weight bytes, excludes KV/scratch/physical page amplification; not measured speed"
+        "logical_gb_per_second_at_100tok": 187.4223904,
+        "boundary": "static logical weight bytes, excludes KV/scratch/physical page amplification; not measured speed",
+        "logical_weight_bytes_per_token": 1874223904.0
       },
       "mtp": {
         "included": true,
@@ -112,8 +136,29 @@
       },
       "analytical_active": {
         "logical_weight_mib_per_token": 1787.399,
-        "logical_gb_per_second_at_100tok": 187.4223616,
-        "boundary": "static logical weight bytes, excludes KV/scratch/physical page amplification; not measured speed"
+        "logical_gb_per_second_at_100tok": 187.42239328,
+        "boundary": "static logical weight bytes, excludes KV/scratch/physical page amplification; packed PLE q1/q2 logical rows exact from header, direct-I/O row amplification analytical-only; not measured speed",
+        "logical_weight_bytes_per_token": 1874223932.8,
+        "ple_sparse_gather": {
+          "rows_gathered_per_token_per_ple_layer": 16,
+          "logical_bytes_per_token": 316.8,
+          "layers": [
+            1
+          ],
+          "status": "packed_header_exact_logical_rows_physical amplification estimated separately",
+          "table_rows": 160003584,
+          "q2_rows": 16000358,
+          "q1_rows": 144003226,
+          "q2_row_fraction": 0.099999998,
+          "average_logical_row_bytes": 19.8,
+          "logical_bytes_per_token_upper": 576.0,
+          "directio_read_amplification_estimate": {
+            "row_reads_per_token": 16,
+            "approx_512B_aligned_bytes_per_token": 8492.8,
+            "approx_4096B_aligned_bytes_per_token": 65836.8,
+            "boundary": "analytical scattered independent-row estimate only; approximation assumes independent uniformly scattered rows and table-average q2 frequency; exact row crossings, actual traffic q2 frequency, OS/device merging and cache behavior are not measured here"
+          }
+        }
       },
       "mtp": {
         "included": true,
@@ -123,7 +168,8 @@
       "notes": [
         "package+vision 19,819,939,520 B; only 180,060,480 B spare",
         "smoke PASS",
-        "measured PPL/KLD: better PPL than q3d6 but worse teacher KLD than q3d6/hybrid/integrated; diagnostic only"
+        "measured PPL/KLD: better PPL than q3d6 but worse teacher KLD than q3d6/hybrid/integrated; diagnostic only",
+        "corrected packed-PLE ledger: exact active 1,874,223,932.8 B/token; rounded MiB unchanged"
       ]
     }
   ],
@@ -216,7 +262,7 @@
     "status": "ANALYTICAL_FIRST_ORDER",
     "summary": "SSD budget at strict gate is 1 MB/output token. Even routed experts alone require extreme simultaneous compression/dynamic width and exact multi-token amortization; dense/output/router/PLE/KV are additional. This dominates candidate selection beyond package bytes."
   },
-  "updated_utc": "2026-12-12T16:26:34Z",
+  "updated_utc": "2026-12-12T19:36:00Z",
   "devin2_real_bf16_same_byte_mixedbit_pilot": {
     "artifact": "results/devin2/CONTROLLED_PILOT_RESULTS.md",
     "integration_review": "results/boom_final/INTEGRATION_REVIEW_DEVIN2_QUALITY.json",
