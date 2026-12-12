@@ -19,7 +19,8 @@
   "reproduction_manifest": "results/boom_final/qsa_packed_1797112337/reproduction_manifest.json",
   "rollback_characterization": "results/boom_final/qsa_packed_1797112337/rollback_characterization.json",
   "rollback_interface_contract": "results/boom_final/qsa_packed_1797112337/rollback_interface_contract.json",
-  "endtoend_reproduction": "results/boom_final/qsa_packed_1797112337/endtoend_reproduction.json"
+  "endtoend_reproduction": "results/boom_final/qsa_packed_1797112337/endtoend_reproduction.json",
+  "concurrent_decode_32768x4": "results/boom_final/qsa_packed_1797112337/concurrent_32768x4_t8_decode.json"
  },
  "base_model": "synthetic qwen4exp-moe.gguf control checkpoint; real target remains Qwen4-35B-A3B teacher-only",
  "branch_or_worktree": "devin/boom-worker-qsapacked-1797112337 based on devin/boom-final-integration-b65086 e947938",
@@ -466,7 +467,16 @@
    "sha256": "ed4192556aafdd0b57f1c77464038c9da8ac3fdc73f08f4c5bc5f6bd175a33b3",
    "note": "final binaries incl rollback_max API, concurrent harness, tie-ordering characterization"
   },
-  "endtoend_reproduction": "PASS: pristine+patch builds clean, rollback bitwise-exact reproduced in independent tree"
+  "endtoend_reproduction": "PASS: pristine+patch builds clean, rollback bitwise-exact reproduced in independent tree",
+  "concurrent_32768x4_real_execution": {
+   "dense_step_ms": 67.1,
+   "packed_step_ms": 71.2,
+   "dense_rss_prefill_mb": 237,
+   "packed_rss_prefill_mb": 71,
+   "parity_max_abs": 0.003636140376,
+   "finding": "packed memory advantage grows with scale: 3.3x less prefill RSS at 4x32768 (71 vs 237 MB); speed gap narrows to 6% (71.2 vs 67.1 ms/step) \u2014 consistent with memory-traffic interpretation, still no crossover claim; parity divergence beyond topk consistent with tie-ordering boundary",
+   "caveats": "single run, shared cloud VM, synthetic weights"
+  }
  },
  "packed_graph": {
   "error_handling": "GGML_ASSERT fail-closed on shape/type mismatch; transposed-V supported only for F32/F16 scalar access; quantized transposed fail-closed",
