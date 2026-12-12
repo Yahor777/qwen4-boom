@@ -1,0 +1,32 @@
+{
+  "schema": "qwen4boom.integration-review-devin4-repack.v1",
+  "created_utc": "2026-12-12T15:38:52Z",
+  "worker_session": "devin-1c076b68861a4585abd183f47bd92d83",
+  "worker_branch": "origin/devin/boom-worker-speed-20261212-1407",
+  "worker_head": "b6986543ae73d972819c22c702b0864ea9e9554e",
+  "integration_branch": "devin/boom-speed-staging",
+  "decision": "ACCEPT_AS_LOCALIZED_BATCH_INVARIANCE_KERNEL_EVIDENCE_NOT_SPEED_OR_MTP_PROOF",
+  "validated_by_integrator": {
+    "handoff": "validate_worker_handoff.py valid=true",
+    "python_compile": "test_longctx_incremental_vs_prefill.py and test_incremental_vs_prefill_fresh.py compile after merge resolution",
+    "patch_dry_run": "llama-cpu-repack-q4k-batch-invariance.patch applies cleanly to pinned llama.cpp worktree",
+    "hash_check": "patch sha256 5cce0420194f237b93f00aacb72b0b15563966cb3f636bea7c42de704c3a3e2d and kernel harness sha256 1ce9146de8f3db23f993aa75d9497cc4e24eea5ed2ac015dc7c670f8c136413f match handoff"
+  },
+  "merge_resolution": "kept worker BIN/MODEL/OUT parameterization and coordinator provenance fields/fixed IDs/QWEN_TEST_THREADS support; restored executable bits",
+  "positive_evidence": [
+    "isolated Q4_K repack fixed-order GEMV bitwise matches GEMM rows0-3 B4/B8/B16 on AVX512 and AVX2",
+    "direct chunk boundaries 1/2/3/5/17 bitwise exact for 248320 compared values under exact environment",
+    "long natural prompts 704/743 exact 2/2 in two independent exactfull runs",
+    "boundary1 exact at NTH1/8/12",
+    "patch is default-off behind GGML_CPU_REPACK_BATCH_INVARIANT"
+  ],
+  "critical_limits": [
+    "no integrated MTP measurement because q3d6 noNextn checkpoint lacks draft head",
+    "exactfull long-context decode cost measured 122.46 ms/token vs default 75.14 on AVX2 cloud diagnostic, so this is not a speedup yet",
+    "FA controls are empirically necessary but not operator-closed",
+    "USE_REF alone fails exactness in this checkpoint",
+    "no Vulkan/RX570/Ryzen, no sampling distribution proof, no strict memory/SSD measurement"
+  ],
+  "coordinator_implication": "integrate patch/harnesses as correctness infrastructure; do not enable by default and do not claim exact MTP or speed. Next required: apply same batch-invariant principles without disabling fast FA/MM paths or measure whether exactness cost is repaid by verified multi-token acceptance on target architecture.",
+  "updated_utc": "2026-12-12T15:38:52Z"
+}

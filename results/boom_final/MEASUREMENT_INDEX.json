@@ -250,7 +250,7 @@
     "driver": "nvidia-driver-580-server installed in snapshot",
     "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
   },
-  "updated_utc": "2026-12-12T15:35:31Z",
+  "updated_utc": "2026-12-12T15:38:52Z",
   "release_20261212_a_t4_independent_verify": {
     "id": "release_20261212_a_t4_independent_verify",
     "timestamp_utc": "2026-12-12T04:25:00Z",
@@ -601,5 +601,10 @@
     "status": "MEASURED_REJECTED_AT_3BPW",
     "artifact": "results/devin2/h5b_grouped_gptq.json",
     "summary": "Real-activation grouped GPTQ3 group128 on layer10: test rel 0.05595 vs grouped RTN 0.08266 but q3_K 0.03782, at 5.5% fewer bytes. Activation-aware compensation is real but insufficient against k-quant encoding; H5b rejected at 3bpw. H4 low-rank residual correction also rejected. Strict-gate research redirected to <=2bpw/dynamic width."
+  },
+  "devin4_repack_batch_invariance_20261212": {
+    "status": "ACCEPT_LOCALIZED_KERNEL_EVIDENCE_NOT_SPEED_OR_MTP_PROOF",
+    "artifact": "results/boom_final/repack_batch_invariance/DECISION.md",
+    "summary": "Devin4 localized a real batch-shape divergence: CPU_REPACK Q4_K GEMV/GEMM float reduction granularity. Default-off GGML_CPU_REPACK_BATCH_INVARIANT fixed-order GEMV bitwise matches GEMM in isolated AVX512/AVX2 tests and direct chunk boundaries 1/2/3/5/17. Full exact environment also needs tiled/split FA controls and reaches 2/2 long prompt exactness twice, but AVX2 diagnostic decode cost rises 75.14 to 122.46 ms/token. No integrated MTP/RX570/speed proof."
   }
 }
