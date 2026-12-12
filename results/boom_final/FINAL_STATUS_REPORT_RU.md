@@ -1,6 +1,6 @@
 # Qwen4-Boom: итоговый статус
 
-Сформировано автоматически: 2026-12-12T15:46:02Z
+Сформировано автоматически: 2026-12-12T15:57:52Z
 
 ## Решение
 
@@ -22,7 +22,7 @@
 | `parallel10` | SHORT_PASS_NOT_FULL_PROOF | 10/10 short isolation requests completed; aggregate 2.749 tok/s, no sentinel leaks | not long workload, not joint strict memory/context/speed |
 | `vision` | FUNCTIONAL_SMOKE_PASS_NOT_QUALITY_PROOF | controlled Linux CPU synthetic eval PASS 6/6 with exact model/mmproj hashes; prior real synthetic image request also passed on Windows/RX570 | synthetic smoke only; no broad vision benchmark, no BF16 teacher comparison, no strict-resource vision run |
 | `offline` | PARTIAL | release boom-final-20261212-c exists publicly; manifest hash and asset metadata match; already present Windows E: fallback model+mmproj exactly match release SHA256 | full clean-directory offline assembly validation incomplete; runtime strict gates unaffected |
-| `exact_mtp` | FAIL_OR_INCONCLUSIVE | localized CPU_REPACK Q4_K batch-invariant patch plus exact kernel controls gives direct chunk bitwise exactness and 2/2 long prompt controls twice; short integrated MTP exactness remains only prior selective-control evidence | no integrated MTP proof; exactfull cloud AVX2 diagnostic is slower (122.46 vs 75.14 ms/token); FA attribution and fast batch-invariant implementation unresolved; no RX570 validation |
+| `exact_mtp` | SMALL_CPU_EXACT_PASS_NOT_FULL_PROOF | integrated full-vocab MTP exact token/content 3/3 for nmax1 and nmax2; nmax2 repeated exact in two independent runs under exactfull CPU kernel environment with fixed IDs/model/binary/component hashes | short fixed-prompt cloud CPU only; exactfull speed approximately break-even, default kernels not exact, long context/concurrency/RX570/strict resources unproven |
 
 ## Канонический teacher
 

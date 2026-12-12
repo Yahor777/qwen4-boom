@@ -26,6 +26,46 @@ index ec2c03176..ae9524e11 100644
  
              if (params.use_color && i + 1 < ids.size()) {
                  LOG("\u001b[%dm%s\u001b[37m", (36 - 0 % 6), token_str.c_str());
+diff --git a/ggml/src/ggml-cpu/arch/x86/repack.cpp b/ggml/src/ggml-cpu/arch/x86/repack.cpp
+index af1cebad1..212c5c3e5 100644
+--- a/ggml/src/ggml-cpu/arch/x86/repack.cpp
++++ b/ggml/src/ggml-cpu/arch/x86/repack.cpp
+@@ -1497,6 +1497,7 @@ void ggml_gemv_q4_K_8x8_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const vo
+     const __m256i m4b = _mm256_set1_epi8(0x0F);
+ 
+     int64_t b_nb = n / QK_K;
++    static const bool fixed_reduction_order = getenv("GGML_CPU_REPACK_BATCH_INVARIANT") != nullptr;
+ 
+     const block_q4_Kx8 * b_ptr_start = (const block_q4_Kx8 *)vx;
+     const block_q8_K * a_ptr_start = (const block_q8_K *)vy;
+@@ -1659,14 +1660,21 @@ void ggml_gemv_q4_K_8x8_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const vo
+                     __m256i iacc_min_sb = _mm256_madd_epi16(q8s_sb, mins_01);
+                     q8s = _mm256_bsrli_epi128(q8s, 4);
+ 
+-                    // Accumulate for the complete block
+-                    iacc_b = _mm256_add_epi32(iacc_b, iacc_sb);
+-                    iacc_min_b = _mm256_add_epi32(iacc_min_b, iacc_min_sb);
++                    if (fixed_reduction_order) {
++                        acc_row = _mm256_fmadd_ps(_mm256_cvtepi32_ps(iacc_sb), _mm256_mul_ps(col_scale_f32, row_scale_f32), acc_row);
++                        acc_min_rows = _mm256_fmadd_ps(_mm256_cvtepi32_ps(iacc_min_sb), _mm256_mul_ps(col_dmin_f32, row_scale_f32), acc_min_rows);
++                    } else {
++                        // Accumulate for the complete block
++                        iacc_b = _mm256_add_epi32(iacc_b, iacc_sb);
++                        iacc_min_b = _mm256_add_epi32(iacc_min_b, iacc_min_sb);
++                    }
+                 }
+ 
+-                // Multiply-Add with scale values for the complete super block
+-                acc_row = _mm256_fmadd_ps(_mm256_cvtepi32_ps(iacc_b), _mm256_mul_ps(col_scale_f32, row_scale_f32), acc_row);
+-                acc_min_rows = _mm256_fmadd_ps(_mm256_cvtepi32_ps(iacc_min_b), _mm256_mul_ps(col_dmin_f32, row_scale_f32), acc_min_rows);
++                if (!fixed_reduction_order) {
++                    // Multiply-Add with scale values for the complete super block
++                    acc_row = _mm256_fmadd_ps(_mm256_cvtepi32_ps(iacc_b), _mm256_mul_ps(col_scale_f32, row_scale_f32), acc_row);
++                    acc_min_rows = _mm256_fmadd_ps(_mm256_cvtepi32_ps(iacc_min_b), _mm256_mul_ps(col_dmin_f32, row_scale_f32), acc_min_rows);
++                }
+ 
+             }
+ 
 diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
 index 56943f0cd..474a4ef6c 100644
 --- a/ggml/src/ggml-cpu/ggml-cpu.c
