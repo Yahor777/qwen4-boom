@@ -19,8 +19,22 @@ param(
     [int64]$MaxRssBytes = 6442450944,
     [int64]$MinSystemAvailableBytes = 5368709120,
     [int64]$MinDiskFreeBytes = 42949672960,
-    [double]$MaxReadBps = 0
+    [double]$MaxReadBps = 0,
+    [double]$MaxPhysicalDiskBps = 0
 )
+
+function Get-BoomPhysicalDiskInstance([string]$Path) {
+    try {
+        $full = [System.IO.Path]::GetFullPath($Path)
+        $root = [System.IO.Path]::GetPathRoot($full)
+        $letter = $root.TrimEnd("\").TrimEnd(":")
+        if (-not $letter) { return $null }
+        $part = Get-Partition -DriveLetter $letter -ErrorAction Stop | Select-Object -First 1
+        return "$($part.DiskNumber) $($letter):"
+    } catch {
+        return $null
+    }
+}
 
 $ErrorActionPreference = 'Stop'
 
@@ -99,8 +113,11 @@ if (-not $NoGuard) {
         '--sample-ms', '100'
     )
     if ($MaxReadBps -gt 0) { $baseGuardArgs += @('--max-read-bps', "$MaxReadBps") }
+    $physicalDiskInstance = Get-BoomPhysicalDiskInstance $OutputDir
+    if ($physicalDiskInstance) { $baseGuardArgs += @('--physical-disk-instance', $physicalDiskInstance) }
+    if ($MaxPhysicalDiskBps -gt 0) { $baseGuardArgs += @('--max-physical-disk-bps', "$MaxPhysicalDiskBps") }
     $guardArgs = $baseGuardArgs + @('--') + @($python) + $cmdArgs
-    Write-Output "Starting guarded parallel benchmark. Guard uses a Windows Job Object private-memory hard cap plus RSS/system-memory/disk-free polling; file-backed cache, VRAM, physical SSD sectors and PCIe remain separate unproven attribution."
+    Write-Output "Starting guarded parallel benchmark. Guard uses a Windows Job Object private-memory hard cap plus RSS/system-memory/disk-free polling; file-backed cache, per-process physical sectors, VRAM and PCIe remain separate unproven attribution."
     & $python @guardArgs
 } else {
     Write-Output 'WARNING: running parallel benchmark without the resource guard. This is not allowed for full-model experiments under the owner development envelope.'
