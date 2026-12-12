@@ -8,7 +8,8 @@ def parse_xfile(path):
     with open(path,'rb') as f:
         while True:
             hdr = f.read(32)
-            if len(hdr) < 32: break
+            if len(hdr) == 0: break
+            if len(hdr) < 32: raise ValueError(f'malformed partial header in {path}')
             ntok, ne0, nids, typ = struct.unpack('<4q', hdr)
             xes = {0:4, 1:2, 30:2}.get(typ, 4)
             dt = {0:np.float32, 1:np.float16}.get(typ, np.float32)
@@ -16,7 +17,7 @@ def parse_xfile(path):
             idrows = []
             for _ in range(ntok):
                 xb = f.read(ne0*xes)
-                rows.append(np.frombuffer(xb, dtype=dt).astype(np.float32) if typ!=30 else np.frombuffer(xb, dtype=np.uint16))
+                rows.append(np.frombuffer(xb, dtype=dt).astype(np.float32) if typ!=30 else (np.frombuffer(xb, dtype=np.uint16).astype(np.uint32) << 16).view(np.float32))
                 idb = f.read(nids*4)
                 idrows.append(np.frombuffer(idb, dtype=np.int32))
             out.append((rows, idrows, typ, ne0, nids))
