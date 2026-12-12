@@ -1,0 +1,90 @@
+{
+  "schema": "qwen4boom.mtp-active-traffic-analysis.v1",
+  "created_utc": "2026-12-12T16:01:39Z",
+  "status": "ANALYTICAL_LOGICAL_WEIGHT_TRAFFIC_USING_MEASURED_SCAN_COUNTS_NOT_PHYSICAL_TRAFFIC",
+  "inputs": {
+    "target_trunk_active_mib_per_scan": 1971.754,
+    "full_vocab_output_mib_per_token": 333.438,
+    "blk40_total_resident_mib": 375.4755859375,
+    "blk40_dense_and_nonrouted_mib_per_draft_token": 45.4755859375,
+    "blk40_routed_active_mib_per_draft_token": 10.3125,
+    "draft_total_mib_per_draft_token": 389.2260859375,
+    "draft_formula": "full output head + blk.40 nonrouted weights + top8/256 routed expert slice; PLE sparse rows and embeddings excluded as small logical row lookups",
+    "target_formula": "measured target decode scan count x canonical integrated trunk active MiB / measured output tokens"
+  },
+  "rows": [
+    {
+      "artifact": "integrated_mtp_exactfull_nmax2_r1.json",
+      "prompt_index": 0,
+      "output_tokens": 64,
+      "target_decode_scans": 26.0,
+      "draft_tokens": 45.0,
+      "target_trunk_mib_per_output": 801.0250625,
+      "draft_mib_per_output": 273.6745916748047,
+      "combined_mib_per_output": 1074.6996541748047,
+      "ratio_vs_one_trunk_scan_per_output": 0.5450475334016336
+    },
+    {
+      "artifact": "integrated_mtp_exactfull_nmax2_r1.json",
+      "prompt_index": 1,
+      "output_tokens": 64,
+      "target_decode_scans": 26.0,
+      "draft_tokens": 45.0,
+      "target_trunk_mib_per_output": 801.0250625,
+      "draft_mib_per_output": 273.6745916748047,
+      "combined_mib_per_output": 1074.6996541748047,
+      "ratio_vs_one_trunk_scan_per_output": 0.5450475334016336
+    },
+    {
+      "artifact": "integrated_mtp_exactfull_nmax2_r1.json",
+      "prompt_index": 2,
+      "output_tokens": 64,
+      "target_decode_scans": 38.0,
+      "draft_tokens": 56.0,
+      "target_trunk_mib_per_output": 1170.7289375,
+      "draft_mib_per_output": 340.5728251953125,
+      "combined_mib_per_output": 1511.3017626953124,
+      "ratio_vs_one_trunk_scan_per_output": 0.7664758193442551
+    },
+    {
+      "artifact": "integrated_mtp_exactfull_nmax2_r2.json",
+      "prompt_index": 0,
+      "output_tokens": 64,
+      "target_decode_scans": 26.0,
+      "draft_tokens": 45.0,
+      "target_trunk_mib_per_output": 801.0250625,
+      "draft_mib_per_output": 273.6745916748047,
+      "combined_mib_per_output": 1074.6996541748047,
+      "ratio_vs_one_trunk_scan_per_output": 0.5450475334016336
+    },
+    {
+      "artifact": "integrated_mtp_exactfull_nmax2_r2.json",
+      "prompt_index": 1,
+      "output_tokens": 64,
+      "target_decode_scans": 26.0,
+      "draft_tokens": 45.0,
+      "target_trunk_mib_per_output": 801.0250625,
+      "draft_mib_per_output": 273.6745916748047,
+      "combined_mib_per_output": 1074.6996541748047,
+      "ratio_vs_one_trunk_scan_per_output": 0.5450475334016336
+    },
+    {
+      "artifact": "integrated_mtp_exactfull_nmax2_r2.json",
+      "prompt_index": 2,
+      "output_tokens": 64,
+      "target_decode_scans": 38.0,
+      "draft_tokens": 56.0,
+      "target_trunk_mib_per_output": 1170.7289375,
+      "draft_mib_per_output": 340.5728251953125,
+      "combined_mib_per_output": 1511.3017626953124,
+      "ratio_vs_one_trunk_scan_per_output": 0.7664758193442551
+    }
+  ],
+  "interpretation": [
+    "exact MTP reduces logical target scans substantially but full-vocab draft output head is a major added traffic term",
+    "first two fixed prompts at nmax2: combined logical weight traffic about 1.07 GiB/output token versus 1.97 GiB for one trunk scan/output; Russian prompt about 1.51 GiB/output because acceptance is worse",
+    "strict SSD budget remains 1 MiB/output token, so even idealized logical weight traffic is roughly three orders of magnitude too high before physical page amplification and KV/cache memory",
+    "reduced-vocab draft output head is analytically important, but any restricted verifier/output vocabulary is approximate unless exactness and quality are separately proven"
+  ],
+  "updated_utc": "2026-12-12T16:01:39Z"
+}
