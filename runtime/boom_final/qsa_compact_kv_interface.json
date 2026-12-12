@@ -1,0 +1,59 @@
+{
+  "schema": "qwen4boom.qsa-compact-kv-interface.v1",
+  "status": "PROPOSED_CPU_LAYOUT_CONTROL_INTERFACE",
+  "scope": "QSA indexer slot layout only; KV quantization/placement remains a separate layout decision",
+  "parameters": {
+    "qsa_attention_layers": 10,
+    "full_attention_layers": [
+      3,
+      7,
+      11,
+      15,
+      19,
+      23,
+      27,
+      31,
+      35,
+      39
+    ],
+    "indexer_head_dim": 128,
+    "indexer_element_bytes": 2,
+    "indexer_row_bytes": 256,
+    "kpool": 4
+  },
+  "slot_format": {
+    "raw_region": "T rows per layer; row token t at byte offset t*256 within that layer raw arena",
+    "pooled_region": "ceil(T/4) rows per layer; row pool p at byte offset p*256 within that layer pooled arena",
+    "valid_raw_prefix": "tokens [0,appended[layer])",
+    "valid_pooled_prefix": "complete pools [0,floor(appended[layer]/4)); incomplete tail has no valid pooled row",
+    "pooled_value": "float32 mean of the four raw f16 rows in a complete block, rounded once to f16 for packed storage",
+    "rollback": "reduces logical length; stable raw prefix bytes are not moved; newly invalid pooled rows are zeroed",
+    "position_shift": "changes position metadata only; slot membership and packed row bytes are unchanged"
+  },
+  "byte_formulas": {
+    "legacy_indexer_bytes": "5120*T across 10 layers",
+    "compact_indexer_bytes": "2560*(T+ceil(T/4)) across 10 layers",
+    "diagnostic_crc32_metadata_bytes_optional": "4*(T+ceil(T/4))*10 if enabled",
+    "tensor_bf16_reference_bytes": "23040*T per sequence, composed upstream as 20480 K/V + 2560 single-row indexer",
+    "owner_q4_warning_bytes": "7200*T per sequence, layout-specific independent audit warning"
+  },
+  "failure_semantics": {
+    "overflow": "constructor fails before allocation when byte math exceeds host size type or a caller max_bytes budget",
+    "out_of_range": "reads outside logical prefix or allocated rows fail closed",
+    "arena_exhaustion": "append beyond capacity fails closed",
+    "corruption": "optional CRC32 diagnostic metadata detects occupied raw/pooled row corruption with exact layer/region/slot error",
+    "incomplete_pool_read": "reading the incomplete tail pool fails closed"
+  },
+  "runtime_integration_required_not_done": [
+    "ggml/llama.cpp memory object and backend kernel addressing",
+    "CUDA/Vulkan implementation",
+    "exact long-context token control against same compressed checkpoint",
+    "interaction with recurrent state, batching, 10 concurrent sequences and rollback snapshots",
+    "Windows/RX570 residency and page-cache attribution"
+  ],
+  "non_claims": [
+    "not a universal KV format",
+    "not a claim that owner q4 7200 B/token decomposes into any particular indexer component",
+    "not runtime proof or speed evidence"
+  ]
+}

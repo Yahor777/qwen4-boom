@@ -1,0 +1,141 @@
+{
+  "schema": "qwen4boom.qsa-compact-kv-handoff.v1",
+  "created_utc": "2026-12-12T16:24:02Z",
+  "worker_role": "devin3",
+  "session_id": "8d85b703a7e7472f9e37da15bb1ce364",
+  "branch_or_worktree": "devin/boom-worker-qsa-kv-1797091000 /home/ubuntu/repos/qwen4-boom-lazygraph-1797088828",
+  "base_model": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+  "teacher": "Qwen4-35B-A3B BF16",
+  "hypothesis": "A QSA indexer cache can use distinct raw-token and pooled-complete-block slot arenas instead of double-width raw|pooled rows for every token, preserving exact raw/pooled mapping, rollback and position-shift invariants while reducing layout bytes.",
+  "status": "INCONCLUSIVE",
+  "decision": "NEEDS_RUNTIME",
+  "artifacts": {
+    "measurement": "results/boom_final/qsa_compact_kv_1797091000/qsa_compact_layout_measurement.json",
+    "integration_interface": "runtime/boom_final/qsa_compact_kv_interface.json",
+    "implementation": "runtime/boom_final/tools/qsa_compact_slots.py",
+    "measurement_tool": "runtime/boom_final/tools/measure_qsa_compact_layout.py",
+    "tests": "tests/test_resident_streaming.py"
+  },
+  "hashes": {
+    "runtime/boom_final/tools/qsa_compact_slots.py": "958adfba4641dc5654aa893c37bf57f592c3f671ed179a8799283dfcfa9c7ce0",
+    "runtime/boom_final/tools/measure_qsa_compact_layout.py": "9e6272e09ff61600ad3d691b1a1cf2536a8b4faa51a64f1fc3a4eecab1ce566f",
+    "runtime/boom_final/qsa_compact_kv_interface.json": "576c8e84c255d568fb75986db1bdcc042548e468940016a8805eb9f03b9af87a",
+    "results/boom_final/qsa_compact_kv_1797091000/qsa_compact_layout_measurement.json": "ac829d8acabcacd1285864774a1fe377e19c36bf224bcc8b919de17ce35adbc2"
+  },
+  "train_val_test": "no training or teacher evaluation; deterministic synthetic f16 indexer rows; pytest tests/test_resident_streaming.py 12/12 pass on cloud Linux CPU",
+  "metrics": {
+    "analytical": {
+      "legacy_indexer_formula": "5120*T bytes across 10 QSA layers",
+      "compact_indexer_formula": "2560*(T+ceil(T/4)) bytes across 10 QSA layers",
+      "compact_indexer_asymptotic_bytes_per_token_sequence": 3200,
+      "current_double_width_indexer_bytes_per_token_sequence": 5120,
+      "tensor_bf16_upper_reference_bytes_per_token_sequence": 23040,
+      "owner_q4_layout_warning_bytes_per_token_sequence": 7200,
+      "context_totals": {
+        "128Ki": {
+          "derived_bf16_kv_plus_compact_distinct_slot_indexer_scenario_bytes": 3103784960,
+          "derived_bf16_kv_plus_current_double_width_indexer_scenario_bytes": 3355443200,
+          "indexer_compact_distinct_slots_bytes": 419430400,
+          "indexer_current_double_width_bytes": 671088640,
+          "indexer_saving_bytes": 251658240,
+          "owner_q4_layout_warning_total_bytes": 943718400,
+          "tensor_bf16_kv_only_bytes_layout_reference": 2684354560,
+          "tensor_bf16_kv_plus_single_row_indexer_upper_reference_bytes": 3019898880,
+          "tokens": 131072
+        },
+        "1Mi": {
+          "derived_bf16_kv_plus_compact_distinct_slot_indexer_scenario_bytes": 24830279680,
+          "derived_bf16_kv_plus_current_double_width_indexer_scenario_bytes": 26843545600,
+          "indexer_compact_distinct_slots_bytes": 3355443200,
+          "indexer_current_double_width_bytes": 5368709120,
+          "indexer_saving_bytes": 2013265920,
+          "owner_q4_layout_warning_total_bytes": 7549747200,
+          "tensor_bf16_kv_only_bytes_layout_reference": 21474836480,
+          "tensor_bf16_kv_plus_single_row_indexer_upper_reference_bytes": 24159191040,
+          "tokens": 1048576
+        }
+      }
+    },
+    "measured": {
+      "pytest": "12/12 passed",
+      "measurement_status": "PASS_CPU_LAYOUT_CONTROL_NOT_RUNTIME_INTEGRATION",
+      "compact_analytical_data_bytes": 26214400,
+      "compact_analytical_total_with_crc32_metadata_bytes": 26624000,
+      "legacy_analytical_data_bytes": 41943040,
+      "compact_rss_delta_bytes": 26742784,
+      "legacy_rss_delta_bytes": 41988096,
+      "logical_data_saving_bytes": 15728640,
+      "measured_rss_delta_saving_bytes": 15245312,
+      "integrity_verified": true,
+      "corruption_injection": "raw and pooled single-byte corruption detected with exact region/slot errors in unit tests",
+      "overflow_injection": "capacity, negative input and max_bytes budget failures fail closed in unit tests"
+    }
+  },
+  "byte_ledger": {
+    "raw_row_bytes": 256,
+    "qsa_layers": 10,
+    "kpool": 4,
+    "compact_measurement_data_bytes": 26214400,
+    "compact_measurement_crc32_metadata_bytes": 409600,
+    "legacy_measurement_data_bytes": 41943040,
+    "reference_boundary": "tensor BF16 reference 23040 and owner q4 warning 7200 are distinct layout-specific references; owner warning is not decomposed or adjusted by this prototype"
+  },
+  "execution_cost": {
+    "cloud_vm_cpu_only": true,
+    "measurement_tokens_per_layer": 8192,
+    "measurement_layers": 10,
+    "wall_cost": "small unit/control scale only",
+    "cuda_vulkan_downloads": "none"
+  },
+  "commands": {
+    "tests": "python3 -m pytest tests/test_resident_streaming.py -q",
+    "measurement": "python3 runtime/boom_final/tools/measure_qsa_compact_layout.py --output results/boom_final/qsa_compact_kv_1797091000/qsa_compact_layout_measurement.json --tokens 8192"
+  },
+  "limitations": [
+    "Python CPU layout prototype only; no llama.cpp ggml memory object, CUDA, Vulkan or Windows/RX570 integration.",
+    "Exact token control against a real compressed checkpoint is not performed.",
+    "CRC32 metadata is diagnostic-only and included separately; it is not proposed as required runtime overhead.",
+    "The owner q4 7200 B/token warning is a total layout-specific reference and is not decomposed into K/V versus indexer bytes here.",
+    "Recurrent state, batching, concurrent sequences, rollback snapshots, kernel scratch and runtime allocator overhead remain outside the compact indexer byte formula."
+  ],
+  "runtime_binaries": [
+    {
+      "path": "runtime/boom_final/tools/qsa_compact_slots.py",
+      "sha256": "958adfba4641dc5654aa893c37bf57f592c3f671ed179a8799283dfcfa9c7ce0"
+    },
+    {
+      "path": "runtime/boom_final/tools/measure_qsa_compact_layout.py",
+      "sha256": "9e6272e09ff61600ad3d691b1a1cf2536a8b4faa51a64f1fc3a4eecab1ce566f"
+    }
+  ],
+  "build_flags": {
+    "language": "Python 3/numpy CPU control",
+    "no_downloads": true,
+    "no_cuda_vulkan": true
+  },
+  "guard_enforcement_mechanism": "not exercised; no local Windows execution in this task",
+  "guard_proven_before_full_model": true,
+  "ram_attribution_method_including_file_backed_resident_cache": "Linux CPU child-process VmRSS deltas around explicit Python arena allocation/touch; analytical arena and CRC metadata bytes reported separately; no mmap file-backed cache is used",
+  "vram_budget_method": "not applicable/not measured in CPU prototype",
+  "ssd_physical_counter_method": "not applicable; no disk I/O in prototype",
+  "cpu_affinity_physical_core_method": "not constrained in cloud unit test; no strict core claim",
+  "stop_thresholds": "not applicable; small bounded unit allocations only",
+  "telemetry_schema": "qwen4boom.qsa-compact-layout-measurement.v1",
+  "failure_injection_results": {
+    "raw_corruption": "detected exact layer/token",
+    "pooled_corruption": "detected exact layer/pool",
+    "out_of_range": "fail closed",
+    "arena_exhaustion": "fail closed",
+    "max_bytes_budget": "fail closed before allocation",
+    "incomplete_pool_read": "fail closed"
+  },
+  "unsupported_or_unenforceable_limits": [
+    "VRAM",
+    "physical SSD",
+    "Windows/RX570",
+    "physical core topology",
+    "full model context memory",
+    "10 concurrent sequences",
+    "runtime kernel correctness"
+  ]
+}
