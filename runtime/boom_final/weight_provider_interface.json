@@ -1,0 +1,65 @@
+{
+  "schema": "qwen4boom.weight-provider-interface.v1",
+  "created_utc": "2026-12-12T13:45:00Z",
+  "purpose": "bounded runtime weight access contract for the future compact Qwen4-Boom format",
+  "operations": {
+    "open": {
+      "arguments": ["path", "stage_bytes", "direct", "fail_closed"],
+      "requirements": [
+        "must not mmap or prefault the model",
+        "must allocate at most one reusable aligned arena per provider instance",
+        "must either open unbuffered/direct I/O or fail closed when fail_closed=true"
+      ]
+    },
+    "read_at": {
+      "arguments": ["offset_bytes", "logical_length_bytes"],
+      "returns": "exact logical bytes",
+      "requirements": [
+        "callers may request unaligned logical ranges",
+        "implementation aligns system calls internally",
+        "large logical reads are chunked through the fixed arena",
+        "out-of-range logical reads are errors; sector padding beyond EOF is never returned as logical data",
+        "no tensor-sized bounce buffer is allowed"
+      ]
+    },
+    "prefetch": {
+      "shape": "bounded double buffering only",
+      "requirements": [
+        "at most one producer worker per provider instance",
+        "at most two completed slices may wait in the output queue",
+        "the producer blocks on queue capacity, creating backpressure",
+        "slice bytes plus the aligned stage must be included in process RAM guard accounting"
+      ]
+    },
+    "stats": {
+      "required_fields": [
+        "logical_read_bytes",
+        "system_read_request_bytes",
+        "system_read_returned_bytes",
+        "read_syscalls",
+        "direct_read_bytes",
+        "buffered_read_bytes",
+        "alignment_padding_bytes",
+        "fallback_events",
+        "stage_allocations",
+        "stage_allocated_peak_bytes",
+        "zero_fill_bytes"
+      ]
+    },
+    "close": {
+      "requirements": ["releases only provider-owned file handle and arena"]
+    }
+  },
+  "format_requirements_for_future_compact_model": {
+    "tensor_directory": "byte offsets and lengths must be explicit and immutable",
+    "alignment": "offsets need not be aligned; the provider performs sector alignment internally",
+    "ordering": "read order must be supplied by runtime/expert scheduler; the file format must not require full-file prefetch",
+    "random_access": "PLE/expert sparse rows must be independently readable without scanning the package",
+    "integrity": "package hash and per-tensor or per-block checksums remain outside this byte-reader contract"
+  },
+  "reference_implementations": [
+    "runtime/boom_final/tools/bounded_weight_provider.py",
+    "runtime/boom_final/patches/llama-bounded-io-runtime.patch"
+  ],
+  "boundary": "system-read bytes are syscall/request accounting. Physical device sectors require OS-specific counters and are not proven by this interface alone."
+}
