@@ -25,7 +25,9 @@ int main(){
   double t0=now();for(int pp=0;pp<768;pp+=64){if(!decode(ctx,b,t,pp,pp+64))return 3;}double t1=now();pre.push_back(t1-t0);
   int bs=atoi(getenv("BATCH")?getenv("BATCH"):"1");
   std::vector<double> scans;
-  for(int z=0;z<48;z++){llama_batch_ext_clear(b);for(int j=0;j<bs;j++){int pos=768+z*bs+j;int idx=llama_batch_ext_add_token(b,0,763);llama_batch_ext_set_pos(b,idx,&pos);llama_batch_ext_set_output_logits(b,idx,false);}double s0=now();if(llama_process(ctx,LLAMA_PROCESS_TYPE_DECODE,b)!=0)return 4;scans.push_back(now()-s0);}
+  const int nscans=atoi(getenv("NSCANS")?getenv("NSCANS"):"48");
+  static const int gentok[32]={271,18,24,16,13,3437,369,220,16,22,2942,220,17,18,30,220,18,24,16,13,59670,1445,763,328,38,9221,23,42,487,328,7593,763};
+  for(int z=0;z<nscans;z++){llama_batch_ext_clear(b);for(int j=0;j<bs;j++){int pos=768+z*bs+j;int idx=llama_batch_ext_add_token(b,0,gentok[(z*bs+j)%32]);llama_batch_ext_set_pos(b,idx,&pos);llama_batch_ext_set_output_logits(b,idx,false);}double s0=now();if(llama_process(ctx,LLAMA_PROCESS_TYPE_DECODE,b)!=0)return 4;scans.push_back(now()-s0);}
   std::sort(scans.begin(),scans.end());
   dec.push_back(scans[scans.size()/2]);
   fprintf(stderr,"scan_min_ms %.6f scan_p10_ms %.6f scan_med_ms %.6f scan_p90_ms %.6f\n",scans[0]*1000,scans[scans.size()/10]*1000,scans[scans.size()/2]*1000,scans[scans.size()*9/10]*1000);
