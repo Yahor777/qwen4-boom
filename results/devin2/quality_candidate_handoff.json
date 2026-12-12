@@ -1,6 +1,6 @@
 {
  "schema": "qwen4boom.worker-handoff.v1",
- "created_utc": "2026-12-12T16:10:00Z",
+ "created_utc": "2026-12-12T17:00:00Z",
  "worker_role": "devin2_quality_compression",
  "session_id": "devin-658de5e8a9964c75a1c86004c276bc61",
  "branch_or_worktree": "devin/boom-worker-quality-r1",
@@ -55,7 +55,12 @@
   "results/devin2/expert_recipe_full.json (validate_expert_recipe.py valid)",
   "results/devin2/h6_imatrix_corrected.json",
   "results/devin2/h6g_imatrix_global.json",
-  "results/devin2/pareto_exec_l*.json"
+  "results/devin2/pareto_exec_l*.json",
+  "results/devin2/h7_oracle_static.json",
+  "results/devin2/h7_probes.json",
+  "results/devin2/h7_bilinear.json",
+  "results/devin2/h7_progressive.json",
+  "results/devin2/h7_ksweep.json"
  ],
  "hashes": {
   "mrca_cache_content": "17c044addf817e6c2abac3c65d76f0a1b9d686676a44b351868e459d5e95607e"
@@ -92,6 +97,17 @@
    },
    "bytes": "identical",
    "execution_cost": "identical"
+  },
+  "h7_dynamic_width": {
+   "oracle_k384_test_rel": 0.00086,
+   "progressive_gonly_k384_test_rel": 0.00938,
+   "progressive_gonly_exec_saving_frac": 0.167,
+   "progressive_fullh_k384_test_rel": 0.00086,
+   "progressive_fullh_exec_saving_frac": 0.083,
+   "full_linear_probe_upper_bound": 0.07445,
+   "bilinear_r128": 0.07548,
+   "static_channels": 0.10173,
+   "verdict": "input-prediction REJECTED; progressive-revelation selection viable pending kernel support"
   }
  },
  "controls": {
@@ -154,7 +170,8 @@
   "local per-layer mixture objective, NOT downstream PPL/KLD proof",
   "imatrix magnitude measured with BF16-teacher calibration rows; production calibration distribution may differ slightly",
   "no PTQ-only method closes the strict 1MB/token gate \u2014 dynamic width or trained QAT required",
-  "full recipe: only 17/40 layers optimized; mixed conversion not recommended"
+  "full recipe: only 17/40 layers optimized; mixed conversion not recommended",
+  "dynamic-width progressive selection requires custom per-token channel gather kernels \u2014 execution support not yet existing"
  ],
  "failed_variants": [
   "H1 input Hadamard rotation: 1-6% weight error reduction, rejected",
@@ -164,6 +181,7 @@
   "execution-byte artifact: same-package-byte mixed bit increases routed bytes/token +5-9% because upgrades land on frequent experts",
   "H5b grouped GPTQ3: real 32% compensation vs RTN but 0.056 vs q3K 0.0378 \u2014 encoding dominates",
   "H5c grouped GPTQ2: 0.329 vs q2K 0.146 \u2014 same verdict at strict-gate bitrate",
-  "simple-grid PTQ rounding direction exhausted at all bitrates"
+  "simple-grid PTQ rounding direction exhausted at all bitrates",
+  "H7 input-side channel importance prediction (linear/low-rank-bilinear/static): 0.074-0.127 vs oracle 0.0009 \u2014 fundamentally limited because importance depends only on the scalars being predicted; rejected"
  ]
 }
