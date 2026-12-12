@@ -148,45 +148,24 @@
     }
   },
   "quant_manifest_minimum": {
-    "schema": "qwen4-boom.quant-manifest.v1",
-    "fields": {
-      "source": {
-        "path": "string",
-        "sha256": "string",
-        "bytes": "integer"
-      },
-      "output": {
-        "path": "string",
-        "sha256": "string",
-        "bytes": "integer"
-      },
-      "tensor_assignments": [
-        {
-          "pattern": "regex-or-exact-name",
-          "type": "ggml-type",
-          "bytes": "integer",
-          "active_bytes_per_token": "number"
-        }
-      ],
-      "fixed_resident": {
-        "bytes": "integer"
-      },
-      "active_estimate": {
-        "tool": "analyze_gguf_active_bytes.py",
-        "bytes_per_token": "number",
-        "schema": "qwen4boom.active-bytes-estimate.v1"
-      },
-      "quality": {
-        "ppl": "number",
-        "ppl_stderr": "number",
-        "teacher_kld": "number"
-      },
-      "selection_split": {
-        "train_docs": "array",
-        "validation_docs": "array",
-        "locked_test_docs": "array"
-      }
-    }
+    "schema": "qwen4-boom.quant-manifest.v2",
+    "required": [
+      "status",
+      "candidate.path",
+      "candidate.sha256",
+      "candidate.size_bytes",
+      "package.mmproj_bytes",
+      "package.total_with_mmproj_bytes",
+      "package.budget_bytes",
+      "package.headroom_bytes",
+      "active_estimate",
+      "measured_quality",
+      "selection_split",
+      "limitations"
+    ],
+    "package_identity": "total_with_mmproj_bytes must equal candidate.size_bytes + package.mmproj_bytes; headroom must equal budget - total",
+    "quality_expectation": "heldout_ppl and paired teacher_kld are expected warnings if absent; task_results required in worker handoff even when manifest is compact",
+    "validation_tool": "runtime/boom_final/tools/validate_quant_manifest.py"
   },
   "runtime_manifest_minimum": {
     "schema": "qwen4-boom.runtime-manifest.v1",
@@ -205,7 +184,7 @@
       "analytical": "object"
     }
   },
-  "updated_utc": "2026-12-12T14:04:12Z",
+  "updated_utc": "2026-12-12T14:08:19Z",
   "validation_tool": "runtime/boom_final/tools/validate_worker_handoff.py",
   "validation_command": "python3 runtime/boom_final/tools/validate_worker_handoff.py <handoff.json>",
   "validation_note": "Paths containing [] are validated against real arrays of objects; legacy duplicated literal keys such as runtime_binaries[].path are tolerated but not required."
