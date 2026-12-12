@@ -1,0 +1,54 @@
+{
+  "schema": "qwen4boom.integration-review-devin2-quality.v1",
+  "created_utc": "2026-12-12T14:22:02Z",
+  "worker_session": "devin-658de5e8a9964c75a1c86004c276bc61",
+  "worker_branch": "origin/devin/boom-worker-quality-r1",
+  "worker_head": "ba1b59a48c969c2d8e9cc686627837ae3beee2b8",
+  "integration_branch": "devin/integrate-quality-staging",
+  "decision": "ACCEPT_AS_REAL_BF16_CONTROLLED_QUALITY_PILOT_NOT_DOWNSTREAM_PROOF",
+  "validated_by_integrator": {
+    "merge": "clean automatic merge into current PR55 HEAD with no conflicts",
+    "python_compile": "all devin2_*.py compile",
+    "shell_syntax": "devin2_run_capture.sh bash -n passes",
+    "json_parse": "all results/devin2/*.json parse",
+    "capture_patch": "applies cleanly to pristine pinned llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+    "capture_patch_current_worktree": "does not apply directly to coordinator worktree because imatrix.cpp already has unrelated local capture instrumentation; use pristine/staging integration build"
+  },
+  "positive_evidence": {
+    "real_bf16_teacher_verification": "byte-exact expert matrix cross-checks and capture router logits recomputation documented in AUDIT_DECISION.md/gguf_verify.json",
+    "corrected_methodology": [
+      "norm_w top8-normalized router weights",
+      "document-disjoint train/val/test",
+      "symmetric rare expert eligibility",
+      "mutually exclusive up/down lists",
+      "exact ggml packed q2/q3/q4 bytes",
+      "zero byte error quota 13 upgrades/17 downgrades"
+    ],
+    "same_byte_result": "mixed-bit allocation beats uniform q3 local mixture error on layers 0/10/20/39 by reported test reductions 24/23/26/41 percent",
+    "negative_results": [
+      "MRCA exact greedy equals independent within noise; interaction-exploitation premise closed for bit allocation",
+      "H1 Hadamard rotation rejected",
+      "naive GPTQ rejected"
+    ]
+  },
+  "not_proven": [
+    "downstream PPL/KL or task quality",
+    "full-model conversion",
+    "strict RAM/SSD/speed/context/concurrency gates",
+    "global mixture interactions across layers",
+    "imatrix-aware quantization",
+    "production portability of hardcoded worker scripts"
+  ],
+  "integration_boundaries": [
+    "scripts are reproduction snapshots with hardcoded worker paths; they are evidence/reproduction tools, not production CLI",
+    "local mixture error reduction is not downstream quality proof",
+    "no release decision changes"
+  ],
+  "required_next_for_candidate": [
+    "produce byte-exact mixed-bit recipe/manifest across all layers",
+    "requantize BF16 teacher candidate",
+    "measure heldout PPL and paired teacher KLD",
+    "compare same bytes against q3d6/hybrid controls",
+    "only then consider runtime integration"
+  ]
+}

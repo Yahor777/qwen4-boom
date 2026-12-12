@@ -1,0 +1,45 @@
+# Devin2 controlled pilot — real BF16 teacher, corrected methodology (2026-12-12)
+
+worker_role: devin2_quality_compression | branch devin/boom-worker-quality-r1
+data: 25,856 rows/layer real BF16 teacher capture (34 documents, 6 domains, document-disjoint
+train 16,640 / val 4,608 / test 4,608 rows); runtime-exact router logits + norm_w weights validated
+to fp32 rounding. Exact ggml q2_K/q3_K/q4_K packed bytes; quota 13 upgrades/17 downgrades, byte_err 0;
+eligibility symmetric (>=32 train assignments), up/down lists mutually exclusive for ALL methods.
+
+## Per-layer mixture relative squared error (test rows, lower better)
+
+| layer | uniform q2 | uniform q3 (baseline bytes) | uniform q4 | mrca_fixed_greedy | independent | frequency | random median |
+|-------|-----------|----------------------------|------------|-------------------|-------------|-----------|---------------|
+| 0     | 0.0534    | 0.0140                     | 0.0032     | 0.0107            | 0.0107      | 0.0110    | (see json)    |
+| 10    | 0.1461    | 0.0378                     | 0.0084     | 0.0291            | 0.0291      | 0.0278    | 0.0423        |
+| 20    | 0.1754    | 0.0450                     | 0.0101     | 0.0331            | 0.0331      | 0.0314    |               |
+| 39    | 0.1159    | 0.0308                     | 0.0070     | 0.0183            | 0.0183      | 0.0216    |               |
+
+## Conclusions (local mixture objective, NOT downstream proof)
+
+1. Mixed-bit allocation at exactly-equal bytes consistently beats uniform q3: test error reduction
+   23% (l10) / 26% (l20) / 24% (l0) / 41% (l39). This is a real, reproducible same-byte improvement.
+2. Exact marginal greedy (MRCA-fixed) == independent selection within noise on ALL 4 layers.
+   The interaction-exploitation premise does not survive honest evaluation even with correct
+   methodology and real BF16 data. Direction closed for bit-allocation.
+3. Frequency control inconsistent: best on l10/l20, worst on l39. Not a reliable selection rule.
+4. Train/val/test gaps small everywhere: allocation methods generalize; test degradation of
+   legacy MRCA was a methodology artifact, not evidence of interaction structure.
+
+## Negative results (falsification gates)
+
+- H1 input-side Hadamard rotation of expert weights (amortized incoherence processing):
+  weight-space error reduction only 1-6% across q2_K/q3_K/q4_K (h1_rotation_gate.json).
+  ggml small-block scales already absorb local outliers. REJECTED at gate 1.
+- H2 naive GPTQ per-expert rounding (uniform affine per-row grid): train-fit error 50-80x lower
+  than independent control but heldout covariance eval degrades to val 0.02-0.14 / test up to 0.21
+  (calibration-rank null-space overfitting; expert 192/224 catastrophic). Even at best heldout,
+  b3 ~0.02-0.04 vs ggml q3_K 0.0142 at FEWER bytes-per-matrix but worse error — structured
+  k-quants win. REJECTED in naive form; block-scaled variants untested.
+
+## Reproduction
+
+- capture: devin2 patch to pinned llama.cpp 59b716523 llama-imatrix (QWEN_CAP_DIR hook);
+  validation: x@router^T vs dumped logits max err 5.2e-6; ids exact; norm weights exact 6e-8.
+- scripts in runtime/boom_final/tools/devin2_*.py (mirror of /home/ubuntu/work/devin2 pipeline)
+- machine-readable artifacts: pilot_select_results.json per layer, h1/h2 gate jsons, manifests.

@@ -1,0 +1,170 @@
+{
+ "schema": "qwen4boom.devin2-controlled-pilot.v1",
+ "layer": 20,
+ "rows": 25856,
+ "splits": {
+  "train": 16640,
+  "val": 4608,
+  "test": 4608,
+  "rule": "document-disjoint; each document wholly in one split"
+ },
+ "router_weights": "softmax over dumped runtime logits, normalized over top8 (norm_w)",
+ "eligibility": "min 32 train assignments, same for up/down candidacy; up/down mutually exclusive for all methods",
+ "bytes_per_expert": {
+  "q2_K": 1032192,
+  "q3_K": 1351680,
+  "q4_K": 1769472
+ },
+ "quota": {
+  "up": 13,
+  "down": 17,
+  "byte_err": 0
+ },
+ "baseline_uniform_q3": {
+  "train_rel": 0.044533677101756944,
+  "val_rel": 0.04526254430192776,
+  "test_rel": 0.04502704254963631
+ },
+ "results": [
+  {
+   "label": "mrca_fixed_greedy",
+   "up": [
+    14,
+    74,
+    75,
+    101,
+    108,
+    142,
+    165,
+    182,
+    186,
+    211,
+    229,
+    236,
+    252
+   ],
+   "down": [
+    15,
+    17,
+    27,
+    29,
+    56,
+    62,
+    64,
+    85,
+    98,
+    115,
+    148,
+    162,
+    173,
+    199,
+    200,
+    221,
+    224
+   ],
+   "overlap": 0,
+   "train_rel": 0.031355592130244817,
+   "val_rel": 0.03368226632683818,
+   "test_rel": 0.03314029110445394
+  },
+  {
+   "label": "independent_weighted",
+   "up": [
+    14,
+    74,
+    75,
+    101,
+    108,
+    142,
+    165,
+    182,
+    186,
+    211,
+    229,
+    236,
+    252
+   ],
+   "down": [
+    15,
+    17,
+    27,
+    29,
+    56,
+    62,
+    64,
+    85,
+    98,
+    115,
+    148,
+    162,
+    173,
+    199,
+    209,
+    221,
+    224
+   ],
+   "overlap": 0,
+   "train_rel": 0.031355866495287286,
+   "val_rel": 0.03383301326800074,
+   "test_rel": 0.033140870999632296
+  },
+  {
+   "label": "frequency_control",
+   "up": [
+    14,
+    74,
+    75,
+    80,
+    108,
+    142,
+    165,
+    182,
+    186,
+    202,
+    229,
+    236,
+    255
+   ],
+   "down": [
+    9,
+    15,
+    29,
+    31,
+    50,
+    56,
+    62,
+    64,
+    86,
+    134,
+    148,
+    162,
+    173,
+    181,
+    198,
+    201,
+    224
+   ],
+   "overlap": 0,
+   "train_rel": 0.031870550622106274,
+   "val_rel": 0.03255886163400767,
+   "test_rel": 0.03139778445770585
+  }
+ ],
+ "random_median": {
+  "train_rel": 0.05252371666300115,
+  "val_rel": 0.052593873411644454,
+  "test_rel": 0.05317029111949986
+ },
+ "overlap_check": {
+  "mrca_fixed_greedy": 0,
+  "independent_weighted": 0,
+  "frequency_control": 0
+ },
+ "elapsed_sec": 372.18564462661743,
+ "limitations": [
+  "local mixture objective per layer, not downstream",
+  "single layer at a time",
+  "no imatrix in quantization recipes",
+  "greedy not globally optimal"
+ ]
+}
