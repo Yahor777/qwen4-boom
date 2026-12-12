@@ -107,7 +107,7 @@ def analyze(trace):
             r=simulate(ev,cost,cap,policy)
             r.update({'trace':str(trace),'policy':policy,'capacity_bytes':cap,'capacity_mib':cap/1048576,'decode_events':len(ev),'decode_tokens_est':decode_tokens,'miss_bytes_per_token':r['miss_bytes']/decode_tokens if decode_tokens else 0,'demand_bytes_per_token':r['total_demand_bytes']/decode_tokens if decode_tokens else 0})
             rows.append(r)
-    return rows,{'trace':str(trace),'records':len(d['records']),'decode_records':len(ev),'layers':layers,'decode_tokens_est':decode_tokens,'expert_component_bytes_by_layer':{str(l):cost((l,0)) for l in layers}}
+    return rows,{'trace':str(trace),'records':len(d['records']),'truncated_records':d.get('truncated_records',0),'trailing_bytes':d.get('trailing_bytes',0),'decode_records':len(ev),'layers':layers,'decode_tokens_est':decode_tokens,'expert_component_bytes_by_layer':{str(l):cost((l,0)) for l in layers}}
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('traces',nargs='+');ap.add_argument('--out-prefix',required=True);args=ap.parse_args()
