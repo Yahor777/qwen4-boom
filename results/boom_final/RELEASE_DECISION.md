@@ -283,16 +283,16 @@ Fast exact-packed MRCA falsification pilot 2026-12-12 (layer10, реальные
 | QUALITY_ORIGINAL_NONINFERIOR | FAIL | final PPL `5.8641` vs BF16 teacher `5.4098` |
 | QUALITY_ORIGINAL_SUPERIOR | FAIL | нет превосходства над BF16 teacher |
 | QUALITY_BASE/KarLex parity | MIXED/FAIL | better teacher KLD/same-top, worse heldout PPL |
-| SPEED100_RX570_SINGLE | FAIL | final AVX2 CPU decode `4.911` tok/s cache-controlled rerun |
-| RAM2 | FAIL/strict unverified | peak RSS `13.44GB`, private `3.20GB`; strict page-cache accounting impossible under current layout |
-| VRAM3 | MEASURED PASS by process-dedicated telemetry | final Vulkan cache0 peak `2.90419GiB`; boundary: not full system-wide attribution |
+| SPEED100_RX570_SINGLE | FAIL | current streamed RX570 warm diagnostic `2.22-2.34` tok/s; older nonstreamed AVX2 decode `4.911` tok/s used unsafe high-RSS layout; both orders below `100` |
+| RAM2 | FAIL/strict unverified | best tiny streamed 32-token resident candidate `692.8 MiB` is not final/synchronized; older nonstreamed fallback had RSS `12-13+ GiB`; strict file-backed/cache/VRAM backing attribution unresolved |
+| VRAM3 | PARTIAL/UNVERIFIED | streamed lazy diagnostic device model+context+compute `2.731 GiB` with 1GiB MoE cache; only ~269MiB nominal margin and no full driver/system-wide attribution |
 | CPU2 | PARTIAL | 4 logical threads pinned to logical CPUs 0-3, interpreted as 2 physical cores + SMT |
 | SSD100 | FAIL | strict cap collapse measured on Linux; Windows physical disk traffic far above `1MB/token` budget |
 | VISION | MEASURED FUNCTIONAL PASS | real synthetic-image request passed on RX570; quality benchmark not run |
-| CONTEXT128K | FAIL for joint RAM2/UNVERIFIED standalone | context memory alone measured about `3.19GiB` before weights at 128K, already above RAM2 |
-| CONTEXT1M | FAIL for joint RAM2/UNVERIFIED standalone | context memory alone measured about `25.06GiB` before weights at 1M |
+| CONTEXT128K | FAIL for joint RAM2/UNVERIFIED standalone | owner q4 KV+indexer layout arithmetic alone `0.879 GiB`/sequence before weights/recurrent overhead; older runtime BF16 context estimate `3.19 GiB`; compact layout required |
+| CONTEXT1M | FAIL for joint RAM2/UNVERIFIED standalone | owner q4 KV+indexer layout arithmetic alone `7.031 GiB`/sequence before weights/recurrent overhead; older runtime BF16 estimate `25.06 GiB`; incompatible with strict memory |
 | PARALLEL10_ACTIVE | MEASURED SHORT PASS / LONG UNVERIFIED | 10/10 short sentinel requests completed with no cross-talk; aggregate only `2.749` tok/s |
-| SPEC_EXACT | FAIL for MTP, disabled by default | measured token-sequence mismatch and no speedup |
+| SPEC_EXACT | UNPROVEN ON TARGET, disabled by default | controlled fixedsplit/exactfull cloud CPU integrated/external MTP exact `3/3` short controls, but RX570/default-kernel/long-context parity open and measured speed break-even/negative |
 | JOINT_PROFILE | FAIL | RAM/SSD/speed combination not met |
 | COMPETITOR_PARETO | PARTIAL | smaller + better teacher fidelity than KarLex, worse heldout PPL |
 
