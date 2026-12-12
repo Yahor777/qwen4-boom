@@ -41,3 +41,23 @@ Every quality-improvement direction at fixed package is either already-exploited
 - Q3D6/hybrid production baseline not locally available — comparisons used UD-Q3_K_XL
 - downstream effect of any repackaging requires full conversion; no conversion performed post-H20 negative
 - vision/MTP components untouched in quality lane
+
+
+## Overnight additions (2026-12-13, 00:00-01:30 Warsaw)
+
+### Package-level impossibility (new independent wall)
+- Production UD-Q3_K_XL is 30.87GB — itself 54% over the 20GB complete package gate before vision (+0.90GB mmproj)
+- Component census: routed experts 16.59GB / PLE 11.52GB / attention 1.32 / other 2.7
+- PLE (n-gram hash embeddings, layer 1, 160M rows x 128) is structurally stuck >=4.5bpw: 128-wide contiguous rows block all sub-4bpw k-quants (verified: q2_K roundtrip produces garbage at this granularity)
+- PLE is LOAD-BEARING: in-place full ablation degrades paired KLD 31-37x across en/pl/json — the 11.5GB is not removable
+- Non-expert package floor ~15.1GB (PLE + dense + mmproj) => expert budget <=4.9GB = 3.4x beyond production compression — quality already fails at production level. Strict package+quality combination is impossible independent of the traffic floor.
+
+### Vision evidence boundary REVISED
+- Vision is a separate mmproj artifact (mmproj-BF16 902MB, clip arch, qwen-vl style); runtime VERIFIED functional: llama-mtmd-cli accurately described a test image with compressed UD-Q3 weights
+- Vision quality compressed-vs-bf16 unmeasured (no vision benchmark); functional path confirmed
+
+### Integration fallback verification (in progress)
+- PR65 fallback candidate KarLexAI KLX-IQ1_S (19.3GB payload) has NO quality measurement vs BF16 teacher in integration artifacts — paired KLD measurement running on this lane's harness, results in cascade/FALLBACK_CANDIDATE_QUALITY.json when complete
+
+### Replication-confirmed quality matrix
+- PAIRED_QUALITY_MATRIX.json: 6 domains x val+train, paired KLD, uniform ctx256 runtime, reduced-vs-reduced labels. math/json robust (0.004-0.018), en/code/ru/pl degraded (0.054-0.081) — heterogeneity replicated across disjoint docs
