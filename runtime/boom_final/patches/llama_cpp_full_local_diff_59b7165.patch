@@ -1127,7 +1127,7 @@ index e2db7395b..ea28e72a9 100644
          }
      };
 diff --git a/src/llama-model.cpp b/src/llama-model.cpp
-index 4de6e71c1..714f801f9 100644
+index 4de6e71c1..2ccae73e0 100644
 --- a/src/llama-model.cpp
 +++ b/src/llama-model.cpp
 @@ -2024,6 +2024,11 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
@@ -1142,7 +1142,18 @@ index 4de6e71c1..714f801f9 100644
          // check if it is possible to use buffer_from_host_ptr with this buffer type
          ggml_backend_dev_t dev = ggml_backend_buft_get_device(buft);
          if (!dev) {
-@@ -4183,7 +4188,8 @@ llama_model_base::llama_model_base(const struct llama_model_params & params) : l
+@@ -2615,6 +2620,10 @@ std::map<ggml_backend_buffer_type_t, size_t> llama_model::memory_breakdown() con
+     std::map<ggml_backend_buffer_type_t, size_t> ret;
+     for (const auto & [ctx, bufs] : pimpl->ctxs_bufs) {
+         if (no_alloc()) {
++            if (bufs.empty()) {
++                // externally streamed tensors do not own a backend weight buffer
++                continue;
++            }
+             GGML_ASSERT(bufs.size() == 1);
+             ggml_backend_buffer_t buf = bufs[0].get();
+             GGML_ASSERT(ggml_backend_buffer_get_base(buf) == nullptr);
+@@ -4183,7 +4192,8 @@ llama_model_base::llama_model_base(const struct llama_model_params & params) : l
      TENSOR_SKIP_IF_VIRTUAL(llama_model_loader::TENSOR_SKIP_IF_VIRTUAL),
      TENSOR_ALLOW_RESHAPE  (llama_model_loader::TENSOR_ALLOW_RESHAPE),
      TENSOR_READ_LAZY      (llama_model_loader::TENSOR_READ_LAZY),
@@ -1152,7 +1163,7 @@ index 4de6e71c1..714f801f9 100644
  
  ggml_tensor * llama_model_base::create_tensor(const LLM_TN_IMPL & tn, const std::initializer_list<int64_t> & ne, int flags) {
      GGML_ASSERT(ml != nullptr);
-@@ -4200,7 +4206,7 @@ void llama_model_base::create_tensor_gate_up_exps(llama_layer & layer, int bid,
+@@ -4200,7 +4210,7 @@ void llama_model_base::create_tensor_gate_up_exps(llama_layer & layer, int bid,
          return;
      }
  
@@ -2100,10 +2111,10 @@ index 06f0be188..7986c44c0 100644
  }
 diff --git a/tests/test-llama-moe-stream.cpp b/tests/test-llama-moe-stream.cpp
 new file mode 100644
-index 000000000..e514bbc39
+index 000000000..654d73240
 --- /dev/null
 +++ b/tests/test-llama-moe-stream.cpp
-@@ -0,0 +1,252 @@
+@@ -0,0 +1,269 @@
 +#include "../src/llama-mmap.h"
 +#include "../src/llama-model.h"
 +
@@ -2211,6 +2222,23 @@ index 000000000..e514bbc39
 +    return res;
 +}
 +
++
++static void set_test_env(const char * name, const char * value) {
++#ifdef _WIN32
++    _putenv_s(name, value);
++#else
++    setenv(name, value, 1);
++#endif
++}
++
++static void unset_test_env(const char * name) {
++#ifdef _WIN32
++    _putenv_s(name, "");
++#else
++    unsetenv(name);
++#endif
++}
++
 +int main(int argc, char ** argv) {
 +    if (argc < 2) {
 +        std::cerr << "usage: " << argv[0] << " MODEL.gguf [OUT.json]\n";
@@ -2219,18 +2247,18 @@ index 000000000..e514bbc39
 +    const std::string path = argv[1];
 +    const std::string out_path = argc > 2 ? argv[2] : "";
 +
-+    setenv("LLAMA_BOOM_IO_STAGE_BYTES", "1048576", 1);
-+    setenv("LLAMA_BOOM_IO_FAIL_CLOSED", "1", 1);
++    set_test_env("LLAMA_BOOM_IO_STAGE_BYTES", "1048576");
++    set_test_env("LLAMA_BOOM_IO_FAIL_CLOSED", "1");
 +
 +    llama_backend_init();
 +
 +    auto load = [&](bool streamed) -> llama_model * {
 +        if (streamed) {
-+            setenv("LLAMA_BOOM_STREAM_EXPERTS", "1", 1);
-+            setenv("LLAMA_BOOM_IO_LEDGER", "/tmp/test-llama-moe-stream-streamed-ledger.json", 1);
++            set_test_env("LLAMA_BOOM_STREAM_EXPERTS", "1");
++            set_test_env("LLAMA_BOOM_IO_LEDGER", "/tmp/test-llama-moe-stream-streamed-ledger.json");
 +        } else {
-+            unsetenv("LLAMA_BOOM_STREAM_EXPERTS");
-+            setenv("LLAMA_BOOM_IO_LEDGER", "/tmp/test-llama-moe-stream-baseline-ledger.json", 1);
++            unset_test_env("LLAMA_BOOM_STREAM_EXPERTS");
++            set_test_env("LLAMA_BOOM_IO_LEDGER", "/tmp/test-llama-moe-stream-baseline-ledger.json");
 +        }
 +        llama_model_params params = llama_model_default_params();
 +        params.load_mode = LLAMA_LOAD_MODE_DIRECT_IO;

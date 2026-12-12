@@ -1,0 +1,25 @@
+{
+  "schema": "qwen4boom.combined-llama-patch-manifest.v1",
+  "updated_utc": "2026-12-12T17:12:00Z",
+  "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+  "current_patch": {
+    "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+    "sha256": "db3b4d83b081c60f7bb1441b66f75c4272fee693fad20faea0c0e69fe57b6ce8",
+    "size_bytes": 122185,
+    "linux_incremental_build": {
+      "targets": ["llama-server", "test-llama-moe-stream"],
+      "status": "PASS",
+      "scope": "compile validation only, not a runtime proof"
+    }
+  },
+  "previous_patch": {
+    "sha256": "1c57b55f735ca8b28e57790fc1626b13caf40d3842959c4dead5cc98118cb9d7",
+    "size_bytes": 121298,
+    "note": "historical hash used by earlier exactness/runtime manifests; those manifests are evidence for the binaries they actually measured and are not rewritten"
+  },
+  "delta_20261212_windows_streaming_fix": [
+    "tests/test-llama-moe-stream.cpp: use _putenv_s on Windows and setenv/unsetenv elsewhere so the full Windows build does not fail on POSIX-only environment functions",
+    "src/llama-model.cpp memory_breakdown no_alloc path: skip externally streamed tensor contexts that intentionally own no backend weight buffer instead of asserting bufs.size()==1"
+  ],
+  "known_runtime_boundary": "Windows/RX570 streamed-expert execution has not yet produced tokens; the first guarded smoke failed before generation. This patch is a portability/load-path fix, not proof of end-to-end streaming correctness."
+}
