@@ -186,5 +186,66 @@
     "boundary": "small CPU selective-control diagnostic only, not exact robust or RX570 evidence",
     "implication": "at 2-2.37 tokens/scan only extreme first-order combinations such as about width128 at <=2.5bpw, width256 at <=1.25bpw, or width64 at <=4bpw approach the 1 MB/token routed-only budget; these are quality-unproven design points, and dense/KV/PLE/overhead still remain"
   },
-  "required_design_inference": "Strict SSD speed cannot be solved by package compression or ordinary cache tuning. A credible route needs simultaneous (a) dense/output/router state resident within strict memory or sharply reduced, (b) routed expert execution reading only small dynamic channel subsets or heavily trained low-bit residuals, and (c) robust exact multi-token verification amortization well above the current small diagnostic, plus physical read amplification near 1x. No individual mechanism is sufficient."
+  "required_design_inference": "Strict SSD speed cannot be solved by package compression or ordinary cache tuning. A credible route needs simultaneous (a) dense/output/router state resident within strict memory or sharply reduced, (b) routed expert execution reading only small dynamic channel subsets or heavily trained low-bit residuals, and (c) robust exact multi-token verification amortization well above the current small diagnostic, plus physical read amplification near 1x. No individual mechanism is sufficient.",
+  "strict_memory_context_arithmetic": {
+    "status": "LAYOUT_SPECIFIC_ANALYTICAL_WARNING_NOT_PROOF_OF_ALL_POSSIBLE_ALGORITHMS",
+    "assumptions": [
+      "owner-provided q4_0 K/V + indexer layout: 7200 B/token per active sequence plus recurrent state",
+      "densemix nonrouted logical active weights 1,441,686,304 B must be resident/reused to avoid impossible repeated SSD traffic",
+      "strict RAM and VRAM are separate gates; 5 GiB combined upper envelope is used only as best-case capacity arithmetic",
+      "runtime scratch, PLE residency, vision activations, OS/driver overhead and physical allocation amplification excluded",
+      "if KV is not resident, ordinary attention rereads it and violates the 100 MB/s SSD budget even faster"
+    ],
+    "rows": [
+      {
+        "context_tokens": 131072,
+        "active_sequences": 1,
+        "q4_kv_indexer_bytes": 943718400,
+        "q4_kv_indexer_gib": 0.87890625,
+        "densemix_nonrouted_logical_weight_bytes": 1441686304,
+        "densemix_nonrouted_gib": 1.3426750004291534,
+        "minimum_combined_gib_before_output_runtime_scratch": 2.2215812504291534,
+        "fits_combined_5gib_ram_plus_vram": true,
+        "fits_ram_2gib_alone": false
+      },
+      {
+        "context_tokens": 131072,
+        "active_sequences": 10,
+        "q4_kv_indexer_bytes": 9437184000,
+        "q4_kv_indexer_gib": 8.7890625,
+        "densemix_nonrouted_logical_weight_bytes": 1441686304,
+        "densemix_nonrouted_gib": 1.3426750004291534,
+        "minimum_combined_gib_before_output_runtime_scratch": 10.131737500429153,
+        "fits_combined_5gib_ram_plus_vram": false,
+        "fits_ram_2gib_alone": false
+      },
+      {
+        "context_tokens": 1048576,
+        "active_sequences": 1,
+        "q4_kv_indexer_bytes": 7549747200,
+        "q4_kv_indexer_gib": 7.03125,
+        "densemix_nonrouted_logical_weight_bytes": 1441686304,
+        "densemix_nonrouted_gib": 1.3426750004291534,
+        "minimum_combined_gib_before_output_runtime_scratch": 8.373925000429153,
+        "fits_combined_5gib_ram_plus_vram": false,
+        "fits_ram_2gib_alone": false
+      },
+      {
+        "context_tokens": 1048576,
+        "active_sequences": 10,
+        "q4_kv_indexer_bytes": 75497472000,
+        "q4_kv_indexer_gib": 70.3125,
+        "densemix_nonrouted_logical_weight_bytes": 1441686304,
+        "densemix_nonrouted_gib": 1.3426750004291534,
+        "minimum_combined_gib_before_output_runtime_scratch": 71.65517500042915,
+        "fits_combined_5gib_ram_plus_vram": false,
+        "fits_ram_2gib_alone": false
+      }
+    ],
+    "key_findings": [
+      "single-sequence 1M context needs about 8.37 GiB combined for q4 KV/indexer plus densemix nonrouted weights before overhead, exceeding 5 GiB RAM+VRAM envelope",
+      "10 active sequences at only 128K context need about 10.13 GiB combined before overhead, exceeding the same envelope",
+      "these are not measurements of the current runtime; they are lower-order feasibility warnings under the stated layout"
+    ]
+  }
 }
