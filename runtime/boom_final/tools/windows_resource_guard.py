@@ -45,6 +45,40 @@ def memory_bytes(proc) -> tuple[int, int]:
         return 0, 0
 
 
+
+
+def system_cache_bytes() -> int:
+    """Return OS file-cache bytes as global telemetry, not per-process attribution."""
+    try:
+        if sys.platform == "win32":
+            class PERFORMANCE_INFORMATION(ctypes.Structure):
+                _fields_ = [
+                    ("cb", ctypes.c_uint32),
+                    ("CommitTotal", ctypes.c_size_t), ("CommitLimit", ctypes.c_size_t), ("CommitPeak", ctypes.c_size_t),
+                    ("PhysicalTotal", ctypes.c_size_t), ("PhysicalAvailable", ctypes.c_size_t),
+                    ("SystemCache", ctypes.c_size_t),
+                    ("KernelTotal", ctypes.c_size_t), ("KernelPaged", ctypes.c_size_t), ("KernelNonpaged", ctypes.c_size_t),
+                    ("PageSize", ctypes.c_size_t),
+                    ("HandleCount", ctypes.c_uint32), ("ProcessCount", ctypes.c_uint32), ("ThreadCount", ctypes.c_uint32),
+                ]
+            info = PERFORMANCE_INFORMATION()
+            info.cb = ctypes.sizeof(info)
+            if not ctypes.windll.psapi.GetPerformanceInfo(ctypes.byref(info), info.cb):
+                return 0
+            return int(info.SystemCache) * int(info.PageSize)
+        if sys.platform.startswith("linux"):
+            vals = {}
+            for line in Path("/proc/meminfo").read_text().splitlines():
+                parts = line.split()
+                if len(parts) >= 2 and parts[0].rstrip(":") in {"Cached", "Buffers"}:
+                    vals[parts[0].rstrip(":")] = int(parts[1]) * 1024
+            return int(vals.get("Cached", 0) + vals.get("Buffers", 0))
+        vm = psutil.virtual_memory()
+        return int(getattr(vm, "cached", 0) or 0)
+    except Exception:
+        return 0
+
+
 def terminate_tree(root_pid: int) -> None:
     try:
         root = psutil.Process(root_pid)
@@ -114,7 +148,19 @@ class WinJob:
                 ]
 
             self._extended_type = EXTENDED_LIMIT
-            k32 = ctypes.windll.kernel32
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.CreateJobObjectW.restype = ctypes.c_void_p
+            k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+            k32.SetInformationJobObject.restype = ctypes.c_int
+            k32.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
+            k32.OpenProcess.restype = ctypes.c_void_p
+            k32.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+            k32.AssignProcessToJobObject.restype = ctypes.c_int
+            k32.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            k32.TerminateJobObject.restype = ctypes.c_int
+            k32.TerminateJobObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+            k32.CloseHandle.restype = ctypes.c_int
+            k32.CloseHandle.argtypes = [ctypes.c_void_p]
             self.handle = k32.CreateJobObjectW(None, None)
             if not self.handle:
                 raise OSError(ctypes.get_last_error(), "CreateJobObjectW failed")
@@ -128,6 +174,22 @@ class WinJob:
         except Exception as exc:
             self.error = str(exc)
             self.handle = None
+
+    def assign_handle(self, process_handle) -> bool:
+        if not self.handle or not process_handle:
+            return False
+        ok = self._k32.AssignProcessToJobObject(self.handle, process_handle)
+        if not ok:
+            self.error = "AssignProcessToJobObject failed"
+        return bool(ok)
+
+    def terminate(self, exit_code: int = 1) -> bool:
+        if not self.handle:
+            return False
+        ok = self._k32.TerminateJobObject(self.handle, exit_code)
+        if not ok:
+            self.error = "TerminateJobObject failed"
+        return bool(ok)
 
     def assign(self, pid: int) -> bool:
         if not self.handle:
@@ -149,6 +211,119 @@ class WinJob:
             self._k32.CloseHandle(ph)
 
 
+class WinSuspendedProcess:
+    """Create one Windows process suspended, assign it to a job, then resume it.
+
+    This closes the launch race in which a child can allocate memory before Job Object
+    assignment. It is intentionally small and used only for processes started by this
+    guard. Stdout/stderr handles are inherited files owned by the guard.
+    """
+
+    CREATE_SUSPENDED = 0x00000004
+    STARTF_USESTDHANDLES = 0x00000100
+    STILL_ACTIVE = 259
+    INFINITE = 0xFFFFFFFF
+
+    def __init__(self, cmd, cwd, stdout_file, stderr_file):
+        if sys.platform != "win32":
+            raise OSError("WinSuspendedProcess is Windows-only")
+        import msvcrt
+
+        DWORD = ctypes.c_uint32
+        HANDLE = ctypes.c_void_p
+        WORD = ctypes.c_uint16
+
+        class PROCESS_INFORMATION(ctypes.Structure):
+            _fields_ = [("hProcess", HANDLE), ("hThread", HANDLE), ("dwProcessId", DWORD), ("dwThreadId", DWORD)]
+
+        class STARTUPINFOW(ctypes.Structure):
+            _fields_ = [
+                ("cb", DWORD), ("lpReserved", ctypes.c_wchar_p), ("lpDesktop", ctypes.c_wchar_p), ("lpTitle", ctypes.c_wchar_p),
+                ("dwX", DWORD), ("dwY", DWORD), ("dwXSize", DWORD), ("dwYSize", DWORD),
+                ("dwXCountChars", DWORD), ("dwYCountChars", DWORD), ("dwFillAttribute", DWORD), ("dwFlags", DWORD),
+                ("wShowWindow", WORD), ("cbReserved2", WORD), ("lpReserved2", ctypes.c_void_p),
+                ("hStdInput", HANDLE), ("hStdOutput", HANDLE), ("hStdError", HANDLE),
+            ]
+
+        self._pi_type = PROCESS_INFORMATION
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.GetStdHandle.restype = HANDLE
+        k32.GetStdHandle.argtypes = [DWORD]
+        k32.CreateProcessW.restype = ctypes.c_int
+        k32.CreateProcessW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, DWORD, ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_void_p, ctypes.c_void_p]
+        k32.ResumeThread.restype = DWORD
+        k32.ResumeThread.argtypes = [HANDLE]
+        k32.TerminateProcess.restype = ctypes.c_int
+        k32.TerminateProcess.argtypes = [HANDLE, ctypes.c_uint32]
+        k32.GetExitCodeProcess.restype = ctypes.c_int
+        k32.GetExitCodeProcess.argtypes = [HANDLE, ctypes.c_void_p]
+        k32.WaitForSingleObject.restype = DWORD
+        k32.WaitForSingleObject.argtypes = [HANDLE, DWORD]
+        k32.CloseHandle.restype = ctypes.c_int
+        k32.CloseHandle.argtypes = [HANDLE]
+        si = STARTUPINFOW()
+        si.cb = ctypes.sizeof(si)
+        si.dwFlags = self.STARTF_USESTDHANDLES
+        os.set_inheritable(stdout_file.fileno(), True)
+        os.set_inheritable(stderr_file.fileno(), True)
+        si.hStdInput = k32.GetStdHandle(ctypes.c_uint32(-10).value)
+        si.hStdOutput = msvcrt.get_osfhandle(stdout_file.fileno())
+        si.hStdError = msvcrt.get_osfhandle(stderr_file.fileno())
+        pi = PROCESS_INFORMATION()
+        cmdline = subprocess.list2cmdline(cmd) if isinstance(cmd, (list, tuple)) else str(cmd)
+        buf = ctypes.create_unicode_buffer(cmdline)
+        ok = k32.CreateProcessW(None, buf, None, None, True, self.CREATE_SUSPENDED, None, str(cwd), ctypes.byref(si), ctypes.byref(pi))
+        os.set_inheritable(stdout_file.fileno(), False)
+        os.set_inheritable(stderr_file.fileno(), False)
+        if not ok:
+            raise OSError(ctypes.get_last_error(), "CreateProcessW(CREATE_SUSPENDED) failed")
+        self._k32 = k32
+        self._process_handle = pi.hProcess
+        self._thread_handle = pi.hThread
+        self.pid = int(pi.dwProcessId)
+        self.returncode = None
+        self._resumed = False
+        self._closed = False
+
+    def resume(self):
+        if self._resumed:
+            return
+        rc = self._k32.ResumeThread(self._thread_handle)
+        if rc == 0xFFFFFFFF:
+            raise OSError(ctypes.get_last_error(), "ResumeThread failed")
+        self._resumed = True
+
+    def terminate(self):
+        self._k32.TerminateProcess(self._process_handle, 1)
+
+    def poll(self):
+        code = ctypes.c_uint32(0)
+        if not self._k32.GetExitCodeProcess(self._process_handle, ctypes.byref(code)):
+            return self.returncode
+        if int(code.value) == self.STILL_ACTIVE:
+            return None
+        self.returncode = int(code.value)
+        return self.returncode
+
+    def wait(self, timeout=None):
+        wait_ms = self.INFINITE if timeout is None else int(timeout * 1000)
+        self._k32.WaitForSingleObject(self._process_handle, wait_ms)
+        return self.poll()
+
+    def close_handles(self):
+        if self._closed:
+            return
+        self._closed = True
+        self._k32.CloseHandle(self._thread_handle)
+        self._k32.CloseHandle(self._process_handle)
+
+    def __del__(self):
+        try:
+            self.close_handles()
+        except Exception:
+            pass
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--output-dir", required=True)
@@ -164,6 +339,8 @@ def main() -> int:
     ap.add_argument("--affinity", default="", help="logical processor IDs, comma-separated; physical topology is not proven")
     ap.add_argument("--sample-ms", type=int, default=100)
     ap.add_argument("--use-windows-job", action="store_true")
+    ap.add_argument("--windows-job-memory-bytes", type=int, default=0, help="hard per-process Job Object memory limit, independent of polling stop thresholds")
+    ap.add_argument("--no-windows-suspended-launch", action="store_true", help="diagnostic fallback only; Job Object proof requires the default suspended-before-assignment launch")
     ap.add_argument("--keep-created-files", action="store_true")
     ap.add_argument("command", nargs=argparse.REMAINDER, help="command after --")
     args = ap.parse_args()
@@ -206,9 +383,10 @@ def main() -> int:
             "disk_read_rate_polling_stop": args.max_read_bps > 0,
         },
         "unsupported_or_unenforceable_limits": [
-            "polling cannot prove memory safety by itself and has a race before job assignment",
+            "polling cannot prove memory safety by itself; the job assignment race is closed only when the default suspended-before-assignment path is used and validated",
             "VRAM has no portable hard per-process limit in this guard; telemetry only unless backend allocation fails",
             "physical SSD sectors are not per-process attributable from psutil; read bytes are process I/O counters",
+            "system cache bytes are global upper-bound telemetry, not exact per-process file-backed/page-cache attribution",
             "CPU affinity uses logical processor IDs; physical-core topology must be verified separately",
         ],
     }
@@ -230,12 +408,29 @@ def main() -> int:
     stdout_path = outdir / f"{args.label}_stdout.log"
     stderr_path = outdir / f"{args.label}_stderr.log"
     samples_path = outdir / f"{args.label}_samples.csv"
-    job = WinJob(args.max_private_bytes or args.max_rss_bytes) if args.use_windows_job else None
+    job_memory_limit = args.windows_job_memory_bytes or args.max_private_bytes or args.max_rss_bytes
+    job = WinJob(job_memory_limit) if args.use_windows_job else None
+    result["guard_enforcement"]["windows_job_memory_limit_bytes"] = job_memory_limit
     if job is not None:
         result["guard_enforcement"]["windows_job_process_memory"] = "created" if job.handle else f"unavailable: {job.error}"
+    if args.use_windows_job and (job is None or not job.handle):
+        result["status"] = "BLOCKED_WINDOWS_JOB_UNAVAILABLE"
+        out_path = outdir / f"{args.label}_guard.json"
+        result["guard_json"] = str(out_path)
+        out_path.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+        print(json.dumps({"status": result["status"], "output": str(out_path)}, indent=2))
+        return 2
 
+    use_suspended = sys.platform == "win32" and args.use_windows_job and not args.no_windows_suspended_launch
+    result["guard_enforcement"]["suspended_before_job_assignment"] = "not_applicable"
     with stdout_path.open("w", errors="replace") as so, stderr_path.open("w", errors="replace") as se:
-        child = subprocess.Popen(cmd, stdout=so, stderr=se, cwd=str(created_dir))
+        if use_suspended:
+            child = WinSuspendedProcess(cmd, str(created_dir), so, se)
+            result["guard_enforcement"]["suspended_before_job_assignment"] = "created_suspended"
+        else:
+            child = subprocess.Popen(cmd, stdout=so, stderr=se, cwd=str(created_dir))
+            if args.use_windows_job:
+                result["guard_enforcement"]["suspended_before_job_assignment"] = "disabled_or_non_windows_launch_race_not_closed"
     result["pid"] = child.pid
     proc = psutil.Process(child.pid)
     if args.affinity.strip():
@@ -246,10 +441,29 @@ def main() -> int:
         except Exception as exc:
             result["affinity_error"] = str(exc)
     if job is not None and job.handle:
-        result["guard_enforcement"]["windows_job_process_memory"] = "assigned" if job.assign(child.pid) else f"assignment_failed: {job.error}"
+        assigned = job.assign_handle(child._process_handle) if hasattr(child, "_process_handle") else job.assign(child.pid)
+        result["guard_enforcement"]["windows_job_process_memory"] = "assigned" if assigned else f"assignment_failed: {job.error}"
+        if use_suspended:
+            if not assigned:
+                terminate_tree(child.pid)
+                if hasattr(child, "close_handles"):
+                    child.close_handles()
+                result["status"] = "FAIL_JOB_ASSIGNMENT_CHILD_TERMINATED_BEFORE_RESUME"
+                out_path = outdir / f"{args.label}_guard.json"
+                result["guard_json"] = str(out_path)
+                out_path.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+                print(json.dumps({"status": result["status"], "output": str(out_path)}, indent=2))
+                return 3
+            try:
+                child.resume()
+                result["guard_enforcement"]["suspended_before_job_assignment"] = "assigned_then_resumed_no_pre_assignment_execution"
+            except Exception as exc:
+                terminate_tree(child.pid)
+                result["status"] = f"FAIL_RESUME_AFTER_JOB_ASSIGNMENT: {exc}"
 
     t0 = time.perf_counter()
     io0 = proc_io(proc)
+    cache0 = system_cache_bytes()
     rows = []
     stop_reason = None
     peak = {"rss_bytes": 0, "private_bytes": 0, "read_bps": 0.0}
@@ -267,7 +481,7 @@ def main() -> int:
         peak["read_bps"] = max(peak["read_bps"], read_bps)
         system_available = int(psutil.virtual_memory().available)
         disk_free = int(shutil.disk_usage(outdir).free)
-        rows.append({"elapsed_s": now - t0, "rss_bytes": rss, "private_bytes": private, "read_bps": read_bps, "read_bytes": int(io.read_bytes) if io else 0, "system_available_bytes": system_available, "disk_free_bytes": disk_free})
+        rows.append({"elapsed_s": now - t0, "rss_bytes": rss, "private_bytes": private, "read_bps": read_bps, "read_bytes": int(io.read_bytes) if io else 0, "system_available_bytes": system_available, "disk_free_bytes": disk_free, "system_cache_bytes": system_cache_bytes()})
         if args.max_rss_bytes and rss > args.max_rss_bytes:
             stop_reason = "rss_exceeded"
         elif args.max_private_bytes and private > args.max_private_bytes:
@@ -281,15 +495,22 @@ def main() -> int:
         elif args.min_disk_free_bytes and disk_free < args.min_disk_free_bytes:
             stop_reason = "disk_free_below_threshold"
         if stop_reason:
-            terminate_tree(child.pid)
+            job_assigned = bool(job is not None and job.handle and result["guard_enforcement"].get("windows_job_process_memory") == "assigned")
+            if job_assigned and job.terminate():
+                result["guard_enforcement"]["tree_termination_method"] = "TerminateJobObject_only_processes_in_own_job"
+            else:
+                terminate_tree(child.pid)
+                result["guard_enforcement"]["tree_termination_method"] = "psutil_descendant_tree_fallback_no_job_or_job_termination_failed"
             break
         last_io, last_t = io, now
         time.sleep(max(0.02, args.sample_ms / 1000.0))
 
     rc = child.wait()
+    if hasattr(child, "close_handles"):
+        child.close_handles()
     wall = time.perf_counter() - t0
     with samples_path.open("w", newline="") as f:
-        fields = ["elapsed_s", "rss_bytes", "private_bytes", "read_bps", "read_bytes", "system_available_bytes", "disk_free_bytes"]
+        fields = ["elapsed_s", "rss_bytes", "private_bytes", "read_bps", "read_bytes", "system_available_bytes", "disk_free_bytes", "system_cache_bytes"]
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
         w.writerows(rows)
@@ -299,6 +520,7 @@ def main() -> int:
         "wall_seconds": wall,
         "peak": peak,
         "process_io_delta_last_live_sample": {"read_bytes": max(0, int(io1.get("read_bytes", 0)) - int(io0.read_bytes)) if io0 and io1 else 0},
+        "system_cache_telemetry": {"method": "global OS file-cache bytes sampled in parallel; useful as an upper-bound/no-change signal but not exact per-process attribution", "initial_bytes": int(cache0), "last_live_sample_bytes": int(io1.get("system_cache_bytes", 0)) if io1 else 0, "last_minus_initial_bytes": (int(io1.get("system_cache_bytes", 0)) - int(cache0)) if io1 else 0},
         "stdout": str(stdout_path),
         "stderr": str(stderr_path),
         "samples": str(samples_path),

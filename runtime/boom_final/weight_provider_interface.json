@@ -1,10 +1,15 @@
 {
-  "schema": "qwen4boom.weight-provider-interface.v1",
-  "created_utc": "2026-12-12T13:45:00Z",
+  "schema": "qwen4boom.weight-provider-interface.v2",
+  "created_utc": "2026-12-12T14:39:06.469232+00:00",
   "purpose": "bounded runtime weight access contract for the future compact Qwen4-Boom format",
   "operations": {
     "open": {
-      "arguments": ["path", "stage_bytes", "direct", "fail_closed"],
+      "arguments": [
+        "path",
+        "stage_bytes",
+        "direct",
+        "fail_closed"
+      ],
       "requirements": [
         "must not mmap or prefault the model",
         "must allocate at most one reusable aligned arena per provider instance",
@@ -12,7 +17,10 @@
       ]
     },
     "read_at": {
-      "arguments": ["offset_bytes", "logical_length_bytes"],
+      "arguments": [
+        "offset_bytes",
+        "logical_length_bytes"
+      ],
       "returns": "exact logical bytes",
       "requirements": [
         "callers may request unaligned logical ranges",
@@ -47,7 +55,53 @@
       ]
     },
     "close": {
-      "requirements": ["releases only provider-owned file handle and arena"]
+      "requirements": [
+        "releases only provider-owned file handle and arena"
+      ]
+    },
+    "read_at_into": {
+      "arguments": [
+        "offset_bytes",
+        "logical_length_bytes",
+        "destination_writable_contiguous_buffer",
+        "destination_offset"
+      ],
+      "returns": "none; exactly fills caller-owned bytes or raises",
+      "requirements": [
+        "destination is preallocated and owned by caller/cache",
+        "provider copies from fixed aligned stage into the destination slot",
+        "no tensor-sized temporary object is allocated by the provider",
+        "out-of-range logical reads are errors"
+      ]
+    },
+    "tensor_slice": {
+      "arguments": [
+        "tensor_name",
+        "tensor_relative_offset_bytes",
+        "logical_length_bytes"
+      ],
+      "requirements": [
+        "GGUF/container metadata and tensor directory may be read once at open/index time",
+        "payload bytes remain in backing file until a slice is requested",
+        "unsupported packed type ids fail closed rather than guessing size",
+        "expert row addressing must not instantiate the complete tensor"
+      ]
+    },
+    "resident_slot_cache": {
+      "arguments": [
+        "slot_bytes",
+        "slot_count",
+        "key",
+        "object_length",
+        "loader"
+      ],
+      "requirements": [
+        "cache owns fixed slot_count*slot_bytes arena capacity",
+        "misses load exact packed bytes through read_at_into",
+        "evict only ready unpinned LRU slots",
+        "when all slots are pinned/loading callers wait; this is explicit bounded backpressure",
+        "loader failures remove the pending entry, wake waiters and never expose partial bytes"
+      ]
     }
   },
   "format_requirements_for_future_compact_model": {
@@ -55,11 +109,16 @@
     "alignment": "offsets need not be aligned; the provider performs sector alignment internally",
     "ordering": "read order must be supplied by runtime/expert scheduler; the file format must not require full-file prefetch",
     "random_access": "PLE/expert sparse rows must be independently readable without scanning the package",
-    "integrity": "package hash and per-tensor or per-block checksums remain outside this byte-reader contract"
+    "integrity": "package hash and per-tensor or per-block checksums remain outside this byte-reader contract",
+    "expert_random_access": "expert payload boundaries must be derivable from immutable tensor/expert geometry; the runtime must be able to fetch one expert or row group without materializing or mapping the complete expert tensor",
+    "ple_random_access": "PLE sparse directory or direct row payload offsets must support O(log n) or O(1) lookup with metadata bytes counted in resident budget"
   },
   "reference_implementations": [
     "runtime/boom_final/tools/bounded_weight_provider.py",
+    "runtime/boom_final/tools/gguf_random_access.py",
+    "runtime/boom_final/tools/resident_slot_cache.py",
+    "runtime/boom_final/tools/ple_lazy_index.py",
     "runtime/boom_final/patches/llama-bounded-io-runtime.patch"
   ],
-  "boundary": "system-read bytes are syscall/request accounting. Physical device sectors require OS-specific counters and are not proven by this interface alone."
+  "boundary": "system-read bytes are syscall/request accounting. Physical device sectors, Windows file-backed resident/page cache, and process VRAM/driver memory require OS-specific measurement and are not proven by this interface alone."
 }
