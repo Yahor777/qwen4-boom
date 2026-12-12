@@ -1,6 +1,6 @@
 {
   "schema": "qwen4boom.qsa-compact-kv-interface.v1",
-  "status": "PROPOSED_CPU_LAYOUT_CONTROL_INTERFACE",
+  "status": "GGML_CPU_COMPACT_INDEXER_PROTOTYPE_NEEDS_BACKEND_REVIEW",
   "scope": "QSA indexer slot layout only; KV quantization/placement remains a separate layout decision",
   "parameters": {
     "qsa_attention_layers": 10,
@@ -27,8 +27,8 @@
     "valid_raw_prefix": "tokens [0,appended[layer])",
     "valid_pooled_prefix": "complete pools [0,floor(appended[layer]/4)); incomplete tail has no valid pooled row",
     "pooled_value": "float32 mean of the four raw f16 rows in a complete block, rounded once to f16 for packed storage",
-    "rollback": "reduces logical length; stable raw prefix bytes are not moved; newly invalid pooled rows are zeroed",
-    "position_shift": "changes position metadata only; slot membership and packed row bytes are unchanged"
+    "rollback": "reduces logical length; stable raw prefix bytes are not moved; newly invalid pooled rows become unreferenced/free (the optional CPU diagnostic object zeroes them)",
+    "position_shift": "order-mode slot membership and compact row IDs are invariant under a common position shift; ggml pooled values are rope-rotated at first-member positions and must be recomputed after a real shift"
   },
   "byte_formulas": {
     "legacy_indexer_bytes": "5120*T across 10 layers",
@@ -45,16 +45,17 @@
     "incomplete_pool_read": "reading the incomplete tail pool fails closed"
   },
   "runtime_integration_required_not_done": [
-    "actual ggml/llama.cpp buffer split plus CUDA/Vulkan/backend kernel addressing using this memory-object contract",
-    "CUDA/Vulkan implementation",
+    "CUDA/Vulkan/backend kernel validation of the compact ggml buffer split and addressing",
     "exact long-context token control against same compressed checkpoint",
-    "interaction with recurrent state, batching, 10 concurrent sequences and rollback snapshots",
-    "Windows/RX570 residency and page-cache attribution"
+    "interaction with recurrent state, batching, 10 concurrent sequences and rollback snapshots at target scale",
+    "Windows/RX570 residency and page-cache attribution",
+    "state save/load compatibility or migration for pre-compact states"
   ],
   "non_claims": [
     "not a universal KV format",
     "not a claim that owner q4 7200 B/token decomposes into any particular indexer component",
-    "not runtime proof or speed evidence"
+    "not runtime proof or speed evidence",
+    "not a claim that packed pooled bytes are invariant after rope position shifts"
   ],
   "memory_object_integration": {
     "status": "CPU_MEMORY_OBJECT_PROTOTYPE",
@@ -65,7 +66,22 @@
     "non_unified_cache_pool_capacity_rows_per_stream_layer": "floor(capacity_cells_per_stream/kpool)",
     "llama_cpp_graph_mapping_consequence": "pool_cells and new_pool_rep must carry compact pooled-row IDs rather than global cache cell IDs; key_gate/raw gather uses cell IDs, pooled gather/scatter uses pool IDs",
     "rollback": "stable raw prefix bytes are unchanged; invalid pool IDs are zeroed and returned to the free-row allocator",
-    "position_shift": "order-mode pooling is invariant under a common position shift; compact row IDs and packed bytes do not change",
+    "position_shift": "order-mode pooling membership is invariant under a common position shift; the CPU prototype models unrotated packed bytes as unchanged, while ggml rope-rotated pooled rows must be recomputed and retain the same row IDs",
     "measurement": "runtime/boom_final/tools/measure_qsa_memory_object.py"
+  },
+  "updated_utc": "2026-12-12T19:31:28Z",
+  "ggml_memory_integration": {
+    "status": "CPU_GGML_GRAPH_PROTOTYPE_VALIDATED_ON_TINY_SYNTHETIC_QWEN4EXP_ONLY",
+    "implementation_patch": "runtime/boom_final/patches/llama-qsa-compact-ggml.patch",
+    "raw_storage": "one ggml tensor per indexer layer shaped [indexer_head_dim, capacity_cells, n_stream], addressed by global flattened cache cell",
+    "pooled_storage": "separate ggml tensor per indexer layer shaped [indexer_head_dim, live_rows_per_stream+scratch_rows_per_stream, n_stream], addressed by stable compact pool row ID",
+    "live_pool_capacity_total_rows": "(floor(capacity_cells_per_stream/kpool))*n_stream",
+    "scratch_row_allocation": "scratch_total=min(floor(n_ubatch/kpool)+n_seq_max, live_pool_capacity_total_rows+64); rows_per_stream=floor(capacity_cells_per_stream/kpool)+ceil(scratch_total/n_stream); scratch rows start after the flattened live arena",
+    "scratch_row_purpose": "fixed-shape ggml SET_ROWS padding writes only scratch rows, never live pooled rows; padded pool_cells entries are masked out",
+    "row_id_stability": "row IDs are keyed by the tuple of global raw member cache cells and are preserved while that exact tuple remains present; rollback omission frees rows deterministically for reuse",
+    "order_mode_shift": "common position shifts do not change order-mode keys or row IDs; pooled values are then recomputed only when rotation/position semantics require it",
+    "failure_semantics": "empty keys, zero/insufficient live arena capacity, ambiguous row ownership, previous row outside the live arena and 32-bit cell overflow fail closed by exception; decode exception handling poisons the context instead of reusing inconsistent memory",
+    "deviations_from_cpu_memory_object_prototype": "the ggml implementation adds fixed-shape scratch rows that are not part of the logical pooled-row format; logical live-row addressing is unchanged",
+    "measured_artifact": "results/boom_final/qsa_ggml_compact_1797150000/qsa_ggml_compact_measurements.json"
   }
 }
