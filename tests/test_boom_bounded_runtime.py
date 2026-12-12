@@ -169,3 +169,27 @@ def test_qsa_compact_mapping_pooling_rollback_shift_bitexact():
     assert offsets["raw_rows"] == 19
     assert offsets["pooled_rows"] == 5
     assert offsets["total_bytes_per_layer"] == 24 * 256
+
+
+def test_resource_guard_system_memory_preflight_blocks(tmp_path):
+    script = ROOT / "runtime/boom_final/tools/windows_resource_guard.py"
+    outdir = tmp_path / "memblock"
+    cp = subprocess.run(
+        [sys.executable, str(script), "--output-dir", str(outdir), "--label", "memblock", "--estimated-rss-bytes", "1", "--min-system-available-bytes", str(1 << 60), "--", sys.executable, "-c", "print('should_not_run')"],
+        text=True, capture_output=True, timeout=20,
+    )
+    assert cp.returncode == 2
+    doc = json.loads((outdir / "memblock_guard.json").read_text())
+    assert doc["status"] == "BLOCKED_PREFLIGHT_SYSTEM_MEMORY"
+
+
+def test_resource_guard_disk_free_preflight_blocks(tmp_path):
+    script = ROOT / "runtime/boom_final/tools/windows_resource_guard.py"
+    outdir = tmp_path / "diskblock"
+    cp = subprocess.run(
+        [sys.executable, str(script), "--output-dir", str(outdir), "--label", "diskblock", "--estimated-rss-bytes", "1", "--min-disk-free-bytes", str(1 << 60), "--", sys.executable, "-c", "print('should_not_run')"],
+        text=True, capture_output=True, timeout=20,
+    )
+    assert cp.returncode == 2
+    doc = json.loads((outdir / "diskblock_guard.json").read_text())
+    assert doc["status"] == "BLOCKED_PREFLIGHT_DISK_FREE"

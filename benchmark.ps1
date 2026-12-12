@@ -10,7 +10,7 @@ param(
     [int]$Runs = 3,
     [int]$MaxTokens = 128,
     [int]$ContextSize = 8192,
-    [int]$Threads = 6,
+    [int]$Threads = 4,
     [string]$GpuLayers = '99',
     [string]$DraftGpuLayers = '0',
     [int]$DraftWidth = 1,
@@ -22,7 +22,13 @@ param(
     [string]$ReasoningEffort = 'off',
     [string]$Modes = 'baseline',
     [string]$ApiKey,
-    [switch]$SkipHashCheck
+    [switch]$SkipHashCheck,
+    [switch]$NoGuard,
+    [int64]$EstimatedRssBytes = 6442450944,
+    [int64]$MaxRssBytes = 6442450944,
+    [int64]$MinSystemAvailableBytes = 5368709120,
+    [int64]$MinDiskFreeBytes = 42949672960,
+    [double]$MaxReadBps = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -68,6 +74,9 @@ elseif (Get-Command py -ErrorAction SilentlyContinue) { $python = 'py'; $pythonA
 else { throw 'Python 3 not found in PATH' }
 
 $script = Join-Path $PSScriptRoot 'runtime/rc1/tools/benchmark_server.py'
+if (-not [System.IO.Path]::IsPathRooted($OutputDir)) {
+    $OutputDir = [System.IO.Path]::GetFullPath((Join-Path (Get-Location).Path $OutputDir))
+}
 $cmdArgs = $pythonArgs + @(
     $script,
     '--server-exe', $LlamaServer,
@@ -92,6 +101,40 @@ if ($Mmproj -and (Test-Path $Mmproj)) { $cmdArgs += @('--mmproj', $Mmproj) }
 if ($DraftModel) { $cmdArgs += @('--draft-model', $DraftModel) }
 if ($Modes -match 'speculative' -and -not $DraftModel) { throw 'Speculative mode requested, but this final candidate has no MTP draft model' }
 
-& $python @cmdArgs
-if ($LASTEXITCODE -ne 0) { throw "benchmark_server.py failed with exit code $LASTEXITCODE; inspect $OutputDir" }
+if (-not $NoGuard) {
+    $guardScript = Join-Path $PSScriptRoot 'runtime/boom_final/tools/windows_resource_guard.py'
+    if (-not (Test-Path $guardScript)) { throw "Resource guard not found: $guardScript" }
+    $guardOut = Join-Path $OutputDir 'resource-guard'
+    $guardArgs = $pythonArgs + @(
+        $guardScript,
+        '--output-dir', $guardOut,
+        '--label', 'benchmark',
+        '--estimated-rss-bytes', "$EstimatedRssBytes",
+        '--max-rss-bytes', "$MaxRssBytes",
+        '--min-system-available-bytes', "$MinSystemAvailableBytes",
+        '--min-disk-free-bytes', "$MinDiskFreeBytes",
+        '--sample-ms', '100',
+        '--'
+    ) + @($python) + $cmdArgs
+    if ($MaxReadBps -gt 0) {
+        $guardArgs = $pythonArgs + @(
+            $guardScript,
+            '--output-dir', $guardOut,
+            '--label', 'benchmark',
+            '--estimated-rss-bytes', "$EstimatedRssBytes",
+            '--max-rss-bytes', "$MaxRssBytes",
+            '--min-system-available-bytes', "$MinSystemAvailableBytes",
+            '--min-disk-free-bytes', "$MinDiskFreeBytes",
+            '--max-read-bps', "$MaxReadBps",
+            '--sample-ms', '100',
+            '--'
+        ) + @($python) + $cmdArgs
+    }
+    Write-Output "Starting guarded benchmark. Guard is diagnostic enforcement: RSS/system-memory/disk-free polling; file-backed cache, VRAM, physical SSD sectors and PCIe remain separate unproven attribution."
+    & $python @guardArgs
+} else {
+    Write-Output 'WARNING: running benchmark without the resource guard. This is not allowed for full-model experiments under the owner development envelope.'
+    & $python @cmdArgs
+}
+if ($LASTEXITCODE -ne 0) { throw "benchmark_server.py failed or was stopped with exit code $LASTEXITCODE; inspect $OutputDir" }
 Write-Output "BENCHMARK_COMPLETE artifacts=$OutputDir"

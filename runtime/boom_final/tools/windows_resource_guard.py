@@ -159,6 +159,8 @@ def main() -> int:
     ap.add_argument("--max-private-bytes", type=int, default=0)
     ap.add_argument("--max-read-bps", type=float, default=0)
     ap.add_argument("--wall-limit-s", type=float, default=0)
+    ap.add_argument("--min-system-available-bytes", type=int, default=0, help="stop the child if whole-system available memory falls to or below this threshold")
+    ap.add_argument("--min-disk-free-bytes", type=int, default=0, help="stop the child if output-drive free space falls below this threshold")
     ap.add_argument("--affinity", default="", help="logical processor IDs, comma-separated; physical topology is not proven")
     ap.add_argument("--sample-ms", type=int, default=100)
     ap.add_argument("--use-windows-job", action="store_true")
@@ -186,6 +188,8 @@ def main() -> int:
         "disk_required_bytes_with_10pct_reserve": int(args.estimated_disk_write_bytes * 1.1),
         "max_rss_bytes": args.max_rss_bytes,
         "max_private_bytes": args.max_private_bytes,
+        "min_system_available_bytes": args.min_system_available_bytes,
+        "min_disk_free_bytes": args.min_disk_free_bytes,
     }
     result = {
         "schema": "qwen4boom.windows-resource-guard.v1",
@@ -214,6 +218,10 @@ def main() -> int:
         result["status"] = "BLOCKED_PREFLIGHT_ESTIMATE"
     if free_disk < int(args.estimated_disk_write_bytes * 1.1):
         result["status"] = "BLOCKED_PREFLIGHT_DISK"
+    if args.min_system_available_bytes and mem_avail <= args.min_system_available_bytes:
+        result["status"] = "BLOCKED_PREFLIGHT_SYSTEM_MEMORY"
+    if args.min_disk_free_bytes and free_disk < args.min_disk_free_bytes:
+        result["status"] = "BLOCKED_PREFLIGHT_DISK_FREE"
     if result["status"].startswith("BLOCKED"):
         (outdir / f"{args.label}_guard.json").write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result, indent=2))
@@ -257,7 +265,9 @@ def main() -> int:
         peak["rss_bytes"] = max(peak["rss_bytes"], rss)
         peak["private_bytes"] = max(peak["private_bytes"], private)
         peak["read_bps"] = max(peak["read_bps"], read_bps)
-        rows.append({"elapsed_s": now - t0, "rss_bytes": rss, "private_bytes": private, "read_bps": read_bps, "read_bytes": int(io.read_bytes) if io else 0})
+        system_available = int(psutil.virtual_memory().available)
+        disk_free = int(shutil.disk_usage(outdir).free)
+        rows.append({"elapsed_s": now - t0, "rss_bytes": rss, "private_bytes": private, "read_bps": read_bps, "read_bytes": int(io.read_bytes) if io else 0, "system_available_bytes": system_available, "disk_free_bytes": disk_free})
         if args.max_rss_bytes and rss > args.max_rss_bytes:
             stop_reason = "rss_exceeded"
         elif args.max_private_bytes and private > args.max_private_bytes:
@@ -266,6 +276,10 @@ def main() -> int:
             stop_reason = "read_rate_exceeded"
         elif args.wall_limit_s and now - t0 > args.wall_limit_s:
             stop_reason = "wall_limit_exceeded"
+        elif args.min_system_available_bytes and system_available <= args.min_system_available_bytes:
+            stop_reason = "system_available_below_threshold"
+        elif args.min_disk_free_bytes and disk_free < args.min_disk_free_bytes:
+            stop_reason = "disk_free_below_threshold"
         if stop_reason:
             terminate_tree(child.pid)
             break
@@ -275,7 +289,7 @@ def main() -> int:
     rc = child.wait()
     wall = time.perf_counter() - t0
     with samples_path.open("w", newline="") as f:
-        fields = ["elapsed_s", "rss_bytes", "private_bytes", "read_bps", "read_bytes"]
+        fields = ["elapsed_s", "rss_bytes", "private_bytes", "read_bps", "read_bytes", "system_available_bytes", "disk_free_bytes"]
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
         w.writerows(rows)
