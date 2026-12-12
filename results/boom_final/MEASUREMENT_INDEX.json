@@ -18,7 +18,7 @@
     {
       "artifact": "karlex_llama_bench_t8.log",
       "status": "MEASURED",
-      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 \u00b1 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
+      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 ± 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
       "boundary": "not RX570, not Vulkan, not target RAM envelope"
     },
     {
@@ -60,7 +60,7 @@
     {
       "artifact": "lamq_cuda_smoke.json",
       "status": "MEASURED",
-      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 \u00d7 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
+      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 × 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
       "boundary": "CUDA/T4 research evidence only; not target Windows/RX570 gate; split mobile pack with Triton FWHT fallback (ninja absent)"
     },
     {
@@ -250,7 +250,7 @@
     "driver": "nvidia-driver-580-server installed in snapshot",
     "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
   },
-  "updated_utc": "2026-12-12T16:26:34Z",
+  "updated_utc": "2026-12-12T17:23:00Z",
   "release_20261212_a_t4_independent_verify": {
     "id": "release_20261212_a_t4_independent_verify",
     "timestamp_utc": "2026-12-12T04:25:00Z",
@@ -459,7 +459,7 @@
   "canonical_bf16_teacher_manifest_20261212": {
     "status": "CANONICAL_REFERENCE",
     "artifact": "results/boom_final/CANONICAL_TEACHER_EVAL_MANIFEST.json",
-    "summary": "BF16 unfused noNextN GGUF 111,092,612,544 B sha256 da4fab999440ce8039fa289293da1233cb4ad7575da4cff1562def3a9ca1f033; heldout PPL 5.4098 \u00b10.26941; calibration/heldout SHA256 recorded."
+    "summary": "BF16 unfused noNextN GGUF 111,092,612,544 B sha256 da4fab999440ce8039fa289293da1233cb4ad7575da4cff1562def3a9ca1f033; heldout PPL 5.4098 ±0.26941; calibration/heldout SHA256 recorded."
   },
   "devin3_bounded_runtime_integration_20261212": {
     "status": "ACCEPTED_DIAGNOSTIC_EVIDENCE_PACKAGE_NOT_WINDOWS_PROOF",
@@ -714,7 +714,7 @@
       "results/devin2/h7_stability.json",
       "results/boom_final/INTEGRATION_REVIEW_DEVIN2_H7_MULTILAYER.json"
     ],
-    "summary": "H7 k320 local mixture error below q3_K floor on layers 0/10/20/39, but downstream PPL/KLD unmeasured; batch8 union uses 99.2% channels, so savings are effectively single-request only and Tier B traffic reduction requires repacked layout."
+    "summary": "H7 k320 local mixture error below q3_K floor on layers 0/10/20/39, but downstream PPL/KLD unmeasured; batch8 union uses 99.2% channels, so savings are effectively single-request only and Tier B traffic reduction requires repacked layout. Supplemented but not closed by H8: small validation BF16 downstream injection is positive at L10, while compressed-target interaction and Tier B traffic proof remain absent."
   },
   "devin3_qsa_compact_layout_20261212": {
     "status": "ACCEPTED_CPU_LAYOUT_CONTROL_NEEDS_RUNTIME",
@@ -725,5 +725,32 @@
       "results/boom_final/INTEGRATION_REVIEW_DEVIN3_QSA_COMPACT.json"
     ],
     "summary": "Compact QSA indexer distinct raw/pooled arenas pass exact Python unit/failure-injection controls; logical data saving 15,728,640 B at 8192x10 control and analytical indexer reduction 5120->3200 B/token/sequence. Not runtime/GPU/Windows proof."
+  },
+  "windows_streaming_build_portability_fix_20261212": {
+    "status": "COMPILE_FIX_ONLY_NOT_STREAMING_RUNTIME_PROOF",
+    "artifacts": [
+      "runtime/boom_final/patches/COMBINED_PATCH_MANIFEST.json",
+      "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch"
+    ],
+    "summary": "Combined llama.cpp patch updated to sha256 db3b4d83, size 122185 B. Fixes Windows test compile portability and no_alloc memory accounting for externally streamed contexts; Linux incremental llama-server/test compile passes. First Windows/RX570 guarded smoke still failed before generation: large-batch prefill has no MoE cache slot map, and small-batch retry exposed the no_alloc assert."
+  },
+  "devin2_h8_width_cascade_20261212": {
+    "status": "ACCEPTED_SMALL_SCOPE_POSITIVE_DOWNSTREAM_SIGNAL_NOT_COMPRESSED_TARGET_INTERACTION_OR_RUNTIME_PROOF",
+    "artifacts": [
+      "results/devin2/cascade/WIDTH_CASCADE_VALIDATION.json",
+      "results/devin2/cascade/WIDTH_CASCADE_README.md",
+      "results/boom_final/INTEGRATION_REVIEW_DEVIN2_H8_CASCADE.json"
+    ],
+    "summary": "Validation-only BF16 forward injection pilot: k320/k384 L10 approximately PPL-neutral; importance selection beats random-channel control. Multi-layer k320 mean ln(PPL ratio) 0.00662 and mean teacher KLD 0.02485 across L0+10+20+39; layer heterogeneity is significant. Does not measure interaction with actual quantized target or runtime traffic savings."
+  },
+  "devin4_smallbatch_expert_overlap_20261212": {
+    "status": "ACCEPTED_MEASURED_NEGATIVE_AND_PIVOT_EVIDENCE_NO_SPEED_KERNEL_ENABLEMENT",
+    "artifacts": [
+      "results/boom_final/expert_overlap/DECISION.md",
+      "results/boom_final/expert_overlap/expert_overlap_analysis.json",
+      "results/boom_final/smallbatch_matmul/DECISION.md",
+      "results/boom_final/INTEGRATION_REVIEW_DEVIN4_SMALLBATCH_EXPERT_OVERLAP.json"
+    ],
+    "summary": "Generic smallbatch/tiled batch-invariant MM/MMID prototypes fail for speed. Varied-token batch2/batch3 require 1.627x/2.063x unique routed expert bytes and measured scans scale 1.652x/2.216x; compulsory unique expert traffic, not just kernels, is the dominant exact-MTP verification cost."
   }
 }
