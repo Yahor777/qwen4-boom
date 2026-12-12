@@ -1,0 +1,30 @@
+{
+  "schema": "qwen4boom.fixed-parity-inputs.v1",
+  "created_utc": "2026-12-12T19:04:47Z",
+  "purpose": "fixed token IDs for same-checkpoint eager-vs-streamed forced-suffix full-logit parity; IDs remove tokenizer drift and prompt ambiguity",
+  "tokenizer_command": "printf '2+2=' | llama-tokenize -m Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf --stdin",
+  "target_model_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+  "cases": [
+    {
+      "name": "raw_arithmetic_prefix",
+      "raw_text": "2+2=",
+      "input_ids": [
+        17,
+        10,
+        17,
+        28
+      ],
+      "forced_suffix_ids": [
+        19
+      ],
+      "forced_suffix_text": "4",
+      "logit_positions": [
+        3,
+        4
+      ],
+      "fresh_greedy_steps": 4,
+      "notes": "position 3 is final input token; position 4 is logits after forced token id 19. The forced suffix is fixed for parity even if model quality is poor."
+    }
+  ],
+  "required_provenance": "same model sha256, same binary/shared library hashes, same load-mode-relevant checkpoint, prompt cache/speculation off, controlled CPU/env or explicit GPU backend; record all in evidence packet"
+}
