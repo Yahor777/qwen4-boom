@@ -1,8 +1,31 @@
 {
   "schema": "qwen4boom.combined-llama-patch-manifest.v1",
-  "updated_utc": "2026-12-12T20:08:42Z",
+  "updated_utc": "2026-12-12T22:06:00Z",
   "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
   "current_patch": {
+    "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+    "sha256": "6f76958ff650041131c9e1b22f20fbb8399baedede77d9d2ef9068a4da301979",
+    "size_bytes": 236759,
+    "linux_incremental_build": {
+      "targets": [
+        "llama-completion",
+        "test-qsa-compact",
+        "test-qsa-memory-scaling",
+        "test-qsa-packed",
+        "test-qsa-packed-bench",
+        "test-qsa-shift",
+        "test-qsa-streaming-topk",
+        "test-llama-context"
+      ],
+      "status": "PASS_COMPILE_AND_CPU_SYNTHETIC_CONTROLS",
+      "scope": "packed QSA streaming top-k selection and packed per-token attention integrated into real ggml CPU graph; dense-vs-packed same-checkpoint logits max_abs 1.25e-6; rollback/copy/mixed-sequence controls pass; memory reduced at 32K+ but naive CPU packed is 2-3x slower than dense; not backend parity/fault-injection/target proof"
+    },
+    "windows_avx2_vulkan_build": {
+      "status": "STALE_NEEDS_REBUILD",
+      "scope": "no Windows build or RX570 validation was performed for this patch"
+    }
+  },
+  "previous_patch": {
     "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
     "sha256": "9e139d2d18575beb36a159b3af506af3623849e300fbd410e8a62f1f1ccb7f36",
     "size_bytes": 172449,
@@ -21,24 +44,6 @@
       "scope": "no Windows build or RX570 validation was performed for this patch"
     }
   },
-  "previous_patch": {
-    "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-    "sha256": "e32dfce92a2644b9633b0362e8f7a9d1e25cf0924e94efb6eeeab707a8125d42",
-    "size_bytes": 158264,
-    "linux_incremental_build": {
-      "targets": [
-        "llama-completion",
-        "test-qsa-compact",
-        "test-llama-context"
-      ],
-      "status": "PASS_COMPILE_AND_CPU_SYNTHETIC_CONTROLS",
-      "scope": "compact QSA ggml memory/graph prototype; rollback/shared/replay context tests pass and 16-token synthetic checkpoint output matches the pre-compact baseline exactly; not backend parity/fault-injection proof"
-    },
-    "windows_avx2_vulkan_build": {
-      "status": "STALE_NEEDS_REBUILD",
-      "scope": "no Windows build or RX570 validation was performed for this patch"
-    }
-  },
   "delta_20261212_windows_streaming_fix": [
     "tests/test-llama-moe-stream.cpp: use _putenv_s on Windows and setenv/unsetenv elsewhere so the full Windows build does not fail on POSIX-only environment functions",
     "src/llama-model.cpp memory_breakdown no_alloc path: skip externally streamed tensor contexts that intentionally own no backend weight buffer instead of asserting bufs.size()==1",
@@ -46,7 +51,7 @@
     "llama-moe-cache.cpp: streamed-expert no-slot-map errors now report n_tokens, n_expert_used, max_batch, slot-map length, cache group and group slots for layer-39 diagnosis",
     "llama-graph.cpp: build_moe_ffn returns an empty [n_embd,0] tensor for zero-token inputs, fixing qwen4exp last-layer output-crop microbatches that otherwise make streamed MoE cache lookup fail at layer 39"
   ],
-  "known_runtime_boundary": "Compact QSA and long-context measurements are CPU tiny-synthetic allocation controls. Exact dense 1M/10x128K projections fail strict memory budgets before weights. This patch does not prove CUDA/Vulkan kernels, Windows/RX570 residency, full-model memory, 128K-1M quality, concurrency, speed, state migration or final strict gates.",
+  "known_runtime_boundary": "Packed QSA is validated on tiny synthetic random checkpoints only. Naive CPU packed is slower than dense at 2K-32K on cloud Xeon (2-3x); no CUDA/Vulkan implementation; no Windows/RX570 validation; captured-KVQ compressed retrieval is approximate and fails exactness on diffuse attention; no claim of 128K-1M quality, concurrency, speed or final strict gates.",
   "delta_20261212_decode_exception_failclosed": [
     "llama-context.cpp: catch exceptions escaping process_ubatch during memory apply/graph input setup/compute orchestration, attempt the existing failed-ubatch memory rollback, poison the context and return -4 instead of silently reusing potentially inconsistent memory",
     "llama-context.h: decode_memory_poisoned makes subsequent decode calls fail closed",
@@ -69,5 +74,12 @@
     "llama_memory_hybrid_idx passes is_indexer=true for the indexer cache",
     "llama_kv_cache exposes get_v_storage for memory attribution probes",
     "results/boom_final/qsa_longctx_1797150000 contains machine-readable measured cases, derived real-scale budget projections and cloud_resources"
+  ],
+  "delta_20261212_qsa_packed_runtime": [
+    "qwen4exp.cpp: packed path builds ggml_internal_qsa_select producing [n_sel,n_tokens] int32 selected cells and ggml_internal_qsa_attention consuming q/k/v + selection without dense score/mask tensors; dense control remains default-off via LLAMA_QSA_PACKED_DISABLE",
+    "ggml-cpu ops.cpp: deterministic streaming top-k (higher score first, ties lower pool id) with pool-parallel scan for small token counts and deterministic cross-thread merge; packed attention supports normal and transposed V layouts, fail-closed for quantized transposed V",
+    "ggml-cpu.c: CUSTOM op worksize accounting attributes selection/attention scratch in the ggml compute buffer instead of hidden heap vectors",
+    "test-qsa-packed.cpp: tie-order unit, direct attention values, same-checkpoint logits, rollback, copy (seq_cp), mixed two-sequence controls; test-qsa-packed-bench.cpp: dense-vs-packed prefill/decode timing",
+    "captured_kvq_compressed_screen.py: operator-level compressed-retrieval screen over runtime-captured q/k/v with exact full-attention controls, diffuse/concentrated stratification by top exact attention mass, trivial full-coverage separation, logical read ratio and RSS attribution"
   ]
 }
