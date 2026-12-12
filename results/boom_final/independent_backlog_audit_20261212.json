@@ -1,0 +1,26 @@
+{
+  "schema": "qwen4boom.independent-backlog-audit.v1",
+  "created_utc": "2026-12-12T13:35:22Z",
+  "source": "owner independent audit against PR55 commit 812529dec0e984d615e9afe6d3285baf65bd3d7f; evidence-only, no new execution requested",
+  "findings": [
+    {
+      "id": "mrca_router_normalization",
+      "status": "ACTIONABLE_BACKLOG",
+      "claim": "run_mrca_l10_exact_pilot.py uses raw global softmax p_e, while runtime gathers top8 then normalizes with norm_w=true",
+      "required_correction": "score with p_e/sum_top8, recompute deltas/stats with fresh content-addressed cache, documented disjoint splits, no up/down overlap",
+      "consequence": "old MRCA-vs-independent rankings are not reusable for this objective"
+    },
+    {
+      "id": "kernel_controls_limit",
+      "status": "ACTIONABLE_BACKLOG",
+      "claim": "five selective controls pass only two long reference prefill replays; they do not prove MTP exactness or same default reference; three-control path fails one long replay",
+      "required_correction": "fixed token IDs plus exact binary/flags/checkpoint hashes before attributing first divergent op or enabling MTP"
+    },
+    {
+      "id": "kv_indexer_layout_warning",
+      "status": "LAYOUT_SPECIFIC_WARNING",
+      "claim": "q4_0 K/V plus indexer ledger on actual layout is 7200 B/token per active sequence plus recurrent state; 0.879/7.031 GiB at 128Ki/1Mi per sequence",
+      "required_correction": "include in context/RAM/VRAM feasibility ledger for the specific layout"
+    }
+  ]
+}

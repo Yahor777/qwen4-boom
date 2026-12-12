@@ -1,0 +1,165 @@
+{
+  "schema": "qwen4boom.pareto-quality-bytes-active.v1",
+  "created_utc": "2026-12-12T13:30:26Z",
+  "status": "ACTIVE_INTEGRATION_BASELINES_MEASURED_NOT_RELEASE",
+  "rows": [
+    {
+      "name": "q3d6 finalcandidate noNextN",
+      "artifact": "/home/ubuntu/models/Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf",
+      "size_bytes": 18795708096,
+      "sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
+      "package_with_mmproj_bytes": 19409902624,
+      "measured_quality": {
+        "heldout_ppl": 5.9156,
+        "paired_teacher_kld": 0.215371
+      },
+      "analytical_active": {
+        "logical_weight_mib_per_token": 2107.536,
+        "logical_gb_per_second_at_100tok": 220.9911668736,
+        "boundary": "static logical weight bytes, excludes KV/scratch/physical page amplification; not measured speed"
+      },
+      "mtp": {
+        "included": false
+      },
+      "notes": [
+        "current quality baseline",
+        "package+vision 19,409,902,624 B"
+      ]
+    },
+    {
+      "name": "hybrid PLE optimized noNextN fallback",
+      "artifact": "/home/ubuntu/models/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+      "size_bytes": 19147716088,
+      "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+      "package_with_mmproj_bytes": 19761910616,
+      "measured_quality": {
+        "heldout_ppl": 5.8641,
+        "paired_teacher_kld": 0.21778
+      },
+      "analytical_active": {
+        "logical_weight_mib_per_token": 2107.536,
+        "logical_gb_per_second_at_100tok": 220.9911668736,
+        "boundary": "static logical weight bytes, excludes KV/scratch/physical page amplification; not measured speed"
+      },
+      "mtp": {
+        "included": false
+      },
+      "notes": [
+        "current Windows fallback",
+        "package+vision 19,761,910,616 B",
+        "active logical same as q3d6; PLE compression reduces resident/package, not projection traffic"
+      ]
+    },
+    {
+      "name": "integrated attnqkvq3 + full-vocab MTP",
+      "artifact": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq6-attnqkvq3-pleq1-bfimatrix-integrated.gguf",
+      "size_bytes": 19089154560,
+      "sha256": "d3cc7a681c7bb05d9ea1d1b9c334fd0ec8a9e5d0908e6f919e56bb52200d1acc",
+      "package_with_mmproj_bytes": 19703349088,
+      "measured_quality": {
+        "heldout_ppl": 5.9754,
+        "paired_teacher_kld": 0.221005
+      },
+      "analytical_active": {
+        "logical_weight_mib_per_token": 2011.911,
+        "logical_gb_per_second_at_100tok": 210.9641588736,
+        "boundary": "static logical weight bytes, excludes KV/scratch/physical page amplification; not measured speed"
+      },
+      "mtp": {
+        "included": true,
+        "type": "integrated full-vocab draft-mtp",
+        "exactness_status": "small CPU selective-kernel exact 3/3 short only; not robust acceptance"
+      },
+      "notes": [
+        "package+vision 19,703,349,088 B",
+        "attn_qkv_gate Q3 saves about95.6 MiB/token vs q3d6"
+      ]
+    },
+    {
+      "name": "densemix1 integrated diagnostic",
+      "artifact": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-densemix1-attnqkvq3-pleq1-bfimatrix-integrated.gguf",
+      "size_bytes": 18853736960,
+      "sha256": "da6b2d96da61df1bae98778814b790e1d4904cbd2e58de72840d7353aedf2567",
+      "package_with_mmproj_bytes": 19467931488,
+      "measured_quality": {
+        "heldout_ppl": 6.0054,
+        "paired_teacher_kld": 0.245693
+      },
+      "analytical_active": {
+        "logical_weight_mib_per_token": 1787.399,
+        "logical_gb_per_second_at_100tok": 187.4223693824,
+        "boundary": "static logical weight bytes, excludes KV/scratch/physical page amplification; not measured speed"
+      },
+      "mtp": {
+        "included": true,
+        "type": "integrated full-vocab draft-mtp",
+        "exactness_status": "not retested on this checkpoint"
+      },
+      "notes": [
+        "package+vision 19,467,931,488 B",
+        "350 dense tensor transplant; smoke PASS; quality cost vs integrated visible in KLD"
+      ]
+    },
+    {
+      "name": "densemix2 hybrid-PLE integrated diagnostic",
+      "artifact": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-densemix2-hybridple-attnqkvq3-bfimatrix-integrated.gguf",
+      "size_bytes": 19205744992,
+      "sha256": "4cf1850caab5a9d6c58d05086c827c88b1b19d403960b87885ea0c56da54b90b",
+      "package_with_mmproj_bytes": 19819939520,
+      "measured_quality": {
+        "heldout_ppl": 5.9003,
+        "paired_teacher_kld": 0.241962
+      },
+      "analytical_active": {
+        "logical_weight_mib_per_token": 1787.399,
+        "logical_gb_per_second_at_100tok": 187.4223616,
+        "boundary": "static logical weight bytes, excludes KV/scratch/physical page amplification; not measured speed"
+      },
+      "mtp": {
+        "included": true,
+        "type": "integrated full-vocab draft-mtp",
+        "exactness_status": "not retested on this checkpoint"
+      },
+      "notes": [
+        "package+vision 19,819,939,520 B; only 180,060,480 B spare",
+        "smoke PASS",
+        "measured PPL/KLD: better PPL than q3d6 but worse teacher KLD than q3d6/hybrid/integrated; diagnostic only"
+      ]
+    }
+  ],
+  "analytical_mtp_traffic": {
+    "status": "ANALYTICAL_ONLY_NOT_SPEED",
+    "basis": "measured small-CPU scan ratios from integrated artifact: nmax1 1.828571 output/target scan, nmax2 2.370370, nmax3 2.56, nmax5 2.844444; draft cost model includes full-vocab output head",
+    "densemix_rows": [
+      {
+        "nmax": 1,
+        "estimated_logical_bytes_per_output": 1381532816,
+        "estimated_logical_mib_per_output": 1317.532,
+        "estimated_reduction_vs_densemix_normal": 0.2629,
+        "full_vocab_draft_cost_per_output_bytes": 219205344
+      },
+      {
+        "nmax": 2,
+        "estimated_logical_bytes_per_output": 1266764457,
+        "estimated_logical_mib_per_output": 1208.081,
+        "estimated_reduction_vs_densemix_normal": 0.3241,
+        "full_vocab_draft_cost_per_output_bytes": 309466368
+      },
+      {
+        "nmax": 3,
+        "estimated_logical_bytes_per_output": 1292582214,
+        "estimated_logical_mib_per_output": 1232.702,
+        "estimated_reduction_vs_densemix_normal": 0.3103,
+        "full_vocab_draft_cost_per_output_bytes": 386832960
+      },
+      {
+        "nmax": 5,
+        "estimated_logical_bytes_per_output": 1329677591,
+        "estimated_logical_mib_per_output": 1268.079,
+        "estimated_reduction_vs_densemix_normal": 0.2905,
+        "full_vocab_draft_cost_per_output_bytes": 489988416
+      }
+    ]
+  },
+  "key_boundary": "measured quality fields are actual eval results where non-null; active/critical-path fields are analytical logical estimates, not physical SSD/PCIe/GPU measurements"
+}

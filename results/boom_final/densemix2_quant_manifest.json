@@ -1,0 +1,55 @@
+{
+  "schema": "qwen4boom.quant-manifest.v1",
+  "created_utc": "2026-12-12T13:30:43Z",
+  "status": "MEASURED_ACTIVE_REDUCTION_QUALITY_COST_DIAGNOSTIC",
+  "candidate": {
+    "path": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-densemix2-hybridple-attnqkvq3-bfimatrix-integrated.gguf",
+    "size_bytes": 19205744992,
+    "sha256": "4cf1850caab5a9d6c58d05086c827c88b1b19d403960b87885ea0c56da54b90b",
+    "loads": true,
+    "smoke_17x23": "391"
+  },
+  "sources": {
+    "base_integrated": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq6-attnqkvq3-pleq1-bfimatrix-integrated.gguf",
+    "dense_donor": "denseq4 integrated mixed artifact previously measured locally",
+    "ple_donor": "/home/ubuntu/models/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf"
+  },
+  "method": [
+    "replace 350 dense tensors exactly as densemix1",
+    "replace per_layer_token_embd.weight with renamed per_layer_token_embd.packed copied byte-exact from hybrid PLE artifact",
+    "routed experts, output head, router and trunk structure unchanged",
+    "integrated blk.40 MTP retained"
+  ],
+  "package": {
+    "mmproj_bytes": 614194528,
+    "total_with_mmproj_bytes": 19819939520,
+    "budget_bytes": 20000000000,
+    "headroom_bytes": 180060480
+  },
+  "active_estimate": {
+    "logical_weight_mib_per_token": 1787.399,
+    "file": "results/boom_final/densemix2_activebytes.json",
+    "boundary": "logical active bytes; excludes KV/scratch/physical amplification"
+  },
+  "limitations": [
+    "quality PPL/KLD evaluation running and not yet populated",
+    "does not prove physical RAM/SSD fit",
+    "not release candidate",
+    "rename replacement implemented in replace_gguf_tensor.py; GGUF parse confirms packed tensor shape/type"
+  ],
+  "measured_quality": {
+    "heldout_ppl": 5.9003,
+    "heldout_ppl_stderr": 0.29478,
+    "teacher_kld": 0.241962,
+    "teacher_kld_stderr": 0.02289,
+    "same_top_percent": 83.725,
+    "eval_artifact": "results/boom_final/densemix2_heldout_eval.json"
+  },
+  "comparison": {
+    "vs_q3d6_ppl_delta": -0.015300000000000757,
+    "vs_q3d6_kld_delta": 0.026591000000000004,
+    "vs_hybrid_ppl_delta": 0.03620000000000001,
+    "vs_hybrid_kld_delta": 0.02418200000000001,
+    "interpretation": "densemix2 improves PPL versus densemix1 and q3d6, but teacher KLD remains materially worse than q3d6/hybrid and integrated; not accepted as final quality candidate"
+  }
+}

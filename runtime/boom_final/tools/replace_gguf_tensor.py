@@ -138,15 +138,17 @@ def main():
         else:
             if st['type']!=typ:raise RuntimeError(f'{name}: source type {st["type"]} != replacement type {typ}')
             data=srcdata
-        replacements[name]={'type':typ,'data':data,'bytes':len(data),'source_sha256':ent.get('source_sha256')}
+        replacements[name]={'type':typ,'data':data,'bytes':len(data),'source_sha256':ent.get('source_sha256'),'new_name':ent.get('new_name',name),'dims':dims}
     missing=[x for x in replacements if not any(t['name']==x for t in tensors)]
     if missing:raise RuntimeError('missing tensors '+repr(missing))
     ordered=sorted(tensors,key=lambda x:x['offset']);expanded=[]
     for t in ordered:
         z=dict(t)
         if t['name'] in replacements:
-            r=replacements[t['name']];z['type']=r['type'];z['bytes']=r['bytes'];z['replacement']=r['data']
+            r=replacements[t['name']];z['name']=r.get('new_name',t['name']);z['dims']=r.get('dims',t['dims']);z['type']=r['type'];z['bytes']=r['bytes'];z['replacement']=r['data']
         expanded.append(z)
+    names=[t['name'] for t in expanded]
+    if len(names)!=len(set(names)):raise RuntimeError('replacement would create duplicate tensor names')
     rel=0
     for t in expanded:rel=align(rel,alignment);t['new_offset']=rel;rel+=t['bytes']
     sf=open(args.input,'rb');src=mmap.mmap(sf.fileno(),0,access=mmap.ACCESS_COPY)

@@ -18,7 +18,7 @@
     {
       "artifact": "karlex_llama_bench_t8.log",
       "status": "MEASURED",
-      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 ± 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
+      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 \u00b1 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
       "boundary": "not RX570, not Vulkan, not target RAM envelope"
     },
     {
@@ -60,7 +60,7 @@
     {
       "artifact": "lamq_cuda_smoke.json",
       "status": "MEASURED",
-      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 × 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
+      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 \u00d7 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
       "boundary": "CUDA/T4 research evidence only; not target Windows/RX570 gate; split mobile pack with Triton FWHT fallback (ninja absent)"
     },
     {
@@ -250,7 +250,7 @@
     "driver": "nvidia-driver-580-server installed in snapshot",
     "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
   },
-  "updated_utc": "2026-12-11T22:49:27.936882+00:00",
+  "updated_utc": "2026-12-12T13:32:01Z",
   "release_20261212_a_t4_independent_verify": {
     "id": "release_20261212_a_t4_independent_verify",
     "timestamp_utc": "2026-12-12T04:25:00Z",
@@ -411,5 +411,34 @@
         0.2671
       ]
     }
+  },
+  "kernel_invariance_controls_20261212": {
+    "status": "INCONCLUSIVE_PROMISING_NOT_ROBUST_ACCEPTANCE",
+    "artifact": "results/boom_final/kernel_invariance/decision.json",
+    "summary": "Reference CPU kernels exact 3/3 short and 2/2 natural long-context. Five-control selective env exact 2/2 longctx; integrated MTP exact 3/3 short under selective controls. Small CPU evidence only, not RX570 acceptance."
+  },
+  "active_byte_ledger_v3_20261212": {
+    "status": "MEASURED_LOGICAL_ANALYSIS",
+    "artifacts": [
+      "results/boom_final/q3d6_activebytes_v3.json",
+      "results/boom_final/integrated_activebytes_v3.json",
+      "results/boom_final/densemix1_activebytes.json",
+      "results/boom_final/densemix2_activebytes.json"
+    ],
+    "summary": "Corrected ledger excludes blk.40 MTP from target scan and includes dense PLE projections. q3d6 2107.536 MiB/token; integrated 2011.911; densemix1/2 1787.399. Logical only, excludes KV/scratch/physical amplification."
+  },
+  "densemix_integration_20261212": {
+    "status": "DENSEMIX1_MEASURED_DIAGNOSTIC_DENSEMIX2_EVAL_PENDING",
+    "artifacts": [
+      "results/boom_final/densemix1_quant_manifest.json",
+      "results/boom_final/densemix2_quant_manifest.json",
+      "results/boom_final/PARETO_QUALITY_BYTES_ACTIVE.json"
+    ],
+    "summary": "Densemix1: size 18,853,736,960 B, sha256 da6b2d96..., PPL 6.0054, KLD 0.245693, active 1787.399 MiB/token. Densemix2: size 19,205,744,992 B, sha256 4cf1850..., package+mmproj 19,819,939,520 B, smoke PASS, eval pending. Neither is release accepted."
+  },
+  "cloud_resource_status_20261212": {
+    "status": "OBSERVED",
+    "artifact": "results/boom_final/cloud_resource_status.json",
+    "summary": "Four user sessions observed running (coordinator plus manually started Devin2/3/4); acus_consumed 0.0 at check time. No authoritative free-slot counter; no new sessions created."
   }
 }
