@@ -1,0 +1,15 @@
+{
+ "schema": "qwen4-boom.packed-reencoding-pilot.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "method": "per-(expert,row,superblock) multiplicative gain optimization on exact q3_K-dequantized weights, closed-form least squares on train rows, teacher-forced local distillation; gains exactly re-encodable into q3_K fp16 superblock scales \u2014 zero byte cost, true packed re-encoding",
+ "layer": "L10 probe (fast-reject design: 4-layer expansion only if positive)",
+ "results": {
+  "val_local_error_uncorrected": 0.23235,
+  "val_local_error_corrected": 0.22751,
+  "relative_improvement_pct": 2.1,
+  "gain_distribution": "g1/g2 mean 0.963 std 0.048 \u2014 mostly uniform shrinkage, little input-pairing-specific signal"
+ },
+ "verdict": "FAST REJECT \u2014 even if effect were real it is 4x smaller than affine correction's local gain which itself was downstream-null (H10). q3_K error is dominated by input-dependent high-frequency noise without correctable systematic structure. Exact-packed-reencodable continuous corrections of this expressiveness class are closed.",
+ "context_evidence_chain": "H5 GPTQ rejected, H4 low-rank rejected, H10 affine downstream-null, H13 sb-gain 2% \u2014 correction-of-quantization direction comprehensively negative across all tested representation classes"
+}
