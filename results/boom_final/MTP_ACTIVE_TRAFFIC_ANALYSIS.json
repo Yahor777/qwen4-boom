@@ -86,5 +86,108 @@
     "strict SSD budget remains 1 MiB/output token, so even idealized logical weight traffic is roughly three orders of magnitude too high before physical page amplification and KV/cache memory",
     "reduced-vocab draft output head is analytically important, but any restricted verifier/output vocabulary is approximate unless exactness and quality are separately proven"
   ],
-  "updated_utc": "2026-12-12T16:01:39Z"
+  "updated_utc": "2026-12-12T16:09:54Z",
+  "external_reduced_vocab_exactfull_nmax2": {
+    "status": "EXACT_SMALL_CPU_PASS; ANALYTICAL_LOGICAL_WEIGHT_TRAFFIC_USING_MEASURED_SCAN_COUNTS",
+    "target_model_sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
+    "target_trunk_active_mib_per_token": 2107.536,
+    "draft_active_mib_per_token_assumption": "output head + blk.40 nonrouted + top8/256 routed experts + negligible embedding row; tensor-derived, not physical traffic",
+    "draft_active_mib_per_token": {
+      "rv32": 65.8502109375,
+      "rv64": 78.6002109375
+    },
+    "rows": [
+      {
+        "artifact": "external_rv32_mtp_exactfull_nmax2_r1.json",
+        "prompt_index": 0,
+        "draft_vocab": 32768,
+        "exact_tokens": true,
+        "output_tokens": 64,
+        "target_decode_scans": 31.0,
+        "draft_tokens_offered": 49,
+        "draft_tokens_accepted": 34,
+        "target_trunk_mib_per_output": 1020.83775,
+        "draft_mib_per_output": 50.416567749023436,
+        "combined_mib_per_output": 1071.2543177490234,
+        "ratio_vs_one_trunk_scan_per_output": 0.5082970434426853,
+        "measured_speedup_vs_base": 1.0864764144072911
+      },
+      {
+        "artifact": "external_rv32_mtp_exactfull_nmax2_r1.json",
+        "prompt_index": 1,
+        "draft_vocab": 32768,
+        "exact_tokens": true,
+        "output_tokens": 64,
+        "target_decode_scans": 29.0,
+        "draft_tokens_offered": 49,
+        "draft_tokens_accepted": 36,
+        "target_trunk_mib_per_output": 954.97725,
+        "draft_mib_per_output": 50.416567749023436,
+        "combined_mib_per_output": 1005.3938177490235,
+        "ratio_vs_one_trunk_scan_per_output": 0.4770470434426854,
+        "measured_speedup_vs_base": 1.145113076012736
+      },
+      {
+        "artifact": "external_rv32_mtp_exactfull_nmax2_r1.json",
+        "prompt_index": 2,
+        "draft_vocab": 32768,
+        "exact_tokens": true,
+        "output_tokens": 64,
+        "target_decode_scans": 49.0,
+        "draft_tokens_offered": 61,
+        "draft_tokens_accepted": 16,
+        "target_trunk_mib_per_output": 1613.58225,
+        "draft_mib_per_output": 62.763482299804686,
+        "combined_mib_per_output": 1676.3457322998047,
+        "ratio_vs_one_trunk_scan_per_output": 0.7954055030613022,
+        "measured_speedup_vs_base": 0.7545346686029653
+      },
+      {
+        "artifact": "external_rv64_mtp_exactfull_nmax2_r1.json",
+        "prompt_index": 0,
+        "draft_vocab": 65536,
+        "exact_tokens": true,
+        "output_tokens": 64,
+        "target_decode_scans": 31.0,
+        "draft_tokens_offered": 49,
+        "draft_tokens_accepted": 34,
+        "target_trunk_mib_per_output": 1020.83775,
+        "draft_mib_per_output": 60.178286499023436,
+        "combined_mib_per_output": 1081.0160364990234,
+        "ratio_vs_one_trunk_scan_per_output": 0.512928859340492,
+        "measured_speedup_vs_base": 1.1147822583561036
+      },
+      {
+        "artifact": "external_rv64_mtp_exactfull_nmax2_r1.json",
+        "prompt_index": 1,
+        "draft_vocab": 65536,
+        "exact_tokens": true,
+        "output_tokens": 64,
+        "target_decode_scans": 28.0,
+        "draft_tokens_offered": 48,
+        "draft_tokens_accepted": 37,
+        "target_trunk_mib_per_output": 922.047,
+        "draft_mib_per_output": 58.950158203125,
+        "combined_mib_per_output": 980.9971582031251,
+        "ratio_vs_one_trunk_scan_per_output": 0.4654711275172168,
+        "measured_speedup_vs_base": 1.180572974447856
+      },
+      {
+        "artifact": "external_rv64_mtp_exactfull_nmax2_r1.json",
+        "prompt_index": 2,
+        "draft_vocab": 65536,
+        "exact_tokens": true,
+        "output_tokens": 64,
+        "target_decode_scans": 45.0,
+        "draft_tokens_offered": 57,
+        "draft_tokens_accepted": 20,
+        "target_trunk_mib_per_output": 1481.86125,
+        "draft_mib_per_output": 70.00331286621093,
+        "combined_mib_per_output": 1551.864562866211,
+        "ratio_vs_one_trunk_scan_per_output": 0.7363407139266949,
+        "measured_speedup_vs_base": 0.8070255816711277
+      }
+    ],
+    "important_interpretation": "Reduced-vocab external draft is exact because target verification remains full-vocabulary; draft compression/vocabulary affects acceptance/speed, not output correctness. First exactfull run is 11.5-18.1% faster on two English/code prompts but slower on Russian due low acceptance."
+  }
 }

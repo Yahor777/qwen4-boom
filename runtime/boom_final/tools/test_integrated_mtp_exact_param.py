@@ -37,7 +37,9 @@ def run(label,spec):
  port=18131 if not spec else 18132
  threads=os.environ.get('QWEN_TEST_THREADS','8')
  cmd=[BIN,'-m',MODEL,'--host','127.0.0.1','--port',str(port),'-c',os.environ.get('CTX','1024'),'-t',threads,'-ngl','0','--no-webui','--log-disable','--metrics']
- if spec:cmd+=['--spec-type','draft-mtp','--spec-draft-n-max',os.environ.get('NMAX','5'),'--spec-draft-n-min',os.environ.get('NMIN','2'),'--spec-draft-p-min',os.environ.get('PMIN','0.0')]
+ if spec:
+  cmd+=['--spec-type','draft-mtp','--spec-draft-n-max',os.environ.get('NMAX','5'),'--spec-draft-n-min',os.environ.get('NMIN','2'),'--spec-draft-p-min',os.environ.get('PMIN','0.0')]
+  if os.environ.get('DRAFT'):cmd+=['--spec-draft-model',os.environ['DRAFT']]
  log_path=os.path.join(os.path.dirname(OUT),f'mtp_exact_{label}.log')
  os.makedirs(os.path.dirname(OUT),exist_ok=True)
  log=open(log_path,'w')
@@ -67,11 +69,13 @@ def run(label,spec):
  return {'label':label,'spec':spec,'server_cmd':cmd,'log_path':log_path,'rows':rows}
 
 model_sha256=os.environ.get('QWEN_TEST_MODEL_SHA256') or file_sha256(MODEL)
+draft=os.environ.get('DRAFT')
+draft_sha256=(os.environ.get('QWEN_TEST_DRAFT_SHA256') or file_sha256(draft)) if draft else None
 components=[]
 for name in ['libggml-cpu.so','libggml.so','libllama.so','libllama-common.so','libllama-server-impl.so']:
  path=os.path.join(os.path.dirname(BIN),name)
  if os.path.exists(path):components.append({'path':path,'sha256':file_sha256(path),'size_bytes':os.path.getsize(path)})
-res={'schema':'qwen4boom.integrated-mtp-exactness.v1','created_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'model':MODEL,'model_sha256':model_sha256,'model_size_bytes':os.path.getsize(MODEL),'binary':BIN,'binary_sha256':file_sha256(BIN),'binary_components':components,'env_controls':{k:v for k,v in sorted(os.environ.items()) if k.startswith('GGML_CPU_')},'threads':os.environ.get('QWEN_TEST_THREADS','8'),'ctx':os.environ.get('CTX','1024'),'n_predict':int(os.environ.get('N_PREDICT','64')),'nmax':os.environ.get('NMAX','5'),'nmin':os.environ.get('NMIN','2'),'pmin':os.environ.get('PMIN','0.0'),'status':'SMALL_CPU_EXACTNESS_NOT_RX570_SPEED_PROOF','base':run('base',False),'mtp':run('mtp',True)}
+res={'schema':'qwen4boom.integrated-mtp-exactness.v1','created_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'model':MODEL,'model_sha256':model_sha256,'model_size_bytes':os.path.getsize(MODEL),'draft':draft,'draft_sha256':draft_sha256,'draft_size_bytes':os.path.getsize(draft) if draft else None,'binary':BIN,'binary_sha256':file_sha256(BIN),'binary_components':components,'env_controls':{k:v for k,v in sorted(os.environ.items()) if k.startswith('GGML_CPU_')},'threads':os.environ.get('QWEN_TEST_THREADS','8'),'ctx':os.environ.get('CTX','1024'),'n_predict':int(os.environ.get('N_PREDICT','64')),'nmax':os.environ.get('NMAX','5'),'nmin':os.environ.get('NMIN','2'),'pmin':os.environ.get('PMIN','0.0'),'status':'SMALL_CPU_EXACTNESS_NOT_RX570_SPEED_PROOF','base':run('base',False),'mtp':run('mtp',True)}
 res['exact_tokens_all']=[res['base']['rows'][i]['tokens']==res['mtp']['rows'][i]['tokens'] for i in range(len(prompts))]
 res['exact_content_all']=[res['base']['rows'][i]['content']==res['mtp']['rows'][i]['content'] for i in range(len(prompts))]
 json.dump(res,open(OUT,'w'),indent=2)
