@@ -20,14 +20,14 @@
     "full": {
       "apply_check": "PASS on pristine pinned tree",
       "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-      "sha256": "968f5f9b7ed97e8b3aaaecfe63d7331f77987663e654a710fb701ef289da4efb",
-      "size_bytes": 237027
+      "sha256": "0fc921bf0988fcf27c6c3f82bb12493a1a0bbaae74b0991b315925bcda978914",
+      "size_bytes": 239225
     },
     "incremental_compact_packed": {
       "apply_check": "PASS on tree with integration-base full patch applied",
       "path": "runtime/boom_final/patches/llama-qsa-compact-packed-runtime.patch",
-      "sha256": "51da832630df69d31a70036bc3c072f70d3d4fd31c8b4034f5be49a093e1e49e",
-      "size_bytes": 67989
+      "sha256": "3ca53ed5b54d256a90b0d06705e980320d9ac653c16c0397ba063507f378d9ee",
+      "size_bytes": 70187
     }
   },
   "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
@@ -45,11 +45,12 @@
       "compressed_retrieval": 4,
       "status": "5/5 pass"
     },
-    "quantized_q4km": "FAIL both dense and packed with binary_op unsupported types dst f32 src0 f32 src1 q4_K; pre-existing qwen4exp quantized incompatibility, not packed-specific; log in quantized-q4km-failure.log",
+    "quantized_q4km": "naive quantize fails both paths; norm*=F32 recipe runs end-to-end; straight logits 2.2e-8, copy/mixed ~2.8e-5 slightly above F32 tolerance \u2014 fp-ordering noise vs bug unresolved",
     "regression_suite": {
-      "sha256": "2875a5708d1ab4d5d78c8b6edc4c8e73589f5baf349dbb67acc8bddd5bae410f",
+      "sha256": "56a8e40917bfb9d70e2645f744d983f462d37b15dfa3dc32b085f9747c610a86",
       "status": "PASS_SYNTHETIC_CPU_REGRESSION_NOT_RUNTIME_OR_TARGET_PROOF",
       "tests": 11
-    }
+    },
+    "rollback_characterization": "partial rollback unresolved: seq_rm can return true yet post-rollback position tracking is stale and M-RoPE batch consistency rejects redecode; identical dense/packed; see rollback_characterization.json"
   }
 }
