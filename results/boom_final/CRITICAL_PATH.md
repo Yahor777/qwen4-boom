@@ -21,6 +21,10 @@
 - Собственный nonlinear posthoc screen b65086: cheap calibration объясняет почти весь небольшой PLE vector gain; nonlinear low-rank correction практически нулевая на PLE и ухудшает heldout MoE diagnostic.
 - Multi-token expert coalescing реально существует, но недостаточно: measured K=8 routed expert union остаётся порядка `0.49-0.52` от K=1, т.е. только около 2x на фоне требуемых порядков.
 - Compact QSA уменьшает allocator overhead и duplicate pooled arena, но exact attention/indexer memory всё равно несовместим с final memory gates на 1M/10x128K.
+- Devin2 overnight proof: даже идеальное entropy-perfect `1 bit/weight` кодирование всех 320 expert reads/token даёт **125.83 MB/token**, то есть **125.83x** strict SSD budget. Следовательно, ни один quantizer/codebook/weight representation не закрывает streaming-traffic gap; проблема в количестве читаемых параметров, а не только в их precision.
+- Devin3 packed QSA joint ledger: persistent KV/indexer state одинаков для packed и dense; packed экономит transient compute memory, но не persistent state. Derived projection даёт порядка **1.76 GB** при `1x128K`, **17.6 GB** при `10x128K`, **14.1 GB** при `1M` только на state, до весов и vision.
+- Собственный depth screen b65086: zero-training depth truncation catastrophically fails (`prefix32` PPL около 11973 против full fallback 3.9487; `prefix8` 105908; endblocks/depthspread хуже). Final affine/lowrank stitching overfits и не обобщается на heldout; shuffled control почти повторяет teacher-fit channel calibration.
+- Devin4 block-sparse expert pilot: даже optimistic oracle оставляет 4.7-4.8 MB/output при impossible-perfect batch16 и разрушает local function на strict-relevant retention.
 
 ## Единственное правдоподобное направление
 
@@ -36,8 +40,8 @@
 
 ## Ближайшие measurable проверки
 
-1. Использовать validated capture/injection harness для aligned teacher/student datasets: hidden states, compressed logits, token targets, domain manifests, heldout split.
-2. Получить/сгенерировать compact teacher captures без повторных huge downloads, координируясь с Devin2; если это невозможно, отдельно обосновать одиночный teacher acquisition.
-3. Проверить distillation feasibility на small proxy student: agreement/KLD/PPL per domain и marginal value of cold teacher retrieval, а не только vector-space error.
+1. Не повторять representation-only compression, depth truncation, posthoc stitching, width-only pruning, block-sparse deletion или packed-QSA-as-memory-solution: для них уже есть measured/proof-grade negative evidence.
+2. Собрать joint ledger одного fallback candidate на одной конфигурации, с раздельными prefill/decode, logical/physical bytes, RAM/VRAM/context/vision и accepted tokens only.
+3. Использовать BF16 teacher controls Devin2 для честной reduced-vs-reduced quality matrix production fallback; явно маркировать absent/untestable vision и reduced-forward boundary.
 4. Замерять actual CUDA/CPU hybrid runtime fallback на этой VM как diagnostic, never as RX570 proof.
-5. Интегрировать H20 только после downstream validation и runtime interface review.
+5. Если продолжать research после overnight, начинать только с compressed recurrent/retrieval state + compact resident functional core и teacher-logit distillation small blocks; это пока unvalidated, а не fallback.

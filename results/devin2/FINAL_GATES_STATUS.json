@@ -1,0 +1,65 @@
+{
+ "schema": "qwen4-boom.final-gates-status.v1",
+ "date": "2026-12-12",
+ "worker": "devin2-quality-lane",
+ "mission": "overnight to 2026-12-13T07:30+01:00",
+ "scope_note": "quality/BF16 lane evidence only; runtime/speed lane measurements owned by other workers \u2014 integration must merge",
+ "gates": [
+  {
+   "gate": "model identity Qwen4-35B-A3B BF16-derived",
+   "status": "SATISFIED-BY-CONSTRUCTION",
+   "evidence": "all candidates derived from unsloth BF16 sha256-verified weights"
+  },
+  {
+   "gate": ">=100 accepted tok/s single request on Ryzen5600/RX570",
+   "status": "FAILED-MEASURED",
+   "evidence": "coordinator PR55 real lazy generation 2.22 tok/s warm32; speed lane owns final number",
+   "gap": "~45x"
+  },
+  {
+   "gate": "<=2GiB attributable RAM incl cache",
+   "status": "UNVERIFIED-likely-failed",
+   "evidence": "RSS 855MB in tiny 4-token run partial components only; full dense+cache residency arithmetic unfavorable"
+  },
+  {
+   "gate": "<=3GiB VRAM",
+   "status": "UNVERIFIED",
+   "evidence": "not quality-lane"
+  },
+  {
+   "gate": "<=100MB/s physical SSD",
+   "status": "FAILED-PROOF",
+   "evidence": "REPRESENTATION_TRAFFIC_FLOOR.json \u2014 1bpw perfect coding still 126x over at 100tok/s; measured real demand 432.5MB/token; best clairvoyant oracle 15.8MB/token",
+   "gap": ">=16x even with impossible oracle cache"
+  },
+  {
+   "gate": "<=20GB complete package",
+   "status": "SATISFIED-candidates-exist",
+   "evidence": "UD-Q3_K_XL ~15GB class; q3d6 hybrid per coordinator"
+  },
+  {
+   "gate": "128K-1M context",
+   "status": "UNVERIFIED",
+   "evidence": "KV cache memory at long context unaudited in quality lane"
+  },
+  {
+   "gate": "10 concurrent active",
+   "status": "UNVERIFIED"
+  },
+  {
+   "gate": "offline",
+   "status": "SATISFIED-BY-DESIGN"
+  },
+  {
+   "gate": "near/noninferior BF16 quality incl multilingual/math/code/reasoning/vision",
+   "status": "FAILED-MEASURED-PARTIAL",
+   "evidence": "PRODUCTION_DOMAIN_TAILS.json: best compressed candidate teacher-KLD 0.0237 avg, 24x domain heterogeneity \u2014 polish 0.088 russian 0.067 code 0.060; noninferiority statistically untenable at these divergences; vision untested"
+  }
+ ],
+ "summary": "strict simultaneous gates impossible at proof level for this topology (traffic floor); best partial = production UD-Q3_K_XL-class quality at package compliance, speed gates failing by orders of magnitude independently of representation",
+ "blockers": [
+  "read-volume floor information-theoretic",
+  "cache oracle insufficient",
+  "quality-preserving param reduction all measured dead with controls"
+ ]
+}
