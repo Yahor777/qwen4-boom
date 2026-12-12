@@ -137,7 +137,7 @@ index 56943f0cd..2840c425b 100644
                      {
                          cur = ggml_type_size(node->type)*(n_tasks + node->src[0]->ne[0]*n_tasks);
 diff --git a/ggml/src/ggml-cpu/ops.cpp b/ggml/src/ggml-cpu/ops.cpp
-index d960e94c4..c42ca15d7 100644
+index d960e94c4..7e2022548 100644
 --- a/ggml/src/ggml-cpu/ops.cpp
 +++ b/ggml/src/ggml-cpu/ops.cpp
 @@ -11,6 +11,7 @@
@@ -312,7 +312,7 @@ index d960e94c4..c42ca15d7 100644
                                 (q->type == GGML_TYPE_F32 &&
                                  kv_is_f32_or_f16 &&
                                  k->type == v->type &&
-@@ -12242,6 +12324,317 @@ static void ggml_compute_forward_internal_saxpy(
+@@ -12242,6 +12324,318 @@ static void ggml_compute_forward_internal_saxpy(
      }
  }
  
@@ -400,9 +400,7 @@ index d960e94c4..c42ca15d7 100644
 +        for (int64_t h = 0; h < n_head; ++h) {
 +            const float * q_row = (const float *) ((const char *) q->data + h*q->nb[1] + t*q->nb[2]);
 +            float qk = 0.0f;
-+            for (int64_t d = 0; d < dim; ++d) {
-+                qk += q_row[d]*key_row[d];
-+            }
++            ggml_vec_dot_f32((int) dim, &qk, 0, q_row, 0, key_row, 0, 1);
 +            const float w = *(const float *) ((const char *) weight->data + h*weight->nb[0] + t*weight->nb[1]);
 +            score += std::max(qk, 0.0f)*w;
 +        }
@@ -410,19 +408,22 @@ index d960e94c4..c42ca15d7 100644
 +        return score + GGML_CPU_FP16_TO_FP32(m);
 +    };
 +
-+    auto insert_entry = [](qsa_topk_entry * entries, int & n_entries, int64_t n_keep, qsa_topk_entry cur) {
++    // entries are kept as a max-heap keyed by entry_worse, so the root is the worst entry
++    auto entry_worse = [](const qsa_topk_entry & a, const qsa_topk_entry & b) {
++        return qsa_topk_better(b, a);
++    };
++    auto insert_entry = [&](qsa_topk_entry * entries, int & n_entries, int64_t n_keep, qsa_topk_entry cur) {
 +        if (n_entries < n_keep) {
 +            entries[n_entries++] = cur;
++            if (n_entries == n_keep) {
++                std::make_heap(entries, entries + n_keep, entry_worse);
++            }
 +            return;
 +        }
-+        int worst = 0;
-+        for (int i = 1; i < n_keep; ++i) {
-+            if (qsa_topk_better(entries[worst], entries[i])) {
-+                worst = i;
-+            }
-+        }
-+        if (qsa_topk_better(cur, entries[worst])) {
-+            entries[worst] = cur;
++        if (qsa_topk_better(cur, entries[0])) {
++            std::pop_heap(entries, entries + n_keep, entry_worse);
++            entries[n_keep - 1] = cur;
++            std::push_heap(entries, entries + n_keep, entry_worse);
 +        }
 +    };
 +
@@ -630,7 +631,7 @@ index d960e94c4..c42ca15d7 100644
  typedef void (*ggml_internal_op_fun)(const ggml_compute_params * params, ggml_tensor * dst);
  
  static const struct {
-@@ -12249,6 +12642,8 @@ static const struct {
+@@ -12249,6 +12643,8 @@ static const struct {
      ggml_internal_op_fun fun;
  } ggml_internal_ops[] = {
      { "ggml_internal_saxpy", ggml_compute_forward_internal_saxpy },

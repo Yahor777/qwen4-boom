@@ -1,11 +1,11 @@
 {
   "schema": "qwen4boom.combined-llama-patch-manifest.v1",
-  "updated_utc": "2026-12-12T22:06:00Z",
+  "updated_utc": "2026-12-12T22:22:00Z",
   "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
   "current_patch": {
     "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-    "sha256": "6f76958ff650041131c9e1b22f20fbb8399baedede77d9d2ef9068a4da301979",
-    "size_bytes": 236759,
+    "sha256": "968f5f9b7ed97e8b3aaaecfe63d7331f77987663e654a710fb701ef289da4efb",
+    "size_bytes": 237027,
     "linux_incremental_build": {
       "targets": [
         "llama-completion",
@@ -18,7 +18,7 @@
         "test-llama-context"
       ],
       "status": "PASS_COMPILE_AND_CPU_SYNTHETIC_CONTROLS",
-      "scope": "packed QSA streaming top-k selection and packed per-token attention integrated into real ggml CPU graph; dense-vs-packed same-checkpoint logits max_abs 1.25e-6; rollback/copy/mixed-sequence controls pass; memory reduced at 32K+ but naive CPU packed is 2-3x slower than dense; not backend parity/fault-injection/target proof"
+      "scope": "packed QSA streaming top-k/attention in real ggml CPU graph with heap-based top-k insertion and SIMD vec_dot scoring; dense-vs-packed same-checkpoint logits max_abs 1.25e-6; rollback/copy/mixed pass; memory reduced at 32K+ compute but persistent state unchanged; quantized Q4_K fails in dense and packed alike (pre-existing qwen4exp incompatibility); not backend parity/target proof"
     },
     "windows_avx2_vulkan_build": {
       "status": "STALE_NEEDS_REBUILD",
@@ -27,17 +27,21 @@
   },
   "previous_patch": {
     "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-    "sha256": "9e139d2d18575beb36a159b3af506af3623849e300fbd410e8a62f1f1ccb7f36",
-    "size_bytes": 172449,
+    "sha256": "968f5f9b7ed97e8b3aaaecfe63d7331f77987663e654a710fb701ef289da4efb",
+    "size_bytes": 237027,
     "linux_incremental_build": {
       "targets": [
         "llama-completion",
         "test-qsa-compact",
         "test-qsa-memory-scaling",
+        "test-qsa-packed",
+        "test-qsa-packed-bench",
+        "test-qsa-shift",
+        "test-qsa-streaming-topk",
         "test-llama-context"
       ],
       "status": "PASS_COMPILE_AND_CPU_SYNTHETIC_CONTROLS",
-      "scope": "compact QSA ggml memory integration plus long-context allocation probe; rollback/shared/replay pass and 16-token output unchanged after duplicate pooled arena fix; not backend parity/fault-injection proof"
+      "scope": "packed QSA streaming top-k/attention in real ggml CPU graph with heap-based top-k insertion and SIMD vec_dot scoring; dense-vs-packed same-checkpoint logits max_abs 1.25e-6; rollback/copy/mixed pass; memory reduced at 32K+ compute but persistent state unchanged; quantized Q4_K fails in dense and packed alike (pre-existing qwen4exp incompatibility); not backend parity/target proof"
     },
     "windows_avx2_vulkan_build": {
       "status": "STALE_NEEDS_REBUILD",
@@ -51,7 +55,7 @@
     "llama-moe-cache.cpp: streamed-expert no-slot-map errors now report n_tokens, n_expert_used, max_batch, slot-map length, cache group and group slots for layer-39 diagnosis",
     "llama-graph.cpp: build_moe_ffn returns an empty [n_embd,0] tensor for zero-token inputs, fixing qwen4exp last-layer output-crop microbatches that otherwise make streamed MoE cache lookup fail at layer 39"
   ],
-  "known_runtime_boundary": "Packed QSA is validated on tiny synthetic random checkpoints only. Naive CPU packed is slower than dense at 2K-32K on cloud Xeon (2-3x); no CUDA/Vulkan implementation; no Windows/RX570 validation; captured-KVQ compressed retrieval is approximate and fails exactness on diffuse attention; no claim of 128K-1M quality, concurrency, speed or final strict gates.",
+  "known_runtime_boundary": "Packed QSA validated on tiny synthetic random checkpoints only. Persistent KV/indexer state is identical for packed and dense (1344 B/token/layer synthetic); packed saves only transient compute memory. Derived 10-layer projection: ~17.6GB state for 10x128K and ~14.1GB for 1M \u2014 strict 2GiB RAM gate is mathematically impossible for exact layout even before weights. Quantized Q4_K qwen4exp fails end-to-end in both dense and packed (pre-existing). No CUDA/Vulkan/Windows/RX570 validation; no quality/concurrency/speed proof.",
   "delta_20261212_decode_exception_failclosed": [
     "llama-context.cpp: catch exceptions escaping process_ubatch during memory apply/graph input setup/compute orchestration, attempt the existing failed-ubatch memory rollback, poison the context and return -4 instead of silently reusing potentially inconsistent memory",
     "llama-context.h: decode_memory_poisoned makes subsequent decode calls fail closed",
@@ -80,6 +84,7 @@
     "ggml-cpu ops.cpp: deterministic streaming top-k (higher score first, ties lower pool id) with pool-parallel scan for small token counts and deterministic cross-thread merge; packed attention supports normal and transposed V layouts, fail-closed for quantized transposed V",
     "ggml-cpu.c: CUSTOM op worksize accounting attributes selection/attention scratch in the ggml compute buffer instead of hidden heap vectors",
     "test-qsa-packed.cpp: tie-order unit, direct attention values, same-checkpoint logits, rollback, copy (seq_cp), mixed two-sequence controls; test-qsa-packed-bench.cpp: dense-vs-packed prefill/decode timing",
-    "captured_kvq_compressed_screen.py: operator-level compressed-retrieval screen over runtime-captured q/k/v with exact full-attention controls, diffuse/concentrated stratification by top exact attention mass, trivial full-coverage separation, logical read ratio and RSS attribution"
+    "captured_kvq_compressed_screen.py: operator-level compressed-retrieval screen over runtime-captured q/k/v with exact full-attention controls, diffuse/concentrated stratification by top exact attention mass, trivial full-coverage separation, logical read ratio and RSS attribution",
+    "insertion uses a max-heap keyed by worst entry instead of O(n_top) linear worst scan; scoring uses ggml_vec_dot_f32 SIMD dot product"
   ]
 }
