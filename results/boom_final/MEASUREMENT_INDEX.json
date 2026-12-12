@@ -18,7 +18,7 @@
     {
       "artifact": "karlex_llama_bench_t8.log",
       "status": "MEASURED",
-      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 ± 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
+      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 \u00b1 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
       "boundary": "not RX570, not Vulkan, not target RAM envelope"
     },
     {
@@ -60,7 +60,7 @@
     {
       "artifact": "lamq_cuda_smoke.json",
       "status": "MEASURED",
-      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 × 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
+      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 \u00d7 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
       "boundary": "CUDA/T4 research evidence only; not target Windows/RX570 gate; split mobile pack with Triton FWHT fallback (ninja absent)"
     },
     {
@@ -250,5 +250,36 @@
     "driver": "nvidia-driver-580-server installed in snapshot",
     "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
   },
-  "updated_utc": "2026-12-11T22:49:27.936882+00:00"
+  "updated_utc": "2026-12-11T22:49:27.936882+00:00",
+  "release_20261212_a_t4_independent_verify": {
+    "id": "release_20261212_a_t4_independent_verify",
+    "timestamp_utc": "2026-12-12T04:25:00Z",
+    "hardware_label": "CUDA_T4_SM75_NOT_RX570",
+    "release_tag": "boom-final-20261212-a",
+    "release_status": "DISTRIBUTION_FALLBACK_VERIFICATION_NOT_RELEASE_GO",
+    "artifacts": [
+      "results/boom_final/release_20261212_a_t4_verify/ASSET_VERIFICATION.json",
+      "results/boom_final/release_20261212_a_t4_verify/T4_RUNTIME_VERIFICATION.json",
+      "results/boom_final/release_20261212_a_t4_verify/smoke_text_17x23_cache512.log",
+      "results/boom_final/release_20261212_a_t4_verify/smoke_vision_mmproj_cache512.log",
+      "results/boom_final/release_20261212_a_t4_verify/bench_cache0_c2048.log",
+      "results/boom_final/release_20261212_a_t4_verify/bench_cache512_share0p5_c2048.log",
+      "results/boom_final/release_20261212_a_t4_verify/bench_cache512_share0p5_c2048_verbose.log"
+    ],
+    "summary": {
+      "parts_verified": "13/13",
+      "target_size_bytes": 18795708096,
+      "target_sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
+      "mmproj_size_bytes": 614194528,
+      "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+      "package_model_bytes": 19409902624,
+      "text_smoke_17x23": "PASS (391)",
+      "vision_smoke_mmproj": "PASS (a red square on a blue background)",
+      "bench_cache0_c2048_gen_tok_s": 24.0,
+      "bench_cache0_c2048_peak_vram_mib": 2518,
+      "bench_cache512_share0p5_c2048_gen_tok_s": "15.3 (cold OS cache) / 20.3 (warm OS cache)",
+      "bench_cache512_share0p5_c2048_peak_vram_mib": 3038,
+      "bench_cache512_share0p5_c2048_hit_rate_pct": 40.57
+    }
+  }
 }
