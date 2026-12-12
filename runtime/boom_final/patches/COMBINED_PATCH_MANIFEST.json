@@ -1,28 +1,29 @@
 {
   "schema": "qwen4boom.combined-llama-patch-manifest.v1",
-  "updated_utc": "2026-12-12T18:44:50Z",
+  "updated_utc": "2026-12-12T18:51:59Z",
   "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
   "current_patch": {
     "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-    "sha256": "f8756dd67c8774b57f03c76992107fb29f830013d9dede95fd95d67a46f4d2e9",
-    "size_bytes": 126217,
+    "sha256": "b6702d7954f2e2db54991bb9ef4d756c8e49eece2774a7886abd5f58c7ed84c5",
+    "size_bytes": 127338,
     "linux_incremental_build": {
       "targets": [
         "llama-cli",
-        "llama-server"
+        "llama-server",
+        "llama-completion"
       ],
       "status": "PASS_COMPILE",
-      "scope": "compile validation after decode exception fail-closed patch only; runtime fault-injection test still pending"
+      "scope": "compile validation after adding Linux direct-I/O alignment probing; runtime fault-injection and parity tests still pending"
     },
     "windows_avx2_vulkan_build": {
       "status": "STALE_NEEDS_REBUILD",
-      "scope": "existing Windows binaries were built from previous patch and must not be attributed to this patch"
+      "scope": "existing Windows binaries predate both decode fail-closed handling and direct-I/O alignment probing; do not attribute them to this patch"
     }
   },
   "previous_patch": {
-    "sha256": "c0d70ba3681ba5633363492ccd5b380a26b66f018a7f73c2b8b9f7f4f753172d",
-    "size_bytes": 123659,
-    "note": "patch before fail-closed decode exception handling; prior Windows binaries correspond to this patch, not the new one"
+    "sha256": "f8756dd67c8774b57f03c76992107fb29f830013d9dede95fd95d67a46f4d2e9",
+    "size_bytes": 126217,
+    "note": "patch before Linux direct-I/O alignment probing; prior Windows binaries are older still"
   },
   "delta_20261212_windows_streaming_fix": [
     "tests/test-llama-moe-stream.cpp: use _putenv_s on Windows and setenv/unsetenv elsewhere so the full Windows build does not fail on POSIX-only environment functions",
@@ -31,10 +32,14 @@
     "llama-moe-cache.cpp: streamed-expert no-slot-map errors now report n_tokens, n_expert_used, max_batch, slot-map length, cache group and group slots for layer-39 diagnosis",
     "llama-graph.cpp: build_moe_ffn returns an empty [n_embd,0] tensor for zero-token inputs, fixing qwen4exp last-layer output-crop microbatches that otherwise make streamed MoE cache lookup fail at layer 39"
   ],
-  "known_runtime_boundary": "Windows/RX570 streamed-expert generation remains a development diagnostic. New fail-closed decode exception handling is compile-validated only; actual backend fault injection and same-checkpoint eager/streamed parity are pending. Existing Windows binaries are stale for this patch.",
+  "known_runtime_boundary": "Windows/RX570 streamed-expert generation remains a development diagnostic. Decode fail-closed handling and Linux alignment probing are compile-validated only; actual backend fault injection and same-checkpoint eager/streamed parity are pending. Existing Windows binaries are stale for this patch.",
   "delta_20261212_decode_exception_failclosed": [
     "llama-context.cpp: catch exceptions escaping process_ubatch during memory apply/graph input setup/compute orchestration, attempt the existing failed-ubatch memory rollback, poison the context and return -4 instead of silently reusing potentially inconsistent memory",
     "llama-context.h: decode_memory_poisoned makes subsequent decode calls fail closed",
     "forced_logits.cpp/paired_parity.py harness integrated in qwen4-boom for later same-checkpoint eager-vs-streamed fixed-token comparison; no heavy test run yet"
+  ],
+  "delta_20261212_direct_io_alignment_probe": [
+    "llama-mmap.cpp: on Linux probe 4096/2048/1024/512-byte direct reads instead of trusting st_blksize; measured cloud probe showed 512-byte O_DIRECT works while st_blksize was 4096",
+    "primitive enables future fine-grained expert layouts; measured random k320 pattern request bytes fell 8.17% versus hypothetical 4096-byte alignment but still save only about 7.7% expert-pair bytes in current q3_K layout"
   ]
 }
