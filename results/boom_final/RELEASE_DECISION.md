@@ -172,7 +172,7 @@ Final hybrid Vulkan cache0 validation завершена на RX570: `9/9` valid
 
 - model payload: `19,761,910,616` bytes;
 - Release binaries directory `E:\qwen4-boom-llama.cpp-build-avx2\bin\Release`: `70,935,552` bytes;
-- runtime scripts zip: `466,850` bytes, SHA256 `8491a96289b183c56dbf49425b461fb12ce2ca6f85499b648f6db00817c05ab7`;
+- runtime scripts zip: `467,073` bytes, SHA256 `ac6b2d3ea6296e70bc1542d5eaa3921ec55832057f51155728be16b65135221d`;
 - итого минимально необходимое measured файловое footprint: `19,832,906,896` bytes;
 - запас до decimal 20GB: `167,093,104` bytes.
 
