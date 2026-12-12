@@ -1,0 +1,21 @@
+{
+ "schema": "qwen4-boom.vision-evidence-boundary.v2",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "revision": "supersedes v1 'vision untestable' \u2014 vision tensors absent from main model shards BUT vision is a separate mmproj artifact, as is standard for llama.cpp multimodal",
+ "evidence": {
+  "mmproj_exists": "mmproj-BF16.gguf 902MB in unsloth/Qwen4-35B-A3B-GGUF; arch=clip, vision embd 1152, projection 2048, image 768px patch16 spatial-merge2 (qwen-vl style), deepstack all false",
+  "smoke_test": "PASS \u2014 llama-mtmd-cli + UD-Q3_K_XL + mmproj-BF16: encoded test image (red background, blue circle, white text '42') and described it accurately verbatim: 'large red background (square), with a blue circle placed in the center. Inside the blue circle there is small white text saying 42'",
+  "runtime": "llama-mtmd-cli already built in this tree; mtmd batch encoding functional"
+ },
+ "boundaries": [
+  "vision FUNCTIONAL runtime verified on cloud CPU \u2014 NOT RX570 target evidence",
+  "vision QUALITY comparison compressed-vs-bf16 unmeasured (no vision benchmark corpus in program)",
+  "vision adds 0.90GB (BF16) to package ledger \u2014 counted in PACKAGE_FLOOR arithmetic",
+  "concurrent-request vision memory/speed behavior unmeasured"
+ ],
+ "package_bytes": {
+  "mmproj_bf16": 902822144,
+  "mmproj_f16": 899283200
+ }
+}
