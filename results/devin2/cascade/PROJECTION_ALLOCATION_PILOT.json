@@ -1,0 +1,61 @@
+{
+ "schema": "qwen4-boom.projection-allocation-pilot.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "verdict": "down-projection is highest-value precision target per byte locally \u2014 independent validation of production UD layout spirit (Q4 down); gate upgrade least efficient. No config dominates uniform q4 quality-wise; allocation only buys byte-efficiency at the margin",
+ "results": {
+  "uniform_q3": {
+   "val": 0.19847162067890167,
+   "bytes_ratio": 1.0
+  },
+  "udq3xl_like": {
+   "val": 0.29078373312950134,
+   "bytes_ratio": 0.9454545454545454
+  },
+  "downheavy": {
+   "val": 0.29078373312950134,
+   "bytes_ratio": 0.9454545454545454
+  },
+  "gateupheavy": {
+   "val": 0.2746671140193939,
+   "bytes_ratio": 1.1272727272727272
+  },
+  "down_q4_rest_q3": {
+   "val": 0.15822067856788635,
+   "bytes_ratio": 1.103030303030303
+  },
+  "gateup_q4_down_q2": {
+   "val": 0.2746671140193939,
+   "bytes_ratio": 1.1272727272727272
+  },
+  "uniform_q2": {
+   "val": 0.39084392786026,
+   "bytes_ratio": 0.7636363636363637
+  },
+  "uniform_q4": {
+   "val": 0.09376952797174454,
+   "bytes_ratio": 1.309090909090909
+  },
+  "all_q3_down_q2save": {
+   "val": 0.3035779595375061,
+   "bytes_ratio": 0.9212121212121213
+  },
+  "gate_q3_up_q3_downmix": {
+   "val": 0.17808307707309723,
+   "bytes_ratio": 1.103030303030303
+  }
+ },
+ "per_byte_efficiency": {
+  "down_q4_upgrade": "\u221220.3% error for +10.3% bytes (rate 0.40 err%/byte%)",
+  "uniform_q4_upgrade": "\u221252.8% error for +30.9% bytes (rate 0.34)",
+  "gate_q4_upgrade": "\u221210.3% error for +10.3% bytes (rate 0.20) \u2014 least efficient",
+  "down_q2_saving": "\u22127.9% bytes costs +52.9% error \u2014 down-proj degradation very expensive"
+ },
+ "interpretation": [
+  "down-projection precision matters most per byte \u2014 consistent with production UD-Q3_K_XL choice of Q4_K down; validates layout spirit independently",
+  "proxy udq3xl_like (q2 gate/up + q4 down) looks poor (0.291 @ 0.945) BUT uses plain q2_K not imatrix IQ3_S \u2014 NOT a valid production comparison, documented limitation",
+  "activation-aware bit allocation across projection types is real but marginal \u2014 the frontier slope differences are small; imatrix calibration already captures much of the activation-aware gain at fixed type"
+ ],
+ "inferential_limits": "local mixture error L10 student states only; no imatrix in any arm; downstream conversion unmeasured",
+ "reproducibility": "projalloc_pilot.py projalloc_l10.json"
+}
