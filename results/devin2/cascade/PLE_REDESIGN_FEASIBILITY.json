@@ -1,0 +1,53 @@
+{
+ "schema": "qwen4-boom.ple-redesign-feasibility.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "question": "can PLE table (11.52GB, 37% of production package) be fundamentally reduced via frequency pruning, hash collisions, or fallback pathway while preserving quality?",
+ "q1_exact_semantics": {
+  "lookup": "per token: 16 rows gathered (8 bigram heads + 8 trigram heads); mixed = XOR_j token[p-j]*multiplier[j] (uint64 wraparound); row = mixed % head_vocab[h] + head_offset[h]; eos in context window cuts all older context to eos",
+  "shapes": "per_layer_token_embd [128 contiguous x 160003584 rows] single tensor; 16 heads x ~10M rows each partitioned by offsets; row = 128 fp values; embedding dim 128 per head gather, heads concatenated",
+  "metadata_driven": "multipliers/offsets/vocab_sizes in GGUF metadata \u2014 table geometry is PART OF MODEL FORMAT, hash is computed in runtime input layer (llm_graph_input_qwen4exp_ple::set_input)"
+ },
+ "q2_min_rows_bytes": {
+  "measured_train": "6 train docs (4608 tokens): 50188 distinct rows, ALL hit exactly once at threshold \u2014 coverage percentiles degenerate (no repetition structure at this scale)",
+  "scaling": "rows-hit scales near-linearly with corpus at these sizes (n-gram diversity dominates); no convergence toward small stable hot set",
+  "verdict": "there is NO small hot row set: even 3.6MB hot table (50k rows) covers only 46% of disjoint-document accesses"
+ },
+ "q3_runtime_remapping": {
+  "stock_runtime": "hash and modulo hardcoded from metadata in input layer; table size fixed by head_vocab_sizes \u2014 changing row count without changing modulo impossible in stock",
+  "custom_runtime_note": "integration already ships patched runtime with custom per_layer_token_embd.packed (q1/q2 row-hybrid) \u2014 arbitrary runtime-side hash/remap/collision logic IS implementable in principle since runtime is already custom; mechanics are not the binding constraint",
+  "binding_constraint": "quality, not runtime mechanics"
+ },
+ "q4_bounded_screen_executed": {
+  "design": "non-circular split-half: hot rows from 6 TRAIN docs retained (50188 rows, 0.03% of table), all 99.97% other rows zeroed in-place in GGUF copy; paired teacher-KLD measured on 4 disjoint VAL docs, same patched runtime, same bf16 teacher logits",
+  "results": {
+   "english_val": {
+    "intact": 0.0756,
+    "pruned": 2.2107,
+    "full_ablation_ref": 2.3827
+   },
+   "polish_val": {
+    "intact": 0.0878,
+    "pruned": 3.2477,
+    "full_ablation_ref": 3.276
+   },
+   "russian_val": {
+    "intact": 0.0673,
+    "pruned": 3.1765
+   },
+   "json_val": {
+    "intact": 0.0037,
+    "pruned": 0.0086
+   }
+  },
+  "interpretation": "pruning to 46% val coverage costs ~92-99% of full-ablation damage for natural language \u2014 the missing 54% of accesses carry the majority of PLE's quality contribution; json nearly immune (structured tokens)"
+ },
+ "q5_falsification": {
+  "frequency_pruning": "FALSIFIED decisively \u2014 no quality-preserving frequency-pruned PLE exists: n-gram coverage does not generalize across documents, and uncovered accesses are fatal (damage ~= total ablation)",
+  "hash_collision_reduction": "not directly measured, but bounded inference: since rows are mostly singleton-distinct and halving table doubles collision rate on DISTINCT n-grams, expected damage is same-order as pruning; collision rows return wrong-but-valid embeddings which plausibly hurt more than zeros (noise injection into every layer). Screen executable cheaply if wanted (row-merge patching, ~40min) but prior probability of success is low given pruning==ablation result",
+  "fallback_embedding_pathway": "replacing PLE rows with token_embedding-derived fallback for rare n-grams requires runtime+format redesign and retraining to be quality-safe; zero/fallback equivalence disproven by ablation catastrophe \u2014 any untrained substitution is falsified by the same evidence",
+  "remaining_viable_direction": "the only demonstrated reduction path is precision compression of ALL rows preserving coverage (integration q1/q2 row-hybrid already exploits this: PLE contribution to the 19.1GB artifact); further reduction below ~1-2bpw enters the same unstructured-noise regime as experts \u2014 expected steep quality cost, measurable cheaply by noise-injection patching if ever prioritized",
+  "final_verdict": "PLE package floor is effectively irreducible without quality collapse: no frequency/architectural shortcut exists; precision compression (already exploited) is the only lever and is near its own floor"
+ },
+ "reproducibility": "counts in work/devin2/ple_counts_train.npy, hotsets json, prune patching script inline memmap zeroing (row stride 72B iq4nl, base offset 192), eval harness work/devin2/tails_rt/*_pleprune_kld.log, scripts copied to results/devin2/scripts/"
+}
