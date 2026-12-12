@@ -1,0 +1,96 @@
+{
+  "schema": "qwen4-boom.runtime-manifest.v1",
+  "created_utc": "2026-12-12T15:24:42Z",
+  "name": "linux_cpu_integrated_exactness_control_runtime",
+  "status": "DEV_MEASUREMENT_MANIFEST_NOT_RX570_ACCEPTANCE",
+  "binary": {
+    "path": "/home/ubuntu/build-llama-qwen4/bin/llama-server",
+    "sha256": "92e6b745a9675f8b4a1529c5fa5b5e8b5b2f5513780510f5b49e8136d5007e17",
+    "build_type": "Release",
+    "cmake": {
+      "GGML_CPU": "ON",
+      "GGML_CPU_REPACK": "ON",
+      "GGML_LLAMAFILE": "ON",
+      "GGML_OPENMP": "ON",
+      "GGML_NATIVE": "ON",
+      "GGML_CUDA": "OFF",
+      "GGML_VULKAN": "OFF"
+    }
+  },
+  "source_revision": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+  "local_patch_path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+  "local_patch_sha256": "cd80011f97d9aceb5ecf5caacea252073559d04a597892b048d57d77bf4f9af9",
+  "model": {
+    "path": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq6-attnqkvq3-pleq1-bfimatrix-integrated.gguf",
+    "sha256": "d3cc7a681c7bb05d9ea1d1b9c334fd0ec8a9e5d0908e6f919e56bb52200d1acc"
+  },
+  "environment": {
+    "os": "Linux cloud VM",
+    "cpu": "Xeon 8259CL class cloud VM, tests used -t 8 unless artifact says otherwise",
+    "gpu": "none in this measurement process",
+    "boundary": "Linux CPU evidence only; not Windows/RX570/Vulkan acceptance"
+  },
+  "backend": {
+    "type": "llama.cpp CPU",
+    "threads": 8,
+    "ngl": 0,
+    "parallel": 1,
+    "server_flags": [
+      "-c",
+      "1536",
+      "-t",
+      "8",
+      "-ngl",
+      "0",
+      "--parallel",
+      "1",
+      "--no-webui",
+      "--log-disable"
+    ],
+    "exactness_env_matrix": {
+      "default": {},
+      "selective_no_split": {
+        "GGML_CPU_DISABLE_LLAMAFILE": "1",
+        "GGML_CPU_DISABLE_TILED_MM": "1",
+        "GGML_CPU_DISABLE_TILED_MMID": "1",
+        "GGML_CPU_DISABLE_SPLIT_FA": "1"
+      },
+      "selective_no_tiled_fa": {
+        "GGML_CPU_DISABLE_LLAMAFILE": "1",
+        "GGML_CPU_DISABLE_TILED_MM": "1",
+        "GGML_CPU_DISABLE_TILED_MMID": "1",
+        "GGML_CPU_DISABLE_SPLIT_FA": "1",
+        "GGML_CPU_DISABLE_TILED_FA": "1"
+      }
+    }
+  },
+  "guard": {
+    "status": "not a Windows runtime guard manifest",
+    "linux_only": "no Windows Job Object/PDH enforcement applies to this Linux CPU manifest"
+  },
+  "telemetry": {
+    "exactness_artifacts": [
+      "results/boom_final/kernel_invariance/longctx_provenance_repeat_summary.json"
+    ],
+    "speed_artifacts": [
+      "results/boom_final/own_quant_matrix/OWN_QUANT_MATRIX.json"
+    ]
+  },
+  "measured": {
+    "longctx_incremental_vs_prefill": {
+      "default_exact": "0/2",
+      "selective_no_split_exact": "1/2",
+      "selective_no_tiled_fa_exact": "2/2",
+      "boundary": "two fixed natural prompts 704/743 tokens; incremental-vs-prefill numerics control only, not MTP proof"
+    },
+    "mtp_small_cpu": {
+      "status": "exact under short selective controls only in prior artifacts; not proven under long/default robust controls"
+    },
+    "linux_cpu_speed_reference": "controlled q3d4 no-spec decode about 7.298 tok/s and q3d6 no-spec about 6.288 tok/s in prior Linux CPU measurements; not RX570"
+  },
+  "analytical": {
+    "strict_ssd_budget": "100 MB/s / 100 tok/s = 1 MiB/output token maximum physical traffic",
+    "current_problem": "logical active weight traffic remains orders of magnitude above strict budget even before KV/cache/page amplification",
+    "boundary": "analytical constraint only, never measured speed"
+  }
+}
