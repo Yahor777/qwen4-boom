@@ -302,7 +302,7 @@
     ],
     "interpretation": "BF16 teacher imatrix improves fidelity monotonically versus q2-derived imatrix and is clearly closer to the original than KarLex on this paired two-chunk probe, even though full-heldout PPL differences are small/noisy"
   },
-  "updated_utc": "2026-12-12T04:08:36Z",
+  "updated_utc": "2026-12-12T04:15:22Z",
   "controlled_cold_speed_256x3": {
     "method": "Linux coordinator llama-server, temperature0/top_k1, 256 generated tokens, 3 task types x3 repeats, posix_fadvise cold model cache, threads4, CPU backend; Linux evidence, not RX570",
     "items": [
@@ -382,5 +382,22 @@
     "measured_karlex_routed_mib_per_token": 341.5,
     "offline_oracle_result": "Belady oracle on real routing traces remained tens-hundreds MiB/token at 512-1536MiB cache, far above 1MiB/token",
     "conclusion": "100 tok/s at 100MB/s SSD implies 1MiB/token. Even perfect 1-bit quantization of every routed expert weight would need 120MiB/token at top-8 before dense/output/shared-expert traffic. Without changing Qwen4-35B-A3B architecture or constraints, this gate is physically unreachable; cache reuse does not close the gap on measured traces."
+  },
+  "context_memory_allocation_smoke_linux": {
+    "method": "pinned llama.cpp verbose allocation logs, q3d6 final noNextn, one slot; allocation smoke only, not long-context quality validation",
+    "ctx_131072": {
+      "kv_buffer_mib": 640,
+      "host_context_bytes": 3421601792,
+      "host_compute_bytes": 317967712,
+      "recurrent_state_mib": 63.09
+    },
+    "ctx_1048576": {
+      "kv_buffer_mib": 5120,
+      "indexer_or_other_kv_buffer_mib": 20480,
+      "host_context_bytes": 26909704192,
+      "host_compute_bytes": 2111688032,
+      "recurrent_state_mib": 63.09
+    },
+    "conclusion": "Even before model weight residency, one 128K slot allocates about 3.19GiB context memory and one 1M slot about 25.06GiB; strict RAM2 cannot satisfy long-context gates with this runtime architecture."
   }
 }
