@@ -41,7 +41,7 @@ def main():
  ap.add_argument('--port',type=int,default=18640)
  ap.add_argument('--ctx',type=int,default=2048)
  ap.add_argument('--threads',type=int,default=8)
- ap.add_argument('--extra',nargs='*',default=[])
+ ap.add_argument('--extra',nargs=argparse.REMAINDER,default=[])
  args=ap.parse_args()
  env=dict(os.environ)
  cmd=[args.bin,'-m',args.model,'--host','127.0.0.1','--port',str(args.port),'-c',str(args.ctx),'-t',str(args.threads),'-ngl','0','--parallel','1','--no-webui','--log-disable']+args.extra
