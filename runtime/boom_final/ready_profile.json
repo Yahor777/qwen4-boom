@@ -75,7 +75,7 @@
     "QUALITY_ORIGINAL_NONINFERIOR": "MEASURED_FAIL_OR_UNPROVEN: final PPL 5.8641 vs BF16 teacher 5.4098",
     "QUALITY_ORIGINAL_SUPERIOR": "MEASURED_FAIL",
     "VISION": "MEASURED_FUNCTIONAL_SMOKE_PASS_ON_WINDOWS_RX570: synthetic image real mmproj/model request; vision quality benchmark not run",
-    "SPEED100_RX570_SINGLE": "MEASURED_FAIL: final AVX2 CPU-only decode 6.098 tok/s, end-to-end 5.268 tok/s",
+    "SPEED100_RX570_SINGLE": "MEASURED_FAIL: final AVX2 CPU-only cache-controlled decode 4.911 tok/s, warm repeat 5.117 tok/s, end-to-end 4.321 tok/s",
     "PARALLEL10_ACTIVE": "MEASURED_SHORT_HARNESS_PASS_NOT_LONG_WORKLOAD_PROOF: 10/10 completed, no sentinel leaks; max64-token one-repeat test only",
     "CONTEXT128K": "UNVERIFIED",
     "CONTEXT1M": "UNVERIFIED",
@@ -84,7 +84,7 @@
     "COMPETITOR_PARETO": "PARTIAL_MEASURED: smaller than KarLex, +23.35% decode/+19.80% end-to-end in fair AVX2 CPU benchmark, better BF16 teacher KLD/same-top, but worse full-heldout PPL 5.8641 vs 5.6884"
   },
   "created_utc": "2026-12-12T03:52:00Z",
-  "updated_utc": "2026-12-12T08:28:14Z",
+  "updated_utc": "2026-12-12T11:10:00Z",
   "measured_speed_windows_rx570": {
     "status": "MEASURED_CPUONLY_AVX2_AND_VULKAN_CACHE0",
     "benchmark": "results/boom_final/windows_rx570/rx570_hybrid_final_cpuonly_avx2_bench256_rerun.json",
@@ -136,5 +136,27 @@
     "logical_bytes_freed_total": 41687828800,
     "manifest": "results/boom_final/cleanup/local_windows_cleanup_manifest.json",
     "independent_audit_after": "results/boom_final/windows_rx570/karoX_independent_audit_after_cleanup.txt"
+  },
+  "resource_profiles": {
+    "final_acceptance_profile_unchanged": {
+      "status": "UNCHANGED_ORIGINAL_SIMULTANEOUS_ACCEPTANCE_GATES",
+      "ram_bytes_including_file_backed_resident_cache": 2147483648,
+      "vram_bytes": 3221225472,
+      "cpu_physical_cores": 2,
+      "ssd_bytes_per_second": 100000000,
+      "package_bytes_including_vision_mtp_adapters": 20000000000,
+      "accepted_output_tokens_per_second_single": 100,
+      "context": "128K-1M",
+      "parallel_active_requests": 10,
+      "note": "No relaxed-development result may be labeled final success."
+    },
+    "development_diagnostic_profile_not_final_gate": {
+      "status": "DEVELOPMENT_ONLY_DIAGNOSTIC_NOT_RELEASE_GO",
+      "ram_bytes_attributable_including_file_backed_resident_cache": 6442450944,
+      "vram": "available RX570 budget with >=512MiB desktop/driver headroom",
+      "ssd": "measured safe E: bandwidth, report physical bytes/bandwidth",
+      "system_safety": "whole-machine available RAM must always remain >=4GiB; stop own experiment proactively at <=5GiB; E free >=40GiB; no C/D writes",
+      "note": "Every experiment must have a credible route back to the final acceptance profile."
+    }
   }
 }

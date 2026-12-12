@@ -10,7 +10,13 @@
 
 Комплект реально скачивается, проходит exact SHA256 на Windows, запускается и отвечает `391` на smoke `17 x 23`. Однако главные strict gates миссии не выполнены: 100 tok/s, RAM 2GiB, SSD 100MB/s в совместном профиле, качество не хуже оригинального BF16, 128K/1M context и 10 активных параллельных запросов. Поэтому честный статус не может быть RELEASE_GO.
 
-## 2. Финальный выбранный артефакт
+## 2. Два ресурсных профиля, чтобы не смешивать диагностику и выпуск
+
+**FINAL ACCEPTANCE PROFILE — unchanged original simultaneous gates:** Qwen4-35B-A3B only; RAM `<=2 GiB` attributable including file-backed resident/cache; VRAM `<=3 GiB`; `<=2` physical CPU cores; physical SSD traffic `<=100 MB/s`; complete package `<=20,000,000,000` bytes including vision/PLE/MTP/adapters; `>=100` accepted output tok/s single request; 128K-1M context; 10 active concurrent measured requests; offline; quality near/noninferior BF16 teacher; vision. The 10GB package target remains a future aspiration, not a passed gate.
+
+**DEVELOPMENT DIAGNOSTIC PROFILE — not a final gate:** temporary experiments may use up to `6 GiB` attributable RAM including file-backed resident/cache, available RX570 VRAM with at least `512 MiB` desktop/driver headroom, and measured safe E: SSD bandwidth. This profile exists only to accelerate research. Whole-machine available RAM must always remain `>=4 GiB`; own experiments stop proactively at `<=5 GiB`; E: free stays conservatively `>=40 GiB`; no writes/changes on C:, D: or Claude. Every development experiment must have a credible route back to the final gates. No relaxed-development result is final success.
+
+## 3. Финальный выбранный артефакт
 
 - Release: https://github.com/Yahor777/qwen4-boom/releases/tag/boom-final-20261212-c
 - Основная модель: `Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf`
@@ -28,7 +34,7 @@
 
 Поскольку mmproj уже существовал на машине, фактический network transfer для финального обновления составил только размер основной модели: `19,147,716,088` bytes. Для чистой машины payload составляет `19,761,910,616` bytes. Схема загрузки частей удаляет каждую проверенную часть сразу после append, поэтому пиковое дисковое потребление самого downloader для основной модели равно конечному размеру модели `19,147,716,088` bytes; для чистой машины с mmproj — `19,761,910,616` bytes, без учёта уже существующих пользовательских файлов и runtime binaries.
 
-## 3. Как скачать и запустить на Windows
+## 4. Как скачать и запустить на Windows
 
 Из чистого checkout репозитория `Yahor777/qwen4-boom` в PowerShell:
 
@@ -45,7 +51,7 @@
 
 `build.ps1` в репозитории теперь передаёт `-DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_BMI2=ON`, чтобы не воспроизводить scalar build.
 
-## 4. Что именно является собственным улучшением
+## 5. Что именно является собственным улучшением
 
 1. Собственный quantization allocation: q3_K experts, dense q6, BF16 teacher imatrix. Большой q2-derived imatrix был отвергнут после measured regression.
 2. Собственный real packed PLE codec QPLEH01 внутри GGUF: большинство строк Q1, выбранные sensitive/frequency rows optimized Q2. Это не симуляция: codec реально читается patched runtime, модель запускается, downstream PPL/KLD измерены.
@@ -56,7 +62,7 @@
 7. Selective top-k runtime был реализован и измерен. k4/k8 ускорялся, но heldout PPL деградировал до `7.2696`; k6/k8 тоже не стал release-quality оптимизацией. Он не включён в финальный artifact.
 8. Обычный cache tuning был прекращён после offline Belady oracle: даже oracle не приближается к `1MB/token`.
 
-## 5. Качество: точные измеренные числа
+## 6. Качество: точные измеренные числа
 
 Heldout PPL и paired teacher metrics:
 
@@ -79,7 +85,7 @@ Heldout PPL и paired teacher metrics:
 
 Transparent dev screen, не closed benchmark: final hybrid `17/18`; KarLex `16/18`; q3d6 `16/18`. Единственный провал final hybrid — `math_train` (получено `108`, ожидалось `75`). Это только слабый сигнал, не доказательство превосходства.
 
-## 6. Speed на Windows/RX570
+## 7. Speed на Windows/RX570
 
 Controlled benchmark methodology после аудита: 3 разных типа заданий, 3 повтора каждого, 256 completion tokens на запрос, одинаковые context2048/parallel1/threads4/affinity logical processors 0-3 (два физических ядра + SMT), server API, final accepted completion tokens only. Отдельно записаны TTFT, decode-after-TTFT, end-to-end, process memory и physical disk counters. Physical disk counter является whole-device upper bound и не является exact per-process attribution.
 
@@ -123,7 +129,7 @@ Final hybrid Vulkan cache0 validation завершена на RX570: `9/9` valid
 
 Артефакт: `results/boom_final/windows_rx570/rx570_hybrid_final_vulkan_cache0_avx2_bench256.json`.
 
-## 7. Почему strict SSD/RAM/SPEED100 физически не достигнуты
+## 8. Почему strict SSD/RAM/SPEED100 физически не достигнуты
 
 При цели `100 tok/s` и SSD cap `100MB/s` бюджет составляет всего `1MB/token`. Измеренный routing active-byte accounting для Qwen4-35B-A3B:
 
@@ -142,7 +148,7 @@ Final hybrid Vulkan cache0 validation завершена на RX570: `9/9` valid
 
 На Windows final controlled run peak RSS был `14.83GB`. RSS не является strict PSS/page-cache attribution и не используется как RAM pass. Private bytes были `3.21GB`, уже выше RAM2 даже без полного cache attribution. Таким образом RAM2 является measured fail для текущего execution layout, а не просто unverified.
 
-## 8. VRAM, CPU и установленный размер
+## 9. VRAM, CPU и установленный размер
 
 - Физическая карта подтверждена как RX570 8GB через Vulkan heaps `7.75GiB + 256MiB` и DXGI `8,531,038,208` bytes. WMI `AdapterRAM=4GB` был uint32 artifact.
 - Strict model VRAM budget остаётся `<=3GiB`.
@@ -160,19 +166,19 @@ Final hybrid Vulkan cache0 validation завершена на RX570: `9/9` valid
 
 Это не включает Windows/драйверы/Vulkan system runtime, исходники llama.cpp, build objects, экспериментальные старые модели и research artifacts. Поэтому strict `INSTALLED_SIZE20` зависит от точной трактовки системных зависимостей; model payload безусловно проходит.
 
-## 9. Vision
+## 10. Vision
 
 Q8 mmproj совместим и переиспользован. Финальный Windows/RX570 smoke завершён: `PASS_REAL_API_SMOKE` и `PASS_REAL_VISION_REQUEST`. API smoke прошёл text/code/ru/pl completions. Vision request на synthetic image вернул: `Dominant colors: red, blue, white. Contains text: Yes.`; completion tokens `17`, wall `8.753s`. Это доказывает реальное выполнение mmproj+model на целевой машине, но не является ChartQA/DocVQA/TextVQA quality benchmark.
 
 Артефакты: `results/boom_final/windows_rx570/hybrid_final_ACTUAL_GENERATION.json`, `results/boom_final/windows_rx570/hybrid_final_VISION_SMOKE.json`.
 
-## 10. Parallel 10
+## 11. Parallel 10
 
 Bounded real Windows/RX570 test завершён: сервер запущен с `--parallel 10`, `-c 20480`, 10 слотов по 2048 context; `10/10` short sentinel requests completed, `0` errors, no foreign sentinel leaks, no missing own sentinel. Это честный short isolation pass, но не sustained long-workload proof.
 
 Measured details: aggregate end-to-end `2.74875` tok/s, per-request average `0.27693` tok/s, TTFT p50 `39.009s`, wall to last completion `63.301s`, peak RSS `12,503,523,328` bytes, total accepted completion tokens `174` при max64/request. Низкая aggregate speed подтверждает, что parallel execution не решает memory/weight-streaming bottleneck. Артефакты: `results/boom_final/windows_rx570/hybrid_final_PARALLEL_ISOLATION.json`, `hybrid_final_PARALLEL_BENCH.csv`.
 
-## 11. MTP/speculative decoding
+## 12. MTP/speculative decoding
 
 Integrated MTP без дублирования embeddings/output был реализован и загружался из одного GGUF, но не принят:
 
@@ -182,9 +188,15 @@ Integrated MTP без дублирования embeddings/output был реал
 - no-spec target на q3d4 control: `7.298` tok/s;
 - exact token-sequence identity не выполнялась: controlled 256-token content hashes отличались от deterministic target во всех типах заданий.
 
-Вывод: NextN tensors удалены, MTP отключён. `SPEC_EXACT` честно считается failed для MTP; default exact execution не использует speculation.
+Вывод: NextN tensors удалены из текущего fallback artifact, MTP отключён. `SPEC_EXACT` честно считается failed для текущего implementation; default exact execution не использует speculation.
 
-## 12. Expert working-set reduction
+Дополнительный audit 2026-12-12 после owner update:
+
+- локальная MTP head не является устаревшей: range-download только MTP tensors показал точное совпадение с текущим HF commit `c93e56b88723044caa5fb44d752795e41f7a0cc8` ("Update MTP weights (1207)") для `9/9` dominant direct matrices (`1,688,207,360` compared bytes, включая routed/shared expert tensors, attention projections и exact concatenated `eh_proj`) и `9/9` small norms после documented BF16→F32/+1 GGUF transform. Полный teacher повторно не скачивался. Артефакты: `results/boom_final/mtp_1207_exact_audit.json`, `runtime/boom_final/tools/audit_mtp_1207_exact.py`.
+- native integrated `draft-mtp` на small CPU diagnostic всё ещё не проходит exact token IDs: только `1/3` prompt совпал полностью с no-spec target, хотя draft acceptance был высоким (`48/71`, `46/73`, `36/89`). Это implementation/numerics failure, а не evidence устаревшей MTP head. Артефакт: `results/boom_final/integrated_mtp_exact_1207_smallcpu.json`.
+- integrated MTP artifact может уместиться в package budget: current research integrated GGUF `19,089,154,560` bytes + mmproj `614,194,528` = `19,703,349,088` bytes, оставляя `296,650,912` bytes до decimal 20GB. Это не release candidate и не quality pass.
+
+## 13. Expert working-set reduction
 
 Проверены независимые направления:
 
@@ -196,7 +208,7 @@ Integrated MTP без дублирования embeddings/output был реал
 
 Следовательно, рабочий набор экспертов пока не удалось сократить без measured деградации интеллекта. Это остаётся главным исследовательским препятствием.
 
-## 13. Сравнение с конкурентами
+## 14. Сравнение с конкурентами
 
 Практический конкурент — KarLex IQ1_S, потому что LAMQ mobile/CUDA configurations не проходят размер/память/скорость на целевой платформе.
 
@@ -210,14 +222,14 @@ Integrated MTP без дублирования embeddings/output был реал
 
 Вывод: final hybrid является лучшим собственным компактным практическим кандидатом по teacher-fidelity/size, но не доказан как строго лучше KarLex по всем качественным метрикам. Нельзя честно объявить полное competitor superiority.
 
-## 14. Что сохранено как fallback
+## 15. Что сохранено как fallback
 
 - KarLex остаётся рабочим control/fallback и не удалён.
 - q3d6 release-A candidate остаётся воспроизводимым fallback: release `boom-final-20261212-a`, SHA256 `803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2`.
 - q2opt release-B candidate остаётся воспроизводимым, но не является рекомендуемым из-за size/speed/quality tradeoff.
 - Финальный рабочий artifact не перезаписывает старые пользовательские файлы.
 
-## 15. Точный gate ledger
+## 16. Точный gate ledger
 
 | gate | статус | измеренное основание |
 |---|---|---|
@@ -240,7 +252,7 @@ Integrated MTP без дублирования embeddings/output был реал
 | JOINT_PROFILE | FAIL | RAM/SSD/speed combination not met |
 | COMPETITOR_PARETO | PARTIAL | smaller + better teacher fidelity than KarLex, worse heldout PPL |
 
-## 16. Независимый audit и очистка локального диска
+## 17. Независимый audit и очистка локального диска
 
 Независимый read-only audit `E:/qwen4-boom-assistant/audit.py` выполнен до и после очистки. После удаления только созданных assistant экспериментальных весов логически освобождено `41,687,828,800` bytes; audit подтвердил рост свободного места на E: с `72.90GiB` до `111.72GiB` и сокращение large-file logical bytes с `80,743,150,328` до `39,055,321,528`. Удалены: незавершённый `fused-q2k-speed` copy `3,598,712,832` bytes, superseded q2opt `19,293,407,872` bytes после проверки release-B recovery, superseded q3d6 `18,795,708,096` bytes после проверки release-A recovery и сохранения benchmark artifacts. Сохранены final hybrid release-C candidate, KarLex fallback/control, vision mmproj, runtime/build/sources и все результаты тестов. Манифест: `results/boom_final/cleanup/local_windows_cleanup_manifest.json`; audit after: `results/boom_final/windows_rx570/karoX_independent_audit_after_cleanup.txt`.
 
