@@ -1,0 +1,208 @@
+{
+  "schema": "qwen4-boom.worker-handoff-interface.v1",
+  "created_utc": "2026-12-12T18:07:49Z",
+  "worker_role": "devin4_accelerator_runtime",
+  "session_id": "devin-1c076b68861a4585abd183f47bd92d83",
+  "branch_or_worktree": "devin/boom-worker-speed-20261212-1407",
+  "base_model": "Qwen4-35B-A3B derived Qwen4-Boom q3d6 noNextn GGUF",
+  "teacher": "not used in this runtime correctness experiment",
+  "hypothesis": "streamed expert execution can be made correct by treating external tensors as metadata-only in memory accounting, clamping physical ubatches to cache-compatible sizes, and treating zero-token cropped MoE batches as an exact empty reduction",
+  "status": "PASS",
+  "decision": "NEEDS_WINDOWS_GUARD",
+  "artifacts": {
+    "decision": "results/boom_final/streamed_experts/DECISION.md",
+    "evidence_json": "results/boom_final/streamed_experts/streamed_experts_summary.json",
+    "fixed_token_trace": "results/boom_final/streamed_experts/fixed_token_trace.json",
+    "patch": "runtime/boom_final/patches/llama-streamed-experts-runtime-fixes.patch",
+    "harness_source": "results/boom_final/streamed_experts/stream_smoke.cpp",
+    "raw_results_dir": "results/boom_final/streamed_experts/"
+  },
+  "hashes": {
+    "runtime_fix_patch": "232f7e7f3727bcb418a826269ce407d8c847311ae8e9b2dceeb3f81299fbf113",
+    "stream_smoke": "edd6a42f814526024082a0c04dcbb68436fe0d6c5e71ef52846240aae3df2c0a",
+    "libllama": "28d3ce2bdcb3aeabecf8537d00d640e97a75f59703fc15fb1e769c783b9621ea",
+    "llama_completion": "fbc325a0c561a0f7957f537833887a8245c612604a1b993ec0ad14b48e395b97",
+    "checkpoint": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
+    "full_local_diff_base": "1c57b55f735ca8b28e57790fc1626b13caf40d3842959c4dead5cc98118cb9d7"
+  },
+  "train_val_test": {
+    "train": "none",
+    "validation": "38-token fixed-ID streamed q3d6 smoke with automatic n_ubatch clamp; normal non-streamed host-expert control generated identical token IDs",
+    "test": "fit/noalloc llama-completion probe and fail-closed zero/small-cache/mmap probes; no Windows/RX570 test here"
+  },
+  "metrics": {
+    "analytical": {
+      "separate_from_measured": true,
+      "model": "external expert weights are not resident model memory; compulsory routed expert bytes remain a function of unique expert-layer selections, while larger ubatches deduplicate overlapping expert use within the ubatch"
+    },
+    "measured": {
+      "streamed_positive": {
+        "rc": 0,
+        "prompt_tokens": 38,
+        "generated_token_ids": [
+          42744,
+          28279
+        ],
+        "stream_logical_mib": 3062.81,
+        "stream_read_requests": 4485,
+        "max_rss_kib": 3721584,
+        "gpu_peak_mib_total": 3233,
+        "gpu_peak_delta_mib": 3025,
+        "prompt_tok_per_s_cloud_diagnostic": 5.97
+      },
+      "nonstreamed_host_expert_control": {
+        "generated_token_ids": [
+          42744,
+          28279
+        ],
+        "same_token_ids": true,
+        "max_rss_kib": 17237460,
+        "cuda_host_model_buffer_mib": 16219.46
+      },
+      "ubatch_traffic_probe": {
+        "ub8": {
+          "stream_logical_mib": 4382.81,
+          "prompt_tok_per_s_cloud_diagnostic": 4.07
+        },
+        "ub16": {
+          "stream_logical_mib": 3980.62,
+          "prompt_tok_per_s_cloud_diagnostic": 4.49
+        },
+        "ub32": {
+          "stream_logical_mib": 3062.81,
+          "prompt_tok_per_s_cloud_diagnostic": 5.97
+        }
+      }
+    }
+  },
+  "byte_ledger": {
+    "checkpoint_file_bytes": 18795708096,
+    "host_expert_tensor_bytes": 13841203200,
+    "streamed_positive_logical_gguf_expert_bytes": 3211589058.56,
+    "streamed_positive_read_requests": 4485,
+    "nonstreamed_host_model_buffer_bytes": 17007336488.96,
+    "physical_io_note": "logical GGUF bytes only; physical direct-I/O bytes were not captured because wrapper process I/O counters do not include child I/O"
+  },
+  "execution_cost": {
+    "vm": "32 vCPU Intel Xeon Platinum 8259CL, 125.8 GiB RAM, NVIDIA T4 15360 MiB cloud diagnostic, not target hardware",
+    "positive_wall_clock": "0:15.52",
+    "host_control_wall_clock": "0:34.33",
+    "build": "incremental Release CMake targets llama-completion and test-llama-moe-stream pass"
+  },
+  "commands": {
+    "positive": "SMOKE_MOE_CACHE_MIB=1024 LLAMA_PRINT_TOKEN_IDS=1 ./run_smoke.sh ./stream_smoke MODEL.gguf final3_autoclamp38 -n 2 alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten",
+    "normal_control": "SMOKE_MOE_CACHE_MIB=1024 SMOKE_N_UBATCH=32 SMOKE_HOST_EXPERTS=1 LLAMA_PRINT_TOKEN_IDS=1 ./run_smoke_nostream.sh ./stream_smoke MODEL.gguf nostream_hostexp_ub32 -n 2 alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten",
+    "completion_fit_probe": "./run_smoke.sh ./llama-completion MODEL.gguf final2_completion_fit -ngl all --load-mode dio --moe-cache-mib 1024 -c 256 -n 1 --temp 0 -no-cnv -p hello"
+  },
+  "limitations": [
+    "Linux/T4 cloud diagnostic only; no RX570/Windows/Vulkan acceptance evidence",
+    "no long-context, sampling-distribution, concurrency, or MTP exactness validation",
+    "full test-llama-moe-stream q3d6 control is blocked on this T4 by nonstreamed CUDA OOM; CPU-only control hits an unrelated pre-existing CPU_REPACK direct-I/O assertion",
+    "ubatch traffic probe is one fixed 38-token prompt and must not be generalized as target speed",
+    "Windows private/commit memory attribution remains unresolved"
+  ],
+  "accelerator_type": "streamed_moe_experts_runtime_correctness",
+  "same_checkpoint_baseline": {
+    "path": "/home/ubuntu/models/release-20261212-a/Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf",
+    "sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2"
+  },
+  "exactness_vs_same_checkpoint": {
+    "accepted_token_ids": [
+      42744,
+      28279
+    ],
+    "prompts": {
+      "greek_plus_one_to_ten_38_tokens": [
+        6918,
+        13053,
+        20956,
+        9197,
+        30183,
+        1110,
+        1850,
+        37705,
+        17972,
+        79084,
+        81099,
+        12102,
+        11495,
+        10589,
+        36346,
+        7613,
+        291,
+        2176,
+        8668,
+        30349,
+        19638,
+        30779,
+        31649,
+        16422,
+        21989,
+        24977,
+        36770,
+        32777,
+        799,
+        1330,
+        2250,
+        2943,
+        4097,
+        4590,
+        7840,
+        7810,
+        11292,
+        5600
+      ]
+    },
+    "context_lengths": [
+      38
+    ],
+    "batch_shapes": [
+      "prefill 38 tokens clamped to physical ubatches 32+6",
+      "decode batch1"
+    ],
+    "normal_control_match": true
+  },
+  "draft_acceptance": {
+    "accepted": 0,
+    "offered": 0,
+    "note": "not applicable; no MTP draft run in this runtime correctness task"
+  },
+  "output_tokens_per_target_scan": 1.0,
+  "measured_speed": {
+    "cold": {
+      "streamed_prompt_tok_per_s_cloud_diagnostic": 5.97,
+      "note": "includes direct expert streaming; not target speed"
+    },
+    "warm": {
+      "streamed_decode_one_run_tokens_per_s_cloud_diagnostic": 5.12,
+      "note": "single decode scan only; not a throughput claim"
+    }
+  },
+  "analytical_traffic_model": {
+    "separate_from_measured": true,
+    "model": "larger physical ubatches reduce repeated expert reads when tokens share experts; measured logical bytes decreased monotonically from ub8 to ub32 on the fixed probe"
+  },
+  "kernel_environment": {
+    "LLAMA_BOOM_STREAM_EXPERTS": "1",
+    "LLAMA_BOOM_IO_FAIL_CLOSED": "1",
+    "SMOKE_MOE_CACHE_MIB": "1024",
+    "SMOKE_LOAD_MODE": "unset, harness default direct-io",
+    "CUDA": "T4 ARCHS=750 development build"
+  },
+  "runtime_patch_sha256_or_diff": {
+    "sha256": "232f7e7f3727bcb418a826269ce407d8c847311ae8e9b2dceeb3f81299fbf113",
+    "path": "runtime/boom_final/patches/llama-streamed-experts-runtime-fixes.patch"
+  },
+  "long_context_exactness": {
+    "tested": false,
+    "note": "not part of this runtime smoke"
+  },
+  "concurrency_exactness": {
+    "tested": false,
+    "note": "not part of this runtime smoke"
+  },
+  "exact_binary_sha256": "edd6a42f814526024082a0c04dcbb68436fe0d6c5e71ef52846240aae3df2c0a",
+  "exact_command_flags": "LLAMA_BOOM_STREAM_EXPERTS=1 LLAMA_BOOM_IO_FAIL_CLOSED=1 SMOKE_MOE_CACHE_MIB=1024; harness direct-io, greedy sampler, n_predict=2, prompt fixed IDs in fixed_token_trace.json",
+  "checkpoint_sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
+  "fixed_token_id_trace": "results/boom_final/streamed_experts/fixed_token_trace.json"
+}
