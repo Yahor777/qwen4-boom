@@ -49,6 +49,7 @@ def main():
     tests.append(run("qsa_shift_raw_pool_control", [b("test-qsa-shift"), model]))
     tests.append(run("qsa_streaming_topk", [b("test-qsa-streaming-topk")]))
     tests.append(run("qsa_packed_real_graph", [b("test-qsa-packed"), model], timeout=240))
+    tests.append(run("qsa_rollback_repro", [b("test-qsa-rollback"), model], timeout=240))
     tests.append(run("qsa_context_rollback_replay_shared", [
         b("test-llama-context"), "--model", model, "--test", "rollback|replay|shared", "-t", str(args.threads),
     ], timeout=240))
