@@ -1,0 +1,106 @@
+{
+  "status": "PASS for prototype batch-invariant flash-attention exactness; INCONCLUSIVE for speed/MTP",
+  "decision": "NEEDS_DOWNSTREAM",
+  "created_utc": "2026-12-12T15:59:19Z",
+  "hypothesis": "Flash attention is batch-shape dependent because tiled prefill and decode split-KV use different online-softmax reduction boundaries. A fixed 64-token KV chunk size, deterministic ascending chunk merge, and one shared noinline merge helper make each query row use the same arithmetic whether it is computed during prefill or decode.",
+  "flag": "GGML_CPU_FA_FIXED_SPLIT; default OFF",
+  "patch": {
+    "path": "runtime/boom_final/patches/llama-cpu-flash-attn-fixed-split.patch",
+    "sha256": "fa169fd26f80fecf32f5278f40041011195bc39295ba9f5edfee50b13f340f8d",
+    "dry_run": "passes against pinned llama.cpp plus existing DISABLE_TILED_FA/DISABLE_SPLIT_FA controls"
+  },
+  "required_exact_environment": {
+    "GGML_CPU_REPACK_BATCH_INVARIANT": "1",
+    "GGML_CPU_DISABLE_TILED_MM": "1",
+    "GGML_CPU_DISABLE_TILED_MMID": "1",
+    "GGML_CPU_DISABLE_LLAMAFILE": "1",
+    "GGML_CPU_FA_FIXED_SPLIT": "1"
+  },
+  "exactness": {
+    "server_long_natural": {
+      "prompt_tokens": [
+        704,
+        743
+      ],
+      "fixedsplit64_first": [
+        true,
+        true
+      ],
+      "fixedsplit64_sharedmerge_repeat": [
+        true,
+        true
+      ],
+      "binary_sha256": [
+        "9738ea25b4cb0b84e78a375bb3263bc94684458952296eb0dc86f14a00615503",
+        "73a824096f316b6bef4d91d1f5a3592b550d7f4f626f15c9a1f83b290f8f41fe"
+      ],
+      "note": "fixed greedy 64-token continuations; exact means all 32 continuation token IDs match"
+    },
+    "direct_long_bitwise": {
+      "comparison": "fresh768 in 64-token batches versus 1+767 misaligned continuation",
+      "native_avx512": "0/248320 mismatched logits, maxdiff 0, same argmax",
+      "avx2": "0/248320 mismatched logits, maxdiff 0, same argmax",
+      "avx2_harness_sha256": "12ce9a36a8f48f8b0dd4249a4ddfd1043ba13ff1dfd35c8286edf7c7fd15cc6d"
+    },
+    "short_direct": {
+      "boundary1_NTH1_8_12": "0/248320 bitwise equal in each configuration"
+    }
+  },
+  "speed_preliminary": {
+    "native_avx512_n12_first": {
+      "default": {
+        "prefill768_s": 18.329068,
+        "decode1_ms": 73.207002
+      },
+      "fixedsplit": {
+        "prefill768_s": 22.827586,
+        "decode1_ms": 74.936313
+      },
+      "exactfull": {
+        "prefill768_s": 23.484956,
+        "decode1_ms": 82.310578
+      }
+    },
+    "avx2_n12_first": {
+      "default": {
+        "prefill768_s": 22.19441,
+        "decode1_ms": 86.218719
+      },
+      "fixedsplit": {
+        "prefill768_s": 24.886718,
+        "decode1_ms": 69.42248
+      },
+      "exactfull": {
+        "prefill768_s": 25.863712,
+        "decode1_ms": 76.452076
+      }
+    },
+    "note": "single-run cloud diagnostics with run-to-run variance; repeated AVX2 run pending at artifact creation and no target-hardware claim is made",
+    "matmul_force_negative_avx2_short": {
+      "current_exact_disable": "64.13 ms/token",
+      "force_tiled_mm_mmid_disable_llamafile": "299.37 ms/token",
+      "force_tiled_mm_mmid_force_llamafile": "301.52 ms/token",
+      "note": "forcing small MoE expert batches through full tiled path is not viable as-is"
+    }
+  },
+  "byte_memory_ledger": {
+    "partial_layout": "n_q_heads*n_kv_chunks*(2+DV) floats plus one partial per thread for prefill rows",
+    "chunk_size_tokens": 64,
+    "observed_compute_buffer_at_ctx768": "64.53 MiB",
+    "note": "memory grows linearly with KV length because fixed chunk count grows; no 128K resource validation yet"
+  },
+  "limitations": [
+    "not integrated MTP tested locally; coordinator has the integrated checkpoint",
+    "no sampling distribution proof",
+    "no Vulkan or RX570 measurement",
+    "memory grows linearly with context because fixed chunk count grows",
+    "prefill still uses row-wise chunked reference-style attention rather than a batch-invariant tiled kernel",
+    "speed measurements are preliminary cloud diagnostics with variance",
+    "patch is experimental and not default-enabled",
+    "force-invariant tiled MM/MMID is measured not viable for batch1 decode in current form (~299 ms/token vs ~64 ms/token); efficient small-batch bitcompatible kernels remain open"
+  ],
+  "commands": {
+    "long_server": "env required_exact_environment python3 runtime/boom_final/tools/test_longctx_incremental_vs_prefill.py fixedsplit64",
+    "direct_long": "SPLIT=1 NTH=8 env required_exact_environment ./test_long_chunk_state_invariance"
+  }
+}
