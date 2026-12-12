@@ -1,9 +1,10 @@
 {
-  "schema": "qwen4boom.file-backed-attribution-interface.v1",
-  "purpose": "cross-platform ledger interface for separating private anonymous memory, process-resident file-backed pages and non-attributable system page cache",
+  "guard_connection": {
+    "field": "file_backed_attribution_interface",
+    "file": "runtime/boom_final/tools/windows_resource_guard.py",
+    "semantics": "metadata-only connection; system_cache_bytes remains global telemetry and guard behavior is unchanged"
+  },
   "linux": {
-    "implementation": "runtime/boom_final/tools/file_backed_attribution.py",
-    "measurement": "runtime/boom_final/tools/measure_file_backed_attribution.py",
     "controls": [
       "/proc/self/smaps shared/private clean/dirty parsing",
       "Anonymous field separation for MAP_PRIVATE copy-on-write bytes",
@@ -11,21 +12,28 @@
       "synthetic shared child process for Shared_Clean/Shared_Dirty",
       "malformed input, duplicate field and Rss invariant failure injection"
     ],
-    "exactness_boundary": "exact for pages present in the process page tables; not ownership of kernel page cache and not unmapped cache"
+    "exactness_boundary": "exact for pages present in the process page tables; not ownership of kernel page cache and not unmapped cache",
+    "implementation": "runtime/boom_final/tools/file_backed_attribution.py",
+    "measurement": "runtime/boom_final/tools/measure_file_backed_attribution.py"
   },
+  "purpose": "cross-platform ledger interface for separating private anonymous memory, process-resident file-backed pages and non-attributable system page cache",
+  "runtime_ledger": {
+    "implementation": "runtime/boom_final/tools/runtime_attribution_ledger.py",
+    "output": "qwen4boom.runtime-attribution-ledger.v1",
+    "purpose": "combine guard peak context with same-instant scan counters while separating resident private, resident file-backed, nonresident commit and unmapped global page cache"
+  },
+  "schema": "qwen4boom.file-backed-attribution-interface.v1",
   "windows": {
-    "implementation": "runtime/boom_final/tools/windows_file_backed_attribution.py",
-    "status": "UNVALIDATED_WINDOWS_PROTOTYPE_NOT_EXECUTED_ON_WINDOWS",
     "apis": [
       "VirtualQueryEx/MEM_PRIVATE/MEM_MAPPED/MEM_IMAGE",
       "K32QueryWorkingSetEx valid-page resident state",
       "K32GetMappedFileNameW file association where accessible"
     ],
-    "exactness_boundary": "implementable for committed resident regions after Windows validation; nonresident system cache remains global/non-attributable"
-  },
-  "guard_connection": {
-    "file": "runtime/boom_final/tools/windows_resource_guard.py",
-    "field": "file_backed_attribution_interface",
-    "semantics": "metadata-only connection; system_cache_bytes remains global telemetry and guard behavior is unchanged"
+    "exactness_boundary": "implementable for committed resident regions after Windows validation; nonresident system cache remains global/non-attributable",
+    "implementation": "runtime/boom_final/tools/windows_file_backed_attribution.py",
+    "runtime_scan_output": "qwen4boom.windows-memory-attribution-scan.v1",
+    "status": "UNVALIDATED_WINDOWS_PROTOTYPE_NOT_EXECUTED_ON_WINDOWS",
+    "synthetic_validation": "runtime/boom_final/tools/windows_attribution_synthetic_validation.py",
+    "vulkan_driver_boundary": "MEM_PRIVATE may contain Vulkan user-mode driver commit, but scan classification alone cannot prove Vulkan ownership; exact VRAM requires backend/Vulkan memory-object instrumentation or validated vendor telemetry"
   }
 }

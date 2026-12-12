@@ -5,8 +5,13 @@
     "linux_attribution": "runtime/boom_final/tools/file_backed_attribution.py",
     "measurement": "results/boom_final/file_backed_attribution_1797095900/file_backed_attribution_measurement.json",
     "measurement_tool": "runtime/boom_final/tools/measure_file_backed_attribution.py",
+    "runtime_gap_analysis": "results/boom_final/file_backed_attribution_1797095900/runtime_attribution_gap_analysis.json",
+    "runtime_gap_analysis_tool": "runtime/boom_final/tools/analyze_runtime_attribution_gap.py",
+    "runtime_ledger": "runtime/boom_final/tools/runtime_attribution_ledger.py",
     "tests": "tests/test_file_backed_attribution.py",
-    "windows_prototype": "runtime/boom_final/tools/windows_file_backed_attribution.py"
+    "windows_guard_suite_connection": "runtime/boom_final/tools/windows_synthetic_guard_validation.py",
+    "windows_prototype": "runtime/boom_final/tools/windows_file_backed_attribution.py",
+    "windows_synthetic_validation": "runtime/boom_final/tools/windows_attribution_synthetic_validation.py"
   },
   "base_model": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
   "branch_or_worktree": "devin/boom-worker-fileattrib-1797095900 /home/ubuntu/repos/qwen4-boom-lazygraph-1797088828",
@@ -24,6 +29,13 @@
       "system_page_cache_unmapped": "not attributed to any process; remains global telemetry only"
     },
     "pagemap_control": "pagemap present bytes exactly matched smaps Rss in all three synthetic controls",
+    "runtime_windows_rx570_gap": {
+      "physical_read_bytes_integral_approx": 7628012959,
+      "private_commit_bytes": 4398755840,
+      "private_commit_minus_rss_bytes": 3542843392,
+      "process_read_bytes_last_live_sample": 7640500591,
+      "rss_bytes": 855912448
+    },
     "synthetic_private_control": {
       "anonymous_bytes_inside_file_mappings": 16384,
       "attribution_boundary": "rss minus the Anonymous field estimates resident file-backed pages for target mappings; Anonymous bytes under MAP_PRIVATE mappings are private copies, and unmapped page-cache pages are not per-process attributable",
@@ -69,55 +81,71 @@
       "shared_dirty_bytes": 16384,
       "target_path": "/tmp/boom-fileattr-q_611f23/shared-control.bin",
       "virtual_bytes": 524288
-    }
+    },
+    "vulkan_driver_boundary": "MEM_PRIVATE is a candidate container for user-mode driver commit but cannot identify Vulkan ownership; scan separates it from MEM_MAPPED/MEM_IMAGE lazy model pages before any strict RAM claim"
   },
   "commands": {
     "measurement": "python3 runtime/boom_final/tools/measure_file_backed_attribution.py --output results/boom_final/file_backed_attribution_1797095900/file_backed_attribution_measurement.json",
-    "tests": "python3 -m pytest -q tests/test_file_backed_attribution.py tests/test_qsa_memory_object.py tests/test_boom_bounded_runtime.py tests/test_resident_streaming.py"
+    "runtime_ledger": "python runtime/boom_final/tools/runtime_attribution_ledger.py --guard <guard.json> --scan <scan.json> --output <ledger.json>",
+    "runtime_scan": "python runtime/boom_final/tools/windows_file_backed_attribution.py --pid <runtime-pid> --target-path <model.gguf> --output <scan.json>",
+    "tests": "python3 -m pytest -q tests/test_file_backed_attribution.py tests/test_qsa_memory_object.py tests/test_boom_bounded_runtime.py tests/test_resident_streaming.py",
+    "windows_synthetic_validation": "python runtime/boom_final/tools/windows_attribution_synthetic_validation.py --output <E:/synthetic/out.json>"
   },
   "cpu_affinity_physical_core_method": "not constrained in cloud unit test; no strict core claim",
-  "created_utc": "2026-12-12T17:50:16Z",
+  "created_utc": "2026-12-12T18:23:05Z",
   "decision": "NEEDS_RUNTIME",
   "execution_cost": {
     "cloud_vm_cpu_only": true,
     "synthetic_anonymous_bytes": 65536,
     "synthetic_file_bytes": 524288,
-    "wall_time": "small unit-test scale; no full model, no downloads, no GPU"
+    "wall_time": "small unit-test scale; no full model, no downloads, no GPU",
+    "windows_synthetic_validation": "not executed locally; no Local Hands in this session"
   },
   "failure_injection_results": {
     "anonymous_control_vma_mismatch": "fail closed",
     "duplicate_smaps_field": "fail closed",
     "field_before_header": "fail closed",
     "rss_category_invariant_mismatch": "fail closed",
+    "runtime_scan_missing": "reported as INCONCLUSIVE_EXACT_ATTRIBUTION_SCAN_REQUIRED rather than inferred",
     "unaligned_or_short_pagemap": "fail closed in interface",
-    "windows_non_windows_execution": "fail closed"
+    "windows_non_windows_execution": "fail closed",
+    "windows_synthetic_validation": "implemented and added to Windows synthetic guard suite; execution pending on Windows/Local Hands"
   },
   "guard_enforcement_mechanism": "interface metadata connected to windows_resource_guard.py as file_backed_attribution_interface; guard enforcement and system-cache telemetry semantics unchanged",
   "guard_proven_before_full_model": true,
   "hashes": {
-    "results/boom_final/file_backed_attribution_1797095900/file_backed_attribution_measurement.json": "027a47acd4146fdba0d21bbdcb0731f7705684f038ea10b27758fe8f54f8a201",
-    "runtime/boom_final/file_backed_attribution_interface.json": "c4e79fcf975ea4ab89b665521b14716cede9043d6c332888583c9d79cb4a3fc9",
+    "results/boom_final/file_backed_attribution_1797095900/file_backed_attribution_measurement.json": "a9605af5b3f9a2cc0be286070a89be6cfc5047acbbda319a18b68c8f0902f5b2",
+    "results/boom_final/file_backed_attribution_1797095900/runtime_attribution_gap_analysis.json": "400cab93f1a4d84e7a7a7aac6a6d4c562e9f13690a224cfdbe908e8a76e2b8a5",
+    "runtime/boom_final/file_backed_attribution_interface.json": "0331ea43c0e7cb7bbc92e62c624c498e21ca2e44c8542008a37d78e9027a913d",
+    "runtime/boom_final/tools/analyze_runtime_attribution_gap.py": "266c8718657e2edfb87d284131f43a8a7594d4a5dcd95edc7d738114222c6fd5",
     "runtime/boom_final/tools/file_backed_attribution.py": "7b9cd690255f07871477f12a5612875f556497acebd28eac2ab85a409032c5f9",
     "runtime/boom_final/tools/measure_file_backed_attribution.py": "a85902ec8c728bfb31c03f73b8d2c671253260028195babc5c3c4b66fb79ff06",
-    "runtime/boom_final/tools/windows_file_backed_attribution.py": "d125b3685d3d6e0de744395aff2c054808b017362ec40ff58c9011baad0113f2",
+    "runtime/boom_final/tools/runtime_attribution_ledger.py": "05c48a88fa3f461f1d33ea35fd8e02cc1cdb579121bc186e8638349ae4348c92",
+    "runtime/boom_final/tools/windows_attribution_synthetic_validation.py": "577fa088ed1bf8a0e57d1db67d9fbfed6a7288ffff813cce746c657a0fcc769c",
+    "runtime/boom_final/tools/windows_file_backed_attribution.py": "66b13390fb6acc4b428458d5bbe7a4de600c1c597d86be8ac15782f8bd38e681",
     "runtime/boom_final/tools/windows_resource_guard.py": "e18faeb797640fa328e06d92d04bf8c0d528f79b728b17b847c4f019ec7e073e",
-    "tests/test_file_backed_attribution.py": "e8a0451a04c55bf964a5b3c476de9ff30410ecd32f230aabd1d4483e9641d292"
+    "runtime/boom_final/tools/windows_synthetic_guard_validation.py": "ec8db3175a905b8124efb2da7fc1e70b5a3f888afa8483a8bbafaedec5336fec",
+    "tests/test_file_backed_attribution.py": "6003b3eec95cddb65fc0b430f7a8a35dcd4545d42870bc523dbdf1593dceacd1"
   },
-  "hypothesis": "Process memory gates must distinguish private anonymous memory, process-resident file-backed model pages, copy-on-write private pages under file mappings, and unmapped kernel page cache. Linux smaps plus pagemap controls can provide exact synthetic process-resident attribution; Windows requires a separately validated VirtualQuery/QueryWorkingSetEx implementation.",
+  "hypothesis": "Process memory gates must distinguish private anonymous memory, process-resident file-backed lazy model pages, copy-on-write private pages under file mappings, Vulkan/private driver commit charge, and unmapped kernel page cache. Linux smaps/pagemap controls prove the attribution mechanics synthetically; Windows requires validated VirtualQuery/QueryWorkingSetEx scanning plus backend/Vulkan object evidence before strict RAM/VRAM claims.",
   "limitations": [
-    "Linux synthetic control only; no Windows execution in this cloud session.",
+    "Linux synthetic control only; no Windows execution in this cloud session and no synchronized runtime attribution scan yet.",
     "smaps/pagemap exactness is for resident pages in process page tables, not ownership of kernel page cache; unmapped cache remains unattributable per process.",
     "fault-around/readahead and sharing overlap are real resident amplification and are reported rather than hidden.",
-    "Pss varies with the number of sharing processes; shared-clean/shared-private terminology does not prove ownership.",
-    "Windows prototype uses supported APIs but its share-count bit decoding, file-name normalization, large-page and image-section behavior require validation on target Windows.",
-    "No full model, no strict RAM gate, no VRAM/PCIe/physical SSD/core enforcement evidence."
+    "Windows private bytes are commit charge, not resident RAM; Vulkan user-mode driver allocations may be inside MEM_PRIVATE but cannot be identified as Vulkan by process-memory type alone.",
+    "Windows prototype share-count decode follows documented x64 bit layout, but synthetic validation is still required for target Windows, large pages, image sections and file-name normalization.",
+    "Pss varies with the number of sharing processes; a strict RAM policy must define whether shared file-backed pages use full RSS, Pss, or another ownership rule.",
+    "No full model strict gate, VRAM/PCIe/physical SSD/core enforcement, speed, context/concurrency or BF16-quality evidence."
   ],
   "metrics": {
     "analytical": {
       "anonymous_control_touched_bytes": 65536,
+      "private_commit_meaning": "commit charge, not resident RAM and not proof of Vulkan ownership",
       "private_control_intended_dirty_bytes": 16384,
+      "ram_candidate_formula": "same-instant resident_private + resident_file_backed + resident_other, subject to shared ownership/Pss policy and Windows validation",
       "shared_control_intended_touched_bytes": 65536,
-      "synthetic_file_virtual_bytes": 524288
+      "synthetic_file_virtual_bytes": 524288,
+      "vram_exactness_requirement": "backend/Vulkan memory-object instrumentation or validated vendor per-process device-memory telemetry"
     },
     "measured": {
       "anonymous_exact_rss_bytes": 65536,
@@ -130,14 +158,19 @@
       "private_file_estimated_resident_file_backed_bytes": 114688,
       "private_file_rss_bytes": 131072,
       "private_pagemap_minus_smaps_bytes": 0,
-      "pytest": "29/29 passed focused bounded-runtime/file-attribution tests",
+      "pytest": "32/32 passed focused bounded-runtime/file-attribution tests",
+      "runtime_attribution_gap_status": "INCONCLUSIVE_EXACT_ATTRIBUTION_SCAN_REQUIRED",
       "shared_clean_bytes": 106496,
       "shared_dirty_bytes": 16384,
       "shared_file_pss_bytes": 69632,
-      "shared_file_rss_bytes": 131072
+      "shared_file_rss_bytes": 131072,
+      "windows_lazy_rx570_guard_peak_private_commit_bytes": 4398755840,
+      "windows_lazy_rx570_guard_peak_rss_bytes": 855912448,
+      "windows_lazy_rx570_private_commit_minus_rss_bytes": 3542843392,
+      "windows_synthetic_scan_validation": "implemented in guard suite, not executed in this Linux session"
     }
   },
-  "ram_attribution_method_including_file_backed_resident_cache": "Linux /proc/self/smaps category parser with Anonymous-field separation plus /proc/self/pagemap present-bit equality controls; Windows design uses VirtualQueryEx MEM_PRIVATE vs MEM_MAPPED/MEM_IMAGE and QueryWorkingSetEx but is unvalidated",
+  "ram_attribution_method_including_file_backed_resident_cache": "Linux /proc/self/smaps category parser with Anonymous-field separation plus /proc/self/pagemap present-bit equality controls; Windows implementable scanner uses VirtualQueryEx MEM_PRIVATE vs MEM_MAPPED/MEM_IMAGE, batched QueryWorkingSetEx resident state, GetMappedFileNameW model-file association, and same-instant GetProcessMemoryInfo controls; Vulkan ownership requires separate backend/vendor evidence",
   "runtime_binaries": [
     {
       "path": "runtime/boom_final/tools/file_backed_attribution.py",
@@ -145,11 +178,23 @@
     },
     {
       "path": "runtime/boom_final/tools/windows_file_backed_attribution.py",
-      "sha256": "d125b3685d3d6e0de744395aff2c054808b017362ec40ff58c9011baad0113f2"
+      "sha256": "66b13390fb6acc4b428458d5bbe7a4de600c1c597d86be8ac15782f8bd38e681"
     },
     {
       "path": "runtime/boom_final/tools/measure_file_backed_attribution.py",
       "sha256": "a85902ec8c728bfb31c03f73b8d2c671253260028195babc5c3c4b66fb79ff06"
+    },
+    {
+      "path": "runtime/boom_final/tools/runtime_attribution_ledger.py",
+      "sha256": "05c48a88fa3f461f1d33ea35fd8e02cc1cdb579121bc186e8638349ae4348c92"
+    },
+    {
+      "path": "runtime/boom_final/tools/windows_attribution_synthetic_validation.py",
+      "sha256": "577fa088ed1bf8a0e57d1db67d9fbfed6a7288ffff813cce746c657a0fcc769c"
+    },
+    {
+      "path": "runtime/boom_final/tools/analyze_runtime_attribution_gap.py",
+      "sha256": "266c8718657e2edfb87d284131f43a8a7594d4a5dcd95edc7d738114222c6fd5"
     }
   ],
   "schema": "qwen4boom.file-backed-attribution-handoff.v1",
@@ -158,18 +203,19 @@
   "status": "INCONCLUSIVE",
   "stop_thresholds": "not applicable; small bounded synthetic allocations only",
   "teacher": "Qwen4-35B-A3B BF16",
-  "telemetry_schema": "qwen4boom.file-backed-attribution-measurement.v1 plus qwen4boom.file-backed-attribution-interface.v1",
-  "train_val_test": "no training or teacher evaluation; deterministic synthetic mmap/file-backed pages; focused pytest 29/29 pass on cloud Linux CPU",
+  "telemetry_schema": "qwen4boom.file-backed-attribution-measurement.v1, qwen4boom.windows-memory-attribution-scan.v1, qwen4boom.runtime-attribution-ledger.v1, qwen4boom.runtime-attribution-gap-analysis.v1",
+  "train_val_test": "no training or teacher evaluation; deterministic synthetic mmap/file-backed pages; focused pytest 32/32 pass on cloud Linux CPU; Windows synthetic/runtime scan tools compile but are not executed here",
   "unsupported_or_unenforceable_limits": [
     "unmapped kernel page cache ownership",
-    "Windows target execution until validated",
-    "VRAM",
+    "Windows target execution until synthetic scan validation is run",
+    "Vulkan memory-object ownership and exact VRAM attribution",
     "PCIe",
     "physical per-process SSD sectors",
     "physical core topology",
     "full model resident execution",
-    "strict final 2 GiB RAM gate"
+    "strict final 2 GiB RAM gate",
+    "speed/context/concurrency/quality acceptance"
   ],
-  "vram_budget_method": "not applicable/not measured in CPU synthetic attribution prototype",
+  "vram_budget_method": "not measured here; MEM_PRIVATE commit is explicitly not accepted as VRAM attribution; exact VRAM requires backend/Vulkan memory-object instrumentation or validated vendor telemetry",
   "worker_role": "devin3"
 }
