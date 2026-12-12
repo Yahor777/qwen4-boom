@@ -1,0 +1,421 @@
+{
+  "artifacts": {
+    "bounded_io_microbench_tool": "runtime/boom_final/tools/bounded_io_microbench.py",
+    "bounded_weight_provider": "runtime/boom_final/tools/bounded_weight_provider.py",
+    "gguf_random_access": "runtime/boom_final/tools/gguf_random_access.py",
+    "handoff_validation": "results/boom_final/resident_streaming_1797084334/worker_handoff_validation.json",
+    "io_microbench": "results/boom_final/resident_streaming_1797084334/io_microbench/bounded_io_microbench.json",
+    "linux_guarded_directio_guard": "results/boom_final/resident_streaming_1797084334/linux_guarded_io/directio_guard.json",
+    "linux_guarded_directio_microbench": "results/boom_final/resident_streaming_1797084334/linux_guarded_io/bench/bounded_io_microbench.json",
+    "linux_guarded_directio_samples": "results/boom_final/resident_streaming_1797084334/linux_guarded_io/directio_samples.csv",
+    "ple_lazy_index": "runtime/boom_final/tools/ple_lazy_index.py",
+    "ple_owner_constants": "runtime/rc1/compact_codecs/ple_constants.py",
+    "ple_owner_direct_builder": "runtime/rc1/compact_codecs/ple_direct_builder.py",
+    "ple_owner_format": "runtime/rc1/compact_codecs/ple_rc1_format.py",
+    "prototype_stdout": "results/boom_final/resident_streaming_1797084334/prototype_stdout.log",
+    "prototype_timev": "results/boom_final/resident_streaming_1797084334/prototype_stderr_timev.log",
+    "pytest_log": "results/boom_final/resident_streaming_1797084334/pytest-resident-streaming.log",
+    "qsa_compact_slots": "runtime/boom_final/tools/qsa_compact_slots.py",
+    "resident_allocation_audit": "results/boom_final/resident_streaming_1797084334/resident_allocation_audit.json",
+    "resident_allocation_audit_tool": "runtime/boom_final/tools/resident_allocation_audit.py",
+    "resident_slot_cache": "runtime/boom_final/tools/resident_slot_cache.py",
+    "streamed_inference_direct_linux": "results/boom_final/resident_streaming_1797084334/streamed_inference_direct_linux.json",
+    "streamed_inference_direct_linux_balanced": "results/boom_final/resident_streaming_1797084334/streamed_inference_direct_linux_balanced.json",
+    "streamed_inference_prototype": "runtime/boom_final/tools/streamed_inference_prototype.py",
+    "streaming_failure_injection": "results/boom_final/resident_streaming_1797084334/streaming_failure_injection.json",
+    "test_resident_streaming": "tests/test_resident_streaming.py",
+    "weight_provider_interface": "runtime/boom_final/weight_provider_interface.json",
+    "windows_coordinator_control512_guard": "results/boom_final/windows_guard_synthetic_20261212/control512_guard.json",
+    "windows_coordinator_job128_guard": "results/boom_final/windows_guard_synthetic_20261212/job128_guard.json",
+    "windows_coordinator_synthetic_validation": "results/boom_final/windows_guard_synthetic_20261212/VALIDATION_SUMMARY.json",
+    "windows_local_hands_blocker": "results/boom_final/resident_streaming_1797084334/windows_local_hands_blocker.json",
+    "windows_resource_guard": "runtime/boom_final/tools/windows_resource_guard.py",
+    "windows_synthetic_guard_validation": "runtime/boom_final/tools/windows_synthetic_guard_validation.py"
+  },
+  "base_model": {
+    "note": "reference fallback only; no full model was run in this worker session",
+    "path": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "size_bytes": 19147716088
+  },
+  "branch_or_worktree": "devin/boom-worker-resident-1797084334 at /home/ubuntu/repos/qwen4-boom-runtime2-1797084334",
+  "build_flags": "no new llama.cpp binary was built for this continuation; Python prototype/tests plus existing pinned llama.cpp diagnostic build",
+  "byte_ledger": {
+    "balanced_per_token_gguf_logical_bytes": 1608704,
+    "balanced_per_token_ple_logical_bytes": 1680688,
+    "expert_slot_capacity_balanced_bytes": 1572864,
+    "expert_slot_capacity_thrashing_bytes": 786432,
+    "file_backed_cache_boundary": "guard now samples global OS file-cache bytes as an upper-bound/no-change signal, but exact per-process/Windows file-backed resident/page-cache attribution remains unproven",
+    "load_time_direct_io": "separate loading-stage path from PR56; not a resident memory gate",
+    "logical_vs_physical_boundary": "logical/system-call bytes measured; physical SSD sectors and page cache not proven",
+    "output_matrix_load_time_logical_bytes": 131072,
+    "per_token_streaming": "prototype expert/PLE payload reads happen inside forward pass and are accounted separately in provider ledgers",
+    "ple_index_reader_bound_bytes": 276480,
+    "ple_open_load_time_logical_bytes": 4096,
+    "qsa_compact_slot_bytes_19_tokens_test": 6144,
+    "resident_prototype_bound_balanced_bytes": 3035136,
+    "resident_prototype_bound_thrashing_bytes": 1456128,
+    "stage_peak_bytes_each_provider": 65536,
+    "thrashing_per_token_gguf_logical_bytes": 14191616,
+    "thrashing_per_token_ple_logical_bytes": 37610800
+  },
+  "commands": [
+    "python3 runtime/boom_final/tools/streamed_inference_prototype.py --work-dir <work> --output <out> --stage-bytes 65536 --steps 6",
+    "python3 runtime/boom_final/tools/streamed_inference_prototype.py --work-dir <work> --output <out> --stage-bytes 65536 --steps 6 --expert-slots 2 --ple-metadata-head-cap 16",
+    "python3 runtime/boom_final/tools/bounded_io_microbench.py --output-dir <out> --file-size-mib 64 --stage-bytes 1048576 --slice-bytes 65536 --patterns sequential,random",
+    "python3 runtime/boom_final/tools/windows_resource_guard.py --output-dir <out> --label directio --estimated-rss-bytes 268435456 --estimated-disk-write-bytes 10485760 -- python3 <abs>/bounded_io_microbench.py --output-dir <bench> --file-size-mib 64 --stage-bytes 1048576 --slice-bytes 65536 --patterns random --reuse-input",
+    "python3 -m pytest -q tests/test_boom_bounded_runtime.py tests/test_resident_streaming.py tests/test_controlled_vision_eval.py tests/test_expert_recipe_validator.py tests/test_longctx_passkey_harness.py tests/test_quant_manifest_validator.py tests/test_runtime_manifest_validator.py tests/test_worker_handoff_validator.py",
+    "python3 runtime/boom_final/tools/windows_synthetic_guard_validation.py --output-dir E:\\<synthetic-dir>  # only after real Windows/Local Hands connection under coordinator lease"
+  ],
+  "cpu_affinity_physical_core_method": "UNPROVEN: logical affinity exists in guard but physical-core topology validation not implemented/executed",
+  "created_utc": "2026-12-12T14:58:06.048689+00:00",
+  "decision": "NEEDS_WINDOWS_GUARD",
+  "execution_cost": {
+    "cloud_vm_boundary": "Ubuntu cloud VM, not target Ryzen/RX570/Windows evidence",
+    "io_microbench_patterns": {
+      "random": {
+        "logical_mib_per_second": 158.193701602812,
+        "logical_read_bytes": 67108864
+      },
+      "sequential": {
+        "logical_mib_per_second": 229.13994195287387,
+        "logical_read_bytes": 67108864
+      }
+    },
+    "linux_guarded_direct_io_wall_seconds": 1.4137973550004972,
+    "prototype_wall_seconds_balanced": 0.41798023100000137,
+    "prototype_wall_seconds_thrashing": 1.0176671159997568
+  },
+  "failure_injection_results": {
+    "malformed_ple": "PASS in pytest: bad version/truncated sparse/direct format controls fail closed",
+    "per_token_expert_streaming": {
+      "boundary": "synthetic tiny GGUF on Linux cloud VM; proves fail-closed control flow, not Windows or full-model behavior",
+      "cache_stats": {
+        "capacity_bytes": 786432,
+        "evicted_bytes": 0,
+        "evictions": 0,
+        "failures": 1,
+        "free_slots": 1,
+        "hits": 0,
+        "loaded_bytes": 0,
+        "misses": 1,
+        "peak_resident_slots": 0,
+        "resident_entries": 0,
+        "slot_bytes": 786432,
+        "slot_count": 1,
+        "waiters": 0,
+        "waits": 0
+      },
+      "error": "injected per-token expert streaming failure",
+      "failure_triggered_in_expert_range": true,
+      "no_partial_bytes_visible": "loader exception removes pending entry before ready=true; no token is emitted by forward_pass",
+      "schema": "qwen4boom.streaming-failure-injection.v1",
+      "status": "PASS_FAIL_CLOSED_DURING_PER_TOKEN_EXPERT_STREAMING"
+    },
+    "provider_full_path": {
+      "error": "injected full-path provider failure",
+      "reads_before_failure": 1,
+      "status": "PASS_FAIL_CLOSED"
+    },
+    "slot_cache_loader_failure_unit_test": "PASS in pytest: eviction/backpressure/failure injection control"
+  },
+  "guard_enforcement_mechanism": {
+    "own_tree_termination": "TerminateJobObject is used when the child is assigned to the guard-owned Job Object; psutil descendant termination is only a fallback when no job is assigned. Windows execution remains unvalidated in this session.",
+    "polling": "system memory/disk stop thresholds remain telemetry/backstop, not memory-safety proof",
+    "suspended_before_assignment": "implemented in this worker branch, but unvalidated because Local Hands is not connected to this cloud session",
+    "synthetic_validation_suite": "windows_synthetic_guard_validation.py prepared to validate suspended assignment, unbuffered aligned I/O, process read attribution and own-tree cleanup after a real Windows/Local Hands connection",
+    "system_cache_telemetry": "guard samples global OS file-cache bytes as upper-bound telemetry; not exact attribution",
+    "windows_job_process_memory": "baseline Job Object process-private cap was synthetically validated by coordinator in PR55 f876478/4cb9b99: 128 MiB cap caused child MemoryError at 119 allocated MiB, peak private 127,897,600 B, 512 MiB control passed. This worker adds independent --windows-job-memory-bytes plus suspended-before-assignment launch and fail-closed unavailability behavior; those new race-closing changes have not executed on Windows here."
+  },
+  "guard_proven_before_full_model": false,
+  "hashes": {
+    "bounded_io_microbench_tool": "922664d7ca4c7b803081f15e4f766c304876d82df7f53b684b81460106156a6d",
+    "bounded_weight_provider": "e950057d6319260eb1d9fe2e6ed5f0b2ac2fdff97cc1b3063f16b85638dacc86",
+    "gguf_random_access": "8c64967388cb122a40baae6ed7e368f17b6248d00c98e1225baaa2b1fcaacb3b",
+    "handoff_validation": "fd828071e62870121732f8161e08135bd42f2ac097edfea02eeadafb6d27be97",
+    "io_microbench": "7110d8dcc21fabe45ff4ea7ad0466e69b2e932968137b6da5cd6cf953924be99",
+    "linux_guarded_directio_guard": "17a03d1d9a62dd33aaea486b47b8d593f5f048ac412a6847892a2887698b83bf",
+    "linux_guarded_directio_microbench": "655691afeb214b5c22e31b3c025b9eaa4675f49cc546bf6c3f7fa0c40cffbe2d",
+    "linux_guarded_directio_samples": "630b1b69f138a1ede3f03b5cf8fed5bdd8b64eb0295b4ad335431c5d7b7eb43d",
+    "ple_lazy_index": "17963662a701b644e1d204a159ce78610691423390d0a975ee729e021ef0307c",
+    "ple_owner_constants": "74fd6630dfb55e7e81d3cdfb9e4cb6fc76a11444a46fdf3ff36bbf0c5b876943",
+    "ple_owner_direct_builder": "17cf788c757c581097c54938abf6f3bd58c3451a196d1c23af25f516ee39334c",
+    "ple_owner_format": "fa51d644c5bf31b3146c3e1dcb4fe3d03eb1c77681bccc415ab513241f9b93d8",
+    "prototype_stdout": "77a74ac8a25b30064309397a84fa637edb78683ac367792fef6a145b80a970e1",
+    "prototype_timev": "159c552c6796cb710600c469686a2c235f7811a2a28170e589b8d02507039c75",
+    "pytest_log": "21eae1d7f61262b9eb087eee4df625f78dc02f6de6918f8d578593362c6d42de",
+    "qsa_compact_slots": "2fc0ec2f425916460f1b9a404b08188d6fc5b65bacf950f81d2209f4f7959c9a",
+    "resident_allocation_audit": "80f3603c2d6470fc8bb8fc35513890710cf0f36eb26ee61a5c434d4f20108c29",
+    "resident_allocation_audit_tool": "9eaa21f837278ea63acecd3d0fb548b3ef0d40f7243cf86b2abaada57ab248ad",
+    "resident_slot_cache": "e83c0e3b40b64077f4467b3db5ec1291513a21fcc1e5941acb7b393ce9b0099c",
+    "streamed_inference_direct_linux": "f07205346c0b9702818f519c0f7695d5dcc090591f1d1c864a415fc1b76119c6",
+    "streamed_inference_direct_linux_balanced": "a2ad22ed9ff59b2a3594e9f219a223b6f892dc101ffcfe659295f4eada7d7571",
+    "streamed_inference_prototype": "d7d7c11197b60a8475c8d487f5514e48c59d2667e1c896a5c96e84eb9a62d277",
+    "streaming_failure_injection": "a4fddc964bb6bddae231e512d2033790aa754893bf939db7a4947a16bfbd2af9",
+    "test_resident_streaming": "cd81f04503d6adf9dbedfa02af505a352c8ad0a37b47ea8cc02b20ac731b1847",
+    "weight_provider_interface": "c33020706bbebce0bf2ad1bb69869e45764b72ff34e4cbdd99d62f5800f34a93",
+    "windows_coordinator_control512_guard": "9819f10a0c9650849c655ad44ea58d29423482d9955b1714633f0bdb9fb9fc92",
+    "windows_coordinator_job128_guard": "91005c27805a53d986754506619e75e7cb435408af2afe7a159c00d6dafb63ed",
+    "windows_coordinator_synthetic_validation": "036d370fb6641a85b904e80e99b0fe977749429eddfe92047a3bb990653b139b",
+    "windows_local_hands_blocker": "68677ee5c0fbe79187b1ad5f1ad06e3bf88acca67850ea5b7f1e6bd76b8cf8f5",
+    "windows_resource_guard": "b0803611b3f93ea01c3b309286d9667be3209be9eacc6a0a4b8aa15ee5c78649",
+    "windows_synthetic_guard_validation": "ab09ce11f4a68b322d50e81a3768fa26842887f55a09edb019b05d10909a0286"
+  },
+  "hypothesis": "Actual resident execution can be bounded only if per-token expert/PLE payloads are random-accessed into fixed slots with eviction/backpressure, rather than materializing complete expert tensors or PLE tables. Distinct compact QSA raw+pooled slots can reduce indexer bytes exactly, but full llama.cpp integration and Windows hard enforcement remain unproven.",
+  "limitations": [
+    "not full qwen4exp/llama.cpp graph integration: current llama MoE cache still reads misses from complete host expert tensor storage",
+    "Python/numpy prototype is an execution-contract consumer, not model architecture/speed/quality evidence",
+    "Linux direct-I/O measurements are not Windows proof",
+    "baseline Windows Job Object hard cap is coordinator-proven synthetically, but this worker suspended-before-assignment race closure is not yet Windows-validated",
+    "file-backed/page-cache exact attribution, physical SSD sectors, physical-core topology, RX570 VRAM/PCIe attribution all remain unproven",
+    "strict 100+ accepted tok/s is not addressed by this prototype; dense active logical bytes/token remain far above SSD budget",
+    "compact QSA distinct slots are Python controls only, not ggml/CUDA/Vulkan kernels or long-context token control"
+  ],
+  "metrics": {
+    "analytical": {
+      "integrated_active_weight_logical_bytes_per_token": 2109641504,
+      "integrated_active_weight_logical_mib_per_token": 2011.911,
+      "owner_kv_indexer_layout_warning_bytes_per_token_sequence": 7200,
+      "qsa_compact_bytes_128Ki": 419430400,
+      "qsa_compact_bytes_1Mi": 3355443200,
+      "qsa_current_bytes_128Ki": 671088640,
+      "qsa_current_bytes_1Mi": 5368709120,
+      "qsa_indexer_compact_formula": "2560*(T+ceil(T/4)) bytes across 10 QSA layers",
+      "qsa_indexer_current_cpp_double_width_formula": "5120*T bytes across 10 QSA layers",
+      "strict_ssd_budget_bytes_per_token_at_100tok_s_and_100mib_s": 1048576,
+      "tensor_derived_bf16_kv_indexer_reference_bytes_per_token_sequence": 23040
+    },
+    "measured": {
+      "exact_control": {
+        "accepted_token_boundary": "all synthetic output positions are direct target outputs; no speculative/rejected draft tokens exist in this prototype",
+        "eager_tokens": [
+          1,
+          2,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "exact_final_logits_bitwise": true,
+        "exact_token_sequence": true,
+        "lazy_tokens": [
+          1,
+          2,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "io_microbench_linux": {
+        "boundary": "Linux synthetic file microbench; process read bytes are Linux /proc attribution, not Windows or physical-sector proof",
+        "direct_io": true,
+        "patterns": {
+          "random": {
+            "alignment_padding_bytes": 4194304,
+            "logical_mib_per_second": 158.193701602812,
+            "logical_read_bytes": 67108864,
+            "process_read_bytes_delta": 71303168,
+            "stage_allocated_peak_bytes": 1048576,
+            "system_read_request_bytes": 71303168,
+            "whole_machine_disk_read_bytes_delta_noisy_upper_bound": 142606336
+          },
+          "sequential": {
+            "alignment_padding_bytes": 0,
+            "logical_mib_per_second": 229.13994195287387,
+            "logical_read_bytes": 67108864,
+            "process_read_bytes_delta": 67108864,
+            "stage_allocated_peak_bytes": 1048576,
+            "system_read_request_bytes": 67108864,
+            "whole_machine_disk_read_bytes_delta_noisy_upper_bound": 134217728
+          }
+        },
+        "roundtrip_pass": true,
+        "status": "PASS"
+      },
+      "linux_guarded_direct_io_cache_telemetry": {
+        "boundary": "global Linux cache telemetry is noisy and is not exact per-process/Windows attribution; direct/fallback counters are the stronger primitive-specific evidence",
+        "guard_status": "PASS_PROCESS_EXITED",
+        "microbench_direct_io": true,
+        "microbench_fallback_events": 0,
+        "process_read_bytes_attributed": 71430144,
+        "system_cache_telemetry": {
+          "initial_bytes": 4817743872,
+          "last_live_sample_bytes": 4849262592,
+          "last_minus_initial_bytes": 31518720,
+          "method": "global OS file-cache bytes sampled in parallel; useful as an upper-bound/no-change signal but not exact per-process attribution"
+        }
+      },
+      "pytest": "32 passed in 6.34s for bounded-runtime/resident-streaming and available validator tests on Linux cloud VM; full tests requiring torch were not collected because torch is not installed",
+      "streamed_inference_balanced": {
+        "buffered_read_bytes": 0,
+        "controlled_resident_bound_bytes": 3035136,
+        "direct_read_bytes": 6049792,
+        "expert_cache": {
+          "capacity_bytes": 1572864,
+          "evicted_bytes": 0,
+          "evictions": 0,
+          "failures": 0,
+          "free_slots": 0,
+          "hits": 33,
+          "loaded_bytes": 1572864,
+          "misses": 2,
+          "peak_resident_slots": 2,
+          "resident_entries": 2,
+          "slot_bytes": 786432,
+          "slot_count": 2,
+          "waiters": 0,
+          "waits": 0
+        },
+        "fallback_events": 0,
+        "linux_process_peak_rss_bytes_including_python": 44957696,
+        "logical_read_bytes": 3424560,
+        "phase_accounting_bytes": {
+          "gguf_output_matrix_load_logical": 131072,
+          "gguf_per_token_forward_logical_including_embedding_rows": 1608704,
+          "ple_open_header_manifest_logical": 4096,
+          "ple_per_token_forward_logical": 1680688
+        },
+        "ple_index_reader_resident_bound_bytes": 1069056,
+        "status": "PASS_SYNTHETIC_EXACT_CONTROL_NOT_MODEL_QUALITY_OR_SPEED",
+        "wall_seconds": 0.41798023100000137
+      },
+      "streamed_inference_thrashing": {
+        "buffered_read_bytes": 0,
+        "controlled_resident_bound_bytes": 1456128,
+        "direct_read_bytes": 57364480,
+        "expert_cache": {
+          "capacity_bytes": 786432,
+          "evicted_bytes": 13369344,
+          "evictions": 17,
+          "failures": 0,
+          "free_slots": 0,
+          "hits": 17,
+          "loaded_bytes": 14155776,
+          "misses": 18,
+          "peak_resident_slots": 1,
+          "resident_entries": 1,
+          "slot_bytes": 786432,
+          "slot_count": 1,
+          "waiters": 0,
+          "waits": 0
+        },
+        "fallback_events": 0,
+        "linux_process_peak_rss_bytes_including_python": 43479040,
+        "logical_read_bytes": 51937584,
+        "phase_accounting_bytes": {
+          "gguf_output_matrix_load_logical": 131072,
+          "gguf_per_token_forward_logical_including_embedding_rows": 14191616,
+          "ple_open_header_manifest_logical": 4096,
+          "ple_per_token_forward_logical": 37610800
+        },
+        "ple_index_reader_resident_bound_bytes": 276480,
+        "status": "PASS_SYNTHETIC_EXACT_CONTROL_NOT_MODEL_QUALITY_OR_SPEED",
+        "wall_seconds": 1.0176671159997568
+      },
+      "windows_job_baseline_coordinator": {
+        "boundary": "synthetic validation is necessary but not sufficient for full-model or strict final gates",
+        "control512_passed": true,
+        "job128_memory_error_at_allocated_mib": 119,
+        "job128_peak_private_bytes": 127897600,
+        "polling_only_peak_rss_bytes": 141852672,
+        "remaining_gap": "baseline used the pre-existing launch path; race-before-assignment/suspended creation was not proven",
+        "status": "PASS_SYNTHETIC_WINDOWS_GUARD_ONLY"
+      }
+    }
+  },
+  "ram_attribution_method_including_file_backed_resident_cache": "UNPROVEN: guard now records process RSS/private bytes plus global system-cache telemetry; exact per-process file-backed resident/page-cache attribution on Windows remains unavailable/unvalidated",
+  "runtime_binaries": [
+    {
+      "note": "diagnostic synthetic loader binary from PR56; unchanged in this continuation",
+      "path": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/llama-cli",
+      "sha256": "fad5cca53ba182ee3e14dc0184bb35ce3a54121a2e7b240f14fa12768db56ab0"
+    },
+    {
+      "note": "diagnostic bounded-I/O unit binary from PR56; unchanged in this continuation",
+      "path": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-llama-mmap",
+      "sha256": "13e16c64ad3c0c40dfcc54d3fc89fc41fb0f27051cd521199384c62358cbdaed"
+    }
+  ],
+  "schema": "qwen4boom.worker-handoff.v1",
+  "session_id": "devin-8d85b703a7e7472f9e37da15bb1ce364",
+  "ssd_physical_counter_method": "UNPROVEN: Linux process read bytes and noisy whole-machine disk deltas measured; physical per-process Windows sectors unavailable",
+  "status": "INCONCLUSIVE",
+  "stop_thresholds": {
+    "guard_cli_flags": "--min-system-available-bytes/--min-disk-free-bytes plus optional RSS/private/read-rate polling stops",
+    "lease_min_e_free_bytes": 42949672960,
+    "lease_project_workload_target_bytes": 6442450944,
+    "lease_system_available_stop_bytes": 5368709120
+  },
+  "teacher": "Qwen4-35B-A3B BF16 teacher as fixed by mission; not rerun here",
+  "telemetry_schema": {
+    "guard": "qwen4boom.windows-resource-guard.v1",
+    "resident_audit": "qwen4boom.resident-allocation-audit.v1",
+    "streamed_inference": "qwen4boom.streamed-inference-prototype.v1",
+    "synthetic_validation": "qwen4boom.windows-synthetic-guard-validation.v1"
+  },
+  "train_val_test": {
+    "test": "17 Python tests passed on Linux cloud VM; no full model, no quality benchmark, no Windows/RX570 validation",
+    "train": "none",
+    "validation": "synthetic qwen4exp GGUF/PLERC1 random-access, exact eager-vs-streamed token/logit control, slot eviction/backpressure/failure injection, PLERC1 sparse/direct malformed input controls, compact QSA mapping/rollback tests"
+  },
+  "unsupported_or_unenforceable_limits": [
+    "suspended-before-assignment validation not executed in this cloud session because Local Hands tooling is not connected",
+    "file-backed/page-cache exact attribution unavailable; only noisy global OS cache telemetry implemented",
+    "physical SSD sectors unavailable here",
+    "physical-core topology unavailable here",
+    "VRAM/RX570 driver attribution unavailable here",
+    "full-model integration absent by design and prohibition"
+  ],
+  "vram_budget_method": "UNPROVEN: no RX570/Vulkan run in this worker package",
+  "windows_lease_state": {
+    "availability_check": {
+      "local_hands_tooling_visible_to_session": false,
+      "local_shell_or_file_tools_available": false,
+      "mcp_servers_connected": [
+        "deepwiki",
+        "playwright",
+        "context7"
+      ],
+      "result": "lease is granted, but this cloud session has no confirmed Local Hands execution channel; no Windows validation was attempted",
+      "user_approval_connection_observed": false
+    },
+    "checks_performed": [
+      {
+        "check": "tool/MCP enumeration",
+        "result": "no Local Hands/local shell/local file tool or MCP server is connected"
+      },
+      {
+        "check": "repo artifact search before lease",
+        "result": "no pre-existing lease artifact found; coordinator lease arrived later in session"
+      },
+      {
+        "check": "existing strict validation report",
+        "result": "results/boom_final/windows_rx570_strict_validation/VALIDATION_REPORT.json marks RAM2/VRAM3/CPU2/SSD100 UNVERIFIED and does not validate Job Object hard cap or physical-sector/page-cache attribution"
+      }
+    ],
+    "created_utc": "2026-12-12T14:29:02.961945+00:00",
+    "lease": {
+      "coordinator_non_overlap": "Devin1 will not run overlapping local synthetic guard tests while lease is held",
+      "scope": "small synthetic child processes/files on E only; no full model; no Claude/other processes; no C/D writes; no driver/system changes; E free >=40 GiB; stop own child at system available <=5 GiB; shared workload target <=6 GiB; <=2 physical cores",
+      "status": "EXCLUSIVE_SYNTHETIC_WINDOWS_VALIDATION_LEASE_GRANTED_BY_COORDINATOR"
+    },
+    "not_proven": [
+      "Job Object process memory hard cap",
+      "suspended-before-assignment child launch and kill-only-own-process cleanup",
+      "Windows FILE_FLAG_NO_BUFFERING aligned I/O with no fallback",
+      "per-process measurable read attribution",
+      "file-backed resident/page-cache attribution",
+      "physical SSD sectors and <=100 MiB/s enforcement"
+    ],
+    "precise_next_unblocked_action": "connect/approve Local Hands for this exact session, then run only the committed synthetic probe under the lease scope; if any primitive is unavailable or uncertain, stop and preserve blocker evidence",
+    "schema": "qwen4boom.windows-local-hands-blocker.v1",
+    "status": "BLOCKED_LOCAL_HANDS_NOT_CONNECTED_TO_THIS_CLOUD_SESSION",
+    "worker_boundary": "cloud Ubuntu VM only; no full local model run; no Claude/other-agent process touched; no permission bypass requested"
+  },
+  "worker_role": "devin3_windows_runtime_guard"
+}

@@ -1,0 +1,294 @@
+{
+  "active_weight_context": {
+    "integrated_active_bytes_per_token_logical": 2109641504.0,
+    "note": "dense active weight traffic remains orders of magnitude above 1 MiB/token at 100 tok/s and 100 MB/s; expert/PLE streaming alone cannot satisfy strict speed",
+    "strict_arithmetic_interpretation": "Even if all dense/output/router/PLE state were resident for free inside strict memory, ordinary routed expert traffic must be reduced by compression plus dynamic width/channel execution and then amortized by exact multi-token verification. No current measured candidate reaches this budget; this table only sizes the required design point."
+  },
+  "allocation_audit": [
+    {
+      "current_bound": "unbounded by the direct-I/O stage; grows with resident tensor bytes",
+      "evidence": "llama.cpp src/llama-model.cpp:2075 allocates the complete ggml tensor context buffer; src/llama-model-loader.cpp:2119-2128 copies every tensor chunk into cur tensor storage when mmap is off",
+      "lifetime": "model lifetime",
+      "path": "CPU host tensor storage",
+      "resident_execution_impact": "direct I/O bounds the loading copy path only and does not by itself make resident execution bounded"
+    },
+    {
+      "current_bound": "offloaded tensor bytes plus backend padding/driver overhead",
+      "evidence": "src/llama-model.cpp:2075 allocates full backend weight buffers; VRAM/driver accounting is backend-specific",
+      "lifetime": "model lifetime",
+      "path": "GPU/backend tensor storage",
+      "resident_execution_impact": "must be counted separately from host RAM; no RX570 evidence exists in this worker package"
+    },
+    {
+      "current_bound": "bounded stage bytes, but distinct from per-token streaming",
+      "evidence": "src/llama-model-loader.cpp:1837 uses n_buffers=4; :1844-1848 sizes each bounded stage from LLAMA_BOOM_IO_STAGE_BYTES; :1897-1911 allocates pinned host staging buffers when async upload is available; :2081-2128 uses one fixed reusable staging buffer for non-async reads",
+      "lifetime": "load time only",
+      "path": "load-time backend upload staging",
+      "resident_execution_impact": "accepted PR56 infrastructure; not a full memory gate"
+    },
+    {
+      "current_bound": "complete host expert tensor remains addressable/resident even when the GPU cache has fixed banks",
+      "evidence": "src/llama-moe-cache.cpp:434-476 only caches layers whose complete experts are host weights and accounts host_bytes for the whole tensors; :947 uploads cache misses from (uint8_t *) w->data + expert*expert_size",
+      "lifetime": "model lifetime",
+      "path": "whole host expert tensor / MoE cache source",
+      "resident_execution_impact": "primary integration gap; fixed GPU expert banks alone are not a lazy random-access disk provider"
+    },
+    {
+      "current_bound": "formula-bounded device memory for selected slots",
+      "evidence": "src/llama-moe-cache.cpp:487-499 sizes banks as expert row stride*(slots+n_zero+1) plus scales/alignment",
+      "lifetime": "cache lifetime",
+      "path": "MoE device banks",
+      "resident_execution_impact": "useful bounded destination design, but source side still assumes full host expert tensor storage"
+    },
+    {
+      "current_bound": "context-shaped allocation; not disk-backed eviction in current integration",
+      "evidence": "src/llama-memory.cpp:73-110 allocates real backend buffers for cache tensors and reports backend-buffer sizes",
+      "lifetime": "context/request lifetime",
+      "path": "KV / recurrent cache / scratch",
+      "resident_execution_impact": "strict RAM/VRAM ledger must include tensor-derived BF16 reference 23040 B/token and owner q4 layout warning 7200 B/token as distinct references"
+    },
+    {
+      "current_bound": "current C++ double-width is 5120*T across 10 layers; compact distinct-slot hypothesis is 2560*(T+ceil(T/4))",
+      "evidence": "src/llama-memory-hybrid-idx.cpp:56 sets full row width to indexer_head_size*indexer_kpool_row; src/models/qwen4exp.cpp:81 sets indexer_kpool_row=2 raw|pooled; Python qsa_compact_slots.py implements distinct raw and pooled arenas with exact mapping/rollback controls",
+      "lifetime": "context/request lifetime",
+      "path": "QSA indexer slots",
+      "resident_execution_impact": "byte formulas verified in Python controls, but no ggml/CUDA/Vulkan integration or full-model token control yet"
+    },
+    {
+      "current_bound": "explicit bounded prototype cache; exact sparse owner-format control passes",
+      "evidence": "llama.cpp src/models/qwen4exp.cpp:218 marks the current full-width PLE embedding TENSOR_READ_LAZY, but src/llama-model-loader.cpp:1678 says lazy reads require mmap; runtime/boom_final/tools/ple_lazy_index.py instead parses owner PLERC1 header/manifest once, binary-searches sparse directory through two fixed pages, caches codebooks with explicit head cap and reads payload rows through bounded random-access direct I/O",
+      "lifetime": "mixed: metadata cache lifetime plus per-token row lookups",
+      "path": "PLE index",
+      "resident_execution_impact": "metadata bytes are included; codebook cache size strongly affects logical I/O and must be budgeted honestly"
+    },
+    {
+      "current_bound": "unproven",
+      "evidence": "direct providers report fallback_events=0 and buffered_read_bytes=0 for Linux O_DIRECT runs, but this worker did not measure Windows file-backed resident pages or physical device sectors",
+      "lifetime": "kernel-controlled",
+      "path": "page cache / file-backed resident memory",
+      "resident_execution_impact": "strict 2 GiB RAM gate remains unproven until attributable file-backed/page-cache accounting is measured on Windows"
+    }
+  ],
+  "boundary": "Linux cloud process evidence plus pinned llama.cpp source audit; not Windows/RX570 proof and not full-model execution",
+  "created_utc": "2026-12-12T14:49:08.806755+00:00",
+  "io_microbench_linux_control": {
+    "boundary": "Linux synthetic file microbench; process read bytes are Linux /proc attribution, not Windows or physical-sector proof",
+    "direct_io": true,
+    "patterns": {
+      "random": {
+        "alignment_padding_bytes": 4194304,
+        "logical_mib_per_second": 144.46438002705463,
+        "logical_read_bytes": 67108864,
+        "process_read_bytes_delta": 71303168,
+        "stage_allocated_peak_bytes": 1048576,
+        "system_read_request_bytes": 71303168,
+        "whole_machine_disk_read_bytes_delta_noisy_upper_bound": 142606336
+      },
+      "sequential": {
+        "alignment_padding_bytes": 0,
+        "logical_mib_per_second": 283.66374760034927,
+        "logical_read_bytes": 67108864,
+        "process_read_bytes_delta": 67108864,
+        "stage_allocated_peak_bytes": 1048576,
+        "system_read_request_bytes": 67108864,
+        "whole_machine_disk_read_bytes_delta_noisy_upper_bound": 134217728
+      }
+    },
+    "roundtrip_pass": true,
+    "status": "PASS"
+  },
+  "measured_streamed_prototype": {
+    "balanced_configuration": {
+      "controlled_resident_bound_bytes": 3035136,
+      "exact_final_logits_bitwise": true,
+      "exact_token_sequence": true,
+      "expert_cache": {
+        "capacity_bytes": 1572864,
+        "evicted_bytes": 0,
+        "evictions": 0,
+        "failures": 0,
+        "free_slots": 0,
+        "hits": 33,
+        "loaded_bytes": 1572864,
+        "misses": 2,
+        "peak_resident_slots": 2,
+        "resident_entries": 2,
+        "slot_bytes": 786432,
+        "slot_count": 2,
+        "waiters": 0,
+        "waits": 0
+      },
+      "failure_injection": {
+        "error": "injected full-path provider failure",
+        "reads_before_failure": 1,
+        "status": "PASS_FAIL_CLOSED"
+      },
+      "gguf_read_accounting": {
+        "alignment_padding_bytes": 254976,
+        "buffered_read_bytes": 0,
+        "direct_read_bytes": 1994752,
+        "fallback_events": 0,
+        "logical_read_bytes": 1739776,
+        "read_syscalls": 64,
+        "stage_allocated_peak_bytes": 65536,
+        "stage_allocations": 1,
+        "system_read_request_bytes": 1994752,
+        "system_read_returned_bytes": 1994752,
+        "zero_fill_bytes": 0
+      },
+      "linux_process_peak_rss_bytes_including_python": 44957696,
+      "ple_index": {
+        "codebook_bytes_read": 1056768,
+        "codebook_evictions": 0,
+        "codebook_hits": 544,
+        "codebook_misses": 16,
+        "directory_bytes_read": 614400,
+        "directory_page_cap": 2,
+        "directory_page_evictions": 148,
+        "directory_page_hits": 5915,
+        "directory_page_misses": 150,
+        "format": "PLE_RC1_SPARSE_BOUNDED",
+        "header_bytes_read": 4096,
+        "index_reader_resident_bound_bytes": 1069056,
+        "manifest_bytes_read": 1573,
+        "metadata_head_cap": 16,
+        "payload_bytes_read": 9520,
+        "payload_cache_hits": 0,
+        "row_count": 832,
+        "row_lookups": 560
+      },
+      "ple_read_accounting": {
+        "alignment_padding_bytes": 2370256,
+        "buffered_read_bytes": 0,
+        "direct_read_bytes": 4055040,
+        "fallback_events": 0,
+        "logical_read_bytes": 1684784,
+        "read_syscalls": 743,
+        "stage_allocated_peak_bytes": 65536,
+        "stage_allocations": 1,
+        "system_read_request_bytes": 4055040,
+        "system_read_returned_bytes": 4055040,
+        "zero_fill_bytes": 0
+      },
+      "status": "PASS_SYNTHETIC_EXACT_CONTROL_NOT_MODEL_QUALITY_OR_SPEED",
+      "total_buffered_read_bytes": 0,
+      "total_direct_read_bytes": 6049792,
+      "total_fallback_events": 0,
+      "total_logical_read_bytes": 3424560,
+      "wall_seconds": 0.41798023100000137
+    },
+    "thrashing_configuration": {
+      "controlled_resident_bound_bytes": 1456128,
+      "exact_final_logits_bitwise": true,
+      "exact_token_sequence": true,
+      "expert_cache": {
+        "capacity_bytes": 786432,
+        "evicted_bytes": 13369344,
+        "evictions": 17,
+        "failures": 0,
+        "free_slots": 0,
+        "hits": 17,
+        "loaded_bytes": 14155776,
+        "misses": 18,
+        "peak_resident_slots": 1,
+        "resident_entries": 1,
+        "slot_bytes": 786432,
+        "slot_count": 1,
+        "waiters": 0,
+        "waits": 0
+      },
+      "failure_injection": {
+        "error": "injected full-path provider failure",
+        "reads_before_failure": 1,
+        "status": "PASS_FAIL_CLOSED"
+      },
+      "gguf_read_accounting": {
+        "alignment_padding_bytes": 1106944,
+        "buffered_read_bytes": 0,
+        "direct_read_bytes": 15429632,
+        "fallback_events": 0,
+        "logical_read_bytes": 14322688,
+        "read_syscalls": 272,
+        "stage_allocated_peak_bytes": 65536,
+        "stage_allocations": 1,
+        "system_read_request_bytes": 15429632,
+        "system_read_returned_bytes": 15429632,
+        "zero_fill_bytes": 0
+      },
+      "linux_process_peak_rss_bytes_including_python": 43479040,
+      "ple_index": {
+        "codebook_bytes_read": 36986880,
+        "codebook_evictions": 556,
+        "codebook_hits": 0,
+        "codebook_misses": 560,
+        "directory_bytes_read": 614400,
+        "directory_page_cap": 2,
+        "directory_page_evictions": 148,
+        "directory_page_hits": 5915,
+        "directory_page_misses": 150,
+        "format": "PLE_RC1_SPARSE_BOUNDED",
+        "header_bytes_read": 4096,
+        "index_reader_resident_bound_bytes": 276480,
+        "manifest_bytes_read": 1573,
+        "metadata_head_cap": 4,
+        "payload_bytes_read": 9520,
+        "payload_cache_hits": 0,
+        "row_count": 832,
+        "row_lookups": 560
+      },
+      "ple_read_accounting": {
+        "alignment_padding_bytes": 4319952,
+        "buffered_read_bytes": 0,
+        "direct_read_bytes": 41934848,
+        "fallback_events": 0,
+        "logical_read_bytes": 37614896,
+        "read_syscalls": 1831,
+        "stage_allocated_peak_bytes": 65536,
+        "stage_allocations": 1,
+        "system_read_request_bytes": 41934848,
+        "system_read_returned_bytes": 41934848,
+        "zero_fill_bytes": 0
+      },
+      "status": "PASS_SYNTHETIC_EXACT_CONTROL_NOT_MODEL_QUALITY_OR_SPEED",
+      "total_buffered_read_bytes": 0,
+      "total_direct_read_bytes": 57364480,
+      "total_fallback_events": 0,
+      "total_logical_read_bytes": 51937584,
+      "wall_seconds": 1.0176671159997568
+    },
+    "tradeoff": {
+      "controlled_resident_bound_increase_bytes": 1579008,
+      "logical_read_reduction_bytes": 48513024,
+      "meaning": "larger fixed slot/codebook arenas trade bounded resident memory for much lower repeated random reads; neither configuration is a strict full-model budget proof",
+      "wall_time_ratio_balanced_over_thrashing": 0.41072392379444955
+    }
+  },
+  "missing_proof": [
+    "full qwen4exp graph integration using lazy provider rather than complete host expert tensors",
+    "Windows Job Object hard-cap validation under exclusive Local Hands lease",
+    "Windows unbuffered aligned I/O and measurable read attribution",
+    "file-backed/page-cache/PSS attribution on Windows",
+    "physical SSD sector measurement and <=100 MB/s throttling",
+    "RX570/Vulkan VRAM, driver buffer and PCIe attribution",
+    "compressed/offloaded KV placement and full 128K-1M/10-concurrent execution",
+    "BF16-quality statistical noninferiority and 100+ accepted output tok/s"
+  ],
+  "qsa_compact_byte_controls": {
+    "1048576": {
+      "compact_raw_plus_pooled_bytes_per_active_sequence_all_qsa_layers": 3355443200,
+      "current_cpp_double_width_bytes_per_active_sequence_all_qsa_layers": 5368709120,
+      "formula_compact": "2560*(T+ceil(T/4)) for 10 QSA layers, 128 f16 values per row",
+      "formula_current": "5120*T for 10 QSA layers because qwen4exp sets indexer_kpool_row=2",
+      "saving_bytes": 2013265920
+    },
+    "131072": {
+      "compact_raw_plus_pooled_bytes_per_active_sequence_all_qsa_layers": 419430400,
+      "current_cpp_double_width_bytes_per_active_sequence_all_qsa_layers": 671088640,
+      "formula_compact": "2560*(T+ceil(T/4)) for 10 QSA layers, 128 f16 values per row",
+      "formula_current": "5120*T for 10 QSA layers because qwen4exp sets indexer_kpool_row=2",
+      "saving_bytes": 251658240
+    }
+  },
+  "schema": "qwen4boom.resident-allocation-audit.v1",
+  "status": "PARTIAL_PROTOTYPE_MEASURED_NOT_FULL_LLAMA_INTEGRATION"
+}
