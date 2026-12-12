@@ -1,0 +1,11 @@
+{
+  "boundary": "synthetic random checkpoint; numeric noise expectations differ for real weights; not a quality measurement",
+  "finding_1_root_cause": "naive llama-quantize Q4_K_M produces a broken qwen4exp model: 2D norm-like tensors used in elementwise ggml_mul (blk.*.ple_norm_conv/key/query.weight) get quantized to Q4_K and ggml binary_op fails closed with unsupported types dst f32 src0 f32 src1 q4_K in BOTH dense and packed paths \u2014 pre-existing incompatibility, not packed-specific",
+  "finding_2_recipe_fix": "llama-quantize --tensor-type \"norm*=F32\" keeps norm-pattern tensors unquantized; resulting model loads and runs end-to-end quantized in both dense and packed paths",
+  "finding_3_quantized_numerics": "on q4km-normf32 synthetic model: direct tie/attention units pass; initial logits dense-vs-packed max_abs 2.24e-08 (35/128 bitwise, closer than F32 control); but rollback max_abs 4.03e-04, copy 3.10e-04, mixed 2.73e-05 exceed F32-derived tolerance \u2014 UNRESOLVED whether benign fp-reordering amplification through recurrent delta-net state or packed rollback-state corruption; dense-vs-dense isolation control not yet implemented",
+  "generated_utc": "2026-12-12T22:35:00Z",
+  "model_sha256": "b8eedb09cd72bffc48364a4c24863b2dcdae86ff4d8c4f1ff3e0655f504be651",
+  "model_size_bytes": 10338944,
+  "quantize_command": "llama-quantize --tensor-type \"norm*=F32\" <in.gguf> <out.gguf> Q4_K_M",
+  "schema": "qwen4boom.quantized-q4-validation.v1"
+}
