@@ -1,52 +1,33 @@
 {
-  "schema": "qwen4boom.combined-llama-patch-manifest.v1",
-  "updated_utc": "2026-12-12T20:21:25Z",
-  "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
   "current_patch": {
-    "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-    "sha256": "5bb162dc311b7cf61f573c5289995d36c213a1f2ef571ffb6a92fedc3b4d8884",
-    "size_bytes": 187397,
     "linux_incremental_build": {
+      "scope": "compact QSA ggml memory integration, long-context allocation probe, streaming top-k algorithm prototype and additive text-token M-RoPE shift controls; regression suite passes on tiny synthetic CPU cases; not backend parity/fault-injection/target proof",
+      "status": "PASS_COMPILE_AND_CPU_SYNTHETIC_CONTROLS",
       "targets": [
         "llama-completion",
         "test-qsa-compact",
         "test-qsa-memory-scaling",
-        "test-llama-context"
-      ],
-      "status": "PASS_COMPILE_AND_CPU_SYNTHETIC_CONTROLS",
-      "scope": "compact QSA ggml memory integration plus long-context allocation probe; rollback/shared/replay pass and 16-token output unchanged after duplicate pooled arena fix; not backend parity/fault-injection proof"
+        "test-llama-context",
+        "test-qsa-streaming-topk",
+        "test-qsa-shift",
+        "test-llama-archs"
+      ]
     },
-    "windows_avx2_vulkan_build": {
-      "status": "STALE_NEEDS_REBUILD",
-      "scope": "no Windows build or RX570 validation was performed for this patch"
-    }
-  },
-  "previous_patch": {
     "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-    "sha256": "e32dfce92a2644b9633b0362e8f7a9d1e25cf0924e94efb6eeeab707a8125d42",
-    "size_bytes": 158264,
-    "linux_incremental_build": {
-      "targets": [
-        "llama-completion",
-        "test-qsa-compact",
-        "test-llama-context"
-      ],
-      "status": "PASS_COMPILE_AND_CPU_SYNTHETIC_CONTROLS",
-      "scope": "compact QSA ggml memory/graph prototype; rollback/shared/replay context tests pass and 16-token synthetic checkpoint output matches the pre-compact baseline exactly; not backend parity/fault-injection proof"
-    },
+    "sha256": "8f0f3e7ec893e7a1e7778a9bc48f395463430fa21181a50adad1cbc407f69de2",
+    "size_bytes": 201355,
     "windows_avx2_vulkan_build": {
-      "status": "STALE_NEEDS_REBUILD",
-      "scope": "no Windows build or RX570 validation was performed for this patch"
+      "scope": "no Windows build or RX570 validation was performed for this patch",
+      "status": "STALE_NEEDS_REBUILD"
     }
   },
-  "delta_20261212_windows_streaming_fix": [
-    "tests/test-llama-moe-stream.cpp: use _putenv_s on Windows and setenv/unsetenv elsewhere so the full Windows build does not fail on POSIX-only environment functions",
-    "src/llama-model.cpp memory_breakdown no_alloc path: skip externally streamed tensor contexts that intentionally own no backend weight buffer instead of asserting bufs.size()==1",
-    "tests/CMakeLists.txt: build test-llama-moe-stream only on non-Windows because it links non-exported llama_file/model internals and cannot link against the Windows DLL build",
-    "llama-moe-cache.cpp: streamed-expert no-slot-map errors now report n_tokens, n_expert_used, max_batch, slot-map length, cache group and group slots for layer-39 diagnosis",
-    "llama-graph.cpp: build_moe_ffn returns an empty [n_embd,0] tensor for zero-token inputs, fixing qwen4exp last-layer output-crop microbatches that otherwise make streamed MoE cache lookup fail at layer 39"
+  "delta_20261212_compact_qsa_ggml": [
+    "qwen4exp indexer raw keys are written as single-width rows instead of concatenating a zero pooled half",
+    "pooled keys move into separate per-layer ggml tensors addressed by stable compact pool row IDs",
+    "fixed-shape scatter padding uses bounded scratch rows after the live pooled arena, with scratch bounded by n_ubatch/kpool+n_seq_max and padded pool count",
+    "llama_qsa_compact_assign_pool_rows preserves rows by raw-member-cell tuple, deduplicates shared pools, frees removed rows deterministically and fails closed on malformed/overflow inputs",
+    "unit/context/synthetic checkpoint controls are recorded in results/boom_final/qsa_ggml_compact_1797150000/qsa_ggml_compact_measurements.json"
   ],
-  "known_runtime_boundary": "Compact QSA and long-context measurements are CPU tiny-synthetic allocation controls. Exact dense 1M/10x128K projections fail strict memory budgets before weights. This patch does not prove CUDA/Vulkan kernels, Windows/RX570 residency, full-model memory, 128K-1M quality, concurrency, speed, state migration or final strict gates.",
   "delta_20261212_decode_exception_failclosed": [
     "llama-context.cpp: catch exceptions escaping process_ubatch during memory apply/graph input setup/compute orchestration, attempt the existing failed-ubatch memory rollback, poison the context and return -4 instead of silently reusing potentially inconsistent memory",
     "llama-context.h: decode_memory_poisoned makes subsequent decode calls fail closed",
@@ -56,12 +37,11 @@
     "llama-mmap.cpp: on Linux probe 4096/2048/1024/512-byte direct reads instead of trusting st_blksize; measured cloud probe showed 512-byte O_DIRECT works while st_blksize was 4096",
     "primitive enables future fine-grained expert layouts; measured random k320 pattern request bytes fell 8.17% versus hypothetical 4096-byte alignment but still save only about 7.7% expert-pair bytes in current q3_K layout"
   ],
-  "delta_20261212_compact_qsa_ggml": [
-    "qwen4exp indexer raw keys are written as single-width rows instead of concatenating a zero pooled half",
-    "pooled keys move into separate per-layer ggml tensors addressed by stable compact pool row IDs",
-    "fixed-shape scatter padding uses bounded scratch rows after the live pooled arena, with scratch bounded by n_ubatch/kpool+n_seq_max and padded pool count",
-    "llama_qsa_compact_assign_pool_rows preserves rows by raw-member-cell tuple, deduplicates shared pools, frees removed rows deterministically and fails closed on malformed/overflow inputs",
-    "unit/context/synthetic checkpoint controls are recorded in results/boom_final/qsa_ggml_compact_1797150000/qsa_ggml_compact_measurements.json"
+  "delta_20261212_mrope_qsa_shift": [
+    "llama_kv_cache seq_add now supports additive uniform shifts for text-token M-RoPE cells by expanding the shift vector across the first three M-RoPE planes and using ggml_rope_multi for cached K rotation; embedding cells fail closed",
+    "qwen4exp compact pooled indexer keys are recomputed with the shifted scalar position in the first three M-RoPE planes and zero in the fourth plane, matching text-token batch expansion",
+    "the pooled-cache scatter output is explicitly used as the gather source so fixed-shape scatter ordering is a graph dependency",
+    "test-qsa-shift proves raw indexer rows bitwise unchanged and recomputed pooled rows bitwise equal to a fresh positions-0 reference; qwen4exp/qwen3vl/qwen2vl/glm4 kv-shift controls pass on CPU"
   ],
   "delta_20261212_qsa_longctx_measurement": [
     "tests/test-qsa-memory-scaling.cpp measures exact ggml attention/recurrent/indexer tensor bytes, backend buffer bytes, scheduler compute reservation, RSS and peak RSS for 2K/8K/32K/128K/1M and 10x128K synthetic contexts",
@@ -69,5 +49,38 @@
     "llama_memory_hybrid_idx passes is_indexer=true for the indexer cache",
     "llama_kv_cache exposes get_v_storage for memory attribution probes",
     "results/boom_final/qsa_longctx_1797150000 contains machine-readable measured cases, derived real-scale budget projections and cloud_resources"
-  ]
+  ],
+  "delta_20261212_windows_streaming_fix": [
+    "tests/test-llama-moe-stream.cpp: use _putenv_s on Windows and setenv/unsetenv elsewhere so the full Windows build does not fail on POSIX-only environment functions",
+    "src/llama-model.cpp memory_breakdown no_alloc path: skip externally streamed tensor contexts that intentionally own no backend weight buffer instead of asserting bufs.size()==1",
+    "tests/CMakeLists.txt: build test-llama-moe-stream only on non-Windows because it links non-exported llama_file/model internals and cannot link against the Windows DLL build",
+    "llama-moe-cache.cpp: streamed-expert no-slot-map errors now report n_tokens, n_expert_used, max_batch, slot-map length, cache group and group slots for layer-39 diagnosis",
+    "llama-graph.cpp: build_moe_ffn returns an empty [n_embd,0] tensor for zero-token inputs, fixing qwen4exp last-layer output-crop microbatches that otherwise make streamed MoE cache lookup fail at layer 39"
+  ],
+  "known_runtime_boundary": "Compact QSA and long-context measurements are CPU tiny-synthetic allocation controls. Exact dense 1M/10x128K projections fail strict memory budgets before weights. This patch does not prove CUDA/Vulkan kernels, Windows/RX570 residency, full-model memory, 128K-1M quality, concurrency, speed, state migration or final strict gates.",
+  "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+  "previous_patch": {
+    "linux_incremental_build": {
+      "scope": "compact QSA ggml memory integration, long-context allocation probe, streaming top-k algorithm prototype and additive text-token M-RoPE shift controls; regression suite passes on tiny synthetic CPU cases; not backend parity/fault-injection/target proof",
+      "status": "PASS_COMPILE_AND_CPU_SYNTHETIC_CONTROLS",
+      "targets": [
+        "llama-completion",
+        "test-qsa-compact",
+        "test-qsa-memory-scaling",
+        "test-llama-context",
+        "test-qsa-streaming-topk",
+        "test-qsa-shift",
+        "test-llama-archs"
+      ]
+    },
+    "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+    "sha256": "5bb162dc311b7cf61f573c5289995d36c213a1f2ef571ffb6a92fedc3b4d8884",
+    "size_bytes": 187397,
+    "windows_avx2_vulkan_build": {
+      "scope": "no Windows build or RX570 validation was performed for this patch",
+      "status": "STALE_NEEDS_REBUILD"
+    }
+  },
+  "schema": "qwen4boom.combined-llama-patch-manifest.v1",
+  "updated_utc": "2026-12-12T21:13:30.070695Z"
 }
