@@ -353,10 +353,21 @@ index 8de28ed38..ff2fd0730 100644
              moe_cache = std::make_unique<llama_moe_cache>(model, model.no_alloc(), backend_ptrs, backend_buft, cparams.moe_cache_size, cparams.moe_cache_cpu_share);
          }
 diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
-index e14fd2a86..000c0d2df 100644
+index e14fd2a86..7171e3a27 100644
 --- a/src/llama-graph.cpp
 +++ b/src/llama-graph.cpp
-@@ -2732,6 +2732,45 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
+@@ -2435,6 +2435,10 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
+     const int64_t n_tokens = cur->ne[1];
+     const bool weight_before_ffn = arch == LLM_ARCH_LLAMA4; // for llama4, we apply the sigmoid-ed weights before the FFN
+ 
++    if (n_tokens == 0) {
++        return ggml_new_tensor_2d(ctx0, cur->type, n_embd, 0);
++    }
++
+     ggml_tensor * logits = nullptr;
+ 
+     if (probs_in == nullptr) {
+@@ -2732,6 +2736,45 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
                  GGML_ABORT("fatal error");
          }
  

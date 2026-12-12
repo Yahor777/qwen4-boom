@@ -1,7 +1,7 @@
 {
   "schema": "qwen4boom.windows-streaming-rx570.v1",
   "created_utc": "2026-12-12T17:38:00Z",
-  "status": "DIRECT_IO_LOAD_AND_CACHE_PATH_MEASURED_BUT_ZERO_OUTPUT_TOKENS_LAYER39_SLOTMAP_FAILURE",
+  "status": "FIRST_STREAMED_EXPERT_TOKENS_GENERATED_AFTER_ZERO_TOKEN_MOE_FIX_DEVELOPMENT_DIAGNOSTIC_ONLY",
   "hardware_boundary": "Windows/RX570/Vulkan development diagnostic only. This is not final strict-gate acceptance and not a speed result.",
   "build": {
     "source": "E:/qwen4-boom-llama.cpp-stream-worktree at pinned llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523 plus combined local patch",
@@ -85,11 +85,12 @@
     "guard": "physical RSS cap 6 GiB, system available-memory stop threshold 5 GiB, disk-free threshold 40 GiB, Job Object assigned; 8 GiB job commit ceiling used only because Windows commit mixes Vulkan/driver allocations and RSS remained below 4.03 GiB"
   },
   "interpretation": [
-    "Unbuffered direct-I/O loading is real on Windows: buffered fallback is zero and global file-cache telemetry does not increase.",
-    "Dense/non-expert weights still cost about 5.30 GiB of logical reads at load before any token; strict SSD and startup constraints remain far away.",
-    "The MoE cache design currently thrashes catastrophically for prefill: 396 slots at 512 MiB are only 1.2 tokens worth across 40 layers, and 1331.6 MiB was uploaded before failure with zero hits.",
-    "The layer-39 slot-map failure is structural/runtime-integration, not explained merely by increasing cache from 512 MiB to 1 GiB.",
-    "No output token was produced, so there is no RX570 generation speed measurement yet."
+    "The layer-39 blocker is fixed well enough for first end-to-end streamed-expert token generation on Windows/RX570.",
+    "This is not a speed success: only about 2.1 reported generation tokens/s in a tiny development diagnostic.",
+    "Expert traffic is enormous even after the fix: 5272.27 MiB uploaded during a tiny completion, with only 2.5 tokens worth of cache slots.",
+    "Dense/non-expert direct-I/O load plus streamed expert traffic produced about 10.87 GB process read bytes for the verbose run; strict SSD/RAM gates remain far away.",
+    "Peak RSS stayed around 4.02 GiB in the relaxed development envelope; private commit around 7.59 GiB is not yet correctly attributed between RAM and driver/device memory.",
+    "Physical PDH counters read zero in the successful runs despite nonzero process I/O, so the selected disk instance or counter attribution must be rechecked before using those fields."
   ],
   "artifacts": [
     "smoke_stream_b2_cache1024_guard.json",
@@ -98,6 +99,45 @@
     "io_ledger.json",
     "diag_cache512_verbose_stderr.log",
     "diag_cache512_verbose_guard.json",
-    "smoke_stream_cache512_stdout.log"
-  ]
+    "smoke_stream_cache512_stdout.log",
+    "smoke_stream_zero_token_fix_stdout.log",
+    "smoke_stream_zero_token_fix_stderr.log",
+    "smoke_stream_zero_token_fix_guard.json",
+    "io_ledger_zero_token_fix.json",
+    "smoke_stream_zero_verbose_stdout.log",
+    "smoke_stream_zero_verbose_stderr.log",
+    "smoke_stream_zero_verbose_guard.json"
+  ],
+  "updated_utc": "2026-12-12T18:20:00Z",
+  "zero_token_root_cause_and_fix": {
+    "diagnostic_error_before_fix": "layer 39 no slot map (n_tokens=0, n_expert_used=8, max_batch=32, slot_map_len=256, group=0, group_slots=793)",
+    "root_cause": "qwen4exp crops the last trunk layer to inp_out_ids; intermediate prefill microbatches can have zero output rows, so the final-layer MoE was constructed with n_tokens=0 and the MoE cache intentionally returned no slot map",
+    "experimental_fix": "llm_graph_context::build_moe_ffn returns an empty [n_embd,0] tensor immediately when n_tokens == 0",
+    "correctness_scope": "mathematical no-op for empty output rows; independently still needs normal-mode exact regression and cross-architecture review"
+  },
+  "first_successful_streamed_generation": {
+    "command_shape": "llama-cli hybrid model, prompt 2+2=, n=4, ctx=512, batch=2, ubatch=2, ngl=all, fit=off, load-mode=dio, moe-cache-mib=1024, temp=0, top-k=1",
+    "output": "[Start thinking]\\n\\nThe user asks \"",
+    "reported_prompt_tps": 2.7,
+    "reported_generation_tps": 2.1,
+    "output_tokens_requested": 4,
+    "wall_seconds_verbose_run": 19.211797199997818,
+    "peak_rss_bytes": 4024176640,
+    "peak_private_bytes": 7592480768,
+    "process_read_bytes_last_live_sample": 10872573799,
+    "system_cache_last_minus_initial_bytes": -475721728,
+    "note": "development-only RX570/Vulkan diagnostic, not final speed/resource acceptance"
+  },
+  "first_success_moe_cache_verbose": {
+    "cache_mib": 1023.52,
+    "host_experts_mib": 13200.0,
+    "slots": 793,
+    "slots_percent": 7.7,
+    "tokens_worth_reported": 2.5,
+    "hits": 4381,
+    "misses": 4090,
+    "hit_rate_percent": 51.72,
+    "uploaded_mib": 5272.27,
+    "streamed_expert_reads": 8135
+  }
 }
