@@ -1,0 +1,175 @@
+{
+  "artifacts": {
+    "combined_llama_patch": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+    "combined_patch_manifest": "runtime/boom_final/patches/COMBINED_PATCH_MANIFEST.json",
+    "context_test_log": "results/boom_final/qsa_ggml_compact_1797150000/qsa_context_tests.log",
+    "decision": "results/boom_final/qsa_ggml_compact_1797150000/DECISION.md",
+    "incremental_compact_qsa_patch": "runtime/boom_final/patches/llama-qsa-compact-ggml.patch",
+    "integration_interface": "runtime/boom_final/qsa_compact_kv_interface.json",
+    "measurement": "results/boom_final/qsa_ggml_compact_1797150000/qsa_ggml_compact_measurements.json",
+    "memory_verbose_logs": [
+      "results/boom_final/qsa_ggml_compact_1797150000/qsa_ctx8192_verbose.log",
+      "results/boom_final/qsa_ggml_compact_1797150000/qsa_ctx256_verbose.log",
+      "results/boom_final/qsa_ggml_compact_1797150000/qsa_ctx256_np4_verbose.log"
+    ]
+  },
+  "base_model": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+  "branch_or_worktree": "devin/boom-worker-qsaggml-1797150000 /home/ubuntu/repos/qwen4-boom-qsaggml-1797150000",
+  "build_flags": {
+    "cuda_vulkan_toolchain_downloads": "none",
+    "gpu_layers": 0,
+    "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+    "platform": "cloud Linux x86_64 CPU"
+  },
+  "byte_ledger": {
+    "kpool": 4,
+    "pooled_addressing": "stable compact pool row ID*256 per layer",
+    "qsa_layer_scaling": "the synthetic checkpoint has one indexer layer; multiply per-layer measured values by 10 only as an analytical projection, not as a measurement",
+    "raw_addressing": "global flattened cache cell*256 per layer",
+    "reference_boundary": "BF16 23040 B/token and owner q4 7200 B/token remain distinct total KV/indexer references; this artifact measures only indexer layout storage",
+    "row_bytes": 256,
+    "scratch_rows": "implementation-only fixed-shape scatter padding rows after the live arena; included in all measured pooled byte totals",
+    "synthetic_indexer_layers_measured": 1
+  },
+  "commands": {
+    "allocator_unit": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-compact",
+    "baseline_checkpoint": "/tmp/llama-b670-build/bin/llama-completion -m /tmp/boom-test-models/qwen4exp-moe.gguf -p hello -n 16 --no-warmup -ngl 0 --seed 1",
+    "build": "cmake --build /home/ubuntu/repos/llama.cpp-qwen4boom-build --target llama-completion test-qsa-compact -j4",
+    "compact_checkpoint": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/llama-completion -m /tmp/boom-test-models/qwen4exp-moe.gguf -p hello -n 16 --no-warmup -ngl 0 --seed 1",
+    "context_tests": "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-llama-context -m /tmp/boom-test-models/qwen4exp-moe.gguf --test rollback|shared|replay -ngl 0",
+    "memory_verbose": "llama-completion ... -v; exact logs are attached artifacts"
+  },
+  "cpu_affinity_physical_core_method": "not constrained in cloud unit test; no strict core claim",
+  "created_utc": "2026-12-12T19:33:28Z",
+  "decision": "NEEDS_RUNTIME",
+  "execution_cost": {
+    "cloud_vm_cpu_only": true,
+    "downloads": 0,
+    "full_model_execution": false,
+    "gpu_used": false,
+    "windows_execution": false
+  },
+  "failure_injection_results": {
+    "allocator_ambiguous_previous_row_ownership": "fail closed",
+    "allocator_capacity_overflow": "fail closed",
+    "allocator_empty_key": "fail closed",
+    "allocator_previous_row_out_of_range": "fail closed",
+    "allocator_zero_capacity_with_keys": "fail closed",
+    "backend_fault_injection": "not duplicated; Devin4-owned"
+  },
+  "guard_enforcement_mechanism": "not exercised; compact QSA cloud CPU integration does not run Windows or a full model",
+  "guard_proven_before_full_model": true,
+  "hashes": {
+    "results/boom_final/qsa_ggml_compact_1797150000/DECISION.md": "bafb273866a3038abac4e7707787b30cd4802610497ca6f98918b6690e5d09c9",
+    "results/boom_final/qsa_ggml_compact_1797150000/qsa_context_tests.log": "7245a3d4201e19e45e1fd960e6789f611aac7bcc2584d9250ceb045f40924e08",
+    "results/boom_final/qsa_ggml_compact_1797150000/qsa_ctx256_np4_verbose.log": "a66715d93b2a7b8a954e9256979a9f938b73b83bf43fdc8f1f3585c0530a7a7e",
+    "results/boom_final/qsa_ggml_compact_1797150000/qsa_ctx256_verbose.log": "9ff436702342b37e96ddeb143bb5147f4cf2342ba168b2d22537318d18c6e4fa",
+    "results/boom_final/qsa_ggml_compact_1797150000/qsa_ctx8192_verbose.log": "c8fa3bde5739c0d7c8ccb3e9b90ed54f63825037bb16fcf990820ffb418fd164",
+    "results/boom_final/qsa_ggml_compact_1797150000/qsa_ggml_compact_measurements.json": "859a0f10cf60a856a01239049ca1d994d21e5b1555925a790f4b5c4b56c23eb8",
+    "runtime/boom_final/patches/COMBINED_PATCH_MANIFEST.json": "bb5bd3f88bbf909ed8a11aeda911d942d9cff8579d0d74c9aaef6d78866bafc1",
+    "runtime/boom_final/patches/llama-qsa-compact-ggml.patch": "5912a14e4bc6decb99dcc84045ccc993e8e447f01e6e7a984f0d48921fd702b6",
+    "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch": "e32dfce92a2644b9633b0362e8f7a9d1e25cf0924e94efb6eeeab707a8125d42",
+    "runtime/boom_final/qsa_compact_kv_interface.json": "ec3936eb992d320f32df3b0fc25ef3b27d5cd308acfbe2471f04ef3413ac81ba"
+  },
+  "hypothesis": "Compact QSA can be integrated into the real ggml memory object as separate raw and pooled tensors: raw rows remain addressed by global cache cell, pooled rows use stable compact row IDs keyed by their raw member cells, and fixed-shape scatter padding can be confined to bounded scratch rows without changing exact accepted output tokens on a tiny same-checkpoint CPU control.",
+  "limitations": [
+    "CPU-only tiny synthetic checkpoint with one indexer layer; not full qwen4exp scale.",
+    "No CUDA/Vulkan backend execution, Windows/RX570 validation, physical SSD/VRAM/core attribution or strict gate evidence.",
+    "No 128K-1M allocation, ten concurrent active requests, throughput measurement or quality evaluation.",
+    "Pre-compact state migration/compatibility is not validated because raw indexer row width changed; compact-build state roundtrip is covered by the replay context control.",
+    "Pool-row reassignment is exact but rebuilds assignments by scanning pools; it is not a production incremental allocator performance proof.",
+    "Eager/streamed logits parity and backend fault injection are Devin4-owned and were not duplicated."
+  ],
+  "metrics": {
+    "analytical": {
+      "compact_live_indexer_asymptotic_bytes_per_token_across_10_layers_before_scratch": 3200,
+      "legacy_indexer_bytes_per_token_across_10_layers": 5120,
+      "owner_q4_layout_warning_bytes_per_token_per_sequence": 7200,
+      "scratch_bound": "scratch_total=min(floor(n_ubatch/kpool)+n_seq_max, live_pool_capacity_total_rows+64), rounded up per stream in allocation",
+      "tensor_bf16_upper_reference_bytes_per_token_per_sequence": 23040
+    },
+    "measured": {
+      "context_tests": "rollback/shared/replay 3/3 OK",
+      "memory_cases": [
+        {
+          "compact_total_bytes": 98560,
+          "legacy_double_width_bytes": 131072,
+          "live_rows_total": 64,
+          "name": "ctx256_nseq1",
+          "pooled_bytes": 33024,
+          "raw_bytes": 65536,
+          "rows_per_stream": 129,
+          "saving_bytes": 32512,
+          "scratch_rows_total": 65
+        },
+        {
+          "compact_total_bytes": 2654464,
+          "legacy_double_width_bytes": 4194304,
+          "live_rows_total": 2048,
+          "name": "ctx8192_nseq1",
+          "pooled_bytes": 557312,
+          "raw_bytes": 2097152,
+          "rows_per_stream": 2177,
+          "saving_bytes": 1539840,
+          "scratch_rows_total": 129
+        },
+        {
+          "compact_total_bytes": 345088,
+          "legacy_double_width_bytes": 524288,
+          "live_rows_total": 256,
+          "name": "ctx256_np4_nonunified",
+          "pooled_bytes": 82944,
+          "raw_bytes": 262144,
+          "rows_per_stream": 81,
+          "saving_bytes": 179200,
+          "scratch_rows_total": 68
+        }
+      ],
+      "patch_application_check": "PASS_CLEAN_APPLY after reverting previous combined patch b670 in a temporary tree",
+      "same_checkpoint_output_control": {
+        "baseline_hex": "52735b7d643c6332606e1828245e151b7b",
+        "compact_hex": "52735b7d643c6332606e1828245e151b7b",
+        "prompt": "hello",
+        "result": "TOKEN_MATCH_EXACT_ACCEPTED_OUTPUT_SEQUENCE",
+        "seed": 1,
+        "tokens": 16
+      },
+      "shift_control": "allocator row IDs/keys exact under common order-mode position shift; ggml rotated pooled values must be recomputed, byte equality is not claimed",
+      "shift_runtime_boundary": "public seq_add unsupported for qwen4exp M-RoPE cache (n_pos_per_embd()!=1); shift evidence is allocator key/row-ID exact invariance",
+      "unit_allocator": "test-qsa-compact: OK"
+    }
+  },
+  "ram_attribution_method_including_file_backed_resident_cache": "exact ggml allocation sizes are taken from tensor shapes and debug ledger; no resident-RAM strict-gate claim",
+  "runtime_binaries": [
+    {
+      "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+      "sha256": "e32dfce92a2644b9633b0362e8f7a9d1e25cf0924e94efb6eeeab707a8125d42"
+    },
+    {
+      "path": "runtime/boom_final/patches/llama-qsa-compact-ggml.patch",
+      "sha256": "5912a14e4bc6decb99dcc84045ccc993e8e447f01e6e7a984f0d48921fd702b6"
+    }
+  ],
+  "schema": "qwen4boom.qsa-ggml-compact-handoff.v1",
+  "session_id": "8d85b703a7e7472f9e37da15bb1ce364",
+  "ssd_physical_counter_method": "not applicable; checkpoint load only, no streaming benchmark in this artifact",
+  "status": "INCONCLUSIVE",
+  "stop_thresholds": "not applicable; tiny diagnostic allocations only",
+  "teacher": "Qwen4-35B-A3B BF16",
+  "telemetry_schema": "qwen4boom.qsa-ggml-compact-measurements.v1",
+  "train_val_test": "no training or teacher evaluation; tiny synthetic qwen4exp checkpoint /tmp/boom-test-models/qwen4exp-moe.gguf sha256 d1f9ff89e930b01952b7b80b7c80737a6f768472e70c0267f8e1d86dc1c522fb; CPU-only control, no test-set selection",
+  "unsupported_or_unenforceable_limits": [
+    "VRAM",
+    "physical SSD",
+    "Windows/RX570",
+    "physical core topology",
+    "full model memory",
+    "128K-1M context",
+    "10 concurrent runtime requests",
+    "speed",
+    "quality",
+    "state serialization compatibility"
+  ],
+  "vram_budget_method": "not applicable/not measured; CPU backend only",
+  "worker_role": "devin3"
+}
