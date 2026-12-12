@@ -11,7 +11,8 @@
     "packed_test_log": "results/boom_final/qsa_packed_1797112337/test-qsa-packed.stdout.log",
     "quantized_q4_validation": "results/boom_final/qsa_packed_1797112337/quantized_q4_validation.json",
     "regression": "results/boom_final/qsa_packed_1797112337/qsa_regression_suite_topk2048.json",
-    "reproduction_manifest": "results/boom_final/qsa_packed_1797112337/reproduction_manifest.json"
+    "reproduction_manifest": "results/boom_final/qsa_packed_1797112337/reproduction_manifest.json",
+    "rollback_characterization": "results/boom_final/qsa_packed_1797112337/rollback_characterization.json"
   },
   "base_model": "synthetic qwen4exp-moe.gguf control checkpoint; real target remains Qwen4-35B-A3B teacher-only",
   "branch_or_worktree": "devin/boom-worker-qsapacked-1797112337 based on devin/boom-final-integration-b65086 e947938",
@@ -165,10 +166,10 @@
   "guard_proven_before_full_model": "yes for prior synthetic Windows guard infrastructure as integrated by coordinator, but no new Windows validation and no full model run in this work",
   "hashes": {
     "captured_screen_sha256": "4947d5ab2bae2bc8ab778fa932ac4e4c658917a76a4c769a9ee197b04f3de60d",
-    "full_patch_sha256": "968f5f9b7ed97e8b3aaaecfe63d7331f77987663e654a710fb701ef289da4efb",
-    "incremental_patch_sha256": "51da832630df69d31a70036bc3c072f70d3d4fd31c8b4034f5be49a093e1e49e",
+    "full_patch_sha256": "0fc921bf0988fcf27c6c3f82bb12493a1a0bbaae74b0991b315925bcda978914",
+    "incremental_patch_sha256": "3ca53ed5b54d256a90b0d06705e980320d9ac653c16c0397ba063507f378d9ee",
     "model_topk2048_sha256": "c597524683ee908ba2aed9636d6e85efe87c194ba780cc09e2f3c37edbeb5742",
-    "regression_sha256": "2875a5708d1ab4d5d78c8b6edc4c8e73589f5baf349dbb67acc8bddd5bae410f"
+    "regression_sha256": "56a8e40917bfb9d70e2645f744d983f462d37b15dfa3dc32b085f9747c610a86"
   },
   "hypothesis": "packed streaming top-k selection plus packed per-token attention can replace dense QSA score/mask tensors in the real ggml graph with tolerance-exact outputs and lower compute memory, but naive CPU implementation is slower than dense and compressed retrieval is approximate on diffuse attention",
   "limitations": [
@@ -292,6 +293,7 @@
     },
     "mixed_two_seq_max_abs": 2.14576721e-06,
     "quantized_q4km": "naive quantize FAILS both paths (norm tensors quantized); with norm*=F32 recipe model RUNS quantized; rollback divergence 4e-4 unresolved numerics-vs-bug",
+    "rollback_corrected": "seq_rm partial rollback can return true via recurrent per-token snapshot rollback (rs ring bounded by last ubatch snapshots), yet post-rollback seq_pos_max still reports the pre-rollback position 31 and the M-RoPE batch-init consistency check X < Y rejects redecode at rolled-back positions. Rollback",
     "rollback_max_abs": 1.44634396e-06,
     "same_checkpoint_bitwise": "0/128",
     "same_checkpoint_logits_max_abs": 1.25169754e-06,
@@ -338,19 +340,19 @@
     "full": {
       "apply_check": "PASS on pristine 59b716523f1ba73be12a9f0f51eb4c072b7fa523",
       "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-      "sha256": "968f5f9b7ed97e8b3aaaecfe63d7331f77987663e654a710fb701ef289da4efb",
-      "size_bytes": 237027
+      "sha256": "0fc921bf0988fcf27c6c3f82bb12493a1a0bbaae74b0991b315925bcda978914",
+      "size_bytes": 239225
     },
     "incremental_compact_packed": {
       "apply_check": "PASS on tree with integration full patch applied; contains compact-QSA M-RoPE hardening + packed runtime delta",
       "path": "runtime/boom_final/patches/llama-qsa-compact-packed-runtime.patch",
-      "sha256": "51da832630df69d31a70036bc3c072f70d3d4fd31c8b4034f5be49a093e1e49e",
-      "size_bytes": 67989
+      "sha256": "3ca53ed5b54d256a90b0d06705e980320d9ac653c16c0397ba063507f378d9ee",
+      "size_bytes": 70187
     }
   },
   "ram_attribution_method_including_file_backed_resident_cache": "probe reports process RSS/peak RSS plus exact ggml tensor/backend allocation sizes; it does not attribute unmapped kernel page cache or Windows driver-backed commit",
   "regression": {
-    "sha256": "2875a5708d1ab4d5d78c8b6edc4c8e73589f5baf349dbb67acc8bddd5bae410f",
+    "sha256": "56a8e40917bfb9d70e2645f744d983f462d37b15dfa3dc32b085f9747c610a86",
     "status": "PASS_SYNTHETIC_CPU_REGRESSION_NOT_RUNTIME_OR_TARGET_PROOF",
     "suite": "qsa_regression_suite_topk2048.json",
     "tests": 11
