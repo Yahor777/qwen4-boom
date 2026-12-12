@@ -1,11 +1,11 @@
 {
   "schema": "qwen4boom.combined-llama-patch-manifest.v1",
-  "updated_utc": "2026-12-12T17:35:00Z",
+  "updated_utc": "2026-12-12T17:55:00Z",
   "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
   "current_patch": {
     "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-    "sha256": "cf6657d3af9b6790eb01e2c30ddf03ee1c77b16cb26dda61ba366f1ac63844bf",
-    "size_bytes": 122316,
+    "sha256": "5c0210a4def5f787afd77bb9f6708cc2c9f9a1a0e61268057a24f7e34893509d",
+    "size_bytes": 123251,
     "linux_incremental_build": {
       "targets": [
         "llama-server",
@@ -32,7 +32,8 @@
   "delta_20261212_windows_streaming_fix": [
     "tests/test-llama-moe-stream.cpp: use _putenv_s on Windows and setenv/unsetenv elsewhere so the full Windows build does not fail on POSIX-only environment functions",
     "src/llama-model.cpp memory_breakdown no_alloc path: skip externally streamed tensor contexts that intentionally own no backend weight buffer instead of asserting bufs.size()==1",
-    "tests/CMakeLists.txt: build test-llama-moe-stream only on non-Windows because it links non-exported llama_file/model internals and cannot link against the Windows DLL build"
+    "tests/CMakeLists.txt: build test-llama-moe-stream only on non-Windows because it links non-exported llama_file/model internals and cannot link against the Windows DLL build",
+    "llama-moe-cache.cpp: streamed-expert no-slot-map errors now report n_tokens, n_expert_used, max_batch, slot-map length, cache group and group slots for layer-39 diagnosis"
   ],
   "known_runtime_boundary": "Windows/RX570 streamed-expert execution reaches decode but still produces zero output tokens: layer 39 has no MoE-cache slot map. Direct-I/O loading itself is measured working. See results/boom_final/windows_streaming_rx570_20261212."
 }
