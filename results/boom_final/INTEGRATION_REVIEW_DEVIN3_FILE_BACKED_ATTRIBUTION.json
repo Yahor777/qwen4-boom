@@ -5,7 +5,7 @@
   "source_branch": "devin/boom-worker-fileattrib-1797095900",
   "reviewed_by": "coordinator",
   "created_utc": "2026-12-12T18:32:00Z",
-  "decision": "ACCEPTED_ATTRIBUTION_INFRASTRUCTURE_NOT_WINDOWS_OR_FULL_MODEL_PROOF",
+  "decision": "ACCEPTED_ATTRIBUTION_INFRASTRUCTURE_WITH_WINDOWS_SYNTHETIC_VALIDATION_NOT_FULL_MODEL_PROOF",
   "independent_validation": {
     "handoff_validator": "PASS valid=true on file_backed_attribution_handoff.json",
     "pytest": "PASS 15/15 for tests/test_file_backed_attribution.py plus tests/test_boom_bounded_runtime.py using /home/ubuntu/.local/bin/pytest",
@@ -26,5 +26,14 @@
       "does not by itself prove the strict <=2 GiB final RAM gate"
     ]
   },
-  "integration_scope": "infrastructure needed to measure the lazy-PLE memory breakthrough honestly; not a runtime speed/quality change"
+  "integration_scope": "infrastructure needed to measure the lazy-PLE memory breakthrough honestly; not a runtime speed/quality change",
+  "coordinator_windows_followup": {
+    "status": "PASS_WINDOWS_SYNTHETIC_TARGET_ATTRIBUTION_AFTER_FIX",
+    "artifact": "file_backed_attribution_1797095900/windows_synthetic_validation.json",
+    "fixes": [
+      "kernel32.K32QueryWorkingSetEx export correction",
+      "target path filtering through K32GetMappedFileNameW and QueryDosDevice normalization"
+    ],
+    "result": "target resident mapped bytes exactly 8192 for two touched pages; zero query errors"
+  }
 }

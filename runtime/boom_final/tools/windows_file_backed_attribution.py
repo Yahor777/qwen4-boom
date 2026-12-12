@@ -52,7 +52,7 @@ def implementation_contract() -> dict:
         "status": "UNVALIDATED_WINDOWS_PROTOTYPE_NOT_EXECUTED_ON_WINDOWS",
         "supported_api_inputs": [
             "VirtualQuery/MEMORY_BASIC_INFORMATION Type separates MEM_PRIVATE from MEM_MAPPED/MEM_IMAGE",
-            "K32QueryWorkingSetEx/PSAPI_WORKING_SET_EX_INFORMATION detects resident valid pages in the process working set",
+            "kernel32 K32QueryWorkingSetEx/PSAPI_WORKING_SET_EX_INFORMATION detects resident valid pages in the process working set",
             "K32GetMappedFileNameW can associate MEM_MAPPED regions with a file object when access and naming permit",
         ],
         "attribution_boundary": "resident MEM_PRIVATE is private process memory; resident MEM_MAPPED/MEM_IMAGE is file-backed candidate memory; nonresident system cache remains global/non-attributable",
@@ -64,11 +64,41 @@ def implementation_contract() -> dict:
     }
 
 
-def scan_process_memory(pid: int, *, max_regions: int = 4096) -> dict:
+def dos_device_map() -> dict:
+    """Map NT device prefixes such as \\Device\\HarddiskVolume2 to drive prefixes."""
+    if sys.platform != "win32":
+        return {}
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    out = {}
+    for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        drive = f"{letter}:"
+        buf = ctypes.create_unicode_buffer(1024)
+        n = kernel32.QueryDosDeviceW(drive, buf, len(buf))
+        if n:
+            out[buf.value.rstrip("\x00")] = drive
+    return out
+
+
+def normalize_mapped_path(path: str, devices: dict | None = None) -> str:
+    devices = devices or dos_device_map()
+    for dev, drive in sorted(devices.items(), key=lambda kv: -len(kv[0])):
+        if path.startswith(dev):
+            return drive + path[len(dev):]
+    return path
+
+
+def mapped_file_name(kernel32, handle, address: int) -> str:
+    buf = ctypes.create_unicode_buffer(32768)
+    n = kernel32.K32GetMappedFileNameW(handle, ctypes.c_void_p(address), buf, len(buf))
+    if not n:
+        return ""
+    return buf.value
+
+
+def scan_process_memory(pid: int, *, max_regions: int = 4096, target_path: str = "") -> dict:
     if sys.platform != "win32":
         raise WindowsAttributionError("Windows attribution prototype is implementable but cannot execute on this platform")
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    psapi = ctypes.WinDLL("psapi", use_last_error=True)
     handle = kernel32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid)
     if not handle:
         raise WindowsAttributionError(f"OpenProcess failed: {ctypes.get_last_error()}")
@@ -80,7 +110,13 @@ def scan_process_memory(pid: int, *, max_regions: int = 4096) -> dict:
             "resident_mapped_or_image_bytes": 0,
             "resident_private_bytes": 0,
             "query_errors": 0,
+            "target_resident_mapped_or_image_bytes": 0,
+            "target_committed_mapped_or_image_bytes": 0,
+            "target_mapping_regions": 0,
+            "target_path": target_path,
         }
+        devices = dos_device_map()
+        target_norm = target_path.lower().replace("/", "\\") if target_path else ""
         address = 0
         regions = 0
         mbi = MEMORY_BASIC_INFORMATION()
@@ -96,9 +132,16 @@ def scan_process_memory(pid: int, *, max_regions: int = 4096) -> dict:
                     totals["mapped_committed_bytes"] += int(mbi.RegionSize)
                 elif mbi.Type == MEM_IMAGE:
                     totals["image_committed_bytes"] += int(mbi.RegionSize)
+                is_target = False
+                if target_path and mbi.Type in (MEM_MAPPED, MEM_IMAGE):
+                    name = normalize_mapped_path(mapped_file_name(kernel32, handle, int(mbi.BaseAddress or 0)), devices).lower().replace("/", "\\")
+                    is_target = bool(name and (name == target_norm or name.endswith(target_norm.lower()) or target_norm.lower().endswith(name)))
+                    if is_target:
+                        totals["target_mapping_regions"] += 1
+                        totals["target_committed_mapped_or_image_bytes"] += int(mbi.RegionSize)
                 for page in range(int(mbi.BaseAddress or 0), int(mbi.BaseAddress or 0) + int(mbi.RegionSize), page_size):
                     ws = PSAPI_WORKING_SET_EX_INFORMATION(VirtualAddress=page)
-                    ok = psapi.K32QueryWorkingSetEx(handle, ctypes.byref(ws), ctypes.sizeof(ws))
+                    ok = kernel32.K32QueryWorkingSetEx(handle, ctypes.byref(ws), ctypes.sizeof(ws))
                     if not ok:
                         totals["query_errors"] += 1
                         continue
@@ -108,6 +151,8 @@ def scan_process_memory(pid: int, *, max_regions: int = 4096) -> dict:
                             totals["resident_private_bytes"] += page_size
                         elif mbi.Type in (MEM_MAPPED, MEM_IMAGE):
                             totals["resident_mapped_or_image_bytes"] += page_size
+                            if is_target:
+                                totals["target_resident_mapped_or_image_bytes"] += page_size
             address = int(mbi.BaseAddress or 0) + int(mbi.RegionSize)
             regions += 1
             if address <= 0:
