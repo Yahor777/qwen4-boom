@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compute routing/importance statistics from real BF16 activation captures."""
+"""Compute routing/importance statistics from activation_capture_c4 routed rows with unverified self-describing provenance."""
 import argparse,json,sys
 from pathlib import Path
 import numpy as np,torch

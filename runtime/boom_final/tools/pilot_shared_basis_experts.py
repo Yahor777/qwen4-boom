@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Two-sided shared-basis expert factorization pilot on real BF16 activations."""
+"""Two-sided shared-basis expert factorization pilot on activation_capture_c4 routed rows with unverified self-describing provenance."""
 import argparse,json,sys
 from pathlib import Path
 import numpy as np,torch

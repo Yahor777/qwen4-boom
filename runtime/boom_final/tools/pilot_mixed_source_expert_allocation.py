@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Layerwise pilot for mixed-bit expert allocation using already quantized source models.
 
-This measures exact teacher-mixture error on real BF16 activation captures. It is an
+This measures exact teacher-mixture error on activation_capture_c4 routed rows with unverified self-describing provenance. It is an
 allocation diagnostic, not downstream proof and not a runnable packed runtime.
 """
 import argparse,json,sys

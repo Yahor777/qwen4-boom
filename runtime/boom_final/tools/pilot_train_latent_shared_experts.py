@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Jointly train latent shared-basis SwiGLU experts on real BF16 teacher activations."""
+"""Jointly train latent shared-basis SwiGLU experts on activation_capture_c4 routed rows with unverified self-describing provenance."""
 import argparse,json,sys,time
 from pathlib import Path
 import numpy as np,torch
