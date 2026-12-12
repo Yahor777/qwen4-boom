@@ -5142,10 +5142,10 @@ index 000000000..4048e5066
 +}
 diff --git a/tests/test-qsa-rollback.cpp b/tests/test-qsa-rollback.cpp
 new file mode 100644
-index 000000000..38f9f454e
+index 000000000..309996839
 --- /dev/null
 +++ b/tests/test-qsa-rollback.cpp
-@@ -0,0 +1,145 @@
+@@ -0,0 +1,168 @@
 +// minimal repro for qwen4exp rollback semantics: recurrent snapshot ring,
 +// seq_pos_max tracking and M-RoPE batch consistency, dense-vs-packed parity
 +
@@ -5155,6 +5155,7 @@ index 000000000..38f9f454e
 +
 +#include <cmath>
 +#include <cstdio>
++#include <cstring>
 +#include <cstdlib>
 +#include <vector>
 +
@@ -5189,10 +5190,29 @@ index 000000000..38f9f454e
 +    int rollback_to;  // position to roll back to (exclusive removal start)
 +};
 +
++static ggml_type g_type_k = GGML_TYPE_F32;
++static ggml_type g_type_v = GGML_TYPE_F32;
++
++static ggml_type parse_type_opt(const char * s) {
++    if (!strcmp(s, "f16")) return GGML_TYPE_F16;
++    if (!strcmp(s, "f32")) return GGML_TYPE_F32;
++    if (!strcmp(s, "q8_0")) return GGML_TYPE_Q8_0;
++    if (!strcmp(s, "q4_0")) return GGML_TYPE_Q4_0;
++    return GGML_TYPE_COUNT;
++}
++
 +int main(int argc, char ** argv) {
-+    if (argc != 2) {
-+        std::fprintf(stderr, "usage: %s MODEL\n", argv[0]);
++    if (argc < 2) {
++        std::fprintf(stderr, "usage: %s MODEL [TYPE_K TYPE_V]\n", argv[0]);
 +        return 2;
++    }
++
++    if (argc == 4) {
++        g_type_k = parse_type_opt(argv[2]);
++        g_type_v = parse_type_opt(argv[3]);
++        if (g_type_k == GGML_TYPE_COUNT || g_type_v == GGML_TYPE_COUNT) {
++            return 2;
++        }
 +    }
 +
 +    llama_backend_init();
@@ -5224,8 +5244,11 @@ index 000000000..38f9f454e
 +            cparams.n_seq_max = 1;
 +            cparams.n_rs_seq = 32;
 +            cparams.kv_unified = true;
-+            cparams.type_k = GGML_TYPE_F32;
-+            cparams.type_v = GGML_TYPE_F32;
++            cparams.type_k = g_type_k;
++            cparams.type_v = g_type_v;
++            if (ggml_is_quantized(g_type_k) || ggml_is_quantized(g_type_v)) {
++                cparams.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_ENABLED;
++            }
 +            llama_context * ctx = llama_init_from_model(model, cparams);
 +            if (!ctx) {
 +                std::printf("mode=%s scenario=%s ERROR no ctx\n", packed_mode ? "packed" : "dense", sc.name);

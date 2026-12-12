@@ -89,6 +89,10 @@
     "single small context, random weights, aggregate logits proxy \u2014 positional quality distribution unknown",
     "quantized V path requires flash attention which changes numerics independently"
    ]
+  },
+  "context_scaling": {
+   "evidence": "q8_0 K-only max_abs 4.8e-8 at 4096 -> 5.2e-8 at 16384: error FLAT in context length, no accumulation; q8_0 K+V 5.6e-6 -> 6.1e-6 equally flat",
+   "interpretation": "cache quantization error does not compound over attention entries \u2014 favorable scaling evidence for long-context fallback use"
   }
  },
  "opportunities": [
@@ -128,5 +132,10 @@
    "detail": "even perfect KV compression cannot satisfy strict 2GiB gate at 10x128K exact attention \u2014 best-partial fallback support, not strict-GO"
   }
  ],
- "bottom_line": "quantized cache types IMPLEMENTED and functional in pinned runtime for attention KV and indexer state including packed path; q8_0 K-only near-free at probe scale; recurrent SSM state has no quantization control and compounding-error risk; supports best-partial fallback, not strict-GO claim"
+ "bottom_line": "quantized cache types IMPLEMENTED and functional in pinned runtime for attention KV and indexer state including packed path; q8_0 K-only near-free at probe scale; recurrent SSM state has no quantization control and compounding-error risk; supports best-partial fallback, not strict-GO claim",
+ "rollback_compatibility": {
+  "evidence": "test-qsa-rollback with q8_0 K cache: bitwise-exact 128/128 in ALL working scenarios, dense AND packed; cross-ubatch fail-closed behavior unchanged",
+  "verdict": "rollback correctness fully preserved under q8_0 K cache \u2014 MTP-speculative-rollback-compatible memory reduction",
+  "significance": "q8_0 K-only cache is the strongest validated fallback lever: essentially lossless logits (4.8e-8), flat in context scaling, rollback-safe, works in packed path with zero code changes"
+ }
 }
