@@ -1,0 +1,28 @@
+{
+ "schema": "qwen4-boom.ple-access-frequency.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "mechanism": "PLE n-gram hash embeddings, layer 1 only: bigram+trigram heads (16 heads x ~10M rows, 160M rows total); row = (XOR token*multiplier) % head_vocab + offset, exact algorithm replicated from llama.cpp qwen4exp.cpp lines 1311-1376",
+ "measurement": "26k corpus tokens (all 30 trunc docs concatenated), exact hash replication, np.add.at counting",
+ "results": {
+  "distinct_rows_hit": 226138,
+  "rows_hit_pct_of_table": 0.141,
+  "mean_access_multiplicity": 1.84,
+  "max_multiplicity": 260,
+  "rows_hit_multi": 39382,
+  "coverage": {
+   "50pct_accesses_by_top_rows": 28704,
+   "90pct": 184516,
+   "99pct": 221976
+  },
+  "never_hit_pct": 99.86
+ },
+ "interpretation": [
+  "Zipfian concentration confirmed but moderate: top 0.018% rows cover 50% accesses, yet 90% coverage needs 0.115% \u2014 long tail of distinct n-grams",
+  "table deliberately overprovisioned (160M rows) \u2014 collision rate low by design",
+  "CAUTION: small corpus underestimates distinct-row coverage at scale; but trigram diversity means most rows stay cold at any realistic scale \u2014 rows_hit scales sublinearly with corpus",
+  "compression cannot drop rows in-place: modular hash addressing is fixed; options are (a) smaller modulo/merged rows = more collisions measurable downstream, (b) grouped hot/cold tensor split like H20 prototype with frequency-tiered precision \u2014 requires runtime row-remap",
+  "decisive missing number: PLE sensitivity \u2014 ablation test in progress (full PLE zeroed, paired KLD vs BF16) gives upper bound of PLE contribution to compressed-quality gap"
+ ],
+ "package_stake": "PLE = 11.52GB at IQ4_NL = 37% of production package, structurally stuck >=4.5bpw at 128-wide rows \u2014 any quality-acceptable reduction is a major package lever"
+}
