@@ -33,6 +33,8 @@
 
 Вывод coordinator update сохраняется: explicit compressed/offloaded KV placement обязателен для strict gates.
 
+Coordinator ledger inputs из PR55 `33e09d8` учтены как static logical inputs, не runtime proof: dense PLE projections `40.156 MiB/token`; sparse PLE logical rows малы, но physical random-read amplification не измерен; mmproj fixed payload `614,194,528 B` нельзя считать free в strict attributable RAM.
+
 ## QSA compact indexer control
 
 Контрольная модель подтверждает mission hypothesis и exact mapping/pooling/rollback/shift на bitwise/control tests:
