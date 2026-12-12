@@ -23,9 +23,18 @@ Status: DRAFT-in-progress, final by 07:00 Warsaw. Worker: devin2 (quality/BF16 l
 
 H1 rotation, H3 projection, H4/H14 low-rank capacity (spectrally flat experts, independent-SVD r64 error 68%), H5 GPTQ all variants, H10 affine corrections downstream-null, H13 sb-gain 2%, H18 student-state-trained lowrank downstream-null vs random control, H19/H20 frequency allocation (package-only tool, loses per active byte; production already captures), H21 calibration objective (downstream-weighting == ordinary, both below production), cross-expert sharing absent (max cosine 0.004), structural merging dead.
 
-## Open measurement in progress
+## Late-night closures (H21-H23)
 
-- H22: corpus-matched tensor-level imatrix production-faithful pilot (this file updated when closed)
+- H21 calibration objective: downstream/router-weighted == ordinary activation imatrix (0.1446/0.1449), both lose to production 0.1303 despite per-expert advantage — closed
+- H22 corpus-matched imatrix: domain-matching irrelevant (0.1471 vs 0.1477 english-only), imatrix itself matters (−20%), production unbeatable — closed; residual production gap is corpus scale/pipeline, yields parity at best
+- H23 state realignment: student-teacher drift compounds 5%→22% with depth BUT 98-99.6% input-dependent and high-rank (top8 SV 3-15%) — no correction structure exists in state space either — closed
+- ARCHITECTURE_INVENTORY: no vision tensors in any shard (vision gate untestable); llama.cpp reduced-forward boundary documented program-wide
+- REPRESENTATION_TRAFFIC_FLOOR: proof-grade impossibility consolidated
+- PRODUCTION_DOMAIN_TAILS: 24x downstream heterogeneity, replication batch on train-domain docs in progress
+
+## Conclusion of quality lane
+
+Every quality-improvement direction at fixed package is either already-exploited-by-production or measurably dead with controls. Production UD-Q3_K_XL-class weights are both the practical floor and ceiling of available quality-at-package. Strict simultaneous gates impossible at proof level (traffic floor). Remaining deliverable value: verification harness for integration candidates, honest gate status, synthesis.
 
 ## Honest unverified/for-others
 
