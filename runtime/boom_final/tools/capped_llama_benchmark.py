@@ -126,7 +126,7 @@ def main():
         "--host", "127.0.0.1", "--port", str(args.port), "--parallel", str(args.parallel),
         "--cont-batching", "--metrics", "--jinja", "-t", str(args.threads),
         "-ngl", str(args.gpu_layers), "--lazy-mode", "on", "--load-mode", "mmap",
-        "--reasoning-effort", "off",
+        "--reasoning", "off",
     ]
     if args.cpu_moe:
         server_cmd.append("-cmoe")
