@@ -564,6 +564,110 @@
       "teacher_same_top_percent": 82.353
     }
   ],
+  "rx570_final_vs_karlex_avx2_fair_cpuonly_comparison": {
+    "cache_boundary": "physical disk counters are whole-device upper bounds and page-cache state differs; speed values themselves are warm-server controlled comparisons after identical server startup/request methodology.",
+    "decode_speedup_percent": 23.350781767874572,
+    "end_to_end_speedup_percent": 19.799986229386548,
+    "final_decode_after_ttft_tps_mean": 6.098050058095005,
+    "final_end_to_end_tps_mean": 5.268141116002141,
+    "final_model_size_bytes": 19147716088,
+    "final_ttft_seconds_mean": 6.927441644443509,
+    "karlex_decode_after_ttft_tps_mean": 4.943665512854641,
+    "karlex_end_to_end_tps_mean": 4.397447179931214,
+    "karlex_model_size_bytes": 19293410912,
+    "karlex_ttft_seconds_mean": 6.454222033333887,
+    "quality_boundary": "final remains worse than KarLex full heldout PPL (5.8641 vs 5.6884) despite better paired BF16 teacher KLD/same-top; speed advantage does not prove noninferior intelligence.",
+    "size_reduction_bytes": 145694824,
+    "status": "MEASURED_SPEED_ADVANTAGE_NOT_QUALITY_PARITY_PROOF"
+  },
+  "rx570_hybrid_final_api_and_vision_smoke": {
+    "actual_artifact": "results/boom_final/windows_rx570/hybrid_final_ACTUAL_GENERATION.json",
+    "api_status": "PASS_REAL_API_SMOKE",
+    "boundary": "synthetic image smoke only, not ChartQA/DocVQA/TextVQA; short API smoke, not quality benchmark",
+    "passed_text_kinds": [
+      "text",
+      "code",
+      "ru",
+      "pl"
+    ],
+    "peak_process_rss_bytes_observed": 13228683264,
+    "status": "PASS_REAL_API_SMOKE_AND_REAL_VISION_REQUEST",
+    "vision_artifact": "results/boom_final/windows_rx570/hybrid_final_VISION_SMOKE.json",
+    "vision_completion_tokens": 17,
+    "vision_content": "Dominant colors: red, blue, white.\nContains text: Yes.",
+    "vision_wall_seconds": 8.753417900006752
+  },
+  "rx570_hybrid_final_cpuonly_avx2_control_256x3": {
+    "artifact": "results/boom_final/windows_rx570/rx570_hybrid_final_cpuonly_avx2_bench256.json",
+    "boundary": "9 varied-task requests, 256 completion tokens each, 4 logical threads pinned to logical processors 0-3 (two physical cores plus SMT), ctx2048, parallel1, CPU-only. Physical disk counter is whole-device upper-bound and page-cache state is not cold-controlled after server startup.",
+    "decode_after_ttft_tps_mean": 6.098050058095005,
+    "end_to_end_tps_mean": 5.268141116002141,
+    "peak_private_bytes": 3211497472,
+    "peak_rss_bytes": 14825832448,
+    "physical_disk_read_bytes_mean_per_request": 983850211.5555556,
+    "physical_disk_read_bytes_total_delta": 8905091072,
+    "requests": 9,
+    "server_predicted_tps_mean": 6.074251272162306,
+    "server_prompt_tps_mean": 10.382197619882165,
+    "startup_seconds": 9.266037099994719,
+    "status": "MEASURED_WINDOWS_RX570_AVX2_CPUONLY",
+    "ttft_seconds_mean": 6.927441644443509,
+    "valid_256plus": 9
+  },
+  "rx570_hybrid_final_parallel10_cpu_avx2_short_isolation": {
+    "aggregate_end_to_end_tps": 2.7487502641055994,
+    "bench_artifact": "results/boom_final/windows_rx570/hybrid_final_PARALLEL_BENCH.csv",
+    "boundary": "one repeat of short sentinel requests (max64 tokens, only 174 total accepted completion tokens across 10 requests); proves configured 10 active slots completed without obvious output cross-talk, not sustained long 10-request performance",
+    "foreign_sentinel_leaks": 0,
+    "isolation_artifact": "results/boom_final/windows_rx570/hybrid_final_PARALLEL_ISOLATION.json",
+    "max_tokens_requested": 64,
+    "missing_own_sentinel": 0,
+    "parallel10_pass": true,
+    "peak_process_rss_bytes_observed": 12503523328,
+    "per_request_tps_avg": 0.2769294714811939,
+    "requests_completed": 10,
+    "requests_errored": 0,
+    "status": "MEASURED_SHORT_PARALLEL10_ISOLATION_PASS_NOT_LONG_WORKLOAD_PROOF",
+    "total_completion_tokens_accepted_output": 174,
+    "total_context": 20480,
+    "ttft_p50_seconds": 39.00935599999502,
+    "wall_seconds_barrier_to_last_completion": 63.30149459998938
+  },
+  "rx570_hybrid_final_vulkan_cache0_avx2_control_256x3": {
+    "artifact": "results/boom_final/windows_rx570/rx570_hybrid_final_vulkan_cache0_avx2_bench256.json",
+    "boundary": "9 varied-task requests, 256 completion tokens each, threads4 pinned logical processors 0-3, ctx2048 parallel1, -ngl99 -cmoe cache0. GPU counter is Windows process-dedicated telemetry, not full system-wide attribution.",
+    "conclusion": "VRAM3 process-dedicated telemetry passes at 2.904GiB < 3GiB, but Vulkan cache0 is slower than CPU-only AVX2 (4.703 vs 6.098 decode tok/s).",
+    "decode_after_ttft_tps_mean": 4.702515135324043,
+    "end_to_end_tps_mean": 4.24773205966616,
+    "peak_gpu_dedicated_bytes": 3118354432,
+    "peak_gpu_dedicated_gib": 2.904193878173828,
+    "peak_private_bytes": 5331841024,
+    "peak_rss_bytes": 14544531456,
+    "physical_disk_read_bytes_total_delta": 15326137856,
+    "requests": 9,
+    "server_predicted_tps_mean": 4.684177632078626,
+    "server_prompt_tps_mean": 11.78889893746756,
+    "startup_seconds": 17.880842500017025,
+    "status": "MEASURED_WINDOWS_RX570_AVX2_VULKAN_CACHE0",
+    "ttft_seconds_mean": 6.025021611111394,
+    "valid_256plus": 9
+  },
+  "rx570_karlex_cpuonly_avx2_control_256x3": {
+    "artifact": "results/boom_final/windows_rx570/rx570_karlex_cpuonly_avx2_bench256.json",
+    "boundary": "same AVX2 runtime, varied tasks, 256 completion tokens x3, threads4 pinned logical processors 0-3, ctx2048 parallel1 CPU-only.",
+    "decode_after_ttft_tps_mean": 4.943665512854641,
+    "end_to_end_tps_mean": 4.397447179931214,
+    "peak_private_bytes": 1989783552,
+    "peak_rss_bytes": 12757999616,
+    "physical_disk_read_bytes_total_delta": 2517445632,
+    "requests": 9,
+    "server_predicted_tps_mean": 4.924370753134423,
+    "server_prompt_tps_mean": 10.178147614708642,
+    "startup_seconds": 11.93224980001105,
+    "status": "MEASURED_WINDOWS_RX570_AVX2_CPUONLY_CONTROL",
+    "ttft_seconds_mean": 6.454222033333887,
+    "valid_256plus": 9
+  },
   "rx570_q2opt_cpuonly_control_256x3": {
     "artifact": "results/boom_final/windows_rx570/rx570_q2opt_cpuonly_bench256.json",
     "comparison": "q2opt is slower on target Windows/RX570 than q3d6 (6.1931 tok/s decode, +26.75% vs q2opt) and KarLex (5.3011 tok/s). Linux fused-IQ speed results do not transfer to the target CPU/quant-kernel mix.",
@@ -634,11 +738,11 @@
   },
   "schema": "qwen4boom.own-quant-matrix.v1",
   "selected_final_candidate_release_c": {
-    "github_asset_digest_verification": "14/14 manifest-covered files matched exact sha256 and size; runtime scripts zip sha256 0d82ee38d9d7a8b9279ea6aeb2f0771fdf88d512e3371e16bbf586af302b2894",
+    "github_asset_digest_verification": "14/14 manifest-covered model files matched exact sha256 and size; current runtime scripts zip sha256 417747ee29d9468a473e9c9e2c5d6315b2d0620feac71fd6e48888208be9838d (not part of model payload manifest)",
     "manifest_sha256": "62f99d00682bdc89ab34dac8c4332d2d86bc1704e975778941b2e0ae7d0a309a",
     "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
     "mmproj_size_bytes": 614194528,
-    "not_release_go": "QUALITY_ORIGINAL_NONINFERIOR, RAM2, SSD100, SPEED100, PARALLEL10 and long-context gates remain failed or unverified.",
+    "not_release_go": "QUALITY_ORIGINAL_NONINFERIOR, RAM2, SSD100, SPEED100, sustained long PARALLEL10 performance and long-context gates remain failed or unverified.",
     "package_headroom_bytes": 238089384,
     "package_model_bytes": 19761910616,
     "quality": {
@@ -651,10 +755,18 @@
     "release_tag": "boom-final-20261212-c",
     "release_url": "https://github.com/Yahor777/qwen4-boom/releases/tag/boom-final-20261212-c",
     "selection_reason": "Best measured compact practical compromise: q3_K runtime is fastest on RX570, hybrid optimized-Q2 PLE improves heldout PPL/same-top over q3d6 while keeping package below 20GB and smaller than KarLex/q2opt. q2opt has better PPL but is larger and measured slower on RX570; frequency-only hybrid is smaller and better-KL but gives no PPL gain.",
-    "status": "PUBLISHED_DIGEST_VERIFIED_WINDOWS_VALIDATION_IN_PROGRESS",
+    "status": "PUBLISHED_DIGEST_VERIFIED_WINDOWS_RX570_VALIDATED_BEST_PARTIAL",
     "target": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
     "target_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
     "target_size_bytes": 19147716088,
+    "windows_rx570_validation": {
+      "api_and_vision_smoke": "PASS_REAL_API_SMOKE and PASS_REAL_VISION_REQUEST",
+      "avx2_smoke_17x23": "PASS 391",
+      "cpuonly_control_256x3": "PASS 9/9 valid; decode 6.098050 tok/s",
+      "exact_download_hash": "PASS",
+      "parallel10": "SHORT_ISOLATION_PASS 10/10, not sustained long-workload proof",
+      "vulkan_cache0_control_256x3": "PASS 9/9 valid; decode 4.702515 tok/s; peak dedicated GPU 2.90419GiB"
+    },
     "windows_transfer": {
       "destination": "E:/qwen4-boom-models/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
       "network_target_bytes": 19147716088,
@@ -749,7 +861,7 @@
       }
     ]
   },
-  "updated_utc": "2026-12-12T06:36:00Z",
+  "updated_utc": "2026-12-12T07:32:38Z",
   "windows_direct_io": {
     "rx570_karlex_cpuonly_directio_bench256": {
       "artifact": "results/boom_final/windows_rx570/rx570_karlex_cpuonly_directio_bench256.json",
@@ -762,6 +874,21 @@
       "status": "measured",
       "ttft_seconds_mean": 4.963108677779221
     }
+  },
+  "windows_hybrid_final_avx2_smoke": {
+    "answer": "391",
+    "artifact": "results/boom_final/windows_rx570/hybrid_final_avx2_smoke.log",
+    "boundary": "short smoke only; not speed evidence",
+    "status": "PASS_EXACT_17X23"
+  },
+  "windows_hybrid_final_release_transfer": {
+    "artifact": "results/boom_final/windows_rx570/hybrid_final_download.log",
+    "destination": "E:/qwen4-boom-models/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "note": "All release-C parts hash-verified and exact target hash matched on Windows; existing Q8 mmproj reused.",
+    "package_model_bytes": 19761910616,
+    "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "status": "PASS_EXACT_TARGET_HASH_AND_SIZE",
+    "target_size_bytes": 19147716088
   },
   "windows_q2opt_release_transfer": {
     "destination": "E:/qwen4-boom-models/Qwen4-Boom-q2pleopt-fusediq-denseq6-bfimatrix-finalcandidate.gguf",

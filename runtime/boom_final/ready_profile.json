@@ -66,23 +66,62 @@
     "boundary": "hybrid smoke passed; final controlled speed is measured on Windows/RX570, not inferred from Linux"
   },
   "acceptance_independent_status": {
-    "RUNNABLE_OFFLINE_FULL": "LINUX_CPU_SMOKE_PASS_17X23_AND_PPL; WINDOWS_RX570_FINAL_VALIDATION_PENDING",
+    "RUNNABLE_OFFLINE_FULL": "PARTIAL_MEASURED: exact Windows release hash, AVX2 smoke 391, API smoke PASS incl text/code/ru/pl, controlled benchmarks 9/9 valid; full clean-directory validation still not complete",
     "MODEL_SIZE20": "MEASURED_PASS_19761910616_OF_20000000000_BYTES",
     "RAM2": "MEASURED_FAIL_OR_STRICT_UNVERIFIED; ACTIVE WEIGHT BYTES ESTIMATE ABOUT 2067MiB_PER_TOKEN AND LINUX STRICT-CAP KarLex COLLAPSED TO 0.06 TOK/S",
-    "VRAM3": "UNVERIFIED_FOR_FINAL_ON_WINDOWS_RX570; PRIOR KarLex cache0 PASSED PROCESS DEDICATED TELEMETRY",
-    "CPU2": "LINUX_BENCH_THREADS4_ONLY; WINDOWS STRICT AFFINITY FINAL VALIDATION_PENDING",
+    "VRAM3": "MEASURED_PASS_BY_WINDOWS_PROCESS_DEDICATED_TELEMETRY: final Vulkan cache0 peak 2.90419GiB < 3GiB; not full system-wide attribution",
+    "CPU2": "PARTIAL_MEASURED: benchmark used 4 logical threads pinned to logical processors 0-3, interpreted as two physical Ryzen cores plus SMT",
     "SSD100": "UNVERIFIED_ON_WINDOWS; COLD FIRST REQUEST READ ABOUT 8.15GB AND STRICT-CAP SPEED IS EXPECTED TO COLLAPSE",
-    "QUALITY_ORIGINAL_NONINFERIOR": "MEASURED_FAIL_OR_UNPROVEN: PPL 5.9156 VS BF16 TEACHER 5.4098",
+    "QUALITY_ORIGINAL_NONINFERIOR": "MEASURED_FAIL_OR_UNPROVEN: final PPL 5.8641 vs BF16 teacher 5.4098",
     "QUALITY_ORIGINAL_SUPERIOR": "MEASURED_FAIL",
-    "VISION": "PENDING_FINAL_WINDOWS_RX570_VALIDATION; SAME Q8 MMPROJ REUSED",
-    "SPEED100_RX570_SINGLE": "MEASURED_FAIL_BY_TARGET-CLASS ORDER OF_MAGNITUDE; FINAL HYBRID RX570 MEASUREMENT_PENDING",
-    "PARALLEL10_ACTIVE": "UNVERIFIED",
+    "VISION": "MEASURED_FUNCTIONAL_SMOKE_PASS_ON_WINDOWS_RX570: synthetic image real mmproj/model request; vision quality benchmark not run",
+    "SPEED100_RX570_SINGLE": "MEASURED_FAIL: final AVX2 CPU-only decode 6.098 tok/s, end-to-end 5.268 tok/s",
+    "PARALLEL10_ACTIVE": "MEASURED_SHORT_HARNESS_PASS_NOT_LONG_WORKLOAD_PROOF: 10/10 completed, no sentinel leaks; max64-token one-repeat test only",
     "CONTEXT128K": "UNVERIFIED",
     "CONTEXT1M": "UNVERIFIED",
     "SPEC_EXACT": "MEASURED_FAIL_MTP_DISABLED",
     "JOINT_PROFILE": "MEASURED_FAIL_OR_UNVERIFIED",
-    "COMPETITOR_PARETO": "PARTIAL: SMALLER_THAN KarLex WITH BETTER TEACHER_KL/SAME_TOP AND EXPECTED q3_RUNTIME_SPEED, BUT WORSE FULL_HELDOUT_PPL"
+    "COMPETITOR_PARETO": "PARTIAL_MEASURED: smaller than KarLex, +23.35% decode/+19.80% end-to-end in fair AVX2 CPU benchmark, better BF16 teacher KLD/same-top, but worse full-heldout PPL 5.8641 vs 5.6884"
   },
   "created_utc": "2026-12-12T03:52:00Z",
-  "updated_utc": "2026-12-12T06:34:10Z"
+  "updated_utc": "2026-12-12T07:32:00Z",
+  "measured_speed_windows_rx570": {
+    "status": "MEASURED_CPUONLY_AVX2_AND_VULKAN_CACHE0",
+    "benchmark": "results/boom_final/windows_rx570/rx570_hybrid_final_cpuonly_avx2_bench256.json",
+    "decode_after_ttft_tps_mean": 6.098050058095005,
+    "end_to_end_tps_mean": 5.268141116002141,
+    "ttft_seconds_mean": 6.927441644443509,
+    "valid_256plus": "9/9",
+    "fair_karlex_control": "results/boom_final/windows_rx570/rx570_karlex_cpuonly_avx2_bench256.json",
+    "karlex_decode_after_ttft_tps_mean": 4.943665512854641,
+    "karlex_end_to_end_tps_mean": 4.397447179931214,
+    "decode_speedup_vs_karlex_percent": 23.350781767874572,
+    "end_to_end_speedup_vs_karlex_percent": 19.799986229386548,
+    "boundary": "4 logical threads pinned to logical processors 0-3 (two physical cores plus SMT), ctx2048, parallel1, 256 completion tokens x3 across three task types; speed advantage is real but quality parity is not proven",
+    "vulkan_cache0": {
+      "benchmark": "results/boom_final/windows_rx570/rx570_hybrid_final_vulkan_cache0_avx2_bench256.json",
+      "decode_after_ttft_tps_mean": 4.702515135324043,
+      "end_to_end_tps_mean": 4.24773205966616,
+      "ttft_seconds_mean": 6.025021611111394,
+      "valid_256plus": "9/9",
+      "peak_gpu_dedicated_bytes": 3118354432,
+      "peak_gpu_dedicated_gib": 2.904193878173828,
+      "peak_private_bytes": 5331841024,
+      "conclusion": "VRAM3 process-dedicated telemetry passes, but Vulkan is slower than CPU-only AVX2"
+    }
+  },
+  "measured_windows_rx570_smoke": {
+    "artifact": "results/boom_final/windows_rx570/hybrid_final_ACTUAL_GENERATION.json",
+    "vision_artifact": "results/boom_final/windows_rx570/hybrid_final_VISION_SMOKE.json",
+    "status": "PASS_REAL_API_SMOKE_AND_REAL_VISION_REQUEST",
+    "peak_process_rss_bytes_observed": 13228683264
+  },
+  "measured_parallel10_windows_rx570": {
+    "artifact": "results/boom_final/windows_rx570/hybrid_final_PARALLEL_ISOLATION.json",
+    "status": "SHORT_ISOLATION_PASS",
+    "requests_completed": 10,
+    "requests_errored": 0,
+    "aggregate_end_to_end_tps": 2.7487502641055994,
+    "peak_process_rss_bytes_observed": 12503523328
+  }
 }

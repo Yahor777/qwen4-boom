@@ -68,8 +68,8 @@ if (-not $patchApplied -and -not $StockRuntime) {
 }
 
 $vulkanSetting = if ($CpuOnly) { 'OFF' } else { 'ON' }
-Invoke-Checked cmake @('-S', $LlamaCppDir, '-B', $BuildDir, "-DGGML_VULKAN=$vulkanSetting", '-DCMAKE_BUILD_TYPE=Release')
-Invoke-Checked cmake @('--build', $BuildDir, '--config', 'Release', '--parallel', "$Jobs", '--target', 'llama-cli', 'llama-server', 'llama-quantize', 'llama-speculative-simple')
+Invoke-Checked cmake @('-S', $LlamaCppDir, '-B', $BuildDir, "-DGGML_VULKAN=$vulkanSetting", '-DCMAKE_BUILD_TYPE=Release', '-DGGML_NATIVE=OFF', '-DGGML_AVX2=ON', '-DGGML_BMI2=ON')
+Invoke-Checked cmake @('--build', $BuildDir, '--config', 'Release', '--parallel', "$Jobs", '--target', 'llama-cli', 'llama-server', 'llama-quantize', 'llama-speculative-simple', 'llama-mtmd-cli')
 
 function Find-BuiltExe {
     param([string]$Name)
