@@ -112,6 +112,34 @@
       "package_with_q8_mmproj_bytes": 19409902560,
       "package_headroom_bytes": 590097440,
       "note": "best quality-oriented own candidate before MTP; dense tensor layout matches KarLex sensitivity more closely"
+    },
+    {
+      "label": "own_q3kexperts_denseq6_pleq1_bfimatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq6-pleq1-bfimatrix.gguf",
+      "size_bytes": 18795708032,
+      "sha256": "6a2ac3bb6807fd1f14ca75229bf897876ef979ca1c070e2611ffce1e32155144",
+      "heldout_ppl": 5.9156,
+      "heldout_ppl_stderr": 0.29765,
+      "dev_passed": null,
+      "dev_items": 18,
+      "active_weight_mib_per_token": 2067.379,
+      "package_with_q8_mmproj_bytes": 19409902560,
+      "package_headroom_bytes": 590097440,
+      "note": "same byte layout as old-imatrix q3dense6 but quantized using BF16 teacher activation imatrix"
+    },
+    {
+      "label": "own_q3kexperts_q4kdown8_denseq6_pleq1_bfimatrix",
+      "model": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-q4kdown8-denseq6-pleq1-bfimatrix.gguf",
+      "size_bytes": null,
+      "sha256": null,
+      "heldout_ppl": 5.8971,
+      "heldout_ppl_stderr": 0.297,
+      "dev_passed": null,
+      "dev_items": 18,
+      "active_weight_mib_per_token": null,
+      "package_with_q8_mmproj_bytes": null,
+      "package_headroom_bytes": null,
+      "note": "diagnostic only; q4_K down projection in layers 32-39 gave negligible PPL change versus q3bf and artifact was not retained"
     }
   ],
   "interpretation": [
@@ -122,7 +150,8 @@
     "PLE q1_0 plus q3_K experts and q4_K dense tensors reached heldout PPL 5.9346, versus KarLex 5.6884; q1_0 PLE did not cause the catastrophic degradation predicted for naive 1-bit weights",
     "Controlled PLE comparison: q1_0 PLE heldout PPL 6.1911 versus q2_0 PLE 6.2877 on identical active weights, while reducing model size by 2.88GB; this validates the PLE sign-quantization hypothesis",
     "q3_K expert artifacts are both closer to KarLex quality and faster in packed CPU probes: q3experts denseq4 median 8.4 tok/s and denseq6 8.1 tok/s versus KarLex 6.6 tok/s at t4; denseq6 quality is slightly better but uses more active bytes",
-    "BF16 teacher heldout PPL is 5.4098, so quantized candidates still have a real quality gap to the original; KarLex 5.6884 and best old-imatrix own q3dense6 5.8842 are not yet noninferior"
+    "BF16 teacher heldout PPL is 5.4098, so quantized candidates still have a real quality gap to the original; KarLex 5.6884 and best old-imatrix own q3dense6 5.8842 are not yet noninferior",
+    "q4_K down projection in the last 8 expert layers changed full heldout PPL only 5.9156 -> 5.8971 versus q3bf; this byte increase is not justified, so q4down8 is rejected"
   ],
   "speed_matrix_linux_t4": {
     "file": "cli_speed_t4.jsonl",
@@ -148,5 +177,32 @@
     "source": "BF16 teacher activations over mixed_activation_calib.txt with --process-output --no-ppl",
     "note": "unlike the first q2k activation imatrix, this is measured from the BF16 teacher rather than an already quantized artifact",
     "sha256": "11b4fb9c67b2a447f46c08f0b68a07fff084781d8b0d061f8da9646ec60a6723"
+  },
+  "teacher_kl_2chunk": {
+    "base": "BF16 teacher logits saved on first two heldout chunks, c512",
+    "rows": [
+      {
+        "label": "karlex",
+        "mean_kld": 0.303424,
+        "mean_ln_ppl_ratio": 0.101279,
+        "same_top_percent": 80.0,
+        "ppl_ratio": 1.106585
+      },
+      {
+        "label": "own_q3kexperts_denseq6_pleq1_oldimatrix",
+        "mean_kld": 0.235507,
+        "mean_ln_ppl_ratio": 0.082898,
+        "same_top_percent": 82.745,
+        "ppl_ratio": 1.086431
+      },
+      {
+        "label": "own_q3kexperts_denseq6_pleq1_bfimatrix",
+        "mean_kld": 0.215371,
+        "mean_ln_ppl_ratio": 0.068753,
+        "same_top_percent": 83.529,
+        "ppl_ratio": 1.071171
+      }
+    ],
+    "interpretation": "BF16 teacher imatrix improves fidelity monotonically versus q2-derived imatrix and is clearly closer to the original than KarLex on this paired two-chunk probe, even though full-heldout PPL differences are small/noisy"
   }
 }
