@@ -76,3 +76,32 @@ def test_array_wildcard_required_field_rejects_missing_nested_key():
     res = mod.validate(h, load_interface(), ROOT)
     assert not res["valid"]
     assert any(e["path"] == "runtime_binaries[].sha256" for e in res["errors"])
+
+
+def quality_pilot():
+    h = minimal_common("devin2_quality_compression")
+    h["decision"] = "NEEDS_DOWNSTREAM"
+    h.update({
+        "source_gguf": {"path": "teacher.gguf", "sha256": "1" * 64},
+        "controls": {"uniform": {"test_rel": 1.0}, "random_or_reverse": {"test_rel": 2.0}},
+        "failed_variants": [],
+        "router_probability_normalization": "top8_normalized",
+        "mrca_cache_content_hash": "2" * 64,
+        "up_down_overlap_check": "no overlap",
+        "expert_recipe": {"path": "recipe.json", "schema": "qwen4-boom.expert-recipe.v1", "validation": "valid"},
+        "actual_packed_byte_costs_by_layer_expert_projection": "see recipe",
+    })
+    return h
+
+
+def test_quality_pilot_does_not_require_converted_output():
+    res = mod.validate(quality_pilot(), load_interface(), ROOT)
+    assert res["valid"], res
+
+
+def test_quality_candidate_still_requires_converted_output():
+    h = quality_pilot()
+    h["decision"] = "INTEGRATE_CANDIDATE"
+    res = mod.validate(h, load_interface(), ROOT)
+    assert not res["valid"]
+    assert any(e["path"] == "output_gguf.sha256" for e in res["errors"])
