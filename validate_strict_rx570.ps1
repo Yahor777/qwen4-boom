@@ -8,10 +8,15 @@ param(
     [int]$Runs = 3,
     [string]$ParallelLevels = '1,10',
     [switch]$SkipBenchmarks,
-    [switch]$SkipHashCheck
+    [switch]$SkipHashCheck,
+    [switch]$AllowUnguardedLegacyValidation
 )
 
 $ErrorActionPreference = 'Stop'
+
+if (-not $AllowUnguardedLegacyValidation) {
+    throw 'validate_strict_rx570.ps1 is a legacy incomplete validator: it cannot enforce strict RAM/VRAM/SSD/CPU gates and historically invoked unguarded mmap smoke. It is fail-closed by default. Use .\start.ps1 for guarded diagnostics and integrate strict parity/resource validation before any acceptance claim.'
+}
 
 function Read-JsonFile {
     param([string]$Path)
