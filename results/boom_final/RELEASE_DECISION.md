@@ -83,29 +83,29 @@ Transparent dev screen, не closed benchmark: final hybrid `17/18`; KarLex `16/
 
 Controlled benchmark methodology после аудита: 3 разных типа заданий, 3 повтора каждого, 256 completion tokens на запрос, одинаковые context2048/parallel1/threads4/affinity logical processors 0-3 (два физических ядра + SMT), server API, final accepted completion tokens only. Отдельно записаны TTFT, decode-after-TTFT, end-to-end, process memory и physical disk counters. Physical disk counter является whole-device upper bound и не является exact per-process attribution.
 
-Измеренный финальный hybrid, CPU-only, AVX2 runtime:
+Измеренный финальный hybrid, CPU-only, AVX2 runtime, cache-controlled rerun:
 
 - valid 256+ completions: `9/9`
-- decode-after-TTFT mean: `6.098050058095005` tok/s
-- end-to-end mean: `5.268141116002141` tok/s
-- TTFT mean: `6.927441644443509` s
-- server prompt mean: `10.382197619882165` tok/s
-- startup: `9.266037099994719` s
-- peak RSS: `14,825,832,448` bytes
-- peak private bytes: `3,211,497,472` bytes
-- physical disk read total delta: `8,905,091,072` bytes за 9 запросов
-- physical disk mean per request: `983,850,211.6` bytes
+- decode-after-TTFT mean: `4.911146518546596` tok/s; warm repeat1-2 mean `5.117216114188233` tok/s
+- end-to-end mean: `4.321240964660116` tok/s; warm repeat1-2 mean `4.558836329204277` tok/s
+- TTFT mean: `7.409568244452304` s
+- server prompt mean: `9.367320946140941` tok/s
+- peak RSS: `13,439,676,416` bytes
+- peak private bytes: `3,199,844,352` bytes
+- physical disk read total delta: `15,336,198,656` bytes за 9 запросов
+- physical disk mean per request: `1,665,606,997.3` bytes
 
-Артефакт: `results/boom_final/windows_rx570/rx570_hybrid_final_cpuonly_avx2_bench256.json`.
+Артефакт rerun: `results/boom_final/windows_rx570/rx570_hybrid_final_cpuonly_avx2_bench256_rerun.json`. Первый прогон `6.098050` tok/s сохранён как artifact, но не используется как основной claim: rerun показал, что он был частично завышен page-cache/temporal состоянием.
 
-Fair AVX2 comparison на одном Windows/RX570 host и одинаковых settings завершён:
+Fair AVX2 comparison на одном Windows/RX570 host, одинаковых vision/mmproj, affinity logical processors 0-3, `t=4`, `c=2048`, CPU-only:
 
-| модель, AVX2 CPU-only | decode tok/s | end-to-end tok/s | TTFT, s | peak RSS, bytes | peak private, bytes |
-|---|---:|---:|---:|---:|---:|
-| final hybrid | 6.098050 | 5.268141 | 6.927442 | 14,825,832,448 | 3,211,497,472 |
-| KarLex IQ1_S | 4.943666 | 4.397447 | 6.454222 | 12,757,999,616 | 1,989,783,552 |
+| модель, AVX2 CPU-only + vision | decode tok/s all | decode warm r1-2 | end-to-end all | peak RSS, bytes |
+|---|---:|---:|---:|---:|
+| final hybrid rerun | 4.911147 | 5.117216 | 4.321241 | 13,439,676,416 |
+| q3d6 control | 5.103272 | 5.410376 | 4.486577 | 13,958,946,816 |
+| KarLex IQ1_S + mmproj | 4.138931 | 4.262060 | 3.702993 | 12,082,339,840 |
 
-Таким образом final hybrid в этом controlled AVX2 comparison быстрее KarLex на `23.35%` по decode-after-TTFT и на `19.80%` по end-to-end, одновременно занимая на `145,694,824` bytes меньше. Это реальное measured speed/size преимущество, но не доказательство quality parity: по heldout PPL KarLex лучше.
+Вывод без завышения: final hybrid быстрее vision-matched KarLex на `18.66%` all-repeat decode (`+20.06%` warm-only), q3d6 быстрее KarLex на `23.29%` all-repeat decode (`+26.94%` warm-only). При этом final hybrid примерно на `5.42%` медленнее q3d6 warm-only. Преимущество над KarLex остаётся measured, но оно меньше первоначально сообщённого и не является доказательством quality parity.
 
 Предыдущие controlled controls на старом scalar Windows runtime:
 
@@ -117,9 +117,9 @@ Fair AVX2 comparison на одном Windows/RX570 host и одинаковых 
 | KarLex Vulkan cache0 | 4.364258 | 3.993350 | 5.484217 |
 | q3d6 Vulkan cache0 | 4.928575 | 4.470595 | 5.415389 |
 
-В доступных контрольных измерениях AVX2 не дал KarLex ускорения (`4.9437` против старого scalar `5.3011` decode), что согласуется с memory/weight-streaming характером bottleneck. Это не formally isolated ISA experiment, потому что прогоны не были interleaved; однако выигрыш final hybrid нельзя объяснить только флагом AVX2: scalar q3d6 уже показывал `6.1931` decode tok/s.
+В доступных контрольных измерениях AVX2 не дал KarLex ускорения (`4.1389` vision-matched против старого scalar `5.3011` decode), что согласуется с memory/weight-streaming характером bottleneck. Это не formally isolated ISA experiment, потому что прогоны не были полностью interleaved; кроме того, scalar/AVX2 сравнения не полностью одинаковы по vision profile и cache state.
 
-Final hybrid Vulkan cache0 validation завершена на RX570: `9/9` valid 256-token completions, decode `4.702515` tok/s, end-to-end `4.247732` tok/s, TTFT `6.025022` s, peak process dedicated GPU memory `3,118,354,432` bytes = `2.90419GiB`. Это проходит strict VRAM budget `<=3GiB` по process-dedicated telemetry, но Vulkan медленнее CPU-only (`4.7025` против `6.0981` decode tok/s) и требует больше private memory (`5.33GB` против `3.21GB`). Поэтому рекомендуемый practical mode на этой машине — CPU-only AVX2, а Vulkan остаётся рабочим GPU-capable режимом с доказанным VRAM3 telemetry.
+Final hybrid Vulkan cache0 validation завершена на RX570: `9/9` valid 256-token completions, decode `4.702515` tok/s, end-to-end `4.247732` tok/s, TTFT `6.025022` s, peak process dedicated GPU memory `3,118,354,432` bytes = `2.90419GiB`. Это проходит strict VRAM budget `<=3GiB` по process-dedicated telemetry, но Vulkan медленнее cache-controlled CPU-only rerun (`4.7025` против `4.9111` all-repeat decode tok/s) и требует больше private memory (`5.33GB` против `3.20GB`). Поэтому рекомендуемый practical mode на этой машине — CPU-only AVX2, а Vulkan остаётся рабочим GPU-capable режимом с доказанным VRAM3 telemetry.
 
 Артефакт: `results/boom_final/windows_rx570/rx570_hybrid_final_vulkan_cache0_avx2_bench256.json`.
 
@@ -206,7 +206,7 @@ Integrated MTP без дублирования embeddings/output был реал
 - paired BF16-teacher fidelity лучше: KLD `0.217780` против `0.303424`, same-top `85.098%` против `80.000%`;
 - heldout PPL хуже: `5.8641` против `5.6884`;
 - transparent dev screen лучше на tiny non-proof screen: `17/18` против `16/18`;
-- controlled RX570 AVX2 CPU-only speed выше: decode `6.098` против `4.944` tok/s (`+23.35%`), end-to-end `5.268` против `4.397` tok/s (`+19.80%`);
+- controlled RX570 AVX2 CPU-only speed выше vision-matched KarLex: decode `4.911` против `4.139` tok/s (`+18.66%` all-repeat; `+20.06%` warm-only), end-to-end `4.321` против `3.703` tok/s;
 
 Вывод: final hybrid является лучшим собственным компактным практическим кандидатом по teacher-fidelity/size, но не доказан как строго лучше KarLex по всем качественным метрикам. Нельзя честно объявить полное competitor superiority.
 
@@ -227,8 +227,8 @@ Integrated MTP без дублирования embeddings/output был реал
 | QUALITY_ORIGINAL_NONINFERIOR | FAIL | final PPL `5.8641` vs BF16 teacher `5.4098` |
 | QUALITY_ORIGINAL_SUPERIOR | FAIL | нет превосходства над BF16 teacher |
 | QUALITY_BASE/KarLex parity | MIXED/FAIL | better teacher KLD/same-top, worse heldout PPL |
-| SPEED100_RX570_SINGLE | FAIL | final AVX2 CPU decode `6.098` tok/s |
-| RAM2 | FAIL/strict unverified | peak RSS `14.83GB`, private `3.21GB`; strict page-cache accounting impossible under current layout |
+| SPEED100_RX570_SINGLE | FAIL | final AVX2 CPU decode `4.911` tok/s cache-controlled rerun |
+| RAM2 | FAIL/strict unverified | peak RSS `13.44GB`, private `3.20GB`; strict page-cache accounting impossible under current layout |
 | VRAM3 | MEASURED PASS by process-dedicated telemetry | final Vulkan cache0 peak `2.90419GiB`; boundary: not full system-wide attribution |
 | CPU2 | PARTIAL | 4 logical threads pinned to logical CPUs 0-3, interpreted as 2 physical cores + SMT |
 | SSD100 | FAIL | strict cap collapse measured on Linux; Windows physical disk traffic far above `1MB/token` budget |
@@ -240,17 +240,24 @@ Integrated MTP без дублирования embeddings/output был реал
 | JOINT_PROFILE | FAIL | RAM/SSD/speed combination not met |
 | COMPETITOR_PARETO | PARTIAL | smaller + better teacher fidelity than KarLex, worse heldout PPL |
 
-## 16. Практическая рекомендация
+## 16. Независимый audit и очистка локального диска
 
-Использовать release C как текущий лучший компактный own candidate, если нужен локальный vision-capable Qwen4-35B-A3B derivative на этой машине и приемлема скорость около `5–6 tok/s` end-to-end/decode. Не использовать его как доказанную замену оригинального BF16 по качеству и не заявлять strict mission pass.
+Независимый read-only audit `E:/qwen4-boom-assistant/audit.py` выполнен до и после очистки. После удаления только созданных assistant экспериментальных весов логически освобождено `41,687,828,800` bytes; audit подтвердил рост свободного места на E: с `72.90GiB` до `111.72GiB` и сокращение large-file logical bytes с `80,743,150,328` до `39,055,321,528`. Удалены: незавершённый `fused-q2k-speed` copy `3,598,712,832` bytes, superseded q2opt `19,293,407,872` bytes после проверки release-B recovery, superseded q3d6 `18,795,708,096` bytes после проверки release-A recovery и сохранения benchmark artifacts. Сохранены final hybrid release-C candidate, KarLex fallback/control, vision mmproj, runtime/build/sources и все результаты тестов. Манифест: `results/boom_final/cleanup/local_windows_cleanup_manifest.json`; audit after: `results/boom_final/windows_rx570/karoX_independent_audit_after_cleanup.txt`.
+
+## 17. Практическая рекомендация
+
+Использовать release C как текущий лучший компактный own candidate, если нужен локальный vision-capable Qwen4-35B-A3B derivative на этой машине и приемлема скорость около `4–5 tok/s` end-to-end/decode. Не использовать его как доказанную замену оригинального BF16 по качеству и не заявлять strict mission pass.
 
 Если приоритет — максимальная heldout PPL при том же классе размера, KarLex пока остаётся сильным fallback. Если приоритет — teacher-fidelity/own artifact/меньший размер, выбирать release C.
 
-## 17. Главные воспроизводимые артефакты
+## 18. Главные воспроизводимые артефакты
 
 - `results/boom_final/windows_rx570/hybrid_final_download.log` — exact Windows download/hash proof
 - `results/boom_final/windows_rx570/hybrid_final_avx2_smoke.log` — smoke `391`
-- `results/boom_final/windows_rx570/rx570_hybrid_final_cpuonly_avx2_bench256.json` — controlled 256x3 final benchmark
+- `results/boom_final/windows_rx570/rx570_hybrid_final_cpuonly_avx2_bench256_rerun.json` — cache-controlled 256x3 final benchmark
+- `results/boom_final/windows_rx570/rx570_karlex_cpuonly_avx2_mmproj_bench256.json` — vision-matched KarLex AVX2 control
+- `results/boom_final/windows_rx570/karoX_independent_audit_after_cleanup.txt` — independent post-cleanup audit
+- `results/boom_final/cleanup/local_windows_cleanup_manifest.json` — exact local cleanup ledger
 - `results/boom_final/windows_rx570/qwen4-boom-release-manifest.json` — exact release manifest copy
 - `results/boom_final/own_quant_matrix/OWN_QUANT_MATRIX.json` — полная measured matrix экспериментов
 - `runtime/boom_final/ready_profile.json` — machine-readable final profile
