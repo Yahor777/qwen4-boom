@@ -66,9 +66,9 @@
       "gate": "quality",
       "requirement": "near/noninferior BF16 teacher",
       "status": "MEASURED_FAIL_OR_UNPROVEN",
-      "best": "BF16 PPL 5.4098; hybrid fallback PPL 5.8641 KLD 0.217780; q3d6 KLD 0.215371",
+      "best": "BF16 PPL 5.4098; hybrid fallback PPL 5.8641 KLD 0.217780; q3d6 KLD 0.215371; densemix2 PPL 5.9003 KLD 0.241962 diagnostic",
       "evidence": "CANONICAL_TEACHER_EVAL_MANIFEST.json; quant manifests",
-      "gap": "quality gap remains; task-level noninferiority not proven"
+      "gap": "quality gap remains; broad q3 dense and raw IQ1 output compression measured rejected; current same-package mixed-bit expert recipe increases routed execution bytes/token and is not conversion-ready"
     },
     {
       "gate": "context128k_1m",
@@ -106,9 +106,9 @@
       "gate": "exact_mtp",
       "requirement": "if acceleration/MTP used, exact token IDs vs same checkpoint",
       "status": "FAIL_OR_INCONCLUSIVE",
-      "best": "small selective-control integrated MTP exact 3/3 short only; owner audit says not default/long proof",
+      "best": "selective no-tiled-FA controls exact 2/2 in long incremental-vs-prefill provenance control; short integrated MTP exact 3/3 only under selective controls",
       "evidence": "kernel_invariance/decision.json",
-      "gap": "fixed IDs+binary/flags/checkpoint attribution and long-context proof missing"
+      "gap": "long control is not MTP proof; robust exact MTP under default/long context still unproven; worker attribution now implicates tiled FA plus CPU_REPACK GEMV/GEMM batch-shape behavior"
     }
   ],
   "summary": {
@@ -124,5 +124,11 @@
     ]
   },
   "boundary": "This matrix is a coordinated evidence index. PARTIAL means some measurement exists but the simultaneous original acceptance profile is not proven.",
-  "updated_utc": "2026-12-12T15:15:05Z"
+  "updated_utc": "2026-12-12T15:27:18Z",
+  "latest_measured_pivots": {
+    "execution_byte_pareto": "same-package mixed expert recipe +5.0/+6.8/+7.2/+5.5 percent routed B/token on layers 0/10/20/39; mixed loses equal-execution-byte chord on middle layers and wins layer39, so no full conversion",
+    "dense_compression": "broad q3 dense backbone PPL 8.8612/KLD 0.533147 and raw IQ1 output head PPL 7.7430 measured rejected",
+    "exactness": "adding DISABLE_TILED_FA made selective long incremental/prefill control 2/2; not MTP proof",
+    "runtime_guard": "Windows synthetic guard passes suspended Job Object, unbuffered IO, own-job termination and PDH telemetry; not full-model proof"
+  }
 }

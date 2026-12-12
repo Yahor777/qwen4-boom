@@ -1,6 +1,6 @@
 # Qwen4-Boom: итоговый статус
 
-Сформировано автоматически: 2026-12-12T14:30:30Z
+Сформировано автоматически: 2026-12-12T15:27:18Z
 
 ## Решение
 
@@ -12,17 +12,17 @@
 |---|---|---|---|
 | `model_identity` | PASS_PARTIAL |  | none for identity |
 | `package_bytes` | PASS_FOR_FALLBACK_ONLY | hybrid fallback 19,761,910,616 B with mmproj; densemix2 19,819,939,520 B | package gate alone passes, but joint profile fails |
-| `ram` | FAIL_OR_UNPROVEN | best logical active scan densemix 1787.399 MiB/token before physical amplification; Windows smoke RSS about 12.3-13.2 GiB | orders of magnitude; no bounded runtime proof |
-| `vram` | PARTIAL_MEASURED | Vulkan cache0 peak process dedicated 2.904 GiB | not whole-device/system attribution and not joint with RAM/SSD/speed |
-| `cpu` | PARTIAL_MEASURED | benchmarks used 4 logical threads pinned to logical processors 0-3, interpreted as 2 physical cores+SMT | physical topology enforcement not proven |
-| `ssd` | FAIL_OR_UNPROVEN | strict arithmetic budget 1 MB/output token; current logical active scan ~1.87 GB/target scan before amplification | requires simultaneous dynamic/low-bit execution, exact amortization, near-1x physical reads |
+| `ram` | FAIL_OR_UNPROVEN | Windows Job Object hard cap and suspended-before-assignment synthetic validation pass; resident streaming prototype bounds controlled Python slots but full qwen4exp still assumes complete host expert tensor storage | file-backed/page-cache attribution and actual bounded full-model integration unresolved; strict 2 GiB far from current runtime |
+| `vram` | PARTIAL_MEASURED | RX570 DXGI dedicated memory 8,531,038,208 B; Vulkan cache0 peak process dedicated 2.904 GiB | process/device counter mapping and strict <=3 GiB joint enforcement not proven |
+| `cpu` | PARTIAL_MEASURED | CPU topology measured: logical processors 0-3 exactly two physical cores with both SMT siblings; prior benchmarks used logical 0-3 | affinity enforcement under all runtimes still needs validation; physical topology itself now confirmed |
+| `ssd` | FAIL_OR_UNPROVEN | PDH physical disk telemetry validated on Windows; direct bounded synthetic IO on Linux has zero buffered/fallback bytes; merged Windows guard measured approx 67.11 MB physical writes for 64 MiB synthetic child | system-wide rate integration is not per-process attribution; strict <=100 MB/s final full-model measured traffic unresolved |
 | `speed` | MEASURED_FAIL | hybrid Windows RX570 CPU-only AVX2 decode 4.911 tok/s warm 5.117; Vulkan cache0 4.703 | about 20x speed gap before stricter memory enforcement |
-| `quality` | MEASURED_FAIL_OR_UNPROVEN | BF16 PPL 5.4098; hybrid fallback PPL 5.8641 KLD 0.217780; q3d6 KLD 0.215371 | quality gap remains; task-level noninferiority not proven |
+| `quality` | MEASURED_FAIL_OR_UNPROVEN | BF16 PPL 5.4098; hybrid fallback PPL 5.8641 KLD 0.217780; q3d6 KLD 0.215371; densemix2 PPL 5.9003 KLD 0.241962 diagnostic | quality gap remains; broad q3 dense and raw IQ1 output compression measured rejected; current same-package mixed-bit expert recipe increases routed execution bytes/token and is not conversion-ready |
 | `context128k_1m` | UNVERIFIED | layout-specific arithmetic: q4 KV/indexer + densemix nonrouted weights alone require about 8.37 GiB at 1M single sequence and 10.13 GiB for 10x128K, before overhead | requires new compressed memory/attention layout or rejection of simultaneous strict 1M/concurrency gates |
 | `parallel10` | SHORT_PASS_NOT_FULL_PROOF | 10/10 short isolation requests completed; aggregate 2.749 tok/s, no sentinel leaks | not long workload, not joint strict memory/context/speed |
 | `vision` | FUNCTIONAL_SMOKE_ONLY | real synthetic image request passed on Windows/RX570; controlled harness added but not run | controlled vision eval and BF16 comparison not run |
 | `offline` | PARTIAL | release boom-final-20261212-c exists publicly; manifest hash matches pinned value and all file/part asset size+sha256 metadata match | full clean-directory offline validation incomplete |
-| `exact_mtp` | FAIL_OR_INCONCLUSIVE | small selective-control integrated MTP exact 3/3 short only; owner audit says not default/long proof | fixed IDs+binary/flags/checkpoint attribution and long-context proof missing |
+| `exact_mtp` | FAIL_OR_INCONCLUSIVE | selective no-tiled-FA controls exact 2/2 in long incremental-vs-prefill provenance control; short integrated MTP exact 3/3 only under selective controls | long control is not MTP proof; robust exact MTP under default/long context still unproven; worker attribution now implicates tiled FA plus CPU_REPACK GEMV/GEMM batch-shape behavior |
 
 ## Канонический teacher
 
