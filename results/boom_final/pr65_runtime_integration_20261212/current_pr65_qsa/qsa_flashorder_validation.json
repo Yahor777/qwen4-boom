@@ -1,0 +1,129 @@
+{
+  "schema": "qwen4boom.qsa-flashorder-validation.v1",
+  "created_utc": "2026-12-12T23:12:57.562490Z",
+  "pr65_head": "4cdffc18abdf6682a3b7167993e97c1daef14f4e",
+  "model_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+  "patch": {
+    "path": "runtime/boom_final/patches/llama-qsa-packed-attention-flash-order.patch",
+    "sha256": "54bd20b83e91731a00b004fa93d53f6117fe83be21e5e41dc259a0f58b390f25",
+    "reverse_apply_check": "PASS"
+  },
+  "root_cause": "pre-fix packed attention used a different q/k conversion, dot implementation and two-pass softmax accumulation order than CPU flash attention; tiny per-layer numerical differences amplified through the network. Selection inputs/graph integration were not the root cause for the tested tiny/mixed CPU cases.",
+  "cpu_exactness": {
+    "direct_randomized_attention": "bitdiff 0/8192, maxabs 0 vs CPU flash attention with sorted unique selected cells",
+    "production_raw_forced_capture": {
+      "packed_flashorder_sha256": "74d814a4d14925ca8e549ddd5fbf537aeea394f4cf7e93112cca25dec65fe02c",
+      "dense_sha256": "74d814a4d14925ca8e549ddd5fbf537aeea394f4cf7e93112cca25dec65fe02c",
+      "byte_identical": true
+    },
+    "test_qsa_packed_model": "OK; dense-vs-packed logits max_abs=0 and bitwise=248320/248320; copy max_abs=0; mixed max_abs=0; F32 K/V cache types in this test",
+    "scope": "CPU flash-attention one-chunk path; tested token batches remain below the 64-row tiled-FA threshold and match the streamed ubatch<=8 execution constraint"
+  },
+  "gpu_portability_controls": {
+    "vulkan_polarislike_streamed": {
+      "generated_ids_dense": [
+        20,
+        271,
+        17,
+        10
+      ],
+      "generated_ids_packed": [
+        20,
+        271,
+        17,
+        10
+      ],
+      "bitdiff": "1226902/1241600 logits",
+      "max_abs": 0.0003018400000001087,
+      "mean_abs": 1.3884424096617578e-05,
+      "argmax_positions": "all equal in this raw probe",
+      "raw_sha256": "da316e4e23e7a43f07e1c75e657c5c8763f20074946f658c90a6b0a90ad08e1f",
+      "interpretation": "numerically close but not bitwise because packed custom attention executes CPU code while dense attention uses the backend execution path"
+    },
+    "cuda_streamed": {
+      "generated_ids_dense": [
+        20,
+        271,
+        40,
+        2688
+      ],
+      "generated_ids_packed": [
+        20,
+        271,
+        40,
+        2688
+      ],
+      "bitdiff": "1241600/1241600 logits",
+      "max_abs": 4.3031235290000005,
+      "mean_abs": 0.36116069053402095,
+      "argmax_positions": "position 3 differs: dense 760 vs packed 198",
+      "raw_sha256": "8c8171c4fa59c07d081381719048b3a7744bd1bb3588dfead26a2173acdf5c58",
+      "interpretation": "not exact and potentially semantic on CUDA; do not use CUDA generated-prefix equality as validation"
+    }
+  },
+  "memory_probe_current": {
+    "dense": {
+      "rss_context_delta_bytes": 370163712,
+      "memory_tensor_total_bytes": 254902272,
+      "breakdown_compute_bytes": 940752240,
+      "qsa_indexer_pooled_including_scratch": 5573120
+    },
+    "packed_enable": {
+      "rss_context_delta_bytes": 370061312,
+      "memory_tensor_total_bytes": 254902272,
+      "breakdown_compute_bytes": 940588400,
+      "qsa_indexer_pooled_including_scratch": 5573120
+    },
+    "interpretation": "compact indexer memory is unchanged and validated; this one-token probe does not measure large-prefill QSA mask/compute savings"
+  },
+  "decision": "KEEP packed QSA default OFF. CPU exactness is now validated for the stated bounded path, but target-backend exactness is unproven and CUDA remains semantically divergent. Broader Vulkan/RX570 greedy/logit validation or backend-native packed kernels are required before opt-in acceptance.",
+  "limitations": [
+    "no RX570/Windows execution; cloud T4/Vulkan polarislike is non-target",
+    "no long-context tiled CPU flash equivalence proof for 64+ rows per stream",
+    "no ten-sequence/concurrency exactness proof beyond the small mixed two-sequence regression",
+    "CUDA packed path is not exact in full logits",
+    "memory probe does not establish a speed or large-prefill RAM benefit"
+  ],
+  "artifacts": {
+    "test_qsa_flash_compare_sorted.cpp": {
+      "sha256": "eb86ab5c5f9976f66385df7f3e1a8a710b71a4d9c71403724bdddfc5ccc8ef78",
+      "size_bytes": 2716
+    },
+    "test_qsa_flash_compare_sorted.out": {
+      "sha256": "7214ab4c07318dd59f9ba56d9c4029682f20907e176e2216c65d762cbedca30f",
+      "size_bytes": 81
+    },
+    "test_qsa_packed_model.out": {
+      "sha256": "e4631be4630f0bb2039c19b9adf9e5b81bd193b6f80831f199e2be7ebded5d32",
+      "size_bytes": 175
+    },
+    "test_qsa_packed_model.time.err.gz": {
+      "sha256": "77d60a05e5b431c92a0879007cd5835b43a6bd2831776750cb062045d0f5be6a",
+      "size_bytes": 108377
+    },
+    "vulkan_packed_flashorder_raw.json.xz": {
+      "sha256": "9aeeae82074b199c5a4c600f2c76db8100b5a3b45328de3eb4f0c732c488134c",
+      "size_bytes": 6566595
+    },
+    "cuda_packed_flashorder_raw.json.xz": {
+      "sha256": "41fa9911a692e1ae0fa3ad5d34c6c15e80ebac94a7154b2be3d684cec76885ce",
+      "size_bytes": 6561728
+    },
+    "qsa_memory_scaling_current.json.gz": {
+      "sha256": "e2297413b4ee3e4474cee89e909e4f5b0e5ad4fde906314ab0dbb30e4aa68211",
+      "size_bytes": 1431
+    },
+    "qsa_memory_scaling_current_packed.json.gz": {
+      "sha256": "4d10a7d74152e26829dc16ea249c04a3c09cd5b13af0e4da229424d74a219723",
+      "size_bytes": 1439
+    },
+    "build_current_vulkan_flashorder.log.gz": {
+      "sha256": "13127707dbb8b74fbbb2c4edcd1b3925611cdf13eeae9d386a127fdcc72f8010",
+      "size_bytes": 731
+    },
+    "build_current_cuda_flashorder.log.gz": {
+      "sha256": "b1bbabdb2cde2b61a0855692544f462c6224803410098345d6b4ec1c82145a80",
+      "size_bytes": 525
+    }
+  }
+}

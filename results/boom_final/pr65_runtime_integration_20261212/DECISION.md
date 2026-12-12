@@ -16,6 +16,20 @@
 
 **FAIL/UNVERIFIED для final strict gates.** Это не target RX570 result и не release claim. Decode остаётся disk-bound: около 148.04 MB storage-attributed reads на accepted output token, около 347.8 MB/s decode disk read bandwidth и только 2.349 accepted output tok/s после TTFT в чистом Linux/T4 polarislike server probe. Strict target требует одновременно >=100 accepted output tok/s single request и <=100 MB/s physical SSD. 128K-1M context, ten active concurrent requests, quality/vision equivalence, Windows build execution и complete attributable RAM accounting остаются unverified.
 
+## Flash-order breakthrough follow-up (2026-12-12 23:15 UTC)
+
+После первого handoff root cause packed QSA mismatch локализован: это была не selection/graph integration ошибка, а numerical-order mismatch packed attention относительно CPU flash attention. Pre-fix kernel использовал другой q/k conversion, scalar dot и two-pass softmax; даже ~1e-7 per-layer differences усиливались сетью. Новый patch `llama-qsa-packed-attention-flash-order.patch` повторяет CPU flash one-chunk numerics: тот же q/k conversion, vector-dot implementation, online softmax rescaling и V accumulation.
+
+Validated evidence:
+
+- direct randomized packed-vs-flash attention control с sorted unique cells: `bitdiff=0/8192`, `maxabs=0` (`test_qsa_flash_compare_sorted.out`).
+- exact production fallback CPU eager frozen raw capture после patch byte-identical dense capture: sha256 `74d814a4d14925ca8e549ddd5fbf537aeea394f4cf7e93112cca25dec65fe02c` для обоих.
+- model-level `test-qsa-packed` на exact production fallback: OK; dense-vs-packed logits `max_abs=0`, `bitwise=248320/248320`, copy `max_abs=0`, mixed two-sequence `max_abs=0`; этот regression использует F32 K/V cache types.
+- Vulkan polarislike streamed packed control: generated IDs совпадают `[20,271,17,10]`, logits численно близки (`max_abs` около 3.02e-4), но не bitwise; ожидаемое backend-numerics различие, потому что packed custom attention исполняется CPU code, а dense attention использует backend path.
+- CUDA streamed control: generated prefix совпал `[20,271,40,2688]`, но full logits всё ещё семантически расходятся (`max_abs` около 4.303, position argmax mismatch); CUDA packed path нельзя считать exact.
+
+Decision остаётся консервативным: **packed QSA default OFF** до target-backend exactness/performance validation. CPU exactness теперь доказана для bounded one-chunk/ubatch<=8 path, но это не RX570/Vulkan acceptance и не long-context tiled-FA proof. Primary evidence: `current_pr65_qsa/qsa_flashorder_validation.json`; patch sha256 `54bd20b83e91731a00b004fa93d53f6117fe83be21e5e41dc259a0f58b390f25`; combined worker patch v3 sha256 `8feda968aaa33ad155b2394a2d4e22fc66799cda40163bafb7f088368320b332`.
+
 ## Актуализация по текущему PR65 `4cdffc18`
 
 Этот раздел supersede stale e947-only части ниже там, где они расходятся. Current worktree: pinned llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` + current PR65 `4cdffc18abdf6682a3b7167993e97c1daef14f4e` + worker runtime deltas v2.
@@ -28,7 +42,7 @@
 - Current injected direct-I/O fault controls: Vulkan polarislike и CUDA возвращают `first_decode_rc=-4`, `second_decode_rc=-4`, harness PASS (`current_pr65_qsa/failclosed_*.out`).
 - Current dense execution-cost ledger exact production fallback: PASS, content sha256 unchanged `70b58f68fcafd04315d2c9cd307c989b29f66012cbf08836ace8bac4ea190cd7`; TTFT 28.711 s, request wall 133.738 s, 256 accepted completion tokens, 1.914 accepted tok/s end-to-end и 2.437 accepted tok/s after TTFT. Decode storage-attributed reads 37,897,355,264 B = 148.04 MB/accepted token; decode disk bandwidth около 360.85 MB/s. Peak RSS 1,208,537,088 B, max process GPU memory 2,858 MiB. Evidence: `current_pr65_qsa/execution_cost_vulkan_dense_polarislike.json`. Это Linux/T4 polarislike control, не RX570.
 
-**FAIL для packed QSA exactness в current PR65:**
+**Pre-fix FAIL для packed QSA exactness в current PR65 (superseded by flash-order breakthrough выше):**
 
 - Current dense CPU output byte-identical ранее validated e947 CPU baseline (`74d814a4d14925ca8e549ddd5fbf537aeea394f4cf7e93112cca25dec65fe02c`), поэтому dense regression не обнаружен.
 - Current packed-default CPU output отличается от dense во всех 1,241,600 captured logits; max abs 3.59625769. Generated greedy prefix `[20,271,40,2688]` совпал случайно, но на position 6 argmax packed `198` против dense `760`; это семантическое расхождение, не noise tolerance.
@@ -44,7 +58,7 @@ Patch hashes:
 - `llama-qsa-packed-default-off.patch`: sha256 `2c4997724ba4c57a5505bafef022bd1a9911e5e670def9bee8f5e475eaaaee65`.
 - combined v2 `llama-pr65-worker-runtime-deltas-v2.patch`: sha256 `5d8b85e461c84a811826673cf2ef03be23a504ed2ba834b891df82aff83d0d0f`, 10,842 B.
 
-Primary machine-readable evidence: `current_pr65_qsa/qsa_packed_validation.json`. RX570 target recipe обновлён: acceptance configuration должна использовать dense guard до отдельного packed exactness PASS.
+Primary pre-fix machine-readable evidence: `current_pr65_qsa/qsa_packed_validation.json`; post-fix evidence: `current_pr65_qsa/qsa_flashorder_validation.json`. RX570 target recipe обновлён: acceptance configuration пока должна использовать dense guard до отдельного target-backend packed exactness PASS.
 
 ## Exact production artifact
 

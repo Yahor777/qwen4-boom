@@ -1,6 +1,6 @@
 {
   "schema": "qwen4-boom.worker-handoff.v1",
-  "created_utc": "2026-12-12T22:57:17.153263Z",
+  "created_utc": "2026-12-12T23:14:19.595553Z",
   "worker_role": "devin4_accelerator_runtime",
   "session_id": "devin-1c076b68861a4585abd183f47bd92d83",
   "branch_or_worktree": {
@@ -16,7 +16,7 @@
     "type": "same compressed checkpoint for exactness",
     "quality_teacher": "not evaluated in this runtime handoff"
   },
-  "hypothesis": "Current PR65 4cdffc plus worker runtime deltas can provide a guarded dense-QSA Linux CPU/CUDA/Vulkan integration path on exact production fallback: direct-I/O CPU_REPACK loading works, streamed faults fail closed, same-backend hostcache/streamed execution is bitexact, and a joint cost ledger quantifies the remaining wall. Packed QSA is separately tested and rejected as default because full logits diverge semantically.",
+  "hypothesis": "Current PR65 4cdffc plus worker runtime deltas can provide a guarded dense-QSA Linux CPU/CUDA/Vulkan integration path on exact production fallback. In addition, the packed-QSA exactness defect is root-caused as numerical-order mismatch and fixed for the bounded CPU flash one-chunk/ubatch<=8 path; packed remains default OFF pending target-backend validation.",
   "status": "PASS",
   "decision": "NEEDS_WINDOWS_GUARD",
   "accelerator_type": "streamed direct-I/O MoE cache runtime correctness/portability controls; no final speed accelerator claimed",
@@ -135,16 +135,11 @@
       }
     },
     "current_pr65_packed_qsa": {
-      "verdict": "FAIL exactness; do not enable by default",
-      "bitdiff_logits": 1241600,
-      "total_logits": 1241600,
-      "max_abs": 3.5962576900000003,
-      "position6_argmax": {
-        "packed": 198,
-        "dense": 760
-      },
-      "forced_f32_control_max_abs": 3.289947033,
-      "generated_prefix_equal_note": "[20,271,40,2688] coincidence; not exactness evidence"
+      "pre_fix_verdict": "FAIL exactness; numerical-order mismatch amplified through network",
+      "post_flashorder_cpu": "PASS exact for bounded CPU flash one-chunk/ubatch<=8 path: production raw capture byte-identical dense sha256 74d814a4d14925ca8e549ddd5fbf537aeea394f4cf7e93112cca25dec65fe02c; model regression logits bitwise 248320/248320 including F32 cache and mixed two-sequence control",
+      "post_flashorder_vulkan_polarislike": "generated IDs match [20,271,17,10]; logits close but not bitwise (max abs about 3.02e-4), target acceptance unproven",
+      "post_flashorder_cuda": "generated IDs match [20,271,40,2688] but full logits remain semantically divergent (max abs about 4.303); not exact",
+      "default": "OFF pending target-backend exactness/performance validation"
     }
   },
   "draft_acceptance": {
@@ -189,7 +184,7 @@
     },
     "subgroup_warning": "T4 subgroup32 is not Polaris/gfx803 wavefront64"
   },
-  "runtime_patch_sha256_or_diff": "5d8b85e461c84a811826673cf2ef03be23a504ed2ba834b891df82aff83d0d0f",
+  "runtime_patch_sha256_or_diff": "8feda968aaa33ad155b2394a2d4e22fc66799cda40163bafb7f088368320b332",
   "long_context_exactness": {
     "status": "UNVERIFIED",
     "tested_context_server_probe": 2048,
@@ -276,13 +271,13 @@
   "artifacts": [
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/DECISION.md",
-      "sha256": "1ff2ae79c44e3d87bbab40e61eeebde29d4b81d93fdb40ee363d68b96018f4fc",
-      "size_bytes": 22454
+      "sha256": "d87ce9c1bc990d0c87c6ac96fc9ee2e67d527d3a652a8e8af00b012709299094",
+      "size_bytes": 25090
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/RX570_TARGET_RECIPE.md",
-      "sha256": "a0de3d031175783b0f390372dca843ea1d3eb702de007b24216ab71150b4c9a3",
-      "size_bytes": 10356
+      "sha256": "01768e50e2468e7631756d7638f0e601c50cfabf8d9d2febdf8138e01bc55799",
+      "size_bytes": 10675
     },
     {
       "path": "runtime/boom_final/patches/llama-pr65-worker-runtime-deltas-v2.patch",
@@ -316,8 +311,8 @@
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr65_qsa/qsa_packed_validation.json",
-      "sha256": "3765cc37c05a4b8027f63c4d93f604edca7b7d7cc5f30848d32fd3778dd1e499",
-      "size_bytes": 13250
+      "sha256": "9b426d101ebec4b013004398466306cde79f00c25d11e60f890d229a97a0ad3f",
+      "size_bytes": 13499
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr65_qsa/execution_cost_vulkan_dense_polarislike.json",
@@ -386,13 +381,63 @@
     },
     {
       "path": "results/boom_final/cloud_resources_worker_20261212.json",
-      "sha256": "6c819f7347227ff617df962cd286f3a9e223b8bb3eee94e7762483d70162aef4",
-      "size_bytes": 3672
+      "sha256": "e6834b7c4f8ab076132b16d7379d1c5cd37e17df3c198953d3f88f41d149475f",
+      "size_bytes": 3879
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/build_artifact_manifest.json",
-      "sha256": "ffb52f2804c021a20c6d29e3274c0aade3d04a6488262163056fd36933fd211a",
-      "size_bytes": 8289
+      "sha256": "8a2e79854bdef180592fe79c988ee93f0ffb03d7a7ec178b711ba5ccde36c742",
+      "size_bytes": 9350
+    },
+    {
+      "path": "runtime/boom_final/patches/llama-pr65-worker-runtime-deltas-v3.patch",
+      "sha256": "8feda968aaa33ad155b2394a2d4e22fc66799cda40163bafb7f088368320b332",
+      "size_bytes": 18468
+    },
+    {
+      "path": "runtime/boom_final/patches/llama-qsa-packed-attention-flash-order.patch",
+      "sha256": "54bd20b83e91731a00b004fa93d53f6117fe83be21e5e41dc259a0f58b390f25",
+      "size_bytes": 7626
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr65_qsa/qsa_flashorder_validation.json",
+      "sha256": "2c0560cb20fa8a62a7c1f9079fa5e31d644848214f016331ab3ca18ac990f0f1",
+      "size_bytes": 5801
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr65_qsa/test_qsa_flash_compare_sorted.cpp",
+      "sha256": "eb86ab5c5f9976f66385df7f3e1a8a710b71a4d9c71403724bdddfc5ccc8ef78",
+      "size_bytes": 2716
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr65_qsa/test_qsa_flash_compare_sorted.out",
+      "sha256": "7214ab4c07318dd59f9ba56d9c4029682f20907e176e2216c65d762cbedca30f",
+      "size_bytes": 81
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr65_qsa/test_qsa_packed_model.out",
+      "sha256": "e4631be4630f0bb2039c19b9adf9e5b81bd193b6f80831f199e2be7ebded5d32",
+      "size_bytes": 175
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr65_qsa/vulkan_packed_flashorder_raw.json.xz",
+      "sha256": "9aeeae82074b199c5a4c600f2c76db8100b5a3b45328de3eb4f0c732c488134c",
+      "size_bytes": 6566595
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr65_qsa/cuda_packed_flashorder_raw.json.xz",
+      "sha256": "41fa9911a692e1ae0fa3ad5d34c6c15e80ebac94a7154b2be3d684cec76885ce",
+      "size_bytes": 6561728
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr65_qsa/qsa_memory_scaling_current.json.gz",
+      "sha256": "e2297413b4ee3e4474cee89e909e4f5b0e5ad4fde906314ab0dbb30e4aa68211",
+      "size_bytes": 1431
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr65_qsa/qsa_memory_scaling_current_packed.json.gz",
+      "sha256": "4d10a7d74152e26829dc16ea249c04a3c09cd5b13af0e4da229424d74a219723",
+      "size_bytes": 1439
     }
   ],
   "hashes": {
@@ -411,7 +456,12 @@
     "cuda_libllama": "6f12452cf44f1a8467e67e79868659838f3a8a33627bf1efcf50285e94f02d01",
     "cuda_libggml_cuda": "e976d2ff1ae5a55690dc7fe3913b0e0f5146f5bcedfb1777c8f66ffd57ff665b",
     "cpu_libllama": "7bc55208aa20c2d9eceefc7dfb2f747054fd3892ba573395459cd2421464107b",
-    "cpu_libggml_cpu": "de5654726a2da0b8b838ec4b12a50987fd24a988ada7631dc45751eb3e17236b"
+    "cpu_libggml_cpu": "de5654726a2da0b8b838ec4b12a50987fd24a988ada7631dc45751eb3e17236b",
+    "combined_worker_patch_v3": "8feda968aaa33ad155b2394a2d4e22fc66799cda40163bafb7f088368320b332",
+    "qsa_flash_order_patch": "54bd20b83e91731a00b004fa93d53f6117fe83be21e5e41dc259a0f58b390f25",
+    "vulkan_libggml_cpu_flashorder": "f37aa51228c387165a833ae1de9af6808c2b207a21db09c895878ef7c95a14f3",
+    "cuda_libggml_cpu_flashorder": "bf1a701ca5aba7574a9d3c5edd4afef2981e91f26512f4543c9780b7b398730a",
+    "cpu_libggml_cpu_flashorder": "64046f2f1560ba0887a82554fd293d6b9af3e42e401821cefb0b0f1183b773a4"
   },
   "train_val_test": {
     "type": "runtime regression/fixed capture only",
@@ -432,9 +482,10 @@
         "post_default_off_vulkan": "byte-identical dense streamed capture"
       },
       "packed_qsa": {
-        "exactness": "FAIL",
-        "bitdiff": "1241600/1241600",
-        "max_abs": 3.5962576900000003
+        "pre_fix_exactness": "FAIL bitdiff 1241600/1241600 max_abs 3.59625769",
+        "post_flashorder_cpu_exactness": "PASS byte-identical production raw capture; model regression bitwise 248320/248320",
+        "post_flashorder_vulkan_polarislike": "same generated IDs, max_abs 0.00030184, not bitwise",
+        "post_flashorder_cuda": "same generated IDs but max_abs 4.303123529 and position argmax mismatch, not exact"
       },
       "fault_injection": {
         "vulkan_polarislike": "two runs rc -4 fail-closed",
@@ -622,40 +673,41 @@
     "cross-backend numerical equivalence is not proven; Vulkan polarislike raw IDs differ from CPU/CUDA.",
     "CPU-only streamed MoE cache is unsupported; experimental relaxation segfaulted and was reverted.",
     "packed sparse expert kernel not built because block-sparse oracle/byte screen was negative.",
-    "current PR65 packed QSA is not exact and must not be enabled without LLAMA_QSA_PACKED_DISABLE/default-off guard",
+    "packed QSA remains default OFF: CPU bounded path exact after flash-order patch, but target-backend/Vulkan/RX570 exactness is unproven and CUDA full logits diverge",
     "current strict decode cost is about 148.04 MB storage-attributed reads per accepted output token and 2.437 accepted tok/s after TTFT on cloud T4/Linux",
-    "packed QSA root cause remains unlocalized; synthetic attention math tests do not prove production graph integration"
+    "packed QSA long-context tiled-FA and concurrency exactness remain unverified; CPU evidence covers bounded one-chunk/ubatch<=8 path"
   ],
   "negative_results": {
     "cpu_moe_cache_relaxation": "segfault at/around first cache-backed MUL_MAT_ID; reverted; not a validated path",
     "block_sparse_experts": "oracle and packed-byte screen FAIL; no kernel built",
     "ordinary_cache_policy": "accepted prior coordinator/worker evidence as insufficient for strict speed; not repeated",
-    "packed_qsa_current_pr65": "semantic full-logit mismatch on exact production fallback; heap-order defect fixed but insufficient; F32 cache control insufficient; direct packed attention matches flash in synthetic tests; default must remain OFF"
+    "packed_qsa_current_pr65": "pre-flash-order semantic full-logit mismatch; root cause localized to numerical-order mismatch. CPU fixed; CUDA still divergent because backend numerics do not match CPU custom op"
   },
   "next_independent_work": [
     "leased Windows/RX570 guarded reproduction using RX570_TARGET_RECIPE with dense-QSA default-off build",
-    "localize packed QSA production graph/selection mismatch only if packed mode is still desired; otherwise keep dense acceptance path",
+    "evaluate whether backend-native Vulkan packed attention is worthwhile; CPU exactness alone is not RX570 acceptance",
+    "localize/quantify any real memory or latency benefit of packed QSA before considering opt-in target use",
     "complete memory attribution and long-context/concurrency gates only after execution-cost bottleneck is reduced",
-    "coordinator integration of CPU_REPACK/exception/fault-injection/QSA default-off patches"
+    "coordinator integration of CPU_REPACK/exception/fault-injection/QSA heap/default-off/flash-order patches"
   ],
   "cloud_resources": {
     "schema": "qwen4boom.cloud-resources.v1",
-    "timestamp_utc": "2026-12-12T22:56:22.468550Z",
+    "timestamp_utc": "2026-12-12T23:14:45.597222Z",
     "cpu": {
       "count": 32,
       "model": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz",
       "loadavg_1_5_15": [
-        0.4033203125,
-        1.47802734375,
-        4.47216796875
+        0.06396484375,
+        0.27392578125,
+        1.51318359375
       ]
     },
     "ram": {
       "total_bytes": 135065149440,
-      "free_bytes": 59014172672,
-      "available_bytes": 131150041088,
-      "cached_bytes": 70448607232,
-      "used_excluding_cache_bytes": 3915108352,
+      "free_bytes": 58853994496,
+      "available_bytes": 131092537344,
+      "cached_bytes": 70548209664,
+      "used_excluding_cache_bytes": 3972612096,
       "peak_available_evidence": "current dense execution-cost llama-server peak VmRSS 1208537088 B; CPU_REPACK full baseline harness max RSS 19323916288 B during intentional whole-model load; no cgroup memory.peak exposed"
     },
     "gpu": {
@@ -663,17 +715,17 @@
       "name": "Tesla T4",
       "vram_total_mib": 15360,
       "vram_used_mib": 212,
-      "utilization_percent": 2.0,
-      "power_w": 12.66,
+      "utilization_percent": 0.0,
+      "power_w": 8.68,
       "sm_clock_mhz": 300,
       "pstate": "P8",
-      "note": "post final default-off Vulkan validation sample; Tesla T4 non-target"
+      "note": "post QSA flash-order validation sample; Tesla T4 non-target"
     },
     "disk": {
       "path": "/home/ubuntu",
       "total_bytes": 532608356352,
-      "free_bytes": 448265859072,
-      "used_bytes": 84325720064,
+      "free_bytes": 448159125504,
+      "used_bytes": 84432453632,
       "reserved_minimum_bytes": 42949672960
     },
     "active_jobs": [
@@ -735,7 +787,11 @@
       "current PR65 CUDA dense hostcache-vs-streamed BITEXACT parity",
       "current PR65 q3_K MMID CPU/CUDA/Vulkan backend-op controls",
       "current PR65 packed QSA semantic mismatch validation and heap-order regression",
-      "post-patch Vulkan final default streamed output byte-identical dense control"
+      "post-patch Vulkan final default streamed output byte-identical dense control",
+      "QSA packed flash-order CPU exact production validation",
+      "model-level test-qsa-packed bitwise regression",
+      "Vulkan/CUDA packed portability controls",
+      "current compact QSA memory probe dense/packed"
     ],
     "billing_quota": {
       "devin_session_insights_acus_consumed": 0.0,
