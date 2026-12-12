@@ -1,15 +1,16 @@
 {
   "schema": "qwen4boom.windows-streaming-rx570.v1",
   "created_utc": "2026-12-12T17:38:00Z",
-  "status": "DIRECT_IO_LOAD_AND_CACHE_PATH_MEASURED_BUT_ZERO_OUTPUT_TOKENS_LAYER39_SLOTMAP_FAILURE",
+  "status": "STREAMED_EXPERT_TOKENS_AND_LAZY_PLE_MEMORY_BREAKTHROUGH_CACHE_TUNING_FALSIFIED_DEVELOPMENT_DIAGNOSTIC_ONLY",
   "hardware_boundary": "Windows/RX570/Vulkan development diagnostic only. This is not final strict-gate acceptance and not a speed result.",
   "build": {
     "source": "E:/qwen4-boom-llama.cpp-stream-worktree at pinned llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523 plus combined local patch",
-    "patch_sha256": "cf6657d3af9b6790eb01e2c30ddf03ee1c77b16cb26dda61ba366f1ac63844bf",
+    "patch_sha256": "c0d70ba3681ba5633363492ccd5b380a26b66f018a7f73c2b8b9f7f4f753172d",
     "compile_status": "PASS full CMake Release build after coordinator portability/load-path fixes",
     "binary_sha256": {
       "llama-cli.exe": "7269b5d9b763267d5ed13e521dd947149b34a2454827e72c734158ccde19fe06",
-      "llama.dll": "b8461c02d8c21e0fa8266692260531bcd6c7e90e87b3313b5f78cc2bb5844fde",
+      "llama-server.exe": "2cf684d636bccd3d4fe4a9bcb78dd8527d5d8315079d62ca6e6327c5b3832c2e",
+      "llama.dll": "a2d41bcb5e1c996d22377b4e5aed82f4e5a03726106cad24bcad1de3bdfb320f",
       "ggml-vulkan.dll": "23e99ff8d77f6ab1d0cb00d34541d2f5d27405cec7d544727e650e6c4d581157"
     },
     "fixes_required": [
@@ -85,11 +86,12 @@
     "guard": "physical RSS cap 6 GiB, system available-memory stop threshold 5 GiB, disk-free threshold 40 GiB, Job Object assigned; 8 GiB job commit ceiling used only because Windows commit mixes Vulkan/driver allocations and RSS remained below 4.03 GiB"
   },
   "interpretation": [
-    "Unbuffered direct-I/O loading is real on Windows: buffered fallback is zero and global file-cache telemetry does not increase.",
-    "Dense/non-expert weights still cost about 5.30 GiB of logical reads at load before any token; strict SSD and startup constraints remain far away.",
-    "The MoE cache design currently thrashes catastrophically for prefill: 396 slots at 512 MiB are only 1.2 tokens worth across 40 layers, and 1331.6 MiB was uploaded before failure with zero hits.",
-    "The layer-39 slot-map failure is structural/runtime-integration, not explained merely by increasing cache from 512 MiB to 1 GiB.",
-    "No output token was produced, so there is no RX570 generation speed measurement yet."
+    "The layer-39 zero-token blocker is fixed well enough for repeated streamed-expert generation on Windows/RX570 in tiny diagnostics.",
+    "Lazy PLE plus direct-I/O expert streaming reduced measured peak RSS from about 4.02 GiB to 856 MiB and initial direct reads from about 5.30 GB to 2.07 GB in tiny development runs.",
+    "This memory result is not final acceptance because file-backed/page-cache and Vulkan driver attribution remain unresolved, and private commit is still about 4.4 GiB.",
+    "Generation remains only about 2.1-2.3 tokens/s even warm; speed and SSD traffic are the primary blockers.",
+    "Ordinary expert-cache tuning is now falsified by trace-based oracle analysis; further cache-only optimization is not a credible route to the original gates.",
+    "Next engineering priority is reducing active expert bytes per token and/or changing execution layout, not increasing cache size."
   ],
   "artifacts": [
     "smoke_stream_b2_cache1024_guard.json",
@@ -98,6 +100,135 @@
     "io_ledger.json",
     "diag_cache512_verbose_stderr.log",
     "diag_cache512_verbose_guard.json",
-    "smoke_stream_cache512_stdout.log"
-  ]
+    "smoke_stream_cache512_stdout.log",
+    "smoke_stream_zero_token_fix_stdout.log",
+    "smoke_stream_zero_token_fix_stderr.log",
+    "smoke_stream_zero_token_fix_guard.json",
+    "io_ledger_zero_token_fix.json",
+    "smoke_stream_zero_verbose_stdout.log",
+    "smoke_stream_zero_verbose_stderr.log",
+    "smoke_stream_zero_verbose_guard.json",
+    "smoke_stream_lazy_verbose_stdout.log",
+    "smoke_stream_lazy_verbose_stderr.log",
+    "smoke_stream_lazy_verbose_guard.json",
+    "io_ledger_lazy_verbose.json",
+    "warm_server_requests.json",
+    "warm_server_stderr.log",
+    "warm_server_moe_cache_trace.mct",
+    "trace_analysis/warm.json",
+    "trace_analysis/warm_oracle.json"
+  ],
+  "updated_utc": "2026-12-12T18:09:27Z",
+  "zero_token_root_cause_and_fix": {
+    "diagnostic_error_before_fix": "layer 39 no slot map (n_tokens=0, n_expert_used=8, max_batch=32, slot_map_len=256, group=0, group_slots=793)",
+    "root_cause": "qwen4exp crops the last trunk layer to inp_out_ids; intermediate prefill microbatches can have zero output rows, so the final-layer MoE was constructed with n_tokens=0 and the MoE cache intentionally returned no slot map",
+    "experimental_fix": "llm_graph_context::build_moe_ffn returns an empty [n_embd,0] tensor immediately when n_tokens == 0",
+    "correctness_scope": "mathematical no-op for empty output rows; independently still needs normal-mode exact regression and cross-architecture review"
+  },
+  "first_successful_streamed_generation": {
+    "command_shape": "llama-cli hybrid model, prompt 2+2=, n=4, ctx=512, batch=2, ubatch=2, ngl=all, fit=off, load-mode=dio, moe-cache-mib=1024, temp=0, top-k=1",
+    "output": "[Start thinking]\\n\\nThe user asks \"",
+    "reported_prompt_tps": 2.7,
+    "reported_generation_tps": 2.1,
+    "output_tokens_requested": 4,
+    "wall_seconds_verbose_run": 19.211797199997818,
+    "peak_rss_bytes": 4024176640,
+    "peak_private_bytes": 7592480768,
+    "process_read_bytes_last_live_sample": 10872573799,
+    "system_cache_last_minus_initial_bytes": -475721728,
+    "note": "development-only RX570/Vulkan diagnostic, not final speed/resource acceptance"
+  },
+  "first_success_moe_cache_verbose": {
+    "cache_mib": 1023.52,
+    "host_experts_mib": 13200.0,
+    "slots": 793,
+    "slots_percent": 7.7,
+    "tokens_worth_reported": 2.5,
+    "hits": 4381,
+    "misses": 4090,
+    "hit_rate_percent": 51.72,
+    "uploaded_mib": 5272.27,
+    "streamed_expert_reads": 8135
+  },
+  "lazy_ple_memory_breakthrough": {
+    "command_shape": "same tiny llama-cli diagnostic plus --lazy-mode on and corrected PhysicalDisk instance 2 E:",
+    "measured_run": {
+      "output_tokens_requested": 4,
+      "output": "[Start thinking]\\n\\nThe user asks \"",
+      "reported_generation_tps": 2.1,
+      "wall_seconds": 16.01957269999548,
+      "peak_rss_bytes": 855912448,
+      "peak_private_bytes": 4398755840,
+      "process_read_bytes_last_live_sample": 7640500591,
+      "physical_disk_integrated_read_bytes_approx": 7628012959,
+      "physical_disk_integrated_write_bytes_approx": 1069328,
+      "system_cache_last_minus_initial_bytes": -73371648
+    },
+    "loader_effect": {
+      "nonlazy_logical_read_bytes_prior": 5298623320,
+      "lazy_logical_read_bytes": 2066550784,
+      "external_deferred_expert_bytes": 13841203200,
+      "lazy_tensor": "per_layer_token_embd.packed, 3082 MiB, CPU_Mapped file-backed lazy read enabled",
+      "direct_read_bytes": 2066554880,
+      "buffered_read_bytes": 0,
+      "fallback_events": 0
+    },
+    "memory_report": {
+      "device_model_bytes": 1777373696,
+      "device_context_bytes": 1152499712,
+      "device_compute_bytes": 2724196,
+      "device_total_bytes": 8589934592,
+      "device_free_bytes_after_load": 4767588480,
+      "host_model_bytes_reported_including_filebacked_mapped": 3518137208
+    },
+    "interpretation": [
+      "Measured process RSS is below the final 2 GiB RAM gate in this tiny diagnostic, but strict attributable memory is not yet proven because Windows file-backed lazy pages, page cache, Vulkan driver commit and device allocations need exact attribution.",
+      "Reported device model+context+compute is about 2.93 GiB, nominally inside 3 GiB VRAM but with only about 100 MiB margin before driver/runtime variance.",
+      "This is a development memory-layout breakthrough, not a speed or quality result."
+    ]
+  },
+  "warm_server_probe": {
+    "schema_evidence": "warm_server_requests.json and warm_server_stderr.log",
+    "configuration": "llama-server, parallel=1, ctx512, batch/ubatch2, same lazy/direct-I/O streaming configuration; two sequential owned requests, 32 generated tokens each",
+    "cold_prime": {
+      "predicted_per_second": 2.3108402110646904,
+      "predicted_n": 32,
+      "prompt_per_second": 1.768100375058292
+    },
+    "warm_second": {
+      "predicted_per_second": 2.239229936048315,
+      "predicted_n": 32,
+      "prompt_per_second": 1.897673127430377
+    },
+    "outputs_exact_hashes": {
+      "cold_prime": "d6729ca81ae0a005be7d857a276f834885d34cf09cb89d51a394bdd599670206",
+      "warm_second": "469c93deef49a046812184e640984e8134f89d5044e157c6d0f6f047134af2f7"
+    },
+    "limitations": [
+      "server was terminated by the test harness, so llama.cpp shutdown cache counters were not printed",
+      "psutil per-request process read deltas incorrectly stayed zero and are not used",
+      "guard samples end before the successful retry because the harness terminated the guard wrapper; do not use that stale guard JSON for warm-run totals"
+    ]
+  },
+  "moe_cache_oracle_decision": {
+    "status": "ORDINARY_CACHE_TUNING_FALSIFIED_FOR_STRICT_SSD_SPEED_GATE",
+    "trace": "warm_server_moe_cache_trace.mct, 2774 parseable records; trailing partial record ignored by parser",
+    "measured_trace_scope": "two short Windows/RX570 server requests, 62.525 decode-token estimate after batch/prefill records are excluded; not a long-context or quality measurement",
+    "demand_bytes_per_token": 432537600,
+    "belady_offline_oracle": {
+      "256_mib_miss_bytes_per_token": 224267546.10155937,
+      "512_mib_miss_bytes_per_token": 154137999.2003199,
+      "1024_mib_miss_bytes_per_token": 98406195.28188725,
+      "1536_mib_miss_bytes_per_token": 80419825.66973211
+    },
+    "lru_1024_mib_miss_bytes_per_token": 175929177.76889244,
+    "strict_budget_bytes_per_token_at_100toks_100MBps": 1000000,
+    "decision": "Even a Belady oracle with future knowledge at 1 GiB capacity misses about 98.4 MB per token, roughly 98x the strict routed-expert-only budget. Therefore cache-size/policy tuning is closed as a path to final gates. Work must reduce active expert bytes per token, increase cross-token weight reuse/residency within the strict memory budget, or replace cold expert reads with quality-preserving compressed computation.",
+    "artifacts": [
+      "trace_analysis/warm_oracle.json",
+      "trace_analysis/warm_oracle.csv",
+      "trace_analysis/warm.json",
+      "trace_analysis/warm.csv"
+    ]
+  }
 }

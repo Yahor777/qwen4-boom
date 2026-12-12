@@ -250,7 +250,7 @@
     "driver": "nvidia-driver-580-server installed in snapshot",
     "build_vm_note": "snapshot builder itself had no NVIDIA card; runtime GPU must be verified in a T4 session"
   },
-  "updated_utc": "2026-12-12T17:55:00Z",
+  "updated_utc": "2026-12-12T18:21:00Z",
   "release_20261212_a_t4_independent_verify": {
     "id": "release_20261212_a_t4_independent_verify",
     "timestamp_utc": "2026-12-12T04:25:00Z",
@@ -779,5 +779,22 @@
       "results/boom_final/INTEGRATION_REVIEW_DEVIN3_QSA_MEMORY_OBJECT.json"
     ],
     "summary": "CPU prototype for compact QSA memory-object integration: raw rows indexed by global cache cell plus pooled compact rows indexed by stable pool IDs. Analytical data 26,240,000 B vs legacy 41,943,040 B at 8192 cells x 10 layers; logical saving 15,703,040 B. Coordinator reproduction PASS_CPU_MEMORY_OBJECT_CONTROL_NOT_RUNTIME_INTEGRATION, functional probe exact, RSS delta 26,648,576 B. No ggml/runtime/full-model evidence."
+  },
+  "devin2_h10_packed_correction_20261212": {
+    "status": "ACCEPTED_MEASURED_NEGATIVE_REJECTS_PER_OUTPUT_CHANNEL_AFFINE_CORRECTION_CLASS",
+    "artifacts": [
+      "results/devin2/cascade/PACKED_CORRECTION_PILOT.json",
+      "results/boom_final/INTEGRATION_REVIEW_DEVIN2_H10_PACKED_CORRECTION.json"
+    ],
+    "summary": "Bounded L10 affine packed-correction pilot on substitute UD-Q3_K_XL: local validation mixture error improves 0.132175->0.120730 but random control reaches 0.129443. Teacher KLD does not improve: compressed 0.02371, corrected 0.02384, random control 0.02331. Correction costs 2 MiB/layer (+1.8% q3 expert bytes), cannot fold losslessly, and adds active traffic. Correction class rejected."
+  },
+  "windows_streaming_rx570_zero_token_fix_20261212": {
+    "status": "FIRST_STREAMED_EXPERT_TOKENS_GENERATED_DEVELOPMENT_DIAGNOSTIC_NOT_SPEED_OR_GATE_PROOF",
+    "artifacts": [
+      "results/boom_final/windows_streaming_rx570_20261212/SUMMARY.json",
+      "results/boom_final/windows_streaming_rx570_20261212/smoke_stream_zero_verbose_stderr.log",
+      "results/boom_final/windows_streaming_rx570_20261212/smoke_stream_zero_verbose_guard.json"
+    ],
+    "summary": "Root cause identified: last-layer crop can produce n_tokens=0 in intermediate prefill microbatches, causing MoE-cache slot-map failure. Experimental zero-token MoE no-op fix enabled first Windows/RX570 streamed-expert generation: 4 requested tokens, output starts [Start thinking], reported generation ~2.1 tok/s. Cache1024MiB: 793 slots/2.5 tokens worth, 4381 hits, 4090 misses, 5272.27MiB uploaded. Peak RSS 4.024GiB, private 7.592GiB, process reads 10.87GB. Strict gates remain far away."
   }
 }

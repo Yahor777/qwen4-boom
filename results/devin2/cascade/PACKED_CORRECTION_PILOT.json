@@ -1,0 +1,64 @@
+{
+ "schema": "qwen4-boom.packed-correction-pilot.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "verdict": "REJECTED \u2014 per-output-channel affine correction at L10 does not reduce downstream teacher divergence despite real local error reduction",
+ "scope": "one layer (L10), per-(expert,output-channel) affine correction a[e,o]*y+b[e,o], closed-form weighted least squares on train rows, applied to down-projection outputs of UD-Q3_K_XL (IQ3_S gate/up + Q4_K down actual dequantized weights), validation-only evaluation",
+ "byte_traffic_ledger": {
+  "params_per_expert": "2048*2 fp16 = 8 KiB",
+  "per_layer_total": "2 MiB (+1.8% of q3 expert bytes)",
+  "traffic": "read per expert-load \u2014 same traffic class as expert weights; NOT free",
+  "foldable": "NO \u2014 cannot fold losslessly into fixed q3/IQ3 grids; requires extra elementwise runtime op or lossy requantization. DEPLOYMENT NEGATIVE recorded independently of quality verdict."
+ },
+ "local_mixture_error": {
+  "fit": {
+   "val_uncorrected": 0.1321745216846466,
+   "val_corrected": 0.12073040008544922,
+   "train_uncorrected": 0.13315433263778687,
+   "train_corrected": 0.12035326659679413
+  },
+  "random_ctl": {
+   "val_uncorrected": 0.1321745216846466,
+   "val_corrected": 0.1294429898262024,
+   "train_uncorrected": 0.13315433263778687,
+   "train_corrected": 0.1303377002477646
+  },
+  "shuffle_ctl": {
+   "val_uncorrected": 0.1321745216846466,
+   "val_corrected": 0.9337071180343628,
+   "train_uncorrected": 0.13315433263778687,
+   "train_corrected": 0.9281141757965088
+  }
+ },
+ "downstream": {
+  "kld_vs_compressed_base": {
+   "fit": 0.00491,
+   "random_ctl": 0.00453,
+   "shuffle_ctl": 0.02296,
+   "note": "KLD-to-base is direction-blind; informative only as change magnitude"
+  },
+  "ln_ppl_ratio_vs_compressed_base_final": {
+   "fit": 0.00336,
+   "fit_unc": 0.00411,
+   "random_ctl": 0.00341,
+   "shuffle_ctl": 0.00094
+  },
+  "kld_vs_bf16_teacher_final": {
+   "uncorrected_compressed": 0.02371,
+   "fit_corrected": 0.02384,
+   "random_corrected": 0.02331,
+   "interpretation": "no improvement \u2014 correction does not reduce teacher divergence; fit statistically indistinguishable from random-permutation control downstream"
+  }
+ },
+ "controls_analysis": {
+  "random_control": "locally removes ~2% error (shrinkage-to-mean effect) \u2014 most of affine gain is generic shrinkage, not pairing-specific signal",
+  "shuffle_control": "catastrophic local degradation 0.93 \u2014 fit pipeline pairing validated",
+  "no_training_baseline": "uncorrected compressed KLD-to-teacher 0.02371 \u2014 the corrected model does not beat it"
+ },
+ "analysis": "affine class corrects only the systematic per-channel bias/gain component of quantization error; downstream logit divergence is dominated by input-dependent error components that affine corrections cannot represent. Consistent with H5 evidence that quantization error is mostly non-systematic. Escalation paths (per-input-group affine, sensitivity-weighted objectives) are unpromising per-byte given the null result at this simplest level \u2014 recommend NOT pursuing this correction class further.",
+ "provenance": {
+  "train_val_split": "document-disjoint, test untouched",
+  "model": "UD-Q3_K_XL shards, bf16 teacher base_logits paired",
+  "hook": "affine mode on ffn_moe_down pre-mixing tensor, exact per-expert ids"
+ }
+}
