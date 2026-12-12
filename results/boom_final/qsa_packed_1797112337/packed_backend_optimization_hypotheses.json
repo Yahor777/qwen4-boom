@@ -1,0 +1,42 @@
+{
+ "schema": "qwen4boom.packed-backend-optimization-hypotheses.v1",
+ "created_utc": "2026-12-13T00:45:00Z",
+ "context": "naive CPU packed decode is slower than dense at small context and noise-parity at 32K; scoring cost O(n_pool x dim) per token is irreducible for exact selection; the target implementation needs a designed backend, these are ordered hypotheses with expected effect and risk",
+ "exhausted_hypotheses": [
+  {
+   "hypothesis": "thread-parallel scoring across pool slices",
+   "status": "ALREADY IMPLEMENTED in ops.cpp (shared-memory heap merge); not a remaining opportunity"
+  }
+ ],
+ "hypotheses": [
+  {
+   "id": "fp16-indexer-keys",
+   "rank": 1,
+   "idea": "store indexer keys in fp16 instead of fp32 in the persistent cache: halves scoring memory bandwidth, the dominant cost; exactness impact bounded \u2014 scoring is approximate-ranking tolerant if top-k rescore uses fp32 for the small selected candidate set (two-phase: fp16 prescreen oversampled 2x, fp32 exact rescore of candidates)",
+   "expected_effect": "up to ~2x scoring speedup on bandwidth-bound CPU; larger on GPU",
+   "risk": "changes selection semantics unless oversample+rescore implemented; quality impact zero if exact rescore keeps final ranking fp32-exact",
+   "validation": "same-checkpoint parity within topk coverage must stay <=1e-6; screen mass-capture on captured tensors"
+  },
+  {
+   "id": "contiguous-pool-layout",
+   "rank": 2,
+   "idea": "persistent pooled indexer keys stored contiguously per layer rather than gathered rows, so scoring streams linear memory with prefetch instead of strided cache-row gathers",
+   "expected_effect": "1.3-2x on CPU scoring; prerequisite for effective SIMD/GPU tiling",
+   "risk": "memory layout migration touches rollback/copy/defrag paths \u2014 moderate"
+  },
+  {
+   "id": "simd-multikey-scoring",
+   "rank": 3,
+   "idea": "score 4-8 keys per SIMD iteration sharing the query row in registers (query reuse across keys), rather than per-key vec_dot calls",
+   "expected_effect": "1.5-3x depending on dim alignment; independent of layout once contiguous",
+   "risk": "fp reduction order changes \u2014 still within tie-ordering equivalence class, validated by coverage controls"
+  },
+  {
+   "id": "deferred-scoring-amortization",
+   "rank": 4,
+   "idea": "in decode, score only new pool blocks since last token and merge with cached scores of unchanged blocks (incremental scoring); exact if block scores are query-dependent \u2014 NOTE: scores ARE query-dependent, so this hypothesis is INVALID for exact semantics; documented to prevent wasted effort",
+   "status": "FALSIFIED BY DESIGN \u2014 per-token queries require full rescore; do not attempt"
+  }
+ ],
+ "note": "hypotheses are design input for the target Windows/Vulkan backend; none validated on target hardware"
+}
