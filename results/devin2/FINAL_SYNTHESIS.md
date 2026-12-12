@@ -87,3 +87,13 @@ the closest measured structures (expert output redundancy, weight sharing, low-r
 ## Reproducibility
 All scripts in results/devin2/scripts/, artifacts in results/devin2/cascade/, handoff ledger in
 quality_candidate_handoff.json (h1-h24), exact GGUF sha256 pinned, corpus splits frozen in corpus/TRUNC_MANIFEST.json.
+
+
+## Post-synthesis replication (03:20 Warsaw) — ACTIVE candidate independently verified
+
+- Downloaded release boom-final-20261212-c (13 parts), sha256 exact match to manifest
+- Artifact requires patched runtime (custom per_layer_token_embd.packed); stock pinned llama.cpp cannot load it — patched runtime from release patches builds clean
+- BF16 teacher logits recomputed on same patched runtime; paired KLD:
+  hybrid active candidate mean 0.2533 (en 0.426 / json 0.010 / pl 0.359 / ru 0.217) vs UD-Q3 control mean 0.0586 — active candidate is 4.3x worse than production-quality compression on identical runtime/teacher/docs
+- Coordinator's teacher-KLD claim (0.218) replicated as consistent — QUALITY_ORIGINAL_NONINFERIOR gate independently confirmed FAIL for the active candidate
+- CORRECTION: trunk layers 0-39 execute indexer/QSA/hc in both runtimes; only blk.40 MTP/nextn is unused. Prior reduced-forward caveat was overgeneralized — all prior teacher/student comparisons were full-trunk. Evidence strengthened.
