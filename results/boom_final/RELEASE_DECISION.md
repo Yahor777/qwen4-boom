@@ -178,6 +178,8 @@ Bounded real Windows/RX570 test завершён: сервер запущен с
 
 Measured details: aggregate end-to-end `2.74875` tok/s, per-request average `0.27693` tok/s, TTFT p50 `39.009s`, wall to last completion `63.301s`, peak RSS `12,503,523,328` bytes, total accepted completion tokens `174` при max64/request. Низкая aggregate speed подтверждает, что parallel execution не решает memory/weight-streaming bottleneck. Артефакты: `results/boom_final/windows_rx570/hybrid_final_PARALLEL_ISOLATION.json`, `hybrid_final_PARALLEL_BENCH.csv`.
 
+Owner backlog layout-specific warning: q4_0 K/V plus indexer ledger on actual layout is `7200 B/token` per active sequence plus recurrent state, corresponding to about `0.879 GiB` at 128Ki and `7.031 GiB` at 1Mi per sequence. This is not a universal architecture-independent constant and is not included in logical weight active bytes, but it is a hard warning for strict RAM/VRAM/context/concurrency feasibility: long-context KV must be explicitly placed/compressed/offloaded in any candidate design rather than assumed free.
+
 ## 12. MTP/speculative decoding
 
 Integrated MTP без дублирования embeddings/output был реализован и загружался из одного GGUF, но не принят:

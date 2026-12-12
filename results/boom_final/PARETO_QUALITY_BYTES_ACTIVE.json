@@ -161,5 +161,22 @@
       }
     ]
   },
-  "key_boundary": "measured quality fields are actual eval results where non-null; active/critical-path fields are analytical logical estimates, not physical SSD/PCIe/GPU measurements"
+  "key_boundary": "measured quality fields are actual eval results where non-null; active/critical-path fields are analytical logical estimates, not physical SSD/PCIe/GPU measurements",
+  "kv_indexer_layout_warning": {
+    "status": "OWNER_BACKLOG_LAYOUT_SPECIFIC_WARNING_NOT_UNIVERSAL",
+    "q4_0_kv_plus_indexer_bytes_per_token_per_active_sequence": 7200,
+    "estimated_gib_per_sequence": {
+      "128Ki": 0.879,
+      "1Mi": 7.031
+    },
+    "plus": "recurrent state and runtime overhead not included",
+    "source": "results/boom_final/independent_backlog_audit_20261212.json",
+    "impact": "not included in logical weight active bytes; must be added to RAM/VRAM/SSD feasibility for long-context and concurrency"
+  },
+  "strict_gate_gap_analysis": {
+    "status": "ANALYTICAL_NOT_RELEASE",
+    "weight_streaming_gap": "best measured diagnostic logical active weight scan 1787.399 MiB/token versus strict SSD-derived 1 MiB/token at 100 tok/s and 100 MB/s; exact MTP analytical reductions are tens of percent, not orders of magnitude",
+    "memory_gap": "dense/output/router projections alone are large relative to 2 GiB RAM before long-context KV; 1Mi KV/indexer warning alone exceeds combined strict RAM+VRAM envelope for one sequence in the referenced layout",
+    "interpretation": "strict simultaneous gates require structural reduction/caching/placement far beyond current artifact; no current candidate is close"
+  }
 }
