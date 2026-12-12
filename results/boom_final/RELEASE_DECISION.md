@@ -6,7 +6,7 @@
 
 **Решение: BEST_PARTIAL, не RELEASE_GO.**
 
-Собран и проверен реальный рабочий комплект Qwen4-Boom на базе именно Qwen4-35B-A3B. Это не переименованная KarLex: языковые весы локально конвертированы из fused BF16, квантованы собственной sensitivity/BF16-imatrix схемой, PLE-таблица упакована собственным гибридным QPLEH01 codec, NextN/MTP-тензоры удалены после измеренного провала exactness/speed. Runtime использует pinned llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` плюс обязательный локальный patch `runtime/boom_final/patches/llama-qwen4exp-boom-runtime.patch`.
+Собран и проверен реальный рабочий комплект Qwen4-Boom на базе именно Qwen4-35B-A3B. Это не переименованная KarLex: языковые весы локально конвертированы из fused BF16, квантованы собственной sensitivity/BF16-imatrix схемой, PLE-таблица упакована собственным гибридным QPLEH01 codec. NextN/MTP-тензоры не входят в fallback package, потому что measured speed benefit отсутствует/отрицателен, а strict exactness доказан только в controlled fixedsplit/exactfull cloud-CPU runtime, не на RX570/default kernels/long context. Runtime использует pinned llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` плюс current combined local patch `runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch`.
 
 Комплект реально скачивается, проходит exact SHA256 на Windows, запускается и отвечает `391` на smoke `17 x 23`. Однако главные strict gates миссии не выполнены: 100 tok/s, RAM 2GiB, SSD 100MB/s в совместном профиле, качество не хуже оригинального BF16, 128K/1M context и 10 активных параллельных запросов. Поэтому честный статус не может быть RELEASE_GO.
 
@@ -41,11 +41,10 @@
 ```powershell
 .\download.ps1
 .\build.ps1
-.\smoke.ps1
 .\start.ps1
 ```
 
-Текущие defaults уже указывают на release `boom-final-20261212-c` и manifest SHA256 выше. Рекомендуемая рабочая директория на проверенной машине: `E:\qwen4-boom-final`; веса: `E:\qwen4-boom-models`; AVX2 build: `E:\qwen4-boom-llama.cpp-build-avx2`.
+Текущие defaults уже указывают на release `boom-final-20261212-c` и manifest SHA256 выше. Рекомендуемая рабочая директория на проверенной машине: `E:\qwen4-boom-final`; веса: `E:\qwen4-boom-models`; AVX2 build: `E:\qwen4-boom-llama.cpp-build-avx2`. `start.ps1` теперь по умолчанию запускает guarded direct-I/O streamed-expert diagnostic (`parallel=1`, `ctx=512`, `batch/ubatch=32`, `moe-cache=1024MiB`) и не использует unsafe stock mmap. Это безопасный diagnostic fallback, не strict acceptance.
 
 Важная поправка runtime: первоначальный Windows CMake build был ошибочно собран с `GGML_AVX=OFF` и `GGML_AVX2=OFF`. Отдельный build был собран с `GGML_NATIVE=OFF`, `GGML_AVX2=ON`, `GGML_BMI2=ON`. В сгенерированном MSVC project проверены compile definitions `GGML_AVX2`, `GGML_FMA`, `GGML_F16C`, `GGML_BMI2`. Все финальные controlled speed numbers ниже относятся именно к этому AVX2 runtime, если не указано обратное.
 
@@ -58,9 +57,22 @@
 3. Optimized signed-scale Q2 scan: независимо воспроизведён почти тот же optimum, что у KarLex PLE Q2; exact match `310,805,448 / 320,007,168` blocks (`97.1245%`) для полного optimized Q2 blob.
 4. Frequency-aware/error-sensitive hybrid PLE: final selected 10% hybrid. Frequencyscore и forced-q2 selection совпали на `16,000,295 / 16,000,358` rows (`99.999606%`).
 5. Fused routed expert execution и fused gate/up прототипы были реализованы и измерены, но не включены в финальный artifact, потому что measured candidates не дали одновременно качество и скорость лучше выбранного q3d6/hybrid варианта.
-6. Integrated MTP без дублирования embedding/output был реализован, но отключён и затем удалён из финального файла после measured failure: последовательности token IDs не совпадали с target и реального ускорения не было.
+6. Integrated/external MTP был реализован. В controlled fixedsplit/exactfull cloud-CPU runtime token IDs/content совпали 3/3, но measured speed остался break-even или отрицательным из-за unique expert bytes в batch verification; RX570/default-kernel/long-context exactness не доказан. Поэтому MTP отключён и не включён в fallback package.
 7. Selective top-k runtime был реализован и измерен. k4/k8 ускорялся, но heldout PPL деградировал до `7.2696`; k6/k8 тоже не стал release-quality оптимизацией. Он не включён в финальный artifact.
-8. Обычный cache tuning был прекращён после offline Belady oracle: даже oracle не приближается к `1MB/token`.
+8. Обычный cache tuning прекращён после offline Belady oracle: даже oracle при 1GiB оставляет около `98.4 MB/token` misses против strict `1 MB/token`.
+
+## 5a. Measured program wall для strict active-byte reduction
+
+К концу интеграции quality/compression track закрыт как честная measured evidence wall, а не как отсутствие попыток:
+
+- topK reduction falsified downstream: top4 ещё требует `216.2688 MB/token`, но стоит KLD `0.15027` и примерно +10.5% PPL; top2/top1 катастрофичны;
+- broad progressive width стоит +34% teacher-KLD при k384 и +94% при k320, а даёт только 1.14-1.33x traffic reduction;
+- текущий fused q3_K GGUF layout не реализует H7 fine-grained saving: scattered k320 direct-I/O physical reads остаются около `92.3%` full expert bytes даже после probed 512-byte alignment;
+- mixed-bit allocation, GPTQ/simple-grid, low-rank/affine/packed corrections и exact re-encodable superblock gains отклонены или недостаточны;
+- cross-expert sharing/merging structure отсутствует: mean expert около 0.39% energy, pairwise cosine max около 0.004;
+- final trained shared-basis falsification: даже independent per-expert truncated SVD без sharing constraint имеет 68-81% weight error на ranks с 9-20x traffic reduction против около 2.3% у q3_K; trained r64 validation mixture `0.906` против q3 floor `0.199`.
+
+Следовательно, ни один измеренный quality-preserving метод сейчас не закрывает roughly 100x strict routed-traffic gap. End-to-end distillation остаётся теоретически открытым, но требует multi-day full-model training infrastructure и не имеет credible strict-gate route в текущем бесплатном ресурсном контуре.
 
 ## 6. Качество: точные измеренные числа
 
