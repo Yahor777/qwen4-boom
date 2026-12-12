@@ -12,7 +12,7 @@ Release `boom-final-20261212-c`:
 
 `download.ps1` скачивает exact-size/sha256-verified release parts, собирает файл атомарно и не перезаписывает несовпадающий существующий файл.
 
-Runtime: pinned llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` плюс current combined local patch `runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch` (SHA256 `b6702d7954f2e2db54991bb9ef4d756c8e49eece2774a7886abd5f58c7ed84c5`).
+Runtime: pinned llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` плюс current combined local patch `runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch` (SHA256 `e32dfce92a2644b9633b0362e8f7a9d1e25cf0924e94efb6eeeab707a8125d42`).
 
 ## Windows install
 

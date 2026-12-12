@@ -18,7 +18,7 @@
     {
       "artifact": "karlex_llama_bench_t8.log",
       "status": "MEASURED",
-      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 \u00b1 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
+      "result": "stock llama.cpp 59b716523 CPU-only, 8 threads: pp128 33.76 t/s, tg32 7.01 ± 0.40 accepted output tokens/s, peak RSS 11124768 KiB",
       "boundary": "not RX570, not Vulkan, not target RAM envelope"
     },
     {
@@ -60,7 +60,7 @@
     {
       "artifact": "lamq_cuda_smoke.json",
       "status": "MEASURED",
-      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 \u00d7 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
+      "result": "LAMQ mobile 3.5-17.1GB@74eb1fbbc840858eb35ba496d12994561431c2fc on LookAtMyQuant@42cd33945fe88e9908b16f2dfe5f41d025f16cb0, CUDA --no-mtp with LAMQ_QWEN4_ATTN_SPLITS=1 (SM75 64KB shared-mem workaround): load 12.40s, prefill 36 tok in 7.81s (4.61 tok/s, TTFT 7.82s), decode 12 tok in 8.37s (1.4345 accepted output tok/s, 13 total generated incl EOS, 0 rejected drafts), output '17 × 23 = **391**', peak VRAM 3739 MiB (delta +3559 MiB), peak RSS 4359376 KiB (4.16 GiB), wall 30.23s",
       "boundary": "CUDA/T4 research evidence only; not target Windows/RX570 gate; split mobile pack with Triton FWHT fallback (ninja absent)"
     },
     {
@@ -459,7 +459,7 @@
   "canonical_bf16_teacher_manifest_20261212": {
     "status": "CANONICAL_REFERENCE",
     "artifact": "results/boom_final/CANONICAL_TEACHER_EVAL_MANIFEST.json",
-    "summary": "BF16 unfused noNextN GGUF 111,092,612,544 B sha256 da4fab999440ce8039fa289293da1233cb4ad7575da4cff1562def3a9ca1f033; heldout PPL 5.4098 \u00b10.26941; calibration/heldout SHA256 recorded."
+    "summary": "BF16 unfused noNextN GGUF 111,092,612,544 B sha256 da4fab999440ce8039fa289293da1233cb4ad7575da4cff1562def3a9ca1f033; heldout PPL 5.4098 ±0.26941; calibration/heldout SHA256 recorded."
   },
   "devin3_bounded_runtime_integration_20261212": {
     "status": "ACCEPTED_DIAGNOSTIC_EVIDENCE_PACKAGE_NOT_WINDOWS_PROOF",
@@ -910,5 +910,45 @@
       "research/boom_final/REPRODUCE.md"
     ],
     "summary": "Primary Windows scripts now default to the separate assistant-owned streaming worktree/build paths (E:/qwen4-boom-llama.cpp-stream-worktree and E:/qwen4-boom-llama.cpp-build-stream-avx2) instead of the old user checkout/build. build.ps1 fail-closed on noncanonical dirty worktrees and records patch/server sha256 in build info. No build or runtime test was run; Windows syntax validation for this exact revision is pending because local file-copy approval is unavailable."
+  },
+  "devin3_qsa_ggml_compact_integration_20261212": {
+    "status": "INTEGRATED_NEEDS_RUNTIME_NOT_GATE_EVIDENCE",
+    "artifacts": [
+      "results/boom_final/INTEGRATION_REVIEW_DEVIN3_QSA_GGML.json",
+      "results/boom_final/qsa_ggml_compact_1797150000/qsa_ggml_compact_handoff.json",
+      "runtime/boom_final/patches/llama-qsa-compact-ggml.patch",
+      "runtime/boom_final/qsa_compact_kv_interface.json"
+    ],
+    "summary": "Devin3 compact QSA ggml memory integration merged into PR55 after clean staging merge, handoff validation PASS and independent patch apply checks. Worker evidence: tiny synthetic 16-token output exact, context rollback/shared/replay 3/3, allocator malformed-input fail-closed, indexer layout byte reduction. Coordinator cloud rebuild of exact combined patch e32dfce9 compiled llama-completion/test-qsa-compact/test-llama-context and test-qsa-compact PASS. This measures indexer layout only; raw rows remain allocated and it is not full-model RAM/context/speed/quality proof."
+  },
+  "canonical_cloud_build_cpu_repack_directio_failure_20261212": {
+    "status": "CANONICAL_LINUX_CPU_BUILD_PASS_FULLMODEL_DIRECTIO_METADATA_FAIL_P0",
+    "artifacts": [
+      "results/boom_final/canonical_cloud_build_20261212/canonical_cloud_build_test.json",
+      "results/boom_final/canonical_cloud_build_20261212/test_llama_moe_stream_hybrid.log"
+    ],
+    "summary": "Coordinator cloud VM rebuilt exact pre-QSA canonical patch b6702d79 successfully; test-llama-mmap PASS 7/7 (499 assertions), but test-llama-moe-stream on hybrid fallback aborted before streaming comparison. CPU_REPACK is classified non-host while bounded direct-I/O uses chunked ggml_backend_tensor_set offsets, conflicting with CPU_REPACK set_tensor requiring offset 0/full tensor. This is a P0 direct-I/O loader defect handed to Devin4; it is not a model-quality result."
+  },
+  "joint_feasibility_hybrid_fallback_20261212": {
+    "status": "NO_CREDIBLE_SIMULTANEOUS_ROUTE_MEASURED_PROGRAM_WALL",
+    "artifacts": [
+      "results/boom_final/JOINT_FEASIBILITY.json"
+    ],
+    "summary": "Joint feasibility for the single current fallback candidate combines exact active bytes, memory, latency, quality, concurrency and optimistic accepted-block oracle arithmetic. Exact logical active weight traffic is 2,209,911,612.8 B/token; at 100 tok/s this is about 2210x the 1 MB/token SSD budget before amplification. Even perfect acceptance of 64 output tokens per full target scan leaves about 34.5 MB logical traffic/output token. Strict gates remain NO_RELEASE_GO."
+  },
+  "release_runtime_zip_qsa_refresh_20261212": {
+    "status": "PUBLIC_ASSET_VERIFIED_BYTE_IDENTICAL_BEST_PARTIAL_NOT_RELEASE_GO",
+    "artifacts": [
+      "https://github.com/Yahor777/qwen4-boom/releases/download/boom-final-20261212-c/qwen4-boom-windows-runtime-scripts.zip"
+    ],
+    "summary": "Runtime scripts zip refreshed after compact-QSA canonical patch integration and current ready_profile/manifest hash updates. Zip size 476350 bytes sha256 7de808ceace0569b7f65ae03e9b5385d1d819ce845fef3a2d24e544afa271e6f; gh release download verified byte-identical. Embedded combined patch hash e32dfce92a2644b9633b0362e8f7a9d1e25cf0924e94efb6eeeab707a8125d42 and qsa incremental patch hash 5912a14e4bc6decb99dcc84045ccc993e8e447f01e6e7a984f0d48921fd702b6. __pycache__ files excluded. Windows binaries are still not rebuilt."
+  },
+  "frozen_task_suite_harness_20261212": {
+    "status": "HARNESS_ADDED_MEASUREMENT_RUNNING_OR_PENDING",
+    "artifacts": [
+      "runtime/boom_final/tools/eval_frozen_task_suite.py",
+      "results/boom_final/frozen_task_suite_20261212/"
+    ],
+    "summary": "Frozen small multilingual/math/code task suite added with fixed prompts, deterministic decoding, reference validators, model/binary/shared-library hashes and repeat token hashes. It is a functional task control paired with existing canonical mixed-heldout teacher-logit artifacts and controlled vision smoke; not broad quality proof."
   }
 }

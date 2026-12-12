@@ -1,0 +1,92 @@
+{
+  "schema": "qwen4boom.joint-feasibility.v1",
+  "created_utc": "2026-12-12T19:47:18Z",
+  "status": "NO_CREDIBLE_SIMULTANEOUS_ROUTE_MEASURED_PROGRAM_WALL_BEST_PARTIAL_FALLBACK_ONLY",
+  "candidate": {
+    "name": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf + mmproj Q8_0",
+    "language_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "language_bytes": 19147716088,
+    "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+    "total_package_bytes": 19761910616,
+    "package_gate": "PASS under 20000000000 with 238089384 B headroom"
+  },
+  "strict_final_profile": {
+    "ram_bytes": 2147483648,
+    "vram_bytes": 3221225472,
+    "ssd_bytes_per_second": 100000000,
+    "physical_cores": 2,
+    "speed_accepted_tokens_per_second": 100,
+    "context": "128K-1M",
+    "parallel_active": 10,
+    "quality": "near/noninferior BF16 teacher",
+    "vision": true
+  },
+  "measured": {
+    "active_weight_bytes_per_token_exact_logical": 2209911612.8,
+    "packed_ple_logical_bytes_per_token": 316.8,
+    "quality": {
+      "bf16_teacher_ppl": 5.4098,
+      "candidate_ppl": 5.8641,
+      "candidate_teacher_kld": 0.21778,
+      "status": "FAIL near/noninferiority unproven"
+    },
+    "windows_rx570_speed": {
+      "streamed_warm_tokens_per_second": "2.22-2.34",
+      "older_nonstreamed_avx2_tokens_per_second": 4.911,
+      "older_boundary": "unsafe high-RSS mmap layout",
+      "required_speedup_vs_streamed": "42.7x-45.0x before stricter memory"
+    },
+    "memory": {
+      "streamed_32token_resident_candidate_mib": 692.8,
+      "streamed_status": "tiny diagnostic only, not synchronized full final attribution",
+      "older_nonstreamed_rss_gib": "12-13+",
+      "q4_kv_indexer_layout_bytes_per_token_per_sequence": 7200,
+      "context128k_q4_kv_indexer_gib_per_sequence": 0.879,
+      "context1m_q4_kv_indexer_gib_per_sequence": 7.031
+    },
+    "vram": {
+      "streamed_lazy_nominal_device_gib": 2.731,
+      "status": "partial/unverified with only about 269MiB nominal margin before long context/concurrency"
+    },
+    "ssd": {
+      "rx570_streamed_32token_physical_read_gb": "6.844-8.583 system-wide/diagnostic",
+      "status": "far above strict budget"
+    },
+    "parallel": {
+      "short_sentinel_prior": "10/10 completed but aggregate about 2.749 tok/s",
+      "streamed_parallel2": "48/48 tokens aggregate 1.977 tok/s",
+      "status": "not strict active-concurrency proof"
+    },
+    "vision": {
+      "controlled_linux_cpu_synthetic": "PASS 6/6",
+      "status": "functional smoke only, not quality proof"
+    },
+    "mtp_exactness": {
+      "controlled_short_cloud_cpu": "exact 3/3 for integrated/external reduced-vocab controls",
+      "measured_speed": "break-even or negative overall; rv64 aggregate about 0.878x in 9x256 fixedsplit diagnostic",
+      "status": "not RX570/default-kernel/long-context proof"
+    }
+  },
+  "analytical": {
+    "ssd_bytes_per_output_token_budget_at_100toks": 1000000.0,
+    "current_logical_active_bytes_per_second_at_100toks": 220991161280.00003,
+    "current_logical_active_over_budget_factor": 2209.9116128,
+    "accepted_tokens_per_full_target_scan_required_for_1mb_logical": 2209.9116128,
+    "perfect_block_oracle_effective_logical_mb_per_output_token": {
+      "4": 552.4779032,
+      "8": 276.2389516,
+      "16": 138.1194758,
+      "32": 69.0597379,
+      "64": 34.52986895,
+      "128": 17.264934475
+    },
+    "interpretation": "Even a perfect draft that always accepted 64 output tokens per full target scan would still require about 34.5 MB logical active traffic per output token before physical read amplification, PLE, KV, PCIe/cache and dense residency overhead. This is 34.5x the strict SSD budget; measured real MTP is far from perfect and can be net negative.",
+    "quality_compression_wall": "topK reduction, ordinary cache tuning, broad width reduction, correction/re-encoding, cross-expert sharing, simple PTQ allocation and low-rank/shared bases have measured or information-theoretic negative evidence in PR55; no validated 100x active-byte reduction route remains"
+  },
+  "decision": {
+    "joint_gate": "FAIL/NO_RELEASE_GO",
+    "best_use": "preserve as best partial fallback and diagnostic baseline only",
+    "required_for_any_future_go": "fundamental compressed execution/active-byte reduction plus exact high-amortization verification, validated quality, memory, SSD, speed, context and concurrency simultaneously on target hardware"
+  },
+  "boundary": "Measured values are labeled by host/config and are not extrapolated into success. Oracle arithmetic is analytical and deliberately optimistic; it is not a measured speed claim."
+}
