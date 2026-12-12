@@ -322,7 +322,7 @@ index 15a17939c..00cb3c2c5 100644
      }
      if (!ggml_tiled_supported(dst->src[0], dst->src[1])) {
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 8de28ed38..ff2fd0730 100644
+index 8de28ed38..a41325eed 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
 @@ -487,6 +487,16 @@ llama_context::llama_context(
@@ -352,6 +352,68 @@ index 8de28ed38..ff2fd0730 100644
          if (cparams.moe_cache_size > 0) {
              moe_cache = std::make_unique<llama_moe_cache>(model, model.no_alloc(), backend_ptrs, backend_buft, cparams.moe_cache_size, cparams.moe_cache_cpu_share);
          }
+@@ -2155,6 +2168,11 @@ int llama_context::decode(const llama_batch_ext & batch_inp) {
+         return encode(batch_inp);
+     }
+ 
++    if (decode_memory_poisoned) {
++        LLAMA_LOG_ERROR("%s: refusing to reuse a context after an exception during memory/graph input processing\n", __func__);
++        return -4;
++    }
++
+     if (batch_inp.tokens.empty()) {
+         LLAMA_LOG_ERROR("%s: n_tokens == 0\n", __func__);
+         return -1;
+@@ -2387,9 +2405,21 @@ int llama_context::decode(const llama_batch_ext & batch_inp) {
+             n_outputs = n_outputs_new;
+         }
+ 
+-        ggml_status status;
++        ggml_status status = GGML_STATUS_FAILED;
++        bool input_exception = false;
+ 
+-        const auto * res = process_ubatch(ubatch, ctx_type_to_graph_type(cparams.ctx_type), mctx.get(), status);
++        const llm_graph_result * res = nullptr;
++        try {
++            res = process_ubatch(ubatch, ctx_type_to_graph_type(cparams.ctx_type), mctx.get(), status);
++        } catch (const std::exception & e) {
++            input_exception = true;
++            decode_memory_poisoned = true;
++            LLAMA_LOG_ERROR("%s: exception while processing ubatch: %s\n", __func__, e.what());
++        } catch (...) {
++            input_exception = true;
++            decode_memory_poisoned = true;
++            LLAMA_LOG_ERROR("%s: unknown exception while processing ubatch\n", __func__);
++        }
+ 
+         if (!res) {
+             // the last ubatch failed or was aborted -> remove all positions of that ubatch from the memory module
+@@ -2414,6 +2444,10 @@ int llama_context::decode(const llama_batch_ext & batch_inp) {
+                 memory->seq_rm(s, pos_min[s], -1);
+             }
+ 
++            if (input_exception) {
++                return -4;
++            }
++
+             switch (status) {
+                 case GGML_STATUS_ABORTED:      return  2;
+                 case GGML_STATUS_ALLOC_FAILED: return -2;
+diff --git a/src/llama-context.h b/src/llama-context.h
+index e7ababe51..60671a1b8 100644
+--- a/src/llama-context.h
++++ b/src/llama-context.h
+@@ -504,6 +504,10 @@ private:
+     // true after the prism.hadamard coverage check passes on a reserved graph
+     bool hadamard_verified = false;
+ 
++    // set when an exception escapes graph/input processing after memory apply may have started;
++    // subsequent decode calls fail closed instead of reusing a possibly inconsistent memory state
++    bool decode_memory_poisoned = false;
++
+     // perf
+     mutable int64_t t_start_us  = 0;
+     mutable int64_t t_load_us   = 0;
 diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
 index e14fd2a86..7171e3a27 100644
 --- a/src/llama-graph.cpp

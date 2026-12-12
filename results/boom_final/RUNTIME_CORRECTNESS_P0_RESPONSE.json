@@ -1,0 +1,28 @@
+{
+  "schema": "qwen4boom.runtime-correctness-p0-response.v1",
+  "created_utc": "2026-12-12T19:18:00Z",
+  "status": "HARNESS_PREPARED_AND_FAILCLOSED_PATCH_COMPILE_VALIDATED_NO_PARITY_CLAIM",
+  "wrong_answer_evidence": {
+    "observation": "streamed diagnostic completion for raw prompt 2+2= began with token/content leading to '5'",
+    "interpretation": "wrong answer alone does not establish a streaming/runtime fault; quantized model arithmetic or prompt format may be wrong, so eager same-checkpoint control is required"
+  },
+  "integrated_audit_harness": {
+    "forced_logits_cpp": "runtime/boom_final/tools/forced_logits.cpp sha256 dcb07a164b40a0d270c176c4322be90935874e5eb0655bc1e12bd4fa469c1184",
+    "paired_parity": "runtime/boom_final/tools/paired_parity.py",
+    "capture_reader": "runtime/boom_final/tools/capture_reader.py",
+    "fixture_tests": "tests/test_paired_parity.py 20/20 PASS",
+    "linux_compile_only": "/home/ubuntu/build-forced-logits/forced_logits sha256 e4c4f7edf1177df4adee027f8af43a76b2e4352423956e39dc4898e587163f40",
+    "not_run": "no heavy eager/streamed model parity test has been run after the audit"
+  },
+  "decode_exception_failclosed_patch": {
+    "combined_patch_sha256": "f8756dd67c8774b57f03c76992107fb29f830013d9dede95fd95d67a46f4d2e9",
+    "compile": "PASS_COMPILE Linux llama-cli/llama-server incremental build",
+    "behavior": "exceptions escaping process_ubatch now trigger existing failed-ubatch rollback, poison the context, return -4, and make subsequent decode fail closed",
+    "limitations": [
+      "no backend fault-injection test yet",
+      "rollback of partially written recurrent/backend state cannot be proven by construction alone; poisoning is the conservative guard",
+      "existing Windows binaries are stale and do not contain this patch"
+    ]
+  },
+  "unit_correction": "2,932,597,604 B is 2.731 GiB, not 2.93 GiB; FINAL_ACCEPTANCE_MATRIX and streaming summary corrected"
+}

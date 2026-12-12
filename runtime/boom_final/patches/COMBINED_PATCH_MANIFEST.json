@@ -1,33 +1,28 @@
 {
   "schema": "qwen4boom.combined-llama-patch-manifest.v1",
-  "updated_utc": "2026-12-12T18:21:00Z",
+  "updated_utc": "2026-12-12T18:44:50Z",
   "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
   "current_patch": {
     "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-    "sha256": "c0d70ba3681ba5633363492ccd5b380a26b66f018a7f73c2b8b9f7f4f753172d",
-    "size_bytes": 123659,
+    "sha256": "f8756dd67c8774b57f03c76992107fb29f830013d9dede95fd95d67a46f4d2e9",
+    "size_bytes": 126217,
     "linux_incremental_build": {
       "targets": [
-        "llama-server",
-        "test-llama-moe-stream"
+        "llama-cli",
+        "llama-server"
       ],
-      "status": "PASS",
-      "scope": "compile validation only, not a runtime proof"
+      "status": "PASS_COMPILE",
+      "scope": "compile validation after decode exception fail-closed patch only; runtime fault-injection test still pending"
     },
     "windows_avx2_vulkan_build": {
-      "status": "PASS_COMPILE",
-      "scope": "full CMake Release build completed after fixes; this is compile validation only",
-      "binary_sha256": {
-        "llama-cli.exe": "7269b5d9b763267d5ed13e521dd947149b34a2454827e72c734158ccde19fe06",
-        "llama.dll": "b8461c02d8c21e0fa8266692260531bcd6c7e90e87b3313b5f78cc2bb5844fde",
-        "ggml-vulkan.dll": "23e99ff8d77f6ab1d0cb00d34541d2f5d27405cec7d544727e650e6c4d581157"
-      }
+      "status": "STALE_NEEDS_REBUILD",
+      "scope": "existing Windows binaries were built from previous patch and must not be attributed to this patch"
     }
   },
   "previous_patch": {
-    "sha256": "1c57b55f735ca8b28e57790fc1626b13caf40d3842959c4dead5cc98118cb9d7",
-    "size_bytes": 121298,
-    "note": "historical hash used by earlier exactness/runtime manifests; those manifests are evidence for the binaries they actually measured and are not rewritten"
+    "sha256": "c0d70ba3681ba5633363492ccd5b380a26b66f018a7f73c2b8b9f7f4f753172d",
+    "size_bytes": 123659,
+    "note": "patch before fail-closed decode exception handling; prior Windows binaries correspond to this patch, not the new one"
   },
   "delta_20261212_windows_streaming_fix": [
     "tests/test-llama-moe-stream.cpp: use _putenv_s on Windows and setenv/unsetenv elsewhere so the full Windows build does not fail on POSIX-only environment functions",
@@ -36,5 +31,10 @@
     "llama-moe-cache.cpp: streamed-expert no-slot-map errors now report n_tokens, n_expert_used, max_batch, slot-map length, cache group and group slots for layer-39 diagnosis",
     "llama-graph.cpp: build_moe_ffn returns an empty [n_embd,0] tensor for zero-token inputs, fixing qwen4exp last-layer output-crop microbatches that otherwise make streamed MoE cache lookup fail at layer 39"
   ],
-  "known_runtime_boundary": "Windows/RX570 streamed-expert execution now generates first tokens after the zero-token MoE fix, but only as a development diagnostic at about 2.1 reported generation tok/s with huge expert traffic. Normal-mode exactness regression, cache policy, memory attribution and strict gates remain open."
+  "known_runtime_boundary": "Windows/RX570 streamed-expert generation remains a development diagnostic. New fail-closed decode exception handling is compile-validated only; actual backend fault injection and same-checkpoint eager/streamed parity are pending. Existing Windows binaries are stale for this patch.",
+  "delta_20261212_decode_exception_failclosed": [
+    "llama-context.cpp: catch exceptions escaping process_ubatch during memory apply/graph input setup/compute orchestration, attempt the existing failed-ubatch memory rollback, poison the context and return -4 instead of silently reusing potentially inconsistent memory",
+    "llama-context.h: decode_memory_poisoned makes subsequent decode calls fail closed",
+    "forced_logits.cpp/paired_parity.py harness integrated in qwen4-boom for later same-checkpoint eager-vs-streamed fixed-token comparison; no heavy test run yet"
+  ]
 }
