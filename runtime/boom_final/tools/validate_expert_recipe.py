@@ -20,7 +20,7 @@ def main():
         if k not in sel:err(errs,'selection missing '+k)
     layers=j.get('layers') or []
     if not isinstance(layers,list) or not layers:err(errs,'layers must be nonempty list')
-    seen=set();total_entries=0
+    seen=set();total_entries=0;computed_expert_bytes=0
     for li,L in enumerate(layers):
         if not isinstance(L,dict):err(errs,f'layers[{li}] not object');continue
         ix=L.get('layer_index')
@@ -42,6 +42,7 @@ def main():
                 if not isinstance(P,dict):err(errs,f'layer {ix} expert {ex} missing projection {pn}');continue
                 if not P.get('type'):err(errs,f'layer {ix} expert {ex} {pn} missing type')
                 if not isinstance(P.get('packed_bytes'),int) or P.get('packed_bytes')<=0:err(errs,f'layer {ix} expert {ex} {pn} invalid packed_bytes')
+                else:computed_expert_bytes+=P['packed_bytes']
         if len(experts)!=256:warn.append(f'layer {ix} has {len(experts)} experts, not full 256')
     full=j.get('full_model',False)
     if full and len(layers)!=40:err(errs,'full_model true requires exactly 40 layers')
@@ -49,6 +50,8 @@ def main():
     bl=j.get('byte_ledger') or {}
     for k in ['expert_payload_bytes','total_package_bytes','method']:
         if k not in bl:warn.append('byte_ledger missing '+k)
-    out={'schema':'qwen4boom.expert-recipe-validation.v1','valid':not errs,'errors':errs,'warnings':warn}
+    if isinstance(bl.get('expert_payload_bytes'),int) and bl['expert_payload_bytes']!=computed_expert_bytes:
+        err(errs,f"byte_ledger.expert_payload_bytes {bl['expert_payload_bytes']} != computed projection sum {computed_expert_bytes}")
+    out={'schema':'qwen4boom.expert-recipe-validation.v1','valid':not errs,'errors':errs,'warnings':warn,'computed_expert_bytes':computed_expert_bytes}
     print(json.dumps(out,indent=2));return 1 if errs else 0
 if __name__=='__main__':sys.exit(main())

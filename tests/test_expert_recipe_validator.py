@@ -16,7 +16,7 @@ def recipe():
         "full_model": False,
         "base_model": {"name": "Qwen4-35B-A3B"},
         "selection": {"method": "test", "train_val_test": "test", "selection_split": "train+val"},
-        "byte_ledger": {"expert_payload_bytes": 1, "total_package_bytes": 1, "method": "test"},
+        "byte_ledger": {"expert_payload_bytes": 768000, "total_package_bytes": 768000, "method": "test"},
         "layers": [{"layer_index": 0, "experts": [{"expert": e, "projections": {"gate": p, "up": p, "down": p}} for e in range(256)]}],
         "limitations": [],
     }
@@ -42,3 +42,13 @@ def test_missing_projection_rejected(tmp_path):
     r = run_validator(f)
     assert r.returncode != 0
     assert "missing projection down" in r.stdout
+
+
+def test_byte_ledger_mismatch_rejected(tmp_path):
+    j = recipe()
+    j["byte_ledger"]["expert_payload_bytes"] += 1
+    f = tmp_path / "badbytes.json"
+    f.write_text(json.dumps(j))
+    r = run_validator(f)
+    assert r.returncode != 0
+    assert "computed projection sum" in r.stdout
