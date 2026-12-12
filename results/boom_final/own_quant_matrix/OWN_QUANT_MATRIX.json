@@ -180,6 +180,42 @@
       "teacher_kld_mean": 0.227365,
       "teacher_same_top_percent": 83.725,
       "note": "same trunk allocation plus in-file NextN tensors; target quality expected identical because MTP tensors are inactive in target-only execution, but this equality still needs explicit verification"
+    },
+    {
+      "label": "own_q3kexperts_denseq4_plehybridq2p02_bfimatrix_integrated_mtp",
+      "size_bytes": 19012905660,
+      "sha256": null,
+      "heldout_ppl": 5.9693,
+      "heldout_ppl_stderr": 0.29825,
+      "teacher_kld_mean": 0.220883,
+      "teacher_same_top_percent": 84.314,
+      "note": "REAL PACKED QPLEH01 hybrid PLE codec validated end-to-end; downstream PPL is unchanged versus q1 control (5.9687) while adding about 70MB, so hybrid 2% q2 rows are rejected as not worth their bytes despite slightly better paired KL"
+    },
+    {
+      "label": "own_karlex_reverse_iq_denseq6_pleq1_bfimatrix",
+      "size_bytes": 16413343360,
+      "sha256": "e329c7a43d7a078f2365afc70d3f8d6bed3fc519b049b4f7d212555333a91aad",
+      "heldout_ppl": 6.0054,
+      "heldout_ppl_stderr": 0.29827,
+      "teacher_kld_mean": 0.274529,
+      "teacher_same_top_percent": 82.353,
+      "note": "REJECTED: reverse-engineered KarLex expert bit allocation plus q1 PLE is much smaller, but BF16-teacher-imatrix quantization is worse than both q3d4 control and KarLex PPL; artifact deleted after measurement"
+    },
+    {
+      "label": "own_q3kexperts_denseq4_pleq1_bfimatrix_integrated_mtp_topk4",
+      "size_bytes": 18942503936,
+      "sha256": "ec88b5d3f4391fb339659d0714e77c03a9f7f69da14a55c4957557457ab667e1",
+      "heldout_ppl": 8.735,
+      "heldout_ppl_stderr": 0.47103,
+      "note": "REJECTED: fixed expert_used_count=4 halves routed traffic but causes severe heldout quality degradation; not a viable intelligence-preserving expert working-set reduction"
+    },
+    {
+      "label": "own_q3kexperts_denseq4_pleq1_outiq1_bfimatrix_integrated_mtp",
+      "size_bytes": 18692197376,
+      "sha256": "79d56d7ffd9ce19b32fd2fdf1182764a05e7b0480a83bc41043415d6d0cdc2ca",
+      "heldout_ppl": 7.743,
+      "heldout_ppl_stderr": 0.41484,
+      "note": "REJECTED: replacing the shared Q5_K output head with IQ1_S saves 252MB and would speed MTP logits, but causes severe target quality loss; output head is highly sensitive"
     }
   ],
   "interpretation": [
@@ -191,7 +227,11 @@
     "Controlled PLE comparison: q1_0 PLE heldout PPL 6.1911 versus q2_0 PLE 6.2877 on identical active weights, while reducing model size by 2.88GB; this validates the PLE sign-quantization hypothesis",
     "q3_K expert artifacts are both closer to KarLex quality and faster in packed CPU probes: q3experts denseq4 median 8.4 tok/s and denseq6 8.1 tok/s versus KarLex 6.6 tok/s at t4; denseq6 quality is slightly better but uses more active bytes",
     "BF16 teacher heldout PPL is 5.4098, so quantized candidates still have a real quality gap to the original; KarLex 5.6884 and best old-imatrix own q3dense6 5.8842 are not yet noninferior",
-    "q4_K down projection in the last 8 expert layers changed full heldout PPL only 5.9156 -> 5.8971 versus q3bf; this byte increase is not justified, so q4down8 is rejected"
+    "q4_K down projection in the last 8 expert layers changed full heldout PPL only 5.9156 -> 5.8971 versus q3bf; this byte increase is not justified, so q4down8 is rejected",
+    "real packed hybrid PLE QPLEH01 was implemented and downstream-tested: PPL 5.9693 versus 5.9687 for q1 control; 2% symmetric-q2 rows do not justify their byte cost",
+    "fixed top-k4 expert routing is rejected by full heldout PPL 8.7350 despite small dev-screen survival; routing/working-set reduction remains unsolved",
+    "IQ1_S output head is rejected by full heldout PPL 7.7430; the shared output head is a major quality-sensitive always-active weight",
+    "KarLex reverse expert allocation with BF16 teacher imatrix did not reproduce KarLex quality: PPL 6.0054 versus KarLex 5.6884; the compact artifact is rejected unless the old-imatrix controlled repetition changes this result"
   ],
   "speed_matrix_linux_t4": {
     "file": "cli_speed_t4.jsonl",
@@ -244,5 +284,6 @@
       }
     ],
     "interpretation": "BF16 teacher imatrix improves fidelity monotonically versus q2-derived imatrix and is clearly closer to the original than KarLex on this paired two-chunk probe, even though full-heldout PPL differences are small/noisy"
-  }
+  },
+  "updated_utc": "2026-12-12T02:40:36Z"
 }

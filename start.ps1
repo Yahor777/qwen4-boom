@@ -6,13 +6,16 @@ param(
     [int]$Port = 9940,
     [int]$Parallel = 10,
     [int]$ContextPerSlot = 2048,
-    [int]$Threads = 6,
+    [int]$Threads = 4,
     [string]$GpuLayers = '99',
     [int]$MoeCacheMiB = 0,
     [double]$MoeCacheCpuShare = 0.0,
     [string]$ApiKey,
     [switch]$CpuOnly,
     [switch]$NoVision,
+    [switch]$EnableMtp,
+    [switch]$DisableAdaptiveMtp,
+    [int]$SpecDraftNMax = 3,
     [switch]$SkipHashCheck
 )
 
@@ -70,7 +73,7 @@ $serverArgs = @(
     '-ngl', $GpuLayers,
     '--lazy-mode', 'on',
     '--load-mode', 'mmap',
-    '--reasoning-effort', 'off'
+    '--reasoning', 'off'
 )
 if (-not $CpuOnly) {
     $serverArgs += @('-cmoe', '--moe-cache-mib', "$MoeCacheMiB", '--moe-cache-cpu-share', "$MoeCacheCpuShare")
@@ -78,9 +81,26 @@ if (-not $CpuOnly) {
 if (-not $NoVision) { $serverArgs += @('--mmproj', $mmproj) }
 if ($ApiKey) { $serverArgs += @('--api-key', $ApiKey) }
 
+$mtpMode = 'none'
+if ($profile.mtp -and $profile.mtp.mode) { $mtpMode = [string]$profile.mtp.mode }
+if ($EnableMtp -and $mtpMode -ne 'none') {
+    if ($mtpMode -eq 'external') {
+        if (-not $profile.mtp.draft_model) { throw 'Profile MTP mode is external but draft_model is missing' }
+        $draft = Join-Path $WeightsRoot ($profile.mtp.draft_model -replace '/', [System.IO.Path]::DirectorySeparatorChar)
+        if (-not (Test-Path $draft)) { throw "MTP draft missing: $draft. Run .\download.ps1 first." }
+        if (-not $SkipHashCheck) { Test-FileSha256 -Path $draft -Expected $profile.mtp.draft_sha256 -Label 'MTP draft model' }
+        $serverArgs += @('-md', $draft)
+    } elseif ($mtpMode -ne 'integrated') {
+        throw "Unsupported MTP mode in profile: $mtpMode"
+    }
+    $serverArgs += @('--spec-type', 'draft-mtp', '--spec-draft-n-max', "$SpecDraftNMax")
+    if ($DisableAdaptiveMtp) { $env:LLAMA_SERVER_SPEC_ADAPTIVE = '0' } else { $env:LLAMA_SERVER_SPEC_ADAPTIVE = '1' }
+}
+
 Write-Output "STARTING_QWEN4_BOOM_FINAL_CANDIDATE profile=$($profile.profile_id) status=$($profile.status)"
-Write-Output "parallel=$Parallel context_per_slot=$ContextPerSlot total_context=$totalContext gpu_layers=$GpuLayers port=$Port"
-Write-Output 'No MTP/speculative draft is enabled: this KarLex/ggml-org GGUF does not contain an MTP layer.'
+Write-Output "parallel=$Parallel context_per_slot=$ContextPerSlot total_context=$totalContext gpu_layers=$GpuLayers port=$Port threads=$Threads"
+Write-Output "mtp_mode=$(if ($EnableMtp) { $mtpMode } else { 'disabled' }) spec_n_max=$SpecDraftNMax adaptive=$(-not $DisableAdaptiveMtp)"
+Write-Output 'Accepted-token speed is the only valid generation speed measure; rejected speculative drafts are not output.'
 Write-Output 'Press Ctrl+C for graceful shutdown.'
 & $LlamaServer @serverArgs
 if ($LASTEXITCODE -ne 0) { throw "llama-server exited with code $LASTEXITCODE" }
