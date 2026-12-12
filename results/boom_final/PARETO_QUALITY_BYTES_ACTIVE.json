@@ -198,5 +198,15 @@
     "weight_streaming_gap": "best measured diagnostic logical active weight scan 1787.399 MiB/token versus strict SSD-derived 1 MiB/token at 100 tok/s and 100 MB/s; exact MTP analytical reductions are tens of percent, not orders of magnitude",
     "memory_gap": "dense/output/router projections alone are large relative to 2 GiB RAM before long-context KV. Tensor-derived BF16 KV+indexer upper reference is 2.812 GiB at 128Ki and 22.5 GiB at 1Mi per sequence; owner backlog q4 layout warning is 0.879/7.031 GiB. Either way strict memory gates cannot hold long-context KV in RAM for one sequence without explicit compressed/offloaded placement.",
     "interpretation": "strict simultaneous gates require structural reduction/caching/placement far beyond current artifact; no current candidate is close"
+  },
+  "pareto_assessment": {
+    "status": "MULTI_OBJECTIVE_NO_SINGLE_WINNER",
+    "quality_note": "PPL and teacher KLD do not rank candidates identically; hybrid PLE can improve PPL/same-top while dense transplant can improve PPL but worsen KLD. Therefore quality cannot be reduced to one scalar without a predeclared acceptance weighting.",
+    "summary": [
+      "hybrid fallback remains best measured deployment-quality compromise but has high active logical bytes and no validated exact MTP",
+      "integrated attnqkvq3+MTP reduces active bytes modestly and fits package, but has quality cost and MTP is not robustly exact",
+      "densemix2 reduces active bytes more and retains hybrid PLE/MTP, but teacher KLD worsens and package headroom is only 180 MiB; not selected",
+      "no current row is close to strict RAM/SSD/long-context simultaneous gates regardless of package fit"
+    ]
   }
 }
