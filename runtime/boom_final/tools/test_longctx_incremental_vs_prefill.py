@@ -1,10 +1,19 @@
-import subprocess,time,urllib.request,json,os,sys
+import subprocess,time,urllib.request,json,hashlib,os,sys
 BIN='/home/ubuntu/build-llama-qwen4/bin/llama-server'
 MODEL='/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq6-attnqkvq3-pleq1-bfimatrix-integrated.gguf'
 tag=sys.argv[1] if len(sys.argv)>1 else 'default'
+
+def file_sha256(path):
+ h=hashlib.sha256()
+ with open(path,'rb') as f:
+  for chunk in iter(lambda:f.read(1<<20),b''):h.update(chunk)
+ return h.hexdigest()
+
 OUT=f'/home/ubuntu/models/longctx_incremental_vs_prefill_{tag}.json'
 port=18464+(sum(tag.encode())%200)
-p=subprocess.Popen([BIN,'-m',MODEL,'--host','127.0.0.1','--port',str(port),'-c','1536','-t','8','-ngl','0','--parallel','1','--no-webui','--log-disable'],stdout=open(f'/home/ubuntu/models/longctx_incpre_{tag}.log','w'),stderr=subprocess.STDOUT,env=dict(os.environ))
+env=dict(os.environ)
+cmd=[BIN,'-m',MODEL,'--host','127.0.0.1','--port',str(port),'-c','1536','-t','8','-ngl','0','--parallel','1','--no-webui','--log-disable']
+p=subprocess.Popen(cmd,stdout=open(f'/home/ubuntu/models/longctx_incpre_{tag}.log','w'),stderr=subprocess.STDOUT,env=env)
 def post(path,payload):
  data=json.dumps(payload).encode();req=urllib.request.Request(f'http://127.0.0.1:{port}{path}',data=data,headers={'Content-Type':'application/json'})
  with urllib.request.urlopen(req,timeout=900) as r:return json.loads(r.read().decode())
@@ -25,11 +34,12 @@ try:
   t0=time.time();cont_body=post('/completion',dict(common,prompt=prefix));wall_cont=time.time()-t0
   cont=cont_body.get('tokens')
   exp=base[32:64];act=cont[:32]
-  rows.append({'prompt_ntok':len(pt),'exact':act==exp,'firstdiff':next((j for j,(x,y) in enumerate(zip(exp,act)) if x!=y),min(len(exp),len(act or []))),'wall_base':wall_base,'wall_cont':wall_cont,'expected':exp,'actual':act})
+  rows.append({'prompt_ntok':len(pt),'prompt_token_ids':pt,'prefix_token_ids':prefix,'exact':act==exp,'firstdiff':next((j for j,(x,y) in enumerate(zip(exp,act)) if x!=y),min(len(exp),len(act or []))),'wall_base':wall_base,'wall_cont':wall_cont,'expected':exp,'actual':act})
 finally:
  p.terminate()
  try:p.wait(15)
  except:p.kill()
-res={'model':MODEL,'tag':tag,'status':'LONGCTX_INCREMENTAL_VS_PREFILL_NUMERICS_CONTROL','rows':rows,'exact':[x['exact'] for x in rows]}
+env_controls={k:env.get(k) for k in sorted(env) if k.startswith('GGML_CPU_')}
+res={'model':MODEL,'model_sha256':os.environ.get('QWEN_TEST_MODEL_SHA256'),'binary':BIN,'binary_sha256':file_sha256(BIN),'server_cmd':cmd,'env_controls':env_controls,'tag':tag,'status':'LONGCTX_INCREMENTAL_VS_PREFILL_NUMERICS_CONTROL','rows':rows,'exact':[x['exact'] for x in rows]}
 json.dump(res,open(OUT,'w'),indent=2)
 print(json.dumps({'tag':tag,'prompt_ntok':[x['prompt_ntok'] for x in rows],'exact':res['exact'],'firstdiff':[x['firstdiff'] for x in rows]},indent=2))

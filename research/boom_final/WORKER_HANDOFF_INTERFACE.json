@@ -11,7 +11,9 @@
     "negative_results_required": true,
     "measured_and_analytical_values_must_be_separate": true,
     "test_set_must_not_be_used_for_selection": true,
-    "strict_final_gates_are_unchanged": true
+    "strict_final_gates_are_unchanged": true,
+    "mrca_router_probabilities_must_be_top8_normalized": true,
+    "exactness_harness_requires_fixed_ids_binary_flags_checkpoint_hashes": true
   },
   "common_artifact_envelope": {
     "required_fields": [
@@ -34,8 +36,21 @@
       "commands",
       "limitations"
     ],
-    "status_enum": ["PASS", "FAIL", "INCONCLUSIVE", "REJECTED", "BLOCKED"],
-    "decision_enum": ["INTEGRATE_CANDIDATE", "KEEP_AS_CONTROL", "REJECT", "NEEDS_DOWNSTREAM", "NEEDS_RUNTIME", "NEEDS_WINDOWS_GUARD"]
+    "status_enum": [
+      "PASS",
+      "FAIL",
+      "INCONCLUSIVE",
+      "REJECTED",
+      "BLOCKED"
+    ],
+    "decision_enum": [
+      "INTEGRATE_CANDIDATE",
+      "KEEP_AS_CONTROL",
+      "REJECT",
+      "NEEDS_DOWNSTREAM",
+      "NEEDS_RUNTIME",
+      "NEEDS_WINDOWS_GUARD"
+    ]
   },
   "teacher_reference": {
     "base_model": "Qwen/Qwen4-35B-A3B",
@@ -65,9 +80,16 @@
         "task_results",
         "controls.uniform",
         "controls.random_or_reverse",
-        "failed_variants"
+        "failed_variants",
+        "router_probability_normalization",
+        "mrca_cache_content_hash",
+        "up_down_overlap_check"
       ],
-      "must_not_claim": ["quality parity from local layer error", "lossless for approximate compression", "final acceptance from cloud eval"]
+      "must_not_claim": [
+        "quality parity from local layer error",
+        "lossless for approximate compression",
+        "final acceptance from cloud eval"
+      ]
     },
     "devin3_windows_runtime_guard": {
       "handoff_file": "windows_guard_runtime_handoff.json",
@@ -86,7 +108,11 @@
         "failure_injection_results",
         "unsupported_or_unenforceable_limits"
       ],
-      "must_not_claim": ["memory safety from polling alone", "dev-envelope result as final gate", "stock mmap as enforceable bounded memory"]
+      "must_not_claim": [
+        "memory safety from polling alone",
+        "dev-envelope result as final gate",
+        "stock mmap as enforceable bounded memory"
+      ]
     },
     "devin4_accelerator_runtime": {
       "handoff_file": "accelerator_runtime_handoff.json",
@@ -107,27 +133,67 @@
         "kernel_environment",
         "runtime_patch_sha256_or_diff",
         "long_context_exactness",
-        "concurrency_exactness"
+        "concurrency_exactness",
+        "exact_binary_sha256",
+        "exact_command_flags",
+        "checkpoint_sha256",
+        "fixed_token_id_trace"
       ],
-      "must_not_claim": ["rejected drafts as output", "short-context exactness as 128K proof", "cloud/T4 speed as RX570 speed"]
+      "must_not_claim": [
+        "rejected drafts as output",
+        "short-context exactness as 128K proof",
+        "cloud/T4 speed as RX570 speed"
+      ]
     }
   },
   "quant_manifest_minimum": {
     "schema": "qwen4-boom.quant-manifest.v1",
     "fields": {
-      "source": {"path": "string", "sha256": "string", "bytes": "integer"},
-      "output": {"path": "string", "sha256": "string", "bytes": "integer"},
-      "tensor_assignments": [{"pattern": "regex-or-exact-name", "type": "ggml-type", "bytes": "integer", "active_bytes_per_token": "number"}],
-      "fixed_resident": {"bytes": "integer"},
-      "active_estimate": {"tool": "analyze_gguf_active_bytes.py", "bytes_per_token": "number", "schema": "qwen4boom.active-bytes-estimate.v1"},
-      "quality": {"ppl": "number", "ppl_stderr": "number", "teacher_kld": "number"},
-      "selection_split": {"train_docs": "array", "validation_docs": "array", "locked_test_docs": "array"}
+      "source": {
+        "path": "string",
+        "sha256": "string",
+        "bytes": "integer"
+      },
+      "output": {
+        "path": "string",
+        "sha256": "string",
+        "bytes": "integer"
+      },
+      "tensor_assignments": [
+        {
+          "pattern": "regex-or-exact-name",
+          "type": "ggml-type",
+          "bytes": "integer",
+          "active_bytes_per_token": "number"
+        }
+      ],
+      "fixed_resident": {
+        "bytes": "integer"
+      },
+      "active_estimate": {
+        "tool": "analyze_gguf_active_bytes.py",
+        "bytes_per_token": "number",
+        "schema": "qwen4boom.active-bytes-estimate.v1"
+      },
+      "quality": {
+        "ppl": "number",
+        "ppl_stderr": "number",
+        "teacher_kld": "number"
+      },
+      "selection_split": {
+        "train_docs": "array",
+        "validation_docs": "array",
+        "locked_test_docs": "array"
+      }
     }
   },
   "runtime_manifest_minimum": {
     "schema": "qwen4-boom.runtime-manifest.v1",
     "fields": {
-      "binary": {"path": "string", "sha256": "string"},
+      "binary": {
+        "path": "string",
+        "sha256": "string"
+      },
       "source_revision": "string",
       "local_patch_sha256": "string",
       "environment": "object",
@@ -137,5 +203,6 @@
       "measured": "object",
       "analytical": "object"
     }
-  }
+  },
+  "updated_utc": "2026-12-12T14:45:00Z"
 }
