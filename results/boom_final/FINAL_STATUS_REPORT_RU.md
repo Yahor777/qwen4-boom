@@ -1,6 +1,6 @@
 # Qwen4-Boom: итоговый статус
 
-Сформировано автоматически: 2026-12-12T15:27:18Z
+Сформировано автоматически: 2026-12-12T15:29:32Z
 
 ## Решение
 
@@ -21,7 +21,7 @@
 | `context128k_1m` | UNVERIFIED | layout-specific arithmetic: q4 KV/indexer + densemix nonrouted weights alone require about 8.37 GiB at 1M single sequence and 10.13 GiB for 10x128K, before overhead | requires new compressed memory/attention layout or rejection of simultaneous strict 1M/concurrency gates |
 | `parallel10` | SHORT_PASS_NOT_FULL_PROOF | 10/10 short isolation requests completed; aggregate 2.749 tok/s, no sentinel leaks | not long workload, not joint strict memory/context/speed |
 | `vision` | FUNCTIONAL_SMOKE_ONLY | real synthetic image request passed on Windows/RX570; controlled harness added but not run | controlled vision eval and BF16 comparison not run |
-| `offline` | PARTIAL | release boom-final-20261212-c exists publicly; manifest hash matches pinned value and all file/part asset size+sha256 metadata match | full clean-directory offline validation incomplete |
+| `offline` | PARTIAL | release boom-final-20261212-c exists publicly; manifest hash and asset metadata match; already present Windows E: fallback model+mmproj exactly match release SHA256 | full clean-directory offline assembly validation incomplete; runtime strict gates unaffected |
 | `exact_mtp` | FAIL_OR_INCONCLUSIVE | selective no-tiled-FA controls exact 2/2 in long incremental-vs-prefill provenance control; short integrated MTP exact 3/3 only under selective controls | long control is not MTP proof; robust exact MTP under default/long context still unproven; worker attribution now implicates tiled FA plus CPU_REPACK GEMV/GEMM batch-shape behavior |
 
 ## Канонический teacher
