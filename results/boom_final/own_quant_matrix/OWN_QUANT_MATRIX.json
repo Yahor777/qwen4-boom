@@ -89,9 +89,21 @@
     "heldout_sha256": "94274b1e58c50b2403c17b13d221f527dfcc1b26f219d04416c22425ffb5875b",
     "method": "llama-perplexity pinned llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523, c512, 13 chunks, t8, no warmup; lower PPL is better"
   },
+  "hybrid_final_transparent_dev_screen_linuxcpu": {
+    "accuracy": 0.9444444444444444,
+    "artifact": "results/boom_final/dev_screen_hybrid_final_linuxcpu/QUALITY_DEV_SUMMARY.json",
+    "comparison_same_screen": "KarLex T4 control 16/18 and q3d6 release T4 16/18. Hybrid final passes code_squares and en_bat_ball but fails math_train; hardware/runtime differs, so this is a transparent quality signal only, not closed benchmark proof.",
+    "failed_items": [
+      "math_train"
+    ],
+    "passed": "17/18",
+    "status": "MEASURED_DEV_SCREEN_NOT_CLOSED_TEST_NOT_ORIGINAL_PARITY",
+    "wall_seconds": 48.92297250199772
+  },
   "hybrid_ple_q3d6_freqforced_q2p10": {
     "codec": "QPLEH01 q1 rows 144003226 + optimized asymmetric q2 rows 16000358; selection was error-first with calibration rows force-enabled, so only 314466/16000358 q2 rows were frequency-informed",
     "comparison": "q3d6 baseline PPL 5.9156/KLD 0.215371/same-top 83.529; hybrid improves PPL by 0.0515 and same-top by 1.569 points at +352,012,040 bytes, with KLD essentially unchanged (+0.002409)",
+    "frequency_weighted_control_overlap": "A second principled excess*frequency selection differed in only 63/16,000,358 q2 row IDs (99.999606% overlap), so the measured frequency-forced artifact is effectively identical to the frequency-weighted iteration.",
     "heldout_ppl": 5.8641,
     "heldout_ppl_stderr": 0.29344,
     "model": "/home/ubuntu/models/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
@@ -103,7 +115,7 @@
     "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
     "size_bytes": 19147716088,
     "smoke": "PASS exact 391",
-    "status": "MEASURED_QUALITY_IMPROVEMENT_SUPERSEDED_BY_FREQSCORE_TEST"
+    "status": "MEASURED_SELECTED_FINAL_QUALITY_CANDIDATE"
   },
   "hybrid_ple_q3d6_freqonly": {
     "comparison": "q3d6 baseline PPL 5.9156/KLD 0.215371/same-top 83.529. Frequency-only hybrid has essentially unchanged PPL but better teacher fidelity at only +6.92MB.",
@@ -621,6 +633,35 @@
     "ttft_seconds_mean": 6.603871866669376
   },
   "schema": "qwen4boom.own-quant-matrix.v1",
+  "selected_final_candidate_release_c": {
+    "github_asset_digest_verification": "14/14 manifest-covered files matched exact sha256 and size; runtime scripts zip sha256 0d82ee38d9d7a8b9279ea6aeb2f0771fdf88d512e3371e16bbf586af302b2894",
+    "manifest_sha256": "62f99d00682bdc89ab34dac8c4332d2d86bc1704e975778941b2e0ae7d0a309a",
+    "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+    "mmproj_size_bytes": 614194528,
+    "not_release_go": "QUALITY_ORIGINAL_NONINFERIOR, RAM2, SSD100, SPEED100, PARALLEL10 and long-context gates remain failed or unverified.",
+    "package_headroom_bytes": 238089384,
+    "package_model_bytes": 19761910616,
+    "quality": {
+      "heldout_ppl": 5.8641,
+      "heldout_ppl_stderr": 0.29344,
+      "same_top_percent": 85.098,
+      "smoke": "PASS exact 391",
+      "teacher_kld": 0.21778
+    },
+    "release_tag": "boom-final-20261212-c",
+    "release_url": "https://github.com/Yahor777/qwen4-boom/releases/tag/boom-final-20261212-c",
+    "selection_reason": "Best measured compact practical compromise: q3_K runtime is fastest on RX570, hybrid optimized-Q2 PLE improves heldout PPL/same-top over q3d6 while keeping package below 20GB and smaller than KarLex/q2opt. q2opt has better PPL but is larger and measured slower on RX570; frequency-only hybrid is smaller and better-KL but gives no PPL gain.",
+    "status": "PUBLISHED_DIGEST_VERIFIED_WINDOWS_VALIDATION_IN_PROGRESS",
+    "target": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "target_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "target_size_bytes": 19147716088,
+    "windows_transfer": {
+      "destination": "E:/qwen4-boom-models/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+      "network_target_bytes": 19147716088,
+      "parts": 13,
+      "worst_case_transient_disk_bytes": "about 21.0GB including script safety margin; mmproj reused exact"
+    }
+  },
   "selective_topk_quality_conclusion": "k4 layers0-23 + k8 layers24-39 is rejected: despite 16/18 on a tiny transparent dev screen, controlled heldout PPL degrades from 5.8873 to 7.2696 and paired teacher KLD from 0.2466 to 0.4875. Dev-screen survival alone is not quality evidence.",
   "selective_topk_t4_research": {
     "artifact": "results/boom_final/per_layer_selective_topk_t4/PER_LAYER_SELECTIVE_TOPK_SUMMARY.json",
@@ -708,7 +749,7 @@
       }
     ]
   },
-  "updated_utc": "2026-12-12T05:57:36Z",
+  "updated_utc": "2026-12-12T06:36:00Z",
   "windows_direct_io": {
     "rx570_karlex_cpuonly_directio_bench256": {
       "artifact": "results/boom_final/windows_rx570/rx570_karlex_cpuonly_directio_bench256.json",

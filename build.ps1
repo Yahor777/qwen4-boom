@@ -1,6 +1,6 @@
 param(
-    [string]$LlamaCppDir = "$env:USERPROFILE\qwen4-boom-llama.cpp",
-    [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
+    [string]$LlamaCppDir = "E:\qwen4-boom-llama.cpp",
+    [string]$BuildDir = "E:\qwen4-boom-llama.cpp-build",
     [string]$PatchPath = "$PSScriptRoot/runtime/boom_final/patches/llama-qwen4exp-boom-runtime.patch",
     [int]$Jobs = 6,
     [switch]$CpuOnly,

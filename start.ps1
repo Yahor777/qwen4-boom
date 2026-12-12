@@ -1,8 +1,8 @@
 param(
     [string]$ProfilePath = "$PSScriptRoot/runtime/boom_final/ready_profile.json",
     [string]$LlamaServer,
-    [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
-    [string]$WeightsRoot = "$env:USERPROFILE\qwen4-boom-models",
+    [string]$BuildDir = "E:\qwen4-boom-llama.cpp-build",
+    [string]$WeightsRoot = "E:\qwen4-boom-models",
     [int]$Port = 9940,
     [int]$Parallel = 10,
     [int]$ContextPerSlot = 2048,

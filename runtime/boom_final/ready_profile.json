@@ -1,27 +1,27 @@
 {
   "schema_version": "qwen4-boom.final-candidate-profile.v2",
-  "profile_id": "boom_final_q3d6_pleq1_bfimatrix_noNextn_q8vision",
+  "profile_id": "boom_final_q3d6_hybridpleoptq2p10_bfimatrix_noNextn_q8vision",
   "status": "BEST_PARTIAL_CANDIDATE_NOT_RELEASE_GO",
   "base_model": {
     "repo": "Qwen/Qwen4-35B-A3B",
-    "relation": "same architecture/tokenizer/chat template; locally converted fused BF16 trunk, quantized with a custom sensitivity-aware tensor allocation and q1_0 PLE table; blk.40/NextN removed after measured MTP rejection"
+    "relation": "same architecture/tokenizer/chat template; locally converted fused BF16 trunk, q3_K experts/dense-q6 sensitivity-aware BF16-imatrix allocation, real packed hybrid optimized-Q2/Q1 PLE table; blk.40/NextN removed after measured MTP rejection"
   },
-  "target_model": "Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf",
-  "target_sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
-  "target_size_bytes": 18795708096,
+  "target_model": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+  "target_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+  "target_size_bytes": 19147716088,
   "mmproj": "mmproj-Qwen4-35B-A3B-Q8_0.gguf",
   "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
   "mmproj_size_bytes": 614194528,
   "mmproj_source_sha256": "1beaf1fe78ba5a6adfbcf3dd58e40997562f015bb1c126253d55fd11f4d186ab",
   "mmproj_source": "mmproj-Qwen4-35B-A3B-BF16.gguf quantized locally to mostly Q8_0 with stock llama-quantize at llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523; 27 ffn_down tensors fall back to F16 because ncols=4304 is not divisible by 32",
-  "model_payload_bytes": 19409902624,
+  "model_payload_bytes": 19761910616,
   "strict_decimal_model_cap_bytes": 20000000000,
-  "size_headroom_bytes": 590097376,
+  "size_headroom_bytes": 238089384,
   "release": {
-    "tag": "boom-final-20261212-a",
-    "manifest_sha256": "5ae661bf8ec5075ab382d28c687f7c4b5cc6d13f29d391e5058870568c5e12db",
+    "tag": "boom-final-20261212-c",
+    "manifest_sha256": "62f99d00682bdc89ab34dac8c4332d2d86bc1704e975778941b2e0ae7d0a309a",
     "download_script": "download.ps1",
-    "status": "fallback candidate package; unfused quality experiments may supersede it"
+    "status": "selected best compact practical candidate package; BEST_PARTIAL not RELEASE_GO"
   },
   "server_defaults": {
     "parallel": 10,
@@ -41,47 +41,48 @@
     "disabled_reason": "Controlled cold 256-token x3 benchmarks: integrated fixed MTP decode 6.609 tok/s, server-adaptive 5.610, external full-vocab draft 5.772, versus 7.298 without speculation on q3d4; all MTP variants had different content hashes from the deterministic target on all task types, so exact token-sequence identity fails. NextN tensors are therefore removed and no draft is shipped."
   },
   "runtime": {
-    "kind": "pinned llama.cpp; local Qwen4-Boom patch is optional for experiments and not required by this no-NextN standard-quant target",
+    "kind": "pinned llama.cpp plus required local Qwen4-Boom hybrid-PLE runtime patch",
     "pinned_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
-    "required_targets": ["llama-server", "llama-cli", "llama-quantize"],
-    "windows_backend": "Vulkan for Radeon RX570; CPU fallback supported"
+    "required_targets": [
+      "llama-server",
+      "llama-cli",
+      "llama-quantize"
+    ],
+    "windows_backend": "Vulkan for Radeon RX570; CPU fallback supported",
+    "required_patch": "runtime/boom_final/patches/llama-qwen4exp-boom-runtime.patch"
   },
   "measured_quality_linux_cpu": {
-    "heldout_ppl": 5.9156,
-    "heldout_ppl_stderr": 0.29765,
+    "heldout_ppl": 5.8641,
+    "heldout_ppl_stderr": 0.29344,
     "bf16_teacher_heldout_ppl": 5.4098,
     "karlex_heldout_ppl": 5.6884,
-    "teacher_kld_mean_2chunk": 0.215371,
-    "teacher_same_top_percent_2chunk": 83.529,
-    "honesty_boundary": "compressed model remains worse than BF16 teacher; KarLex has lower heldout PPL while this candidate has better paired BF16-teacher KL in the 2-chunk control"
+    "teacher_kld_mean_2chunk": 0.21778,
+    "teacher_same_top_percent_2chunk": 85.098,
+    "honesty_boundary": "compressed model remains worse than BF16 teacher PPL 5.4098 and worse than KarLex heldout PPL 5.6884; it has much better paired BF16-teacher KL than KarLex 0.303424 and improves q3d6 baseline PPL 5.9156 while staying smaller than KarLex"
   },
   "measured_speed_linux_cpu": {
-    "method": "llama-server CPU, threads4, cold posix_fadvise cache, 3 task types x3 repeats x256 generated tokens, temperature0/top_k1",
-    "decode_after_ttft_tps_mean": 6.287561376664943,
-    "end_to_end_tps_mean": 5.67841010451471,
-    "ttft_seconds_mean": 4.429778416443797,
-    "server_prompt_tps_mean": 15.959167046398253,
-    "first_request_process_read_bytes": 8154759168,
-    "steady_request_process_read_bytes_mean": 30605824,
-    "boundary": "Linux coordinator evidence only, not Windows/RX570 and not strict RAM/SSD/CPU joint cap evidence"
+    "status": "PENDING_FINAL_WINDOWS_RX570_VALIDATION",
+    "prior_q3d6_linux_decode_after_ttft_tps_mean": 6.287561376664943,
+    "boundary": "hybrid smoke passed; final controlled speed is measured on Windows/RX570, not inferred from Linux"
   },
   "acceptance_independent_status": {
     "RUNNABLE_OFFLINE_FULL": "LINUX_CPU_SMOKE_PASS_17X23_AND_PPL; WINDOWS_RX570_FINAL_VALIDATION_PENDING",
-    "MODEL_SIZE20": "MEASURED_PASS_19409902624_OF_20000000000_BYTES",
+    "MODEL_SIZE20": "MEASURED_PASS_19761910616_OF_20000000000_BYTES",
     "RAM2": "MEASURED_FAIL_OR_STRICT_UNVERIFIED; ACTIVE WEIGHT BYTES ESTIMATE ABOUT 2067MiB_PER_TOKEN AND LINUX STRICT-CAP KarLex COLLAPSED TO 0.06 TOK/S",
     "VRAM3": "UNVERIFIED_FOR_FINAL_ON_WINDOWS_RX570; PRIOR KarLex cache0 PASSED PROCESS DEDICATED TELEMETRY",
     "CPU2": "LINUX_BENCH_THREADS4_ONLY; WINDOWS STRICT AFFINITY FINAL VALIDATION_PENDING",
     "SSD100": "UNVERIFIED_ON_WINDOWS; COLD FIRST REQUEST READ ABOUT 8.15GB AND STRICT-CAP SPEED IS EXPECTED TO COLLAPSE",
     "QUALITY_ORIGINAL_NONINFERIOR": "MEASURED_FAIL_OR_UNPROVEN: PPL 5.9156 VS BF16 TEACHER 5.4098",
     "QUALITY_ORIGINAL_SUPERIOR": "MEASURED_FAIL",
-    "VISION": "PENDING_FINAL_WINDOWS_RX570_VALIDATION; Q8 MMPROJ WAS PREVIOUSLY FUNCTIONAL WITH OWN q3 CANDIDATE",
-    "SPEED100_RX570_SINGLE": "MEASURED_FAIL_BY_LINUX_CPU_ORDER_OF_MAGNITUDE; FINAL RX570 MEASUREMENT_PENDING",
+    "VISION": "PENDING_FINAL_WINDOWS_RX570_VALIDATION; SAME Q8 MMPROJ REUSED",
+    "SPEED100_RX570_SINGLE": "MEASURED_FAIL_BY_TARGET-CLASS ORDER OF_MAGNITUDE; FINAL HYBRID RX570 MEASUREMENT_PENDING",
     "PARALLEL10_ACTIVE": "UNVERIFIED",
     "CONTEXT128K": "UNVERIFIED",
     "CONTEXT1M": "UNVERIFIED",
     "SPEC_EXACT": "MEASURED_FAIL_MTP_DISABLED",
     "JOINT_PROFILE": "MEASURED_FAIL_OR_UNVERIFIED",
-    "COMPETITOR_PARETO": "PARTIAL: SMALLER_THAN KarLex WITH BETTER 2CHUNK TEACHER_KL BUT WORSE FULL_HELDOUT_PPL"
+    "COMPETITOR_PARETO": "PARTIAL: SMALLER_THAN KarLex WITH BETTER TEACHER_KL/SAME_TOP AND EXPECTED q3_RUNTIME_SPEED, BUT WORSE FULL_HELDOUT_PPL"
   },
-  "created_utc": "2026-12-12T03:52:00Z"
+  "created_utc": "2026-12-12T03:52:00Z",
+  "updated_utc": "2026-12-12T06:34:10Z"
 }
