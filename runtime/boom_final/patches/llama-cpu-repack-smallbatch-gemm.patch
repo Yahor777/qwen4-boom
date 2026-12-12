@@ -1,0 +1,58 @@
+diff --git a/ggml/src/ggml-cpu/repack.cpp b/ggml/src/ggml-cpu/repack.cpp
+index f515c577c..ac32df3f3 100644
+--- a/ggml/src/ggml-cpu/repack.cpp
++++ b/ggml/src/ggml-cpu/repack.cpp
+@@ -15,6 +15,8 @@
+ #include <cstring>
+ #include <cassert>
+ #include <cstdio>  // for GGML_ASSERT
++#include <cstdlib>
++#include <vector>
+ 
+ #include "repack.h"
+ 
+@@ -4640,10 +4642,40 @@ template <typename BLOC_TYPE, int64_t INTER_SIZE, int64_t NB_COLS, ggml_type PAR
+                                                              src0_ptr + src0_start * nb01, src1_ptr,
+                                                              nrows - (nrows % 4), ncols);
+         }
+-        for (int iter = nrows - (nrows % 4); iter < nrows; iter++) {
+-            gemv<BLOC_TYPE, INTER_SIZE, NB_COLS, PARAM_TYPE>(ne00, (float *) (dst_ptr + (iter * nb1)) + src0_start,
+-                                                             ne01, src0_ptr + src0_start * nb01,
+-                                                             src1_ptr + (src1_col_stride * iter), 1 /* nrows */, ncols);
++        const int64_t tail_start = nrows - (nrows % 4);
++        const int64_t tail_rows = nrows - tail_start;
++        static const bool smallbatch_gemm_env = getenv("GGML_CPU_REPACK_GEMM_SMALL_BATCH") != nullptr;
++        if (smallbatch_gemm_env && tail_rows > 1) {
++            const char * src1_f32_base = (const char *) src1->data + i12 * nb12;
++            const size_t padded_act_size = 4 * src1_col_stride;
++            thread_local std::vector<float> padded_input;
++            thread_local std::vector<char> padded_act;
++            thread_local std::vector<float> padded_output;
++            padded_input.resize(4 * ne10);
++            padded_act.resize(padded_act_size);
++            padded_output.resize(4 * ncols);
++            std::fill(padded_input.begin(), padded_input.end(), 0.0f);
++            for (int64_t row = 0; row < tail_rows; row++) {
++                memcpy(padded_input.data() + row * ne10,
++                       src1_f32_base + (i11 + tail_start + row) * nb11,
++                       ne10 * sizeof(float));
++            }
++            ggml_quantize_mat_t<INTER_SIZE, PARAM_TYPE>(padded_input.data(), padded_act.data(), 4, ne10);
++            gemm<BLOC_TYPE, INTER_SIZE, NB_COLS, PARAM_TYPE>(ne00, padded_output.data(), ncols,
++                                                             src0_ptr + src0_start * nb01, padded_act.data(),
++                                                             4, ncols);
++            for (int64_t row = 0; row < tail_rows; row++) {
++                float * dst_row = (float *) (dst_ptr + ((tail_start + row) * nb1)) + src0_start;
++                for (int64_t col = 0; col < ncols; col++) {
++                    dst_row[col] = padded_output[row * ncols + col];
++                }
++            }
++        } else {
++            for (int iter = tail_start; iter < nrows; iter++) {
++                gemv<BLOC_TYPE, INTER_SIZE, NB_COLS, PARAM_TYPE>(ne00, (float *) (dst_ptr + (iter * nb1)) + src0_start,
++                                                                 ne01, src0_ptr + src0_start * nb01,
++                                                                 src1_ptr + (src1_col_stride * iter), 1 /* nrows */, ncols);
++            }
+         }
+     }
+ 

@@ -1,0 +1,43 @@
+{
+  "status": "FAIL",
+  "decision": "REJECT",
+  "hypothesis": "small-batch verification cost can be reduced either by reusing the fixed-order repack GEMM path through padded 4-row tails or by computing only valid activation rows in tiled MM/MMID microkernels",
+  "measured": {
+    "scan_median_ms": {
+      "default_nonexact": {
+        "batch1": 68.372,
+        "batch2": 107.391,
+        "batch3": 146.494
+      },
+      "exact_fixedsplit_disable": {
+        "batch1": 67.486,
+        "batch2": 111.483,
+        "batch3": 149.557
+      },
+      "force_tiled_padded16": {
+        "batch1": 316.663,
+        "batch2": 352.061,
+        "batch3": 393.224
+      },
+      "force_tiled_dynamic_rows": {
+        "batch1": 202.471,
+        "batch2": 257.429,
+        "batch3": 304.943
+      },
+      "exact_smallbatch_gemm": {
+        "batch2": 120.218,
+        "batch3": 151.755
+      }
+    },
+    "exactness": "tiled dynamic rows bitwise 0/248320 at boundaries 1/46/47; smallbatch GEMM bitwise 0/248320 at boundaries 46/47",
+    "conclusion": "both prototypes fail speed; dynamic tiled is 1.29-1.56x faster than padded tiled but still far slower than exact disable config"
+  },
+  "limitations": [
+    "AVX2 cloud CPU diagnostic only",
+    "no integrated MTP or long natural prompt validation for these negative prototypes",
+    "no Vulkan/RX570/128K/sampling/concurrency proof",
+    "dynamic-row optimization implemented only in the AVX2 tiled microkernel",
+    "smallbatch padded GEMM is slower and must remain OFF",
+    "fixed synthetic scan harness isolates verification cost but is not workload-complete"
+  ]
+}

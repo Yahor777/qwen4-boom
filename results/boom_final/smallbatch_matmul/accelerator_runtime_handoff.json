@@ -1,0 +1,283 @@
+{
+  "schema": "qwen4-boom.worker-handoff-interface.v1",
+  "created_utc": "2026-12-12T16:53:31Z",
+  "worker_role": "devin4_accelerator_runtime",
+  "session_id": "devin-1c076b68861a4585abd183f47bd92d83",
+  "branch_or_worktree": "devin/boom-worker-speed-20261212-1407",
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "teacher": "not used in this kernel speed experiment",
+  "hypothesis": "small-batch verification cost can be reduced either by reusing the fixed-order repack GEMM path through padded 4-row tails or by computing only valid activation rows in tiled MM/MMID microkernels",
+  "status": "FAIL",
+  "decision": "REJECT",
+  "artifacts": {
+    "decision": "results/boom_final/smallbatch_matmul/DECISION.md",
+    "evidence_json": "results/boom_final/smallbatch_matmul/smallbatch_matmul.json",
+    "patches": [
+      "runtime/boom_final/patches/llama-cpu-repack-smallbatch-gemm.patch",
+      "runtime/boom_final/patches/llama-cpu-tiled-dynamic-rows.patch"
+    ],
+    "benchmark_harness": "runtime/boom_final/tools/bench_decode_batch.cpp",
+    "raw_results_dir": "results/boom_final/smallbatch_matmul/"
+  },
+  "hashes": {
+    "repack_smallbatch_patch": "9adbeaa62e92b28b5b4690611449ede19364f696db2ca97bcd208d7e4082d87b",
+    "tiled_dynamic_rows_patch": "8adcda4a6f9b9328afc8a7bf70ce593f60d4d060060df634e2393332f1b6eb93",
+    "benchmark_harness_source": "ce4da3d08b2f68c85c1ea772f1b38f4539711b498a177e5e5ad229c3462960fb",
+    "avx2_server": "aec4580944fc649915bf956237084ad355012762bac0103798443432d4c0d3ab",
+    "checkpoint": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2"
+  },
+  "train_val_test": {
+    "train": "none",
+    "validation": "fixed short exact replay plus pinned 48-scan batch1/2/3 timing harness",
+    "test": "no integrated MTP, long natural context, Vulkan, or RX570 test run for these negative prototypes"
+  },
+  "metrics": {
+    "analytical": {
+      "separate_from_measured": true,
+      "model": "padded GEMM can reduce weight traffic only when repeated activation rows reread weights; tiled valid-row execution can reduce arithmetic but not unpack/staging cost"
+    },
+    "measured": {
+      "scan_median_ms": {
+        "default_nonexact": {
+          "batch1": 68.372,
+          "batch2": 107.391,
+          "batch3": 146.494
+        },
+        "exact_fixedsplit_disable": {
+          "batch1": 67.486,
+          "batch2": 111.483,
+          "batch3": 149.557
+        },
+        "force_tiled_padded16": {
+          "batch1": 316.663,
+          "batch2": 352.061,
+          "batch3": 393.224
+        },
+        "force_tiled_dynamic_rows": {
+          "batch1": 202.471,
+          "batch2": 257.429,
+          "batch3": 304.943
+        },
+        "exact_smallbatch_gemm": {
+          "batch2": 120.218,
+          "batch3": 151.755
+        }
+      },
+      "exactness": "tiled dynamic rows bitwise 0/248320 at boundaries 1/46/47; smallbatch GEMM bitwise 0/248320 at boundaries 46/47",
+      "conclusion": "both prototypes fail speed; dynamic tiled is 1.29-1.56x faster than padded tiled but still far slower than exact disable config"
+    }
+  },
+  "byte_ledger": {
+    "checkpoint_file_bytes": 18795708096,
+    "active_bytes_per_scan": "not measured; no traffic reduction claim",
+    "observed_rss": "about 20-21 GiB during mmap model benchmark on cloud VM"
+  },
+  "execution_cost": {
+    "vm": "32 vCPU Intel Xeon Platinum 8259CL cloud diagnostic, not target hardware",
+    "approximate_additional_runtime_minutes": 75,
+    "benchmark_files": [
+      "decode1_bench_avx2_dist.txt",
+      "verify_batch_bench_avx2_dist.txt",
+      "verify_batch3_bench_avx2_dist.txt",
+      "force_tiled_batch_bench_avx2.txt",
+      "force_tiled_dynamic_batch_bench_avx2.txt",
+      "smallgemm_first_avx2.txt",
+      "tiled_dynamic_exact_avx2.txt",
+      "smallgemm_exact_avx2.txt"
+    ]
+  },
+  "commands": {
+    "benchmark": "MODEL=/home/ubuntu/models/release-20261212-a/Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf NTH=12 BATCH=<1|2|3> taskset -c 0-11 ./bench_decode_batch_avx2",
+    "exact_dynamic": "SPLIT=<1|46|47> NTH=12 GGML_CPU_REPACK_BATCH_INVARIANT=1 GGML_CPU_TILED_MM_FORCE=1 GGML_CPU_TILED_DYNAMIC_ROWS=1 GGML_CPU_DISABLE_LLAMAFILE=1 GGML_CPU_FA_FIXED_SPLIT=1 ./test_chunk_state_invariance_avx2",
+    "exact_smallbatch": "SPLIT=<46|47> NTH=12 GGML_CPU_REPACK_BATCH_INVARIANT=1 GGML_CPU_REPACK_GEMM_SMALL_BATCH=1 GGML_CPU_DISABLE_TILED_MM=1 GGML_CPU_DISABLE_TILED_MMID=1 GGML_CPU_DISABLE_LLAMAFILE=1 GGML_CPU_FA_FIXED_SPLIT=1 ./test_chunk_state_invariance_avx2"
+  },
+  "limitations": [
+    "AVX2 cloud CPU diagnostic only",
+    "no integrated MTP or long natural prompt validation for these negative prototypes",
+    "no Vulkan/RX570/128K/sampling/concurrency proof",
+    "dynamic-row optimization implemented only in the AVX2 tiled microkernel",
+    "smallbatch padded GEMM is slower and must remain OFF",
+    "fixed synthetic scan harness isolates verification cost but is not workload-complete"
+  ],
+  "accelerator_type": "cpu_batch_invariant_matmul_negative_prototypes",
+  "same_checkpoint_baseline": {
+    "path": "/home/ubuntu/models/release-20261212-a/Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf",
+    "sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2"
+  },
+  "exactness_vs_same_checkpoint": {
+    "accepted_token_ids": [
+      271,
+      18,
+      24,
+      16,
+      13,
+      3437,
+      369,
+      220,
+      16,
+      22,
+      2942,
+      220,
+      17,
+      18,
+      30,
+      220,
+      18,
+      24,
+      16,
+      13,
+      59670,
+      1445,
+      763,
+      328,
+      38,
+      9221,
+      23,
+      42,
+      487,
+      328,
+      7593,
+      763
+    ],
+    "prompts": {
+      "fixed_math_prompt_token_ids": [
+        3710,
+        369,
+        220,
+        16,
+        22,
+        2942,
+        220,
+        17,
+        18,
+        30,
+        21134,
+        440,
+        1132,
+        279,
+        1534,
+        1324,
+        13
+      ]
+    },
+    "context_lengths": [
+      768
+    ],
+    "batch_shapes": [
+      "fresh768 chunked64",
+      "1+767 misaligned",
+      "46+3 split control",
+      "47+2 split control",
+      "decode scan batch1/2/3"
+    ]
+  },
+  "draft_acceptance": {
+    "accepted": 0,
+    "offered": 0,
+    "note": "not measured in these negative matmul prototypes"
+  },
+  "output_tokens_per_target_scan": 1.0,
+  "measured_speed": {
+    "cold": {
+      "note": "not separately measured; raw files contain complete runs after process launch"
+    },
+    "warm": {
+      "scan_median_ms": {
+        "batch1_exact": 67.486,
+        "batch2_exact": 111.483,
+        "batch3_exact": 149.557,
+        "batch2_dynamic_tiled": 257.429,
+        "batch3_dynamic_tiled": 304.943,
+        "batch2_smallbatch_gemm": 120.218,
+        "batch3_smallbatch_gemm": 151.755
+      }
+    }
+  },
+  "analytical_traffic_model": {
+    "separate_from_measured": true,
+    "model": "no measured traffic reduction; remaining cost likely includes non-overlapping routed expert weights plus verification arithmetic"
+  },
+  "kernel_environment": {
+    "GGML_CPU_REPACK_BATCH_INVARIANT": "1",
+    "GGML_CPU_DISABLE_TILED_MM": "1",
+    "GGML_CPU_DISABLE_TILED_MMID": "1",
+    "GGML_CPU_DISABLE_LLAMAFILE": "1",
+    "GGML_CPU_FA_FIXED_SPLIT": "1",
+    "experimental_off_by_default": {
+      "GGML_CPU_REPACK_GEMM_SMALL_BATCH": "tested only",
+      "GGML_CPU_TILED_MM_FORCE": "tested only",
+      "GGML_CPU_TILED_DYNAMIC_ROWS": "tested only"
+    }
+  },
+  "runtime_patch_sha256_or_diff": {
+    "repack_smallbatch": "9adbeaa62e92b28b5b4690611449ede19364f696db2ca97bcd208d7e4082d87b",
+    "tiled_dynamic_rows": "8adcda4a6f9b9328afc8a7bf70ce593f60d4d060060df634e2393332f1b6eb93"
+  },
+  "long_context_exactness": {
+    "tested": false,
+    "note": "not rerun for rejected negative prototypes; earlier fixedsplit patch remains separate evidence"
+  },
+  "concurrency_exactness": {
+    "tested": false,
+    "parallel_sequences": 1
+  },
+  "exact_binary_sha256": "aec4580944fc649915bf956237084ad355012762bac0103798443432d4c0d3ab",
+  "exact_command_flags": "short direct harness only: env as in commands.exact_dynamic / commands.exact_smallbatch; server not used for these negative prototype exactness checks",
+  "checkpoint_sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
+  "fixed_token_id_trace": {
+    "prompt_token_ids": [
+      3710,
+      369,
+      220,
+      16,
+      22,
+      2942,
+      220,
+      17,
+      18,
+      30,
+      21134,
+      440,
+      1132,
+      279,
+      1534,
+      1324,
+      13
+    ],
+    "generated_token_ids": [
+      271,
+      18,
+      24,
+      16,
+      13,
+      3437,
+      369,
+      220,
+      16,
+      22,
+      2942,
+      220,
+      17,
+      18,
+      30,
+      220,
+      18,
+      24,
+      16,
+      13,
+      59670,
+      1445,
+      763,
+      328,
+      38,
+      9221,
+      23,
+      42,
+      487,
+      328,
+      7593,
+      763
+    ],
+    "source": "runtime/boom_final/tools/test_long_chunk_state_invariance.cpp fixed synthetic sequence"
+  }
+}
