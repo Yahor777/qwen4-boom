@@ -89,9 +89,11 @@
     "The layer-39 zero-token blocker is fixed well enough for repeated streamed-expert generation on Windows/RX570 in tiny diagnostics.",
     "Lazy PLE plus direct-I/O expert streaming reduced measured peak RSS from about 4.02 GiB to 856 MiB and initial direct reads from about 5.30 GB to 2.07 GB in tiny development runs.",
     "This memory result is not final acceptance because file-backed/page-cache and Vulkan driver attribution remain unresolved, and private commit is still about 4.4 GiB.",
-    "Generation remains only about 2.1-2.3 tokens/s even warm; speed and SSD traffic are the primary blockers.",
+    "Generation remains only about 2.2-2.3 tokens/s even warm; direct measurement shows multiple GB read per short request and hundreds of MB/s sustained disk traffic, so speed and SSD traffic are the primary blockers.",
     "Ordinary expert-cache tuning is now falsified by trace-based oracle analysis; further cache-only optimization is not a credible route to the original gates.",
-    "Next engineering priority is reducing active expert bytes per token and/or changing execution layout, not increasing cache size."
+    "Next engineering priority is reducing active expert bytes per token and/or changing execution layout, not increasing cache size.",
+    "Two concurrent requests do not solve bandwidth: measured aggregate throughput stayed about 2 tok/s and bytes/output-token did not improve.",
+    "Static expert hotsets generalize poorly across prompt distributions; compressed computation/active-byte reduction must handle cold/rare experts, not just cache hot ones."
   ],
   "artifacts": [
     "smoke_stream_b2_cache1024_guard.json",
@@ -116,9 +118,19 @@
     "warm_server_stderr.log",
     "warm_server_moe_cache_trace.mct",
     "trace_analysis/warm.json",
-    "trace_analysis/warm_oracle.json"
+    "trace_analysis/warm_oracle.json",
+    "pdh_server_requests.json",
+    "pdh_server_moe_cache_trace.mct",
+    "trace_analysis/pdh.json",
+    "trace_analysis/pdh_oracle.json",
+    "parallel2_results.json",
+    "trace_analysis/static_hotset_traffic.json",
+    "trace_analysis/top1_oracle.json",
+    "trace_analysis/top2_oracle.json",
+    "trace_analysis/top4_oracle.json",
+    "trace_analysis/top8_oracle.json"
   ],
-  "updated_utc": "2026-12-12T18:09:27Z",
+  "updated_utc": "2026-12-12T18:23:22Z",
   "zero_token_root_cause_and_fix": {
     "diagnostic_error_before_fix": "layer 39 no slot map (n_tokens=0, n_expert_used=8, max_batch=32, slot_map_len=256, group=0, group_slots=793)",
     "root_cause": "qwen4exp crops the last trunk layer to inp_out_ids; intermediate prefill microbatches can have zero output rows, so the final-layer MoE was constructed with n_tokens=0 and the MoE cache intentionally returned no slot map",
@@ -230,5 +242,85 @@
       "trace_analysis/warm.json",
       "trace_analysis/warm.csv"
     ]
+  },
+  "warm_server_pdh_measurement": {
+    "status": "MEASURED_DISK_BOUND_DEVELOPMENT_DIAGNOSTIC",
+    "configuration": "same lazy/direct-I/O streamed llama-server configuration, parallel=1, two sequential deterministic requests, 32 generated tokens each",
+    "cold_prime": {
+      "wall_seconds": 15.685729503631592,
+      "predicted_per_second": 2.335082887909995,
+      "process_read_delta_bytes": 5429899264,
+      "physical_read_integral_bytes_approx": 5423703997,
+      "physical_peak_read_bps": 521693351.0
+    },
+    "warm_second": {
+      "wall_seconds": 18.075005531311035,
+      "predicted_per_second": 2.2218764377242795,
+      "process_read_delta_bytes": 6844231680,
+      "physical_read_integral_bytes_approx": 6844747389,
+      "physical_peak_read_bps": 662365034.0
+    },
+    "derived": {
+      "warm_read_bytes_per_generated_token_including_prompt": 213882880,
+      "warm_average_physical_read_bps_during_request": 378730000,
+      "speed_interpretation": "measured traffic is consistent with the 1 GiB LRU/oracle simulation scale; generation is disk-bandwidth bound in this execution layout"
+    },
+    "limitations": [
+      "system-wide physical disk telemetry, not per-process attribution",
+      "short deterministic development prompts only",
+      "warm second request reads more because expert working set changes and cache capacity is only about 2.5 tokens worth"
+    ]
+  },
+  "parallel2_measurement": {
+    "status": "MEASURED_NO_AMORTIZATION_DEVELOPMENT_DIAGNOSTIC",
+    "configuration": "two simultaneous owned server requests, parallel=2, batch/ubatch=2, 24 output tokens each, same lazy/direct-I/O streamed configuration",
+    "concurrent_wall_seconds": 24.280245304107666,
+    "total_output_tokens": 48,
+    "aggregate_output_tokens_per_second": 1.9769157765419896,
+    "process_read_delta_bytes": 10500841472,
+    "process_read_bytes_per_output_token": 218767530.66666666,
+    "physical_read_integral_bytes_approx": 10527469796,
+    "physical_peak_read_bps": 594143088.0,
+    "interpretation": "two-request batching did not amortize expert traffic in this disk-saturated layout; aggregate throughput was slightly worse than one request and read bytes/token stayed around 219 MB"
+  },
+  "static_hotset_generalization": {
+    "status": "MEASURED_NEGATIVE_DISTRIBUTION_SHIFT_DIAGNOSTIC",
+    "artifact": "trace_analysis/static_hotset_traffic.json",
+    "train_frequency_source": "activation_capture_c4 routed IDs; provenance warning retained",
+    "test_trace": "independent deterministic Windows/RX570 server trace",
+    "per_layer_top128": {
+      "hit_rate": 0.5506,
+      "miss_bytes_per_token": 194390000,
+      "resident_expert_bytes_q3": 6450000000
+    },
+    "per_layer_top192": {
+      "hit_rate": 0.7887,
+      "miss_bytes_per_token": 91400000,
+      "resident_expert_bytes_q3": 9670000000
+    },
+    "interpretation": "static hotsets trained on c4 do not generalize well enough to independent Windows prompts; even a 9.67 GiB q3 expert hotset would still miss about 91 MB/token before any quality cost. Static frequency residency alone is not a credible strict-gate route."
+  },
+  "topk_truncation_oracle": {
+    "status": "ANALYTICAL_TRACE_DIAGNOSTIC_ORDERED_ARGSORT_NOT_QUALITY_PROOF",
+    "method": "existing decode trace truncated to first k ordered expert IDs; ggml_argsort_top_k is descending, so this approximates unchanged-router top-k traffic, not downstream quality",
+    "lru_1024_mib_miss_bytes_per_token": {
+      "top8": 175929177.76889244,
+      "top4": 53890000,
+      "top2": 27820000,
+      "top1": 15630000
+    },
+    "belady_1024_mib_miss_bytes_per_token": {
+      "top8": 98406195.28188725,
+      "top4": 47340000,
+      "top2": 27710000,
+      "top1": 15630000
+    },
+    "demand_bytes_per_token": {
+      "top8": 432537600,
+      "top4": 216268800,
+      "top2": 108134400,
+      "top1": 54067200
+    },
+    "interpretation": "even top1 with a 1 GiB oracle/resident cache remains about 15.6 MB/token, roughly 15x the strict budget, before quality collapse; topK reduction alone is not sufficient. Downstream quality measurement is delegated as a falsification pilot."
   }
 }

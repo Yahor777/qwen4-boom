@@ -1,0 +1,39 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "worker": "devin3",
+  "source_pr": "https://github.com/Yahor777/qwen4-boom/pull/61",
+  "source_branch": "devin/boom-worker-fileattrib-1797095900",
+  "reviewed_by": "coordinator",
+  "created_utc": "2026-12-12T18:32:00Z",
+  "decision": "ACCEPTED_ATTRIBUTION_INFRASTRUCTURE_WITH_WINDOWS_SYNTHETIC_VALIDATION_NOT_FULL_MODEL_PROOF",
+  "independent_validation": {
+    "handoff_validator": "PASS valid=true on file_backed_attribution_handoff.json",
+    "pytest": "PASS 15/15 for tests/test_file_backed_attribution.py plus tests/test_boom_bounded_runtime.py using /home/ubuntu/.local/bin/pytest",
+    "linux_measurement_recheck": "PASS_LINUX_FILE_BACKED_ATTRIBUTION_CONTROL with PASS_PRIVATE_COPY_ANONYMOUS_SEPARATION and PASS_SHARED_CATEGORIES_PRESENT",
+    "guard_diff_review": "metadata-only interface connection; no enforcement/sampling/threshold behavior change"
+  },
+  "technical_review": {
+    "positive": [
+      "correctly separates MAP_PRIVATE dirty copies as anonymous private memory rather than mislabeling them file-backed cache",
+      "reports fault-around amplification explicitly instead of hiding it",
+      "Windows prototype documents exact unresolved bit/share-count and path-normalization uncertainties",
+      "unmapped kernel page cache is deliberately not attributed to a process"
+    ],
+    "limitations": [
+      "Windows scan_process_memory is unvalidated and page-by-page QueryWorkingSetEx would be expensive on multi-GB lazy mappings",
+      "resident MEM_MAPPED/MEM_IMAGE attribution still needs validation on the actual Windows llama.cpp lazy-PLE process",
+      "VRAM/driver private commit attribution remains outside this artifact",
+      "does not by itself prove the strict <=2 GiB final RAM gate"
+    ]
+  },
+  "integration_scope": "infrastructure needed to measure the lazy-PLE memory breakthrough honestly; not a runtime speed/quality change",
+  "coordinator_windows_followup": {
+    "status": "PASS_WINDOWS_SYNTHETIC_TARGET_ATTRIBUTION_AFTER_FIX",
+    "artifact": "file_backed_attribution_1797095900/windows_synthetic_validation.json",
+    "fixes": [
+      "kernel32.K32QueryWorkingSetEx export correction",
+      "target path filtering through K32GetMappedFileNameW and QueryDosDevice normalization"
+    ],
+    "result": "target resident mapped bytes exactly 8192 for two touched pages; zero query errors"
+  }
+}
