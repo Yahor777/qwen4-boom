@@ -6,7 +6,7 @@
 
 **Решение: BEST_PARTIAL, не RELEASE_GO.**
 
-Собран и проверен реальный рабочий комплект Qwen4-Boom на базе именно Qwen4-35B-A3B. Это не переименованная KarLex: языковые весы локально конвертированы из fused BF16, квантованы собственной sensitivity/BF16-imatrix схемой, PLE-таблица упакована собственным гибридным QPLEH01 codec. NextN/MTP-тензоры не входят в fallback package, потому что measured speed benefit отсутствует/отрицателен, а strict exactness доказан только в controlled fixedsplit/exactfull cloud-CPU runtime, не на RX570/default kernels/long context. Runtime использует pinned llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` плюс current combined local patch `runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch`.
+Собран и проверен реальный рабочий комплект Qwen4-Boom на базе именно Qwen4-35B-A3B. Это не переименованная KarLex: языковые весы локально конвертированы из fused BF16, квантованы собственной sensitivity/BF16-imatrix схемой, PLE-таблица упакована собственным гибридным QPLEH01 codec. NextN/MTP-тензоры не входят в fallback package, потому что measured speed benefit отсутствует/отрицателен, а strict exactness доказан только в controlled fixedsplit/exactfull cloud-CPU runtime, не на RX570/default kernels/long context. Runtime использует pinned llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` плюс current combined local patch `runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch`. Важная provenance-поправка: существующие Windows streaming worktree/binaries на E: после read-only проверки признаны stale относительно canonical patch SHA256 `b6702d7954f2e2db54991bb9ef4d756c8e49eece2774a7886abd5f58c7ed84c5` (нет current fail-closed/alignment частей); их старые результаты остаются historical diagnostics, новые correctness/resource claims требуют rebuild и новых hashes. Артефакт: `results/boom_final/WINDOWS_STREAMING_BUILD_STALENESS_20261212.json`.
 
 Комплект реально скачивается, проходит exact SHA256 на Windows, запускается и отвечает `391` на smoke `17 x 23`. Однако главные strict gates миссии не выполнены: 100 tok/s, RAM 2GiB, SSD 100MB/s в совместном профиле, качество не хуже оригинального BF16, 128K/1M context и 10 активных параллельных запросов. Поэтому честный статус не может быть RELEASE_GO.
 
@@ -172,7 +172,7 @@ Final hybrid Vulkan cache0 validation завершена на RX570: `9/9` valid
 
 - model payload: `19,761,910,616` bytes;
 - Release binaries directory `E:\qwen4-boom-llama.cpp-build-avx2\bin\Release`: `70,935,552` bytes;
-- runtime scripts zip: `60,728` bytes, SHA256 `417747ee29d9468a473e9c9e2c5d6315b2d0620feac71fd6e48888208be9838d`;
+- runtime scripts zip: `466,340` bytes, SHA256 `ccc0153e1b13901b528562069cd3078d6e992fd7ff818f06e5a8af561e6b8a13`;
 - итого минимально необходимое measured файловое footprint: `19,832,906,896` bytes;
 - запас до decimal 20GB: `167,093,104` bytes.
 
