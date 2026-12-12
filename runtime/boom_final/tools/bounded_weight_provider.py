@@ -267,19 +267,34 @@ class BoundedWeightProvider:
             self.stats.zero_fill_bytes += length - done
         return length
 
-    def read_at(self, offset: int, length: int) -> bytes:
-        if offset < 0 or length < 0:
-            raise BoundedIOError("negative offset/length")
+    def read_at_into(self, offset: int, length: int, dst, dst_offset: int = 0) -> None:
+        """Read exactly into a caller-owned writable buffer without allocating per slice.
+
+        The destination must be a contiguous writable buffer. This is the API used by
+        resident streaming caches: packed bytes are copied from the fixed aligned stage
+        into a preallocated slot, so a cache hit/miss does not materialize tensor-sized
+        temporary objects.
+        """
+        if offset < 0 or length < 0 or dst_offset < 0:
+            raise BoundedIOError("negative offset/length/dst_offset")
         if offset > self.size or length > self.size - offset:
             raise BoundedIOError(f"read past EOF: offset={offset} length={length} size={self.size}")
+        view = memoryview(dst)
+        if view.readonly or not view.contiguous:
+            raise BoundedIOError("destination must be a contiguous writable buffer")
+        if view.nbytes < dst_offset + length:
+            raise BoundedIOError("destination buffer is too small")
         if length == 0:
-            return b""
+            return
 
         st = self.stats
         st.logical_read_bytes += length
-        out = bytearray(length)
         copied_total = 0
         logical_cap = self.stage_bytes - self.alignment
+        # Use the buffer protocol through a ctypes view object. The object itself is
+        # metadata only; no payload copy is made. Keep it alive for the copy loop.
+        cbuf = (ctypes.c_char * view.nbytes).from_buffer(view)
+        dst_addr = ctypes.addressof(cbuf)
         while copied_total < length:
             absolute = offset + copied_total
             aligned_offset = _align_down(absolute, self.alignment)
@@ -290,10 +305,15 @@ class BoundedWeightProvider:
                 raise BoundedIOError("internal error: aligned request exceeds fixed stage")
             self._read_into_arena(aligned_offset, read_len)
             copy_len = min(logical_len, self.size - absolute)
-            piece = ctypes.string_at(self.arena.address + pad, copy_len)
-            out[copied_total:copied_total + copy_len] = piece
+            ctypes.memmove(dst_addr + dst_offset + copied_total, self.arena.address + pad, copy_len)
             copied_total += copy_len
             st.alignment_padding_bytes += read_len - copy_len
+
+    def read_at(self, offset: int, length: int) -> bytes:
+        if offset < 0 or length < 0:
+            raise BoundedIOError("negative offset/length")
+        out = bytearray(length)
+        self.read_at_into(offset, length, out)
         return bytes(out)
 
     def stats_dict(self) -> dict:

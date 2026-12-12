@@ -93,6 +93,7 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=1234)
     ap.add_argument("--keep-file", action="store_true")
     ap.add_argument("--no-direct", action="store_true")
+    ap.add_argument("--reuse-input", action="store_true", help="reuse an existing input file of the requested size; useful when input creation must be outside guard/cache measurement")
     args = ap.parse_args()
 
     outdir = Path(args.output_dir).resolve()
@@ -122,7 +123,7 @@ def main() -> int:
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "status": "INCONCLUSIVE",
         "platform": sys.platform,
-        "target_boundary": "synthetic cloud/local microbench only; not Windows/RX570 evidence",
+        "target_boundary": "synthetic microbench only; host OS is recorded separately and this is not full-model/RX570 proof",
         "preflight": preflight,
         "file": str(file_path),
         "patterns": {},
