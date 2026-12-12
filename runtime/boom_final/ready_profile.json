@@ -4,7 +4,7 @@
   "status": "BEST_PARTIAL_CANDIDATE_NOT_RELEASE_GO",
   "base_model": {
     "repo": "Qwen/Qwen4-35B-A3B",
-    "relation": "same architecture/tokenizer/chat template; locally converted fused BF16 trunk, q3_K experts/dense-q6 sensitivity-aware BF16-imatrix allocation, real packed hybrid optimized-Q2/Q1 PLE table; blk.40/NextN removed after measured MTP rejection"
+    "relation": "same architecture/tokenizer/chat template; locally converted fused BF16 trunk, q3_K experts/dense-q6 sensitivity-aware BF16-imatrix allocation, real packed hybrid optimized-Q2/Q1 PLE table; blk.40/NextN absent from this fallback package because MTP is not shipped in the safe default after negative measured speed economics and incomplete RX570/default-kernel exactness proof"
   },
   "target_model": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
   "target_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
@@ -54,7 +54,8 @@
       "llama-quantize"
     ],
     "windows_backend": "Vulkan for Radeon RX570; CPU fallback supported",
-    "required_patch": "runtime/boom_final/patches/llama-qwen4exp-boom-runtime.patch"
+    "required_patch": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+    "combined_patch_sha256": "b6702d7954f2e2db54991bb9ef4d756c8e49eece2774a7886abd5f58c7ed84c5"
   },
   "measured_quality_linux_cpu": {
     "heldout_ppl": 5.8641,
@@ -89,7 +90,7 @@
     "COMPETITOR_PARETO": "PARTIAL_MEASURED: smaller than KarLex, +23.35% decode/+19.80% end-to-end in fair AVX2 CPU benchmark, better BF16 teacher KLD/same-top, but worse full-heldout PPL 5.8641 vs 5.6884"
   },
   "created_utc": "2026-12-12T03:52:00Z",
-  "updated_utc": "2026-12-12T19:01:15Z",
+  "updated_utc": "2026-12-12T19:06:42Z",
   "measured_speed_windows_rx570": {
     "status": "MEASURED_CPUONLY_AVX2_AND_VULKAN_CACHE0",
     "benchmark": "results/boom_final/windows_rx570/rx570_hybrid_final_cpuonly_avx2_bench256_rerun.json",
