@@ -3,7 +3,7 @@
   "created_utc": "2026-12-12T14:22:02Z",
   "worker_session": "devin-658de5e8a9964c75a1c86004c276bc61",
   "worker_branch": "origin/devin/boom-worker-quality-r1",
-  "worker_head": "729315fe4df0e309f2c510186739ba076c320fda",
+  "worker_head": "074b4b261667438692021807ec5e0f5bcad90068",
   "integration_branch": "devin/integrate-quality-staging",
   "decision": "ACCEPT_AS_REAL_BF16_CONTROLLED_EVIDENCE_EXECUTION_COST_REVISION_NOT_DOWNSTREAM_PROOF",
   "validated_by_integrator": {
@@ -60,7 +60,7 @@
     "quality_boundary": "same-byte local allocation recipe only; no converted GGUF and no downstream PPL/KLD yet",
     "package_boundary": "expert payload only; dense/shared/attention/PLE/vision/MTP not covered"
   },
-  "updated_utc": "2026-12-12T15:41:50Z",
+  "updated_utc": "2026-12-12T15:51:23Z",
   "handoff_validation": "validate_worker_handoff.py valid=true at c873ba0; validate_expert_recipe.py valid=true computed_expert_bytes=13841203200",
   "execution_byte_update": {
     "status": "CRITICAL_REVISION",
@@ -96,5 +96,15 @@
     ],
     "summary": "H5c grouped GPTQ2 test rel 0.329 vs RTN2 0.491 but q2_K 0.146 despite 14% fewer bytes. Error compensation is real but simple-grid rounding cannot beat k-quant encoding at 2bpw or 3bpw. Worker and coordinator conclusion: PTQ allocation/rounding directions exhausted; remaining quality paths are imatrix-weighted fixed-type k-quants, dynamic width/execution layout, or genuinely trained teacher-logit QAT.",
     "expert_recipe_full": "validate_expert_recipe.py valid=true computed_expert_bytes=13841203200; 17/40 layers optimized, remaining layers provisional uniform q3; conversion explicitly not recommended because execution-byte cost/layer heterogeneity"
+  },
+  "h6_imatrix_final": {
+    "status": "ACCEPT_AS_MEASURED_FIXED_TYPE_IMATRIX_EFFECT_NOT_NEW_CAPABILITY",
+    "evidence": [
+      "results/devin2/h6_imatrix_corrected.json",
+      "results/devin2/h6g_imatrix_global.json",
+      "results/devin2/CONTROLLED_PILOT_RESULTS.md"
+    ],
+    "summary": "Activation-aware imatrix-weighted fixed-type k-quants reduce real mixture error 28-43% at q2 and 14-24% at q3 across layers 0/10/20/39 at identical bytes/execution cost. Global per-tensor production-format imatrix retains nearly all benefit on layer10 (28.0% q2,13.7% q3). Critical caveat: production fallback already uses bfimatrix, so this measures magnitude of an existing effect rather than adding a new improvement. It does not close strict active-byte/quality gates.",
+    "validation": "quality_candidate_handoff valid=true"
   }
 }
