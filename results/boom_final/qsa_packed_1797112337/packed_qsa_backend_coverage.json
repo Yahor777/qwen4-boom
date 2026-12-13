@@ -1,0 +1,23 @@
+{
+ "schema": "qwen4boom.packed-qsa-backend-coverage.v1",
+ "created_utc": "2026-12-13T07:05:00Z",
+ "audit_type": "static code audit of backend op registries, pinned tree + PR67 stack",
+ "finding": "packed QSA custom ops ggml_internal_qsa_select / ggml_internal_qsa_attention are CPU-ONLY in the current runtime",
+ "evidence": [
+  "CUDA: ggml/src/ggml-cuda/internal-ops.cu registry contains exactly one internal op ggml_internal_saxpy; qsa ops absent - ggml_cuda_internal_op_supported returns false for them",
+  "VULKAN: ggml-vulkan.cpp has NO GGML_OP_CUSTOM case in op dispatch/support at all - custom ops unsupported regardless of registration",
+  "Vulkan does have pipeline_topk_radix_qsa (radix top-k for the non-packed glm5-style path) but nothing for packed selection/packed attention",
+  "CPU: ops.cpp implements both packed ops (validated exact in PR67 controls)"
+ ],
+ "consequence": [
+  "on CUDA/Vulkan builds packed ops fall back to CPU execution with device-host synchronization per layer - correctness preserved (same fp code) but latency cost severe in a GPU pipeline",
+  "for target RX570 (Vulkan): packed QSA as implemented cannot contribute to GPU-side execution; sparse attention either runs CPU-side or requires new Vulkan kernels for both custom ops",
+  "dense non-packed path uses stock ops and remains GPU-capable"
+ ],
+ "options": [
+  "implement Vulkan kernels for qsa_select+qsa_attention (moderate kernel work, tie-ordering must match CPU bitwise or parity contract relaxed)",
+  "keep sparse selection CPU-side and attention GPU-side with explicit placement (interleaved sync cost)",
+  "drop packed ops in favor of stock-op composition (the dense fallback path already does this at higher memory cost)"
+ ],
+ "honest_labels": "static audit only, no GPU execution test performed; T4 backend probe pending"
+}
