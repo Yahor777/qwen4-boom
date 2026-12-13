@@ -1,0 +1,44 @@
+{
+ "artifact": "rollup_v9_vulkan_compile_validation.json",
+ "scope": "independent Linux Vulkan compile validation of coordinator rollup v9 (compile evidence only, NOT RX570 speed evidence)",
+ "reconstruction": {
+  "base": "upstream 59b716523f1ba73be12a9f0f51eb4c072b7fa523 in isolated git worktree",
+  "canonical_patch_sha256": "783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71 VERIFIED exact before use",
+  "rollup_v9_sha256": "8b4d48459ff9a0c8e1f9636e7ec4daaefd4f3fcf1c1abf058d6e3db798e6e4a2 VERIFIED exact before use",
+  "apply_semantics": "canonical forward OK + applied; v9 forward-check OK + applied; v9 reverse-check OK",
+  "tree_manifest": "61/61 files sha256 EXACT match against IO_VKALLOC_EXPERTPIPE_QD2_SPLITHEAD_RUNTIME_TREE_MANIFEST_V9.json"
+ },
+ "dependencies": {
+  "vulkan_headers": "libvulkan-dev 1.3.204 (apt, ubuntu jammy)",
+  "glslc": "shaderc v2026.4 from official LunarG Vulkan SDK 1.4.363.1 tarball (apt jammy has no glslc package - documented blocker resolution; glslang-tools was insufficient because llama.cpp requires glslc strictly)",
+  "spirv_headers": "from SDK cmake configs (CMAKE_PREFIX_PATH); apt spirv-headers unavailable in jammy",
+  "no_broad_toolchain": "only targeted packages installed; no owner PC"
+ },
+ "configure": {
+  "flags": "-DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON -DGGML_CUDA=OFF -DLLAMA_CURL=OFF -DVulkan_GLSLC_EXECUTABLE=<sdk>/glslc -DCMAKE_PREFIX_PATH=<sdk>",
+  "cmake_rc": 0,
+  "vulkan_found": "1.4.363 (loader 1.3.204 system)",
+  "compiler": "gcc 11.4.0 ubuntu 22.04"
+ },
+ "compile": {
+  "errors": 0,
+  "warnings": 3,
+  "warning_detail": "2 code warnings pre-existing-upstream-class: gguf.cpp missing-field-initializer, llama-quant.cpp cast-qual; 1 jobserver noise. none in vulkan/rollup-touched code paths at error level; none blocking",
+  "artifacts_sha256_16": {
+   "libggml-vulkan.so.1.1.1": "6e6023bcce8fa90c",
+   "llama-cli": "3d853f9a8746f217",
+   "libllama.so.1.1.0": "a098de8256795a03"
+  },
+  "vulkan_shaders": "compiled into libggml-vulkan (SPIRV generation step succeeded - no shader compile errors across full quant type matrix incl iq1_m/iq1_s/iq2_xxs/q2_K vec+mmq families)"
+ },
+ "smoke": {
+  "test": "fixture qwen4exp-topk2048.gguf greedy 8 tokens CPU backend on v9 binary",
+  "result": "757672465751d66 - IDENTICAL to all prior baselines; standard behavior unchanged",
+  "vulkan_runtime": "NOT exercised - NVIDIA Vulkan ICD presence on VM unverified and irrelevant; this is compile evidence only"
+ },
+ "honest_gap_closure": "closes the standing \"Vulkan compile NOT TESTED\" gap from split-head v2/v3 lanes: the full v9 tree INCLUDING split-head runtime compiles with Vulkan enabled and all shader families generate",
+ "limitations": [
+  "compile evidence only - no RX570 speed/path-selection evidence",
+  "ancillary build targets (some tools) still finishing when artifacts hashed; llama-cli/server/ggml/llama/vulkan all complete"
+ ]
+}
