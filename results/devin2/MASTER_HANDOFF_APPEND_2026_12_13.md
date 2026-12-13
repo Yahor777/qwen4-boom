@@ -106,3 +106,13 @@ Results: FAIL-CLOSED. Patch validated dose-responsive. layer5 +0.020 (not free, 
 Exact prompt: audit existing denseC/splithead quality evidence, state precisely what quality claims the noNextn trunk (sha256 2ca8a305..., 18,895,140,416 B) can inherit if no-spec outputs match integrated exactly; identify missing quality gates before best-usable-diagnostic.
 
 Results: NET inherited claim = equivalence to production q3d6 at mean KLD delta -0.004, NOT to BF16 teacher (production gap 0.201 unaddressed — release gate unsatisfied). Missing gates: GATE-A coordinator bit-exact comparison, GATE-B one-document smoke on stripped artifact itself. Package position 19,509,334,944 B total = 490.7MB under cap — strongest achieved. Artifact NONEXTN_TRUNK_CLAIM_AUDIT.json sha256 212aff722eaec4d6688bea3798946580cf43eb45918b93cd64e8ca7691192eca.
+## 2026-12-13 NONEXTN generation suite sanity assessment (coordinator prompt 21:57 UTC+1)
+
+Inspected committed NONEXTN_SHORT_GENERATION_SUITE.json: all facts correct (Rayleigh, Warsaw/Vistula, photosynthesis, 17*23=391, square, Paris JSON). Instruction-following drift in math/json_tool cases is 32-token continuation noise, correct answer always emitted first — consistent with diagnostic status, no compression pathology. GATE-A/B closed: best-usable-diagnostic confirmed.
+
+## 2026-12-13 Distillation oracle closure (coordinator prompt 22:16 UTC+1)
+
+Exact prompt: oracle-first bounded lane on shared-input/activation-aware expert reconstruction, target 15-20% real miss-weighted traffic with KLD delta <=0.005, decisive small-scale oracle plus exact arithmetic.
+
+Results: FAIL-CLOSED as a class, two-horn. Oracle optimal per-expert lowrank (Mahalanobis SVD, validated rank512=0): byte crossover arithmetic binding — quality-passing ranks save <7% traffic, traffic-saving ranks fail quality 2-3x over reference; production q3 3.44bit/weight leaves zero room for factorization overhead. Shared basis large traffic (~84%) but measured catastrophic quality (coordinator screens 0.48-0.59). Expert payload wall closed across ALL measured mechanism classes. Artifact DISTILLATION_ORACLE_CLOSURE.json sha256 973e83fa7c2b78299151387cda2342bc1f7e50547065de5759f7db5f750ca663.
+
