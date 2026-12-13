@@ -1,0 +1,64 @@
+{
+ "schema": "qwen4-boom.dense-nonexpert-sensitivity.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "status": "IN_PROGRESS_interim_3_of_8_arms",
+ "method": {
+  "diagnostic": "per-group F16-effective substitution: production tensor dequantized (gguf.quants implementation-accurate), requantized target type via ggml quant_roundtrip_tool, roundtrip values stored as F16 in rewritten GGUF; measures exact effective requantized weights downstream",
+  "protocol": "paired teacher-forced KLD vs pinned BF16 logits, 6 val domains, patched runtime CPU -ngl 0 -t 8, identical to output-head program",
+  "jitter_control": "EVAL IS BIT-DETERMINISTIC: same-model rerun reproduces Mean KLD exactly (0.426233/0.217345 identical) \u2014 all measured deltas are systematic effects not noise",
+  "roundtrip_validation": "q4 roundtrip relL2sq 0.0067 on sample tensor \u2014 expected q4 magnitude, layout/pipeline correct",
+  "interpretation_caution": "negative deltas are real systematic interactions with existing model error structure (KLD is not a pure distance; perturbations can partially cancel baseline deviation in some domains) \u2014 decision-relevant reading is |delta| small = no material cost; positive spikes are cost signals"
+ },
+ "arms_completed": {
+  "hc_down_inject_q8_to_q4K": {
+   "byte_saving_per_token": 85200000,
+   "mean_delta": -0.00389,
+   "per_domain": {
+    "english": -0.0054,
+    "json_tool": 0.0013,
+    "math": -0.004,
+    "polish": -0.0078,
+    "python_code": -0.0101,
+    "russian": 0.0026
+   },
+   "reading": "no material cost, largest positive spike +0.003"
+  },
+  "ssm_out_q6_to_q4K": {
+   "byte_saving_per_token": 64900000,
+   "mean_delta": 0.005,
+   "per_domain": {
+    "english": 0.013,
+    "json_tool": -0.0014,
+    "math": 0.0031,
+    "polish": 0.0289,
+    "python_code": -0.0047,
+    "russian": -0.0089
+   },
+   "reading": "polish +0.029 cost signal; english +0.013; mixed signs elsewhere"
+  },
+  "attn_q_q6_to_q4K": {
+   "byte_saving_per_token": 43300000,
+   "mean_delta": 0.00057,
+   "per_domain": {
+    "english": 0.0093,
+    "json_tool": -0.0013,
+    "math": 0.003,
+    "polish": 0.0219,
+    "python_code": -0.0121,
+    "russian": -0.0174
+   },
+   "reading": "polish +0.022 cost signal, near-zero mean"
+  }
+ },
+ "diagnostic_gguf_sha256": {
+  "hcdown": "757447e3e7772a37cafa00139d00ca2c5c21eff04d9375ba6b27a9f2469aa1bf"
+ },
+ "remaining_arms": [
+  "hc_up q6->q4 (running)",
+  "attn_output q6->q4",
+  "shared_expert q5->q4",
+  "attn_qkv_gate q4->q3",
+  "router f32->q8 (high-risk last)"
+ ]
+}
