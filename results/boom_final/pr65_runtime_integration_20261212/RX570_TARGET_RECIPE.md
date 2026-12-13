@@ -89,7 +89,7 @@ Cloud/Xeon bounded evidence: reference-compatible mode bitwise equal to `USE_REF
 
 ## Vulkan batch-invariance diagnostic controls
 
-Worker patch v11 (`llama-pr67-worker-vulkan-batchinvariance-v11.patch`; supersedes/replaces v10, do not apply both, sha256 `91feebb572011cc6624db1d2b00fd443facabcce473f4174e4ec75991a88ac36`) добавляет default-off diagnostics `GGML_VK_BATCH_INVARIANT_MM`, `GGML_VK_FORCE_MUL_MAT_VEC_ID`, `GGML_VK_DISABLE_FA_SPLIT_K`, `GGML_VK_FA_FIXED_SPLIT_K` и operator-disable controls. На T4 polarislike fixed generalized MM + `GGML_VK_FA_FIXED_SPLIT_K=4` даёт bitwise PASS полностью на GPU backend для long136 ubatch 8/16/32 и tiny ubatch 1/2/4/8/16/32; v10 пропускал dense matmul shapes с simultaneous multi-column/batched dimensions, поэтому tiny ub1-vs-ub4 оставался FAIL. Bounded multi-domain EN/code+RU+math v11 controls также bitwise PASS на T4 polarislike, но это не RX570 proof. В bounded Linux/T4 probe v11 fixed split4 дал mean TTFT/prefill 23.226s против 31.595s control (1.360x) при identical output hashes, но decode не улучшился reliable и storage-attributed decode bytes выросли на 0.437%; native RX570 performance не доказан. Поэтому v11 НЕ входит в required acceptance build и не включать в normal benchmark; использовать только для coordinator-controlled numerical diagnostics с явной записью env/patch hash. Native RX570 validation обязательна отдельно под lease.
+Worker patch v11 (`llama-pr67-worker-vulkan-batchinvariance-v11.patch`; supersedes/replaces v10, do not apply both, sha256 `91feebb572011cc6624db1d2b00fd443facabcce473f4174e4ec75991a88ac36`) добавляет default-off diagnostics `GGML_VK_BATCH_INVARIANT_MM`, `GGML_VK_FORCE_MUL_MAT_VEC_ID`, `GGML_VK_DISABLE_FA_SPLIT_K`, `GGML_VK_FA_FIXED_SPLIT_K` и operator-disable controls. На T4 polarislike fixed generalized MM + `GGML_VK_FA_FIXED_SPLIT_K=4` даёт bitwise PASS полностью на GPU backend для long136 ubatch 8/16/32 и tiny ubatch 1/2/4/8/16/32; v10 пропускал dense matmul shapes с simultaneous multi-column/batched dimensions, поэтому tiny ub1-vs-ub4 оставался FAIL. Bounded multi-domain EN/code+RU+math v11 controls также bitwise PASS на T4 polarislike, но это не RX570 proof. В bounded Linux/T4 probe v11 fixed split4 дал mean TTFT/prefill 23.226s против 31.595s control (1.360x) при identical output hashes, но decode не улучшился reliable и storage-attributed decode bytes выросли на 0.437% (после trace localization это consistent with changed expert routing/cache misses, не direct per-read amplification); native RX570 performance не доказан. Поэтому v11 НЕ входит в required acceptance build и не включать в normal benchmark; использовать только для coordinator-controlled numerical diagnostics с явной записью env/patch hash. Native RX570 validation обязательна отдельно под lease.
 
 ## Single-request server benchmark
 
@@ -167,6 +167,40 @@ Canonical PR67+v5 constraint: при `--parallel 10` нельзя использ
 Minimum concurrency evidence: `overlap.max_observed_overlap == 10`, nonzero `full_parallel_overlap_seconds`, all 10 completions valid, plus aggregate and per-request accepted output tok/s. Это не заменяет stricter quality/latency criteria.
 
 Cloud/Linux/T4 canonical smoke уже выполнен только как non-target control: tiny `-c2048`, 8 completion tokens/request, все 10 завершились, но aggregate был `0.247 accepted tok/s`, peak RSS `2,911,174,656 B`, process reads `98,003,371,520 B`, sampled process VRAM `3474 MiB`. Поэтому даже successful completion на RX570 не будет acceptance PASS без одновременного прохождения resource/speed gates.
+
+
+## Experimental resident-bank q4.5 microkernel validation (не acceptance)
+
+Этот блок только для coordinator-controlled feasibility validation после Devin2 quality PASS или как отдельный hardware probe. Он не является model runtime acceptance и не доказывает trained-student quality. Не запускать на owner PC без exclusive lease и тех же RAM/GPU/disk guards.
+
+Artifacts в worker branch:
+
+- `results/boom_final/gpu_resident_bank_q45/bench_q45_gemv_vulkan.cpp` sha256 `5b91773852d8879ce42f071bb682e9d06e794364d5b6786e68945e0741c3eef9`
+- `q45_gemv.comp` sha256 `701ba7e5ad9d27082bb2f4757b6bcd9e851716ca83a77858f8a2fb3c422887c6`
+- `q45_gemv_h2.comp` sha256 `802d990c698a8f601092e495c67b24a78efa00290d3284e96c342c29acc86847`
+- reference SPIR-V binaries также сохранены, но для native validation лучше пересобрать shader локально через `glslc` и записать exact tool/driver hashes.
+
+Interface requirements:
+
+1. Собрать single self-contained benchmark executable из `bench_q45_gemv_vulkan.cpp` с system Vulkan loader/SDK на Windows или Linux target. Не использовать DLL/artifacts cloud T4 build.
+2. Записать `vulkaninfo --summary`, exact GPU name (`RX570/gfx803`), `shaderFloat16` support, driver version, executable/shader hashes.
+3. fp32 correctness control обязателен до timing interpretation:
+
+```powershell
+bench_q45_vulkan.exe 2048 512 1 128 30 q45_gemv_fp32.spv
+bench_q45_vulkan.exe 512 2048 1 128 30 q45_gemv_fp32.spv
+```
+
+PASS bounded correctness требует `spot_max_abs_err` порядка `<=2e-7` на synthetic control и nonzero effective bandwidth. Затем fp16xfp16 probe только если `shaderFloat16` поддерживается:
+
+```powershell
+bench_q45_vulkan.exe 2048 512 1 128 30 q45_gemv_h2.spv h2
+bench_q45_vulkan.exe 512 2048 1 128 30 q45_gemv_h2.spv h2
+```
+
+Derived expert-only upper bound formula: `1e6 / (40*4*(2*up_us + down_us))`. Это только routed-expert slot GEMV scan (`283,115,520 B/token` for bank16 q4.5), без dense backbone/output head/state/router/sampling и без acceptance. Не считать batch>1 accepted tokens; batch rows означают shared verification scan cost only.
+
+Cloud/T4 reference non-target values для сравнения: fp32 up/down `39.58/22.48 us` -> `61.49 tok/s` expert-only; fp16xfp16 `12.39/8.02 us` -> `190.57 tok/s` expert-only. RX570 может отличаться по shaderFloat16 support, memory bandwidth, subgroup behavior и driver scheduling; не экстраполировать без native run.
 
 ## Интерпретация
 
