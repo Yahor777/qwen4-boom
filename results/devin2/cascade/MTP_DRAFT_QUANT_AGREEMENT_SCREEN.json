@@ -1,0 +1,39 @@
+{
+ "schema": "qwen4-boom.mtp-draft-quant-agreement-screen.v1",
+ "date": "2026-12-14",
+ "worker": "devin2",
+ "method": {
+  "weights": "pinned sparse MTP source already local: original HF Qwen4-35B-A3B snapshot, mtp.layers.0.mlp.experts BF16 exact \u2014 no download needed",
+  "quantization": "exact ggml q2_K/q3_K/q4_K via quant_roundtrip_tool (same tooling as all prior lanes)",
+  "inputs": "surrogate: real captured trunk layer39 expert-input hidden states (25856-position corpus, 6 domains, 4608 positions used after shuffle) \u2014 documented approximation: draft expert inputs are post-attention draft hidden states, surrogated by final-depth trunk hidden distribution",
+  "routing": "MTP's own router (mtp.layers.0.mlp.gate) recomputed on inputs, correct semantics: unweighted expert inputs, softmax top8 renormalized mixture weights at output",
+  "framing": "blk40 experts RESIDENT per coordinator correction: upgrade costs package+resident memory/bandwidth but NOT per-draft SSD traffic \u2014 pure acceptance lever"
+ },
+ "results": {
+  "q2_K": {
+   "mixture_relerr": 0.5156,
+   "mixture_cos": 0.8816
+  },
+  "q3_K": {
+   "mixture_relerr": 0.2658,
+   "mixture_cos": 0.9659
+  },
+  "q4_K": {
+   "mixture_relerr": 0.124,
+   "mixture_cos": 0.9923
+  },
+  "comparison": "current integrated draft (q2) perturbs its MoE mixture output by HALF its magnitude; q3 halves that error, q4 quarters it \u2014 outputs are MATERIALLY different across variants, lane does NOT close as identical"
+ },
+ "interpretation_bounded": {
+  "materially_different": true,
+  "caveat_residual_dilution": "mixture output is one additive contribution to the draft residual stream \u2014 final logit disagreement will be smaller than 0.52 in relative terms but a 50% error on the MoE contribution is certainly material for next-token distributions",
+  "caveat_surrogate": "input distribution surrogate adds uncertainty in absolute numbers but cannot invert the q2-vs-q3/q4 ordering \u2014 error is quantization-inherent",
+  "consistent_with_prior": "trunk expert lowbit lane measured the same q2 catastrophe (downstream +0.275) \u2014 draft experts show the same sensitivity structure"
+ },
+ "external_draft_probe_needed": {
+  "what": "standalone small draft GGUFs (blk40 tensors + embeddings/heads only, few hundred MB each) in three expert-quant variants q2/q3/q4, run through coordinator's existing external-draft acceptance probe machinery (cache3584 pmin A/B harness) measuring acceptance rate per variant on fixed prompts with the production/denseC trunk",
+  "bytes_note": "small draft build cost: draft total ~583MB at q2; q3 upgrade adds ~90MB, q4 ~200MB per earlier arithmetic \u2014 probe artifacts are throwaway not integrated",
+  "decision_point": "acceptance gain of q3/q4 over q2 must overcome resident-memory cost +90MB/+200MB package (both_q3 fits cap with 94.7MB spare; both_q4 exceeds cap); measure before any integrated rewrite"
+ },
+ "status": "SCREEN-COMPLETE \u2014 materially different, stopped for coordinator decision per instructions"
+}
