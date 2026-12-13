@@ -64,7 +64,7 @@
 4. **Compressed long-context state**: recurrent/indexed/retrieval memory с measured quality vs BF16 teacher, not exact-KV relabelling.
 5. **Small vision pathway**: mmproj/vision encoder должен входить в тот же memory/compute/SSD ledger.
 
-Это направление не доказано. Оно является единственным классом решений, который не закрыт текущей арифметикой. Качество `3-8B`-scale student против `35B-A3B BF16` — главный открытый риск.
+Это направление не доказано. Corrected final student map sha256 `d04a11198bb1495596798648ff72051bf34a13a667fb7dcac507d1d75092e7cf` partly reverses the broken closure: live-residual bank16 beats byte-matched dense and data scaling works (`0.2787 -> 0.2168`), but diminishing asymptote `~0.20-0.21` over only 3 layers plus fatal natural-language tails means tested 28MB/layer compact-student scale is closed as a gate-quality path. No blind training restart; any revival needs a fundamentally different architecture/training signal, not more of the same.
 
 ## Ближайшие measurable проверки
 
