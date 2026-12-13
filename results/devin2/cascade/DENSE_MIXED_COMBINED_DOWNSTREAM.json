@@ -1,0 +1,79 @@
+{
+ "schema": "qwen4-boom.dense-mixed-combined-downstream.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "method": {
+  "protocol": "fixed BF16-teacher downstream harness, REAL PACKED implementation-accurate substitution (upgrade vs single-group f16-effective diagnostics: quantized bytes execute through actual ggml kernel paths)",
+  "provenance": "requant-from-production diagnostic, same as single-group lane",
+  "scan_byte_savings_source": "coordinator DENSE_SCAN_QUANT_FRONTIER_STATIC.json sha256 536e9e9fa508fea951fbac01a09f4ba9f3c1a4effcf3cf21fe616696edebc5b9"
+ },
+ "baseline_mean_kld": 0.20128466666666664,
+ "arms": {
+  "A_hcdown_q4+shexp_q4": {
+   "scan_saving_mb_per_token": 100.9,
+   "diag_gguf_size": 19046790648,
+   "diag_gguf_sha256": "9d3d28b8ce5f3c485c81f9a66e7325e0ffbc4e29305b028855204a2c97c9503e",
+   "mean_kld": 0.19544383333333334,
+   "mean_delta": -0.00584,
+   "per_domain_delta": {
+    "english": -0.0106,
+    "json_tool": -0.00133,
+    "math": -0.00123,
+    "polish": -0.01167,
+    "python_code": -0.00364,
+    "russian": -0.00658
+   },
+   "verdict": "QUALITY-NEUTRAL \u2014 mean delta negative (systematic interaction within validated noise-level band), every domain at or below baseline"
+  },
+  "B_A+router_q8": {
+   "scan_saving_mb_per_token": 162.5,
+   "diag_gguf_size": 18985186808,
+   "diag_gguf_sha256": "0ce6fd2186e7be645d3c984e1cebf90c179e3b97a3c3d03782516fc6bf40d0ab",
+   "mean_kld": 0.195686,
+   "mean_delta": -0.0056,
+   "per_domain_delta": {
+    "english": 0.0022,
+    "json_tool": -0.00081,
+    "math": -0.00055,
+    "polish": -0.0105,
+    "python_code": -0.01093,
+    "russian": -0.01301
+   },
+   "router_flip_evidence": {
+    "flip_rate_vs_production_ids": 0.04668,
+    "mean_top8_overlap_vs_production": 0.99416,
+    "flip_rate_vs_f32recomputed": 0.04668,
+    "overlap_vs_f32": 0.99416,
+    "sanity_f32_match": 1.0,
+    "n_rows": 25856
+   },
+   "router_caveat": "q8 router flips at least one of top8 in 4.67% of captured rows (mean overlap 99.4%) yet downstream delta unchanged vs A \u2014 discrete routing perturbations at this magnitude do not propagate measurably; flip rate for lower router precision untested and q4 router remains high-risk",
+   "verdict": "QUALITY-NEUTRAL \u2014 statistically indistinguishable from A"
+  },
+  "C_B+attnq_q4": {
+   "scan_saving_mb_per_token": 205.8,
+   "diag_gguf_size": 18941933048,
+   "diag_gguf_sha256": "d94a057942c1efa99a4a4b5d47432b443911e2374bd55a392683aceb52134276",
+   "mean_kld": 0.19703266666666666,
+   "mean_delta": -0.00425,
+   "per_domain_delta": {
+    "english": -0.00108,
+    "json_tool": -0.00162,
+    "math": -0.00195,
+    "polish": 0.00255,
+    "python_code": -0.01234,
+    "russian": -0.01107
+   },
+   "verdict": "QUALITY-NEUTRAL with marginal polish tail +0.0025 (vs single-group attnq polish +0.022 \u2014 attenuated in combination, not amplified); no interaction blowup"
+  }
+ },
+ "interaction_analysis": "no positive interaction anywhere: combined deltas are at or below the sum of single-group marginals; negative mean deltas consistent with validated systematic-interaction band (bit-deterministic eval, jitter exactly zero)",
+ "final_verdict": "VALIDATED DENSE MIXED PRECISION: 205.8MB/token scan saving (12.2% of dense+output+router scan) at zero measured downstream cost. Arms A/B/C all pass; none closed. This is the first quality-free dense byte reduction with paired downstream evidence.",
+ "caveats": [
+  "requant-from-production diagnostic \u2014 release surgery should quantize from original BF16 teacher where byte-identical reproduction matters",
+  "negative deltas are systematic interactions not improvements",
+  "scan savings are per-token read bytes; realized speedup depends on runtime lane kernel/decode path",
+  "packed intermediates regenerated reproducibly via mixed_prep.py + quant_roundtrip_tool; diagnostic ggufs hashed then deleted per disk floor"
+ ],
+ "reproducibility": "mixedcomb/spec_{A,B,C}.json + mixed_prep.py + rewrite_packed.py + groupsense/*_meta.json; eval logs in mixedcomb/eval_{A,B,C}/"
+}
