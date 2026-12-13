@@ -1,0 +1,63 @@
+{
+  "schema": "boom.cpu_reference_compatible_prefill_cost.v1",
+  "created_utc": "2026-12-13T04:21:03Z",
+  "status": "BOUNDED_COST_CONTROL_PASS",
+  "label": "cloud Linux CPU non-target measurement",
+  "source_raw_sha256": "839882303252ac43a44b527f766dbaed2e865589246fff84c074b4599cf4cb67",
+  "command": [
+    "/tmp/pr67-cpu-harness/forced_logits_timing",
+    "eager",
+    "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "0",
+    "cpu",
+    "8",
+    "on",
+    "623,264,16350,42903,1785,11,4055,6009,15339,39390,37972,948,279,6297,40889,11,748,6420,19214,5639,11,6745,5639,11,18394,4779,11,321,11330,10885,24358,13,733,264,16350,42903,1785,11,4055,6009,15339,39390,37972,948,279,6297,40889,11,748,6420,19214,5639,11,6745,5639,11,18394,4779,11,321,11330,10885,24358,13,733,264,16350,42903,1785,11,4055,6009,15339,39390,37972,948,279,6297,40889,11,748,6420,19214,5639,11,6745,5639,11,18394,4779,11,321,11330,10885,24358,13,733,264,16350,42903,1785,11,4055,6009,15339,39390,37972,948,279,6297,40889,11,748,6420,19214,5639,11,6745,5639,11,18394,4779,11,321,11330,10885,24358,13,7860,5437,537,279,2790,6355,1783,13",
+    "20",
+    "135",
+    "1"
+  ],
+  "case": "len136 repeated EN/code prefill, eager CPU, ubatch8, forced position 135, one greedy step",
+  "runs": [
+    {
+      "mode": "default",
+      "model_load_s": 32.0258,
+      "prefill_a_s": 34.6066,
+      "prefill_b_s": 34.811,
+      "mean_prefill_s": 34.7088,
+      "wall_s": 103.20709156990051,
+      "generated_ids": [
+        271
+      ],
+      "stdout_sha256": "238b9fbf99263d4d88fa292ee646c1c5a34b270390264cce60683637e8b5ce1d"
+    },
+    {
+      "mode": "reference_compatible_norepack",
+      "model_load_s": 31.3586,
+      "prefill_a_s": 41.9929,
+      "prefill_b_s": 42.4887,
+      "mean_prefill_s": 42.2408,
+      "wall_s": 117.73877167701721,
+      "generated_ids": [
+        271
+      ],
+      "stdout_sha256": "501bcb2b47bfed378dc809054e168b96828b37a0edfbd43223ae92207fb7e392"
+    }
+  ],
+  "comparison": {
+    "reference_compatible_mean_prefill_over_default": 1.2170054856405292,
+    "absolute_added_prefill_s": 7.532000000000004,
+    "note": "single repetition; compilation noise possible but CPU-only foreground measurement; not target RX570 evidence"
+  },
+  "interpretation": [
+    "Reference-compatible no-repack CPU mode has measurable but bounded long-prefill cost: about 1.22x default in this single cloud run.",
+    "This cost is much smaller than scalar-reference-everywhere and does not invalidate use as a correctness mode, but it is not a speedup.",
+    "No claim about AMD Ryzen 5 5600/RX570 target performance."
+  ],
+  "limitations": [
+    "Single repetition and one prompt shape; not a statistical performance study.",
+    "Eager CPU path only; CPU-only streamed production path remains unavailable because MoE cache requires GPU backend.",
+    "Does not measure RSS/VRAM/physical I/O beyond stderr direct-I/O ledger retained in raw source.",
+    "Numerical output differs from default as expected because reduction order changes; correctness evidence is reference-bitwise validation artifact, not equality to default."
+  ]
+}

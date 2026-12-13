@@ -773,7 +773,7 @@
       "apply_reverse": "PASS isolated"
     }
   },
-  "updated_utc": "2026-12-13T04:18:00Z",
+  "updated_utc": "2026-12-13T05:23:23Z",
   "post_v6_batch_invariance": {
     "tiled_fa_ub64_control": "PASS dense/packed byte-identical when GGML_CPU_DISABLE_TILED_FA=1; ub64 mismatch localized to tiled-FA numerical path",
     "selective_mmid_long136": "PASS ub8/ub32 bitwise forced logits when GGML_CPU_DISABLE_TILED_MMID=1; disable MM-only does not fix",
@@ -810,5 +810,49 @@
       "sampling distribution unproven",
       "prefill/memory cost not fully measured"
     ]
+  },
+  "post_v10_vulkan_batch_invariance": {
+    "updated_utc": "2026-12-13T05:23:23Z",
+    "status": "PASS_BOUNDED_MULTIDOMAIN_AND_LONG136_GPU_RESIDENT_BITEXACT_UB8_UB32__TINY_INCREMENTAL_PREFILL_AND_TARGET_RX570_UNRESOLVED",
+    "patch": {
+      "path": "runtime/boom_final/patches/llama-pr67-worker-vulkan-batchinvariance-v10.patch",
+      "sha256": "5c92225cc5326b61a8a496d595997548baff7d9e4cb6ac82c22918685c5858ad",
+      "default_off": true,
+      "apply_reverse_validation": "PASS on constructed canonical prefile; apply output exactly matched postfile and reverse exactly restored prefile"
+    },
+    "env_required_for_bounded_long_control": {
+      "GGML_VK_BATCH_INVARIANT_MM": "1",
+      "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+      "GGML_VK_DISABLE_FA_SPLIT_K": "1",
+      "CPU_REFERENCE_COMPATIBLE_FLAGS": "1",
+      "polarislike_feature_disables": "1"
+    },
+    "binary_hashes": {
+      "forced_logits_sha256": "47adbefcc4d7f64163d935b9271c8cb2af265a62ef3fb8b9f51f9ba126a5344",
+      "libggml_vulkan_sha256": "0b3de4e6ea364a07b356ee353d44d60406aea1367e90334c392353ccf9449b37",
+      "libggml_cpu_sha256": "d6168aacbabb3ebad8f80878d920274e34accacd39955b82dea1dff78b3e28bb"
+    },
+    "evidence_artifact": {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_crossbatch_selective_controls.json",
+      "sha256": "66b3806ea9df97644da5dcb6bdf616e0e23850e9c772697875365d18fd253aaf"
+    },
+    "findings": [
+      "long136 ub8-vs-ub32 full forced logits are bitwise equal on Vulkan polarislike with fixed matmul selection and flash-attention split-K disabled; no CPU FA/GDN fallback is used",
+      "individual operator controls isolate the residual long136 divergence to shape-dependent flash-attention split-K reduction; Gated DeltaNet is exonerated in that bounded comparison",
+      "multi-domain fixed-mode validation is bitwise PASS for EN/code len15, RU len18 and math len26 at streamed ub8-vs-ub32",
+      "tiny ub1-vs-ub4 incremental/prefill decomposition remains bitwise FAIL even with FA or GDN individually forced to CPU; do not generalize the long136 PASS to all batch decomposition",
+      "greedy IDs match in all bounded probes; bitwise logits equality is the stricter criterion used here"
+    ],
+    "limitations": [
+      "T4 polarislike non-target evidence only; native RX570 remains unverified",
+      "T4 polarislike non-target evidence only; native RX570 remains unverified",
+      "performance cost of disabling FA split-K not yet measured; no speedup claim",
+      "sampling target distribution and long-context strict gates remain unproven"
+    ],
+    "artifacts": {
+      "vulkan_streamed_crossbatch_selective_controls_json_sha256": "66b3806ea9df97644da5dcb6bdf616e0e23850e9c772697875365d18fd253aaf",
+      "longbinvfasplit_ub8_raw_xz_sha256": "b2c20a6b1192fce3eb18e063836134da0148d1ea6b1a376d6fcabcab0c8433c3",
+      "longbinvfasplit_ub32_raw_xz_sha256": "9691fd83680cb65d878f6e5940b43cc1c8554598180af9e3e2a61d8e46f6e373"
+    }
   }
 }

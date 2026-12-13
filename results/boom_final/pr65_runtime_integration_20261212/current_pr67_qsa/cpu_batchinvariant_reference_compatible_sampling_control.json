@@ -1,0 +1,130 @@
+{
+  "schema": "boom.cpu_reference_compatible_sampling_control.v1",
+  "created_utc": "2026-12-13T04:42:21Z",
+  "status": "PASS_BOUNDED_FIXED_SEED_CROSS_BATCH_SAMPLING_REPLAY",
+  "label": "cloud Linux CPU non-target correctness control",
+  "source_raw_sha256": "1b6881d6779db69367935938b0e4c53df26073634e83822497639dcb87211d3c",
+  "model": {
+    "path": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1"
+  },
+  "binary": "/tmp/pr67-cpu-direct-build/bin/llama-completion",
+  "env": {
+    "GGML_CPU_DISABLE_REPACK": "1",
+    "GGML_CPU_DISABLE_TILED_MMID": "1",
+    "GGML_CPU_DISABLE_TILED_MM": "1",
+    "GGML_CPU_DISABLE_LLAMAFILE": "1"
+  },
+  "command_template": "llama-completion -m MODEL -c 256 -b 32 -ub {1,8,32} -ngl 0 -t 8 --temp 0.8 --top-k 40 --top-p 0.9 --seed {123,456,789} -st -p 2+2= -n 16 --no-warmup",
+  "runs": [
+    {
+      "seed": 123,
+      "ubatch": 1,
+      "rc": 0,
+      "stdout_sha256": "2eede62521d64ee574dc7ede223df83045c6318468ead365bdfff92e074279ae",
+      "stdout_prefix": "user\n2+2=\nassistant\nThe user has asked \"2+2=\" \u2014 a simple arithmetic question.\n\n"
+    },
+    {
+      "seed": 123,
+      "ubatch": 8,
+      "rc": 0,
+      "stdout_sha256": "2eede62521d64ee574dc7ede223df83045c6318468ead365bdfff92e074279ae",
+      "stdout_prefix": "user\n2+2=\nassistant\nThe user has asked \"2+2=\" \u2014 a simple arithmetic question.\n\n"
+    },
+    {
+      "seed": 123,
+      "ubatch": 32,
+      "rc": 0,
+      "stdout_sha256": "2eede62521d64ee574dc7ede223df83045c6318468ead365bdfff92e074279ae",
+      "stdout_prefix": "user\n2+2=\nassistant\nThe user has asked \"2+2=\" \u2014 a simple arithmetic question.\n\n"
+    },
+    {
+      "seed": 456,
+      "ubatch": 1,
+      "rc": 0,
+      "stdout_sha256": "2eede62521d64ee574dc7ede223df83045c6318468ead365bdfff92e074279ae",
+      "stdout_prefix": "user\n2+2=\nassistant\nThe user has asked \"2+2=\" \u2014 a simple arithmetic question.\n\n"
+    },
+    {
+      "seed": 456,
+      "ubatch": 8,
+      "rc": 0,
+      "stdout_sha256": "2eede62521d64ee574dc7ede223df83045c6318468ead365bdfff92e074279ae",
+      "stdout_prefix": "user\n2+2=\nassistant\nThe user has asked \"2+2=\" \u2014 a simple arithmetic question.\n\n"
+    },
+    {
+      "seed": 456,
+      "ubatch": 32,
+      "rc": 0,
+      "stdout_sha256": "2eede62521d64ee574dc7ede223df83045c6318468ead365bdfff92e074279ae",
+      "stdout_prefix": "user\n2+2=\nassistant\nThe user has asked \"2+2=\" \u2014 a simple arithmetic question.\n\n"
+    },
+    {
+      "seed": 789,
+      "ubatch": 1,
+      "rc": 0,
+      "stdout_sha256": "4b6fcde9bb03c28ab3fc0cbbaad869cac73f375967928b53c3313a3633c55b1c",
+      "stdout_prefix": "user\n2+2=\nassistant\nThe user asks \"2+2=\". Simple answer: 4.\n\n\n\n"
+    },
+    {
+      "seed": 789,
+      "ubatch": 8,
+      "rc": 0,
+      "stdout_sha256": "4b6fcde9bb03c28ab3fc0cbbaad869cac73f375967928b53c3313a3633c55b1c",
+      "stdout_prefix": "user\n2+2=\nassistant\nThe user asks \"2+2=\". Simple answer: 4.\n\n\n\n"
+    },
+    {
+      "seed": 789,
+      "ubatch": 32,
+      "rc": 0,
+      "stdout_sha256": "4b6fcde9bb03c28ab3fc0cbbaad869cac73f375967928b53c3313a3633c55b1c",
+      "stdout_prefix": "user\n2+2=\nassistant\nThe user asks \"2+2=\". Simple answer: 4.\n\n\n\n"
+    }
+  ],
+  "seed_results": [
+    {
+      "seed": 123,
+      "ubatches": [
+        1,
+        8,
+        32
+      ],
+      "all_rc0": true,
+      "stdout_equal_across_ubatch": true,
+      "stdout_sha256": "2eede62521d64ee574dc7ede223df83045c6318468ead365bdfff92e074279ae"
+    },
+    {
+      "seed": 456,
+      "ubatches": [
+        1,
+        8,
+        32
+      ],
+      "all_rc0": true,
+      "stdout_equal_across_ubatch": true,
+      "stdout_sha256": "2eede62521d64ee574dc7ede223df83045c6318468ead365bdfff92e074279ae"
+    },
+    {
+      "seed": 789,
+      "ubatches": [
+        1,
+        8,
+        32
+      ],
+      "all_rc0": true,
+      "stdout_equal_across_ubatch": true,
+      "stdout_sha256": "4b6fcde9bb03c28ab3fc0cbbaad869cac73f375967928b53c3313a3633c55b1c"
+    }
+  ],
+  "interpretation": [
+    "For each fixed seed, sampled stdout is byte-identical across ubatch 1/8/32 in the reference-compatible CPU mode.",
+    "Because the forced-logit validation shows bitwise-identical conditional logits across batch shapes for bounded cases, the represented categorical target distribution is identical for those cases; these seed runs validate that sampler RNG consumption/replay is also batch-shape independent.",
+    "This is not a statistical quality evaluation and does not prove all natural prompts or other sampling hyperparameters."
+  ],
+  "limitations": [
+    "Bounded prompt 2+2=, 16 generated tokens, three seeds, CPU eager mode only.",
+    "Seeds 123 and 456 happen to produce the same short stdout in this build; seed 789 differs, so the control is still seed-sensitive but has limited diversity.",
+    "Not Vulkan/RX570 evidence.",
+    "No claim of BF16 quality or downstream task quality."
+  ]
+}

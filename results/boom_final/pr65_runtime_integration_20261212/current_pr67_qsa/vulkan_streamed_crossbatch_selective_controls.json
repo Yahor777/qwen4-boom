@@ -1,7 +1,7 @@
 {
   "artifact": "vulkan_streamed_crossbatch_selective_controls",
-  "status": "FAIL_BOUNDED_FULL_LOGIT_BATCH_INVARIANCE__GREEDY_IDS_MATCH_ONLY",
-  "created_utc": "2026-12-13T03:48:00Z",
+  "status": "PASS_BOUNDED_MULTIDOMAIN_LONG136_VULKAN_BATCH_INVARIANCE_UB8_UB32__TINY_INCREMENTAL_PREFILL_AND_TARGET_RX570_UNRESOLVED",
+  "created_utc": "2026-12-13T05:22:20Z",
   "model": {
     "path": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
     "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1"
@@ -177,7 +177,18 @@
   "evidence_based_interpretation": [
     "narrow pipeline selection and split-K are not sufficient explanations for the ub8/ub32 full-logit divergence",
     "the divergence is therefore more likely in sequence/chunked attention-recurrent execution or other row/shape-dependent Vulkan operators, but that operator is not yet proven",
-    "greedy IDs agree for this bounded long136 case, so this is not evidence of incorrect bounded greedy output; it is failure of stricter bitwise verification"
+    "greedy IDs agree for this bounded long136 case, so this is not evidence of incorrect bounded greedy output; it is failure of stricter bitwise verification",
+    "Tiny ub1-vs-ub4 probes already diverge bitwise while greedy IDs match, making them a fast localization case.",
+    "Forcing Vulkan Gated DeltaNet or flash-attention ops to CPU fallback changes numerics but does not make ub1/ub4 equal; neither operator alone nor both together explains the mismatch in this probe.",
+    "Attempting to disable all Vulkan matmul in streamed mode hits the explicit fail-closed MoE-cache boundary, so it is not evidence about numerical root cause.",
+    "Tiny ub1-vs-ub4 CPU dense-MM fallback becomes bitwise equal, but this is a fallback-control result and does not by itself prove the first GPU divergence.",
+    "Long136 CPU dense-MM fallback alone and combined dense-MM+FA+GDN CPU fallback do not become bitwise equal; those negative controls are insufficient isolation because streamed expert MUL_MAT_ID necessarily remained on the GPU cache backend.",
+    "The diagnostic GPU fixed-selection matmul mode (batch-invariant dense vector decomposition plus forced vector MUL_MAT_ID) reduces long136 ub8-vs-ub32 max logit divergence from about 1.804 to about 0.010 while greedy IDs match, strong evidence that dense/expert matmul kernel selection dominates the numerical divergence. It is still not bitwise exact, so residual non-matmul or attention/recurrent divergence remains unlocalized.",
+    "Combining fixed GPU dense/expert matmul selection with CPU fallback of flash attention and Gated DeltaNet makes long136 ub8/ub32 bitwise equal with zero mismatched full logits; therefore the remaining residual after fixed matmuls is localized to FA/GDN interaction or one/both operators, pending individual-operator controls.",
+    "Individual long136 controls isolate the residual after fixed matmul selection to Vulkan flash attention: CPU fallback of flash attention alone gives bitwise PASS, while CPU fallback of Gated DeltaNet alone leaves the small mismatch. Gated DeltaNet is not the residual culprit in this bounded case.",
+    "For long136 ub8/ub32, disabling Vulkan flash-attention split-K together with fixed matmul selection gives bitwise PASS entirely on the GPU backend; this identifies shape-dependent split-K reduction as the residual long-case flash-attention cause in the bounded control.",
+    "The tiny ub1-vs-ub4 comparison is a different incremental-vs-prefill decomposition test and remains FAIL even when flash attention or Gated DeltaNet is individually forced to CPU; it must not be represented as solved by the long136 control.",
+    "Multi-domain bounded validation extends the GPU-resident fixed-MM plus FA-split-K-off bitwise PASS to EN/code len15, RU len18 and math len26 at ub8/ub32; this is still not tiny incremental/prefill or RX570 proof."
   ],
   "limitations": [
     "T4 Vulkan, not RX570/Polaris performance or bitness evidence",
@@ -185,5 +196,767 @@
     "full-vocabulary bitwise comparison is stricter than greedy-ID correctness",
     "no natural sampling or multi-seed proof",
     "split-K diagnostic source edit is not yet committed because it did not improve cross-batch exactness"
-  ]
+  ],
+  "tiny_ub1_ub4_operator_fallback_probes": {
+    "case": "tiny raw prompt [17,10,17,28], streamed production model, positions [3,4], four greedy steps; used for fast operator isolation; T4 Vulkan non-target",
+    "raw_archive": {
+      "file": "vulkan_streamed_tiny_selective_controls_raw.tar.xz",
+      "sha256": "44a87b9d3398d825a1a21869dda4c9d8c6573703e145b61e863c88c2e19d1ff0"
+    },
+    "controls": {
+      "tinycross": {
+        "raw_sha256": {
+          "1": "6c71be35165d6a095d4d7ef18a8077898703e44591b52df5e9131d841b0ed5bb",
+          "4": "0c0460801880fd4ea482c6bbfb1d6d686b14e90af79d27858dc70265e3376048"
+        },
+        "generated_ids": {
+          "1": [
+            20,
+            271,
+            17,
+            10
+          ],
+          "4": [
+            20,
+            271,
+            17,
+            10
+          ]
+        },
+        "generated_ids_equal": true,
+        "full_logits_equal_after_removing_ubatch": false,
+        "mismatched_logits_per_position": [
+          248266
+        ],
+        "max_abs_diff_per_position": [
+          0.0016009800000000851
+        ],
+        "added_env": {}
+      },
+      "tinynogdn": {
+        "raw_sha256": {
+          "1": "3a8320efbeb4182e4d1a4cb97f26e4cdb7bc1013cfd6ce34adb754786e07e9b7",
+          "4": "583443e282cbd41ef5e7ca4b220419fb9b6f3b658ac5ee90b6d4f4a370589d89"
+        },
+        "generated_ids": {
+          "1": [
+            20,
+            271,
+            17,
+            10
+          ],
+          "4": [
+            20,
+            271,
+            17,
+            10
+          ]
+        },
+        "generated_ids_equal": true,
+        "full_logits_equal_after_removing_ubatch": false,
+        "mismatched_logits_per_position": [
+          248255
+        ],
+        "max_abs_diff_per_position": [
+          0.0016337600000000396
+        ],
+        "added_env": {
+          "GGML_VK_DISABLE_GDN": "1"
+        }
+      },
+      "tinynofa": {
+        "raw_sha256": {
+          "1": "4a3a0f6ef8d74a50c364ccaed3479cecb9d208b6bd874dd994a2cc74201f4c1d",
+          "4": "b09afd7c7ba4211999ffd40d8beff1fc13c16aa22f0b639ad4a4c4bbe5c51e5a"
+        },
+        "generated_ids": {
+          "1": [
+            20,
+            271,
+            17,
+            10
+          ],
+          "4": [
+            20,
+            271,
+            17,
+            10
+          ]
+        },
+        "generated_ids_equal": true,
+        "full_logits_equal_after_removing_ubatch": false,
+        "mismatched_logits_per_position": [
+          248273
+        ],
+        "max_abs_diff_per_position": [
+          0.0016757300000000974
+        ],
+        "added_env": {
+          "GGML_VK_DISABLE_FA": "1"
+        }
+      },
+      "tinynofagdn": {
+        "raw_sha256": {
+          "1": "bdc651782d8833c284bf0002728985dddda9fa5b05808839da256abfbc2131bd",
+          "4": "93f0bb1c30f1880147a52a136cb6372ea030282d17d68fd1bde4296643943631"
+        },
+        "generated_ids": {
+          "1": [
+            20,
+            271,
+            17,
+            10
+          ],
+          "4": [
+            20,
+            271,
+            17,
+            10
+          ]
+        },
+        "generated_ids_equal": true,
+        "full_logits_equal_after_removing_ubatch": false,
+        "mismatched_logits_per_position": [
+          248278
+        ],
+        "max_abs_diff_per_position": [
+          0.0016670299999999028
+        ],
+        "added_env": {
+          "GGML_VK_DISABLE_FA": "1",
+          "GGML_VK_DISABLE_GDN": "1"
+        }
+      },
+      "tinynogpucomp_all_cpu_compute_intended": {
+        "added_env": {
+          "GGML_VK_DISABLE_FA": "1",
+          "GGML_VK_DISABLE_GDN": "1",
+          "GGML_VK_DISABLE_MM": "1",
+          "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+        },
+        "executed": false,
+        "exit_codes": [
+          "2",
+          "2"
+        ],
+        "fail_closed_reason": "streamed MoE experts cannot be used without a cache lookup: the cache backend does not support the cached expert matmul",
+        "interpretation": "Disabling all Vulkan matmul forces expert matmul off the cache backend and correctly fails closed; therefore this broad control cannot isolate dense matmul numerics in streamed production mode."
+      },
+      "tinynodensemm": {
+        "raw_sha256": {
+          "1": "f4a0a9c300bba75b75c103909c7a856f9abfa6a0bcab4f8fe4724e793e00e4dc",
+          "4": "10693197231db288f791ae9d4a89c5e4432203a8a0ee716fca3679424bd75f4d"
+        },
+        "generated_ids": {
+          "1": [
+            20,
+            271,
+            40,
+            2688
+          ],
+          "4": [
+            20,
+            271,
+            40,
+            2688
+          ]
+        },
+        "generated_ids_equal": true,
+        "full_logits_equal_after_removing_ubatch": true,
+        "mismatched_logits_per_position": [
+          0
+        ],
+        "max_abs_diff_per_position": [
+          0.0
+        ],
+        "added_env": {
+          "GGML_VK_DISABLE_DENSE_MM": "1",
+          "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+        }
+      },
+      "tinybinvmm": {
+        "raw_sha256": {
+          "1": "6c71be35165d6a095d4d7ef18a8077898703e44591b52df5e9131d841b0ed5bb",
+          "4": "0c0460801880fd4ea482c6bbfb1d6d686b14e90af79d27858dc70265e3376048"
+        },
+        "generated_ids": {
+          "1": [
+            20,
+            271,
+            17,
+            10
+          ],
+          "4": [
+            20,
+            271,
+            17,
+            10
+          ]
+        },
+        "generated_ids_equal": true,
+        "full_logits_equal_after_removing_ubatch": false,
+        "mismatched_logits_per_position": [
+          248266
+        ],
+        "max_abs_diff_per_position": [
+          0.0016009800000000851
+        ],
+        "added_env": {
+          "GGML_VK_BATCH_INVARIANT_MM": "1",
+          "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+          "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+        }
+      }
+    }
+  },
+  "long136_operator_isolation_probes": {
+    "longnodensemm_cpu_densemm_fallback": {
+      "added_env": {
+        "GGML_VK_DISABLE_DENSE_MM": "1",
+        "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+      },
+      "raw_sha256": {
+        "8": "284ac20afa1ad4a6e6b7cc58c82e524c033fa72bea194817a847ce9af470e2d6",
+        "32": "c7c69ede9983ff42fd13d2f4a50f76900969e1495fda1c40c48de4c403e64410"
+      },
+      "generated_ids": {
+        "8": [
+          271,
+          32,
+          16350,
+          42903
+        ],
+        "32": [
+          271,
+          760,
+          8358,
+          2790
+        ]
+      },
+      "generated_ids_equal": false,
+      "full_logits_equal_after_removing_ubatch": false,
+      "mismatched_logits_per_position": [
+        248320,
+        248320,
+        248319,
+        248320
+      ],
+      "max_abs_diff_per_position": [
+        2.0128281077000003,
+        3.54799867,
+        2.585459468,
+        5.567300790000001
+      ]
+    },
+    "longnoops_cpu_densemm_fa_gdn_fallback": {
+      "added_env": {
+        "GGML_VK_DISABLE_DENSE_MM": "1",
+        "GGML_VK_DISABLE_FA": "1",
+        "GGML_VK_DISABLE_GDN": "1",
+        "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+      },
+      "raw_sha256": {
+        "8": "5c5a99c9589d94d5998a2127d2dc5922c104544cb61b77e2d800c1719c00f0d8",
+        "32": "b8ef6b4584c4b92a9fccbab3d8c38f7c95466ff8edf56aabf1efc5e7f2daf2cd"
+      },
+      "generated_ids": {
+        "8": [
+          271,
+          550,
+          8169,
+          411
+        ],
+        "32": [
+          271,
+          760,
+          2790,
+          6355
+        ]
+      },
+      "generated_ids_equal": false,
+      "full_logits_equal_after_removing_ubatch": false,
+      "mismatched_logits_per_position": [
+        248320,
+        248320,
+        248320,
+        248320
+      ],
+      "max_abs_diff_per_position": [
+        2.320739504,
+        3.229053858,
+        3.361307623,
+        3.959500314
+      ]
+    },
+    "longbinvmm_gpu_fixed_mm_selection": {
+      "added_env": {
+        "GGML_VK_BATCH_INVARIANT_MM": "1",
+        "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+        "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+      },
+      "raw_sha256": {
+        "8": "d03b9b66706555f571dfa46971c510b3335b09aba9d718994a9e8c351ac66149",
+        "32": "c5abfee656973e2432d63ebd312aece4188b3a0a6473a5c145848a55c8c47f95"
+      },
+      "generated_ids": {
+        "8": [
+          271,
+          760,
+          2790,
+          6355
+        ],
+        "32": [
+          271,
+          760,
+          2790,
+          6355
+        ]
+      },
+      "generated_ids_equal": true,
+      "full_logits_equal_after_removing_ubatch": false,
+      "mismatched_logits_per_position": [
+        248314,
+        248302,
+        248309,
+        248303
+      ],
+      "max_abs_diff_per_position": [
+        0.010054110000000005,
+        0.007969850000000056,
+        0.007320761000000009,
+        0.006632800000000216
+      ],
+      "source_patch": "temporary diagnostic ggml-vulkan.cpp edit: batch-invariant dense vector decomposition plus forced vector MUL_MAT_ID; default OFF, not yet committed"
+    },
+    "longbinvall_fixedmm_cpu_fa_gdn_fallback": {
+      "added_env": {
+        "GGML_VK_BATCH_INVARIANT_MM": "1",
+        "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+        "GGML_VK_DISABLE_FA": "1",
+        "GGML_VK_DISABLE_GDN": "1",
+        "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+      },
+      "raw_sha256": {
+        "8": "9682f0815172f3658628f8aeaa0957746442a1dd1d99083e11630e552979c12a",
+        "32": "66d21bdc0c226c22f3ee949931d7f0aa7de06299c5dc9dcabea18a321d95163b"
+      },
+      "compressed_raw_sha256": {
+        "8": "71204ef1b716e4791a2568594e557d9229fc6fb8afec524c0e235a2e19843c0a",
+        "32": "d50d247b4eb7bfde500464c2bd92a32151acd527fa2368b805593f858d400475"
+      },
+      "generated_ids": {
+        "8": [
+          271,
+          760,
+          2790,
+          6355
+        ],
+        "32": [
+          271,
+          760,
+          2790,
+          6355
+        ]
+      },
+      "generated_ids_equal": true,
+      "full_logits_equal_after_removing_ubatch": true,
+      "mismatched_logits_per_position": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "max_abs_diff_per_position": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "interpretation": "BITEXACT ub8/ub32 PASS when fixed GPU matmul selection is combined with CPU fallback of flash attention and Gated DeltaNet; this closes the remaining residual but does not yet identify whether FA, GDN, or both are responsible."
+    },
+    "longbinvnofa_fixedmm_cpu_fa_fallback": {
+      "added_env": {
+        "GGML_VK_BATCH_INVARIANT_MM": "1",
+        "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+        "GGML_VK_DISABLE_FA": "1",
+        "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+      },
+      "raw_sha256": {
+        "8": "1ae05cc7eda075e600a8a379dce00736a358174e70c682605575c56a18d1d958",
+        "32": "1647f0c937e26671a0f44b7e7171bb468406de667fac90eb12ca98807ea9b5ba"
+      },
+      "compressed_raw_sha256": {
+        "8": "1ede1258f19250669254e09a0dd3d4bb4c591d0f1b5a191207c94b2bc949d043",
+        "32": "18450d8e81fa25486116be7136473c14f0420ffd2add3403619da56655b54dd7"
+      },
+      "generated_ids": {
+        "8": [
+          271,
+          760,
+          2790,
+          6355
+        ],
+        "32": [
+          271,
+          760,
+          2790,
+          6355
+        ]
+      },
+      "generated_ids_equal": true,
+      "full_logits_equal_after_removing_ubatch": true,
+      "mismatched_logits_per_position": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "max_abs_diff_per_position": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "interpretation": "BITEXACT PASS with only flash attention on CPU fallback; Gated DeltaNet remains on Vulkan."
+    },
+    "longbinvnogdn_fixedmm_cpu_gdn_fallback": {
+      "added_env": {
+        "GGML_VK_BATCH_INVARIANT_MM": "1",
+        "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+        "GGML_VK_DISABLE_GDN": "1",
+        "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+      },
+      "raw_sha256": {
+        "8": "e88cc901309307787d7156951ae1b2ed942beda116ddadd8e49c8364afbddc34",
+        "32": "c7ca6eff6b7690039471f0f591d8ba5e0124f2e2bc1844ad8d1db17407b83677"
+      },
+      "compressed_raw_sha256": {
+        "8": "6ebea05e8a7decdc872d0f9dec90ae04e842856682027a44006f4394b232e36e",
+        "32": "d3374bbb7008f424fd53c3152cf92a444511a1b20ee3f040c2270b6b767c7d52"
+      },
+      "generated_ids": {
+        "8": [
+          271,
+          760,
+          2790,
+          6355
+        ],
+        "32": [
+          271,
+          760,
+          2790,
+          6355
+        ]
+      },
+      "generated_ids_equal": true,
+      "full_logits_equal_after_removing_ubatch": false,
+      "mismatched_logits_per_position": [
+        248300,
+        248307,
+        248302,
+        248295
+      ],
+      "max_abs_diff_per_position": [
+        0.0060372299999995604,
+        0.0070748300000005315,
+        0.005254030000000132,
+        0.0058240000000004954
+      ],
+      "interpretation": "Still FAIL with only Gated DeltaNet on CPU fallback; flash attention remains on Vulkan. This isolates the residual bounded divergence to Vulkan flash-attention shape-dependent execution, not Gated DeltaNet."
+    },
+    "longbinvfasplit_fixedmm_gpu_fa_splitk_disabled": {
+      "added_env": {
+        "GGML_VK_BATCH_INVARIANT_MM": "1",
+        "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+        "GGML_VK_DISABLE_FA_SPLIT_K": "1",
+        "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+      },
+      "raw_sha256": {
+        "8": "5e8b7defec694dad445fa9369a4d08c4e6aa41768d51cb593a264d435a6eb5d4",
+        "32": "6a24590a0108bd2face9a224e9607411462694227a428f7b1520d74b2236530d"
+      },
+      "compressed_raw_sha256": {
+        "8": "b2c20a6b1192fce3eb18e063836134da0148d1ea6b1a376d6fcabcab0c8433c3",
+        "32": "9691fd83680cb65d878f6e5940b43cc1c8554598180af9e3e2a61d8e46f6e373"
+      },
+      "generated_ids": {
+        "8": [
+          271,
+          760,
+          2790,
+          6355
+        ],
+        "32": [
+          271,
+          760,
+          2790,
+          6355
+        ]
+      },
+      "generated_ids_equal": true,
+      "full_logits_equal_after_removing_ubatch": true,
+      "mismatched_logits_per_position": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "max_abs_diff_per_position": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "interpretation": "BITEXACT PASS on Vulkan polarislike with fixed matmul selection and flash-attention split-K disabled; no CPU flash-attention/Gated DeltaNet fallback. This is a GPU-resident fixed-order control for the bounded long136 ub8/ub32 case."
+    }
+  },
+  "tiny_ub1_ub4_incremental_prefill_probes": {
+    "tinybinvfasplit_fixedmm_gpu_fa_splitk_disabled": {
+      "added_env": {
+        "GGML_VK_BATCH_INVARIANT_MM": "1",
+        "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+        "GGML_VK_DISABLE_FA_SPLIT_K": "1",
+        "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+      },
+      "raw_sha256": {
+        "1": "6c71be35165d6a095d4d7ef18a8077898703e44591b52df5e9131d841b0ed5bb",
+        "4": "0c0460801880fd4ea482c6bbfb1d6d686b14e90af79d27858dc70265e3376048"
+      },
+      "compressed_raw_sha256": {
+        "1": "b2241ed908fc60c0320ff9e7cbac611e595ba218fc30baf0ecc8ab4e122321d4",
+        "4": "84fd8d5e47b52ec4893cf50c67f189e25086a6efc846919b95b7b7ab6c323990"
+      },
+      "generated_ids": {
+        "1": [
+          20,
+          271,
+          17,
+          10
+        ],
+        "4": [
+          20,
+          271,
+          17,
+          10
+        ]
+      },
+      "generated_ids_equal": true,
+      "full_logits_equal_after_removing_ubatch": false,
+      "mismatched_logits_per_position": [
+        248266
+      ],
+      "max_abs_diff_per_position": [
+        0.0016009800000000851
+      ],
+      "interpretation": "FAIL unchanged for the tiny ub1-vs-ub4 incremental/prefill comparison; split-K was not the cause of this decomposition mismatch."
+    },
+    "tinybinvnofa_fixedmm_cpu_fa_fallback": {
+      "added_env": {
+        "GGML_VK_BATCH_INVARIANT_MM": "1",
+        "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+        "GGML_VK_DISABLE_FA": "1",
+        "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+      },
+      "raw_sha256": {
+        "1": "4a3a0f6ef8d74a50c364ccaed3479cecb9d208b6bd874dd994a2cc74201f4c1d",
+        "4": "b09afd7c7ba4211999ffd40d8beff1fc13c16aa22f0b639ad4a4c4bbe5c51e5a"
+      },
+      "compressed_raw_sha256": {
+        "1": "4074f0a577beb81fb2157d9673f1218469125bea542dcb99cc13987aa593a732",
+        "4": "334f159f0d2534f8b08e53dfe4b6ffddb3cbbeea3644badf857ae43f9d5481be"
+      },
+      "generated_ids": {
+        "1": [
+          20,
+          271,
+          17,
+          10
+        ],
+        "4": [
+          20,
+          271,
+          17,
+          10
+        ]
+      },
+      "generated_ids_equal": true,
+      "full_logits_equal_after_removing_ubatch": false,
+      "mismatched_logits_per_position": [
+        248273
+      ],
+      "max_abs_diff_per_position": [
+        0.0016757300000000974
+      ],
+      "interpretation": "FAIL even with flash attention on CPU fallback, so flash attention alone does not explain the tiny incremental/prefill mismatch."
+    },
+    "tinybinvnogdn_fixedmm_cpu_gdn_fallback": {
+      "added_env": {
+        "GGML_VK_BATCH_INVARIANT_MM": "1",
+        "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+        "GGML_VK_DISABLE_FA_SPLIT_K": "1",
+        "GGML_VK_DISABLE_GDN": "1",
+        "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+      },
+      "raw_sha256": {
+        "1": "3a8320efbeb4182e4d1a4cb97f26e4cdb7bc1013cfd6ce34adb754786e07e9b7",
+        "4": "583443e282cbd41ef5e7ca4b220419fb9b6f3b658ac5ee90b6d4f4a370589d89"
+      },
+      "compressed_raw_sha256": {
+        "1": "0f229ed2289a84573740f14facb805182c3b83d2f74be87f465e0729e26aa6d2",
+        "4": "7bc540d7a129166bbf9b8f59871dcfbee8831f46eae36b353acb1c620f6a8292"
+      },
+      "generated_ids": {
+        "1": [
+          20,
+          271,
+          17,
+          10
+        ],
+        "4": [
+          20,
+          271,
+          17,
+          10
+        ]
+      },
+      "generated_ids_equal": true,
+      "full_logits_equal_after_removing_ubatch": false,
+      "mismatched_logits_per_position": [
+        248255
+      ],
+      "max_abs_diff_per_position": [
+        0.0016337600000000396
+      ],
+      "interpretation": "FAIL even with Gated DeltaNet on CPU fallback, so neither flash attention nor Gated DeltaNet alone explains the tiny incremental/prefill mismatch."
+    }
+  },
+  "multi_domain_ub8_ub32_fixed_mode_validation": {
+    "env": {
+      "GGML_VK_BATCH_INVARIANT_MM": "1",
+      "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+      "GGML_VK_DISABLE_FA_SPLIT_K": "1",
+      "CPU_REFERENCE_COMPATIBLE_FLAGS": "1",
+      "polarislike_feature_disables": "1"
+    },
+    "cases": {
+      "en_code": {
+        "input_len": 15,
+        "raw_sha256": {
+          "8": "8a76f100b1eeebb0c00773143c8ca85f19e82987e9740c416b378b62236d0c89",
+          "32": "245c58715a0e85631b960943bd92f2e56af62c6da49c7cf1b606449ba31176d7"
+        },
+        "compressed_raw_sha256": {
+          "8": "86e2767205b716c87255a3963193ddaa277bd0b62bfc9363d2b13732a3da0d1a",
+          "32": "c02c0785a44d1ac362a5e9d5fb2a6a7aeafb60fe86a073d35043600eac6209ea"
+        },
+        "generated_ids": {
+          "8": [
+            561,
+            709,
+            1220,
+            3579
+          ],
+          "32": [
+            561,
+            709,
+            1220,
+            3579
+          ]
+        },
+        "generated_ids_equal": true,
+        "full_logits_equal_after_removing_ubatch_batch": true,
+        "mismatched_logits_per_position": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "max_abs_diff_per_position": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "ru_explain": {
+        "input_len": 18,
+        "raw_sha256": {
+          "8": "8d9ff6bbc5d1a0d7255e47923e31ef81f0b7dc9a03e699c889226a0b48f0ccb2",
+          "32": "46924e0e992a34ac8737075746041a62006fb1d7b9a44cc31c42ad51f3841539"
+        },
+        "compressed_raw_sha256": {
+          "8": "9ceea5beaf56cb533e8f49d489a527db79fd487a2a1b337074faaa47d46408e0",
+          "32": "7e45fb3ca9b9ec06310658ef9abf42524c57609b9e1b5a79d149979358a22d26"
+        },
+        "generated_ids": {
+          "8": [
+            170130,
+            210918,
+            148613,
+            25
+          ],
+          "32": [
+            170130,
+            210918,
+            148613,
+            25
+          ]
+        },
+        "generated_ids_equal": true,
+        "full_logits_equal_after_removing_ubatch_batch": true,
+        "mismatched_logits_per_position": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "max_abs_diff_per_position": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "math": {
+        "input_len": 26,
+        "raw_sha256": {
+          "8": "237a3cc32eed4e5598e7045c617d79ee52ef26c42c0f415eadf6cf4dbad0e551",
+          "32": "800a48ae0ccad9f7655a4d8670388c5a19fd01ee475fbeba31bbf1adb981cfc3"
+        },
+        "compressed_raw_sha256": {
+          "8": "ca031aab549ee046d504597e39b7999970c2edbfaab20727bf05c4c6cefbfd91",
+          "32": "08bfb97dcd2af9dc2c3714ad375800063de8ba18240441df04b7797e6a18d6a4"
+        },
+        "generated_ids": {
+          "8": [
+            271,
+            1206,
+            11290,
+            279
+          ],
+          "32": [
+            271,
+            1206,
+            11290,
+            279
+          ]
+        },
+        "generated_ids_equal": true,
+        "full_logits_equal_after_removing_ubatch_batch": true,
+        "mismatched_logits_per_position": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "max_abs_diff_per_position": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "summary": "BITEXACT PASS for EN/code len15, RU len18 and math len26 at streamed ub8-vs-ub32 in this bounded fixed-mode control."
+  }
 }
