@@ -94,17 +94,17 @@ function Test-CanonicalRuntimeTree {
     foreach ($file in $manifest.files) {
         $path = [string]$file.path
         if ($actualEntries[$path] -ne [string]$file.worktree_status) {
-            throw "llama.cpp worktree status mismatch for $path: actual $($actualEntries[$path]), expected $($file.worktree_status)"
+            throw "llama.cpp worktree status mismatch for ${path}: actual $($actualEntries[$path]), expected $($file.worktree_status)"
         }
         $fullPath = Join-Path $Dir ($path -replace '/', [System.IO.Path]::DirectorySeparatorChar)
         if (-not (Test-Path $fullPath)) { throw "Canonical runtime file missing: $fullPath" }
         $actualHash = (Get-FileHash -Algorithm SHA256 $fullPath).Hash.ToLowerInvariant()
         if ($actualHash -ne ([string]$file.sha256).ToLowerInvariant()) {
-            throw "Canonical runtime file sha256 mismatch for $path: expected $($file.sha256), got $actualHash"
+            throw "Canonical runtime file sha256 mismatch for ${path}: expected $($file.sha256), got $actualHash"
         }
         $actualBytes = (Get-Item $fullPath).Length
         if ($actualBytes -ne [int64]$file.bytes) {
-            throw "Canonical runtime file size mismatch for $path: expected $($file.bytes), got $actualBytes"
+            throw "Canonical runtime file size mismatch for ${path}: expected $($file.bytes), got $actualBytes"
         }
     }
     return $true

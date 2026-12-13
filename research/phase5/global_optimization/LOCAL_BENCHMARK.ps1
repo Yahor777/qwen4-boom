@@ -158,7 +158,7 @@ $file2 = Join-Path $modelDir "Qwen4-35B-A3B-$Quant-00002-of-00002.gguf"
 
 if (-not $SkipDownload -and -not (Test-Path $file1)) {
   $hf = Get-FirstCommand @('hf.exe','hf','huggingface-cli.exe','huggingface-cli')
-  if ($null -eq $hf) { throw "Hugging Face CLI not found. Install with: pip install -U \"huggingface_hub[cli]\"" }
+  if ($null -eq $hf) { throw "Hugging Face CLI not found. Install with: pip install -U 'huggingface_hub[cli]'" }
   New-Item -ItemType Directory -Force -Path $ModelRoot | Out-Null
   Write-Log "Downloading $Quant GGUF files. This is large; engram is required for complete-model measurements."
   & $hf download unsloth/Qwen4-35B-A3B-GGUF --include "$Quant/*" --local-dir $ModelRoot

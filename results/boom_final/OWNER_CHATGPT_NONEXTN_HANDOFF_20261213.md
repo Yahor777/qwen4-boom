@@ -45,6 +45,8 @@ The script verifies every part and assembled file. If it reports a missing asset
 
 Use a separate worktree/build directory so the working fallback runtime is untouched:
 
+Windows script correction: canonical `.ps1` files were parse-checked with real PowerShell parser after fixing `$path:` scoped-variable ambiguities; all 20 scripts PASS.
+
 ```powershell
 cd E:\qwen4-boom-assistant\repo
 powershell -ExecutionPolicy Bypass -File .\build.ps1 `
@@ -66,6 +68,7 @@ $env:GGML_VK_BATCH_INVARIANT_MM='1'
 $env:GGML_VK_FORCE_MUL_MAT_VEC_ID='1'
 $env:GGML_VK_FA_FIXED_SPLIT_K='4'
 # required to reproduce the measured best runtime shape; benchmark script does not set these itself:
+# direct cache3584 same-model control: parallel-read ON was 1.061855x accepted decode vs OFF with unchanged bytes:
 $env:LLAMA_BOOM_EXPERT_STREAM_PIPELINE='1'
 $env:LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ='1'
 $env:LLAMA_SERVER_SPEC_ADAPTIVE='0'

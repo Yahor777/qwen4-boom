@@ -575,3 +575,13 @@ Cross-cache tradeoff: cache3584 costs `+8.6318%` bytes/output vs cache4096 and i
 ## 2026-12-13 23:15 UTC — exact owner runtime v13 compile and smoke validation PASS
 
 Exact clean-tree canonical+v13 Vulkan build completed successfully (`Release`, `GGML_VULKAN=ON`, target `llama-server`). Runtime smoke on the exact v13 binary: integrated denseC MTP cache3584 startup passed and nmax1 output tokens exactly matched nospec on the bounded math smoke; tiny n8 speed numbers are not used as speed evidence. noNextn `parallel10` startup passed at strict `b2/ub2`, and three concurrent short math requests returned correct independent answers `391/414/437`. These validate the composition of equal-ubatch, resident blk40 and output-reserve patches functionally; they are not owner RX570, speed, memory-gate, long-context or production concurrency evidence. Artifact `OWNER_RUNTIME_V13_VALIDATION.json` updated.
+
+
+## 2026-12-13 23:19 UTC — direct parallel-read control PASS at cache3584
+
+Final same-model/cache3584 integrated-MTP control fixed at 1.4GB/s shows pipeline+parallel-read ON vs pipeline-only OFF improves accepted decode `6.493313 -> 6.894960 tok/s` (`1.061855x`) and end-to-end `4.195096 -> 4.550777` (`1.084785x`) with exact token/content hashes and exactly unchanged bytes (`114.556715 MiB/output`, logical `10,989,158,400`). Cost is small: process CPU `1.038849x`, VmHWM/RSS +5,218,304B, unchanged VRAM `5184MiB`. The control is conservative for the owner 1.4GB/s shape because ON actually reaches the cap and pays paced wait; ordering ON then OFF would if anything favor OFF through residual warmth. This validates the owner instruction to enable `LLAMA_BOOM_EXPERT_STREAM_PIPELINE=1` and `LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ=1`, but remains T4/Linux diagnostic evidence, not RX570 proof. Worker artifact summary sha256 `e99b195ca54aaffbf2ff3ad45f47882fdedcebb267d493015f4faedece0641a2`.
+
+
+## 2026-12-13 23:22 UTC — owner PowerShell parser blocker fixed
+
+Owner-reported `build.ps1` parse failure was real PowerShell syntax, not an owner environment issue: `$path:` inside expandable strings is parsed as a scoped variable reference. Fixed canonical `build.ps1` plus two same-pattern research scripts and one malformed escaped quote in another research script. Validation used real PowerShell 7.4.6 parser (`System.Management.Automation.Language.Parser::ParseFile`) across every `.ps1` in the repo: **20/20 PASS**. This unblocks the published owner build path.

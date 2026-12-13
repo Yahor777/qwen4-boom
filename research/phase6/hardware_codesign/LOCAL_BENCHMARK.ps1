@@ -83,7 +83,7 @@ function Ensure-ModelFile([hashtable]$Spec) {
   if (Test-Path $path) {
     $actualSize = (Get-Item $path).Length
     if ($actualSize -ne $Spec.Size) {
-      Write-Log "size mismatch for $path: got $actualSize expected $($Spec.Size)"
+      Write-Log "size mismatch for ${path}: got $actualSize expected $($Spec.Size)"
       $needDownload = $true
     }
   } else {
@@ -103,7 +103,7 @@ function Ensure-ModelFile([hashtable]$Spec) {
   if ((Get-Item $path).Length -ne $Spec.Size) { throw "size verification failed for $path" }
   Write-Log "hashing $path"
   $hash = Get-Sha256 $path
-  if ($hash -ne $Spec.Sha256) { throw "SHA256 verification failed for $path: got $hash expected $($Spec.Sha256)" }
+  if ($hash -ne $Spec.Sha256) { throw "SHA256 verification failed for ${path}: got $hash expected $($Spec.Sha256)" }
   return $path
 }
 
