@@ -1,0 +1,39 @@
+{
+ "schema": "qwen4-boom.router-weight-semantics-audit.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "pinned_semantics": "qwen4exp weight_before_ffn=false: expert FFN input is UNWEIGHTED hidden state; router weights multiply expert outputs AFTER down projection (llama-graph.cpp build_moe_ffn)",
+ "audit_results": {
+  "xexpert_part2_aliasing": {
+   "status": "CORRECT",
+   "evidence": "line 25/40: g = x @ gate[e].T unweighted input; line 44: out[rows] += w * oe \u2014 mixture weight applied at OUTPUT only"
+  },
+  "pca_lane": {
+   "status": "CORRECT",
+   "evidence": "line 28/79: silu(xx @ gate[e].T) unweighted; capture/truncation metrics per-expert pre-output, no router weighting of inputs anywhere"
+  },
+  "pred_screen_superblock": {
+   "status": "CORRECT",
+   "evidence": "line 23/20: g = x @ gate[e].T unweighted; power analysis per-expert hidden only"
+  },
+  "imatrix_for_iq_quants": {
+   "status": "CORRECT",
+   "evidence": "imx_gu = mean x^2 per input dim over captured rows (unweighted expert inputs); imx_dn = hidden activation stats (unweighted) \u2014 matches input-side importance semantics"
+  },
+  "downstream_harness": {
+   "status": "CORRECT by construction \u2014 all downstream evidence ran the pinned runtime itself, never offline semantics"
+  }
+ },
+ "conclusion": "NO offline artifact used router-weighted expert inputs; all closures stand uncorrected. No rerun needed",
+ "distillation_lane_assessment": {
+  "smallest_downstream_intervention": "expert-granular substitution IS expressible in existing substrate: fused gate_up_exps tensor rows are laid out expert-contiguous (1024 rows per expert: 512 gate + 512 up), down_exps 2048 rows per expert \u2014 individual experts replaceable by row-range packed surgery using existing rewrite_packed.py with partial packed blobs, no runtime changes",
+  "factorization_blocker_exact": "true low-rank/bottlenecked expert FUNCTION (h = silu(g x) * (u x) with reduced hidden width, or low-rank down) is NOT expressible in gguf shapes or existing ggml kernels: tensor shapes fixed [256 experts x 512 hidden]; narrower hidden requires new kernel/runtime support \u2014 flag as runtime-lane dependency, not quality-lane",
+  "weight-level_surrogate_available": "SVD/low-rank weight approximation stored dense in original shape IS implementable with existing kernels (quality floor test, no speed benefit \u2014 diagnostic only)",
+  "proposed_minimum_battery_if_coordinator_distillation_promising": [
+   "offline: exact layer-output error of distilled experts mixture-weighted on captures (protocol already built in xexpert_part2.py \u2014 15min adaptation)",
+   "downstream: replace top-4 frequency experts in layer0 ONLY via row-surgery diagnostic gguf, run fixed harness \u2014 smallest possible downstream intervention, isolates per-expert sensitivity",
+   "escalation: only if single-expert replacement near-neutral, scale to layer0-all then multi-layer"
+  ],
+  "caution": "single-layer substitution downstream measurability is limited \u2014 captured-state screen showed 0.03-0.1 per-layer error compounding to catastrophic at 40 layers; a successful distilled approximation must show near-zero error or the arithmetic cannot close at scale"
+ }
+}
