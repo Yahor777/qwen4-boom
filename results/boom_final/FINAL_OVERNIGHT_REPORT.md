@@ -60,11 +60,13 @@ Windows/RX570 guarded fallback:
 3. q8_0 K-only cache:
    - synthetic probe: near-lossless, flat scaling, rollback bitwise-exact;
    - measured populated 32K RSS delta: `48.4 MB f16/f16 -> 35.8 MB q8 K-only` (`-26%`);
-   - production full-trunk short heldout validation: PPL `4.2801` против f16 baseline `4.2432`, paired mean NLL delta `+0.00866 ± 0.00886` — различие мало и не доказывает broad quality, но runtime path реально работает;
-   - дополнительный short smoke q8 K+q8 V на mixed heldout ctx2048: PPL `3.9752` против f16 `3.9831` — aggregate degradation не видна, но это только short-context smoke, не broad quality proof;
-   - q4 cache smoke на same mixed heldout ctx2048: q4 K+V PPL `3.9560`, q4K/q8V `3.9193`, q8K/q4V `4.0207` против f16 `3.9831` и q8K+V `3.9752`. Из-за большого PPL stderr это не quality ranking; зарегистрировано только отсутствие catastrophic aggregate failure. Парное KLD/logit comparison и q4 indexer recall анализируются отдельно;
-   - recurrent SSM state остаётся F32 и не контролируется cache type.
-4. Minimal fallback CLI addition: `-ctk q8_0`; V остаётся `f16`. Для qwen4exp asymmetric K/V restriction не применяется, production key/value length `256` divisible by q8 block `32`.
+   - production full-trunk deterministic control показал, что synthetic near-lossless нельзя переносить на production: same-binary f16 rerun bitwise/distribution control имеет KLD ровно `0`, но q8K/f16V против f16 на mixed heldout ctx2048 даёт mean KLD `0.03254` (p90 `0.0866`), q8K+q8V `0.03553` (p90 `0.0911`), q4K+q4V `0.04243` (p90 `0.1149`). Это не catastrophic, но measurable distribution change; cache quantization — качественный tradeoff, не lossless production improvement;
+   - PPL smoke на том же corpus не различает эффект из-за noise/stderr: f16 `3.9651`, q8K/f16V `3.9513`, q8K+q8V `4.0130`, q4K+q4V `3.9560`; поэтому PPL не используется как quality ranking;
+   - q4 cache дополнительно имеет approximate pooled-indexer recall только `0.906` против `0.995` у q8, то есть q4 sparse-attention frontier теряет качество сразу в двух местах;
+   - recurrent SSM state остаётся F32 и не контролируется cache type: точный architecture floor около `62.8 MiB` recurrent state на sequence (`~628.6 MiB` уже для 10 concurrent) до weights/runtime/vision, даже если attention/indexer cache сжать идеально.
+4. Broader cache-type screen (`CACHE_COMPRESSION_SCREEN.json`) измерил q4_0/q4_1/iq4_nl/q5_0/q8_0 и asymmetric K/V combinations. Robust вывод только один: quantized cache даёт material nonzero distribution change уже при ctx2048. Нельзя честно ранжировать q5 против q8/iq4 или asymmetric variants по текущим данным: независимый methodology audit показал, что различия mean KLD порядка `0.001–0.005` ниже/сопоставимы с chunk/corpus noise, хотя same-binary control сам по себе exact. Поэтому q5_0 (`704 B` против `1088 B` q8 или `1568 B` q8K/f16V per position-layer-pair) является только byte/quality research lead, **не validated fallback** и не основание менять `start.ps1`.
+5. Devin3 подтвердил implementation boundary: attention K и indexer raw/pool keys в pinned runtime жёстко используют один `type_k`; отдельного `type_k` для indexer нет. Значит любой q4/q5 attention-K saving в sparse mode неизбежно квантует indexer state и добавляет retrieval misranking. Разделение типов — bounded localized refactor, но не overnight fallback.
+6. Minimal fallback CLI addition остаётся консервативным: `-ctk q8_0`; V остаётся `f16`. Для qwen4exp asymmetric K/V restriction не применяется, production key/value length `256` divisible by q8 block `32`. Это memory/quality tradeoff, не lossless improvement.
 
 ### Quality/package falsifications
 

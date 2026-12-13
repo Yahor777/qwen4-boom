@@ -470,7 +470,7 @@
   },
   "coordinator_update_b65086_cache_compression_controls": {
     "updated_utc": "2026-12-13T03:24:30Z",
-    "status": "SHORT_CTX_OPERATOR_SMOKE_WITH_HIGH_NONDETERMINISM_CONTROL",
+    "status": "MATERIAL_CACHE_QUALITY_COST_MEASURED; TYPE_RANKING_UNPROVEN",
     "f16_rerun_control": {
       "mean_kld": 0.033086881041526794,
       "p50": 0.003395811887457967,
@@ -509,6 +509,44 @@
       },
       "interpretation": "simple PCA/post-RoPE low-rank KV compression is not quality-preserving even at only 2x fp16 byte reduction"
     },
-    "boundary": "same mixed-heldout ctx2048 probes on quantized production artifact; f16-vs-f16 rerun noise is almost as large as q8 divergence, so these are noise-floor-controlled smoke results, not BF16 quality proof or deterministic measurements."
+    "same_binary_f16_control": {
+      "mean_kld": 0.0,
+      "p50": 0.0,
+      "p90": 0.0,
+      "p99": 0.0,
+      "top1_agreement": 1.0,
+      "interpretation": "two identical same-binary f16 CPU reruns are exactly deterministic; q8/q4 divergences are real measurement effects, not stochastic CPU noise"
+    },
+    "cross_binary_naming_control": {
+      "mean_kld": 0.033086881041526794,
+      "interpretation": "a rebuilt binary with naming-only source changes differs from the older baseline by roughly the same magnitude; cross-binary comparisons are invalid for small quantization effects"
+    },
+    "q8k_f16v_vs_f16rerun": {
+      "mean_kld": 0.03254040330648422,
+      "p50": 0.004444357473403215,
+      "p90": 0.08658456802368164,
+      "p99": 0.333685,
+      "top1_agreement": 0.9501466155052185
+    },
+    "q4k_q8v_vs_f16rerun": {
+      "mean_kld": 0.039328,
+      "p90": 0.092869,
+      "top1_agreement": 0.94526
+    },
+    "q8k_q4v_vs_f16rerun": {
+      "mean_kld": 0.038705,
+      "p90": 0.108999,
+      "top1_agreement": 0.93646
+    },
+    "interpretation": "cache quantization is not production-lossless even though synthetic rollback probes are near-exact; q8K/f16V remains the least-damaging measured cache compression configuration but is a quality/memory tradeoff. q4 adds additional measurable tail degradation. These are quantized-artifact internal comparisons, not BF16 noninferiority proof.",
+    "measurement_boundary": "same mixed-heldout ctx2048 probes on quantized production artifact; quantized uint16 saved logprobs; deterministic same-binary control is exact, but this is short-context evidence only and does not measure BF16 noninferiority or long-context scaling",
+    "audit_correction": {
+      "source": "results/devin2/cascade/CACHE_QUANT_METHODOLOGY_AUDIT.json",
+      "type_ranking": "UNPROVEN noise-level; do not select q5 over q8 or asymmetric variants from this screen",
+      "absolute_cost": "material: cache quantization mean KLD ~0.032-0.043 at ctx2048 is large relative to the whole weight-compression quality budget",
+      "context_scaling": "late-position/ctx4096 descriptive probes increase, but strict 128K regime remains untested",
+      "memory_ceiling": "F32 recurrent+conv state ~62.8 MiB/sequence production before weights/runtime/vision; attention cache compression is necessary at long context but cannot alone satisfy 10x128K",
+      "implementation_boundary": "attention K and indexer raw/pool keys share one type_k; independent indexer precision requires bounded runtime refactor"
+    }
   }
 }

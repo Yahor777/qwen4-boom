@@ -125,7 +125,7 @@
     ]
   },
   "boundary": "This matrix is a coordinated evidence index. PARTIAL means some measurement exists but the simultaneous original acceptance profile is not proven.",
-  "updated_utc": "2026-12-13T02:55:38Z",
+  "updated_utc": "2026-12-13T03:46:40Z",
   "latest_measured_pivots": {
     "external_reduced_vocab_mtp": "exact correctness fixed; speed benefit modest and language-dependent",
     "h7_progressive_width": "local positive at k320/k384 but requires custom kernel",
@@ -154,5 +154,19 @@
     "compression_negative": "PQ direct recall insufficient (0.702@16B/row, 0.834@32B/row); PCA32 only candidate-generation upper bound 95% at top64",
     "gate_effect": "does not change any strict gate status; no downstream BF16 noninferiority, no long-context scaling, no runtime implementation or target measurement",
     "headweight_negative": "positive head-weight search gain only +0.0029 mean test mass, inconsistent across layers"
+  },
+  "research_update_b65086_cache_compression": {
+    "updated_utc": "2026-12-13T03:46:40Z",
+    "status": "MATERIAL_QUALITY_COST_MEASURED; TYPE_RANKING_UNPROVEN; NO_FALLBACK_CHANGE",
+    "same_binary_f16_control_mean_kld": 0.0,
+    "examples_ctx2048": {
+      "q8k_f16v_mean_kld": 0.03254040330648422,
+      "q8kv_mean_kld": 0.035528719425201416,
+      "q4kv_mean_kld": 0.042433276772499084
+    },
+    "methodology_audit": "results/devin2/cascade/CACHE_QUANT_METHODOLOGY_AUDIT.json: cross-type differences are below/near corpus-chunk noise; cache cost is material relative to weight-quantization quality budget; ctx128K regime untested",
+    "runtime_boundary": "attention K and indexer raw/pool state share one type_k in pinned runtime; quantized V requires flash attention; recurrent SSM state remains hardcoded F32",
+    "memory_floor": "production recurrent+conv state about 62.8 MiB per sequence before weights/runtime/vision; cache compression alone cannot satisfy 10x128K memory gates",
+    "fallback": "keep conservative q8_0 K/f16 V diagnostic default as memory/quality tradeoff; do not describe as lossless or strict improvement"
   }
 }
