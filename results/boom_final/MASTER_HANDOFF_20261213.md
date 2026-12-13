@@ -18,16 +18,16 @@ Owner evidence `results/boom_final/OWNER_PACER_TARGET_EVIDENCE_V1.json` and copi
 - pinned llama.cpp: `59b716523f1ba73be12a9f0f51eb4c072b7fa523`
 - canonical patch sha256: `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71`
 - canonical tree manifest sha256: `61844c02db89013d455b552a6d588fe095a1fccc835a69fad673821275200cc9`
-- additive runtime observability patch used by the exact build: `runtime/boom_final/patches/llama-pr65-io-vkalloc-v4.patch`
-- additive patch sha256: `025fcfd153142cfd86c64f1afbc0f4576f2f56f0c19d2fbae6d8b44f1cc33746`
-- additive final tree manifest: `runtime/boom_final/patches/IO_VKALLOC_RUNTIME_TREE_MANIFEST_V4.json`
-- additive final tree manifest sha256: `52e34c9675705d1056d2744cf61b60f834b0f850dddc6658c543e59642ce5cf6`
+- additive runtime observability patch used by the exact build: `runtime/boom_final/patches/llama-pr65-io-vkalloc-rollup-v5.patch`
+- additive patch sha256: `59ec8f515234c8e3964e8dc68cbf157d20b9cf648db6455bcc530970a617e6f3`
+- additive final tree manifest: `runtime/boom_final/patches/IO_VKALLOC_RUNTIME_TREE_MANIFEST_V5.json`
+- additive final tree manifest sha256: `df29ee43e977faacc2b2f345930dacbc7e03426216e1a5d1c64bfc8d4fd47d00`
 - component I/O-only validation artifact: `results/boom_final/PACED_IO_VALIDATION_V4_LINUXCPU.json` sha256 `3a1addb35383dea64240317e0cdd22d5ca1d691028ad6456d6ecf327fb6016bb`
 - component Vulkan allocator validation artifact: `results/boom_final/vk_alloc_ledger_v1/validation.json` sha256 `a931e32f4aa5cef40a505444bc4f25c7f8a714269fca01acf0aedcfad30c014c`
-- combined integration validation artifact: `results/boom_final/IO_VKALLOC_VALIDATION_V4_LINUXCPU.json` sha256 `ece31daff847aed6111c9184656d8d192d91d0b7cf1cfbb3aeafcfc88c0e8d3d`
+- combined integration validation artifact: `results/boom_final/IO_VKALLOC_VALIDATION_V5_LINUXCPU.json` sha256 `9298e97371ead08713a39b724a926906c2afbbd42e8f0a3820eeccb07893828f`
 - target model sha256: `1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1`
 
-v4 closes the v3 GGUF-metadata accounting gap for file-reader paths: the paced implementation is centralized in `ggml-base`, so GGUF metadata reads and `llama_file` reads share one process-wide no-catchup pacer and ledger counters. Paced GGUF parsing uses a bounded 1 MiB cache window per reader and charges actual physical read syscall request lengths. Linux CPU-only compile and a full production-GGUF CPU smoke passed; GGUF parse output was byte-equivalent between v3, v4-unpaced, and v4-paced controls; the shared-library control charged one 1 MiB GGUF fill plus a 512 B direct `llama_file` read to the same pacer. The Vulkan allocator ledger is observability only, default-off, enabled in `start.ps1` through `GGML_VK_ALLOC_LEDGER`; the worker validated Linux Vulkan compile/smoke with 42 valid JSON rows before integration. It still has no Windows/RX570/WDDM claim. mmap/page-fault traffic remains outside the I/O ledger, PDH remains mandatory for physical-device proof, and the combined patch has not yet been target-validated. Treat this as a reproducible diagnostic build, not GO.
+v5 is a single additive rollup against the canonical patched tree. It closes the v3 GGUF-metadata accounting gap for file-reader paths: the paced implementation is centralized in `ggml-base`, so GGUF metadata reads and `llama_file` reads share one process-wide no-catchup pacer and ledger counters. Rollup v5 paced GGUF parsing uses a bounded 1 MiB cache window per reader and charges actual physical read syscall request lengths. Linux CPU-only compile and a full production-GGUF CPU smoke passed; GGUF parse output was byte-equivalent between v3, v4-unpaced, and v4-paced controls; the shared-library control charged one 1 MiB GGUF fill plus a 512 B direct `llama_file` read to the same pacer. The superseded v4 combined patch was delta-only against v3 and therefore was not a valid single build.ps1 additive input; v5 includes the v3 prerequisite content and produces the identical final tree. The Vulkan allocator ledger is observability only, default-off, enabled in `start.ps1` through `GGML_VK_ALLOC_LEDGER`; the worker validated Linux Vulkan compile/smoke with 42 valid JSON rows before integration. It still has no Windows/RX570/WDDM claim. mmap/page-fault traffic remains outside the I/O ledger, PDH remains mandatory for physical-device proof, and the combined patch has not yet been target-validated. Treat this as a reproducible diagnostic build, not GO.
 
 ## Exact pinned Windows build for ChatGPT/KaroX
 
@@ -40,12 +40,12 @@ git fetch origin devin/boom-final-integration-b65086
 git checkout origin/devin/boom-final-integration-b65086
 powershell -ExecutionPolicy Bypass -File .\download.ps1 -VerifyOnly
 powershell -ExecutionPolicy Bypass -File .\build.ps1 `
-  -LlamaCppDir E:\qwen4-boom-llama.cpp-paced-v4 `
-  -BuildDir E:\qwen4-boom-build-paced-v4 `
+  -LlamaCppDir E:\qwen4-boom-llama.cpp-paced-v5 `
+  -BuildDir E:\qwen4-boom-build-paced-v5 `
   -Clean -Jobs 4
 ```
 
-Required build output: `E:\qwen4-boom-build-paced-v4\qwen4-boom-build-info.json` must contain the two patch hashes above and `additional_tree_exact_match=true`. `start.ps1` refuses unversioned binaries.
+Required build output: `E:\qwen4-boom-build-paced-v5\qwen4-boom-build-info.json` must contain the two patch hashes above and `additional_tree_exact_match=true`. `start.ps1` refuses unversioned binaries.
 
 ## Matched A/B commands, cache1024 first
 
@@ -54,7 +54,7 @@ Terminal 1, canonical paced build at the measured 800 MB/s rate:
 ```powershell
 cd E:\qwen4-boom-pr65
 powershell -ExecutionPolicy Bypass -File .\start.ps1 `
-  -BuildDir E:\qwen4-boom-build-paced-v4 `
+  -BuildDir E:\qwen4-boom-build-paced-v5 `
   -WeightsRoot E:\qwen4-boom-models `
   -Port 9940 -NoVision -GpuLayers all `
   -MoeCacheMiB 1024 -MoeCacheCpuShare 0.0 `
@@ -63,7 +63,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 `
   -CacheTypeK q8_0 -CacheTypeV f16 `
   -LoadMode dio -IoMaxBps 800000000 `
   -PhysicalDiskMaxBps 1400000000 -PhysicalDiskInstance '2 E:' `
-  -GuardOutputDir E:\qwen4-boom-assistant\paced-v4-a800
+  -GuardOutputDir E:\qwen4-boom-assistant\paced-v5-a800
 ```
 
 Terminal 2 after the server starts loading (same fixed prompt for every A/B run):
@@ -72,7 +72,7 @@ Terminal 2 after the server starts loading (same fixed prompt for every A/B run)
 cd E:\qwen4-boom-pr65
 python runtime\boom_final\tools\short_generation_probe.py `
   --base-url http://127.0.0.1:9940 `
-  --output E:\qwen4-boom-assistant\paced-v4-a800\short_generation.json `
+  --output E:\qwen4-boom-assistant\paced-v5-a800\short_generation.json `
   --wait-health-seconds 1800 --max-tokens 6
 ```
 
@@ -81,10 +81,10 @@ Stop the server with Ctrl+C in terminal 1 only after the probe exits. Then compa
 For the 1.4 GB/s comparison run, repeat terminal 1/2 with only these changes:
 
 ```powershell
--IoMaxBps 1400000000 -GuardOutputDir E:\qwen4-boom-assistant\paced-v4-b1400
+-IoMaxBps 1400000000 -GuardOutputDir E:\qwen4-boom-assistant\paced-v5-b1400
 ```
 
-and output `paced-v4-b1400\short_generation.json`.
+and output `paced-v5-b1400\short_generation.json`.
 
 Do not run the two servers concurrently. Do not use `-AllowUnguarded`. If `PhysicalDiskInstance '2 E:'` is wrong on the machine, first inspect the guard/PDH instances and pass the correct E: instance; do not disable fail-closed disk telemetry.
 

@@ -1,0 +1,86 @@
+{
+  "schema": "qwen4boom.io-vkalloc-validation.v5",
+  "created_utc": "2026-12-13T12:05:40Z",
+  "status": "PASS_LINUX_CPU_COMPILE_APPLY_REVERSE_CONTROLS_FULL_MODEL_CPU_SMOKE_PLUS_WORKER_VULKAN_SMOKE_NOT_WINDOWS_RX570_TARGET_EVIDENCE",
+  "combined_patch": {
+    "path": "runtime/boom_final/patches/llama-pr65-io-vkalloc-rollup-v5.patch",
+    "sha256": "59ec8f515234c8e3964e8dc68cbf157d20b9cf648db6455bcc530970a617e6f3",
+    "bytes": 60732,
+    "contents": "single additive rollup against canonical patched tree: v3/v4 central GGUF/llama_file paced-I/O ledger plus speed-worker Vulkan allocator placement ledger"
+  },
+  "manifest": {
+    "path": "runtime/boom_final/patches/IO_VKALLOC_RUNTIME_TREE_MANIFEST_V5.json",
+    "sha256": "df29ee43e977faacc2b2f345930dacbc7e03426216e1a5d1c64bfc8d4fd47d00",
+    "bytes": 12470,
+    "files": 60
+  },
+  "base": {
+    "pinned_sha": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+    "canonical_patch_sha256": "783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
+    "prior_additive_v3_sha256": "700ae1b51a39298310a8097ceb251f9e0095d948bae92e9d07005a99a1560866 (content included in rollup; separate v3 patch is not applied by build.ps1)",
+    "superseded_io_vkalloc_v4_sha256": "025fcfd153142cfd86c64f1afbc0f4576f2f56f0c19d2fbae6d8b44f1cc33746 (delta-only against v3; superseded because build.ps1 applies canonical then one additional patch, not the v3 prerequisite)"
+  },
+  "apply_validation": {
+    "method": "fresh pinned clone + canonical patch + GNU patch dry-run/apply and git apply --check/apply rollup v5; all 60 manifest files byte-compared PASS; reverse dry-run PASS",
+    "result": "PASS"
+  },
+  "compile_validation": {
+    "platform": "Linux x86_64 CPU-only cloud control",
+    "command": "cmake --build /tmp/llama-combinedbuild --parallel 8 --target llama-server llama-cli",
+    "result": "PASS"
+  },
+  "component_validation": {
+    "paced_io": {
+      "artifact": "results/boom_final/PACED_IO_VALIDATION_V4_LINUXCPU.json",
+      "sha256": "3a1addb35383dea64240317e0cdd22d5ca1d691028ad6456d6ecf327fb6016bb",
+      "result": "PASS_LINUX_CPU_COMPILE_AND_UNIT_CONTROLS"
+    },
+    "vk_allocator": {
+      "artifact": "results/boom_final/vk_alloc_ledger_v1/validation.json",
+      "sha256": "a931e32f4aa5cef40a505444bc4f25c7f8a714269fca01acf0aedcfad30c014c",
+      "result": "PASS_CLOUD_VULKAN_COMPILE_AND_SMOKE_DIAGNOSTIC_NOT_RX570_EVIDENCE",
+      "worker_commit": "27d9bc221e2439108fe4b8ad2c4b05b579f650cd"
+    }
+  },
+  "integration_limits": [
+    "v4 combined patch is superseded as a build input because it was a delta against v3 while build.ps1 applies only one additive patch after canonical; v5 rollup contains the v3 prerequisite content and produces the identical final tree",
+    "local coordinator VM lacks Vulkan SDK/glslc, so the combined tree was CPU-compiled while Vulkan compile/smoke evidence comes from the speed worker standalone additive patch; the two patches have no file overlap and combined apply/hash checks passed",
+    "default-off ledger is enabled by start.ps1 as GGML_VK_ALLOC_LEDGER JSONL",
+    "mmap/page-fault traffic remains outside IO ledger; PDH remains required",
+    "no Windows/RX570/WDDM target claim"
+  ],
+  "strict_gates": {
+    "single_request_100_accepted_tok_s": "UNVERIFIED",
+    "ram_2gib": "UNVERIFIED",
+    "vram_6gib": "UNVERIFIED",
+    "ssd_1p4gbs": "UNVERIFIED",
+    "quality": "UNVERIFIED",
+    "long_context": "UNVERIFIED",
+    "concurrent10": "UNVERIFIED"
+  },
+  "full_model_cpu_smoke": {
+    "status": "PASS_LINUX_CPU_SMOKE_NOT_TARGET_EVIDENCE",
+    "command": "LLAMA_BOOM_IO_RATE_LEDGER=/tmp/combined-model-ledger.json LLAMA_BOOM_IO_MAX_BPS=1400000000 LLAMA_BOOM_IO_FAIL_CLOSED=1 llama-cli -m <production q3d6 GGUF> -c 128 -b 8 -ub 8 -ngl 0 -t 4 --lazy-mode on --load-mode dio --fit off -p 2+2= -n 2 --temp 0 --seed 123 --no-warmup --simple-io",
+    "exit_code": 0,
+    "stdout_sha256": "c9542d3da0c3973c96e64ac44cf54ae7d8c262875c3e29eb651c570884fccbe4",
+    "stderr_sha256": "f26d43b9b9cea8b10113dc2a0250467df2da13c699d76528c75f937ac6d5b843",
+    "stdout_summary": "generation reached rc0 and printed [Start thinking] / The user with Generation: 5.6 t/s on cloud CPU; this speed is not target evidence",
+    "ledger": {
+      "elapsed_nanoseconds": 33871672950,
+      "configured_rate_bps": 1400000000,
+      "logical_read_bytes": 15904656896,
+      "system_read_request_bytes": 15905072128,
+      "system_read_returned_bytes": 15905072128,
+      "read_syscalls": 15790,
+      "alignment_padding_bytes": 430592,
+      "gguf_read_request_bytes": 11534336,
+      "gguf_read_returned_bytes": 11534336,
+      "gguf_read_syscalls": 11,
+      "paced_read_bytes": 15916606464,
+      "paced_read_requests": 15801,
+      "paced_wait_nanoseconds": 1098395072,
+      "accounted_read_write_request_bytes": 15916606464
+    },
+    "interpretation": "full production GGUF metadata and direct weight-read paths completed under combined patch; paced wait was low because the cloud CPU/direct-I/O pipeline averaged below the configured 1.4GB/s cap, not because bytes were unaccounted"
+  }
+}

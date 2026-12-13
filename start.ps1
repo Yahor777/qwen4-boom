@@ -29,7 +29,7 @@ param(
     [switch]$DisableStreamExperts,
     [switch]$AllowUnguarded,
     [string]$GuardOutputDir = 'E:\qwen4-boom-assistant\start_guard',
-    [string]$ExpectedAdditionalPatchSha256 = '025fcfd153142cfd86c64f1afbc0f4576f2f56f0c19d2fbae6d8b44f1cc33746',
+    [string]$ExpectedAdditionalPatchSha256 = '59ec8f515234c8e3964e8dc68cbf157d20b9cf648db6455bcc530970a617e6f3',
     [string]$PhysicalDiskInstance = '2 E:'
 )
 
