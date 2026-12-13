@@ -1,0 +1,47 @@
+{
+ "artifact": "MTP_SIDECAR_V9_RUNTIME_COMPAT_AUDIT.json",
+ "scope": "static audit of external --model-draft sidecar compatibility with exact rollup-v9 tree; diagnostic-only, no implementation",
+ "verdict": "COMPATIBLE WITH ATTRIBUTION CAVEATS - diagnostic launch possible with zero runtime patch surface, but strict SSD/RAM accounting requires direct-io draft load and owner-shape ub2 caps speculative depth at 1",
+ "q1_draft_loading_vs_d2t_mtp_semantics": {
+  "verdict": "compatible by design",
+  "evidence": "common_speculative_are_compatible (speculative.cpp:109-178) requires identical vocab TYPE and token-text equality over min(n_vocab) plus size diff <= SPEC_VOCAB_MAX_SIZE_DIFFERENCE=128. reduced-vocab/d2t sidecars keep the FULL tokenizer table in GGUF (d2t restricts only the output head projection), so compatibility passes unchanged. d2t is first-class in v9: LLM_TENSOR_D2T arch mapping, llama_model.d2t field, GGML_OP_SET_ROWS row-index handling in loader, and qwen4exp graph expands reduced logits to full vocab inside the model (same code path for sidecar draft since it is also qwen4exp arch). draft sampling therefore emits valid target token ids directly. upstream MTP semantics fixes do not affect external sidecar (they concern the integrated nextn block, not --model-draft).",
+  "note": "measured prior evidence consistent: sidecar probes (mtp_sidecar_probe/reduced_vocab/language_pmin) used exactly this mechanism"
+ },
+ "q2_io_pacing_and_accounting": {
+  "verdict": "initial load centrally charged; runtime attribution depends on mmap vs direct-io; expert streaming NOT available to draft",
+  "evidence": [
+   "draft model initial GGUF load goes through llama_model_loader/llama_file - same process-wide ggml_boom_read_pacer and io ledger as target (central, model-agnostic)",
+   "model-loader ledger output exposes per-file use_mmap/use_direct_io/direct_read_bytes fields - attribution instrumentation exists",
+   "CRITICAL: common_base_params_to_speculative zeroes moe_cache_size for draft (\"the MoE cache is only used by the target context\") - draft cannot use streamed-expert cache; draft must be fully weight-resident. this is correct for small sidecars but means no streaming fallback exists for the draft",
+   "if draft loads with mmap (default), weight bytes fault in lazily and page-fault traffic is UNCHARGED in the IO ledger (standing documented exclusion); on target this inflates apparent per-token free IO. if draft loads direct-io/buffered full-read, all weight bytes are paced+charged at startup"
+  ]
+ },
+ "q3_mmap_vs_direct_io_attribution": {
+  "verdict": "strict accounting requires direct-io (or equivalent full read) for the draft; mmap is diagnostic-only with documented hole",
+  "detail": "mmap draft: zero-copy lazy page-in - file-backed pages count against owner RAM rule as attributable page cache AND bypass the ledger at runtime; direct-io/no-mmap: full paced read at load (charged once), then private anonymous resident memory (charged against RAM budget once). either way ~589-959MB sidecar is a large fraction of the 2GiB total RAM gate - flag as the dominant feasibility constraint for strict acceptance, though diagnostics are unaffected"
+ },
+ "q4_minimum_launch_configuration": {
+  "full_vocab_q2k_outiq1_sidecar": [
+   "target server as in published cache1024 protocol PLUS: --model-draft <sidecar.gguf> --draft-max 1 (capped by ub2; see q5) --draft-min 1",
+   "draft cache types default inherited; p-min tuning per prior probe evidence",
+   "MUST add direct-io/no-mmap equivalent for strict accounting; verify draft n_ubatch params if overrides needed"
+  ],
+  "integrated_mtp": [
+   "requires target model built WITH nextn block (production primary is noNextn - inventory blocker from prior audit); zero additional runtime patch surface per MTP_V9 audit",
+   "launch via speculative draft mtp type"
+  ],
+  "patch_surface": "ZERO runtime patches for either mode"
+ },
+ "q5_correctness_exactness_and_rejection_costs": {
+  "exactness": "speculative verification is exactness-preserving BY CONSTRUCTION only if target acceptance comparison is token-id exact greedy; notes-file already records that batch/incremental bitwise non-invariance means strict token-id identity vs non-speculative baseline is NOT guaranteed - diagnostic must compare against non-speculative baseline output and report divergence rate honestly",
+  "rejection_costs": "rejected drafts cost draft-side compute only IF draft is resident (zero draft IO after warmup); target-side verification ubatch reads each activated expert once regardless of batch occupancy, so speculative multiplies accepted tokens per expert-sweep rather than adding expert IO - the core SSD-budget win. BUT owner shape ub2 caps verification batch at 2 tokens = draft depth exactly 1; theoretical speedup ceiling at 87.5-91% acceptance is roughly (1+a)/(1+1) ~ 0.94x-0.96x expected accepted tokens per verification pass over baseline 1 - actually for depth-1: expected accepted per pass = 1 + a, vs 1 baseline pass per token, so ceiling ~1.875x-1.91x forward-shaped IF expert sweep cost amortizes fully and verification batch cost equals single-token cost (approximately true for IO-bound decode, false for compute-bound)",
+  "ram_gate": "sidecar resident footprint + target runtime must jointly fit 2GiB for strict acceptance; diagnostics unaffected"
+ },
+ "fail_closed_blockers": [],
+ "blocking_constraints_for_strict_route": [
+  "draft depth hard-capped at 1 by owner ub2 verification width (same constraint as ngram lane)",
+  "~589-959MB draft residency vs 2GiB total RAM gate",
+  "mmap lazy page-in hole must be closed via direct-io for ledger-complete SSD attribution"
+ ],
+ "limitations": "static audit; acceptance figures cited from coordinator-provided prior probes, not re-measured; integrated-vs-sidecar quality comparison out of scope"
+}
