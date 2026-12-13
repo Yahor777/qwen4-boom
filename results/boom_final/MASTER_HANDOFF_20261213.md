@@ -76,7 +76,7 @@ python runtime\boom_final\tools\short_generation_probe.py `
   --wait-health-seconds 1800 --max-tokens 6
 ```
 
-Stop the server with Ctrl+C in terminal 1 only after the probe exits. Then compare the owner working fallback `E:\Qwen4-Boom-Today.cmd` using the same conceptual short request, without editing or overwriting it.
+Stop the server with Ctrl+C in terminal 1 only after the probe exits. The probe records both `accepted_output_tokens_per_second_end_to_end` (includes prompt processing/transport wait) and `accepted_output_tokens_per_second_server_decode` (matches the owner `predicted_per_second` diagnostic anchor); do not mix them in A/B comparisons. Then compare the owner working fallback `E:\Qwen4-Boom-Today.cmd` using the same conceptual short request, without editing or overwriting it.
 
 For the 1.4 GB/s comparison run, repeat terminal 1/2 with only these changes:
 

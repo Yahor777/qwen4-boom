@@ -117,15 +117,27 @@ def stream_completion(base,prompt,max_tokens,timeout):
     prompt_tokens = usage.get("prompt_tokens", 0)
     if type(prompt_tokens) is not int or prompt_tokens < 0:
         raise ValueError("invalid prompt_tokens")
+    server_decode_tps = None
     if "predicted_n" in timings:
         predicted = timings["predicted_n"]
         if type(predicted) is not int or predicted != completion:
             raise ValueError("completion count disagrees with server timings")
+        predicted_ms = timings.get("predicted_ms")
+        if type(predicted_ms) in (int, float) and predicted_ms > 0 and completion:
+            server_decode_tps = completion/(predicted_ms/1000.0)
+            reported = timings.get("predicted_per_second")
+            if type(reported) in (int, float) and abs(reported - server_decode_tps) > max(0.01, 0.05*server_decode_tps):
+                raise ValueError("server decode timing fields disagree")
     import hashlib
+    end_to_end_tps = completion/wall if wall and completion else None
     return {
         'wall_seconds':wall,'ttft_seconds':ttft,'completion_tokens':completion,
         'prompt_tokens':prompt_tokens,
-        'accepted_output_tokens_per_second':completion/wall if wall and completion else None,
+        # Backward-compatible end-to-end rate: includes prompt processing and transport wait.
+        'accepted_output_tokens_per_second':end_to_end_tps,
+        'accepted_output_tokens_per_second_end_to_end':end_to_end_tps,
+        # Server decode rate matching llama.cpp predicted_per_second; use this for decode critical-path comparison.
+        'accepted_output_tokens_per_second_server_decode':server_decode_tps,
         # The first visible SSE chunk may contain multiple tokens. Usage covers the entire stream.
         'accepted_output_tokens_per_second_after_ttft':None,
         'finish_reason':finish,'server_timings':timings,

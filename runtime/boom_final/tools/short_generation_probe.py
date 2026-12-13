@@ -54,7 +54,7 @@ def main():
     }
     Path(args.output).parent.mkdir(parents=True,exist_ok=True)
     Path(args.output).write_text(json.dumps(out,indent=2,ensure_ascii=False)+'\n')
-    print(json.dumps({'status':status,'output':args.output,'completion_tokens':result.get('completion_tokens'),'wall_seconds':result.get('wall_seconds'),'tps':result.get('accepted_output_tokens_per_second')},indent=2))
+    print(json.dumps({'status':status,'output':args.output,'completion_tokens':result.get('completion_tokens'),'wall_seconds':result.get('wall_seconds'),'end_to_end_tps':result.get('accepted_output_tokens_per_second_end_to_end'),'server_decode_tps':result.get('accepted_output_tokens_per_second_server_decode')},indent=2))
     return 0 if status=='PASS' else 1
 
 if __name__=='__main__':
