@@ -1,0 +1,32 @@
+{
+ "artifact": "ngram_rs_rollback_review_matrix.json",
+ "created_utc": "2026-12-13T14:11:38Z",
+ "lane": "rollback/memory semantics review for ngram self-speculative accepted-token amortization (review only, no implementation)",
+ "evidence_basis": "pinned tree: common/common.h:418 need_n_rs_seq, llama-context.cpp:187-194, llama-memory-recurrent.cpp:109-113/491/515, server-context.cpp:3967/4970",
+ "answers": {
+  "1_architectural_correctness": "YES in principle, with depth-value caveat. Rollback need is draft-DEPTH-driven not mechanism-driven: any scheme verifying K drafted tokens needs recurrent rollback depth >= K. NGRAM drafts are verified by the same target model and rejected suffixes need identical state rollback. HOWEVER the correct depth is NOT draft.n_max (a model-draft parameter) - ngram draft depth is governed by server ngram configuration/observed draft sizes. Adding NGRAM_* with draft.n_max would MIS-SIZE coverage (typically over-allocate, since ngram drafts are short 2-8 tokens). Correct form: depth = actual max ngram draft length as configured/observed in the serving path.",
+  "2_exactness_risks": [
+   "E1 batch-composition dependence (PRIMARY): rs_replay recomputes recurrent state by replaying kept trailing tokens TOGETHER WITH new tokens in subsequent ubatches - chunk/token composition differs from original continuous decode. Recurrent (gdn/delta-net) floating-point reduction order is composition-dependent unless kernels are batch-invariant. Bitwise equality of replayed vs continuous state is NOT architecturally guaranteed - it is exactly what the rollup batchinvariance patches address. MUST be validated bitwise per configuration before any accepted-token accounting relies on it.",
+   "E2 attention KV: position-based removal exact, no recompute - not a risk.",
+   "E3 rollback depth beyond coverage fails closed (verified empirically today: rbmax=0 refusal without mutation) - no corruption risk, only fallback-cost risk.",
+   "E4 full-checkpoint fallback path (server) is exact by construction but copies full state per iteration - correctness safe, performance expensive."
+  ],
+  "3_batching_constraint": "CONFIRMED in-tree: split_equal enforces trailing (1+n_rs_seq) tokens per seq in same ubatch (llama-memory-recurrent.cpp:515 TAG_RECURRENT_ROLLBACK_SPLITS); GGML_ASSERT(idx <= n_rs_seq) hard-bounds rollback depth. Implications: (a) n_ubatch must exceed n_rs_seq+1 per active seq or splitting fails/serializes - interaction with small batch configs; (b) deeper coverage than needed wastes nothing but constrains prefill chunking freedom slightly; (c) multi-seq concurrent decode: constraint applies per-seq independently - verified compatible with 10-slot independence but interaction test with rollback-active config is a required regression.",
+  "4_memory_compute_accounting": {
+   "memory": "rs_replay=true keeps ONE state copy + inputs of last ubatch per seq (n_rows = mem_size*1) versus multiplied snapshots (1+n_rs_seq rows) without replay - replay is memory-cheaper by factor (1+n_rs_seq). For qwen4exp SSM state f32 ~63MiB total scale, ngram depths small - memory delta minor but must enter exact ledger.",
+   "compute": "replay cost = recurrence-only recompute of up to n_rs_seq trailing tokens per rollback event; scales with rejection rate: expected replay tokens per accepted token = f(acceptance distribution) - must be counted in amortization analysis. No full-layer recompute (no attention/MoE replay).",
+   "fallback_cost": "when draft.size() > n_rs_seq server falls to full checkpoints - state copy per iteration; for ngram sizes exceeding configured depth this dominates and silently negates amortization - depth must cover max ngram draft or longer drafts clamped"
+  },
+  "5_moe_cache_interaction": "NONE by construction: replay consumes kept INPUTS to the recurrent op (kept activations within ubatch), not embeddings - no MoE/attention recompute, no expert re-reads, no streaming traffic. MoE cache eviction policy unaffected. One verification required: confirm what is stored as kept inputs is post-conv/projection local inputs of the recurrence (no hidden dependency on evicted intermediate state) - code inspection indicates this is the design (state inputs replay), but exact tensor identity should be confirmed in qwen4exp graph builder before relying.",
+  "server_integration_note": "server already implements the correct decision logic (draft.size() > llama_n_rs_seq -> checkpoint). Therefore NOT adding NGRAM_* is never incorrect - only expensive (always-checkpoint for ngram). Adding it with correct depth enables the cheap path. This is a performance/economics change, not a correctness fix - must be labeled accordingly in any PR."
+ },
+ "acceptance_checks_for_any_patch": [
+  "bitwise equality: ngram-verified continuation vs non-speculative continuous decode, same seed/prompt, multi-hundred tokens",
+  "bitwise equality across varying acceptance patterns (forced-reject adversarial prompts)",
+  "depth correctness: configured coverage >= max observed ngram draft size in server logs; assert-no-checkpoint-fallback counter in test",
+  "10-slot concurrent independence regression with rollback-active config",
+  "memory ledger: n_rows factor and input-keep bytes attributed",
+  "no change to MoE cache/expert streaming paths - verify by diff inspection"
+ ],
+ "status": "COMPLETE"
+}
