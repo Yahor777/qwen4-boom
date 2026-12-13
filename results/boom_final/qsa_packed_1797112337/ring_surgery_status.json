@@ -40,12 +40,14 @@
  "anchored_layout_progress": {
   "root_cause_confirmed": "pool index realignment after eviction - sq.cells rebuilt over retained positions only",
   "fix_landed": "position-anchored layout with sentinel placeholders + pos_min_anchored + arena sizing decoupled from ring kv_size (kv_size_pool member, live_total consistent)",
-  "validation_state": "arena exhaustion FIXED (exit 0 at long prefill); pre-eviction pooled rows bitwise identical; full eviction-time bitwise validation BLOCKED on capture path: llama-cli hits state_write internally (fail-closed assert fires as designed), perplexity needs 2x ctx tokens",
+  "validation_state": "capture hook ported into llama-completion (build clean, no state_write conflict); eviction-active pooled capture acquired BUT ring vs base records do not align 1:1 - pool regrouping under eviction changes per-ubatch new-pool counts and shapes [(128,1) vs (128,129) etc], so record-wise bitwise comparison is invalid without position-keyed alignment; residual eviction-active inexactness NOT yet isolated",
   "remaining_divergence": "long-prefill decode still diverges in final generated tokens - either residual layout bug or capture-needed pooled comparison; NOT yet root-caused",
   "next_steps": [
    "port capture hook into llama-completion or neutralize cli internal state_write in ring diagnostic",
    "compare full pooled series eviction-active",
    "validate rollback probes still pass"
-  ]
+  ],
+  "open_defect": "eviction-active path still diverges in final generated tokens; anchor+arena fixes landed and no-eviction/long-prefill stability improved (exit 0) but exactness unproven; next: position-keyed pooled comparison or probe instrumentation inside kpool_layout_update",
+  "honest_status": "WIP diagnostic, exactness NOT achieved, do not use for any memory claim"
  }
 }
