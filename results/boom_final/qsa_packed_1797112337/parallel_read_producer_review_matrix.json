@@ -1,0 +1,72 @@
+{
+ "artifact": "parallel_read_producer_review_matrix.json",
+ "created_utc": "2026-12-13T13:30:28Z",
+ "lane": "exact review/acceptance matrix for forthcoming bounded parallel-read producer patch against rollup v6 (1794cf278df35ee8). Preparation only - NOT implementation.",
+ "base_documents": [
+  "threaded_producer_streaming_audit.json (bf439349)",
+  "streamed_expert_upload_sync_contract.json (4bfd8e84)",
+  "v6 pipeline structure: 2 pinned stage buffers + ggml_backend_event per stage, single-device requirement, fail-closed on alloc failure when pipeline requested"
+ ],
+ "sections": {
+  "A_positional_reads_and_handles": [
+   "A1 each producer thread reads through either its own dedicated FILE*/HANDLE or pread/ReadFile+OVERLAPPED positional IO; shared FILE* fseek+fread across threads is REJECT (positional state race even under mutex if any non-pacer code path bypasses the same mutex)",
+   "A2 if a single shared llama_file is retained, every read path (including direct-IO aligned chunks AND fallback buffered path) must be inside the same mutex; verify no direct pimpl->read_raw bypass",
+   "A3 file offset arithmetic identical to v6 serial path: source.offset + expert*expert_size, same overflow guards, same bounds checks - diff must show these checks unchanged or stricter",
+   "A4 per-thread handles opened with same flags as v6 (FILE_FLAG_NO_BUFFERING for dio mode where applicable); Windows handle inheritance/sharing modes unchanged; handles closed exactly once, close-on-exception safe"
+  ],
+  "B_central_pacer_ledger_semantics": [
+   "B1 ggml_boom_pace_read_request is called BEFORE issuing each physical read, exactly once per physical request, never per logical chunk duplication - rate semantics unchanged: pacer charges physical request bytes incl alignment padding",
+   "B2 pacer mutex serializes issuance order but must NOT serialize the blocking read itself - inspect whether ReadFile is inside or outside pacer critical section: v6 serial holds issue_mutex across ReadFile (correct for QD1); producer patch MUST move blocking read outside the shared issuance mutex or per-thread serialization silently reimposes QD1 (defeats purpose). REQUIRE explicit evidence",
+   "B3 io ledger counters (atomic) remain exact: logical/system request/returned bytes identical for same workload serial-vs-producer; paced_wait_nanoseconds attribution documented when multiple threads wait",
+   "B4 LLAMA_BOOM_IO_MAX_BPS validation unchanged; fail-closed throw behavior identical"
+  ],
+  "C_direct_io_fallback_closure": [
+   "C1 direct-IO alignment requirements verified per producer thread: destination stage buffers already aligned in v6 (stream_stage_alignment max over files); producer must not introduce smaller-aligned intermediate copies",
+   "C2 fallback closure: when direct read fails or alignment probe fails, fallback events counter increments and behavior matches v6 fail-closed vs fallback policy EXACTLY; no producer-specific silent degradation",
+   "C3 partial reads (nread < requested) handled with same loop semantics as v6 serial path"
+  ],
+  "D_windows_handle_correctness": [
+   "D1 synchronous ReadFile on same HANDLE from multiple threads is positionally unsafe (shared file pointer) - producer design on Windows must use either one HANDLE per thread (CreateFile per thread) or OVERLAPPED with explicit offsets; check which, verify correctness of the chosen path",
+   "D2 no use of GetLastError across thread boundaries: error capture must be thread-local immediate (v6 pattern of save/restore SetLastError inside lock must not leak across threads)",
+   "D3 handle leak check: open/close pairing exact in normal AND exception paths (RAII or explicit finally-equivalent)"
+  ],
+  "E_pinned_stage_event_completion": [
+   "E1 per sync contract C1: stage buffer reuse requires GPU-copy completion evidence - ggml_backend_event record after submit + wait/sync before REUSE of that stage index; producer patch must not weaken v6's existing event tracking",
+   "E2 multi-producer complication: if producer threads write stage[i] while main uploads stage[i-1], assignment of jobs to stage indices must be single-owner (main thread allocates index, producer only fills) - verify no two producers ever write same stage concurrently",
+   "E3 unpinned fallback path (non-pinned stream_stage vector) interacts with producer: verify unpinned path either unsupported-with-producer (fail-closed) or fully synchronized"
+  ],
+  "F_join_before_slotmap": [
+   "F1 all producer threads joined (or their completion futures consumed) BEFORE slot_map upload is submitted - no exception",
+   "F2 exception in any producer propagates before slot_map publication; partial fills never published (contract E1/E4)",
+   "F3 join ordering deterministic: results assembled in job order independent of completion order (or explicitly verified order-insensitive because each job writes disjoint expert slots)"
+  ],
+  "G_output_equality": [
+   "G1 exact byte equality test: same model+prompt+seed, serial vs producer mode - generated token sequence bitwise identical (FNV/SHA of output)",
+   "G2 stream_upload_fnv1a64 hash (v6 built-in) identical serial vs producer for same miss sequence - strong ordering-independence evidence of uploaded content",
+   "G3 ledger equality: read bytes, hit/miss counts, upload bytes identical; only wall-time and timing distributions may differ",
+   "G4 regression baseline: existing 12/12 rollback harness + slot independence harness + determinism check all still PASS with producer mode enabled"
+  ],
+  "H_thread_ram_cpu_accounting": [
+   "H1 thread count strictly bounded: exactly 1 producer thread (or documented small N) + main; verify no unbounded pool; total active threads consistent with 2-physical-core constraint",
+   "H2 producer thread stack + per-thread buffers attributed in RAM ledger: per-thread FILE*/HANDLE, thread stack (default 1MiB Windows/8MiB linux - consider explicit smaller stack), any per-thread staging memory",
+   "H3 CPU occupancy: producer memcpy/fread CPU time attributed in pacing ledger or documented; verify no spin-wait loops (condition variable or blocking sync only)",
+   "H4 thread lifetime: created/destroyed per fill-batch or persistent - either acceptable but must be documented and leak-free across context create/destroy cycles"
+  ],
+  "I_reject_conditions_summary": [
+   "R1 shared FILE* positional reads across threads without complete mutex coverage",
+   "R2 blocking read inside shared issuance mutex (silent QD1 reimposition)",
+   "R3 slot_map publication before join",
+   "R4 stage reuse without event completion proof",
+   "R5 any change in expert selection/LRU/fill semantics (must be pure IO parallelism)",
+   "R6 threads touching ggml backend objects (contract F3: producer pure file IO only)"
+  ]
+ },
+ "minimal_test_evidence_required": [
+  "bitwise output equality serial-vs-producer (G1/G2)",
+  "ledger equality (G3)",
+  "existing regression suite unchanged-pass (G4)",
+  "negative control: injected read failure -> fail-closed before slotmap (F2)",
+  "thread count verification at runtime (H1)"
+ ],
+ "status": "COMPLETE-matrix-ready-for-review-use"
+}
