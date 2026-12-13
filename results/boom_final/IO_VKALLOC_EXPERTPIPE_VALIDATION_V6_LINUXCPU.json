@@ -1,0 +1,74 @@
+{
+  "schema": "qwen4boom.io-vkalloc-expertpipe-validation.v6",
+  "created_utc": "2026-12-13T12:40:30Z",
+  "status": "PASS_LINUX_CPU_COMPILE_APPLY_REVERSE_CONTROLLERS_PLUS_WORKER_VULKAN_T4_OPT_IN_DIAGNOSTIC_NOT_WINDOWS_RX570_TARGET_NOT_GO",
+  "rollup_patch": {
+    "path": "runtime/boom_final/patches/llama-pr65-io-vkalloc-expertpipe-rollup-v6.patch",
+    "sha256": "1794cf278df35ee8aea08970f25e711c5c5c048b83be9ee7dbe3b69a61ea8568",
+    "bytes": 75980
+  },
+  "manifest": {
+    "path": "runtime/boom_final/patches/IO_VKALLOC_EXPERTPIPE_RUNTIME_TREE_MANIFEST_V6.json",
+    "sha256": "28e7debc4916d6d0fc5cbd15f71ada92193a8b0af6e1447f621cabe728a772eb",
+    "bytes": 12308,
+    "files": 59
+  },
+  "composition": {
+    "base": "canonical llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523 plus canonical patch sha256 783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
+    "includes": "central paced I/O + GGUF accounting + Vulkan allocator ledger + default-off expert upload pipeline",
+    "expert_pipeline_patch": {
+      "path": "runtime/boom_final/patches/llama-pr65-expert-upload-pipeline-v3.patch",
+      "sha256": "5649a7151539bb5d079605c17eadf4dc6a569d9983491da7aa8fe52559cd3760",
+      "bytes": 18162,
+      "preimage_moe_cache_sha256": "486036f5b41ced741400bb19b3a228acbb3cb699164baba00313ce454a72ca5f",
+      "patched_moe_cache_sha256": "d358f04a78cd8b55bc81f822db26428a8e2d9f531a8ca151263c7e73a4f0f738"
+    },
+    "expert_pipeline_validation": {
+      "path": "results/boom_final/expert_upload_pipeline/expert_upload_pipeline_validation_v3.json",
+      "sha256": "efe5a475a1de435c27ee6aab8f0cba72f2cfa5e62df279e1ad7d970b8a5ba5fe"
+    }
+  },
+  "coordinator_independent_validation": {
+    "rollup_git_apply_check": "PASS on fresh canonical patched tree copy",
+    "rollup_git_apply": "PASS on fresh canonical patched tree copy",
+    "rollup_reverse_dry_run": "PASS",
+    "manifest_file_hash_comparison": "PASS 59/59 files exact",
+    "dead_duplicate_owner_pacer_header_absent": "PASS",
+    "pipeline_v3_apply_check": "PASS against rollup-v5 llama-moe-cache preimage",
+    "pipeline_v3_forward_hash": "PASS d358f04a78cd8b55bc81f822db26428a8e2d9f531a8ca151263c7e73a4f0f738",
+    "pipeline_v3_reverse_check": "PASS",
+    "linux_cpu_compile": "PASS cmake --build /tmp/llama-combinedbuild --parallel 8 --target llama-cli llama-server, rc0 after applying v3 to v5 tree",
+    "local_vulkan_compile": "NOT_RUN missing Vulkan dev headers/glslc on coordinator VM; worker Vulkan compile PASS is diagnostic evidence"
+  },
+  "worker_vulkan_t4_diagnostic": {
+    "status": "PASS_AS_OPT_IN_T4_DIAGNOSTIC_NOT_GO_NOT_TARGET",
+    "baseline_mean_tok_s": 2.9233333333333333,
+    "pipeline2_mean_tok_s": 3.47,
+    "mean_speedup_ratio": 1.1870011402508553,
+    "stdout_exact": true,
+    "upload_fnv1a64_exact": "50e80d40f1408763",
+    "read_requests_exact": 4805,
+    "logical_read_upload_bytes_exact": 3299450880,
+    "hits_misses_exact": "1972 hits / 2441 misses in both configurations",
+    "corrected_pipeline2_n12_seconds": {
+      "read": 4.622358378,
+      "true_submit": 0.038602131,
+      "event_sync": 0.137426427
+    },
+    "corrected_baseline_unpinned_true_submit_seconds": 1.852033516,
+    "interpretation": "speedup attribution is removal of unpinned synchronous staging plus disk/upload overlap; remaining dominant expert-streaming term is disk read, not submit batching"
+  },
+  "target_use": {
+    "default": "LLAMA_BOOM_EXPERT_STREAM_PIPELINE remains OFF unless -ExpertStreamPipeline is explicitly passed to start.ps1",
+    "ram_cost": "2 pinned stage buffers, measured 2,100,224B at Linux alignment512; worst default 1MiB stage/4096 alignment 2,121,728B; counts against RAM gate",
+    "device_cost": "no extra device-side bank memory",
+    "multi_gpu": "fails closed unless exactly one GPU device",
+    "windows_rx570_evidence": "ABSENT before owner/ChatGPT/KaroX target run"
+  },
+  "limitations": [
+    "Linux/T4/cloud evidence is never RX570/Windows target evidence",
+    "pipeline does not reduce compulsory expert bytes and cannot by itself reach 100 accepted tok/s",
+    "fixed prompt diagnostic is a correctness control, not a production quality evaluation",
+    "mmap/page-fault traffic remains outside central I/O ledger; PDH physical-disk telemetry remains mandatory"
+  ]
+}

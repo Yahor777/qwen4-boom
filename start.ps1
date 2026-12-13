@@ -27,9 +27,10 @@ param(
     [long]$IoStageBytes = 8388608,
     [long]$MaxGpuDedicatedUsageBytes = 8053063680,
     [switch]$DisableStreamExperts,
+    [switch]$ExpertStreamPipeline,
     [switch]$AllowUnguarded,
     [string]$GuardOutputDir = 'E:\qwen4-boom-assistant\start_guard',
-    [string]$ExpectedAdditionalPatchSha256 = '45aab6a5c42706a93845646abd89272fc016aee1cd9fa802dffc41940b440622',
+    [string]$ExpectedAdditionalPatchSha256 = '1794cf278df35ee8aea08970f25e711c5c5c048b83be9ee7dbe3b69a61ea8568',
     [string]$PhysicalDiskInstance = '2 E:'
 )
 
@@ -158,6 +159,13 @@ if ($streamExperts) {
     }
 }
 
+if ($ExpertStreamPipeline) {
+    if (-not $streamExperts) { throw '-ExpertStreamPipeline requires streamed experts.' }
+    $env:LLAMA_BOOM_EXPERT_STREAM_PIPELINE = '1'
+} else {
+    Remove-Item Env:LLAMA_BOOM_EXPERT_STREAM_PIPELINE -ErrorAction SilentlyContinue
+}
+
 if ($IoMaxBps -gt 0) {
     $env:LLAMA_BOOM_IO_MAX_BPS = "$IoMaxBps"
 } else {
@@ -171,7 +179,7 @@ if ($IoStageBytes -gt 0) {
 
 Write-Output "STARTING_QWEN4_BOOM_FINAL_CANDIDATE profile=$($profile.profile_id) status=$($profile.status)"
 Write-Output "parallel=$Parallel context_per_slot=$ContextPerSlot total_context=$totalContext gpu_layers=$GpuLayers port=$Port threads=$Threads batch=$Batch ubatch=$MicroBatch"
-Write-Output "load_mode=$LoadMode stream_experts=$streamExperts moe_cache_mib=$MoeCacheMiB io_max_bps=$IoMaxBps physical_disk_max_bps=$PhysicalDiskMaxBps io_stage_bytes=$IoStageBytes cache_k=$CacheTypeK cache_v=$CacheTypeV guarded=$(-not $AllowUnguarded)"
+Write-Output "load_mode=$LoadMode stream_experts=$streamExperts expert_stream_pipeline=$ExpertStreamPipeline moe_cache_mib=$MoeCacheMiB io_max_bps=$IoMaxBps physical_disk_max_bps=$PhysicalDiskMaxBps io_stage_bytes=$IoStageBytes cache_k=$CacheTypeK cache_v=$CacheTypeV guarded=$(-not $AllowUnguarded)"
 if ($CacheTypeK -ne 'f16' -or $CacheTypeV -ne 'f16') {
     Write-Output 'cache quantization reduces memory but has nonzero production distribution change and unproven quality ranking; it is not production-lossless or RELEASE_GO evidence'
 }
