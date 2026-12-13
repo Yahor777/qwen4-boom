@@ -1,6 +1,6 @@
 {
   "schema": "qwen4boom.pr67-canonical-qsa-validation.v1",
-  "created_utc": "2026-12-13T00:01:36.178805Z",
+  "created_utc": "2026-12-13T00:24:59.823877Z",
   "integration_branch_observed_head": "1c7b622",
   "source_state": "pristine llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523 + canonical PR67 full patch + worker v4",
   "patch_layering": {
@@ -79,7 +79,8 @@
     "canonical_q3k_mmid_operator_controls": {
       "cpu": "PASS 16/16",
       "vulkan_polarislike_t4": "PASS 16/16 non-target",
-      "note": "same q3_K MUL_MAT_ID control set as previous PR65 validation"
+      "note": "same q3_K MUL_MAT_ID control set as previous PR65 validation",
+      "cuda_t4": "PASS 13/13 non-target"
     },
     "production_qsa_memory_10x131072_canonical": {
       "result": "PASS allocation/memory introspection probe with n_batch=16,n_ubatch=8,n_seq=10,ctx_seq=131072",
@@ -92,6 +93,23 @@
       "recurrent_memory_buffer_bytes": 661585920,
       "qsa_indexer_memory_buffer_bytes": 4194355200,
       "strict_memory_interpretation": "128K x10 context state alone is about 29.73 GiB RSS delta / 25.00 GiB attention buffers, far above the <=2 GiB total attributable RAM budget before model/runtime memory; strict memory gate FAIL for current architecture/layout"
+    },
+    "production_exact_fallback_cuda_canonical": {
+      "result": "PASS hostcache-vs-streamed same-backend bitwise parity on canonical latest+v4 CUDA build",
+      "generated_ids": [
+        20,
+        271,
+        40,
+        2688
+      ],
+      "logits_equal": true,
+      "case_equal": true,
+      "hostcache_raw_sha256": "ad76814a21d9018185d927e42ba222458dfd441268bea84855a824b12e196f28",
+      "streamed_raw_sha256": "befb2b2ea675f911f6d2472f014c566398a7b21a5e82aa468513bc21dba30de7",
+      "hostcache_wall_seconds": 33.41350054740906,
+      "streamed_wall_seconds": 12.993310689926147,
+      "wall_note": "single correctness capture on shared cloud VM, diagnostic only and not target performance evidence",
+      "backend_control": "CUDA T4 portability control only; never RX570 evidence"
     }
   },
   "performance_cloud_cpu_nontarget": {
@@ -342,10 +360,82 @@
     "production_qsa_memory_10x131072_b16.stderr.log.gz": {
       "sha256": "57e4b2b5313f437da389ec56dc7af3b09560ad5e5a79e51052273f6e4124a909",
       "size_bytes": 11316
+    },
+    "production_cuda_hostcache_raw.json.xz": {
+      "sha256": "cd4e712f0d2eddb4bd9bc0d6d7a4169b4b9060e60f7dc856fa1424c12c52baad",
+      "size_bytes": 5810928
+    },
+    "production_cuda_streamed_raw.json.xz": {
+      "sha256": "7ff3c38ffeb8ab9abb61e425da10c4ac93776e01b350811b95dbe8bd421e08aa",
+      "size_bytes": 5811832
+    },
+    "production_cuda_parity_summary.json": {
+      "sha256": "5c17be04c3ca05285babcfada2858bd31770c37d672a03584c4710344dd603a0",
+      "size_bytes": 1353
+    },
+    "production_cuda_hostcache_ledger.json": {
+      "sha256": "0b27eaf2122b082e77d0c060be21dd37dd11d413acda06e328389a3399249534",
+      "size_bytes": 1395
+    },
+    "production_cuda_streamed_ledger.json": {
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    "production_cuda_failclosed.stdout.json": {
+      "sha256": "7b0f45050c4b23b875c4cc6a467f10d39ec312ecaf61fdd3ae9665b84a51c29e",
+      "size_bytes": 63
+    },
+    "production_cuda_failclosed.stderr.log.gz": {
+      "sha256": "fb594f56f09ff13fadde03c9194ee9cb97ff1f129d0e1ede16c80574167f6a37",
+      "size_bytes": 12766
+    },
+    "production_cuda_failclosed_ledger.json": {
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    "test_backend_ops_cuda_q3k_mmid.out.gz": {
+      "sha256": "9850a0f9615d50da56ecdefa2baf7657540a4d2da0a9e949a6ed133736ff9656",
+      "size_bytes": 508
+    },
+    "../compressed_expert_negative_synthesis.json": {
+      "sha256": "1343c8a5b4891086b6166e297255b6be571179185c274c461fe76580c58011bf",
+      "size_bytes": 6525
+    },
+    "persistent_context_memory_scaling.json": {
+      "sha256": "c6f614212d8bf8cb42647c17f77e690983da445d10e049d05e1d89ba284e361c",
+      "size_bytes": 1449
+    },
+    "production_vulkan_wave10_smoke.json": {
+      "sha256": "7c71b7d4a606272bc36adc6314d0fbe660084dcf46c6bc5cdc6938f9aff4a0be",
+      "size_bytes": 13079
+    },
+    "production_vulkan_wave10_io_ledger_initial.json": {
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    "production_vulkan_wave10_utilization_sample.json": {
+      "sha256": "11c9658eb149e0c93581d1bf7dbc919c0d9b5f2802bdc9ac794b0aeb838ac1cf",
+      "size_bytes": 803
+    },
+    "production_vulkan_wave10_server.log.gz": {
+      "sha256": "fb5847d717f27464e008094dcc02ce5398bcba182684cb7e3c0e2081d8b1cf11",
+      "size_bytes": 3357
+    },
+    "production_vulkan_wave10_probe.stdout": {
+      "sha256": "4ac03adf9dde132ad7ebfa975da12974a545231a7f838202ac9f8663fccec73f",
+      "size_bytes": 345
     }
   },
   "fault_injection": {
     "production_exact_fallback_vulkan_canonical": {
+      "result": "PASS fail-closed after injected streamed read fault",
+      "first_decode_rc": -4,
+      "second_decode_rc": -4,
+      "injection_after_reads": 770,
+      "initial_streamed_reads_before_injection": 770,
+      "harness_stdout_sha256": "7b0f45050c4b23b875c4cc6a467f10d39ec312ecaf61fdd3ae9665b84a51c29e"
+    },
+    "production_exact_fallback_cuda_canonical": {
       "result": "PASS fail-closed after injected streamed read fault",
       "first_decode_rc": -4,
       "second_decode_rc": -4,
@@ -377,6 +467,16 @@
     "canonical_pr67_v4_backend_ops": {
       "cpu_test_backend_ops": "abab2f3997143807c0dd304cac79bef9c36e6471865e5e656e258fec7687b735",
       "vulkan_test_backend_ops": "b3b6d7839ee02d8cf00b4abdfe9fa8af13f89dec81864bfafd4fe41f976cede7"
+    },
+    "canonical_pr67_v4_cuda": {
+      "llama-server": "6dbc0b29e83822640b0a63b7cb40ecc45eb8bc8c643c21be6c109d8727c689d5",
+      "libllama.so.1.1.0": "414ec582733207c0c70ee4d48cb561a3b6c71c25dc5bed5e057334b2c171fd0a",
+      "libggml-cpu.so.1.1.1": "8723b00d919c70fab01b074b1e4c4afc87ffaea215cdf72223111bb93ff932d1",
+      "libggml-cuda.so.1.1.1": "207b22ae183609513be2893d9a197e0f87a5e99dc3a4476d39b6c7a33d94dfee",
+      "test-backend-ops": "86786935474699c45d5900f82104041dcb05e74aec04f8a23fcaca3c9244907b",
+      "forced_logits": "f6b96feefda6b268fe5a8dbf2b064cace12231363ac0460edae44dbd165b3b34",
+      "test_decode_failclosed": "5cc672857f83d2efac136f714e6782bbad62d6e4152c6a4fe7648ea9db65c66c",
+      "link_note": "final build required LIBRARY_PATH/LD_LIBRARY_PATH for cu13 lib64 transitive libcudart/libcublas; initial link without those vars failed"
     }
   },
   "execution_cost": {
@@ -393,6 +493,37 @@
       "max_process_gpu_memory_mib": 2858,
       "content_sha256": "70b58f68fcafd04315d2c9cd307c989b29f66012cbf08836ace8bac4ea190cd7",
       "non_target_boundary": "Linux/T4 Vulkan polarislike only, not Windows/RX570; byte counters exactly reproduce previous current-PR65 clean probe"
+    }
+  },
+  "synthesis": {
+    "compressed_expert_negative": "../compressed_expert_negative_synthesis.json"
+  },
+  "memory_scaling": {
+    "persistent_context": "persistent_context_memory_scaling.json"
+  },
+  "concurrency": {
+    "production_exact_fallback_vulkan_wave10_smoke": {
+      "result": "PASS server functional smoke with ten HTTP-overlapping requests and all max-token completions; strict performance/resource gates FAIL/non-target",
+      "non_target": "cloud Linux/T4 Vulkan polarislike, not RX570",
+      "context": 2048,
+      "parallel": 10,
+      "logical_n_batch": 16,
+      "physical_n_ubatch": 8,
+      "max_tokens": 8,
+      "wall_seconds": 323.7504463160003,
+      "max_observed_overlap": 10,
+      "full_parallel_overlap_seconds": 129.30523222599732,
+      "completion_tokens_total": 80,
+      "aggregate_accepted_output_tokens_per_second": 0.24710390645119015,
+      "single_request_end_to_end_tps_min": 0.024711027281058846,
+      "ttft_seconds_max": 318.4950139229986,
+      "process_io_read_bytes_delta": 98003371520,
+      "physical_disk_read_bytes_delta_upper_bound": 196006743040,
+      "process_peak_rss_bytes": 2911174656,
+      "process_peak_rss_gib": 2.71124267578125,
+      "sampled_process_vram_mib": 3474,
+      "vram_sample_note": "single nvidia-smi sample during active wave; not continuous peak and not RX570",
+      "important_limitation": "HTTP overlap/assigned slots do not prove strict ten active long-context requests at target performance; this tiny smoke already exceeds RAM/VRAM/SSD budgets"
     }
   }
 }

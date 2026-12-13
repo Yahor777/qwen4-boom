@@ -1,0 +1,35 @@
+{
+  "schema": "qwen4boom.persistent-context-memory-scaling.v1",
+  "created_utc": "2026-12-13T00:04:58.927945Z",
+  "source_measurement": "production_qsa_memory_10x131072_b16.json canonical PR67+v4 exact production fallback CPU mmap memory probe",
+  "measured_cells": 1310720,
+  "attention_k_plus_v_bytes_per_context_cell": 20480,
+  "qsa_indexer_bytes_per_context_cell": 3200,
+  "linear_context_state_bytes_per_context_cell": 23680,
+  "fixed_recurrent_or_hybrid_bytes": 661585920,
+  "projections": {
+    "128k_x1": {
+      "cells": 131072,
+      "linear_state_bytes": 3103784960,
+      "plus_recurrent_bytes": 3765370880
+    },
+    "128k_x10": {
+      "cells": 1310720,
+      "linear_state_bytes": 31037849600,
+      "plus_recurrent_bytes": 31699435520
+    },
+    "1m_x1": {
+      "cells": 1048576,
+      "linear_state_bytes": 24830279680,
+      "plus_recurrent_bytes": 25491865600
+    },
+    "1m_x10": {
+      "cells": 10485760,
+      "linear_state_bytes": 248302796800,
+      "plus_recurrent_bytes": 248964382720
+    }
+  },
+  "strict_budget_bytes": 2147483648,
+  "max_total_context_cells_within_2gib_linear_state_only": 90687,
+  "interpretation": "even one 128K sequence uses about 2.89 GiB linear context state before model/runtime memory; one 1M sequence uses about 23.13 GiB; ten 128K sequences use about 28.94 GiB linear state plus fixed recurrent state. Current layout cannot satisfy <=2 GiB attributable RAM regardless of expert streaming."
+}

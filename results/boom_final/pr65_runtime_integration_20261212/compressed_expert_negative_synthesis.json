@@ -1,0 +1,127 @@
+{
+  "schema": "qwen4boom.compressed-expert-negative-synthesis.v1",
+  "created_utc": "2026-12-13T00:10:07.370852Z",
+  "scope": "worker synthesis of existing layer-10 diagnostics; not a new quality gate and not target-hardware evidence",
+  "dynamic_channel_exact_oracle": {
+    "k64_active_param_fraction": 0.125,
+    "k64_mixture_rel_mean": 0.4230460226535797,
+    "k128_active_param_fraction": 0.25,
+    "k128_mixture_rel_mean": 0.2784237265586853,
+    "k256_active_param_fraction": 0.5,
+    "k256_mixture_rel_mean": 0.11547029763460159,
+    "interpretation": "even exact oracle dynamic channel selection has large local mixture error at byte reductions of 4x-8x; this does not prove downstream quality preservation"
+  },
+  "dynamic_channel_probe_predictor": {
+    "arch": "mlp",
+    "rank": 128,
+    "k64_oracle_recall": 0.4007694721221924,
+    "k64_probe_mixture_rel_mean": 0.6339064836502075,
+    "k64_oracle_mixture_rel_mean": 0.44095155596733093,
+    "interpretation": "trainable low-rank probe loses most exact-oracle channel recall at k64 and is much worse than the already-poor oracle, so no deployable sparse-selection evidence"
+  },
+  "small_downstream_oracle_control": {
+    "baseline_full512_ppl": 3.3999,
+    "uniform_k128_ppl": 3.6177,
+    "boundary": "llama-perplexity c512 chunks2 t2/t3 no warmup; selection is exact hidden-magnitude oracle after full gate/up computation; does not reduce weight traffic",
+    "interpretation": "small paired diagnostic shows mild downstream degradation for exact hidden-oracle truncation, but the oracle computes full gate/up first and therefore does not reduce most weight traffic; it is not a runtime/sparse bytes proof"
+  },
+  "optimistic_dynamic_cache_bound": {
+    "strict_budget_mb_per_token_at_100toks_100MBs": 1.0,
+    "interpretation": "even with oracle future cache and quality unproven, same-topology topn8 k64 miss traffic remains about 3.33 MB/token and architecture-altered topn4 remains about 2.11 MB/token, both above the 1 MB/token strict budget before dense/head/PLE/attention costs",
+    "architecture_altered_topn4_best_row": {
+      "trace": "/home/ubuntu/repos/qwen4-boom/results/boom_final/traces/rx570_cache512_long256_2250.mct",
+      "topn": 4,
+      "effective_channels_per_expert": 64,
+      "traffic_fraction_vs_full_expert": 0.125,
+      "capacity_mib": 512,
+      "oracle_miss_mb_per_token": 2.1090887307654613,
+      "oracle_demand_mb_per_token": 22.3813340546898,
+      "byte_hit_rate": 0.9057657275651305,
+      "decode_tokens_est": 255.075
+    },
+    "same_topology_topn8_best_row": {
+      "trace": "/home/ubuntu/repos/qwen4-boom/results/boom_final/traces/rx570_cache512_long256_2250.mct",
+      "topn": 8,
+      "effective_channels_per_expert": 64,
+      "traffic_fraction_vs_full_expert": 0.125,
+      "capacity_mib": 1536,
+      "oracle_miss_mb_per_token": 3.3331516142311086,
+      "oracle_demand_mb_per_token": 44.7626681093796,
+      "byte_hit_rate": 0.9255372444268424,
+      "decode_tokens_est": 255.075
+    }
+  },
+  "shared_basis_training_pilot": {
+    "rows": [
+      {
+        "rank": 256,
+        "core_params_per_expert": 196608,
+        "approx_full_gateupdown_params_per_expert": 3145728,
+        "param_reduction_vs_full_approx": 16.0,
+        "final_test_rel": 0.7371781468391418,
+        "final_train_rel": 0.5225257277488708
+      },
+      {
+        "rank": 384,
+        "core_params_per_expert": 442368,
+        "approx_full_gateupdown_params_per_expert": 3145728,
+        "param_reduction_vs_full_approx": 7.111111111111111,
+        "final_test_rel": 0.7283650636672974,
+        "final_train_rel": 0.4440721869468689
+      },
+      {
+        "rank": 512,
+        "core_params_per_expert": 786432,
+        "approx_full_gateupdown_params_per_expert": 3145728,
+        "param_reduction_vs_full_approx": 4.0,
+        "final_test_rel": 0.7575286626815796,
+        "final_train_rel": 0.4548453688621521
+      }
+    ],
+    "interpretation": "rank256-512 shared/latent expert pilots retain large test relative error about 0.73-0.76 at only 4x-16x parameter reduction; no quality-preserving shared-computation evidence"
+  },
+  "block_sparse": "separate worker H-speed pilot already falsified static block deletion: even optimistic heldout oracle quality error 0.516-0.609 at 75% retention and about 1.0 at strict-relevant 3.125%, while bytes remained >4.7 MB/output under impossible-perfect batch16",
+  "sources": {
+    "dynamic_mixture": {
+      "path": "results/boom_final/dynamic_sparse_experts/dynamic_mixture_error_l10.json",
+      "sha256": "665be6f1c726336b38282feaecd9702e5ad94b4c36ed2f7bde6ac2518bbb1ec2",
+      "size_bytes": 929
+    },
+    "dynamic_probe": {
+      "path": "results/boom_final/dynamic_sparse_experts/dyn_score_hybrid_mlp_r128.json",
+      "sha256": "914c97a8c73d9da3b78fd5e7a802c83b93d5de2a2e3ac82d9b4f96cc85986cfc",
+      "size_bytes": 7458
+    },
+    "dynamic_downstream": {
+      "path": "results/boom_final/dynamic_sparse_experts/dynamic_hidden_topk_downstream_l10diag.json",
+      "sha256": "7051c6c6d242a1cc9f40684df66f3f7d01e921e9faa1dd1a13243c5db3814ea4",
+      "size_bytes": 3054
+    },
+    "dynamic_cache": {
+      "path": "results/boom_final/dynamic_sparse_experts/dynamic_channel_cache_bounds.json",
+      "sha256": "ce004c55c161ed117d80e29a9cfc0798c79a9b1b156a9c9631ebdb49c32025b9",
+      "size_bytes": 11101
+    },
+    "shared256": {
+      "path": "results/boom_final/shared_basis_l10_t4/l10_r256_ep400_lr3e3_aux015.json",
+      "sha256": "e10e90d7bb5dd6ce9db5105d53a5738e3f58795ae6f6df0016ecba22edabf599",
+      "size_bytes": 10685
+    },
+    "shared384": {
+      "path": "results/boom_final/shared_basis_l10_t4/l10_r384_ep400_lr3e3_aux015.json",
+      "sha256": "6d93548fa6d5f457c6f2c1f65d64315aceb79d718c2fa2eb97c056f4bf9bfe5d",
+      "size_bytes": 10711
+    },
+    "shared512": {
+      "path": "results/boom_final/shared_basis_l10_t4/l10_r512_ep400_lr3e3_aux015.json",
+      "sha256": "fd7b2320c3add1a7548894c6df974d3d8138edf48bb87806f88a89c5ef99eb8f",
+      "size_bytes": 10686
+    },
+    "blocksparse": {
+      "path": "results/boom_final/blocksparse_experts/DECISION.md",
+      "sha256": "a81b3656119e320241188e72e06b4e6dfa6f1d9893ca1af56855854f89c3be50",
+      "size_bytes": 11412
+    }
+  },
+  "overall_negative_conclusion": "no measured compressed expert/shared-structure direction currently offers simultaneous order-of-magnitude active-byte reduction and BF16-like quality evidence; runtime integration remains the useful deliverable rather than another kernel/cache sweep"
+}

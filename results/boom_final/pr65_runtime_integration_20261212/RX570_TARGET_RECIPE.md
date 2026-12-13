@@ -132,6 +132,8 @@ Canonical PR67+v4 constraint: при `--parallel 10` нельзя использ
 
 Minimum concurrency evidence: `overlap.max_observed_overlap == 10`, nonzero `full_parallel_overlap_seconds`, all 10 completions valid, plus aggregate and per-request accepted output tok/s. Это не заменяет stricter quality/latency criteria.
 
+Cloud/Linux/T4 canonical smoke уже выполнен только как non-target control: tiny `-c2048`, 8 completion tokens/request, все 10 завершились, но aggregate был `0.247 accepted tok/s`, peak RSS `2,911,174,656 B`, process reads `98,003,371,520 B`, sampled process VRAM `3474 MiB`. Поэтому даже successful completion на RX570 не будет acceptance PASS без одновременного прохождения resource/speed gates.
+
 ## Интерпретация
 
 - Любой результат на T4/cloud является только portability/correctness evidence, не RX570.
