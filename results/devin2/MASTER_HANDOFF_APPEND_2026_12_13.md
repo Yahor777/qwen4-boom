@@ -140,3 +140,9 @@ Results: POSITIVE. Control f16/f16 bit-exact baseline (validation chain). q8K/f1
 Exact prompt: exact byte/package/RAM deltas for blk40 draft expert upgrades (gu q3/dn q4, both q3, both q4, hc_head), whether acceptance measurable cheaply with external draft before 19GB rewrite.
 
 Results: both_q3 +90.2MB fits (headroom 94.7MB after), gu_q3+dn_q4 +126.7MB fits (58.2MB after), both_q4 exceeds cap by 14.9MB. Acceptance measurable cheaply: external draft exact-transferable (acceptance depends only on p_draft vs p_target), plus zero-runtime offline screen first. devin2 asymmetry finding (down more sensitive) supports weighting upgrade toward down. Artifact BLK40_DRAFT_UPGRADE_ARITHMETIC.json sha256 d81b03bcb644feee0f9b564902f11b11d2f54dac04ac36fe1276a0f0ea74647d.
+
+## 2026-12-14 MTP draft quant agreement screen (coordinator prompt 00:00 UTC+1 + correction 00:08)
+
+Exact prompt: offline zero-runtime q2 vs q3/q4 blk40 draft output-agreement screen on captured trunk hidden states; close if identical, else report external probe needed and stop. Correction: blk40 resident — no SSD traffic framing.
+
+Results: MATERIALLY DIFFERENT. MTP source already local (HF snapshot mtp.* BF16). q2 mixture relerr 0.516/cos 0.88, q3 0.266/0.966, q4 0.124/0.992. Lane does not close; external probe spec delivered (standalone small draft ggufs, acceptance probe machinery); stopped for coordinator decision. Artifact MTP_DRAFT_QUANT_AGREEMENT_SCREEN.json sha256 861334944abc2e8f9e9aad24fa0625d72440fd05e7d9ac149c0c613a85b9631a.
