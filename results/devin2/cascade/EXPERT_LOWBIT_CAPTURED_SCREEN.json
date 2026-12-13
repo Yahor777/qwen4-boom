@@ -1,0 +1,180 @@
+{
+ "schema": "qwen4-boom.expert-lowbit-captured-screen.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "method": {
+  "scope": "layer0, top-24 frequency experts, up to 256 captured rows/expert, exact outputs vs BF16-exact reference weights (sha-verified extraction pilot/layer0_experts.pt)",
+  "quantization": "original BF16 weights (NOT requant diagnostic) via ggml quant_roundtrip_tool; iq types with genuine imatrix built from captured activations (imx_gu: mean x^2 per input dim over 25856 rows; imx_dn: mean hidden^2 over 10846 routed rows, top24 experts)",
+  "sensitivity_check": "screen discriminates 10x dynamic range (0.033-0.330) with monotone ordering \u2014 sensitive enough for triage",
+  "tooling": "iq1_m NOT in ggml build \u2014 explicit tooling gap; iq1_s/iq2_xxs/iq2_xs available with imatrix; q_K types imatrix-free"
+ },
+ "results_weighted_relL2sq": {
+  "prodq3_requant": {
+   "weighted": 0.03328,
+   "p90_rows": 0.08322
+  },
+  "all_q2": {
+   "weighted": 0.12447,
+   "p90_rows": 0.3299
+  },
+  "guq2_dnq3": {
+   "weighted": 0.06489,
+   "p90_rows": 0.25664
+  },
+  "guq3_dnq2": {
+   "weighted": 0.09337,
+   "p90_rows": 0.15312
+  },
+  "all_iq2xxs": {
+   "weighted": 0.15931,
+   "p90_rows": 0.36769
+  },
+  "all_iq1s": {
+   "weighted": 0.32968,
+   "p90_rows": 0.81569
+  }
+ },
+ "byte_accounting_per_expert_read_verified": {
+  "q3_K": 1351680,
+  "q2_K": 1032192,
+  "iq2_xxs": 811008,
+  "iq1_s": 614400,
+  "note": "quantized sizes match coordinator EXPERT_LOWBIT_BYTE_FRONTIER ledger exactly"
+ },
+ "key_findings": [
+  "asymmetry inverted vs naive expectation: damaging gate_up (q2) costs LESS (0.065) than damaging down (0.093) \u2014 down projection is output-critical",
+  "iq2_xxs UNDERPERFORMS plain q2_K (0.159 vs 0.124) even with genuine imatrix \u2014 nonuniform lattice quantization does not pay at this bitrate locally",
+  "iq1_s catastrophic even in captured-state (0.330, p90 0.82) \u2014 downstream arm NOT justified per staged protocol; tooling for iq1_m absent entirely",
+  "even best low-bit arm guq2_dnq3 carries 2x production-level damage per layer; compounding across 40 layers makes downstream measurement decisive"
+ ],
+ "downstream_arms_selected": [
+  "all_q2 reference (running)",
+  "guq2_dnq3 best asymmetric"
+ ],
+ "downstream_arms_declined": [
+  "iq1_s/iq1_m \u2014 captured-state catastrophic + tooling gap",
+  "iq2_xxs \u2014 dominated by q2_K locally at same-save bytes"
+ ],
+ "per_expert_detail": {
+  "35": {
+   "mean": 0.05596359074115753,
+   "p90": 0.08528336137533188,
+   "n": 256
+  },
+  "100": {
+   "mean": 0.061242278665304184,
+   "p90": 0.09080573916435242,
+   "n": 256
+  },
+  "251": {
+   "mean": 0.08446067571640015,
+   "p90": 0.10803166031837463,
+   "n": 256
+  },
+  "93": {
+   "mean": 0.06864714622497559,
+   "p90": 0.0895291343331337,
+   "n": 256
+  },
+  "179": {
+   "mean": 0.06218823045492172,
+   "p90": 0.0767950564622879,
+   "n": 256
+  },
+  "43": {
+   "mean": 0.038209088146686554,
+   "p90": 0.05035242810845375,
+   "n": 256
+  },
+  "146": {
+   "mean": 0.0764986202120781,
+   "p90": 0.09604032337665558,
+   "n": 256
+  },
+  "101": {
+   "mean": 0.040453724563121796,
+   "p90": 0.05364415422081947,
+   "n": 256
+  },
+  "142": {
+   "mean": 0.04912026599049568,
+   "p90": 0.07306241244077682,
+   "n": 256
+  },
+  "209": {
+   "mean": 0.04463141784071922,
+   "p90": 0.06453682482242584,
+   "n": 256
+  },
+  "236": {
+   "mean": 0.052842557430267334,
+   "p90": 0.07671645283699036,
+   "n": 256
+  },
+  "18": {
+   "mean": 0.05983508378267288,
+   "p90": 0.07399111986160278,
+   "n": 256
+  },
+  "194": {
+   "mean": 0.04766620323061943,
+   "p90": 0.06333287060260773,
+   "n": 256
+  },
+  "5": {
+   "mean": 0.04637604206800461,
+   "p90": 0.07531419396400452,
+   "n": 256
+  },
+  "227": {
+   "mean": 0.06486840546131134,
+   "p90": 0.07967595756053925,
+   "n": 256
+  },
+  "157": {
+   "mean": 0.03739115223288536,
+   "p90": 0.05337488651275635,
+   "n": 256
+  },
+  "133": {
+   "mean": 0.10066051036119461,
+   "p90": 0.12391188740730286,
+   "n": 256
+  },
+  "237": {
+   "mean": 0.043689534068107605,
+   "p90": 0.057412952184677124,
+   "n": 256
+  },
+  "114": {
+   "mean": 0.042947158217430115,
+   "p90": 0.0637388825416565,
+   "n": 256
+  },
+  "81": {
+   "mean": 0.04454166442155838,
+   "p90": 0.06887553632259369,
+   "n": 256
+  },
+  "176": {
+   "mean": 0.034069307148456573,
+   "p90": 0.05779554322361946,
+   "n": 256
+  },
+  "111": {
+   "mean": 0.033205315470695496,
+   "p90": 0.03873860836029053,
+   "n": 256
+  },
+  "64": {
+   "mean": 0.039873216301202774,
+   "p90": 0.06000743806362152,
+   "n": 256
+  },
+  "210": {
+   "mean": 0.04892382770776749,
+   "p90": 0.0732136070728302,
+   "n": 256
+  }
+ }
+}
