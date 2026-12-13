@@ -76,3 +76,9 @@ Results: CLOSED. PCA direction confirmed but magnitude lower under strict train/
 ## 2026-12-13 router semantics audit + distillation prep (coordinator prompt 20:50 UTC+1)
 
 Audit: all offline artifacts used UNWEIGHTED expert inputs with mixture weights at output — matching pinned llama.cpp semantics; closures stand, no rerun. Distillation prep: expert-granular row surgery expressible with zero runtime changes (gate_up 1024 rows/expert, down 2048); true bottlenecked factorization blocked on gguf/kernel shapes (runtime dependency); weight-level SVD surrogate available. Minimum battery proposed. Artifact ROUTER_SEMANTICS_AUDIT_DISTILL_PREP.json sha256 359b308ba2caf0b03d3e0afdc2b762c217df476d7e7818bd0a17b5bab12fdb3f.
+
+## 2026-12-13 GPTQ activation-aware screen (coordinator prompt 20:56 UTC+1)
+
+Exact prompt: correct small GPTQ-like activation-aware quantizer for layer0 top experts, RTN vs GPTQ 2/3bit gate_up/down/combined, train/test split, compare against oracle reference thresholds; propose row-surgery diagnostic if quality-plausible, else fail-close.
+
+Results: FAIL-CLOSED. GPTQ improves RTN only 5-8% (3bit combined 0.167-0.216 vs 0.179-0.221); best case 1.8x above near-neutral reference 0.093 before 40-layer compounding. 2bit dead both methods. Bonus arithmetic: 3bit groupwise only 12% below production q3 payload — even pass offered little. Artifact GPTQ_ACTIVATION_AWARE_SCREEN.json sha256 c450ab5ac5e7d88d6226377d016b3dbc10e0c9912cce3d02c060c036bec1b210.
