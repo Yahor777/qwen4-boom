@@ -1,0 +1,34 @@
+{
+ "schema": "qwen4boom.ring-surgery-status.v1",
+ "created_utc": "2026-12-13T10:45:00Z",
+ "status": "WIP diagnostic - not canonical, not integration-ready",
+ "implemented": "llama_ring_surgery_wip.patch: conditional invariant relaxation (qwen4exp.cpp:510), indexer slot-info decoupling in ring mode (mem_idx->prepare own cells instead of copying attention slot infos - this was the SEGV root cause), env-gated kv_size/n_swa reduction, fail-closed seq_rm preflight, seq_div refusal, probe dense-skip",
+ "proven_by_tests": {
+  "no_eviction": "window 8000 at ctx 8192 - bitwise IDENTICAL long-prefill+decode output: ring machinery exact when eviction inactive",
+  "rollback_coverage_discrimination": "window 8: rollback-16 correctly REFUSED fail-closed (coverage exceeds window, state unmutated pos_after=31), rollback-24/30 accepted bitwise exact 128/128; window 16: rollback-16 accepted exact - preflight discriminates exactly by coverage as designed",
+  "append_only_short": "300-position decode bitwise identical at windows 8/16/64",
+  "memory_reduction_measured": "peak RSS delta grows with ctx: 1020KB at 4K -> 12008KB at 32K (single indexer layer synthetic, ring64) - linear scaling confirms raw row elimination; production projection 327MB->1.6MB/seq at 128Kx10layers (labeled projection)"
+ },
+ "open_defect_eviction_inexactness": {
+  "symptom": "any active eviction (window 512/1024/64 at 2000+ position prefill) produces output divergence in generated tokens; echo dominance masks position - corruption likely accumulates during prefill eviction, visible only in generation",
+  "hypotheses": "(a) raw rows read after eviction by some pool-completion or tail path not yet identified; (b) sq.cells mapping retains cells of evicted positions that pooling gather treats as valid; (c) SWA cell reuse overwrites positions whose pool grouping still references them",
+  "root_cause": "NOT yet isolated - this is the remaining core surgery",
+  "reproduction": "llama-completion -m qwen4exp-ctx32k.gguf -f xlongp.txt -n 16 --seed 1 -c 8192 with LLAMA_QSA_RING_WINDOW=64 vs baseline"
+ },
+ "dense_path": "fundamentally incompatible with ring (dense mask sized by mirrored cell space) - ring mode is packed-only, documented",
+ "serialization": "ring mode cannot restore exactly - fail-closed rejection required but NOT yet implemented at state_read/write entry",
+ "coordinator_requirements_status": {
+  "1 append-only bitwise regression production": "BLOCKED on production artifact availability (synthetic validated only)",
+  "2 rollback fail-closed proven": "DONE for preflight discrimination",
+  "3 exact RSS ledger": "DONE synthetic scaling, production pending",
+  "4 serialization versioning": "NOT done",
+  "5 no silent degradation": "PARTIAL - eviction inexactness is silent currently, must either fix or fail-closed detect",
+  "6 no strict acceptance": "honored"
+ },
+ "next_steps": [
+  "isolate eviction corruption: instrument pool gather to detect reads of evicted positions (fail-closed assert in diagnostic build)",
+  "if sq.cells stale entries are the cause: purge mapping entries on eviction or validate-before-read",
+  "serialization refusal",
+  "production regression when artifact accessible"
+ ]
+}
