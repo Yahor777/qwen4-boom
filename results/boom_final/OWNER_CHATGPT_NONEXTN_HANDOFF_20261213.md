@@ -118,8 +118,12 @@ If owner/ChatGPT chooses this second arm, use the same server settings as the pr
 
 ```powershell
 $env:LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH='1'
-# add to llama-server arguments:
-#   --spec-type draft-mtp --spec-draft-n-max 1 --spec-draft-n-min 1 --spec-draft-p-min 0.0
+# append these exact arguments to the windows_server_benchmark.py command;
+# each flag/value must be a separate --extra-server-arg item:
+#   --extra-server-arg=--spec-type --extra-server-arg=draft-mtp `
+#   --extra-server-arg=--spec-draft-n-max --extra-server-arg=1 `
+#   --extra-server-arg=--spec-draft-n-min --extra-server-arg=1 `
+#   --extra-server-arg=--spec-draft-p-min --extra-server-arg=0.0
 ```
 
 Keep `b2/ub2`, cache1024 and 800MB/s first. Only after cache1024 headroom is proven on RX570, step through cache2048, then cache3072/4096 if process VRAM remains comfortably below6GiB with vision not resident; do not jump directly to cache4096 on the owner machine. Wider nmax2 is impossible at ub2 because verification width exceeds the microbatch. Count only final accepted completion tokens; rejected drafts are not output. If MTP is not faster on RX570 or read bytes rise too much, discard this arm and keep noNextn/fallback results unchanged.
