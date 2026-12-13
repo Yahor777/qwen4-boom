@@ -1,6 +1,6 @@
 {
   "schema": "qwen4boom.io-vkalloc-validation.v4",
-  "created_utc": "2026-12-13T11:53:51Z",
+  "created_utc": "2026-12-13T12:03:01Z",
   "status": "PASS_LINUX_CPU_COMPILE_AND_APPLY_CONTROLS_PLUS_WORKER_VULKAN_SMOKE_NOT_WINDOWS_RX570_TARGET_EVIDENCE",
   "combined_patch": {
     "path": "runtime/boom_final/patches/llama-pr65-io-vkalloc-v4.patch",
@@ -55,5 +55,30 @@
     "quality": "UNVERIFIED",
     "long_context": "UNVERIFIED",
     "concurrent10": "UNVERIFIED"
+  },
+  "full_model_cpu_smoke": {
+    "status": "PASS_LINUX_CPU_SMOKE_NOT_TARGET_EVIDENCE",
+    "command": "LLAMA_BOOM_IO_RATE_LEDGER=/tmp/combined-model-ledger.json LLAMA_BOOM_IO_MAX_BPS=1400000000 LLAMA_BOOM_IO_FAIL_CLOSED=1 llama-cli -m <production q3d6 GGUF> -c 128 -b 8 -ub 8 -ngl 0 -t 4 --lazy-mode on --load-mode dio --fit off -p 2+2= -n 2 --temp 0 --seed 123 --no-warmup --simple-io",
+    "exit_code": 0,
+    "stdout_sha256": "c9542d3da0c3973c96e64ac44cf54ae7d8c262875c3e29eb651c570884fccbe4",
+    "stderr_sha256": "f26d43b9b9cea8b10113dc2a0250467df2da13c699d76528c75f937ac6d5b843",
+    "stdout_summary": "generation reached rc0 and printed [Start thinking] / The user with Generation: 5.6 t/s on cloud CPU; this speed is not target evidence",
+    "ledger": {
+      "elapsed_nanoseconds": 33871672950,
+      "configured_rate_bps": 1400000000,
+      "logical_read_bytes": 15904656896,
+      "system_read_request_bytes": 15905072128,
+      "system_read_returned_bytes": 15905072128,
+      "read_syscalls": 15790,
+      "alignment_padding_bytes": 430592,
+      "gguf_read_request_bytes": 11534336,
+      "gguf_read_returned_bytes": 11534336,
+      "gguf_read_syscalls": 11,
+      "paced_read_bytes": 15916606464,
+      "paced_read_requests": 15801,
+      "paced_wait_nanoseconds": 1098395072,
+      "accounted_read_write_request_bytes": 15916606464
+    },
+    "interpretation": "full production GGUF metadata and direct weight-read paths completed under combined patch; paced wait was low because the cloud CPU/direct-I/O pipeline averaged below the configured 1.4GB/s cap, not because bytes were unaccounted"
   }
 }
