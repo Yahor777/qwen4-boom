@@ -1,0 +1,15 @@
+{
+ "artifact": "STREAMING_PROBE_AUDIT_CD4B29B.json",
+ "scope": "audit of run_streaming_integrated_mtp_probe.py at PR65 cd4b29b for fail-closed bugs; no duplicate harness",
+ "verdict": "NO fail-closed bug in the measurement-critical path; two real defects worth fixing (one silent-misinterpretation class, one dead code)",
+ "findings": {
+  "proc_io": "CORRECT semantics - read_bytes is process-attributed actual storage reads; with dio accurate for direct reads; honestly bounded in notes",
+  "ledger_boundary": "CORRECT with small benign race: rate ledger v2 writes periodically (1s throttle, llama-mmap.cpp note_activity) so file exists and is current within ~1s at health+1.1s copy; boundary may understate load bytes by <1s of tail IO - directionally conservative, not misleading. final reload after terminate is VALID because server handles SIGTERM gracefully (server.cpp:352 sigaction) so destructors/atexit write final ledger and expert stats",
+  "accepted_output_accounting": "CORRECT - predicted_n final tokens only; draft metrics separated; never counts rejected",
+  "stream_experts_env": "semantically correct for integrated (shares target weights) - but see separate critical blocker lane: integrated MTP ctx creation throws, fixed by resident-blk40 patch",
+  "BUG-1 silent misinterpretation (moderate)": "exact_tokens_vs_nospec compares against rows of arm labeled nospec ONLY; if user selects --arms without nospec, base map is empty and every comparison yields False - output then looks like total exactness failure when no baseline existed. should be null/omitted when baseline arm absent. default arm list includes nospec so the published matrix is unaffected",
+  "BUG-2 dead code (minor)": "quick-mode inner filter uses pass instead of continue/skip - currently harmless because PROMPTS is truncated to [:1] in quick mode, but the condition is misleading dead logic",
+  "lazy_mode_note": "--lazy-mode on defers some tensor reads into generation window - correct for steady-state measurement but means load boundary does not represent all one-time bytes; first-touch lazy reads land in measured window by design"
+ },
+ "composition_check": "rs_equal_ubatch_relax_v9.patch touches ONLY src/llama-batch.cpp; v11 batch-invariance patch touches ONLY ggml/src/ggml-vulkan/ggml-vulkan.cpp - zero textual overlap, semantically independent (batch splitting vs kernel numerics); expected to compose cleanly. same for integrated_mtp_resident_blk40_v9.patch (qwen4exp.cpp + llama-context.cpp regions disjoint from both)"
+}
