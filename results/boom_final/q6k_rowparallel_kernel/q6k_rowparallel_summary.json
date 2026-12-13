@@ -1,0 +1,123 @@
+{
+  "schema": "qwen4boom.q6k-rowparallel-summary.v1",
+  "status": "PASS_NARROW_KERNEL__DIAGNOSTIC_ONLY__END_TO_END_NEUTRAL_UNDER_HOSTCACHE",
+  "model": {
+    "path": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "bytes": 19147716088
+  },
+  "hardware_boundary": "Linux cloud NVIDIA T4 with Polaris-like feature disables; not RX570/Windows evidence",
+  "patch": {
+    "file": "q6k_rowparallel_scale_shuffle_diagnostic.patch",
+    "sha256": "abed96b08072481bb75370271737d6d13de2f7a31d094ef795f22ccfbe027052",
+    "bytes": 18382,
+    "reverse_apply_check": "PASS in local integration tree"
+  },
+  "binary_hashes": {
+    "validation_baseline_libggml_vulkan": "73d72b195319fdd26738dff193b3490260e9a954b1c0a91b79cd98c435936831",
+    "validation_rowparallel_libggml_vulkan": "d914834affa1970fe505ebf9d8e23071d16ca67faaa9c870ff2a2c0000fc39e4",
+    "final_compile_libggml_vulkan": "a046362525c2fd77429bcd6071bcf56b7d1d17d358d7c18a5947b5e015b28953"
+  },
+  "exact_output_matrix": [
+    {
+      "case": "math",
+      "sha256": "18d93408a2b8ac8061d94bc84a1a4dca0f11b6472af4b418b52d08291e66ad42",
+      "bytes": 62,
+      "exact_match": true
+    },
+    {
+      "case": "code",
+      "sha256": "325e4e194193cfe4956247f43c2e99d884c1309744f346dd1c63e4aa7bf84d1b",
+      "bytes": 146,
+      "exact_match": true
+    },
+    {
+      "case": "ru",
+      "sha256": "23db5838fbac35c0a499b10965f8f85afed35d139e1eb1365b40a59918497df4",
+      "bytes": 186,
+      "exact_match": true
+    },
+    {
+      "case": "en",
+      "sha256": "0263abe1138f0b93f10360afa6640909df290426677cbd202c84372ec46dc8fc",
+      "bytes": 124,
+      "exact_match": true
+    }
+  ],
+  "hcup_kernel": {
+    "shape": "MUL_MAT_VEC q6_K m=8192 n=1 k=256",
+    "production_invocations_per_decode_token": 80,
+    "weight_bytes_per_invocation": 1720320,
+    "baseline": {
+      "hcup_median_us_by_repeat": [
+        22.912,
+        22.88,
+        22.992
+      ],
+      "hcup_mean_us_by_repeat": [
+        23.032829875518672,
+        22.996182572614106,
+        23.071999999999996
+      ],
+      "median_of_medians_us": 22.912,
+      "mean_of_means_us": 23.033670816044253,
+      "samples_per_repeat": [
+        241,
+        241,
+        241
+      ],
+      "wall_s_by_repeat": [
+        21.478204011917114,
+        21.3773455619812,
+        21.128122568130493
+      ]
+    },
+    "rowparallel": {
+      "hcup_median_us_by_repeat": [
+        16.096,
+        16.032,
+        16.096
+      ],
+      "hcup_mean_us_by_repeat": [
+        15.966406639004145,
+        16.004116182572613,
+        15.985659751037351
+      ],
+      "median_of_medians_us": 16.096,
+      "mean_of_means_us": 15.98539419087137,
+      "samples_per_repeat": [
+        241,
+        241,
+        241
+      ],
+      "wall_s_by_repeat": [
+        22.3366858959198,
+        24.344393014907837,
+        23.293795824050903
+      ]
+    },
+    "median_delta_us": 6.815999999999999,
+    "median_speedup": 1.4234592445328031,
+    "median_reduction_fraction": 0.29748603351955305,
+    "estimated_decode_kernel_delta_ms_per_token": 0.54528,
+    "baseline_effective_weight_scan_gbps": 75.08379888268158,
+    "rowparallel_effective_weight_scan_gbps": 106.87872763419483
+  },
+  "end_to_end_control": "math prompt hostcache eval wall was neutral/noisy (about 83-91 ms/token with only 3 decode runs); expert CPU/I-O dominates and 0.545 ms/token kernel saving is below noise",
+  "validation_matrix_sha256": "7809b984d90554b72acb2ac66d365e26fd459ebb530a73ca557ee205b31aed4e",
+  "limitations": [
+    "T4 Linux/Vulkan diagnostic only; no RX570/Windows performance claim.",
+    "Only four greedy prompt types, n=16 each; not a full long-context/multi-slot/sampling matrix.",
+    "End-to-end hostcache wall was neutral/noisy because expert CPU/I-O dominated; measured benefit is kernel-level.",
+    "Patch is diagnostic-only and not canonically integrated; devices without subgroup shuffle must fall back to the existing shmem kernel.",
+    "q6_K row-parallel path is specialized to one q6_K superblock per row and matching rows/thread-group geometry; other shapes retain the old path."
+  ],
+  "final_compile_smoke": {
+    "stdout_sha256": "8a26bef92cbe09b82705b4dcc0e389103a7f5c053b13134371031073e030dbcd",
+    "stdout_reference": "same as pre-patch n=4 math control",
+    "hcup_count": 241,
+    "hcup_median_us": 16.096,
+    "hcup_mean_us": 16.015402489626556,
+    "purpose": "compile/runtime smoke after subgroup-shuffle device-capability fallback edit; validation matrix itself used the pre-gate binary with identical shader path on T4"
+  }
+}
