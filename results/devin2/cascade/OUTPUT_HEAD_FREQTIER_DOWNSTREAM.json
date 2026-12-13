@@ -159,5 +159,43 @@
   },
   "verdict": "NEGATIVE \u2014 decline further RU-tail chasing at this byte budget: tail is diffuse/non-local (94.5% cyrillic rows >=131072 sparsely distributed; densest 9351-row interval fixes only a fraction). Scatter and multi-segment protection do not pay. prefix32768/65536 remain the best measured points; RU tail is intrinsic q3-low-row cost at this budget, removable only by much larger protected fraction or higher base precision (q4/q5 low rows) \u2014 a bytes-vs-quality tradeoff for the solver, not a geometry trick.",
   "diagnostic_gguf_sha256_pending": "hashing, bit-reproducible via multiseg.f16 blob"
+ },
+ "q4low_prefix_variants_final_solver_points": {
+  "motivation": "q4_K is fastest output-head kernel type and more bandwidth-efficient than q3_K; coordinator final variant before program close",
+  "construction": "rows [0,H) exact production-Q5 dequant, rows [H,248320) implementation-accurate q4_K roundtrip of dequantized production Q5; concat-only 2 segments; requant diagnostic",
+  "results_downstream_mean_kld_delta": {
+   "prefix32768_q4low": {
+    "bytes": 294457344,
+    "mean_delta": 0.00116,
+    "per_domain": {
+     "english": 0.00051,
+     "json_tool": -0.00017,
+     "math": -0.00046,
+     "polish": 0.00118,
+     "python_code": 0.00034,
+     "russian": 0.00557
+    }
+   },
+   "prefix65536_q4low": {
+    "bytes": 302841856,
+    "mean_delta": 0.00026,
+    "per_domain": {
+     "english": 0.00043,
+     "json_tool": -0.00016,
+     "math": -0.00029,
+     "polish": -0.00168,
+     "python_code": -0.0004,
+     "russian": 0.00367
+    }
+   },
+   "byte_derivation": "q4 uniform base 286064640 + 256B/row upgrade delta (q5_K 1408B - q4_K 1152B per row)"
+  },
+  "key_findings": [
+   "prefix65536+q4low mean +0.00026 \u2014 statistically ZERO downstream cost at 302.8MB (46.8MB/token scan saving vs production, 13.4% of output scan) with fastest-kernel q4_K type and concat-only implementation \u2014 THE solver point",
+   "russian diffuse tail CONFIRMED as q3-low-precision driver: drops +0.021 (q3low) -> +0.0037 (q4low) at same geometry \u2014 5.7x reduction; tail was precision not geometry",
+   "prefix32768+q4low (+0.0012 at 294.5MB) dominates uniform q4 (+0.0084 at 286.1MB) on quality for +8MB \u2014 near-strict dominance; prefix65536+q4low dominates everything below 303MB",
+   "program complete: output-head downstream quality frontier fully measured \u2014 production q5 349.6MB/0 -> pfxq4-65536 302.8MB/+0.0003 -> pfxq4-32768 294.5MB/+0.0012 -> uniform q4 286.1MB/+0.0084 -> prefix-q3 235.8MB/+0.0056 -> uniform q3 218.5MB/+0.031"
+  ],
+  "verdict": "SOLVER POINT DELIVERED: contiguous-prefix q4-low split head gives real latency benefit (fastest kernel type, 13.4% output scan reduction) at statistically zero measured downstream cost. Requant diagnostic label stands \u2014 production surgery should use original BF16 teacher. Output-head downstream program COMPLETE."
  }
 }
