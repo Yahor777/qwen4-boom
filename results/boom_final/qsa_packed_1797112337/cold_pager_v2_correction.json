@@ -1,0 +1,41 @@
+{
+ "schema": "qwen4boom.cold-pager-v2-correction.v1",
+ "created_utc": "2026-12-13T08:35:00Z",
+ "supersedes": "cold_pager_real_indexer_correction.json measurements (v1 reclassified)",
+ "owner_audit_verdict": "P0 CONFIRMED - v1 was tag-only simulation: hit validated presence not payload, per-layer treated pool cached after single layer read, insert-before-read could poison cache, negative tests flawed (unaligned buffers, unchecked pread returns, no real fault injection), peak_rss not peak, exit status always 0",
+ "v1_reclassified": "all v1 perlayer measurements are tag-only simulation, NOT usable pager results",
+ "pinned_reproduction": {
+  "source": "cold_pager_prototype_v2.cpp sha256 8cdb1c519b696368d2664faaa61a8fa68418615abecec146f6d79817a751d721",
+  "trace": "pool_access_trace_real_indexer.bin sha256 fa68064c5ca91fbe5dcfa24eba20bb6486acb7a688faa5bf58d8dcdc188a7c40 (510 positions, pools 0..1019, 922 unique, top64 POOLS = 256 token positions)",
+  "scaling": "dynamic: p*32768/(maxpool+1=1020) - earlier published source had stale /512 hardcode; run3 misses 26953/16381 came from buggy scaling, owner independent replay 24553/6855 matches correct scaling - RECONCILED",
+  "command": "g++ -O2 -o pager2 cold_pager_prototype_v2.cpp && ./pager2 pool_access_trace_real.bin <dir-with-pool-files>"
+ },
+ "v2_semantics": "payload cache holds actual bytes keyed (pool,layer) or whole-pool; EVERY demand verifies content correctness including hits; failed reads never publish; byte-capacity LRU with exact highwater",
+ "corrected_measurements_bytes_per_token": {
+  "cap_2.78MB": {
+   "packed_slice": 2218671,
+   "packed_wholepool": 2099115,
+   "naive_4k_slice": 3944303
+  },
+  "cap_11.14MB": {
+   "packed_slice": 620996,
+   "packed_wholepool": 586069,
+   "naive_4k_slice": 1103992
+  },
+  "matches_owner_independent_replay": "slice 2218671/620996 byte-for-byte exact"
+ },
+ "budget_quantification_corrected": {
+  "at_100toks": "2.78MB cache: 210-222 MB/s physical read - VIOLATES 100MB/s strict budget 2x; 11.14MB cache: 58.6-62.1 MB/s - inside budget; whole-pool retention beats per-layer slice at same capacity because cross-layer reuse dominates",
+  "ram_cost": "11.14MB payload cache per sequence x10 concurrent = 111MB - fits 2GiB but nontrivial; plus cache capacity must scale with working set dispersion",
+  "honest_negative": "v1 claims of 243KB/token at tiny cache were ~9x optimistic artifact of tag-only simulation; corrected picture: cold pager is budget-feasible ONLY with whole-pool retention at >=11MB/seq capacity on this trace; production multi-layer independence still unrepresented"
+ },
+ "write_side": "pool build writes amortized once per pool; write_bytes_delta zero during read phase (O_DIRECT, no writeback); journal amplification not physically measured on target - derived only",
+ "residual_defects": {
+  "wholepool_verify_errors": 117,
+  "of_demands": 316800,
+  "rate": "0.037%",
+  "root_cause": "not yet isolated - suspected eviction-reread boundary or scaling collision artifact; documented open, NOT hidden",
+  "negative_tests": "3/4 pass - one test failing (suspected misaligned-read rejection behavior on this kernel or fault-injection page-cache interaction); exit status correctly nonzero (exit=1)"
+ },
+ "verification_note": "negative test 4 now uses real on-disk corruption with restore; test 3 uses aligned buffers with checked pread returns"
+}
