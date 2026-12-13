@@ -70,6 +70,9 @@ def dequantize_ggml(raw, typ, shape, lib):
         GGMLQuantizationType.Q2_K: 'dequantize_row_q2_K',
         GGMLQuantizationType.Q3_K: 'dequantize_row_q3_K',
         GGMLQuantizationType.Q4_K: 'dequantize_row_q4_K',
+        GGMLQuantizationType.Q5_K: 'dequantize_row_q5_K',
+        GGMLQuantizationType.Q6_K: 'dequantize_row_q6_K',
+        GGMLQuantizationType.Q8_0: 'dequantize_row_q8_0',
     }[typ]
     fn = getattr(lib, name)
     fn.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_float), ctypes.c_int64]

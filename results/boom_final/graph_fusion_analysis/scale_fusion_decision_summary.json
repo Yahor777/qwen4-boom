@@ -1,0 +1,59 @@
+{
+  "schema": "qwen4boom.scale-fusion-decision.v1",
+  "created_utc": "2026-12-13T09:14:16Z",
+  "status": "INCONCLUSIVE_POSITIVE_CANDIDATE__EXACTNESS_PASSED_BOUNDED_CONTROLS__NOT_RX570",
+  "patch": {
+    "path": "runtime/boom_final/patches/llama-vulkan-hc-scale-unary-fusion.patch",
+    "sha256": "8c7d2a650cd4d32b4829163e237f55d767161fb1536e0627009b7fd6a67059db",
+    "default": "OFF; requires LLAMA_Q4EXP_SPLIT_HC_SCALE=1 for graph transform; backend fusion has no effect without direct scale-unary patterns"
+  },
+  "exactness_controls": {
+    "ub1_logithash": {
+      "artifact": "scale_fusion_logithash_control.json",
+      "sha256": "c35464fbec4b2e2ebad6449615ef81d78c59e73b0611f66c0dec69793e8d66c4",
+      "result": "15/15 full-logit FNV hashes exactly equal"
+    },
+    "ub4_logithash": {
+      "artifact": "scale_fusion_logithash_ub4_control.json",
+      "sha256": "972faeba9a425676c90f533cd210db1f10a0ebf7bf2ef6e9ec0246647fe1d603",
+      "result": "6/6 full-logit FNV hashes exactly equal"
+    },
+    "greedy_prompts": {
+      "artifact": "scale_fusion_greedy_controls.json",
+      "sha256": "bf72ef1dfd086a5bc8c736e075b0b630ffb7eaa3364a987e7756e25ca10a5a74",
+      "result": "4/4 exact stdout matches: math/code/English/Russian"
+    },
+    "perf16_stdout_exact": true
+  },
+  "performance": {
+    "artifact": "scale_fusion_perf_comparison.json",
+    "sha256": "c958126abe008e176232a73fef43832742a828ff80c8b5a74bfa7baab3d6aee2",
+    "gpu_kernel_total_median_base_us": 23896.974,
+    "gpu_kernel_total_median_split_us": 23293.12,
+    "gpu_kernel_total_delta_us": -603.854,
+    "scale_sigmoid_silu_category_delta_us": -283.264,
+    "category_reduction_pct": 16.864,
+    "kernel_counts_base_vs_split": {
+      "SCALE": "232 -> 104",
+      "SIGMOID": "151 -> 72",
+      "SILU": "81 -> 31",
+      "HC_POST_GATE_SCALE": "0 -> 79",
+      "SCALE_SILU": "1 -> 51"
+    },
+    "wall_clock_caveat": "hostcache wall throughput measurements were noisy and are not used as the primary speed claim; the objective claim is GPU-kernel timestamp reduction in one paired perf-logger run"
+  },
+  "limitations": [
+    "Linux cloud T4 Vulkan polarislike controls only; no RX570 evidence.",
+    "Perf-logger build is diagnostic and not canonical.",
+    "Only 51/80 possible SCALE_SILU pairs fused; remaining cases appear limited by graph allocation/lifetime/overlap constraints.",
+    "Logit hash is FNV diagnostic instrumentation, not a production interface.",
+    "No sampling-distribution statistical proof.",
+    "Not integrated into canonical launch; coordinator approval required."
+  ],
+  "next_steps": [
+    "Clean rebuild from patch chain without graph/logit instrumentation and repeat exactness controls.",
+    "Test batch sizes/ubatch and long-context plus sampling seeds before any default enable.",
+    "Investigate remaining unfused SCALE_SILU pairs and RMS_NORM->SCALE->GATED_DELTA_NET fusion.",
+    "Run native RX570 guarded recipe under coordinator lease."
+  ]
+}
