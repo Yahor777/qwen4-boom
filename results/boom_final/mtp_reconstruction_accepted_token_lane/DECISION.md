@@ -41,7 +41,7 @@ Coordinator подтвердил важный reconstruction fact:
   - shard31 `1,632,632,832`;
   - shard32 `2,091,520,000`;
   - shard33 `27,334,144`;
-- converter поддерживает `--mtp`;
+- converter поддерживает `--mtp`; для fused production-shaped layout требуется также `--fuse-gate-up-exps` (или эквивалентный explicit fused artifact);
 - quantize поддерживает `--tensor-type-file` с `qwen4boom_mtpdraft_q2k_outiq1_embq2k.txt`.
 
 Coordinator уже validating/building deterministic extraction locally, поэтому этот worker сознательно не дублировал download/conversion.
