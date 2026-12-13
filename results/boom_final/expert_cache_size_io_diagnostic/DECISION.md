@@ -46,7 +46,20 @@ Observed scaling:
 | 2048 | yes | 5,320,212,480 | 41.89 | 90.52% | 3936 |
 | 3072 | yes | 4,168,581,120 | 32.82 | 92.57% | 3084 |
 
-Главное изменение интерпретации: n32 short-run был сильно cold dominated. В этом longer simple-arithmetic workload cache2048/3072 достигают `41.9/32.8 MB/output`, близко к ранее обсуждавшемуся порядку десятков MB/forward, но всё ещё выше owner budget `14 MB/accepted output` примерно в `2.3-3.0x`. Это не natural-text evidence: output простого arithmetic prompt может быть unusually repetitive/cache-friendly. cache1024 остаётся намного хуже (`144.8 MB/output`).
+Главное изменение интерпретации: n32 short-run был сильно cold dominated. В этом longer simple-arithmetic workload cache2048/3072 достигают `41.9/32.8 MB/output`, близко к ранее обсуждавшемуся порядку десятков MB/forward, но всё ещё выше owner budget `14 MB/accepted output` примерно в `2.3-3.0x`. Это не natural-text evidence: фактический stdout — incorrect repetitive string `2+2=5`, повторённая много раз (`results/cache_trace_n128.stdout.txt`), то есть workload экстремально repetitive/cache-friendly. cache1024 остаётся намного хуже (`144.8 MB/output`).
+
+
+## Same-trace cache-policy comparison
+
+Для того же n128 trace (`results/cache_simple_n128.mct`, sha256 `eaaee92e704a74b9c15212971ccd07205a91cc32410319ad0f665ae91cdf9ad8`) выполнен offline replay текущего class-CRF runtime policy и oracle сравнения (`results/cache_simple_trace_policy_compare.json`). Runtime measurements включают prompt/cold-start; simulator/oracle используют decode-only events, поэтому небольшие расхождения ожидаемы.
+
+| approx cache | measured runtime hit | runtime-policy sim hit / miss MB per token | plain LRU oracle replay | LFU oracle replay | Belady future-knowledge bound |
+|---:|---:|---:|---:|---:|---:|
+| 793 slots / 1022 MiB | 67.25% | 68.12% / 137.88 | 54.82% / 195.43 | 58.36% / 180.10 | 83.49% / 71.39 |
+| 1586 slots / 2044 MiB | 90.52% | 91.42% / 37.12 | 91.51% / 36.71 | 87.35% / 54.73 | 93.32% / 28.89 |
+| 2379 slots / 3067 MiB | 92.57% | 93.27% / 29.09 | 93.28% / 29.08 | 93.26% / 29.16 | 93.32% / 28.89 |
+
+Interpretation: current class-CRF policy helps substantially over plain LRU at small cache1024 and is close to LRU/Belady at cache2048+. However even the future-knowledge Belady bound remains `28.89 MB/token` at cache2048/3072 on this extremely repetitive workload, still above the `14 MB/accepted output` expert-byte budget before dense/output-head/other traffic. Thus cache policy tuning alone does not close the target gap; reducing active payload bytes or increasing representational reuse is still required. The large Belady gap at cache1024 (`137.9 -> 71.4 MB/token` optimistic bound) shows small-cache policy headroom, but Belady is not deployable and this repetitive trace must not be generalized to natural text.
 
 ## Интерпретация
 
