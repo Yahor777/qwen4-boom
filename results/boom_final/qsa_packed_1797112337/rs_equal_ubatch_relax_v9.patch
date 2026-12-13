@@ -1,0 +1,33 @@
+diff --git a/src/llama-batch.cpp b/src/llama-batch.cpp
+index b13a81a..d1c192d 100644
+--- a/src/llama-batch.cpp
++++ b/src/llama-batch.cpp
+@@ -721,6 +721,19 @@ llama_ubatch llama_batch_allocr::split_simple(uint32_t n_ubatch) {
+     return ubatch_add(idxs, idxs.size(), false);
+ }
+ 
++// opt-in diagnostic: allow n_ubatch == n_keep_tail. exact-fit ubatches still contain the whole
++// trailing n_keep_tail token run of a seq, so the recurrent rollback slot invariant is preserved;
++// equality only removes the slack the strict inequality was conservatively demanding
++static bool llama_boom_rs_allow_equal_ubatch() {
++    static const bool allow = [] {
++        const char * env = getenv("LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH");
++        return env != nullptr &&
++            (std::strcmp(env, "1") == 0 || std::strcmp(env, "true") == 0 ||
++             std::strcmp(env, "yes") == 0 || std::strcmp(env, "on") == 0);
++    }();
++    return allow;
++}
++
+ llama_ubatch llama_batch_allocr::split_equal(uint32_t n_ubatch, bool sequential, uint32_t n_keep_tail) {
+     if (sequential && has_cpl) {
+         LLAMA_LOG_ERROR("%s: sequential split is not supported when there are coupled sequences in the input batch (you may need to use the -kvu flag)\n", __func__);
+@@ -820,7 +833,7 @@ llama_ubatch llama_batch_allocr::split_equal(uint32_t n_ubatch, bool sequential,
+     //   n_keep_tail tokens remaining for a future ubatch, so that the trailing n_keep_tail tokens
+     //   of each seq are never split across ubatches
+     if (n_keep_tail > 0) {
+-        GGML_ASSERT(n_ubatch > n_keep_tail);
++        GGML_ASSERT(n_ubatch > n_keep_tail || (llama_boom_rs_allow_equal_ubatch() && n_ubatch == n_keep_tail));
+ 
+         auto n_remaining = [&](uint32_t s) {
+             return (uint32_t) (seq_set_map[cur_seq_set[s]].size() - cur_idx[s]);

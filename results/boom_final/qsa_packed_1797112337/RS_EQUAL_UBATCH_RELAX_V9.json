@@ -1,0 +1,28 @@
+{
+ "artifact": "RS_EQUAL_UBATCH_RELAX_V9.json",
+ "scope": "opt-in equal-ubatch relaxation diagnostic patch against exact rollup v9; enables owner-shape b2/ub2 speculative depth-1 verification",
+ "patch": {
+  "file": "rs_equal_ubatch_relax_v9.patch",
+  "sha256_full": "998b7ea29f03f3849a0180f0ca9d1ce7aaef5bd3f76b75a25f684c7e28a07021",
+  "mechanism": "single-file change src/llama-batch.cpp: env LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH (1/true/yes/on, cached once) relaxes GGML_ASSERT(n_ubatch > n_keep_tail) to also admit equality. nothing else changes",
+  "validation": "apply/reverse round-trip EXACT on v9 tree; full compile PASS (Vulkan-enabled llama-cli+llama-server); generated text byte-identical with env on vs off on fixture decode (only timing noise differs) - confirms zero behavior change when equality path is not exercised"
+ },
+ "safety_semantics": {
+  "invariant": "n_keep_tail = n_rs_seq + 1 = K. llama-graph.cpp TAG_RECURRENT_ROLLBACK_SPLITS: a rollback of k tokens reads recurrent state slot k, so the trailing K tokens of each seq must be inside ONE ubatch for the rollback input capture to have all K slots written. split_equal enforces this by never splitting the trailing K tokens across ubatches",
+  "why_strict_gt_was_conservative": "strict inequality guarantees that even after consuming the maximum possible tokens in the current ubatch there is always room for the full tail PLUS at least one more token of progress. equality instead admits exact-fit ubatches: ubatch == tail run exactly. the invariant itself (tail unsplit) is preserved in BOTH cases",
+  "equality_case_analysis": "(a) seq len == K == n_ubatch: extension branch completes it in one ubatch - tail trivially unsplit. (b) len > K: truncation pops until remaining == K exactly, emitting len - K >= 1 tokens of progress - tail lands entirely in the NEXT ubatch, still unsplit; progress per ubatch >= 1 so no zero-progress/infinite loop. (c) len < K: seq deferred to solo emission completing in one ubatch. multi-seq capacity sharing unchanged - the per-seq constraint logic is orthogonal to the slack question",
+  "corruption_risks_reviewed": "recurrent slot capture: safe iff tail unsplit - preserved. KV cache: rollback is KV-cell based, unaffected by ubatch splitting beyond the existing contract. coupled/unified KV: unchanged logic, equality does not interact with seq-set formation. rollback input capture reads slots < K only; exact-fit still writes all K slots in the same graph execution. NO corruption path identified - consistent with prior microanalysis verdict",
+  "degenerate_progress_note": "depth-1 speculative at ub2 is exactly the len==K+1-shaped degenerate-progress-adjacent case only in multi-step rollback scenarios; single-token verification batches are the intended operating point, not a pathology"
+ },
+ "fail_closed_validation_plan": [
+  "T1 compile+default regression: env unset, strict assert intact, baseline outputs unchanged - DONE",
+  "T2 owner-shape launch: -b2 -ub2 --spec-type draft-mtp nmax1 nmin1 WITH env on integrated artifact: must load and generate without assert",
+  "T3 exactness: spec vs nospec token equality at ub2 fixed greedy prompts (math/code/Russian)",
+  "T4 rollback stress: force rejections (low-quality draft or adversarial prompt mix), verify no crash, no KV corruption symptoms (repeated/garbled output after rejection), tokens still exact vs nospec",
+  "T5 boundary: nmax2 at ub2 must either degrade gracefully to depth1 or assert honestly - document observed behavior, do not silently pass",
+  "T6 multi-seq: parallel slots n_parallel>1 same checks",
+  "T7 env-off negative control: same launch without env must assert/fail - proves the gate is real"
+ ],
+ "scope_limits": "NOT for canonical integration as-is: relaxation is sound by construction but upstream-conservative strictness may protect untested multi-seq rollback paths; keep diagnostic until T2-T7 pass on target",
+ "limitations": "no owner-shape integrated artifact available on this VM - T2+ pending; no behavioral proof of the equality path itself exercised (fixture has no rollback/speculative path)"
+}
