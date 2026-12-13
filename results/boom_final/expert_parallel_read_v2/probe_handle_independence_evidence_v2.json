@@ -1,0 +1,17 @@
+{
+  "schema": "qwen4boom.qd2-v2-probe-and-handle-evidence.v1",
+  "linux_pread64_gguf_probe_count_pipeline_v3": 8,
+  "linux_pread64_gguf_probe_count_qd2_v2": 8,
+  "linux_pread64_all_count_pipeline_v3": 12,
+  "linux_pread64_all_count_qd2_v2": 12,
+  "conclusion": "identical counts: independent open_direct_clone performs no additional alignment probe",
+  "linux_evidence": {
+    "url": "https://man7.org/linux/man-pages/man2/open.2.html",
+    "quote": "A call to open() creates a new open file description. The open file description records the file offset and the file status flags."
+  },
+  "windows_evidence": {
+    "url": "https://learn.microsoft.com/en-us/windows/win32/sysinfo/kernel-objects",
+    "quote": "File objects contain the file pointer. Whenever an application creates a new file handle, the system creates a new file object. Therefore, more than one file object can refer to a single file on disk. Only through duplication or inheritance can more than one file handle refer to the same file object."
+  },
+  "implementation": "Linux uses a fresh open(path,O_RDONLY|O_DIRECT); Windows uses a fresh CreateFileA(...FILE_FLAG_NO_BUFFERING...), not ReOpenFile, for the clone."
+}

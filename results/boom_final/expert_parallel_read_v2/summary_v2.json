@@ -1,0 +1,100 @@
+{
+  "schema": "qwen4boom.expert-parallel-read-qd2-v2-summary.v1",
+  "created_utc": "2026-12-13T13:49:57Z",
+  "status": "INCONCLUSIVE_POSITIVE_UNPACED_NEUTRAL_AT_800MBS_PACING",
+  "target_hardware_claim": false,
+  "environment": "cloud x86_64 Linux, NVIDIA T4 Vulkan, polarislike correctness controls; not RX570 evidence",
+  "patch": {
+    "sha256": "3785dfbd3925e4847ecf52540568e3f875b96569b4b0b2c0db6bbe92d1cbbb26",
+    "bytes": 30080
+  },
+  "preimage_sha256": {
+    "src/llama-moe-cache.cpp": "d358f04a78cd8b55bc81f822db26428a8e2d9f531a8ca151263c7e73a4f0f738",
+    "src/llama-mmap.cpp": "96312ec354f0907cdd02bd15f452e0120b113b6554d0d47ee9f648bf6a1d747c",
+    "src/llama-mmap.h": "0ea286413dc64e8bbffe11bd4b792f0a583d71dbc9fd7c0f715de55ee1869484"
+  },
+  "postimage_sha256": {
+    "src/llama-moe-cache.cpp": "8834f19c1488dba5c8e55cd6077a046a2aa9091a3d9edf23e5fae83ec8bf8895",
+    "src/llama-mmap.cpp": "1f522fbf29ccec33b4e181f2e9d3cd0d5704ce0778f38d49c83c152931dd9aa6",
+    "src/llama-mmap.h": "30f9cb2180861bd89bccf7ccd137188a3b947c5d6857d39097bf8dab5a6b78a7"
+  },
+  "apply_validation": {
+    "git_apply_check": "PASS",
+    "git_apply": "PASS",
+    "postimage_hash_match": "PASS",
+    "git_apply_reverse": "PASS",
+    "reverse_hash_match": "PASS"
+  },
+  "compile_validation": {
+    "linux_vulkan_llama_completion": "PASS",
+    "windows_cross_compile": "NOT_RUN_no_mingw_on_cloud_vm"
+  },
+  "unpaced_n32_mean_ms_per_token": {
+    "pipeline_off": 346.8566129032258,
+    "pipeline_v3": 289.83274193548385,
+    "qd2_producer": 245.4458064516129
+  },
+  "unpaced_stdout_all_exact": true,
+  "paced800m_n32_ms_per_token": {
+    "pipeline_v3": 304.95000000000005,
+    "qd2_producer": 305.5993548387097
+  },
+  "paced_stdout_exact": true,
+  "n12_stats_exact_fields_true_count": 20,
+  "n12_stats_exact_fields_total": 20,
+  "n12_read_ns": {
+    "pipeline_v3": 4488536054,
+    "qd2_producer": 2816926058
+  },
+  "n12_parallel_helper": {
+    "tasks": 2163,
+    "bytes": 1487955456,
+    "wall_ns": 2533879501,
+    "cpu_ns": 163765741,
+    "cpu_wall_ratio": 0.06463043760974804
+  },
+  "g4_greedy_matrix": {
+    "all_stdout_exact": true,
+    "all_rc_zero": true,
+    "cases": [
+      "math_b8",
+      "code_b8",
+      "ru_b8",
+      "en_b8",
+      "math_b2_owner_shape"
+    ]
+  },
+  "probe_handle_evidence": {
+    "schema": "qwen4boom.qd2-v2-probe-and-handle-evidence.v1",
+    "linux_pread64_gguf_probe_count_pipeline_v3": 8,
+    "linux_pread64_gguf_probe_count_qd2_v2": 8,
+    "linux_pread64_all_count_pipeline_v3": 12,
+    "linux_pread64_all_count_qd2_v2": 12,
+    "conclusion": "identical counts: independent open_direct_clone performs no additional alignment probe",
+    "linux_evidence": {
+      "url": "https://man7.org/linux/man-pages/man2/open.2.html",
+      "quote": "A call to open() creates a new open file description. The open file description records the file offset and the file status flags."
+    },
+    "windows_evidence": {
+      "url": "https://learn.microsoft.com/en-us/windows/win32/sysinfo/kernel-objects",
+      "quote": "File objects contain the file pointer. Whenever an application creates a new file handle, the system creates a new file object. Therefore, more than one file object can refer to a single file on disk. Only through duplication or inheritance can more than one file handle refer to the same file object."
+    },
+    "implementation": "Linux uses a fresh open(path,O_RDONLY|O_DIRECT); Windows uses a fresh CreateFileA(...FILE_FLAG_NO_BUFFERING...), not ReOpenFile, for the clone."
+  },
+  "host_ram_accounting": {
+    "pinned_stage_bytes_per_buffer": 1050112,
+    "pipeline_v3_stage_buffers": 2,
+    "qd2_stage_buffers": 4,
+    "linux_alignment512_extra_bytes_vs_v3": 2100224,
+    "windows_alignment4096_estimated_extra_bytes_vs_v3": 2121728,
+    "helper_threads": 1
+  },
+  "limitations": [
+    "opt-in diagnostic only; default OFF",
+    "positive speed result only in unpaced cloud/T4 diagnostic",
+    "at LLAMA_BOOM_IO_MAX_BPS=800000000 QD2 is wall-neutral on this host",
+    "not a target RX570/WDDM measurement",
+    "Windows code compiled only through review, not cross-compiled",
+    "G4 evidence is greedy stdout parity across math/code/RU/EN and b8/b2 shapes; it is not a formal cache-slot proof"
+  ]
+}
