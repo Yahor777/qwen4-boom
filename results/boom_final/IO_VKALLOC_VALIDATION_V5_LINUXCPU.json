@@ -1,18 +1,18 @@
 {
   "schema": "qwen4boom.io-vkalloc-validation.v5",
-  "created_utc": "2026-12-13T12:05:40Z",
+  "created_utc": "2026-12-13T12:17:46Z",
   "status": "PASS_LINUX_CPU_COMPILE_APPLY_REVERSE_CONTROLS_FULL_MODEL_CPU_SMOKE_PLUS_WORKER_VULKAN_SMOKE_NOT_WINDOWS_RX570_TARGET_EVIDENCE",
   "combined_patch": {
     "path": "runtime/boom_final/patches/llama-pr65-io-vkalloc-rollup-v5.patch",
-    "sha256": "59ec8f515234c8e3964e8dc68cbf157d20b9cf648db6455bcc530970a617e6f3",
-    "bytes": 60732,
+    "sha256": "45aab6a5c42706a93845646abd89272fc016aee1cd9fa802dffc41940b440622",
+    "bytes": 58181,
     "contents": "single additive rollup against canonical patched tree: v3/v4 central GGUF/llama_file paced-I/O ledger plus speed-worker Vulkan allocator placement ledger"
   },
   "manifest": {
     "path": "runtime/boom_final/patches/IO_VKALLOC_RUNTIME_TREE_MANIFEST_V5.json",
-    "sha256": "df29ee43e977faacc2b2f345930dacbc7e03426216e1a5d1c64bfc8d4fd47d00",
-    "bytes": 12470,
-    "files": 60
+    "sha256": "d9027ae2d58d3ca18f73ddcb18e8b15f2c7d55ce520a83311a93f74aa9fe6b10",
+    "bytes": 12272,
+    "files": 59
   },
   "base": {
     "pinned_sha": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
@@ -21,7 +21,7 @@
     "superseded_io_vkalloc_v4_sha256": "025fcfd153142cfd86c64f1afbc0f4576f2f56f0c19d2fbae6d8b44f1cc33746 (delta-only against v3; superseded because build.ps1 applies canonical then one additional patch, not the v3 prerequisite)"
   },
   "apply_validation": {
-    "method": "fresh pinned clone + canonical patch + GNU patch dry-run/apply and git apply --check/apply rollup v5; all 60 manifest files byte-compared PASS; reverse dry-run PASS",
+    "method": "fresh pinned clone + canonical patch + GNU patch dry-run/apply and git apply --check/apply rollup v5; all 59 manifest files byte-compared PASS; reverse dry-run PASS; obsolete unused src/boom_read_pacer.h duplicate is absent",
     "result": "PASS"
   },
   "compile_validation": {
@@ -43,6 +43,7 @@
     }
   },
   "integration_limits": [
+    "rollup v5 refresh removes the unused owner-prototype src/boom_read_pacer.h left over from v3 so there is only one central paced-I/O implementation; the remaining final tree is otherwise identical, so prior compile/full-model CPU smoke remains applicable",
     "v4 combined patch is superseded as a build input because it was a delta against v3 while build.ps1 applies only one additive patch after canonical; v5 rollup contains the v3 prerequisite content and produces the identical final tree",
     "local coordinator VM lacks Vulkan SDK/glslc, so the combined tree was CPU-compiled while Vulkan compile/smoke evidence comes from the speed worker standalone additive patch; the two patches have no file overlap and combined apply/hash checks passed",
     "default-off ledger is enabled by start.ps1 as GGML_VK_ALLOC_LEDGER JSONL",
