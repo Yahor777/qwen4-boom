@@ -1,0 +1,23 @@
+{
+  "schema": "qwen4boom.direct-io-qd-commands.v1",
+  "purpose": "measure direct-I/O queue-depth scaling for the production expert-size payload class, without running inference",
+  "payload_bytes": 1351680,
+  "linux": {
+    "compile": "g++ -O2 -std=c++17 -pthread runtime/boom_final/tools/direct_io_qd_benchmark.cpp -o direct_io_qd_benchmark",
+    "run": "./direct_io_qd_benchmark --file /path/to/Qwen4-Boom.gguf --out qd.json --bytes 1351680 --align 4096 --iters 256 --seed 12345 --qds 1,2,4"
+  },
+  "windows": {
+    "compile_msvc": "cl /std:c++17 /O2 /EHsc runtime\\boom_final\\tools\\direct_io_qd_benchmark.cpp /Fe:direct_io_qd_benchmark.exe",
+    "compile_clang": "clang++ -O2 -std=c++17 runtime/boom_final/tools/direct_io_qd_benchmark.cpp -o direct_io_qd_benchmark.exe",
+    "run": ".\\direct_io_qd_benchmark.exe --file E:\\path\\to\\Qwen4-Boom.gguf --out qd.json --bytes 1351680 --align 4096 --iters 256 --seed 12345 --qds 1,2,4"
+  },
+  "cold_cache_caveats": [
+    "Linux uses O_DIRECT and Windows uses FILE_FLAG_NO_BUFFERING, but block device, hypervisor, SSD firmware and OS behavior can still cache or reorder data; this is a diagnostic, not a guaranteed cold physical measurement",
+    "each QD uses a distinct deterministic random stream over the same file, so later QD rows do not intentionally reread the QD1 blocks; random collisions remain possible",
+    "runtime expert reads may be offset-misaligned and include alignment padding; this benchmark measures aligned payload-class reads, not exact GGUF tensor offsets",
+    "threaded synchronous direct I/O is a portable queue-depth proxy; Windows overlapped IOCP may differ",
+    "results are backend/storage diagnostics only and are not RX570-system evidence unless actually measured on that system by an authorized bounded run"
+  ],
+  "source_sha256": "8a46ccfd6611276d4d4464251644db7099ac1aee7adab582a4e1c0c46fe7c42d",
+  "source_bytes": 11092
+}
