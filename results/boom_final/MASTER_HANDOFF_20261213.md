@@ -143,7 +143,14 @@ python runtime\boom_final\tools\compare_guarded_ab.py `
 
 QD2 is default-off, adds about 2.10-2.12 MiB pinned staging plus one mostly I/O-wait helper thread, and is cloud-inconclusive: faster unpaced on T4 but neutral under the cloud 800 MB/s paced control. Its only target value is testing whether owner SSD QD1 latency/throughput is the bottleneck; it is not a strict-gate optimization proof.
 
-Do not run the two servers concurrently. Do not use `-AllowUnguarded`. If `PhysicalDiskInstance '2 E:'` is wrong on the machine, first inspect the guard/PDH instances and pass the correct E: instance; do not disable fail-closed disk telemetry.
+Do not run the two servers concurrently. Do not use `-AllowUnguarded`. Before the first run, verify the physical disk instance and HT/core topology once:
+
+```powershell
+Get-Counter '\PhysicalDisk(*)\Disk Bytes/sec' | Select-Object -ExpandProperty CounterSamples | Select-Object InstanceName
+Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors
+```
+
+If `PhysicalDiskInstance '2 E:'` is wrong on the machine, pass the correct E: instance shown by the first command; do not disable fail-closed disk telemetry. Affinity `0,1,2,3` assumes standard HT pairing (`0/1` core0, `2/3` core1); if topology differs, adjust the affinity mask before making any 2-physical-core claim.
 
 Optional bounded SSD queue-depth calibration, separate from inference and reported separately (compile once, then run against the same model file; it reads but does not modify the model):
 
