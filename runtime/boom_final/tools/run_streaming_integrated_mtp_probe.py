@@ -147,8 +147,6 @@ def run_arm(args, arm, port):
         rows = []
         for rep in range(args.repeats):
             for pi, (case, prompt) in enumerate(PROMPTS):
-                if args.quick and not ((case == "math" and pi == 0) or rep == 0):
-                    pass
                 before = read_io(proc.pid)
                 m0 = metrics(port)
                 t0 = time.perf_counter()
@@ -260,6 +258,9 @@ def main():
     exact = {}
     for a in results:
         if a["nmax"] is None: continue
+        if not base_by_key:
+            exact[a["label"]] = None
+            continue
         vals = []
         for r in a["rows"]:
             b = base_by_key.get((r["case"], r["repeat"]))
