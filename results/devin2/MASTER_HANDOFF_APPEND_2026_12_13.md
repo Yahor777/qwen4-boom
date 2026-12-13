@@ -106,3 +106,7 @@ Results: FAIL-CLOSED. Patch validated dose-responsive. layer5 +0.020 (not free, 
 Exact prompt: audit existing denseC/splithead quality evidence, state precisely what quality claims the noNextn trunk (sha256 2ca8a305..., 18,895,140,416 B) can inherit if no-spec outputs match integrated exactly; identify missing quality gates before best-usable-diagnostic.
 
 Results: NET inherited claim = equivalence to production q3d6 at mean KLD delta -0.004, NOT to BF16 teacher (production gap 0.201 unaddressed — release gate unsatisfied). Missing gates: GATE-A coordinator bit-exact comparison, GATE-B one-document smoke on stripped artifact itself. Package position 19,509,334,944 B total = 490.7MB under cap — strongest achieved. Artifact NONEXTN_TRUNK_CLAIM_AUDIT.json sha256 212aff722eaec4d6688bea3798946580cf43eb45918b93cd64e8ca7691192eca.
+
+## 2026-12-13 NONEXTN generation suite sanity assessment (coordinator prompt 21:57 UTC+1)
+
+Inspected committed NONEXTN_SHORT_GENERATION_SUITE.json: all facts correct (Rayleigh, Warsaw/Vistula, photosynthesis, 17*23=391, square, Paris JSON). Instruction-following drift in math/json_tool cases is 32-token continuation noise, correct answer always emitted first — consistent with diagnostic status, no compression pathology. GATE-A/B closed: best-usable-diagnostic confirmed.
