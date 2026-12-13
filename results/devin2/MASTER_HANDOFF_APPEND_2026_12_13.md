@@ -54,3 +54,9 @@ Audit verdict PACK VALID: coverage exact (250/250 intended tensors, complete lay
 Exact prompt: measured router top-k reduction quality frontier — exact v9 router behavior first, metadata-only/minimal-runtime diagnostics topk 8/6/4(/2), paired fixed-teacher downstream per-domain, exact byte scaling separating logical vs cache-hit physical, layer-selective test if catastrophic, fail-closed verdicts.
 
 Results: CLOSED as quality-preserving. Router semantics verified in source (softmax-all -> topk -> renormalize kept -> scale). --override-kv validated: k8 control bit-identical 0.20128. top6 +0.0457 (not quality-neutral at 25% logical saving), top4 +0.3470 catastrophic, top2 +2.0086 extreme. Structural cause: experts 5-8 carry ~40% of renormalized mixture (softmax mass nearly uniform, captured layers 0-2). Layer heterogeneity weak; layer-selective not pursued with exact blocker. Combined closure: expert bytes irreducible by either requantization or activation-count reduction at preserved quality. Artifact ROUTER_TOPK_REDUCTION_FRONTIER.json sha256 3e64bdeb4199e89078b2dbdd5e595011a0063f4ddc74dd4f12c67f69efc68116.
+
+## 2026-12-13 hidden sparsity oracle + cross-expert screen (coordinator prompts 19:51/19:54 UTC+1)
+
+Exact prompt: cross-expert structure compression feasibility screen (redundancy/aliasing/vector quantization) + priority-reordered oracle hidden-topk quality frontier first.
+
+Results: ORACLE PASSES — k384 quality-neutral (-0.0026), k256 near-neutral (+0.0056), k128 material cost (+0.062). Only surviving payload-reduction mechanism; continue to predictor feasibility. Cross-expert aliasing KILLED (orthogonal experts, aliasing err 0.77 even at 2x). PQ better than scalar q2 in weight space (0.060 vs 0.096) but inference-labeled insufficient vs catastrophic downstream threshold. Artifact HIDDEN_SPARSITY_ORACLE_XEXPERT_SCREEN.json sha256 5a24146da5da05a0234d44f11ee98961556fc110ebb80233acce43ca1b7730ed.
