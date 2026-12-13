@@ -1,0 +1,77 @@
+{
+  "schema": "qwen4boom.output-head-simple-quant-screen.v1",
+  "created_utc": "2026-12-13T14:01:29Z",
+  "status": "BOUNDED_CAPTURED_STATE_SCREEN_REQUANTIZED_FROM_PRODUCTION_Q5_NOT_ORIGINAL_BF16_NOT_RUNTIME_OR_BF16_PROOF",
+  "model_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+  "baseline_output_bytes": 349634560,
+  "variants": {
+    "q5_0": {
+      "bytes": 349634560,
+      "raw_sha256": "3d76dbd7f62447fc20871cda10a8428dd58f0904bcdb0297357cd3fdba2d1995",
+      "type_id": 6,
+      "weight_rel_l2": 0.04381449148058891,
+      "train": {
+        "kld_mean": 0.003106099786236882,
+        "kld_se": 5.8693066198581815e-05,
+        "kld_p50": 0.0008835394983179867,
+        "kld_p90": 0.00880003534257412,
+        "target_nll_mean": 1.4688950777053833,
+        "target_nll_se": 0.032501193083760385,
+        "target_ppl": 4.344432353973389,
+        "top1_target_agreement": 0.68251633644104
+      },
+      "validation": {
+        "kld_mean": 0.003648559097200632,
+        "kld_se": 0.00011291366472946069,
+        "kld_p50": 0.0016321779694408178,
+        "kld_p90": 0.009739402681589127,
+        "target_nll_mean": 2.0132217407226562,
+        "target_nll_se": 0.0690092407333352,
+        "target_ppl": 7.487400531768799,
+        "top1_target_agreement": 0.626960813999176
+      },
+      "package_arithmetic": {
+        "delta_bytes": 0,
+        "complete_package_bytes": 19761910616,
+        "remaining_to_20e9": 238089384
+      }
+    },
+    "q4_0": {
+      "bytes": 286064640,
+      "raw_sha256": "3775c94b82188310134d8ccd9951216b027d09bff0cd8e7c2d092bee0e5c33e9",
+      "type_id": 2,
+      "weight_rel_l2": 0.08911705017089844,
+      "train": {
+        "kld_mean": 0.01414414495229721,
+        "kld_se": 0.0002922547075695983,
+        "kld_p50": 0.0035971628967672586,
+        "kld_p90": 0.038799598813056946,
+        "target_nll_mean": 1.4760342836380005,
+        "target_nll_se": 0.032579224987561536,
+        "target_ppl": 4.375558853149414,
+        "top1_target_agreement": 0.6805555820465088
+      },
+      "validation": {
+        "kld_mean": 0.014259065501391888,
+        "kld_se": 0.0004452135194068826,
+        "kld_p50": 0.005649655591696501,
+        "kld_p90": 0.038399212062358856,
+        "target_nll_mean": 2.0140557289123535,
+        "target_nll_se": 0.06905962569638556,
+        "target_ppl": 7.493648529052734,
+        "top1_target_agreement": 0.626960813999176
+      },
+      "package_arithmetic": {
+        "delta_bytes": -63569920,
+        "complete_package_bytes": 19698340696,
+        "remaining_to_20e9": 301659304
+      }
+    }
+  },
+  "baseline_reference": {
+    "production_q5_K_bytes": 349634560,
+    "validation_target_ppl_exact_control": 7.4409,
+    "validation_kld_exact_control": 0.0
+  },
+  "interpretation": "q5_0 is package-neutral vs production q5_K but not quality-neutral in this bounded screen (validation KLD 0.00365, target ppl 7.4874 vs 7.4409). q4_0 reduces output-head bytes by 63,569,920B but is worse on weight/distribution error (KLD 0.01426). Both are double-requantized diagnostics from production Q5, not original-BF16 quality evidence. They are worth downstream/runtime testing only if Vulkan kernel timing shows a large simple-dequant advantage; otherwise K-tier or q8_0 is preferable."
+}
