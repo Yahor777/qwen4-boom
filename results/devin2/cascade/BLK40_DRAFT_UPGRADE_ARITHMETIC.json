@@ -1,0 +1,49 @@
+{
+ "schema": "qwen4-boom.blk40-draft-expert-upgrade-arithmetic.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "inputs": {
+  "gate_up_q2": 176160768,
+  "down_q2": 88080384,
+  "package_current": 19815069440,
+  "cap": 20000000000,
+  "headroom": 184930560,
+  "ratios_exact": {
+   "q3K_vs_q2K": 1.3415,
+   "q4K_vs_q2K": 1.7561,
+   "note": "ggml block formats exact: q2_K 2.5625 bit/w, q3_K 3.4375, q4_K 4.5"
+  }
+ },
+ "upgrade_deltas_bytes": {
+  "gate_up_q3": 60152457,
+  "gate_up_q4": 133194727,
+  "down_q3": 30076229,
+  "down_q4": 66597364,
+  "configs": {
+   "both_q3": {
+    "delta": 90228686,
+    "fits_cap": true,
+    "headroom_after": 94701874
+   },
+   "gu_q3_dn_q4": {
+    "delta": 126749821,
+    "fits_cap": true,
+    "headroom_after": 58180739
+   },
+   "both_q4": {
+    "delta": 199792091,
+    "fits_cap": false,
+    "headroom_after": -14861531
+   }
+  }
+ },
+ "ram_traffic_note": "RAM delta == package delta under mmap. Draft expert reads occur per DRAFT token step: upgrading increases draft per-step traffic by the same ratios \u2014 acceptance gain must overcome slightly slower draft; net speed effect depends on acceptance curve, exactly why measurement before rewrite matters",
+ "hc_head_note": "hc_head q2 tensors small (census needed for exact bytes, MB-scale at most) \u2014 upgrade cost negligible; whether q2 error there matters for acceptance is measurable in the same cheap probe",
+ "cheap_acceptance_measurement": {
+  "answer_yes": "acceptance CAN be measured before any 19GB integrated rewrite, two independent cheap paths",
+  "path1_external_draft": "acceptance depends only on the draft token distribution, not on integration form \u2014 an external sidecar draft with q3/q4-upgraded blk40 experts exercises the SAME expert numerics as the integrated version. Coordinator's existing external-draft probe machinery (cache3584/pmin A/B already running) can host the upgraded experts as a small standalone draft GGUF: only the blk40 tensors + embeddings/heads needed, NOT a 19GB artifact \u2014 few hundred MB build",
+  "path2_offline_proxy": "even cheaper zero-runtime screen: draft-target token agreement / KL between q2-draft and upgraded-draft output distributions on captured trunk hidden states \u2014 if q2 and q3 draft outputs are nearly identical, upgrade buys nothing and lane closes for free; if they differ materially, acceptance gain is plausible and path1 quantifies it exactly",
+  "key_logic": "acceptance is a function of p_draft vs p_target agreement ONLY \u2014 integration mechanics do not enter; therefore external measurement is exactly transferable to the integrated artifact"
+ },
+ "recommendation": "both_q3 (+90.2MB, headroom after 94.7MB) is the safe cap-fitting default; gu_q3+dn_q4 (+126.7MB) fits if down-quality matters more (consistent with devin2 expert-lowbit tensorwise asymmetry finding: down MORE sensitive than gate/up \u2014 supports weighting the upgrade toward down); both_q4 exceeds cap by ~14.9MB and is excluded unless something else shrinks. Measure with path2 offline first (hours, zero build), then path1 external draft, before any integrated rewrite"
+}
