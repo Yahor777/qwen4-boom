@@ -1,0 +1,56 @@
+{
+ "schema": "qwen4-boom.denseC-splithead-combined-downstream.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "method": {
+  "protocol": "fixed BF16-teacher paired harness; dense groups REAL PACKED execution through ggml kernel paths (hcdown+hcffn q4_K, shexp q4_K, router q8_0, attnq q4_K); output head f16-effective exact substitution (single-tensor mixed precision impossible in gguf \u2014 same validated diagnostic method as output-head program: rows 0-65535 exact production Q5 dequant, rows 65536+ implementation-accurate q4_K roundtrip)",
+  "vocab_geometry": "output.weight rows 248320 x 2048 (NOT 151936 \u2014 actual production vocab)",
+  "provenance": "requant-from-production diagnostic"
+ },
+ "baseline_mean_kld": 0.20128466666666664,
+ "combined_arm_denseC_splithead65536_q4low": {
+  "mean_kld": 0.1973221666666667,
+  "mean_delta": -0.00396,
+  "per_domain_delta": {
+   "english": -0.00092,
+   "json_tool": -0.00172,
+   "math": -0.00175,
+   "polish": 0.00235,
+   "python_code": -0.01259,
+   "russian": -0.00915
+  },
+  "diag_gguf_size": 19609417208,
+  "diag_gguf_sha256": "9c18b990a3621f08139c796a4e9b43c69db2b6e07d5feb832278d8e607ea393e",
+  "diag_size_note": "diagnostic inflated by f16 output head (quality-only); real package arithmetic belongs to coordinator integrated artifact",
+  "comparison_to_denseC_alone": "denseC mean delta was -0.0043; combined -0.0040 \u2014 split-head adds zero measurable cost on top, no interaction blowup (consistent with standalone prefix65536-q4low +0.0003)"
+ },
+ "verdict": "COMBINED QUALITY-NEUTRAL \u2014 critical quality gate PASSED: denseC+splithead65536-q4low at zero measured downstream cost (mean -0.004, within validated systematic-interaction band; all domains within +/-0.013 of baseline, worst polish +0.0023)",
+ "package_arithmetic_from_coordinator": "integrated artifact 19,406,657,952 B sha256 667c846cacbb22fbb37b8651e9f8f84493e012a7a170030c3fde09ed24e2f416; denseC file delta 205,783,040 B -> projected package 19,815,069,440 B incl mmproj, headroom +184,930,560 B under 20e9 cap",
+ "incremental_arm_decision": "NOT NEEDED \u2014 coordinator updated arithmetic (verified integrated artifact) closes the 19.6MB gap with +184.9MB headroom once denseC validated; attn_output q4 single-group cost (+0.0084 mean, positive 5/6 domains) does not justify measurement as gap-closer. attnout q4 packed files retained in mixedcomb if future need arises",
+ "mmproj_vision_census": {
+  "file": "mmproj-Qwen4-35B-A3B-Q8_0.gguf total tensor bytes 614,174,528",
+  "by_type": {
+   "Q8_0": {
+    "n": 83,
+    "bytes": 327111552
+   },
+   "F16": {
+    "n": 27,
+    "bytes": 267743232
+   },
+   "F32": {
+    "n": 224,
+    "bytes": 19319744
+   }
+  },
+  "f16_fallback": "27x v.blk.{0..26}.ffn_down.weight F16, 9,916,416 B each ([4304,1152]) \u2014 deliberate fallback suggests known sensitivity",
+  "potential_savings": {
+   "ffn_down_f16_to_q8": "~126MB file (47%)",
+   "to_q6K": "~158MB (59%)",
+   "to_q4K": "~192MB (72%)"
+  },
+  "assessment": "mmproj IS a meaningful package lever in principle (even q8-only ffn_down conversion saves 6x the former 20MB minimum), but F16 fallback almost certainly reflects quantization sensitivity; NO controlled vision eval harness exists in worker lane \u2014 quality verdict BLOCKED on missing harness, not guessed. Smallest bounded experiment if harness appears: quantize single ffn_down layer0 to q8/q6, measure vision-task paired delta before full conversion",
+  "recommendation": "package already fits without touching vision (headroom +184.9MB) \u2014 vision quantization is optional future leverage not required for current gate"
+ },
+ "reproducibility": "mixedcomb/spec_C.json + rewrite_hybrid.py + prep_splithead.py/build_ohf16.py pipeline; eval logs mixedcomb/eval_CSH/; oh_tail.packed retained (210,567,168 B)"
+}
