@@ -1,0 +1,28 @@
+{
+ "artifact": "DENSEC_OPCODE_KERNEL_ANALYSIS.json",
+ "scope": "denseC tensor/type transitions mapped onto vkperf opcode table; kernel-time reduction ceiling at ub2; numerical semantics on RX570-class Vulkan; uncompressed remainder. static analysis, no implementation/timing duplication",
+ "densec_transitions_actual": {
+  "q5_K_to_q4_K_shared_expert": 120,
+  "q8_0_to_q4_K_hc_down_inject": 80,
+  "f32_to_q8_0_router": 40,
+  "q6_K_to_q4_K_attn_q_sparse_layers": 10,
+  "byte_delta_total": 205783040
+ },
+ "mapping_to_opcode_rows": {
+  "q8_0_m260_k8192_125.9ms": "PLAUSIBLY the hc_down_inject family (80 tensors transitioned): if so this row traffic drops ~47% (q8_0 ~1.06B/w -> q4_K ~0.5625B/w). at ub2 mmv is memory-bound so kernel time scales near-linearly with bytes: ceiling ~59ms of 126ms over the 49-token run. caveat: shape-to-tensor attribution not verified statically - m=260 consistent with hc dims but should be confirmed against tensor census",
+  "q6_K_m2048_k4096_130.3ms": "attn_q sparse-layers transition covers only 10 of 40 layers: at most ~25% of this row is compressible, q6_K(6.56b)->q4_K(4.5b) saves ~31% traffic on those -> ceiling ~10ms of 130ms. small",
+  "q5_K_output_head_135.9ms": "NOT a denseC transition - handled by splithead instead: output_lo_q4k exists in artifact. split-head output traffic reduction is the single largest dense-side lever: vocab 248320 wide, per-call 4.1ms; lo-q4 carries the mass, hi bf16 narrow. ceiling significant but depends on hi/lo split ratio not visible in opcode table - speed worker matched denseC critical path will measure directly",
+  "q4_K_m12288_184.2ms": "already q4 in the measured pre-denseC artifact - if this row is shared-expert ffn, denseC q5->q4 transition applies to a different shape set or the measurement artifact predates part of compression; either way no further gain available here - flag as attribution uncertainty"
+ },
+ "maximum_plausible_reduction": "summing compressible ceilings: ~59ms (inject) + ~10ms (attn-q sparse) + output-head split effect (potentially largest, est 60-90ms of 136ms if lo carries most traffic) + router negligible = order 130-160ms of 1,309ms dense kernel time per 49-token run = 10-12% dense kernel reduction ceiling from byte traffic, plus whatever output-head split geometry adds. honest expectation: single-digit percent of total decode critical path; dense compression matters for PACKAGE and VRAM more than for kernel time at ub2 because uncompressed remainder still dominates",
+ "numerical_semantics_rx570": "quantized kernels compute exact integer arithmetic over quantized payloads - semantics defined by the quantization not the GPU. Vulkan mmv q4_K/q8_0 paths are dequant-based using same instruction classes already exercised; GGML_VK_BATCH_INVARIANT_MM=1 + FORCE_MUL_MAT_VEC_ID pinned in harness remove shape-dependent algorithm variance. numerics vs the quality artifact are identical by construction if quality was validated through the same Vulkan runtime path; any CPU-reference comparison differs in fp accumulation order, expected and covered by token-equality methodology. f32->q8_0 router is the one numerically lossy transition affecting routing decisions discretely - exactness means matching the quality artifact not the original f32 model; quality-lane gated",
+ "uncompressed_remainder_dominating": [
+  "output_hi bf16 portion (split-dependent)",
+  "attention k/v/q dense mats in non-sparse layers (untouched by denseC)",
+  "embedding/token-embd tables",
+  "hc attention compress machinery beyond inject (m=260 rows only partially covered)",
+  "KV cache traffic - untouched, small at c1024 diagnostic"
+ ],
+ "verdict": "denseC kernel-time upside at ub2 is real but bounded ~10-12% of dense bucket plus output-head geometry; primary contract value remains package/VRAM bytes. no exactness blocker for the type pairs involved. speed worker matched critical path measurement will decide - static ceiling says do not expect transformation-level decode speedup from dense compression alone",
+ "limitations": "shape-to-tensor attribution inferred not verified; kernel scaling linearity at ub2 is memory-bound assumption on diagnostic hardware, GCN-specific behavior needs owner validation"
+}
