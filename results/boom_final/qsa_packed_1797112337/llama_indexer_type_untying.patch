@@ -1,0 +1,258 @@
+--- a/include/llama.h
++++ b/include/llama.h
+@@ -406,6 +406,8 @@
+         enum ggml_type type_k; // data type for K cache [EXPERIMENTAL]
+         enum ggml_type type_v; // data type for V cache [EXPERIMENTAL]
+ 
++        enum ggml_type type_k_idx; // data type for the indexer K cache, GGML_TYPE_COUNT = same as type_k [EXPERIMENTAL]
++
+         size_t moe_cache_size;      // device cache in bytes for the experts kept in host memory, split among the devices like the layers, 0 = disabled [EXPERIMENTAL]
+         float  moe_cache_cpu_share; // share of the MoE cache misses computed on the CPU instead of uploaded, 0 = all uploaded [EXPERIMENTAL]
+ 
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -346,7 +346,8 @@
+ 
+     cparams.op_offload     = params.op_offload;
+     cparams.kv_unified     = params.kv_unified;
+-    cparams.kv_quantized   = ggml_is_quantized(params.type_k) || ggml_is_quantized(params.type_v);
++    const ggml_type type_k_idx_eff = params.type_k_idx == GGML_TYPE_COUNT ? params.type_k : params.type_k_idx;
++    cparams.kv_quantized   = ggml_is_quantized(params.type_k) || ggml_is_quantized(params.type_v) || ggml_is_quantized(type_k_idx_eff);
+ 
+     // the Hy4 flash pools gather their members from a single KV stream
+     if (model.arch == LLM_ARCH_HY_V4_FLASH && !cparams.kv_unified && cparams.n_seq_max > 1) {
+@@ -531,6 +532,7 @@
+         llama_memory_params params_mem = {
+             /*.type_k    =*/ params.type_k,
+             /*.type_v    =*/ params.type_v,
++            /*.type_k_idx =*/ params.type_k_idx == GGML_TYPE_COUNT ? params.type_k : params.type_k_idx,
+             /*.swa_full  =*/ params.swa_full,
+             /*.ctx_type  =*/ cparams.ctx_type,
+             /*.mem_other =*/ llama_get_memory(cparams.ctx_other),
+@@ -4507,6 +4509,7 @@
+         /*.cb_eval_user_data           =*/ nullptr,
+         /*.type_k                      =*/ GGML_TYPE_F16,
+         /*.type_v                      =*/ GGML_TYPE_F16,
++        /*.type_k_idx                   =*/ GGML_TYPE_COUNT,
+         /*.moe_cache_size              =*/ 0,
+         /*.moe_cache_cpu_share         =*/ 0.0f,
+         /*.abort_callback              =*/ nullptr,
+@@ -4567,7 +4570,8 @@
+         return nullptr;
+     }
+ 
+-    const bool fp8_cache = params.type_k == GGML_TYPE_F8_E4M3 || params.type_v == GGML_TYPE_F8_E4M3;
++    const ggml_type type_k_idx_eff = params.type_k_idx == GGML_TYPE_COUNT ? params.type_k : params.type_k_idx;
++    const bool fp8_cache = params.type_k == GGML_TYPE_F8_E4M3 || params.type_v == GGML_TYPE_F8_E4M3 || type_k_idx_eff == GGML_TYPE_F8_E4M3;
+     // Direct cache consumers do not use the shared attention scaling helpers.
+     if (fp8_cache && (model->hparams.is_mla() ||
+             model->arch == LLM_ARCH_DEEPSEEK32 ||
+--- a/src/llama-memory.h
++++ b/src/llama-memory.h
+@@ -20,6 +20,9 @@
+     ggml_type type_k;
+     ggml_type type_v;
+ 
++    // indexer k cache type for archs with a separate indexer cache, GGML_TYPE_COUNT = same as type_k
++    ggml_type type_k_idx = GGML_TYPE_COUNT;
++
+     // use full-size SWA cache
+     bool swa_full;
+ 
+--- a/src/llama-memory-hybrid-idx.h
++++ b/src/llama-memory-hybrid-idx.h
+@@ -22,6 +22,7 @@
+                             /* attn */
+                 ggml_type   type_k,
+                 ggml_type   type_v,
++                ggml_type   type_k_idx,
+                      bool   v_trans,
+                  uint32_t   kv_size,
+                  uint32_t   n_swa,
+--- a/src/llama-memory-hybrid-idx.cpp
++++ b/src/llama-memory-hybrid-idx.cpp
+@@ -25,6 +25,7 @@
+                             /* attn */
+                 ggml_type   type_k,
+                 ggml_type   type_v,
++                ggml_type   type_k_idx,
+                      bool   v_trans,
+                  uint32_t   kv_size,
+                  uint32_t   n_swa,
+@@ -76,7 +77,7 @@
+         LLAMA_LOG_INFO("%s: creating indexer KV cache, size = %u cells\n", __func__, kv_size);
+ 
+         return new llama_kv_cache(
+-            model, no_alloc, hparams_idx, type_k, type_v, v_trans, offload, unified,
++            model, no_alloc, hparams_idx, type_k_idx, type_v, v_trans, offload, unified,
+             kv_size, n_seq_max, n_swa, swa_type,
+             nullptr, filter_idx, nullptr, nullptr, "idx_", true);
+     }()) {
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -3193,6 +3193,7 @@
+                     /* no_alloc          */ params.no_alloc,
+                     /* attn_type_k       */ params.type_k,
+                     /* attn_type_v       */ params.type_v,
++                    /* attn_type_k_idx   */ params.type_k_idx == GGML_TYPE_COUNT ? params.type_k : params.type_k_idx,
+                     /* attn_v_trans      */ !cparams.flash_attn,
+                     /* attn_kv_size      */ cparams.n_ctx_seq,
+                     /* attn_n_swa        */ hparams.n_swa,
+@@ -3504,6 +3505,7 @@
+                             /* no_alloc          */ params.no_alloc,
+                             /* attn_type_k       */ params.type_k,
+                             /* attn_type_v       */ params.type_v,
++                            /* attn_type_k_idx   */ params.type_k_idx == GGML_TYPE_COUNT ? params.type_k : params.type_k_idx,
+                             /* attn_v_trans      */ !cparams.flash_attn,
+                             /* attn_kv_size      */ cparams.n_ctx_seq,
+                             /* attn_n_swa        */ hparams.n_swa,
+--- a/common/common.h
++++ b/common/common.h
+@@ -616,6 +616,7 @@
+ 
+     ggml_type cache_type_k = GGML_TYPE_F16; // KV cache data type for the K
+     ggml_type cache_type_v = GGML_TYPE_F16; // KV cache data type for the V
++    ggml_type cache_type_k_idx = GGML_TYPE_COUNT; // indexer K cache data type, COUNT = same as cache_type_k
+ 
+     size_t moe_cache_size      = 0;    // GPU cache size in bytes for the MoE experts kept in the CPU, split among the GPUs like the layers
+     float  moe_cache_cpu_share = 0.0f; // share of the MoE cache misses computed on the CPU instead of uploaded
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -1776,6 +1776,7 @@
+     cparams.kv_unified        = params.kv_unified;
+ 
+     cparams.type_k = params.cache_type_k;
++    cparams.type_k_idx = params.cache_type_k_idx;
+     cparams.type_v = params.cache_type_v;
+ 
+     cparams.moe_cache_size      = params.moe_cache_size;
+--- a/common/arg.cpp
++++ b/common/arg.cpp
+@@ -2443,6 +2443,18 @@
+         }
+     ).set_env("LLAMA_ARG_CACHE_TYPE_K"));
+     add_opt(common_arg(
++        {"-ctki", "--cache-type-k-idx"}, "TYPE",
++        string_format(
++            "indexer K cache data type for archs with a separate indexer cache (qwen4exp)\n"
++            "allowed values: %s\n"
++            "(default: same as cache-type-k)",
++            get_all_kv_cache_types().c_str()
++        ),
++        [](common_params & params, const std::string & value) {
++            params.cache_type_k_idx = kv_cache_type_from_str(value);
++        }
++    ).set_env("LLAMA_ARG_CACHE_TYPE_K_IDX"));
++    add_opt(common_arg(
+         {"-ctv", "--cache-type-v"}, "TYPE",
+         string_format(
+             "KV cache data type for V\n"
+--- a/tests/test-qsa-cachetypes.cpp
++++ b/tests/test-qsa-cachetypes.cpp
+@@ -36,7 +36,7 @@
+     return GGML_TYPE_COUNT;
+ }
+ 
+-static bool run_ctx(llama_model * model, int ctx_tokens, ggml_type ctk, ggml_type ctv, std::vector<float> & out_logits) {
++static bool run_ctx(llama_model * model, int ctx_tokens, ggml_type ctk, ggml_type ctv, ggml_type ctk_idx, std::vector<float> & out_logits) {
+     llama_context_params cparams = llama_context_default_params();
+     cparams.n_ctx = ctx_tokens + 32;
+     cparams.n_batch = 512;
+@@ -48,6 +48,7 @@
+     cparams.n_threads_batch = 8;
+     cparams.type_k = ctk;
+     cparams.type_v = ctv;
++    cparams.type_k_idx = ctk_idx;
+     cparams.flash_attn_type = (ggml_is_quantized(ctk) || ggml_is_quantized(ctv)) ? LLAMA_FLASH_ATTN_TYPE_ENABLED : LLAMA_FLASH_ATTN_TYPE_DISABLED;
+ 
+     llama_context * ctx = llama_init_from_model(model, cparams);
+@@ -75,13 +76,14 @@
+ }
+ 
+ int main(int argc, char ** argv) {
+-    if (argc != 5) {
+-        std::fprintf(stderr, "usage: %s MODEL CTX_TOKENS TYPE_K TYPE_V\n", argv[0]);
++    if (argc != 5 && argc != 6) {
++        std::fprintf(stderr, "usage: %s MODEL CTX_TOKENS TYPE_K TYPE_V [TYPE_K_IDX]\n", argv[0]);
+         return 2;
+     }
+     const int ctx_tokens = std::atoi(argv[2]);
+     const ggml_type tk = parse_type(argv[3]);
+     const ggml_type tv = parse_type(argv[4]);
++    const ggml_type tk_idx = argc > 5 ? parse_type(argv[5]) : GGML_TYPE_COUNT;
+     if (tk == GGML_TYPE_COUNT || tv == GGML_TYPE_COUNT) {
+         return 2;
+     }
+@@ -95,8 +97,8 @@
+     }
+ 
+     std::vector<float> base, mine;
+-    const bool ok_base = run_ctx(model, ctx_tokens, GGML_TYPE_F16, GGML_TYPE_F16, base);
+-    const bool ok_mine = run_ctx(model, ctx_tokens, tk, tv, mine);
++    const bool ok_base = run_ctx(model, ctx_tokens, GGML_TYPE_F16, GGML_TYPE_F16, GGML_TYPE_COUNT, base);
++    const bool ok_mine = run_ctx(model, ctx_tokens, tk, tv, tk_idx, mine);
+ 
+     double max_abs = -1.0;
+     double mean_abs = 0.0;
+@@ -111,8 +113,8 @@
+         mean_abs /= base.size();
+     }
+ 
+-    std::printf("{\"type_k\":\"%s\",\"type_v\":\"%s\",\"baseline_ok\":%s,\"decode_ok\":%s,\"ctx_tokens\":%d,\"logits_max_abs_vs_f16\":%.9e,\"logits_mean_abs_vs_f16\":%.9e,\"logits_bitwise\":%d,\"logits_count\":%d}\n",
+-            argv[3], argv[4], ok_base ? "true" : "false", ok_mine ? "true" : "false", ctx_tokens, max_abs, mean_abs, bitwise, (int) base.size());
++    std::printf("{\"type_k\":\"%s\",\"type_v\":\"%s\",\"type_k_idx\":\"%s\",\"baseline_ok\":%s,\"decode_ok\":%s,\"ctx_tokens\":%d,\"logits_max_abs_vs_f16\":%.9e,\"logits_mean_abs_vs_f16\":%.9e,\"logits_bitwise\":%d,\"logits_count\":%d}\n",
++            argv[3], argv[4], argc > 5 ? argv[5] : "inherit", ok_base ? "true" : "false", ok_mine ? "true" : "false", ctx_tokens, max_abs, mean_abs, bitwise, (int) base.size());
+ 
+     llama_model_free(model);
+     llama_backend_free();
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -460,6 +460,7 @@
+ llama_build(test-qsa-rollback.cpp)
+ llama_build(test-qsa-concurrent.cpp)
+ llama_build(test-qsa-cachetypes.cpp)
++llama_build(test-q8mem.cpp)
+ 
+     llama_build_and_test(test-qsa-compact.cpp LABEL behavior)
+     llama_build_and_test(test-qsa-streaming-topk.cpp LABEL behavior)
+--- a/tests/test-q8mem.cpp
++++ b/tests/test-q8mem.cpp
+@@ -0,0 +1,38 @@
++#include "llama.h"
++#include <cstdio>
++#include <cstring>
++#include <vector>
++#include <cstdlib>
++#include <cstring>
++static ggml_type parse_type(const char*s){if(!strcmp(s,"f16"))return GGML_TYPE_F16;if(!strcmp(s,"q8_0"))return GGML_TYPE_Q8_0;if(!strcmp(s,"q4_0"))return GGML_TYPE_Q4_0;return GGML_TYPE_COUNT;}
++static double rss_mb() {
++    FILE * f=fopen("/proc/self/status","r"); char l[256]; double v=0;
++    while(fgets(l,sizeof l,f)) if(!strncmp(l,"VmRSS:",6)){sscanf(l+6,"%lf",&v);break;}
++    fclose(f); return v*1024.0;
++}
++static bool run(const char*path,int ntok,ggml_type tk,ggml_type tv,ggml_type tidx,double*out){
++    llama_model_params mp=llama_model_default_params(); mp.n_gpu_layers=0;
++    llama_model*m=llama_model_load_from_file(path,mp); if(!m)return false;
++    llama_context_params cp=llama_context_default_params();
++    cp.n_ctx=ntok+64; cp.n_batch=512; cp.n_ubatch=512; cp.n_seq_max=1;
++    cp.type_k=tk; cp.type_v=tv; cp.type_k_idx=tidx;
++    if(ggml_is_quantized(tk)||ggml_is_quantized(tv)||ggml_is_quantized(tidx)) cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
++    llama_context*c=llama_init_from_model(m,cp); if(!c){llama_model_free(m);return false;}
++    std::vector<llama_token> t(ntok); for(int i=0;i<ntok;i++)t[i]=(llama_token)((i*7)%1000+10);
++    for(int off=0;off<ntok;off+=512){
++        int n=ntok-off<512?ntok-off:512;
++        llama_batch b=llama_batch_get_one(t.data()+off,n);
++        if(llama_decode(c,b)!=0){fprintf(stderr,"decode fail\n");break;}
++    }
++    *out=rss_mb();
++    llama_free(c); llama_model_free(m);
++    return true;
++}
++int main(int argc,char**argv){
++    llama_backend_init();
++    double base0; run(argv[1],64,GGML_TYPE_F16,GGML_TYPE_F16,GGML_TYPE_COUNT,&base0);
++    ggml_type tidx=argc>3?parse_type(argv[3]):GGML_TYPE_COUNT;
++    struct{const char*n;ggml_type k,v;} cfgs[]={{"f16/f16",GGML_TYPE_F16,GGML_TYPE_F16},{"q8_0/f16",GGML_TYPE_Q8_0,GGML_TYPE_F16},{"q8_0/q8_0",GGML_TYPE_Q8_0,GGML_TYPE_Q8_0}};
++    for(auto&c:cfgs){double r=0; if(run(argv[1],atoi(argv[2]),c.k,c.v,tidx,&r)) printf("{\"config\":\"%s\",\"ctx\":%s,\"type_k_idx\":\"%s\",\"rss_delta_bytes\":%.0f}\n",c.n,argv[2],argc>3?argv[3]:"inherit",r-base0); else printf("{\"config\":\"%s\",\"ctx\":%s,\"rss_delta_bytes\":null,\"error\":\"run failed\"}\n",c.n,argv[2]);}
++    llama_backend_free(); return 0;
++}

@@ -1,0 +1,26 @@
+{
+ "schema": "qwen4boom.indexer-type-untying.v1",
+ "created_utc": "2026-12-13T06:55:00Z",
+ "patch": {
+  "file": "results/boom_final/qsa_packed_1797112337/llama_indexer_type_untying.patch",
+  "sha256": "3f0ae2f5158c737538c3b49797ad9344e324b3779ae13d0236d99deb7b756b34",
+  "applies_on": "final full patch tree (783f5c1c...) i.e. pristine 59b7165 + llama_cpp_full_local_diff - verified git apply clean in independent copy",
+  "note": "NOT yet merged into the full patch artifacts; layered increment, hashes of v10 patches unchanged"
+ },
+ "implementation": {
+  "plumbing": "llama_context_params.type_k_idx (GGML_TYPE_COUNT=inherit type_k) -> llama_memory_params -> llama_memory_hybrid_idx constructor -> indexer llama_kv_cache type_k; CLI -ctki/--cache-type-k-idx; fp8 guard extended to idx type; kv_quantized accounts idx quantization",
+  "scope": "bounded localized refactor exactly as predicted in audit; indexer pooled rows inherit automatically (k_pool uses cache type_k)"
+ },
+ "validation": {
+  "regression": "attention q8_0 K-only reproduces prior result exactly (max_abs 4.47e-8); rollback probe bitwise-exact 128/128 unchanged; idx f16 explicit control bitwise identical to baseline",
+  "memory_measured": "32K ctx single-seq VmRSS delta: idx inherit 48,279,552 B -> idx q8_0 43,454,464 B (-4.83 MB, -10.0%) - quantization verifiably applied at rest",
+  "numerical_effect": "logits bitwise-identical (0.0 deviation) under idx q8_0 AND q4_0 at 2048 and 4096 populated ctx in small synthetic model - explained: indexer keys affect ONLY selection never values, and selection did not change at tested positions; at 2048 selection is fully saturated (top_k 2048 = ctx) so lossless by construction; HONEST LIMITATION: selection-impact invisible in small synthetic model, production-scale selection sensitivity unverified - do not claim idx quantization lossless",
+  "isolation_confirmed": "attention f16 + idx q8 works while attention q8 + idx inherit works independently - types are now separable, the q5-sparse-attention boundary is removed at runtime level"
+ },
+ "limitations": [
+  "no production-scale quality validation",
+  "selection sensitivity to indexer quantization unmeasured (needs larger-than-topk real model)",
+  "no T4/Vulkan validation of quantized idx path",
+  "SSM recurrent state still hardcoded F32 - untouched"
+ ]
+}
