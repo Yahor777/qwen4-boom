@@ -458,3 +458,19 @@ Decision: keep as feasibility evidence only. Do not integrate before Devin2 qual
 Artifact: `results/boom_final/cold_pager_crosscheck/cold_pager_crosscheck_summary.json` sha256 `54ef745d99506ed435b7f42822dae04c0975b4595c7f618ecae731bf352c8a97`.
 
 Using the PR67-published trace now unblocked in git, an independent Devin4 process/run exactly reproduced Devin3's published O_DIRECT measurements: cache64 packed-perlayer `213,541 B/token`, naive4k `379,628 B/token`, whole-pool coalesced `2,016,772 B/token`; cache256 respectively `54,491/96,874/514,641 B/token`; zero verify errors and negative tests `4/4`. Caveat: this validates reproducibility of the same published prototype/trace, not implementation independence; trace is attention-mass-derived shared across layers and is an upper bound on cross-layer reuse. Cloud Linux only, no Windows/RX570 claim.
+
+## v11 decode-byte delta localization, 2026-12-13 morning follow-up
+
+Bounded question: why v11 fixed mode increased storage-attributed decode reads by `10,821,632 B` over control (`2,474,222,592` to `2,485,044,224`, +0.437%) in 16-token server-cost controls.
+
+New evidence in `current_pr67_qsa/v11_moe_cache_trace_analysis/`:
+
+- control/fixed output text hash is identical (`05393e38df77f45b1f047c40a06b17158fc6b38f3056cfe3b4075e1f7984fa71`), so the byte delta is not explained by different output length or visible greedy text.
+- expert-selection traces have same record count but diverge during prefill: first difference record 118, layer 38, id position 55, control expert 62 vs fixed expert 70.
+- in decode, 499/640 token-layer selections identical, 141 differ across 22/40 layers.
+- independent C++ reimplementation of the published MoE cache LRU gives fixed-control +8 expert-pair fills at 790 slots (`10,813,440 B`) and +10 fills at 793 slots (`13,516,800 B`). Measured process delta `10,821,632 B` sits in this range and is only 8 KiB above exactly 8 expert pairs.
+- direct-I/O ledger totals and packed-PLE logical reads were identical control/fixed, so this is not evidence of per-read amplification by v11 or changed GGUF/PLE logical layout.
+
+Interpretation: the increase is consistent with numerical divergence changing expert routing and therefore cache-miss ordering/cold expert fills. It is workload-dependent execution-cost divergence, not a demonstrated fixed-kernel read amplification. Exact cost comparisons of numerically different backends must not treat identical storage bytes as guaranteed even when final greedy text matches.
+
+Artifacts: summary json sha256 `6f805cbd8ea07b4100216da662233cfd44a41b6867910966e7467f265660ec2a`; control trace sha256 `34521381e6eadebce0844e90d6c09944096881aecc83e4affd34af0938debb8f`; fixed trace sha256 `b9e8ee5c7c7df7a914b76cf5774999b7319f6761c01076cc87ae4ceb10dc1518`; cache simulator source sha256 `3741c9aaf1d7bd1b32be4f5309ae2d33e89b4c897852d993da4a06c674e340be`. Limitations: one 54-token EN prompt/16 decode tokens, cloud Linux/T4 only, cache slot count reconstructed rather than directly logged.
