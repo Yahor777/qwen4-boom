@@ -1,0 +1,56 @@
+{
+ "schema": "qwen4boom.cold-pager-layout-contract.v1",
+ "created_utc": "2026-12-13T06:30:00Z",
+ "status": "LINUX CLOUD PROTOTYPE MEASUREMENT ONLY - not target Windows/RX570 evidence; selection trace is attention-mass-derived proxy shared across layers (upper bound on cross-layer reuse; real per-layer indexer selection differs)",
+ "layout": {
+  "pool": "4 tokens per pool (kpool=4), q8 K+V 1088 B per position-layer -> 4352 B payload per pool-layer",
+  "packed_cross_layer": {
+   "stride_bytes": 43520,
+   "alignment": 512,
+   "note": "pool row = 10 layers contiguous; 4352B pool-layer NOT 512-aligned (8.5 sectors) so per-layer direct reads need aligned-window bias handling; padding option 4608B/layer costs +5.9% bytes for exact alignment"
+  },
+  "naive_4k": {
+   "block_bytes": 8192,
+   "waste_pct": 46.9,
+   "note": "each pool-layer individually 4KiB-aligned as naive mmap/page-cache fallback would do"
+  }
+ },
+ "measured_read_bytes_per_token": {
+  "cache_64_pools": {
+   "packed_perlayer": 213541,
+   "naive_4k": 379628,
+   "packed_coalesced_whole_pool": 2016772
+  },
+  "cache_256_pools": {
+   "packed_perlayer": 54491,
+   "naive_4k": 96874,
+   "packed_coalesced_whole_pool": 514641
+  },
+  "cache_disabled": {
+   "packed_perlayer": 2795447,
+   "naive_4k": 4969683,
+   "packed_coalesced_whole_pool": 26401443
+  },
+  "units": "physical read bytes per decode token via /proc/self/io read_bytes delta over 126 traced positions, O_DIRECT, zero verify errors"
+ },
+ "key_findings": [
+  "cross-layer locality dominates: even a 64-pool LRU cache cuts physical reads 13x vs no cache because the same pools serve all 10 layers of one token in this trace",
+  "naive per-pool 4KiB alignment costs 1.78x physical bytes vs packed-perlayer at cache-64 (consistent with owner arithmetic direction but smaller than worst-case 8192B/4352B because aligned-window reads amortize)",
+  "whole-pool coalesced prefetch is a HONEST NEGATIVE on bytes: 10x worse with cache because it fetches all 10 layers when selection may only need the current layer (in this shared-selection trace it still loses); not recommended unless layer selection is known identical",
+  "exactness: all readback verified byte-exact against deterministic reference, zero errors after fixing 512-alignment bias handling; negative tests 4/4 (out-of-range EOF short-read, misaligned O_DIRECT rejection, re-read determinism after eviction, corruption detection)",
+  "peak RSS of pager process ~3.5 MB total - fixed small buffers, no hidden cache growth in process; O_DIRECT bypasses page cache (physical reads real)"
+ ],
+ "owner_arithmetic_crosscheck": "owner estimate 160 cold pool requests at top64x10layers => 1,310,720 B/token; measured diffuse trace no-cache worst case is worse (606 distinct pool-layer misses/token) but realistic small-cache operation is far better (213 KB/token at cache-64); the binding constraint is cache sizing vs 2 GiB budget, not raw layout cost",
+ "file_layout_interface": {
+  "read_pool_layer": "pread(fd, buf, align_up(bias+4352,512), (pool*43520 + layer*4352) & ~511) with bias=(offset&511)",
+  "write_once_read_many": true,
+  "windows_note": "Windows equivalent: FILE_FLAG_NO_BUFFERING + aligned ReadFile scatter; sector alignment 512/4096 device-dependent - NOT validated, no Windows claims"
+ },
+ "reproduce": "g++ -O2 -o pager cold_pager_prototype.cpp && ./pager pool_access_trace.bin /tmp/pagerproto  (writes 1.33+2.5 GiB test files; cloud Linux only)",
+ "artifacts": {
+  "measurements": "cold_pager_measurements.jsonl",
+  "trace": "pool_access_trace.bin",
+  "source": "cold_pager_prototype.cpp",
+  "trace_derivation": "attention mass per pool from real captured q/k /tmp/kvqcap2048/exported (2048ctx synthetic qwen4exp), positions sampled every 16, scaled to 32768-pool range"
+ }
+}
