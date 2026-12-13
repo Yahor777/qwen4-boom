@@ -1,0 +1,18 @@
+{
+ "schema": "qwen4boom.ring-harness-v2.v1",
+ "created_utc": "2026-12-13T08:40:00Z",
+ "supersedes": "raw_ring_semantics_harness.cpp v1",
+ "audit_fixes": [
+  "unique keys per (sequence,epoch,position) - divergent tails detectable",
+  "rollback tested at ALL offsets within coverage horizon, not single offset",
+  "bitwise pooled equality (memcmp), not 1e-6 tolerance",
+  "exact capacity assertion ring==W entries",
+  "invalid sequence ids do not mutate map (no operator[] insertion)",
+  "non-contiguous/negative/beyond-end positions rejected without mutation",
+  "failure snapshots include raw_ring state",
+  "partial tail: 7 positions = 1 pool exactly, tail excluded from pooled",
+  "ASan+UBSan clean"
+ ],
+ "result": "RING_HARNESS_V2_PASS 43/43 checks, mutations_rejected=7, sanitizer-clean",
+ "scope_note": "semantics-level proof only - runtime integration in llama_kv_cache still not implemented"
+}
