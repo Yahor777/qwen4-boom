@@ -50,12 +50,14 @@ cd E:\qwen4-boom-assistant\repo
 powershell -ExecutionPolicy Bypass -File .\build.ps1 `
   -LlamaCppDir E:\qwen4-boom-llama.cpp-v10-worktree `
   -BuildDir E:\qwen4-boom-llama.cpp-build-v10 `
-  -AdditionalPatchPath .\runtime\boom_final\patches\llama-pr65-io-vkalloc-expertpipe-qd2-splithead-vulkanexact-rollup-v10.patch `
-  -ExpectedAdditionalPatchSha256 2c6f0610bc68e81c67653bee5538de1cd47ce540271b1290bb81dad4eac0362f `
-  -AdditionalTreeManifestPath .\runtime\boom_final\patches\IO_VKALLOC_EXPERTPIPE_QD2_SPLITHEAD_VULKANEXACT_RUNTIME_TREE_MANIFEST_V10.json `
-  -ExpectedAdditionalTreeManifestSha256 f1247312f324dbf30224bb844cdbd530b7b7abb9151ec1b11e8fac329094cc1d `
+  -AdditionalPatchPath .\runtime\boom_final\patches\llama-pr65-io-vkalloc-expertpipe-qd2-splithead-vulkanexact-mtpub-rollup-v11.patch `
+  -ExpectedAdditionalPatchSha256 27f24ec06d53695d79f75504de49fa4781f8958e797883344051b113c3aa4e6b `
+  -AdditionalTreeManifestPath .\runtime\boom_final\patches\IO_VKALLOC_EXPERTPIPE_QD2_SPLITHEAD_VULKANEXACT_MTPUB_RUNTIME_TREE_MANIFEST_V11.json `
+  -ExpectedAdditionalTreeManifestSha256 1015ca7901b795c3ad74e7b26e33f32ae7423054180e254976dc846e46e92314 `
   -Clean
 ```
+
+v11 is v10 plus the default-off opt-in equal-ubatch relaxation needed only for integrated draft-MTP at `ub2`; without `LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH=1` behavior remains strict.
 
 For exact-controls A/B, set these in the same PowerShell before benchmark commands:
 
