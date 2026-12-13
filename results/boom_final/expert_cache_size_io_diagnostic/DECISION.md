@@ -49,6 +49,19 @@ Observed scaling:
 Главное изменение интерпретации: n32 short-run был сильно cold dominated. В этом longer simple-arithmetic workload cache2048/3072 достигают `41.9/32.8 MB/output`, близко к ранее обсуждавшемуся порядку десятков MB/forward, но всё ещё выше owner budget `14 MB/accepted output` примерно в `2.3-3.0x`. Это не natural-text evidence: фактический stdout — incorrect repetitive string `2+2=5`, повторённая много раз (`results/cache_trace_n128.stdout.txt`), то есть workload экстремально repetitive/cache-friendly. cache1024 остаётся намного хуже (`144.8 MB/output`).
 
 
+
+## Natural-code n128 extension, byte/hit-miss only
+
+Для более realistic English code-generation prompt (`Write a complete Python function...`) выполнен отдельный instrumented n128 probe (`harness/run_cache_natural_n128_stats.py`). stdout hash identical across cache sizes; output начинается обычным не-repetitive Python code (`results/cache_natural_n128_1024.stdout.txt`). Timing instrumented, важны bytes/hit/miss.
+
+| cache MiB | stdout exact | expert stream bytes | stream MB/output approx | hit rate ubatch<=8 | misses | instrumented tok/s |
+|---:|:---:|---:|---:|---:|---:|---:|
+| 1024 | yes | 24,061,255,680 | 189.46 | 59.35% | 17801 | 1.874 |
+| 2048 | yes | 14,986,076,160 | 118.00 | 74.68% | 11087 | 2.787 |
+| 3072 | yes | 11,018,895,360 | 86.76 | 81.38% | 8152 | 3.715 |
+
+Это резко контрастирует с repetitive simple arithmetic n128 (`32.8 MB/output` at cache3072) и согласуется с прежним oracle evidence по natural/code corpora. Даже cache3072 остаётся примерно `6.2x` выше expert-byte budget `14 MB/accepted output` до учёта dense/output-head/PLE и physical amplification. Поэтому больший GPU cache не является путём к strict target в memory-realistic конфигурации; требуется уменьшение active routed payload/reuse на уровне представления или routing.
+
 ## Same-trace cache-policy comparison
 
 Для того же n128 trace (`results/cache_simple_n128.mct`, sha256 `eaaee92e704a74b9c15212971ccd07205a91cc32410319ad0f665ae91cdf9ad8`) выполнен offline replay текущего class-CRF runtime policy и oracle сравнения (`results/cache_simple_trace_policy_compare.json`). Runtime measurements включают prompt/cold-start; simulator/oracle используют decode-only events, поэтому небольшие расхождения ожидаемы.
@@ -82,4 +95,4 @@ Interpretation: current class-CRF policy helps substantially over plain LRU at s
 1. Записать long generated trace (минимум 256-512 decode tokens) с expert activation/miss identity, чтобы отделить cold-start от steady-state.
 2. Сделать tensor-by-tensor active/expert byte ledger: expert payload size, alignment padding, duplicate reads, same expert reuse within/across layers.
 3. Проверить pool-aligned I/O layout или group-aware cache policy против exact same activation trace; не повторять уже rejected cache ring без новых данных.
-4. Оценить cache1024 как memory-safe baseline и cache2048 как performance reference; не assume cache3072 fits target budget.
+4. Оценить cache1024 как memory-safe baseline и cache2048 как performance reference; не assume cache3072 fits target budget. Natural-code evidence делает large-cache direction ещё менее перспективным как основное решение.
