@@ -503,7 +503,7 @@ Limitations: counters are aggregate prefill+decode unless paired with traces or 
 
 ## Production Vulkan per-op timing and streaming bottleneck, 2026-12-13 follow-up
 
-Artifact: `results/boom_final/production_vulkan_perf/production_vulkan_perf_summary.json` sha256 `49573e43ff5c161441c04792b7c4605d0d3e7611548a95890dae4b4670667342`.
+Artifact: `results/boom_final/production_vulkan_perf/production_vulkan_perf_summary.json` sha256 `14368da7aea75b136d43fbc8446ee14bc7a2281dcddb56872905c61951aa7540`.
 
 Bounded production-fallback measurements on Linux cloud/T4 with conservative Polaris-like feature disables show a sharper runtime bottleneck decomposition:
 
