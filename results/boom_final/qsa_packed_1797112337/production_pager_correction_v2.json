@@ -1,0 +1,32 @@
+{
+ "artifact": "CORRECTION to production_pager_replay_verdict.json - divisor bug confirmed by Astra independent replay (PR68)",
+ "bug": "read_bytes_per_position divided total bytes by positions/60+1 (~16) instead of positions/10 (93 positions); inflated all per-position figures 5.64x",
+ "corrected_measurements": [
+  {
+   "cap_bytes": 2785280,
+   "read_bytes_per_position": 23592960,
+   "hits": 0,
+   "misses": 476160,
+   "note": "exact match with Astra independent replay 23,592,960 - zero hits thrash"
+  },
+  {
+   "cap_bytes": 11141120,
+   "read_bytes_per_position": 23592960,
+   "hits": 0,
+   "note": "still full thrash: one position working set 22.3MB exceeds cache"
+  },
+  {
+   "cap_bytes": 59768832,
+   "read_bytes_per_position": 1747175,
+   "hits": 440898,
+   "misses": 35262,
+   "hit_rate": 0.926,
+   "note": "near-match Astra 1,758,571 (residual diff likely tail modeling)"
+  }
+ ],
+ "cross_validation": "Astra PR68 independent O_DIRECT replay confirmed correct; divisor 16 exactly reproduces my wrong published figures",
+ "revised_verdict": "cold pager remains INFEASIBLE for strict gate but margins change: inherent demand 22.3MB/token arithmetic UNCHANGED (divisor-independent) = 22x over 1MB/token budget with small/affordable caches; large 57MB/seq cache reaches 1.75MB/position = 1.75x over budget (not 10x as published) BUT costs 570MB RAM at 10 concurrent seqs plus write-side/journal and still misses budget; no cache size satisfies both RAM and disk budgets simultaneously",
+ "tail_note": "Astra reports 460/930 records have reversed tail ordering vs live - extraction quality issue; pool traffic unaffected in my replay (tail not modeled as separate demands), flagged for extractor correction",
+ "superseded_artifact": "production_pager_replay_verdict.json per-position figures 137MB/10.2MB are WRONG by 5.64x; qualitative verdict (infeasible) survives, quantitative margins corrected here",
+ "honest_status": "corrected and independently cross-validated; thanks to Astra audit"
+}
