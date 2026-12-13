@@ -1,0 +1,13 @@
+{
+ "artifact": "VKPERF_CTX_LIFECYCLE_FIX_V9.json",
+ "root_cause": "async memory/streaming writes (set_tensor/buffer_write_async path via ggml_vk_get_compute_ctx) leave a live compute context across graph_compute boundaries. perf-logger init asserted expired() and aborted at startup in production expert-streaming shape (ggml-vulkan.cpp:16526 region), blocking production vkperf attribution. non-perf runtime never hits the assert",
+ "fix": "in perf-logger init only: if compute ctx still live, end/submit/synchronize/reset it before instrumentation, mirroring the proven prealloc-buffer dance at line ~14259. normal non-perf runtime path untouched. pending upload work is submitted before the initial timestamp so it is excluded from graph timings (documented distortion, bounded)",
+ "validation": {
+  "compile": "llama-server rebuilt clean",
+  "fixture_run": "GGML_VK_PERF_LOGGER=1 server startup + 12-token completion PASS, 990 perf rows, no assert",
+  "reverse": "single contiguous hunk, trivially reversible",
+  "production_validation": "REQUIRES coordinator-side run with production artifact - fixture cannot reproduce streaming-shape lifecycle"
+ },
+ "distortion_note": "expert upload bytes submitted in the drain are excluded from the per-graph kernel table; attribution of decode kernel time remains exact",
+ "patch_file": "vkperf_ctx_lifecycle_fix_v9.patch"
+}
