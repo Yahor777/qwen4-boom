@@ -1,0 +1,54 @@
+{
+  "schema": "qwen4boom.coordinator-qd2-v1-review.v1",
+  "created_utc": "2026-12-13T13:45:00Z",
+  "status": "HOLD_FOR_V2__NOT_INTEGRATED__EXACTNESS_PROMISING_BUT_LEDGER_AND_WINDOWS_HANDLE_EVIDENCE_INCOMPLETE",
+  "reviewed_worker_commit": "ec04aed",
+  "reviewed_patch": {
+    "path": "runtime/boom_final/patches/llama-pr65-expert-parallel-read-qd2-v1.patch",
+    "sha256": "b28c52f295712bdf2ac3d7dcbd7652881b20111edb53320b3825bb26bae33c18",
+    "bytes": 25067
+  },
+  "independent_coordinator_checks": {
+    "patch_sha256_match": true,
+    "git_apply_check": "PASS_ON_EXACT_ROLLUP_V6_TREE",
+    "git_apply_reverse_restores_exact_preimages": true,
+    "postimage_sha256": {
+      "src/llama-moe-cache.cpp": "601d89953f2a3ccf77da7a2cffde621696813318ee3f3495174419762614635a",
+      "src/llama-mmap.cpp": "6105b2322d81b018213e061b08ea33ac86cf070324f359f616469bbeb49060b3"
+    },
+    "linux_cpu_compile": "PASS rc=0 target llama-completion",
+    "windows_compile": "NOT_RUN_NO_WINDOWS_HOST_IN_COORDINATOR_VM",
+    "vulkan_compile": "NOT_RUN_NO_LOCAL_VULKAN_SDK; worker Linux Vulkan compile evidence exists"
+  },
+  "positive_review_findings": [
+    "exact-order job flattening and pairwise upload order preserve stdout/FNV/read-byte/hit-miss equality in worker cloud validation",
+    "the helper is pure file I/O and does not touch ggml backend objects",
+    "main thread assigns stage indices; helper only fills its assigned stage",
+    "per-stage events are still synchronized before reuse and final event synchronization remains before slot-map publication",
+    "primary exceptions wait for the outstanding helper before failure; helper exceptions are consumed before odd-job upload/publication",
+    "the Windows blocking ReadFile is moved outside the shared issuance mutex, so the patch does not silently reimpose QD1 after central pacing",
+    "cloud unpaced speed result is materially positive but non-target: worker mean QD2/pipeline-v3 ratio 1.212x"
+  ],
+  "hold_conditions": [
+    {
+      "id": "QD2-H1",
+      "severity": "blocking_for_integration",
+      "finding": "the extra Linux direct-I/O llama_file clone constructor invokes llama_boom_probe_direct_io_alignment, whose pread calls are outside the central pacer and outside llama_file ledger accounting; therefore the claimed exact ledger equality omits additional physical initialization reads introduced by QD2",
+      "required_fix": "avoid the second probe by safely reusing the already-probed alignment for the same file, or account and pace every probe byte exactly; do not merely document the bypass"
+    },
+    {
+      "id": "QD2-H2",
+      "severity": "blocking_for_windows_target_use",
+      "finding": "the artifact asserts independent Windows cursors for the ReOpenFile direct handle but does not cite or test handle/file-pointer independence; cross-thread positional correctness on Windows is load-bearing",
+      "required_fix": "cite concrete implementation/documentation evidence or use a design that is independent by construction (separate CreateFile open or explicit-offset positional API)"
+    },
+    {
+      "id": "QD2-H3",
+      "severity": "required_before_target_recommendation",
+      "finding": "no regression/slot-independence harness evidence with QD2 enabled, and no Windows compile/run or RX570 A/B exists",
+      "required_fix": "run the existing correctness harness where applicable plus Windows compile and bounded owner-controlled RX570 canonical-pacer A/B"
+    }
+  ],
+  "cloud_control_caveat": "worker paced 800 MB/s control was neutral (QD2 307.69 ms/token vs pipeline-v3 308.54), so unpaced cloud gain is not evidence of target gain under the canonical pacer",
+  "decision": "Do not integrate v1 into the pinned build rollup. A corrected v2 may be integrated only as default-off diagnostic after QD2-H1 and QD2-H2 are resolved; target use remains blocked on Windows/RX570 evidence."
+}
