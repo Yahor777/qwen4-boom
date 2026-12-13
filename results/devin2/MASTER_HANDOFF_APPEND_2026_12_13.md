@@ -60,3 +60,9 @@ Results: CLOSED as quality-preserving. Router semantics verified in source (soft
 Exact prompt: cross-expert structure compression feasibility screen (redundancy/aliasing/vector quantization) + priority-reordered oracle hidden-topk quality frontier first.
 
 Results: ORACLE PASSES — k384 quality-neutral (-0.0026), k256 near-neutral (+0.0056), k128 material cost (+0.062). Only surviving payload-reduction mechanism; continue to predictor feasibility. Cross-expert aliasing KILLED (orthogonal experts, aliasing err 0.77 even at 2x). PQ better than scalar q2 in weight space (0.060 vs 0.096) but inference-labeled insufficient vs catastrophic downstream threshold. Artifact HIDDEN_SPARSITY_ORACLE_XEXPERT_SCREEN.json sha256 5a24146da5da05a0234d44f11ee98961556fc110ebb80233acce43ca1b7730ed.
+
+## 2026-12-13 hidden sparsity exploitability — triple closure (coordinator prompt 20:15 UTC+1)
+
+Exact prompt: oracle granularity gap k320/224/192/160, rigorous ML predictor screen train/test, superblock group-restricted offline analysis. Key decision: is hidden sparsity physically exploitable.
+
+Results: KILLED by triple independent closure. (1) exact oracle curve: k256 +0.006 max quality-feasible (2x only), k128 budget-required +0.062 fails — no width satisfies both. (2) predictors capture 0.52-0.62 (ridge/mlp) or 0.79 (coarse-weight) vs oracle 0.90+ required — insufficient. (3) aligned-group restriction caps 0.73-0.78 vs 0.98 oracle. Expert byte wall closed as a class from all measured directions. Artifact HIDDEN_SPARSITY_EXPLOITABILITY.json sha256 33f81c66a2637829aefd1836445ca6ded086386ab966f946a89a01c04a206058.
