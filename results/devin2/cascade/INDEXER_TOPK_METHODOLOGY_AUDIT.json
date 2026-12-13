@@ -1,0 +1,78 @@
+{
+ "schema": "qwen4-boom.indexer-topk-methodology-audit.v1",
+ "date": "2026-12-13",
+ "auditor": "devin2 quality lane",
+ "scope": "design audit only of coordinator-reported top_k 2048->64 screens; no repeat measurements",
+ "reported_measurements": {
+  "ctx2048_ppl": "4.2432 baseline vs 4.2970 top64 (+1.3%)",
+  "ctx8192_ppl": "3.5016 vs 3.6020 (+2.9%)",
+  "easy_needle_nll": "0.000227 vs 0.000535",
+  "hard_needle": "20/20 both configs, digit NLL 0.000573 vs 0.000668 (+17%)"
+ },
+ "supported_bounded_claims": [
+  "SUPPORTED: at ctx<=8192 on this corpus/needle suite, top64 retrieval degrades PPL slightly but consistently (+1.3%/+2.9%, direction-consistent across two independent contexts \u2014 unlikely noise) and degrades hard-needle digit NLL measurably (+17%)",
+  "SUPPORTED: retrieval-quality cost of top64 exists and is nonzero even at moderate context \u2014 important negative evidence against 'free' top-k reduction",
+  "NOT SUPPORTED: any claim at 128K-1M (gate context) \u2014 sparsity ratio at 8k is top64/2048pools=3%, at 128K it is 0.2% \u2014 15x sparser, extrapolation invalid exactly where the mechanism matters",
+  "NOT SUPPORTED: needle-pass evidence as retrieval validation \u2014 see confound C2"
+ ],
+ "confounds_ranked": [
+  {
+   "id": "C1-context-scale",
+   "severity": "critical",
+   "detail": "gate is 128K-1M; all probes <=8k. Degradation scaling with sparsity ratio is the entire question and is untested. A +17% digit NLL cost at 3% sparsity may explode or saturate at 0.2% \u2014 no evidence either way."
+  },
+  {
+   "id": "C2-recurrent-copy-path",
+   "severity": "critical",
+   "detail": "qwen4exp trunk is mostly linear/recurrent attention \u2014 information propagates forward through recurrent state independent of indexer retrieval. Needle answers at 20/20 in BOTH configs with only digit-NLL differences suggests success may flow through the SSM path, making needle-pass insensitive to indexer damage. The screens cannot isolate indexer-specific retrieval unless needle distance exceeds effective recurrent memory horizon or the recurrent path is controlled. As designed, they measure a lower bound of indexer importance, possibly weak."
+  },
+  {
+   "id": "C3-quantized-baseline",
+   "severity": "medium",
+   "detail": "measured on quantized fallback, not BF16 teacher \u2014 quantization noise floor may mask indexer degradation (both configs already degraded). For gate claims quality must eventually be teacher-referenced; for mechanism comparison the paired design is acceptable."
+  },
+  {
+   "id": "C4-corpus-repetitiveness",
+   "severity": "medium",
+   "detail": "mixed_activation_calib is partially repetitive/predictable \u2014 PPL sensitivity to retrieval damage is muted when next tokens are predictable without retrieval. PPL deltas are lower bounds."
+  },
+  {
+   "id": "C5-ceiling-effects",
+   "severity": "medium",
+   "detail": "easy needle NLL 0.0002-0.0005 \u2014 both near-perfect, tiny absolute numbers; ratio comparisons on floor-bound values are unstable evidence."
+  },
+  {
+   "id": "C6-traffic-not-quality",
+   "severity": "critical-for-deployment",
+   "detail": "the decisive deployment question is not quality but retrieval traffic: top64 cold random reads per token x per-pool KV bytes must fit the strict 1MB/token total budget alongside everything else. Temporal stability data (Jaccard lag1 0.66, ~107/512 new pools per step) implies substantial cold reads per token \u2014 union residency cannot cover. Pure-arithmetic, zero-cost, decisive."
+  }
+ ],
+ "cheapest_decisive_validations_ranked": [
+  {
+   "rank": 1,
+   "test": "retrieval traffic arithmetic",
+   "cost": "zero, pure analysis",
+   "decisiveness": "if top64 cold KV random reads alone exceed the residual byte budget after weights/states, the entire direction is dead regardless of quality \u2014 do this BEFORE any further quality measurement"
+  },
+  {
+   "rank": 2,
+   "test": "needle-distance scaling analysis on existing hard-needle data or one bounded ctx32k probe",
+   "cost": "1-2h CPU",
+   "decisiveness": "degradation vs needle distance isolates indexer-specific retrieval beyond recurrent horizon \u2014 addresses C1+C2 partially"
+  },
+  {
+   "rank": 3,
+   "test": "SSM-path control: hard needle at distances beyond plausible recurrent memory with frozen copy-path comparison",
+   "cost": "2-3h, uncertain",
+   "decisiveness": "only if rank2 leaves ambiguity"
+  },
+  {
+   "rank": 4,
+   "test": "BF16 baseline control one context",
+   "cost": "~1h",
+   "decisiveness": "quantifies quantization-interaction confound C3, lowest priority"
+  }
+ ],
+ "verdict": "screens support only a negative-ish bounded claim: top64 is NOT free even at moderate context. They cannot support positive deployability claims because (a) gate context untested at 15x sparser ratio, (b) needle evidence confounded by recurrent copy path, (c) the decisive constraint is retrieval traffic arithmetic not quality. Recommend zero-cost traffic analysis first \u2014 likely closes the question without further measurement.",
+ "context_note": "coordinator commit 9da6fbd 'decisive layer30 subset MoE falsification' noted \u2014 consistent with audit prediction A2; no contradiction"
+}
