@@ -588,3 +588,6 @@ Owner-reported `build.ps1` parse failure was real PowerShell syntax, not an owne
 
 
 Unit normalization note: owner contract uses exactly `14,000,000B/accepted-token` at 100 accepted tok/s. Historical matrix text that said `14MB` meant decimal MB, not MiB; wording in the current matrix/handoff has been normalized to bytes to avoid the ambiguity owner flagged. No measurements or conclusions changed.
+
+
+`build.ps1` defaults now point at validated v13 patch/manifest rather than stale v9, while preserving exact sha256/tree-manifest enforcement. The owner handoff's explicit v13 arguments remain valid and now match defaults. PowerShell parser validation remains 20/20 PASS after this edit.
