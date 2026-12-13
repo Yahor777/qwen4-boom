@@ -1,0 +1,15 @@
+{
+ "artifact": "MTP_WIDTH_STREAMING_SEMANTICS_REVIEW.json",
+ "scope": "verification-width expert streaming semantics at nmax2+/b4/ub4; mechanism review only",
+ "coalescing_verdict": "COALESCED ONCE PER EXPERT PER LAYER PER GRAPH - confirmed exact. plan() receives ids for ALL tokens of the ubatch (n_tokens x n_used flat); the seen_gen/uniq dedup pass collapses duplicate expert selections across ALL verification positions before miss/fill accounting; one miss = one slot = one streamed read/upload no matter how many positions select it. hits charged once. there is NO per-token duplication or serialization in the cache layer itself",
+ "per_token_serialization_check": "the only per-position cost is the GET_ROWS lookup gather (device-side, cheap) and the mm_id compute width - both scale linearly with width as designed; fills/uploads do not",
+ "nmax2_negativity_analysis": {
+  "measured": "nospec 6.875 tok/s 228.18MB/accepted vs nmax2 5.203 tok/s 281.44MB/accepted, acceptance 7/16",
+  "structural_component": "at acceptance 7/16 (44%), each verification step pays expert traffic for the UNION of experts across width positions per layer. width-2 union of top-k selections is strictly larger than width-1 (routing differs per position), so bytes-per-step grow superlinearly in expectation while accepted-per-step grows only by acceptance-limited throughput. rejected positions consume full expert traffic for zero output - this is INHERENT to speculative verification with streamed experts, not a runtime defect",
+  "arithmetic_check": "281.44/228.18 = 1.23x bytes per accepted. with perfect acceptance width-2 would halve bytes/accepted; break-even requires acceptance high enough that marginal accepted tokens outrun marginal union-miss traffic. at 44% the draft is net-negative for both speed AND bytes",
+  "measurement_artifact_component": "n16 math cold sample is tiny - hit rates near zero in both arms so cache reuse benefits of repeated experts across positions are mostly absent; in warm steady state width-2 union overlaps more (temporal routing locality), partially closing the gap. artifact inflates negativity but cannot flip the sign at 44% acceptance",
+  "runtime_deficiency_component": "none identified - coalescing already exact-optimal in the cache layer"
+ },
+ "verdict": "nmax2 negativity is STRUCTURAL at 44% acceptance (dominant), amplified by cold-sample artifact (secondary); NOT a runtime deficiency. levers are upstream: draft quality/acceptance (quality lane) or acceptance-aware width control - not streaming machinery",
+ "out_of_scope_confirmed": "no prefetch/read-depth/host-tier content in this review"
+}
