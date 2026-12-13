@@ -48,16 +48,16 @@ Use a separate worktree/build directory so the working fallback runtime is untou
 ```powershell
 cd E:\qwen4-boom-assistant\repo
 powershell -ExecutionPolicy Bypass -File .\build.ps1 `
-  -LlamaCppDir E:\qwen4-boom-llama.cpp-v10-worktree `
-  -BuildDir E:\qwen4-boom-llama.cpp-build-v10 `
-  -AdditionalPatchPath .\runtime\boom_final\patches\llama-pr65-io-vkalloc-expertpipe-qd2-splithead-vulkanexact-mtpub-rollup-v11.patch `
-  -ExpectedAdditionalPatchSha256 27f24ec06d53695d79f75504de49fa4781f8958e797883344051b113c3aa4e6b `
-  -AdditionalTreeManifestPath .\runtime\boom_final\patches\IO_VKALLOC_EXPERTPIPE_QD2_SPLITHEAD_VULKANEXACT_MTPUB_RUNTIME_TREE_MANIFEST_V11.json `
-  -ExpectedAdditionalTreeManifestSha256 1015ca7901b795c3ad74e7b26e33f32ae7423054180e254976dc846e46e92314 `
+  -LlamaCppDir E:\qwen4-boom-llama.cpp-v13-worktree `
+  -BuildDir E:\qwen4-boom-llama.cpp-build-v13 `
+  -AdditionalPatchPath .\runtime\boom_final\patches\llama-pr65-io-vkalloc-expertpipe-qd2-splithead-vulkanexact-mtpub-parout-mtpres-rollup-v13.patch `
+  -ExpectedAdditionalPatchSha256 3d990dee02b592f996fc0596ee7f56bb173dd8e1688889c75d1cc7346537eb69 `
+  -AdditionalTreeManifestPath .\runtime\boom_final\patches\IO_VKALLOC_EXPERTPIPE_QD2_SPLITHEAD_VULKANEXACT_MTPUB_PAROUT_MTPRES_RUNTIME_TREE_MANIFEST_V13.json `
+  -ExpectedAdditionalTreeManifestSha256 d456e7f819912e1aee1d9b0f8e764dae57b3177cdf5d9ea15eca8efca3d341a0 `
   -Clean
 ```
 
-v11 is v10 plus the default-off opt-in equal-ubatch relaxation needed only for integrated draft-MTP at `ub2`; without `LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH=1` behavior remains strict.
+v13 is v10 plus three small reviewed runtime additions: default-off opt-in equal-ubatch relaxation needed only for integrated draft-MTP at `ub2`; parallel output-reserve sizing fix for valid slots>batch serving shapes; resident blk40 expert loading required for integrated draft-MTP streaming. Without `LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH=1` equal-ubatch behavior remains strict; resident blk40 affects memory only when integrated MTP is actually enabled.
 
 For exact-controls A/B, set these in the same PowerShell before benchmark commands:
 
@@ -65,6 +65,11 @@ For exact-controls A/B, set these in the same PowerShell before benchmark comman
 $env:GGML_VK_BATCH_INVARIANT_MM='1'
 $env:GGML_VK_FORCE_MUL_MAT_VEC_ID='1'
 $env:GGML_VK_FA_FIXED_SPLIT_K='4'
+# required to reproduce the measured best runtime shape; benchmark script does not set these itself:
+$env:LLAMA_BOOM_EXPERT_STREAM_PIPELINE='1'
+$env:LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ='1'
+$env:LLAMA_SERVER_SPEC_ADAPTIVE='0'
+$env:LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM='1'
 ```
 
 ## Short guarded cache1024 A/B at 800 MB/s
@@ -76,7 +81,7 @@ Candidate:
 ```powershell
 New-Item -ItemType Directory -Force E:\qwen4-boom-assistant\nonextn-ab | Out-Null
 python .\runtime\boom_final\tools\windows_server_benchmark.py `
-  --server-exe E:\qwen4-boom-llama.cpp-build-v10\bin\Release\llama-server.exe `
+  --server-exe E:\qwen4-boom-llama.cpp-build-v13\bin\Release\llama-server.exe `
   --model E:\qwen4-boom-nonextn-models\Qwen4-Boom-denseC-splithead-noNextn.gguf `
   --output E:\qwen4-boom-assistant\nonextn-ab\candidate_cache1024_800.json `
   --port 9971 --threads 4 --affinity 0,1,2,3 --context 512 `
@@ -93,7 +98,7 @@ Fallback control (same runtime, original immutable model; adjust path if needed)
 
 ```powershell
 python .\runtime\boom_final\tools\windows_server_benchmark.py `
-  --server-exe E:\qwen4-boom-llama.cpp-build-v10\bin\Release\llama-server.exe `
+  --server-exe E:\qwen4-boom-llama.cpp-build-v13\bin\Release\llama-server.exe `
   --model E:\qwen4-boom-models\Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf `
   --output E:\qwen4-boom-assistant\nonextn-ab\fallback_cache1024_800.json `
   --port 9971 --threads 4 --affinity 0,1,2,3 --context 512 `
@@ -107,6 +112,8 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
 ```
 
 Only after both cache1024/800 MB/s runs finish within guard limits, repeat the same pair with `--io-max-bps 1400000000` and distinct output filenames. Do not run unbounded 1800-second jobs. Do not test cache2048 until cache1024 memory/headroom is proven.
+
+KV note from the quality oracle: q8_0K/f16V is quality-neutral in the bounded teacher-forced comparison and remains the recommended first owner diagnostic. q8_0/q8_0 saves about47% attention KV bytes versus f16/f16 but has a minor Polish-tail quality caveat and does not solve strict128K memory arithmetic; treat it only as a later memory-gated experimental arm, not the first A/B.
 
 
 
@@ -140,7 +147,7 @@ $env:LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH='1'
 #   --extra-server-arg=--spec-draft-p-min --extra-server-arg=0.0
 ```
 
-Keep `b2/ub2`, cache1024 and 800MB/s first. Only after cache1024 headroom is proven on RX570, step through cache2048, then cache3072/3584 if process VRAM remains comfortably below6GiB **with mmproj/vision included if vision will be used**; do not jump directly to cache4096 on the owner machine. Linux/T4 vision smoke with mmproj and integrated MTP exceeded the cap at cache4096 (`6275MiB` max process VRAM) but fit at cache3072 (`5252MiB`), so cache4096 is a text-only diagnostic, not a vision-capable candidate. Wider nmax2 is impossible at ub2 because verification width exceeds the microbatch. Count only final accepted completion tokens; rejected drafts are not output. If MTP is not faster on RX570 or read bytes rise too much, discard this arm and keep noNextn/fallback results unchanged.
+Keep `b2/ub2`, cache1024 and 800MB/s first. Only after cache1024 headroom is proven on RX570, step through cache2048, then cache3072/3584 if process VRAM remains comfortably below6GiB **with mmproj/vision included if vision will be used**; do not jump directly to cache4096 on the owner machine. Linux/T4 vision smoke with mmproj and integrated MTP exceeded the cap at cache4096 (`6275MiB` max process VRAM) but fit at cache3072 (`5252MiB`) and cache3584 (`5765MiB`), so cache4096 is a text-only diagnostic, not a vision-capable candidate. Wider nmax2 is impossible at ub2 because verification width exceeds the microbatch. Count only final accepted completion tokens; rejected drafts are not output. If MTP is not faster on RX570 or read bytes rise too much, discard this arm and keep noNextn/fallback results unchanged.
 
 ## Decision rule and hard boundaries
 
@@ -150,5 +157,5 @@ Do not interpret the diagnostic as release evidence:
 
 - cloud/T4/Linux measurements are not RX570/Windows proof;
 - q8_0 K / f16 V is a short owner diagnostic setting, not production-lossless quality evidence;
-- no strict 100 tok/s, <=2GiB RAM, <=6GiB VRAM, long-context, production-shape concurrency, vision-quality or BF16-noninferiority claim exists; Linux/T4 simple red/blue vision smoke and a b16 10-request concurrency smoke passed, but b2/parallel10 fails server startup in this runtime and these are not owner-target gates;
+- no strict 100 tok/s, <=2GiB RAM, <=6GiB VRAM, long-context, production-shape concurrency, vision-quality or BF16-noninferiority claim exists; Linux/T4 simple red/blue vision smoke and a b16 10-request concurrency smoke passed. v13 includes the output-reserve fix intended to permit b2/parallel10 startup, but owner-shaped concurrency still requires explicit validation and these are not owner-target gates;
 - production still stores full attention K/V rows; compress_ratio4 affects indexer scoring/selection rather than eliminating those rows. Lossless KV+indexer memory is about 2.89GiB at 128K for one request and far beyond cap at 1M or 10x concurrency, so no strict long-context claim exists; exact startup/owner measurements are still required.

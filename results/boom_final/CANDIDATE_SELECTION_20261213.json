@@ -336,7 +336,7 @@
     "reason": "cache1024 multi-position verification increases streamed-expert bytes/output despite fewer target scans",
     "canonical_integration": "rejected_currently"
   },
-  "updated_utc": "2026-12-13T22:46:00Z",
+  "updated_utc": "2026-12-13T23:06:00Z",
   "immutable_operational_fallback": {
     "candidate": "production q3d6 hybrid PLE-optimized GGUF plus exact rollup-v9 runtime",
     "model_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
@@ -533,11 +533,14 @@
   },
   "runtime_build_provenance_current": {
     "canonical_patch_sha256": "783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
-    "additive_patch": "runtime/boom_final/patches/llama-pr65-io-vkalloc-expertpipe-qd2-splithead-vulkanexact-mtpub-rollup-v11.patch",
-    "additive_patch_sha256": "27f24ec06d53695d79f75504de49fa4781f8958e797883344051b113c3aa4e6b",
-    "tree_manifest": "runtime/boom_final/patches/IO_VKALLOC_EXPERTPIPE_QD2_SPLITHEAD_VULKANEXACT_MTPUB_RUNTIME_TREE_MANIFEST_V11.json",
-    "tree_manifest_sha256": "1015ca7901b795c3ad74e7b26e33f32ae7423054180e254976dc846e46e92314",
-    "delta_vs_v10": "default-off opt-in equal-ubatch relaxation required for integrated draft-MTP at ub2; no behavior change when env unset"
+    "additive_patch": "runtime/boom_final/patches/llama-pr65-io-vkalloc-expertpipe-qd2-splithead-vulkanexact-mtpub-parout-mtpres-rollup-v13.patch",
+    "additive_patch_sha256": "3d990dee02b592f996fc0596ee7f56bb173dd8e1688889c75d1cc7346537eb69",
+    "tree_manifest": "runtime/boom_final/patches/IO_VKALLOC_EXPERTPIPE_QD2_SPLITHEAD_VULKANEXACT_MTPUB_PAROUT_MTPRES_RUNTIME_TREE_MANIFEST_V13.json",
+    "tree_manifest_sha256": "d456e7f819912e1aee1d9b0f8e764dae57b3177cdf5d9ea15eca8efca3d341a0",
+    "delta_vs_v10": "default-off equal-ubatch for optional MTP at ub2; parallel output-reserve small-batch concurrency fix; resident blk40 experts required for integrated MTP streaming. Apply/reverse validated; exact clean-tree compile validation in progress.",
+    "validation": "canonical+v13 apply/reverse PASS; exact clean-tree Vulkan llama-server compile PASS; integrated MTP exact-token smoke PASS; parallel10 startup and three short concurrent requests PASS",
+    "validation_artifact": "results/boom_final/OWNER_RUNTIME_V13_VALIDATION.json",
+    "validation_artifact_sha256": "f40df77a12b0173e88f9e0736397729d9a7876cf30f9aea53d8dcd3d5a3e6ede"
   },
   "best_vision_capable_diagnostic_joint_arm": {
     "status": "BEST_VISION_CAPABLE_EXACT_T4_DIAGNOSTIC_SO_FAR__OWNER_AB_REQUIRED__NOT_STRICT_RELEASE_GO",
@@ -568,5 +571,44 @@
     "polish": "equivalent within normal variation",
     "russian": "same code-switching defect in production and candidate, therefore baseline-inherent",
     "caveat": "worker used f16-effective diagnostic variant rather than byte-identical noNextn artifact; treated as quality comparison bound, not package/runtime identity; short single greedy samples"
+  },
+  "integrated_mtp_pacer_cache4096": {
+    "status": "800MBS_CAP_MATERIALLY_BINDING__TEXT_ONLY_CACHE4096_DIAGNOSTIC",
+    "artifact": "results/boom_final/densec_integrated_mtp_pacer_cache4096/integrated_mtp_pacer_cache4096_summary.json",
+    "artifact_sha256": "d4d1d89aca6e445f7df02586c11e6b13e4a8911ddc6ab7b55d6bb8c78ccdb4fe",
+    "accepted_decode_800_to_1400": "6.350169 -> 7.245833 tok/s",
+    "ratio": 1.141046,
+    "bytes_ratio": 1.0,
+    "process_vram_mib": 5694,
+    "vmhwm_gb": 1.3368,
+    "interpretation": "byte cost remains critical-path even at 1.4GB/s; no RX570 inference; cache4096 is text-only because vision probe exceeds6GiB"
+  },
+  "kv_cache_quantization_quality": {
+    "status": "Q8K_F16V_QUALITY_NEUTRAL_FOR_OWNER_DIAGNOSTIC__Q8Q8_LARGER_MEMORY_SAVING_WITH_MINOR_TAIL_CAVEAT",
+    "artifact": "results/devin2/cascade/KV_CACHE_QUANTIZATION_QUALITY.json",
+    "artifact_sha256": "8945d19457a73e24d86dcfdcf3f36cb26b70d547e238d94ccf78d09415faec3e",
+    "kld_delta_q8k_f16v_mean": -0.0039,
+    "kld_delta_q8k_q8v_mean": -0.0012,
+    "per_token_bytes": {
+      "f16_f16": 40960,
+      "q8k_f16v_approx": 31300,
+      "q8k_q8v_approx": 21700
+    },
+    "memory_saving_q8q8": "about47% attention KV before indexer overhead",
+    "boundary": "teacher-forced 256-context quality probe; long-context retrieval error accumulation not measured; even q8/q8 exceeds2GiB attention KV at128K before indexer/MTP/concurrency"
+  },
+  "integrated_mtp_pacer_cache3584": {
+    "status": "800MBS_CAP_STRONGLY_BINDING__BEST_VISION_CAPABLE_TRADEOFF_DIAGNOSTIC",
+    "artifact": "results/boom_final/densec_integrated_mtp_pacer_cache3584/integrated_mtp_pacer_cache3584_summary.json",
+    "artifact_sha256": "e349f8025aac1ae9972e05262c53427e97311126b2273b63ecdc17778509d074",
+    "accepted_decode_800_to_1400": "5.907085 -> 6.891213 tok/s",
+    "ratio": 1.166601,
+    "bytes_per_output_mib": 114.556715,
+    "bytes_ratio": 1.0,
+    "process_vram_mib": 5184,
+    "text_headroom_to_6144_mib": 960,
+    "vmhwm_gb_approx": 1.337,
+    "cross_cache": "cache3584 costs +8.6318% bytes/output vs cache4096 and is slower (0.951059x at1.4GB/s) but buys510MiB VRAM and is the largest measured cache fitting simple vision under6GiB",
+    "boundary": "text math+code lane; vision fitting comes from separate coordinator mmproj probe; no RX570 inference"
   }
 }
