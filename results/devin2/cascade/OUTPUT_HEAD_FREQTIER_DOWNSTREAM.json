@@ -139,5 +139,25 @@
    "implementation conclusion: split-head runtime does NOT need arbitrary scatter \u2014 contiguous two-segment concatenation suffices for the best measured quality/byte tradeoff"
   ],
   "verdict_update": "implement contiguous-prefix split head (prefix32768 or prefix65536 by budget) in preference to frequency scatter; component-level Pareto win, full-candidate walls unchanged"
+ },
+ "multisegment_cyrillic_test": {
+  "construction": "byte-matched to prefix32768 (exactly 32768 high rows): prefix[0,23417) + contiguous cyrillic cluster interval [148275,157626) = 23417+9351 high rows, rest q3 \u2014 concat-only runtime feasible (3 segments)",
+  "results_downstream_mean_kld_delta": {
+   "mean": 0.006,
+   "per_domain": {
+    "english": 0.005,
+    "json_tool": 0.0001,
+    "math": 0.0,
+    "polish": 0.0087,
+    "python_code": 0.006,
+    "russian": 0.0161
+   }
+  },
+  "comparison": {
+   "russian": "multiseg +0.0161 vs prefix32768 +0.0209 vs freqtier16384 +0.0174 \u2014 cyrillic cluster protection yields only -0.005 improvement, does NOT collapse the tail",
+   "mean": "multiseg +0.0060 vs prefix32768 +0.0056 \u2014 mean slightly WORSE because smaller prefix costs EN/PL/code more than cluster gains"
+  },
+  "verdict": "NEGATIVE \u2014 decline further RU-tail chasing at this byte budget: tail is diffuse/non-local (94.5% cyrillic rows >=131072 sparsely distributed; densest 9351-row interval fixes only a fraction). Scatter and multi-segment protection do not pay. prefix32768/65536 remain the best measured points; RU tail is intrinsic q3-low-row cost at this budget, removable only by much larger protected fraction or higher base precision (q4/q5 low rows) \u2014 a bytes-vs-quality tradeoff for the solver, not a geometry trick.",
+  "diagnostic_gguf_sha256_pending": "hashing, bit-reproducible via multiseg.f16 blob"
  }
 }
