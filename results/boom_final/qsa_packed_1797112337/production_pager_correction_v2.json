@@ -24,9 +24,28 @@
    "note": "near-match Astra 1,758,571 (residual diff likely tail modeling)"
   }
  ],
- "cross_validation": "Astra PR68 independent O_DIRECT replay confirmed correct; divisor 16 exactly reproduces my wrong published figures",
+ "cross_validation": "Astra PR68 independent O_DIRECT replay: 23,592,960 exact match small cache; 1,758,571 vs my 1,747,175 at 57MB (residual 0.6pct tail modeling diff, non-material)",
  "revised_verdict": "cold pager remains INFEASIBLE for strict gate but margins change: inherent demand 22.3MB/token arithmetic UNCHANGED (divisor-independent) = 22x over 1MB/token budget with small/affordable caches; large 57MB/seq cache reaches 1.75MB/position = 1.75x over budget (not 10x as published) BUT costs 570MB RAM at 10 concurrent seqs plus write-side/journal and still misses budget; no cache size satisfies both RAM and disk budgets simultaneously",
  "tail_note": "Astra reports 460/930 records have reversed tail ordering vs live - extraction quality issue; pool traffic unaffected in my replay (tail not modeled as separate demands), flagged for extractor correction",
  "superseded_artifact": "production_pager_replay_verdict.json per-position figures 137MB/10.2MB are WRONG by 5.64x; qualitative verdict (infeasible) survives, quantitative margins corrected here",
- "honest_status": "corrected and independently cross-validated; thanks to Astra audit"
+ "honest_status": "corrected and independently cross-validated; thanks to Astra audit",
+ "superseded_values_explicit": {
+  "production_pager_replay_verdict.json": {
+   "published_wrong": {
+    "cache_2.78MB": "137MB/position",
+    "cache_57MB": "10.2MB/position"
+   },
+   "corrected": {
+    "cache_2.78MB": "23,592,960 B/position",
+    "cache_11.14MB": "23,592,960 B/position",
+    "cache_57MB": "1,747,175 B/position"
+   },
+   "status": "SUPERSEDED - do not cite original figures"
+  }
+ },
+ "corrected_formula": "read_bytes_per_position = total_read_bytes / (n_records / 10_indexer_layers) = total / 93; wrong formula was total / (n_records/60 + 1) ~= total / 16",
+ "hashes": {
+  "corrected_source_production_replay_v3.cpp": "9e16e150fd8d9ced93d22f5ce99171ca09725e791dc24cebe88e46976f6c6f29",
+  "capture_jsonl": "5da78d29dccd0f543787d4bb1e84a7b4689611680e1bef5eeacc3da9cb08c89e"
+ }
 }
