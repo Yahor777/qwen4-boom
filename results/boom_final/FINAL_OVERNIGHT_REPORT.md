@@ -1,7 +1,7 @@
 # Qwen4-Boom — финальный overnight отчёт
 
 Сформировано координатором `devin-b65086b29bd3431281d9f0fe5306f031`, интеграция: [PR #65](https://github.com/Yahor777/qwen4-boom/pull/65).  
-Время последнего обновления этого файла: 2026-12-13 04:05 UTC.
+Время последнего обновления этого файла: 2026-12-13 04:45 UTC.
 
 ## Итоговое решение
 
@@ -42,7 +42,7 @@ Windows/RX570 guarded fallback:
 | offline | **PASS/частично** | Release assets и hashes проверены; offline model package существует. Runtime provisioning воспроизводим через patch/build, но не является независимым binary release |
 | speed, single request | **FAIL measured** | RX570 streamed warm: `2.22–2.34 accepted tok/s`; старый unsafe/hybrid smoke около `4.3 tok/s`; требуется `100 tok/s` single request. Даже best cloud T4 diagnostic `44.3 tok/s` был вне target/resource legal |
 | physical SSD | **FAIL measured/proof-level** | measured RX570 streamed request читал `6.844 GB` за 32 tokens; representation-independent floor для всех 320 routed expert reads/token даже при ideal `1 bit/weight`: `125.83 MB/token`, т.е. `125.83x` strict `1 MB/accepted token` при 100 tok/s. Текущий fallback logical active weights: `2.209 GB/token` |
-| RAM | **FAIL для strict context/concurrency** | exact real persistent state `1x128K`: `3,175,083,049 B = 3023.4 MiB` до весов/runtime; `10x128K` projection `31.75 GB`; `1x1M` projection `24.94 GB`. Short 32-token streamed diagnostic был 726.8 MB resident, но это не final workload |
+| RAM | **FAIL для strict context/concurrency** | exact real persistent state `1x128K`: `3023.4 MiB` (`~3.170 GB` decimal) до весов/runtime; `10x128K` projection `~31.70 GB` decimal (`~29.53 GiB`); `1x1M` projection `~24.94 GB` decimal. Short 32-token streamed diagnostic был 726.8 MB resident, но это не final workload |
 | VRAM | **UNVERIFIED/likely FAIL** | short streamed nominal device ledger `2.9326 GB` уже почти у лимита 3 GiB до complete driver/context/concurrency attribution; long context/concurrency закрываются memory arithmetic |
 | CPU physical cores | **PARTIAL/UNVERIFIED** | topology подтверждена: logical 0–3 = два physical cores с SMT; strict enforcement на final artifact не является полным acceptance proof |
 | 128K–1M context | **FAIL** | exact persistent state несовместим с RAM/VRAM; packed QSA уменьшает transient compute memory, но persistent KV/indexer/SSM не уменьшает. Compressed retrieval measured approximate on diffuse attention, не BF16-equivalent |
