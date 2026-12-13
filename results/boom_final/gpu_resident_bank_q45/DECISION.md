@@ -75,3 +75,26 @@ Cloud T4 non-target. `nvidia-smi` sampling during matrix: 103 samples, average u
 ## Decision
 
 KEEP AS FEASIBILITY EVIDENCE ONLY. Do not integrate or enable. Next useful kernel work only after Devin2 quality PASS and final packed layout: implement vectorized k-quant-compatible q4.5 layout and exact correctness tests against the trained resident bank, with dense/output active-scan reduction as a separate required workstream.
+
+## Portable Vulkan/AVX2 follow-up, 2026-12-13 morning
+
+Дополнительный bounded probe выполнен по owner request compare AVX2/Vulkan Polaris-compatible paths. Vulkan shader не использует cooperative matrix, integer dot product или vendor-specific расширения в fp32 path; fp16xfp16 variant требует `shaderFloat16`, поэтому его переносимость на Polaris отдельно unverified. Исправлена реальная correctness bug first multi-row reduction variant: rows внутри workgroup читали lane-zero shared slot; после исправления fp32 spot checks совпадают с scalar dequant control в пределах `<=1.92e-7` abs на rows 0/middle/last для batch endpoints.
+
+| path, batch1 | up/gate us/matrix | down us/matrix | expert slot GEMV ms/token | expert-only upper bound |
+|---|---:|---:|---:|---:|
+| Vulkan fp32 T4 | 39.58 | 22.48 | 16.263 | 61.49 tok/s |
+| Vulkan fp16xfp16 T4 | 12.39 | 8.02 | 5.248 | 190.57 tok/s |
+| AVX2 fp32 Xeon, 2 threads | 207.72 | 223.56 | 102.241 | 9.78 tok/s |
+
+Batch4 Vulkan fp16xfp16 стоит `38.02 us` up/gate и `23.74 us` down per matrix, то есть `15.99 ms` за shared verification scan; это не accepted-token throughput, потому что acceptance/verification не измерены. CPU/AVX2 proxy остаётся неproduction-quality microkernel и cloud Xeon timings noisy; использовать только как evidence что scalar SIMD dequant путь далёк от цели, не как universal lower bound.
+
+Artifacts/hashes:
+
+- Vulkan source `bench_q45_gemv_vulkan.cpp` sha256 `5b91773852d8879ce42f071bb682e9d06e794364d5b6786e68945e0741c3eef9`
+- fp32 shader `q45_gemv.comp` sha256 `701ba7e5ad9d27082bb2f4757b6bcd9e851716ca83a77858f8a2fb3c422887c6`; SPIR-V sha256 `89af18127e9170ca49a71b8b70a970c8a14563b56d648feec8a5f93e2470b21a`
+- fp16xfp16 shader `q45_gemv_h2.comp` sha256 `802d990c698a8f601092e495c67b24a78efa00290d3284e96c342c29acc86847`; SPIR-V sha256 `de8043db6bc61a4531282475a35f7c93a3bf2a1414d6aaaf837463dddd448f36`
+- AVX2 source `bench_q45_gemv_avx2.cpp` sha256 `960002c0fd10883c4b9c0a65e0c594005827a9afe62d01b295e6989e32c1f987`
+- matrix jsonl sha256 `45adc6adc6d155a20de7541a7978df6caae7157d5c8e25d36d709e0ff88d8c52`
+- summary json sha256 `e9d1be0707ce7ced06d796418044430e21f6272c513bd40c458bfbec795624de`
+
+Interpretation unchanged but sharper: exact-ish fp32 dequant path remains below 100 tok/s even expert-only on T4; fp16xfp16 reaches expert-only upper bound but has dtype-sensitive errors (`spot max abs <=0.00432` batch1 random controls) and no trained-quality proof. Therefore this is not production PASS. Even if bank quality passes, dense/output active scan (`1.777 GiB/token` dense resident in current fallback ledger) remains the dominant unresolved wall.

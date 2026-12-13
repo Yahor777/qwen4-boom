@@ -1,0 +1,61 @@
+{
+  "schema": "qwen4-boom.q45-portable-microbench-summary.v1",
+  "date": "2026-12-13",
+  "status": "INCONCLUSIVE_PRODUCTION__PASS_EXECUTABLE_PROXY",
+  "contract_basis": "Devin2 RESIDENT_BANK_STUDENT_CONTRACT bank16 q4.5, 4 active slots/token, 40 layers; quality verdict pending",
+  "slot_scan_bytes_per_token": 283115520,
+  "measurements": {
+    "vulkan_fp32_batch1": {
+      "up_us": 39.584,
+      "down_us": 22.476,
+      "slot_gemv_ms_per_token": 16.26304,
+      "expert_only_upper_bound_tokens_per_sec": 61.48911888552202,
+      "spot_max_abs_err": 1.96975e-07,
+      "numerics": "fp32 activation/dequant path; indexing spot-checked"
+    },
+    "vulkan_h2_batch1": {
+      "up_us": 12.389,
+      "down_us": 8.019,
+      "slot_gemv_ms_per_token": 5.24752,
+      "expert_only_upper_bound_tokens_per_sec": 190.56621032411502,
+      "spot_max_abs_err": 0.00431403,
+      "numerics": "dtype-sensitive fp16xfp16 probe; not exactness-preserving"
+    },
+    "vulkan_h2_batch4_per_scan": {
+      "up_us": 38.015,
+      "down_us": 23.739,
+      "slot_gemv_ms_per_verification_scan": 15.963040000000001,
+      "row_scan_upper_bound_per_sec": 250.5788371137327,
+      "boundary": "shared weight scan across 4 rows; accepted-token throughput depends on acceptance/verification and is not claimed"
+    },
+    "avx2_fp32_batch1_2threads": {
+      "up_us": 207.722,
+      "down_us": 223.562,
+      "slot_gemv_ms_per_token": 102.24096000000002,
+      "expert_only_upper_bound_tokens_per_sec": 9.780815829585324,
+      "numerics": "fp32 AVX2 dequant proxy; cloud Xeon timing variable, not Ryzen best-possible proof"
+    }
+  },
+  "comparison": {
+    "dense_resident_scan_bytes_per_token_current_fallback": 1777373696,
+    "routed_expert_logical_scan_bytes_per_token_current_fallback": 432537600,
+    "bank16_slot_scan_bytes_per_token": 283115520,
+    "bank16_replacement_residual_scan_bytes_per_token_after_expert_swap": 2060489216,
+    "strict_context": "even ideal zero-time expert execution leaves dense/output scan far above 100 tok/s target unless dense representation changes"
+  },
+  "excluded_costs": [
+    "router 2048->16 and rank16 residual small GEMVs",
+    "output head",
+    "attention/GDN state",
+    "PLE",
+    "CPU-GPU synchronization",
+    "sampling",
+    "trained-student quality"
+  ],
+  "hardware_boundary": "Tesla T4 + cloud Xeon measurements only. Vulkan shader avoids cooperative matrix/int-dot extensions and is portable in structure, but fp16 shaderFloat16 support/performance on Polaris RX570 is unverified. No RX570 claim.",
+  "reproduce": {
+    "build_vulkan": "g++ -O3 -std=c++17 bench_q45_gemv_vulkan.cpp -o bench_q45_vulkan -lvulkan; glslc -fshader-stage=comp q45_gemv.comp -o q45_gemv_fp32.spv; glslc -fshader-stage=comp q45_gemv_h2.comp -o q45_gemv_h2.spv",
+    "build_avx2": "g++ -O3 -mavx2 -mfma -mf16c -fopenmp -std=c++17 bench_q45_gemv_avx2.cpp -o bench_q45_avx2",
+    "example": "./bench_q45_vulkan 2048 512 1 128 30 q45_gemv_h2.spv h2"
+  }
+}
