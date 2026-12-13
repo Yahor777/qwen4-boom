@@ -1,0 +1,35 @@
+{
+ "artifact": "cross-layer KV sharing runtime feasibility audit - research architecture, NO quality claim, no implementation",
+ "q1_per_layer_independent": {
+  "answer": "YES - each full-attention layer independently allocates its own K/V tensors",
+  "refs": [
+   "llama-kv-cache.cpp:252-253 ggml_new_tensor_3d per layer for cache_k_l%d/cache_v_l%d",
+   "qwen4exp production: 10 full-attn layers (every 4th of 40) = 10 independent allocations of 2 kv-heads x (256+256) x 2B f16 per token"
+  ]
+ },
+ "q2_minimal_structural_change": {
+  "answer": "infrastructure ALREADY EXISTS - two mechanisms exercised in production paths: (a) layer_reuse_cb maps a layer onto another layers cache entry without own allocation (llama-kv-cache.cpp:278-296, used by GEMMA3N kv_source); (b) layer_share_cb aliases whole tensor objects across caches (llama-kv-cache.cpp:197-209, used by GEMMA4_ASSISTANT). For qwen4exp CLA-style sharing: wire reuse callback in create_memory designating ONE owner full-attention layer that writes; OTHER full-attention layers reuse-map. Reading works automatically via map_layer_ids indirection. REQUIRED graph surgery: qwen4exp.cpp build_layer_attn lines 1076-1077 cpy_k/cpy_v write per layer unconditionally - reusing layers must SKIP both the kv-projection compute and the cache write, while still performing attention with their own Q projections against shared rows. This is exactly cross-layer attention (CLA) semantics",
+  "effort_estimate": "memory-object wiring small (reuse cb ~20 lines); graph surgery moderate (conditional skip of proj+write per layer, attention path unchanged); NOT multi-day"
+ },
+ "q3_interactions": {
+  "qsa_selection": "SAFE - indexer cache is per-layer independent and separate from attention KV; selection still per-layer; attention gathers shared rows at selected positions - mechanically unchanged",
+  "rope_imrope": "keys are stored post-RoPE; sharing layers read identical positions so runtime-compatible trivially; whether attention math is quality-compatible is a conversion/training question outside runtime",
+  "cache_quantization": "no conflict - shared tensor has single type_k/type_v; quantization even complements sharing multiplicatively",
+  "sequence_positions_concurrency": "cell/position bookkeeping is per-cache not per-layer - position semantics unchanged, concurrency unaffected, memory scales down multiplicatively",
+  "serialization": "NEEDS DEDUP - state_write iterates layers (llama-kv-cache.cpp:2443); reused layers would write identical data multiple times or corrupt restore ordering; versioning/dedup logic required but mechanical",
+  "swa": "qwen4exp full-attn layers are non-SWA; no interaction",
+  "mtp": "nextn layers use separate cache contexts - unaffected"
+ },
+ "q4_easy_vs_impossible": {
+  "easy": "memory allocation layer - reuse infra exists and is production-exercised; position/cell machinery untouched; quantization orthogonal",
+  "moderate": "graph write-once semantics (skip proj+cpy in reusing layers); serialization dedup",
+  "architecturally_impossible": "NOTHING in runtime - CLA is a known architecture pattern; the impossible part is quality preservation without conversion/retraining, which is explicitly out of scope here",
+  "quality_caveat": "unconverted weight sharing produces garbage attention - runtime mechanics measurable but output meaningless without qualityworker conversion"
+ },
+ "q5_smallest_diagnostic_experiment": {
+  "stage1_mechanics": "runtime-only smoke with UNCONVERTED weights: reuse-map all 10 full-attn layers to layer 3 owner on synthetic checkpoint; measure exact RSS/allocation reduction (expect ~10x attention KV reduction: production arithmetic 20,480 -> ~2,048 B/token/seq f16 if all share one owner) and verify no crashes/exact allocation ledger; output quality meaningless - memory/exactness evidence only",
+  "stage2_quality": "once qualityworker supplies converted GGUF (e.g. trained CLA conversion or even simple weight-copy baseline): measure downstream KLD vs teacher on synthetic + production capture; combined memory/quality ledger",
+  "cost": "stage1 small (hours incl graph surgery); stage2 blocked on qualityworker conversion"
+ },
+ "honest_status": "feasibility audit only, no quality claim, no implementation, no canonical modification"
+}
