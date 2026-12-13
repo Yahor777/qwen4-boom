@@ -80,7 +80,7 @@
       "status": "optional owner A/B arm only; changes utilization, not compulsory expert bytes or strict feasibility"
     },
     "integrated_mtp_splithead_joint": {
-      "status": "REAL_ARTIFACT_CREATED_AND_BYTE_VERIFIED__RUNTIME_AND_SPEED_UNMEASURED",
+      "status": "RUNTIME_CORRECTNESS_PASS__STREAMING_SPEED_AND_QUALITY_COMBINATION_UNMEASURED",
       "rationale": "integrated full-vocab MTP already measured real target-scan amortization (about 1.83/2.37/2.56 outputs per target scan at nmax1/2/3 in small CPU diagnostics) and exactness under exactfull CPU controls, but was speed-neutral because draft cost repeatedly scans the full-vocab output head and cloud CPU is not disk-bound. Split-head q4low directly reduces that draft cost, batch-invariant Vulkan MM addresses part of the exactness blocker, and owner RX570 is disk/streaming-bound, so the joint sign can differ from prior CPU-only evidence.",
       "existing_integrated_gguf_sha256": "d3cc7a681c7bb05d9ea1d1b9c334fd0ec8a9e5d0908e6f919e56bb52200d1acc",
       "existing_integrated_package_with_mmproj_bytes": 19703349088,
@@ -89,12 +89,12 @@
         "paired_teacher_kld": 0.221005
       },
       "key_blockers": [
-        "exact v9 runtime load/output correctness and accepted-token measurement pending",
+        "direct-io/Vulkan streaming accepted-output economics unmeasured",
         "denseC+splithead combined downstream quality proof pending",
-        "no Vulkan/RX570/Windows speed, RAM, SSD, concurrency or long-context evidence",
-        "artifact uses q2_K nextn draft tensors; acceptance impact unmeasured although target verification protects final output"
+        "no Windows/RX570 speed, RAM, SSD, concurrency or long-context evidence",
+        "artifact uses q2_K nextn draft tensors; acceptance impact measured only in small CPU smoke"
       ],
-      "decision": "do not canonically integrate yet; use as the primary joint diagnostic artifact once exact v9 smoke passes",
+      "decision": "use as primary joint diagnostic artifact for direct-io/Vulkan accepted-token probe; do not canonically integrate yet",
       "analytical_joint_traffic_model": "results/boom_final/MTP_SPLITHEAD_JOINT_TRAFFIC_MODEL.json",
       "analytical_joint_traffic_model_sha256": "b3330d94dee609b5316c8132691e9af901cb76f47bcf4bb6d053b277028eeb32",
       "analytical_best_rows": {
@@ -127,6 +127,55 @@
         "with_densemixedC_if_combined_quality_passes_bytes": 19815069440,
         "densemixed_case_headroom_bytes": 184930560,
         "caveat": "dense-mixed-C interaction not yet proven in exact combined artifact; arithmetic only"
+      },
+      "runtime_smoke": {
+        "exactness": "3/3 math/code/Russian token/content equality at nmax1 and nmax2 on exact v9 CPU batch-invariant controls",
+        "nmax2": {
+          "accepted_draft_tokens_per_32_output": [
+            16,
+            18,
+            16
+          ],
+          "target_decode_batches_base_vs_mtp": [
+            [
+              33,
+              17
+            ],
+            [
+              33,
+              15
+            ],
+            [
+              33,
+              17
+            ]
+          ],
+          "hotcache_wall_ratio_base_over_mtp": 0.984
+        },
+        "nmax1": {
+          "accepted_draft_tokens_per_32_output": [
+            13,
+            14,
+            12
+          ],
+          "target_decode_batches_base_vs_mtp": [
+            [
+              33,
+              20
+            ],
+            [
+              33,
+              19
+            ],
+            [
+              33,
+              21
+            ]
+          ],
+          "hotcache_wall_ratio_base_over_mtp": 0.978
+        },
+        "boundary": "correctness evidence only; CPU hot-cache speed neutral/slightly negative, no direct-io/Vulkan/RX570 claim",
+        "summary_sha256": "f76f2988a5feacf9902c73a6180a9215db0b3389971bbcfaa32c879d559d8fc0"
       }
     },
     "external_mtp_sidecar_lane": {

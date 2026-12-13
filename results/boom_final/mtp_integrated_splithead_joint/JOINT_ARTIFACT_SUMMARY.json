@@ -1,6 +1,6 @@
 {
   "schema": "qwen4boom.integrated-mtp-splithead-joint.v1",
-  "status": "ARTIFACT_CREATED_AND_BYTE_VERIFIED__RUNTIME_SMOKE_PENDING",
+  "status": "RUNTIME_CORRECTNESS_PASS__STREAMING_SPEED_UNMEASURED",
   "created_utc": "2026-12-13T17:58:45Z",
   "artifact": {
     "path": "/home/ubuntu/models/Qwen4-Boom-splithead-integrated-mtp-q2nextn.gguf",
@@ -44,5 +44,56 @@
     "densemixedC_case_headroom_under_20e9": 184930560,
     "caveat": "dense-mixed-C interaction is not proven in this exact artifact; quality worker is validating combined denseC+split-head downstream before any candidate arithmetic can be used"
   },
-  "boundary": "artifact creation and byte provenance only; no runtime load, output correctness, acceptance, speed, RAM, SSD, RX570 or quality claim yet"
+  "boundary": "artifact creation and byte provenance only; no runtime load, output correctness, acceptance, speed, RAM, SSD, RX570 or quality claim yet",
+  "runtime_smoke": {
+    "artifact_nmax2": "integrated_splithead_mtp_exact_cpu.json",
+    "artifact_nmax1": "integrated_splithead_mtp_exact_cpu_nmax1.json",
+    "build": "pinned 59b716523f1ba73be12a9f0f51eb4c072b7fa523 + canonical patch sha256 783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71 + rollup v9 sha256 8b4d48459ff9a0c8e1f9636e7ec4daaefd4f3fcf1c1abf058d6e3db798e6e4a2, CPU-only Linux compile",
+    "llama_server_sha256": "447cc07a5c7e5706c99db3d86af56b9edb0fcffa377a493cdce43a44c3f012ad",
+    "exactness": "token ids and content exactly matched base nospec for 3/3 math/code/Russian controls at both nmax1 and nmax2 under documented batch-invariant CPU env controls",
+    "acceptance": {
+      "nmax2_accepted_draft_tokens_per_32_output": [
+        16,
+        18,
+        16
+      ],
+      "nmax1_accepted_draft_tokens_per_32_output": [
+        13,
+        14,
+        12
+      ]
+    },
+    "target_decode_batch_reduction": {
+      "nmax2_decode_batches_base_vs_mtp": [
+        [
+          33,
+          17
+        ],
+        [
+          33,
+          15
+        ],
+        [
+          33,
+          17
+        ]
+      ],
+      "nmax1_decode_batches_base_vs_mtp": [
+        [
+          33,
+          20
+        ],
+        [
+          33,
+          19
+        ],
+        [
+          33,
+          21
+        ]
+      ]
+    },
+    "cpu_hotcache_speed_boundary": "aggregate wall ratio base/MTP approximately 0.984 at nmax2 and 0.978 at nmax1; mixed per-prompt and not a speed win. This is correctness evidence only, not streaming/RX570 evidence.",
+    "boundary": "no direct-io, Vulkan, Windows, RX570, RAM, SSD, concurrency, long-context, or quality claim"
+  }
 }
