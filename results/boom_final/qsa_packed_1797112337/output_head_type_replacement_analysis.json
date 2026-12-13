@@ -1,0 +1,21 @@
+{
+ "artifact": "output_head_type_replacement_analysis.json",
+ "created_utc": "2026-12-13T13:53:03Z",
+ "lane": "output.head tensor-type replacement feasibility in exact rollup-v6 runtime (analysis only, no implementation)",
+ "target_tensor": "output.weight shape [2048, 248320] = 508,559,360 elems, production type q5_K per coordinator",
+ "answers": {
+  "Q1_runtime_support": "YES all candidates. output.weight flows through standard ggml mul_mat; no type constraint in loader/graph. q4_0/q5_0/q8_0/q5_K all correctness-supported in BOTH Vulkan and CPU backends (dequant+matvec/mmv/mmq paths exist for every one). No graph or layout changes needed - tensor type is self-describing in GGUF and kernels dispatch by type.",
+  "Q2_alignment_constraints": "CLEAN. Row length 2048 divisible by all block sizes: legacy quants block32 (64 blocks/row), K-quants superblock256 (8 sb/row). GGUF general.alignment (default 32B) satisfiable for all sizes: q5_0 row 1408B, q4_0 1152B, q8_0 2176B - all multiples of 32. ggml contiguous-row requirement unchanged. No shape or stride changes.",
+  "Q3_gguf_surgery": "FULL FILE REWRITE required, not in-place: (a) tensor type enum field in header entry, (b) tensor data payload replaced, (c) sizes differ for q4_0/q8_0 -> all subsequent tensor offsets shift and must be recomputed with alignment padding, (d) file sha changes. Package byte deltas vs q5_K baseline 349.6MB: q5_0 = 349.6MB EXACT ZERO DELTA; q4_0 = 286.1MB (-63.5MB); q8_0 = 540.3MB (+190.7MB). Baseline total package ~20GB budget unaffected materially except q8_0 direction.",
+  "Q4_byte_equality_claim": "PARTLY-FALSE as stated. SIZE equality exact: q5_0 == q5_K at 1408B/row (349.6MB), q4_0 == q4_K at 1152B/row - this is arithmetic fact (22B per 32 elems == 176B per 256 elems). CONTENT byte-equality FALSE: q5_0 block = fp16 scale + 4B high-bit plane + 16B low nibbles per 32 elems with symmetric x-8 offset; q5_K = per-256 superblock with fp16 scale+min, 6-bit sub-scales packed 12B, separate 32B high-bit plane + 128B low nibbles. Layouts incompatible - conversion requires dequant->requant, which is LOSSY when applied to already-q5_K-quantized data (double quantization error compounding).",
+  "Q5_polaris_caveats": "RX570 = Polaris 20 gfx803: NO VK_KHR_shader_integer_dot_product (Vega/RDNA+ only). Consequences: optimized integer mmq kernels unavailable for ALL quant types; correctness maintained via dequantize+matvec or fp16 fallback paths. Relative impact: K-quant dequant fallbacks are more expensive (nested subscale decoding) than legacy q4_0/q5_0/q8_0 fallbacks (flat per-block scale) - this is the actual kernel-frontier motivation and it is legitimate. q8_0 dequant is cheapest per element. Polaris DOES support shaderFloat16. Caveat: exact performance numbers unmeasurable without target hardware - kernel FRONTIER analysis only, no timing claims."
+ },
+ "critical_quality_note": "requantizing q5_K->q5_0/q4_0 from the production artifact compounds quantization error; the correct surgery path if pursued is requantize output.weight from ORIGINAL BF16/fp32 teacher weights directly to target type, never round-trip through q5_K. Even then this is a quality-affecting change requiring perplexity/eval evidence under the near-noninferior-BF16 gate - feasibility here is mechanical only, NOT quality clearance.",
+ "additional_notes": [
+  "output.weight is ~17% of a 2GB-scale quantized package class or smaller fraction of full 20GB - memory wall impact modest either direction",
+  "q8_0 direction increases package +190MB and read traffic - counterproductive for SSD budget; only relevant if quality demands",
+  "decode-time output.head cost: single row activation x matrix per token - memory-bound streaming of 286-540MB per token IF fully read; normally only needed rows... correction: full output projection reads the ENTIRE matrix every token (vocab 248320 rows) - this is one of the largest per-token streaming costs in the model at batch-1 when not resident"
+ ],
+ "evidence_labels": "static analysis of ggml type system + vulkan kernel dispatch structure; NOT target hardware measurement; NOT quality evidence",
+ "status": "COMPLETE"
+}
