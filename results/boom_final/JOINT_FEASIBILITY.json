@@ -184,7 +184,7 @@
     "decision_effect": "does not change NO_RELEASE_GO; it narrows future research toward hierarchical/compressed indexer plus cold aligned KV and end-to-end retraining rather than reduced-width expert patching."
   },
   "coordinator_update_b65086_indexer_compression": {
-    "updated_utc": "2026-12-13T02:54:16Z",
+    "updated_utc": "2026-12-13T03:01:10Z",
     "status": "RETRIEVAL_OPERATOR_RESEARCH_POSITIVE_BUT_QUALITY_AND_SYSTEMS_NOT_CLOSED",
     "top16_hard_needle_control": {
       "mean_answer_digit_nll": 0.19200346873452265,
@@ -439,9 +439,33 @@
     "interpretation": [
       "q8 indexer-key quantization is retrieval-lossless in this offline operator screen (recall 0.995), but this does not make sparse attention quality-preserving.",
       "one-level IVF clustering is a real approximate-scan lead (up to 0.961 recall at 0.178 scan in this capture), while simple two-level and multi-representative variants do not improve the recall/scan frontier.",
-      "PQ/PCA compression alone loses too much direct retrieval fidelity; PCA32 can put 95% of exact top16 pools into a top64 candidate set, so it is only a candidate-generation upper bound requiring exact/q8 rescore and downstream validation.",
+      "The exact flat indexer is already near the deployable shared-pool oracle ceiling; the earlier per-head oracle comparison alone overstated the scoring gap. The dominant quality loss is structural shared sparse attention, so compressed indexing cannot close quality without retraining/architecture change.",
       "The exact flat indexer itself captures only about 50.7% of exact attention softmax mass versus 71.9% for oracle top64 positions in the aligned captures, so even a perfect compressed indexer cannot close the quality wall without retraining/architecture change."
     ],
-    "boundary": "offline moderate-context operator screens on captured tensors; recall is against exact flat indexer top16 pools, not downstream quality. No long-context scaling, runtime implementation, index-update cost, target hardware, vision, concurrency or BF16 noninferiority evidence."
+    "boundary": "offline moderate-context operator screens on captured tensors; recall is against exact flat indexer top16 pools, not downstream quality. No long-context scaling, runtime implementation, index-update cost, target hardware, vision, concurrency or BF16 noninferiority evidence.",
+    "exact_flat_indexer_alignment_corrected": {
+      "indexer": {
+        "mass": 0.5065381763767395,
+        "cosine": 0.9451157983501771,
+        "rel_l2": 0.38209418263907036
+      },
+      "per_head_oracle64_unattainable": {
+        "mass": 0.7185095406518063,
+        "cosine": 0.9866520782824459,
+        "rel_l2": 0.19072240340068145
+      },
+      "shared_pool_oracle64_deployable_upper_bound": {
+        "mass": 0.544839055075737,
+        "cosine": 0.9545493145778599,
+        "rel_l2": 0.3562568477268961
+      },
+      "interpretation": "exact indexer scoring is already close to the deployable shared-pool ceiling; the dominant quality loss is structural shared sparse attention, not merely poor retrieval scoring"
+    },
+    "headweight_capacity_screen": {
+      "uniform_test_mass_mean": 0.46268269419670105,
+      "best_test_mass_mean": 0.4655979037284851,
+      "test_gain_mean": 0.0029152095317840575,
+      "interpretation": "nonuniform positive indexer head weights give negligible/inconsistent gain; simple head reweighting cannot close the shared-selection gap"
+    }
   }
 }

@@ -66,6 +66,24 @@ def main():
             mx = logits64.max(axis=1, keepdims=True)
             probs = np.exp(logits64 - mx)
             probs /= probs.sum(axis=1, keepdims=True)
+            # Deployable shared oracle: one pool set for all attention heads, chosen by mean attention mass per pool.
+            poolmass = np.zeros((hq, nvis_pool), dtype=np.float64)
+            pos_indices = np.arange(pos + 1)
+            pool_index = pos_indices//4
+            for pool in range(nvis_pool):
+                members = (pool_index == pool) & (pos_indices <= pos)
+                if np.any(members):
+                    poolmass[:, pool] = probs[:, members].sum(axis=1)
+            meanpool = poolmass.mean(axis=0)
+            shared_pools = np.argsort(-meanpool)[:16]
+            shared = set()
+            for pool in shared_pools:
+                for z in range(4):
+                    pp = int(pool)*4 + z
+                    if pp <= pos:
+                        shared.add(pp)
+            shared.update(range(max(0, pos - 2), pos + 1))
+            shared_sel = np.array(sorted(shared), dtype=np.int64)
             for h in range(hq):
                 order = np.argsort(-probs[h])
                 oracle = set(int(x) for x in order[:64])
@@ -90,6 +108,7 @@ def main():
                     'indexer_positions': int(len(sel)),
                     'indexer': trunc_stats(sel),
                     'oracle64': trunc_stats(oracle_sel),
+                    'shared_pool_oracle64': trunc_stats(shared_sel),
                     'indexer_score_top16_pool_min': int(top_pools.min()),
                     'indexer_score_top16_pool_max': int(top_pools.max()),
                 })
@@ -107,6 +126,9 @@ def main():
             'oracle64_mass_mean': float(np.mean([v['oracle64']['mass'] for v in vals])),
             'oracle64_cosine_mean': float(np.mean([v['oracle64']['cosine'] for v in vals])),
             'oracle64_rel_l2_mean': float(np.mean([v['oracle64']['rel_l2'] for v in vals])),
+            'shared_pool_oracle64_mass_mean': float(np.mean([v['shared_pool_oracle64']['mass'] for v in vals])),
+            'shared_pool_oracle64_cosine_mean': float(np.mean([v['shared_pool_oracle64']['cosine'] for v in vals])),
+            'shared_pool_oracle64_rel_l2_mean': float(np.mean([v['shared_pool_oracle64']['rel_l2'] for v in vals])),
         }
     all_indexer_mass = [v['indexer']['mass'] for v in rows]
     all_oracle_mass = [v['oracle64']['mass'] for v in rows]
@@ -124,8 +146,11 @@ def main():
             'indexer_rel_l2_mean': float(np.mean([v['indexer']['rel_l2'] for v in rows])),
             'oracle64_cosine_mean': float(np.mean([v['oracle64']['cosine'] for v in rows])),
             'oracle64_rel_l2_mean': float(np.mean([v['oracle64']['rel_l2'] for v in rows])),
+            'shared_pool_oracle64_mass_mean': float(np.mean([v['shared_pool_oracle64']['mass'] for v in rows])),
+            'shared_pool_oracle64_cosine_mean': float(np.mean([v['shared_pool_oracle64']['cosine'] for v in rows])),
+            'shared_pool_oracle64_rel_l2_mean': float(np.mean([v['shared_pool_oracle64']['rel_l2'] for v in rows])),
         },
-        'boundary': 'compares exact flat indexer top16 pools+tail against exact attention softmax on runtime captures. Attention capture is production baseline and indexer capture is top64 runtime; layer3 is cleanest because no prior sparse-attention divergence, later layers are diagnostic. Teacher-forced operator evidence only, not downstream/BF16 quality proof.',
+        'boundary': 'compares exact flat indexer top16 pools+tail against exact attention softmax on runtime captures. oracle64 is per-head and unattainable by a shared index; shared_pool_oracle64 is the deployable pooled upper bound. Attention capture is production baseline and indexer capture is top64 runtime; layer3 is cleanest because no prior sparse-attention divergence, later layers are diagnostic. Teacher-forced operator evidence only, not downstream/BF16 quality proof.',
         'summary': summary,
         'rows': rows,
     }
