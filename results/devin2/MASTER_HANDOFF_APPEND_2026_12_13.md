@@ -100,3 +100,9 @@ Results: FAIL-CLOSED. Quality plausible for cold25/50 (delta over q3 floor +0.00
 Exact prompt: validate moe_ablate_env patch, measure cumulative ablation quality (layer5 control; 5+10; 5+10+20+30+39) with paired BF16-teacher harness, report KLD deltas and byte/traffic implications. Coordinator distillation direct screens negative (shared p512/r128 0.586/0.503, narrow m256 ~0.48-0.54, lowrank r256 0.28) — row-surgery not justified.
 
 Results: FAIL-CLOSED. Patch validated dose-responsive. layer5 +0.020 (not free, cost in non-English), 5+10 +0.041, 5 layers +0.387 catastrophic superadditive. 5 layers = only 9% package — quality dies before bytes matter. Single-layer PPL scan misleading vs paired KLD. Artifact CUMULATIVE_MOE_ABLATION_SCREEN.json sha256 c64628616e5d314e88351e9833f1f6b2c8dd01fff3a8c74ab1dda15c103f8686.
+
+## 2026-12-13 noNextn trunk quality claim audit (coordinator prompt 21:41 UTC+1)
+
+Exact prompt: audit existing denseC/splithead quality evidence, state precisely what quality claims the noNextn trunk (sha256 2ca8a305..., 18,895,140,416 B) can inherit if no-spec outputs match integrated exactly; identify missing quality gates before best-usable-diagnostic.
+
+Results: NET inherited claim = equivalence to production q3d6 at mean KLD delta -0.004, NOT to BF16 teacher (production gap 0.201 unaddressed — release gate unsatisfied). Missing gates: GATE-A coordinator bit-exact comparison, GATE-B one-document smoke on stripped artifact itself. Package position 19,509,334,944 B total = 490.7MB under cap — strongest achieved. Artifact NONEXTN_TRUNK_CLAIM_AUDIT.json sha256 212aff722eaec4d6688bea3798946580cf43eb45918b93cd64e8ca7691192eca.
