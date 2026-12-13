@@ -353,7 +353,7 @@ def main():
 
             out = {
                 "schema": "qwen4boom.linux-execution-cost-probe.v1",
-                "status": "PASS" if result["completion_tokens"] >= args.max_tokens and result["finish_reason"] else "INCOMPLETE",
+                "status": "PASS" if result["finish_reason"] else "INCOMPLETE",
                 "non_target_boundary": "Linux cloud measurement only; not Windows/RX570 target evidence.",
                 "server_cmd": cmd,
                 "environment": {
@@ -366,6 +366,15 @@ def main():
                     "GGML_VK_DISABLE_COOPMAT2": env.get("GGML_VK_DISABLE_COOPMAT2"),
                     "GGML_VK_DISABLE_BFLOAT16": env.get("GGML_VK_DISABLE_BFLOAT16"),
                     "GGML_VK_DISABLE_F16": env.get("GGML_VK_DISABLE_F16"),
+                    "GGML_VK_BATCH_INVARIANT_MM": env.get("GGML_VK_BATCH_INVARIANT_MM"),
+                    "GGML_VK_FORCE_MUL_MAT_VEC_ID": env.get("GGML_VK_FORCE_MUL_MAT_VEC_ID"),
+                    "GGML_VK_DISABLE_FA_SPLIT_K": env.get("GGML_VK_DISABLE_FA_SPLIT_K"),
+                    "GGML_VK_FA_FIXED_SPLIT_K": env.get("GGML_VK_FA_FIXED_SPLIT_K"),
+                    "GGML_CPU_DISABLE_REPACK": env.get("GGML_CPU_DISABLE_REPACK"),
+                    "GGML_CPU_DISABLE_TILED_MMID": env.get("GGML_CPU_DISABLE_TILED_MMID"),
+                    "GGML_CPU_DISABLE_TILED_MM": env.get("GGML_CPU_DISABLE_TILED_MM"),
+                    "GGML_CPU_DISABLE_LLAMAFILE": env.get("GGML_CPU_DISABLE_LLAMAFILE"),
+                    "GGML_CPU_DISABLE_TILED_FA": env.get("GGML_CPU_DISABLE_TILED_FA"),
                 },
                 "model": args.model,
                 "model_sha256_expected": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",

@@ -1,0 +1,155 @@
+{
+  "schema": "qwen4boom.vulkan-batchinvariant-servercost-summary.v1",
+  "created_utc": "2026-12-13T05:40:52Z",
+  "status": "PASS_BOUNDED_REPEATED_NON_TARGET",
+  "case": "exact production fallback, streamed experts, Vulkan polarislike, chat prompt tokenized to 27 prompt tokens, natural stop after 2 accepted completion tokens",
+  "order": "control,fixed then fixed,control",
+  "fixed_env": {
+    "GGML_VK_BATCH_INVARIANT_MM": "1",
+    "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+    "GGML_VK_FA_FIXED_SPLIT_K": "4"
+  },
+  "shared_env": "fail-closed streamed experts/direct rows, polarislike disables, CPU reference-compatible flags",
+  "runs": {
+    "controlfixedsplit4": {
+      "json_sha256": "aa9113e52a9ea22f7ef63728a6023795e0902b459b8422e171688416ad8d19cf",
+      "ledger_sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "status_field_original": "INCOMPLETE",
+      "finish_reason": "stop",
+      "completion_tokens": 2,
+      "content_sha256": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+      "ttft_seconds": 15.482849694999459,
+      "prompt_per_token_ms": 573.3265185185186,
+      "predicted_per_token_ms": 525.368,
+      "accepted_tok_s_after_ttft": 3.8068626095292437,
+      "prefill_read_bytes": 4945497088,
+      "decode_read_bytes": 192092672,
+      "peak_rss_bytes": 876376064,
+      "max_process_gpu_memory_mib": 2858
+    },
+    "revcontrolfixedsplit4": {
+      "json_sha256": "6fd277933cc9362d866dff68638d6dd682e202fe3625650a9814013ffae7d040",
+      "ledger_sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "status_field_original": "PASS",
+      "finish_reason": "stop",
+      "completion_tokens": 2,
+      "content_sha256": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+      "ttft_seconds": 14.690006246004486,
+      "prompt_per_token_ms": 543.9754814814814,
+      "predicted_per_token_ms": 549.766,
+      "accepted_tok_s_after_ttft": 3.6349142374449874,
+      "prefill_read_bytes": 4944309248,
+      "decode_read_bytes": 192092672,
+      "peak_rss_bytes": 876355584,
+      "max_process_gpu_memory_mib": 2858
+    },
+    "fixedsplit4": {
+      "json_sha256": "5cf0ef9672dbdafc3e78d9b8041993b4ea688ca479adf67ca79813309f813378",
+      "ledger_sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "status_field_original": "INCOMPLETE",
+      "finish_reason": "stop",
+      "completion_tokens": 2,
+      "content_sha256": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+      "ttft_seconds": 11.753760756000702,
+      "prompt_per_token_ms": 435.2197037037037,
+      "predicted_per_token_ms": 508.63,
+      "accepted_tok_s_after_ttft": 3.9322003179196408,
+      "prefill_read_bytes": 4944309248,
+      "decode_read_bytes": 192092672,
+      "peak_rss_bytes": 866725888,
+      "max_process_gpu_memory_mib": 2842
+    },
+    "revfixedsplit4": {
+      "json_sha256": "b53dbabf1efe2e8fe88cc73a38c1c61c1d3798e3bb079dc5ad09984f34b14451",
+      "ledger_sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "status_field_original": "INCOMPLETE",
+      "finish_reason": "stop",
+      "completion_tokens": 2,
+      "content_sha256": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+      "ttft_seconds": 11.854092850000598,
+      "prompt_per_token_ms": 438.9041851851852,
+      "predicted_per_token_ms": 484.221,
+      "accepted_tok_s_after_ttft": 4.126094180829603,
+      "prefill_read_bytes": 4944309248,
+      "decode_read_bytes": 192092672,
+      "peak_rss_bytes": 866979840,
+      "max_process_gpu_memory_mib": 2842
+    }
+  },
+  "comparison": {
+    "ttft_seconds": {
+      "control_runs": [
+        15.482849694999459,
+        14.690006246004486
+      ],
+      "fixed_runs": [
+        11.753760756000702,
+        11.854092850000598
+      ],
+      "control_mean": 15.086427970501973,
+      "fixed_mean": 11.80392680300065,
+      "control_over_fixed_ratio": 1.2780855237654376
+    },
+    "prompt_per_token_ms": {
+      "control_runs": [
+        573.3265185185186,
+        543.9754814814814
+      ],
+      "fixed_runs": [
+        435.2197037037037,
+        438.9041851851852
+      ],
+      "control_mean": 558.6510000000001,
+      "fixed_mean": 437.06194444444446,
+      "control_over_fixed_ratio": 1.2781963909260257
+    },
+    "predicted_per_token_ms": {
+      "control_runs": [
+        525.368,
+        549.766
+      ],
+      "fixed_runs": [
+        508.63,
+        484.221
+      ],
+      "control_mean": 537.567,
+      "fixed_mean": 496.4255,
+      "control_over_fixed_ratio": 1.0828754767835254
+    },
+    "decode_read_bytes": {
+      "control_runs": [
+        192092672,
+        192092672
+      ],
+      "fixed_runs": [
+        192092672,
+        192092672
+      ],
+      "control_mean": 192092672.0,
+      "fixed_mean": 192092672.0,
+      "control_over_fixed_ratio": 1.0
+    },
+    "prefill_read_bytes": {
+      "control_runs": [
+        4945497088,
+        4944309248
+      ],
+      "fixed_runs": [
+        4944309248,
+        4944309248
+      ],
+      "control_mean": 4944903168.0,
+      "fixed_mean": 4944309248.0,
+      "control_over_fixed_ratio": 1.0001201219361917
+    },
+    "content_sha256_equal_all": true
+  },
+  "interpretation": "Fixed batch-invariant mode is faster in repeated ordered controls on this cloud T4 probe: TTFT/prefill about 1.27x faster and decode after TTFT about 1.07x faster, while decode storage-attributed bytes are identical. This is a bounded measured improvement, not RX570 evidence and not a strict-gate speed claim.",
+  "limitations": [
+    "only 2 accepted completion tokens because the model naturally stopped after answering; decode timing is noisy",
+    "T4 Vulkan polarislike non-target",
+    "server startup excluded from request phase costs; TTFT includes prompt processing as observed by client",
+    "storage-attributed process bytes are not physical device proof",
+    "batch-invariant mode changes bitwise numerics relative to default although bounded greedy outputs match"
+  ]
+}

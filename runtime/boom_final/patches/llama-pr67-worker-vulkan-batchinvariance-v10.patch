@@ -1,6 +1,15 @@
 --- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
 +++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
-@@ -7937,7 +7937,8 @@
+@@ -3,6 +3,8 @@
+ #define GGML_COMMON_DECL_CPP
+ #define GGML_COMMON_IMPL_CPP
+ #include "ggml-common.h"
++
++#include <cstdlib>
+ 
+ static vk_device_architecture get_device_architecture(const vk::PhysicalDevice& device) {
+     vk::PhysicalDeviceProperties props = device.getProperties();
+@@ -7937,7 +7939,8 @@
  
      const ggml_type y_kernel_type = widen_bf16 ? GGML_TYPE_F32 : src1->type;
      const bool f16_f32_kernel = y_kernel_type == GGML_TYPE_F32;
@@ -10,7 +19,7 @@
  
      vk_pipeline to_fp16_vk_0 = nullptr;
      vk_pipeline to_fp16_vk_1 = nullptr;
-@@ -7950,13 +7951,15 @@
+@@ -7950,13 +7953,15 @@
          to_fp16_vk_1 = ggml_vk_get_to_fp16(ctx, src1->type);
      }
  
@@ -28,7 +37,7 @@
          quantize_y = false;
      }
  
-@@ -8118,7 +8121,8 @@
+@@ -8118,7 +8123,8 @@
          }
      }
  
@@ -38,7 +47,7 @@
  
      uint32_t base_work_group_y = 0;
      while (base_work_group_y < ne12 * ne13) {
-@@ -8130,15 +8134,39 @@
+@@ -8130,15 +8136,39 @@
              fusion_flags, base_work_group_y,
              (uint32_t)ne02, (uint32_t)ne12, (uint32_t)r2, (uint32_t)r3,
          };
@@ -87,7 +96,7 @@
          base_work_group_y += groups_y;
      }
  
-@@ -8593,6 +8621,9 @@
+@@ -8593,6 +8623,9 @@
  }
  
  void ggml_vk_mul_mat(ggml_backend_vk_context * ctx, vk_context& subctx, const struct ggml_cgraph * cgraph, int node_idx) {
@@ -97,7 +106,7 @@
  
      ggml_tensor * dst = cgraph->nodes[node_idx];
      ggml_tensor * src0 = dst->src[0];
-@@ -8661,12 +8692,13 @@
+@@ -8661,12 +8694,13 @@
          ggml_vk_mul_mat_vec_q_f16(ctx, subctx, cgraph, node_idx, true);
      // mul_mat_vec supports batching ne12*ne13 when ne11==1, or treating ne11 as the batch size (up to four)
      // when ne12 and ne13 are one.
@@ -113,7 +122,7 @@
      }
  
      if (dst->src[2] != nullptr && !folded) {
-@@ -9277,9 +9309,10 @@
+@@ -9277,9 +9311,10 @@
  }
  
  static bool ggml_vk_use_mul_mat_vec_id(const ggml_tensor * dst) {
@@ -125,20 +134,35 @@
  }
  
  bool ggml_vk_use_mul_mat_vec_id(const struct ggml_cgraph * cgraph, int node_idx) {
-@@ -9842,7 +9875,11 @@
+@@ -9842,7 +9877,26 @@
          }
      }
  
 -    if (!use_sparse && split_k > 1) {
 +    static const bool disable_fa_split_k = getenv("GGML_VK_DISABLE_FA_SPLIT_K") != nullptr;
++    static const uint32_t fixed_fa_split_k = []() {
++        const char * value = getenv("GGML_VK_FA_FIXED_SPLIT_K");
++        return value ? (uint32_t)atoi(value) : 0;
++    }();
 +    if (disable_fa_split_k) {
 +        split_k = 1;
 +        split_kv = KV;
++    } else if (fixed_fa_split_k > 1) {
++        if (use_sparse) {
++            split_kv = (uint32_t)n_kv_max;
++            const uint32_t total_blocks = CEIL_DIV((uint32_t)n_kv_max, Bc);
++            split_k = std::min(fixed_fa_split_k, total_blocks);
++            const uint32_t per_blocks = CEIL_DIV(total_blocks, split_k);
++            split_k = CEIL_DIV(total_blocks, per_blocks);
++        } else {
++            split_kv = ROUNDUP_POW2(std::max(1u, KV / fixed_fa_split_k), alignment);
++            split_k = CEIL_DIV(KV, split_kv);
++        }
 +    } else if (!use_sparse && split_k > 1) {
          // Try to evenly split KV into split_k chunks, but it needs to be a multiple
          // of "align", so recompute split_k based on that.
          split_kv = ROUNDUP_POW2(std::max(1u, KV / split_k), alignment);
-@@ -17658,6 +17695,11 @@
+@@ -17658,6 +17712,11 @@
          case GGML_OP_MUL_MAT:
          case GGML_OP_MUL_MAT_ID:
              {
@@ -150,7 +174,7 @@
                  ggml_type src0_type = op->src[0]->type;
                  // matmul paths bind these at their raw offset
                  for (const ggml_tensor * t : std::initializer_list<const ggml_tensor *>{op->src[0], op->src[1], ggml_get_src_scale(op, 0)}) {
-@@ -17737,6 +17779,10 @@
+@@ -17737,6 +17796,10 @@
              }
          case GGML_OP_FLASH_ATTN_EXT:
              {
@@ -161,7 +185,7 @@
                  if (ggml_flash_attn_ext_has_bias(op) && !ggml_flash_attn_ext_bias_is_indexed(op)) {
                      return false;
                  }
-@@ -18208,6 +18254,10 @@
+@@ -18208,6 +18271,10 @@
              }
          case GGML_OP_GATED_DELTA_NET:
              {

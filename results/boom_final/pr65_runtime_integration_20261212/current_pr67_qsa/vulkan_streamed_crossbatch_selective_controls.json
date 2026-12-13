@@ -1,7 +1,7 @@
 {
   "artifact": "vulkan_streamed_crossbatch_selective_controls",
-  "status": "PASS_BOUNDED_MULTIDOMAIN_LONG136_VULKAN_BATCH_INVARIANCE_UB8_UB32__TINY_INCREMENTAL_PREFILL_AND_TARGET_RX570_UNRESOLVED",
-  "created_utc": "2026-12-13T05:22:20Z",
+  "status": "PASS_BOUNDED_MULTIDOMAIN_LONG136_VULKAN_BATCH_INVARIANCE_UB8_UB32_FIXED_SPLIT4__TINY_INCREMENTAL_PREFILL_AND_TARGET_RX570_UNRESOLVED",
+  "created_utc": "2026-12-13T05:38:16Z",
   "model": {
     "path": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
     "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1"
@@ -188,7 +188,10 @@
     "Individual long136 controls isolate the residual after fixed matmul selection to Vulkan flash attention: CPU fallback of flash attention alone gives bitwise PASS, while CPU fallback of Gated DeltaNet alone leaves the small mismatch. Gated DeltaNet is not the residual culprit in this bounded case.",
     "For long136 ub8/ub32, disabling Vulkan flash-attention split-K together with fixed matmul selection gives bitwise PASS entirely on the GPU backend; this identifies shape-dependent split-K reduction as the residual long-case flash-attention cause in the bounded control.",
     "The tiny ub1-vs-ub4 comparison is a different incremental-vs-prefill decomposition test and remains FAIL even when flash attention or Gated DeltaNet is individually forced to CPU; it must not be represented as solved by the long136 control.",
-    "Multi-domain bounded validation extends the GPU-resident fixed-MM plus FA-split-K-off bitwise PASS to EN/code len15, RU len18 and math len26 at ub8/ub32; this is still not tiny incremental/prefill or RX570 proof."
+    "Multi-domain bounded validation extends the GPU-resident fixed-MM plus FA-split-K-off bitwise PASS to EN/code len15, RU len18 and math len26 at ub8/ub32; this is still not tiny incremental/prefill or RX570 proof.",
+    "Tiny fixed-mode shape matrix shows ub2/ub4/ub8 bitwise identical while only ub1 diverges; forcing both FA and GDN to CPU still does not solve ub1-vs-ub4, so the residual is outside those two operators or arises from their CPU decomposition boundary.",
+    "Single-run long136 ub32 wall control was 107.19 s default-shape GPU selection vs 85.57 s fixed-MM+FA-splitK-off under identical streamed bytes; this is noisy non-target evidence and not yet a speedup claim.",
+    "A shape-independent fixed flash-attention split-K value of 4 also gives bitwise PASS for long136 and the EN/code/RU/math ub8-vs-ub32 controls, so the exactness control does not require fully disabling parallel split-K in these bounded cases."
   ],
   "limitations": [
     "T4 Vulkan, not RX570/Polaris performance or bitness evidence",
@@ -708,6 +711,51 @@
         0.0
       ],
       "interpretation": "BITEXACT PASS on Vulkan polarislike with fixed matmul selection and flash-attention split-K disabled; no CPU flash-attention/Gated DeltaNet fallback. This is a GPU-resident fixed-order control for the bounded long136 ub8/ub32 case."
+    },
+    "longbinvfixsplit4_fixedmm_gpu_fa_fixed_split4": {
+      "added_env": {
+        "GGML_VK_BATCH_INVARIANT_MM": "1",
+        "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+        "GGML_VK_FA_FIXED_SPLIT_K": "4",
+        "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+      },
+      "raw_sha256": {
+        "8": "ef1ea6805e8f652eabed2c14fc051a8b36fdd8e9331f1fdcb25ca8f65564504b",
+        "32": "a66540fcdb89e0efe5e2fd3ea723ae5126b60ea9f79fb1829d09dad00857bf9e"
+      },
+      "compressed_raw_sha256": {
+        "8": "90d56bc92ca8c1783cc04ab86831fdeb3a3bbce18b92111c18b10b1e9bb58d53",
+        "32": "2eea54daee7bbc5e7bb2627784013058fec070fef25f4268f4554f6ddb52f61f"
+      },
+      "generated_ids": {
+        "8": [
+          271,
+          760,
+          2790,
+          6355
+        ],
+        "32": [
+          271,
+          760,
+          2790,
+          6355
+        ]
+      },
+      "generated_ids_equal": true,
+      "full_logits_equal_after_removing_ubatch_batch": true,
+      "mismatched_logits_per_position": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "max_abs_diff_per_position": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "interpretation": "BITEXACT PASS with fixed matmul selection and a shape-independent fixed flash-attention split-K value of 4. This is preferable to disabling split-K because it preserves bounded parallel split reduction in a fixed order."
     }
   },
   "tiny_ub1_ub4_incremental_prefill_probes": {
@@ -828,6 +876,67 @@
         0.0016337600000000396
       ],
       "interpretation": "FAIL even with Gated DeltaNet on CPU fallback, so neither flash attention nor Gated DeltaNet alone explains the tiny incremental/prefill mismatch."
+    },
+    "tinybinvall_fixedmm_cpu_fa_and_gdn_fallback": {
+      "added_env": {
+        "GGML_VK_BATCH_INVARIANT_MM": "1",
+        "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+        "GGML_VK_DISABLE_FA": "1",
+        "GGML_VK_DISABLE_GDN": "1",
+        "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+      },
+      "raw_sha256": {
+        "1": "bdc651782d8833c284bf0002728985dddda9fa5b05808839da256abfbc2131bd",
+        "4": "93f0bb1c30f1880147a52a136cb6372ea030282d17d68fd1bde4296643943631"
+      },
+      "compressed_raw_sha256": {
+        "1": "b1af7a80a18437c3ad15c5385633dcd4b9a57592693cf04c431b37ec469451e7",
+        "4": "24aabadc95e9ab5cb3ece94093f21928a967f8a0401407676760fe0fdab32f65"
+      },
+      "generated_ids": {
+        "1": [
+          20,
+          271,
+          17,
+          10
+        ],
+        "4": [
+          20,
+          271,
+          17,
+          10
+        ]
+      },
+      "generated_ids_equal": true,
+      "full_logits_equal_after_removing_ubatch_batch": false,
+      "mismatched_logits_per_position": [
+        248278
+      ],
+      "max_abs_diff_per_position": [
+        0.0016670299999999028
+      ],
+      "interpretation": "FAIL even with both flash attention and Gated DeltaNet forced to CPU fallback; tiny ub1-vs-ub4 mismatch is not explained by those two GPU operators individually or jointly in this control."
+    },
+    "tinybinvfaqtok_fixedmm_splitkoff_qtokfold_disabled": {
+      "added_env": {
+        "GGML_VK_BATCH_INVARIANT_MM": "1",
+        "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+        "GGML_VK_DISABLE_FA_SPLIT_K": "1",
+        "GGML_VK_FA_QTOK_FOLD_DISABLE": "1",
+        "CPU_REFERENCE_COMPATIBLE_FLAGS": "1"
+      },
+      "raw_sha256": {
+        "1": "6c71be35165d6a095d4d7ef18a8077898703e44591b52df5e9131d841b0ed5bb",
+        "4": "0c0460801880fd4ea482c6bbfb1d6d686b14e90af79d27858dc70265e3376048"
+      },
+      "compressed_raw_sha256": {
+        "1": "b2241ed908fc60c0320ff9e7cbac611e595ba218fc30baf0ecc8ab4e122321d4",
+        "4": "84fd8d5e47b52ec4893cf50c67f189e25086a6efc846919b95b7b7ab6c323990"
+      },
+      "full_logits_equal_after_removing_ubatch_batch": false,
+      "mismatched_logits": 248266,
+      "max_abs_diff": 0.0016009800000000851,
+      "interpretation": "FAIL unchanged; query-token folding disable did not change the tiny outputs and is not the ub1 residual cause."
     }
   },
   "multi_domain_ub8_ub32_fixed_mode_validation": {
@@ -958,5 +1067,202 @@
       }
     },
     "summary": "BITEXACT PASS for EN/code len15, RU len18 and math len26 at streamed ub8-vs-ub32 in this bounded fixed-mode control."
+  },
+  "tiny_fixed_mode_shape_matrix": {
+    "env": "fixed MM + force vec id + FA split-K off + reference-compatible CPU flags",
+    "cases": {
+      "1": {
+        "raw_sha256": "6c71be35165d6a095d4d7ef18a8077898703e44591b52df5e9131d841b0ed5bb",
+        "compressed_raw_sha256": "b2241ed908fc60c0320ff9e7cbac611e595ba218fc30baf0ecc8ab4e122321d4",
+        "generated_ids": [
+          20,
+          271,
+          17,
+          10
+        ]
+      },
+      "2": {
+        "raw_sha256": "838ace32058aee94fb36b417783481ae734f3610ffcc628bb7adf3b88cc429fd",
+        "compressed_raw_sha256": "61972e0241ea57b01b0bf1e126d7220569de6b3367e613a982d936a99093ffbf",
+        "generated_ids": [
+          20,
+          271,
+          17,
+          10
+        ]
+      },
+      "4": {
+        "raw_sha256": "0c0460801880fd4ea482c6bbfb1d6d686b14e90af79d27858dc70265e3376048",
+        "compressed_raw_sha256": "84fd8d5e47b52ec4893cf50c67f189e25086a6efc846919b95b7b7ab6c323990",
+        "generated_ids": [
+          20,
+          271,
+          17,
+          10
+        ]
+      },
+      "8": {
+        "raw_sha256": "826601e928f73e1c9f8a2bafcb7308bec8371c8cdf6e7e9d75fd0a1c952abe71",
+        "compressed_raw_sha256": "7ef18e4a7eff4d84b72561274284f376bc2fda9c88cfe962a53dd72e07ed4496",
+        "generated_ids": [
+          20,
+          271,
+          17,
+          10
+        ]
+      }
+    },
+    "comparisons": {
+      "ub1_vs_ub4": {
+        "full_logits_equal_after_removing_ubatch_batch": false,
+        "mismatched_logits": 248266,
+        "max_abs_diff": 0.0016009800000000851
+      },
+      "ub2_vs_ub4": {
+        "full_logits_equal_after_removing_ubatch_batch": true,
+        "mismatched_logits": 0,
+        "max_abs_diff": 0.0
+      },
+      "ub4_vs_ub4": {
+        "full_logits_equal_after_removing_ubatch_batch": true,
+        "mismatched_logits": 0,
+        "max_abs_diff": 0.0
+      },
+      "ub8_vs_ub4": {
+        "full_logits_equal_after_removing_ubatch_batch": true,
+        "mismatched_logits": 0,
+        "max_abs_diff": 0.0
+      }
+    },
+    "interpretation": "ub2/ub4/ub8 are bitwise identical after metadata normalization; only the single-token-at-a-time ub1 decomposition diverges. This narrows the unresolved tiny case to the incremental/single-token boundary or another non-FA/non-GDN shape-dependent path."
+  },
+  "multi_domain_ub8_ub32_fixed_split4_validation": {
+    "env": {
+      "GGML_VK_BATCH_INVARIANT_MM": "1",
+      "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
+      "GGML_VK_FA_FIXED_SPLIT_K": "4",
+      "CPU_REFERENCE_COMPATIBLE_FLAGS": "1",
+      "polarislike_feature_disables": "1"
+    },
+    "cases": {
+      "en_code": {
+        "raw_sha256": {
+          "8": "8a76f100b1eeebb0c00773143c8ca85f19e82987e9740c416b378b62236d0c89",
+          "32": "245c58715a0e85631b960943bd92f2e56af62c6da49c7cf1b606449ba31176d7"
+        },
+        "compressed_raw_sha256": {
+          "8": "86e2767205b716c87255a3963193ddaa277bd0b62bfc9363d2b13732a3da0d1a",
+          "32": "c02c0785a44d1ac362a5e9d5fb2a6a7aeafb60fe86a073d35043600eac6209ea"
+        },
+        "generated_ids": {
+          "8": [
+            561,
+            709,
+            1220,
+            3579
+          ],
+          "32": [
+            561,
+            709,
+            1220,
+            3579
+          ]
+        },
+        "generated_ids_equal": true,
+        "full_logits_equal_after_removing_ubatch_batch": true,
+        "mismatched_logits_per_position": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "max_abs_diff_per_position": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "raw_identical_to_splitk_off_domain_artifacts": true
+      },
+      "ru_explain": {
+        "raw_sha256": {
+          "8": "8d9ff6bbc5d1a0d7255e47923e31ef81f0b7dc9a03e699c889226a0b48f0ccb2",
+          "32": "46924e0e992a34ac8737075746041a62006fb1d7b9a44cc31c42ad51f3841539"
+        },
+        "compressed_raw_sha256": {
+          "8": "9ceea5beaf56cb533e8f49d489a527db79fd487a2a1b337074faaa47d46408e0",
+          "32": "7e45fb3ca9b9ec06310658ef9abf42524c57609b9e1b5a79d149979358a22d26"
+        },
+        "generated_ids": {
+          "8": [
+            170130,
+            210918,
+            148613,
+            25
+          ],
+          "32": [
+            170130,
+            210918,
+            148613,
+            25
+          ]
+        },
+        "generated_ids_equal": true,
+        "full_logits_equal_after_removing_ubatch_batch": true,
+        "mismatched_logits_per_position": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "max_abs_diff_per_position": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "raw_identical_to_splitk_off_domain_artifacts": true
+      },
+      "math": {
+        "raw_sha256": {
+          "8": "237a3cc32eed4e5598e7045c617d79ee52ef26c42c0f415eadf6cf4dbad0e551",
+          "32": "800a48ae0ccad9f7655a4d8670388c5a19fd01ee475fbeba31bbf1adb981cfc3"
+        },
+        "compressed_raw_sha256": {
+          "8": "ca031aab549ee046d504597e39b7999970c2edbfaab20727bf05c4c6cefbfd91",
+          "32": "08bfb97dcd2af9dc2c3714ad375800063de8ba18240441df04b7797e6a18d6a4"
+        },
+        "generated_ids": {
+          "8": [
+            271,
+            1206,
+            11290,
+            279
+          ],
+          "32": [
+            271,
+            1206,
+            11290,
+            279
+          ]
+        },
+        "generated_ids_equal": true,
+        "full_logits_equal_after_removing_ubatch_batch": true,
+        "mismatched_logits_per_position": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "max_abs_diff_per_position": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "raw_identical_to_splitk_off_domain_artifacts": true
+      }
+    },
+    "summary": "BITEXACT PASS for EN/code len15, RU len18 and math len26 at streamed ub8-vs-ub32 with fixed split-K=4."
   }
 }
