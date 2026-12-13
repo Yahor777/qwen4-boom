@@ -1,0 +1,83 @@
+{
+  "schema": "qwen4boom.expert-cache-size-io-diagnostic.v1",
+  "created_utc": "2026-12-13T14:56:53Z",
+  "model": {
+    "bytes": 19147716088,
+    "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1"
+  },
+  "environment": "cloud NVIDIA T4 Vulkan Polaris-like controls, llama-completion ctx512 b8/ub8, prompt `2+2=`, n_predict32, greedy seed123; not RX570 evidence",
+  "rows": [
+    {
+      "cache_mib": 1024,
+      "stdout_exact_same": "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d",
+      "decode_tok_s_unpaced_pipeline": 3.4522503661055834,
+      "decode_tok_s_unpaced_pipeline_n8_control": 2.8686996184629505,
+      "decode_tok_s_paced_800MBps": 3.266410551981236,
+      "stream_read_bytes": 5836554240,
+      "stream_read_MB_per_generated_output_approx": 188.27594322580646,
+      "stream_read_requests": 8559,
+      "ubatch_le8_hits": 6495,
+      "ubatch_le8_misses": 4318,
+      "ubatch_le8_hit_rate": 0.6006658651623046,
+      "mean_stream_bytes_per_miss": 1351680.0,
+      "paced_logical_read_bytes_total": 7904763904,
+      "paced_system_read_request_bytes_total": 7904764416,
+      "paced_wait_ns": 941072151,
+      "nonstream_logical_read_bytes_total_including_init": 2068209664,
+      "peak_gpu_compute_apps_mib_instrumented": 2810,
+      "maxrss_kib": 743724
+    },
+    {
+      "cache_mib": 2048,
+      "stdout_exact_same": "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d",
+      "decode_tok_s_unpaced_pipeline": 6.476805722989108,
+      "decode_tok_s_unpaced_pipeline_n8_control": 3.844041735310269,
+      "decode_tok_s_paced_800MBps": 6.311319045321378,
+      "stream_read_bytes": 3134545920,
+      "stream_read_MB_per_generated_output_approx": 101.11438451612904,
+      "stream_read_requests": 4561,
+      "ubatch_le8_hits": 8494,
+      "ubatch_le8_misses": 2319,
+      "ubatch_le8_hit_rate": 0.7855359289743827,
+      "mean_stream_bytes_per_miss": 1351680.0,
+      "paced_logical_read_bytes_total": 5200708608,
+      "paced_system_read_request_bytes_total": 5200709120,
+      "paced_wait_ns": 736235960,
+      "nonstream_logical_read_bytes_total_including_init": 2066162688,
+      "peak_gpu_compute_apps_mib_instrumented": 3834,
+      "maxrss_kib": 743724
+    },
+    {
+      "cache_mib": 3072,
+      "stdout_exact_same": "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d",
+      "decode_tok_s_unpaced_pipeline": 7.0243814012507935,
+      "decode_tok_s_unpaced_pipeline_n8_control": 4.055643427829825,
+      "decode_tok_s_paced_800MBps": 6.493710527142662,
+      "stream_read_bytes": 3037224960,
+      "stream_read_MB_per_generated_output_approx": 97.97499870967741,
+      "stream_read_requests": 4416,
+      "ubatch_le8_hits": 8566,
+      "ubatch_le8_misses": 2247,
+      "ubatch_le8_hit_rate": 0.792194580597429,
+      "mean_stream_bytes_per_miss": 1351680.0,
+      "paced_logical_read_bytes_total": 5103313408,
+      "paced_system_read_request_bytes_total": 5103313920,
+      "paced_wait_ns": 615834262,
+      "nonstream_logical_read_bytes_total_including_init": 2066088448,
+      "peak_gpu_compute_apps_mib_instrumented": 4859,
+      "maxrss_kib": 743576
+    }
+  ],
+  "exactness": {
+    "stdout_hash_equal_all_unpaced_rows": true,
+    "stdout_hash_equal_all_n8_rows": true,
+    "stdout_hash_equal_all_paced_rows": true
+  },
+  "caveats": [
+    "short 32-token cold workload; per-output byte rates include prompt/cold-start effects",
+    "resource rows used stats instrumentation whose FNV hashing can affect timing; use uninstrumented matrix rows for speed and stats rows for bytes/hit-miss",
+    "system request bytes are logical syscall requests, not proof of physical device sectors",
+    "nonstream logical bytes are dominated by initialization/model load and must not be amortized as steady per-token cost",
+    "T4 GPU memory includes implementation-specific allocations; not an RX570 fit proof"
+  ]
+}
