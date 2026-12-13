@@ -25,10 +25,10 @@
     {
       "gate": "ram",
       "requirement": "<=2 GiB attributable incl file-backed resident/cache",
-      "status": "PARTIAL_MEASURED_NOT_FINAL",
+      "status": "MEASURED_ARITHMETIC_FAIL_LONG_CONTEXT",
       "best": "streamed lazy-PLE RX570 32-token diagnostic: peak RSS 853,991,424 B; exact post-request RSS 726,544,384 B decomposed into 627,843,072 B resident private + 98,619,392 B resident mapped/image with zero unclassified; 19.15 GB model-file mapping only 64,753,664 B resident after 32 tokens, increasing by only 491,520 B from post-load; batched Windows attribution scanner mechanics separately synthetic-validated with exact 32 MiB target file match and 8 MiB touched resident control, zero query errors",
-      "evidence": "file_backed_attribution_1797095900/windows_live_llama_fileattrib_32tok.json, windows_live_llama_guard_32tok.json, and windows_attribution_synthetic_validation.json",
-      "gap": "resident candidate is within 2 GiB for this tiny diagnostic only, not final: scan not synchronized peak and scanner full-model consistency not yet rerun; private commit 4.217 GiB/nonresident private 3.589 GiB is commit backing and cannot be assigned to RAM or VRAM from MEM_PRIVATE; Job caps constrain commit not resident RAM; shared-page/unmapped-cache ownership, Vulkan object attribution, long context, concurrency and enforcement remain unresolved",
+      "evidence": "file_backed_attribution_1797095900/windows_live_llama_fileattrib_32tok.json, windows_live_llama_guard_32tok.json, and windows_attribution_synthetic_validation.json; results/boom_final/qsa_packed_1797112337/concurrency_memory_ledger.json production extrapolation",
+      "gap": "long-context/concurrent RAM is arithmetically impossible for the current dense attention-KV layout: attention KV alone 20,480B/token/seq f16 or 15,680B q8K/f16V, so even 128Kx1 exceeds 2GiB 1.7-2.0x before weights/compute and 128Kx10 exceeds 17.4-20.3x; short 32-token streamed diagnostics remain useful but cannot satisfy gate",
       "best_measured": "32-token streamed lazy-PLE RX570 diagnostic: exact attributed resident sum 726,462,464 B (692.8 MiB) = resident private 627,843,072 B + resident file-backed 98,619,392 B, zero unclassified; 19.15 GB target model mapping only 64,753,664 B resident; guard peak RSS 853,991,424 B"
     },
     {
@@ -112,20 +112,9 @@
       "gap": "default kernels, long context, 10 concurrency, RX570/Vulkan and fast batch-invariant matmul unproven"
     }
   ],
-  "summary": {
-    "pass_or_partial_count": 5,
-    "total": 13,
-    "blocking_hard_gates": [
-      "ram",
-      "ssd",
-      "speed",
-      "quality",
-      "context128k_1m",
-      "exact_mtp"
-    ]
-  },
+  "summary": "NO_RELEASE_GO: package-size gate passes, but speed/SSD/quality fail and long-context RAM is now arithmetically impossible for current dense attention-KV layout; latest work closes output-q3/ssm/router naive compression, cold pager and ring eviction, while scale/unary fusion is a small positive non-default backend candidate only",
   "boundary": "This matrix is a coordinated evidence index. PARTIAL means some measurement exists but the simultaneous original acceptance profile is not proven.",
-  "updated_utc": "2026-12-13T06:59:01Z",
+  "updated_utc": "2026-12-13T09:19:18Z",
   "latest_measured_pivots": {
     "external_reduced_vocab_mtp": "exact correctness fixed; speed benefit modest and language-dependent",
     "h7_progressive_width": "local positive at k320/k384 but requires custom kernel",
@@ -221,9 +210,19 @@
   },
   "owner_p0_cold_pager_audit": "COLD_PAGER_P0_AUDIT.json confirms owner audit: prior cache-byte reductions rejected; corrected payload-delivering pager required before any physical traffic claim; NO_RELEASE_GO unchanged.",
   "owner_morning_research_updates": {
-    "output_head_frontier": "bounded positive captured-state screen only: q3 frequency-tier H16384 validation KLD 0.01216 at 227.17MB vs Q5 349.63MB; no runtime/GGUF mixed-tier implementation/BF16 proof; NO_RELEASE_GO unchanged",
-    "student_rollout": "bank>dense early claim withdrawn/unproven after byte arithmetic correction; dense8192 control parity interim; routing/modularity INCONCLUSIVE",
-    "q45_rowfast": "synthetic Vulkan/T4 proxy positive sustained 399.82 tok/s expert-only upper bound, custom non-GGUF layout, no RX570/full-model/trained-quality claim",
-    "cold_pager_corrected_payload": "independent payload-correct implementation physically PASS on cloud Linux synthetic trace: 2.219MB/0.621MB per position cache64/256 slice; original 54-244KB claims remain invalid; not production decode or RX570 evidence"
+    "output_head_frontier": "downstream-falsified for implementable uniform q3: independent GGUF-surgery paired eval adds +0.03499 mean KLD over q5 baseline, positive all 4 docs, FAIL <0.01; tiered hot/cold local improvements remain implementability/capture-identity blocked and cannot rescue integration claim",
+    "student_rollout": "corrected rerun is now a bounded positive research signal, not closure: fixed bank16+routing+nonzero-residual at matched step500 val 0.2787 vs dense8192 0.3561 (worker interim; machine-readable final pending), reversing earlier parity; still high absolute error/no downstream KLD/no universal capacity conclusion",
+    "q45_rowfast": "superseded/invalidated as integration evidence after dispatch correction; corrected generic dense q4.5 compute-only optimistic upper bound only 57.6 tok/s on cloud T4 before experts/state/PLE/RX570, custom non-GGUF layout",
+    "cold_pager_corrected_payload": "production decode replay remains negative after Astra-cross-validated divisor correction: 512 pools x10 layers x4352B =22.3MB/token inherent demand; small caches thrash at 23.59296MB/position, 57MB cache reaches 1.747MB/position (1.75x strict budget) but costs about570MB RAM at10 concurrent before writes; no cache size satisfies RAM+disk",
+    "qkv_gate_quantization": "uniform q3 arithmetic saving 100.27MB/token but local validation relL2 0.0701 upstream of recurrence; tier evidence invalid for decisions due non-byte-matched rows/fused-tensor implementability; downstream GGUF-surgery required before any value claim",
+    "production_vulkan_perf": "non-target Linux/T4 production runtime decomposition: bounded streaming 2.25 tok/s at ~0.55GiB RSS/3GiB VRAM; hostcache 13.6 tok/s but ~13.9GiB file-backed RSS; expert logical traffic 166.8MiB/token; strict gates remain unmet",
+    "ring_indexer_surgery": "measured architectural negative: expansion consumes indexer cell IDs destroyed by eviction; no cheap sentinel/layout fix; no memory-saving claim unless major position-based redesign is later proven bitwise",
+    "ssm_out_quantization": "naive uniform compression negative locally: q5 saves only 33.42MB/token at mean validation relL2 0.0438, q4 saves 64.88MB at 0.0836; no downstream evidence and not counted in candidates",
+    "ple_lookup_exactness": "production header confirms 16 PLE row lookups/token ((3-1)*8), flat packed table 3.232GB; lookup count independent of ctx/sequence and scales with n_tokens",
+    "production_concurrency_memory": "attention KV alone makes strict RAM gate arithmetically failed: 20,480B/token/seq f16 or 15,680B q8K/f16V; 128Kx1 is 1.7-2.0x over 2GiB before weights, 128Kx10 17.4-20.3x over",
+    "pr65_independent_audit": "no factual contradictions in items15-23; medium findings corrected: ring opportunity staleness removed, RAM strengthened to arithmetic fail, PLE/concurrency integrated, minor unit/provenance notes fixed",
+    "router_compression": "closed as naive integration lever: q8/q6/q4 lose top8 fidelity locally; BF16 tensor recast is bit-exact as stored weights and saves 41,943,040B but standard BF16 runtime kernel changes routing materially (layer10/30 ordered exact top8 only 39.0/21.1%, routing-vector relL2 8.93/13.87%)",
+    "scale_unary_fusion": "bounded positive non-default backend candidate: exact on bounded controls, Linux/T4 GPU-kernel median -603.854us/token (23.897->23.293ms); not RX570, not canonical, requires clean rebuild/broader validation",
+    "cold_pager_correction_provenance": "production_pager_replay_verdict.json per-position 137/10.2MB values are superseded as wrong by 5.64x divisor bug; production_pager_correction_v2.json is authoritative"
   }
 }

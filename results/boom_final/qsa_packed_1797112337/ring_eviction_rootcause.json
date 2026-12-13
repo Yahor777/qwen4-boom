@@ -1,0 +1,21 @@
+{
+ "artifact": "ring eviction root-cause isolation - bounded instrumentation pass final",
+ "mechanism_confirmed": {
+  "summary": "ARCHITECTURAL DATA LOSS confirmed in selection expansion path, not in pooled row assignment",
+  "detail": "pool selection ops (ggml_top_k_mask dense path and packed ggml_internal_qsa_select) consume pool_idxs = member INDEXER cell ids (sq.cells[].second) to expand selected pools into attention positions. Ring eviction destroys exactly this cell-id mapping for evicted members (sentinel UINT32_MAX, written as int32 -1 into pool_idxs). Anchored layout retains member POSITIONS (.first) but the expansion path never uses positions - it reads cell ids. Therefore selection of any pool with evicted members expands to garbage/negative rows and attention gathers wrong data. This explains: divergence requires active eviction; is deterministic; is insensitive to layout/key/arena fixes.",
+  "evidence": [
+   "llama-memory-hybrid-idx.cpp:1081 pidx[k] = sq.cells[j+k].second - raw member cell ids incl sentinel",
+   "qwen4exp.cpp build_qsa_sel: pool_idxs consumed by ggml_top_k_mask and packed qsa_select for member expansion",
+   "anchored layout comment at line 530 anticipated: sentinel reaching gather is a bug - confirmed it reaches gather by design"
+  ],
+  "fixability": "NOT a cheap sentinel bug - requires expansion redesign: member expansion must map positions to ATTENTION cache cells (which are full-size) instead of indexer cache cells. Positions are preserved in anchored layout (.first) so redesign is architecturally possible but touches packed kernel internals AND dense path AND requires attention-cache position->cell mapping interface. Estimated well beyond cheap-fix bound."
+ },
+ "validation_invariants": {
+  "no_eviction": "bitwise exact (proven)",
+  "any_eviction": "deterministic divergence at frac ~0.996 regardless of window size 64/512 and all layout fixes"
+ },
+ "negative_result": "ring indexer semantics as designed (evict raw indexer rows while preserving full-range selection) is INCOMPATIBLE with the current expansion path; exactness requires either (a) position-based expansion redesign, or (b) restricting selection to non-evicted positions (semantics change, quality impact unmeasured), or (c) eager pooling with pooled-only attention (major redesign)",
+ "memory_integration_claims": "none - WIP diagnostic only, per coordinator gates",
+ "honest_status": "measured negative / root-cause artifact per coordinator bounded-pass instruction; instrumentation pass CLOSED",
+ "patch_sha256": "833947d8c02aea5471a7957e645b346aabdccd0124d5052efe77347a989d7fce"
+}

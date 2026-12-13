@@ -1,0 +1,114 @@
+{
+ "artifact": "10-concurrency memory/context ledger + production PLE bytes - consolidated",
+ "ple_production_exact": {
+  "header_source": "coordinator extraction sha-verified production artifact, ple_production_header.json",
+  "ngram_size": 3,
+  "heads_per_ngram": 8,
+  "conv_kernel": 4,
+  "ple_layers": [
+   1
+  ],
+  "lookups_per_token": 16,
+  "formula": "(ngram_size-1)*heads_per_ngram = 2*8 = 16 - BOTH n-gram orders counted, discrepancy resolved",
+  "head_count_check": "head_offsets/head_vocab_sizes length 16 = matches formula exactly",
+  "table": "per_layer_token_embd.packed I8 flat 3,232,072,536 B, 160,003,086 rows spanned, avg 20.2 B/row",
+  "packed_format": "QPLEH01 header; q1 rows 18 B, q2 rows 36 B; dequantized row width fixed 128 fp32 = 512 B (hardcoded in qwen4exp_read_packed_row loop)",
+  "per_token_bytes": {
+   "logical_packed_read": "16 x 18..36 B = 288..576 B/token (avg 323 B/token by mean row size) - small random reads, 4KB page granularity amplifies to worst 64KB/token physical if zero locality (16 distinct pages)",
+   "dequantized_logical": "16 x 512 B = 8192 B/token materialized fp32",
+   "at_100toks": "packed logical 28.8-57.6 KB/s trivial vs 1MB/token budget; physical worst 6.4 MB/s within 100MB/s disk budget BUT depends on OS page cache behavior - NOT a RAM residency claim"
+  },
+  "ram_residency_warning": "table 3.23 GB total - cannot be RAM-resident under 2 GiB cap; must stay file-backed/lazy; random 18-36B row access means read amplification dominated by page granularity; no residency inference made from logical reads per coordinator instruction"
+ },
+ "concurrency_memory_ledger": {
+  "measurement_source": "memory-final-{dense,packed}-{ctx}x{nseq}.json probes on synthetic checkpoint, cloud Linux, RSS anonymous breakdown",
+  "synthetic_dims": {
+   "block_count": 2,
+   "embd": 256,
+   "attn_kv_len": "128+128 f16",
+   "indexer": "64 heads x 128 keylen, kpool 4, topk 2048"
+  },
+  "measured_anon_rss": [
+   {
+    "ctx": 32768,
+    "n_seq": 1,
+    "anon_mb": 51.0
+   },
+   {
+    "ctx": 131072,
+    "n_seq": 1,
+    "anon_mb": 193.3
+   },
+   {
+    "ctx": 131072,
+    "n_seq": 10,
+    "anon_mb": 1903.7
+   },
+   {
+    "ctx": 1048576,
+    "n_seq": 1,
+    "anon_mb": 1522.1
+   }
+  ],
+  "scaling_coefficient": "~1463 B/token/seq anonymous (synthetic dims), perfectly linear in both ctx and n_seq (131072x10 = 10.0x the x1 within 0.1%) - zero per-sequence fixed blowup",
+  "decomposition_estimate": "attention KV 1024 B/token (2 layers x (128+128) x 2B f16) + indexer raw ~330-440 B/token; packed vs dense context memory IDENTICAL (packed is compute path, not allocation)",
+  "strict_gate_verdict_synthetic": "128K x 10 concurrent seqs = 1903.7MB anon on TINY 2-layer synthetic - already 93% of 2 GiB cap before model weights/compute buffers. Production layer count/dims are multiples larger: strict 128Kx10-concurrent RAM gate FAILS by arithmetic unless attention KV itself is redesigned (ring/sparse/quantized) - consistent with ring lane motivation, and ring is now blocked on expansion redesign",
+  "production_extrapolation_status": "NOT computed - needs production block_count/kv dims extraction (small extension of extract_ple_gguf.py); formula coefficients documented for immediate application when coordinator provides"
+ },
+ "honest_status": "measured synthetic anchors exact; production extrapolation pending hparams; no acceptance claims",
+ "production_extrapolation": {
+  "source": "coordinator production_hparams_extract.json sha-verified; arithmetic exact, no measurement claim",
+  "dims": {
+   "block_count": 40,
+   "full_attention_layers": 10,
+   "recurrent_ssm_layers": 30,
+   "kv_heads": 2,
+   "key_length": 256,
+   "value_length": 256,
+   "indexer_layers": 10,
+   "indexer_heads": 4,
+   "indexer_key_length": 128,
+   "embd": 2048,
+   "context_length": 1048576
+  },
+  "formulas": {
+   "attention_kv_per_token_f16": "10 layers x 2 kv-heads x (256+256) x 2B = 20,480 B/token/seq",
+   "attention_kv_per_token_q8K_f16V": "10 x 2 x (256x1.0625 + 256x2) = 15,680 B/token/seq",
+   "indexer_raw_f16_upper": "10 x 4 heads x 128 x 2B = 10,240 B/token/seq (upper bound if per-head keys stored; lower bound 2,560 B if single shared key vector per position - width interpretation pending runtime cache-code confirm, DOES NOT affect verdict)",
+   "ssm_recurrent": "fixed-size state, no per-token growth - excluded from scaling"
+  },
+  "production_totals": [
+   {
+    "config": "32Kx1",
+    "f16_GB": 1.09,
+    "q8K_GB": 0.93,
+    "f16_vs_cap": "0.5x",
+    "q8_vs_cap": "0.4x"
+   },
+   {
+    "config": "128Kx1",
+    "f16_GB": 4.36,
+    "q8K_GB": 3.73,
+    "f16_vs_cap": "2.0x OVER",
+    "q8_vs_cap": "1.7x OVER"
+   },
+   {
+    "config": "128Kx10",
+    "f16_GB": 43.62,
+    "q8K_GB": 37.33,
+    "f16_vs_cap": "20.3x OVER",
+    "q8_vs_cap": "17.4x OVER"
+   },
+   {
+    "config": "1Mx1",
+    "f16_GB": 34.9,
+    "q8K_GB": 29.86,
+    "f16_vs_cap": "16.3x OVER",
+    "q8_vs_cap": "13.9x OVER"
+   }
+  ],
+  "decisive_verdict": "strict 2GiB RAM gate FAILS by arithmetic at production dims even for a SINGLE 128K sequence (2.0x f16 / 1.7x q8K, before weights/compute/expert cache) - attention KV alone 20,480B/token f16. K-cache quantization is insufficient (17-20x gap at concurrency target). Dense per-token KV retention is categorically incompatible with the strict cap at 128K+ context; only structural redesign (sparse eviction with exact-selection semantics, ring with expansion redesign, or much more aggressive KV compression) can close a 17-20x gap - and even perfect eviction of indexer rows does nothing for the dominant attention KV term",
+  "implication_priority": "attention KV is 2/3 of per-token cost (20,480 of 33,280 f16) - indexer ring alone CANNOT save the gate even if perfectly fixed; attention KV must also be windowed/sparse/evicted with exactness or the acceptance target is unreachable at production scale",
+  "honest_status": "pure arithmetic from verified hparams, labeled projection not measurement; packed-vs-dense allocation identity confirmed means compute packing alone cannot solve context RAM"
+ }
+}

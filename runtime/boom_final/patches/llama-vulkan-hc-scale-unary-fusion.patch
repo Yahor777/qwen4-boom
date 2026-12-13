@@ -1,0 +1,106 @@
+--- a/ggml/src/ggml-vulkan/vulkan-shaders/scale.comp
++++ b/ggml/src/ggml-vulkan/vulkan-shaders/scale.comp
+@@ -18,7 +18,13 @@
+             continue;
+         }
+ 
+-        data_d[get_doffset() + dst_idx(idx)] = FLOAT_TO_D(A_TO_FLOAT(data_a[get_aoffset() + src0_idx(idx)]) * FLOAT_TYPE(p.param1) + FLOAT_TYPE(p.param2));
++        float value = A_TO_FLOAT(data_a[get_aoffset() + src0_idx(idx)]) * p.param1 + p.param2;
++        if (p.param3 == 1.0f) {
++            value = 1.0f / (1.0f + exp(-value));
++        } else if (p.param3 == 2.0f) {
++            value = value / (1.0f + exp(-value));
++        }
++        data_d[get_doffset() + dst_idx(idx)] = FLOAT_TO_D(value);
+         idx += num_threads;
+     }
+ }
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -12636,6 +12636,15 @@
+     ggml_vk_op_f32(ctx, subctx, src0, nullptr, nullptr, nullptr, dst, GGML_OP_SCALE, std::move(p));
+ }
+ 
++void ggml_vk_scale_fused_unary(ggml_backend_vk_context * ctx, vk_context& subctx, const ggml_tensor * src0, const ggml_tensor * scale, ggml_tensor * dst) {
++    vk_op_unary_push_constants p = vk_op_unary_push_constants_init(src0, dst);
++    p.param1 = ggml_get_op_params_f32(scale, 0);
++    p.param2 = ggml_get_op_params_f32(scale, 1);
++    p.param3 = ggml_get_unary_op(dst) == GGML_UNARY_OP_SIGMOID ? 1.0f : 2.0f;
++
++    ggml_vk_op_f32(ctx, subctx, src0, nullptr, nullptr, nullptr, dst, GGML_OP_SCALE, std::move(p));
++}
++
+ void ggml_vk_sqr(ggml_backend_vk_context * ctx, vk_context& subctx, const ggml_tensor * src0, ggml_tensor * dst) {
+     ggml_vk_op_f32(ctx, subctx, src0, nullptr, nullptr, nullptr, dst, GGML_OP_SQR, vk_op_unary_push_constants_init(src0, dst));
+ }
+@@ -14578,7 +14587,11 @@
+             ggml_tensor * hc_post = cgraph->nodes[node_idx + ctx->num_additional_fused_ops];
+             ggml_vk_dsv4_hc_post(ctx, compute_ctx, hc_post->src[0], hc_post->src[1], hc_post->src[2], hc_post->src[3], hc_post, node);
+         } else {
+-            ggml_vk_scale(ctx, compute_ctx, src0, node);
++            if (ctx->num_additional_fused_ops == 1 && cgraph->nodes[node_idx + 1]->op == GGML_OP_UNARY) {
++                ggml_vk_scale_fused_unary(ctx, compute_ctx, src0, node, cgraph->nodes[node_idx + 1]);
++            } else {
++                ggml_vk_scale(ctx, compute_ctx, src0, node);
++            }
+         }
+ 
+         break;
+@@ -15725,6 +15738,18 @@
+            ggml_are_same_shape(scale_in->src[0], scale_out);
+ }
+ 
++static bool ggml_vk_can_fuse_scale_unary(const struct ggml_cgraph * cgraph, int node_idx) {
++    const ggml_tensor * scale = cgraph->nodes[node_idx];
++    const ggml_tensor * unary = cgraph->nodes[node_idx + 1];
++    const enum ggml_unary_op uop = ggml_get_unary_op(unary);
++
++    return (uop == GGML_UNARY_OP_SIGMOID || uop == GGML_UNARY_OP_SILU) &&
++           ggml_get_op_params_f32(scale, 1) == 0.0f &&
++           scale->type == GGML_TYPE_F32 && unary->type == GGML_TYPE_F32 &&
++           scale->src[0]->type == GGML_TYPE_F32 &&
++           ggml_are_same_shape(scale, unary) && ggml_is_contiguous(unary);
++}
++
+ bool ggml_vk_can_fuse(const ggml_backend_vk_context * ctx, const struct ggml_cgraph * cgraph, int node_idx, std::initializer_list<enum ggml_op> ops) {
+     if (ops.size() == 2 && ops.begin()[0] == GGML_OP_UNARY && ops.begin()[1] == GGML_OP_MUL) {
+         return ggml_vk_can_fuse_unary_mul_pair(cgraph, node_idx);
+@@ -16711,6 +16736,12 @@
+                 // they are overwritten, and one workgroup per row. So close enough.
+                 op_srcs_fused_elementwise[0] = true;
+                 op_srcs_fused_elementwise[1] = true;
++            } else if (ggml_vk_can_fuse(ctx, cgraph, i, { GGML_OP_SCALE, GGML_OP_UNARY }) &&
++                       ggml_vk_can_fuse_scale_unary(cgraph, i)) {
++                ctx->num_additional_fused_ops = 1;
++                fusion_string = ggml_get_unary_op(cgraph->nodes[i + 1]) == GGML_UNARY_OP_SIGMOID ? "SCALE_SIGMOID" : "SCALE_SILU";
++                op_srcs_fused_elementwise[0] = true;
++                op_srcs_fused_elementwise[1] = true;
+             } else if (ggml_vk_can_fuse(ctx, cgraph, i, { GGML_OP_UNARY, GGML_OP_MUL })) {
+                 ctx->num_additional_fused_ops = 1;
+                 switch (ggml_get_unary_op(cgraph->nodes[i])) {
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -436,10 +436,19 @@
+         // one matmul for both: the hc_down rows, then the hc_inject rows
+         const int64_t n_lo = w_down_inject->ne[1] - hc;
+         ggml_tensor * lo_inject = build_lora_mm(w_down_inject, xn);
+-        // scale the combined rows before the split; both lo and inject use 1/hc
+-        lo_inject = ggml_scale(ctx0, lo_inject, 1.0f / (float) hc);
+-        lo     = ggml_view_2d(ctx0, lo_inject, n_lo, nt, lo_inject->nb[1], 0);
+-        inject = ggml_view_2d(ctx0, lo_inject, hc, nt, lo_inject->nb[1], ggml_row_size(lo_inject->type, n_lo));
++        if (getenv("LLAMA_Q4EXP_SPLIT_HC_SCALE") != nullptr) {
++            // Split before scaling so the scalar multiplication can fuse with the following unary op.
++            // Each element is still multiplied by the same fp32 scalar exactly once.
++            ggml_tensor * lo_view     = ggml_view_2d(ctx0, lo_inject, n_lo, nt, lo_inject->nb[1], 0);
++            ggml_tensor * inject_view = ggml_view_2d(ctx0, lo_inject, hc, nt, lo_inject->nb[1], ggml_row_size(lo_inject->type, n_lo));
++            lo     = ggml_scale(ctx0, lo_view, 1.0f / (float) hc);
++            inject = ggml_scale(ctx0, inject_view, 1.0f / (float) hc);
++        } else {
++            // scale the combined rows before the split; both lo and inject use 1/hc
++            lo_inject = ggml_scale(ctx0, lo_inject, 1.0f / (float) hc);
++            lo     = ggml_view_2d(ctx0, lo_inject, n_lo, nt, lo_inject->nb[1], 0);
++            inject = ggml_view_2d(ctx0, lo_inject, hc, nt, lo_inject->nb[1], ggml_row_size(lo_inject->type, n_lo));
++        }
+         cb(inject, "hc_inject", il);
+     } else {
+         lo = ggml_scale(ctx0, build_lora_mm(w_down, xn), 1.0f / (float) hc);

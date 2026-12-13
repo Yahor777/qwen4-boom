@@ -1,0 +1,67 @@
+{
+  "schema": "qwen4boom.compact-representation-execution-requirements.v1",
+  "status": "INCONCLUSIVE_ARITHMETIC_REQUIREMENTS__QUALITY_UNPROVEN",
+  "source_measurements": [
+    "dense_runtime_roofline.json corrected sha256 0f9560b4b5faff029eae76c702af27243d66566cd2d207741b2a026e543763de",
+    "dense_active_scan_breakdown.json sha256 b0bef5bb0c2c27e86c6a8ce11478e16aeee5cd8a6e3739bc48fabf39f2386847",
+    "RESIDENT_BANK_STUDENT_CONTRACT.json fetched from devin/boom-worker-quality-r1"
+  ],
+  "formula": "memory_scan_ms = active_scan_bytes / effective_scan_rate; decode upper bound requires matmul_scan_ms + nonmatmul_ms + dependency/copy overhead < 10 ms/token for 100 tok/s.",
+  "measured_hostcache decomposition_ms_per_token": {
+    "matmul": 15.86,
+    "expert_matmul_subset": 4.12,
+    "nonmatmul": 7.98,
+    "total_gpu_kernel": 23.85
+  },
+  "scenarios": {
+    "current_layout": {
+      "dense_resident_bytes": 1777373696,
+      "expert_active_bytes": 432537600,
+      "total_active_scan_bytes": 2209911296,
+      "total_active_scan_gib": 2.058140277862549,
+      "memory_scan_ms_at_200gibps": 10.290701389312744,
+      "memory_scan_ms_at_150gibps": 13.720935185750324
+    },
+    "bank16_replace_routed_experts": {
+      "dense_resident_bytes": 1777373696,
+      "expert_active_bytes": 283115520,
+      "total_active_scan_bytes": 2060489216,
+      "total_active_scan_gib": 1.9189801216125488,
+      "memory_scan_ms_at_200gibps": 9.594900608062744,
+      "memory_scan_ms_at_150gibps": 12.793200810750326
+    },
+    "bank16_plus_q45_dense_hotspots": {
+      "dense_resident_bytes": 1367773696,
+      "expert_active_bytes": 283115520,
+      "total_active_scan_bytes": 1650889216,
+      "total_active_scan_gib": 1.5375103950500488,
+      "memory_scan_ms_at_200gibps": 7.687551975250244,
+      "memory_scan_ms_at_150gibps": 10.25006930033366
+    }
+  },
+  "derived_constraints": {
+    "q45_dense_hotspot_savings_bytes": 409600000,
+    "q45_dense_hotspot_savings_mib": 390.625,
+    "scan_budget_for_6ms_at_200gibps_bytes": 1288490188,
+    "scan_budget_for_6ms_at_200gibps_gib": 1.2,
+    "scan_budget_for_4ms_at_200gibps_gib": 0.8,
+    "scan_budget_for_2ms_at_200gibps_gib": 0.4,
+    "reasoning": "If nonmatmul remains near measured 8ms/token, even zero matmul cost cannot reach 100 tok/s; substantial fusion/overlap is mandatory. If fusion/overlap reduces nonmatmul+dependency overhead to about 4ms, matmul scan budget is 6ms, or about 1.2GiB/token at 200GiB/s. At a more conservative 150GiB/s it is 0.9GiB/token."
+  },
+  "bank16_contract_execution_notes": {
+    "bank16_q45_all40_resident_bytes": 1132462080,
+    "active_slot_scan_bytes_per_token": 283115520,
+    "residual_router_fp16_bytes_per_token_estimate": 7864320,
+    "slot_gemv_time_model_ms_per_token": "using sustained rowfast synthetic/T4 up/gate 5.392us and down 4.848us: 40*4*(2*5.392+4.848)/1000 = 2.50ms, before router/residual launch overhead and before dense backbone",
+    "quality_boundary": "Devin2 corrected pilot shows modular live-residual architecture beats matched dense but absolute quality is still fatal; no integration or quality claim."
+  },
+  "conclusion": "Bank16-style resident experts are necessary but not sufficient: they eliminate expert SSD traffic yet reduce total active scan only from 2.058GiB/token (2107.5MiB) to 1.919GiB/token. Adding hypothetical q4.5 dense hotspot compression brings about 1.538GiB/token, inside the owner-stated 1.1-1.6GiB range but still above a conservative 0.9-1.2GiB/token compute budget unless scan efficiency, fusion, and dependency overlap improve. This is measured-baseline arithmetic, not a universal impossibility proof.",
+  "limitations": [
+    "Scenario arithmetic, not a trained-model measurement.",
+    "q4.5 dense hotspot compression quality unproven.",
+    "Production kernel rates are Linux/T4 polarislike, not RX570.",
+    "Nonmatmul fusion potential is estimated only as a requirement, not implemented.",
+    "Dense q4.5 savings omit small tensors and assume exact tensor shapes from active ledger hotspots."
+  ],
+  "unit_audit_correction": "The active ledger correctly reports 2107.537 MiB/token; earlier prose sometimes mislabeled this as 2.108 GiB. Exact byte-based value is 2.058 GiB/token."
+}
