@@ -1,0 +1,49 @@
+{
+  "schema": "qwen4boom.gdn-qk-scale-fusion-decision.v1",
+  "created_utc": "2026-12-13T09:50:03Z",
+  "status": "INCONCLUSIVE_POSITIVE_CANDIDATE__EXACTNESS_PASSED_BOUNDED_CONTROLS__NOT_RX570",
+  "patch": {
+    "path": "runtime/boom_final/patches/llama-vulkan-gdn-qk-scale-fusion.patch",
+    "sha256": "27c2f29477aa7108fcc56418664cc1c08b98afa8dfdf9de6628b6d819bb01b8a",
+    "dependency": "apply after llama-vulkan-hc-scale-unary-fusion.patch sha256 8c7d2a650cd4d32b4829163e237f55d767161fb1536e0627009b7fd6a67059db",
+    "default": "fusion active automatically when exact runtime invariants hold; disable with LLAMA_VK_DISABLE_GDN_QK_SCALE_FUSION=1"
+  },
+  "mechanism": "Skip the two in-place SCALE kernels feeding GATED_DELTA_NET only when each scale output aliases its input storage, has no non-GDN consumers, has zero bias, exactly equals the existing GDN output scale, and scan-kernel shape is supported; GDN then applies the same per-element multiplication once while loading q/k.",
+  "exactness_controls": {
+    "ub1": {
+      "artifact": "gdn_scale_logithash.json",
+      "sha256": "c6015076884025c97f7af5260f590794db318351c3bc61d972ec02db91f06be7",
+      "result": "15/15 full-logit FNV hashes exactly equal; stdout exact"
+    },
+    "ub4": {
+      "artifact": "gdn_scale_logithash_ub4.json",
+      "sha256": "e3affa9ea6f77dfaae46787aff3e7b441f8343a05521f05ef8df023d8799e426",
+      "result": "8/8 full-logit FNV hashes exactly equal; stdout exact"
+    }
+  },
+  "performance": {
+    "artifact": "gdn_scale_perf_grouped.json",
+    "sha256": "29ae05001b09fb31efaba1decdc32d7303641266303e7700de6d4a533db1d81c",
+    "method": "perf logger sections grouped 41 sections/forward, first prefill-like forward dropped, 18 decode forwards; baseline uses LLAMA_VK_DISABLE_GDN_QK_SCALE_FUSION=1 with identical binary and HC split-scale enabled",
+    "gpu_kernel_total_median_base_us": 23272.577,
+    "gpu_kernel_total_median_fused_us": 23088.974,
+    "gpu_kernel_total_delta_us": -183.603,
+    "scale_category_median_base_us": 452.304,
+    "scale_category_median_fused_us": 227.76,
+    "scale_category_delta_us": -224.544,
+    "gated_delta_net_median_delta_us": -0.576,
+    "count_caveat": "perf logger still reports SCALE node counts because skipped nodes remain graph nodes; their measured time collapses. Use time, not count, as evidence."
+  },
+  "limitations": [
+    "Linux cloud T4 Vulkan polarislike diagnostic only; no RX570 evidence.",
+    "Depends on allocator in-place aliasing; implementation checks this at runtime and falls back if false.",
+    "Custom non-contiguous dependency transformation bypasses the generic fusion matcher, although storage/consumer invariants are checked.",
+    "Only scan-kernel path n_tokens<64; no cooperative-matrix large-batch fusion.",
+    "No sampling distribution proof or long-context validation.",
+    "Not integrated into canonical launch; coordinator review required."
+  ],
+  "next_steps": [
+    "Independent clean rebuild and broader batch/context validation before integration.",
+    "Use measured coefficients in calibrated whole-model time/traffic model rather than extrapolating this microbenchmark alone."
+  ]
+}

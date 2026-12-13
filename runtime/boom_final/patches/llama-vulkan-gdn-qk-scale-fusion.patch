@@ -1,0 +1,165 @@
+--- a/ggml/src/ggml-vulkan/vulkan-shaders/gated_delta_net.comp
++++ b/ggml/src/ggml-vulkan/vulkan-shaders/gated_delta_net.comp
+@@ -43,6 +43,7 @@
+     uint neq1, rq3;
+     float scale;
+     uint K;
++    uint flags;
+     uint n_pend, keep;
+     uint spk1, spk2, spk3;
+     uint spv1, spv2, spv3;
+@@ -201,6 +202,10 @@
+             const uint i = row_index(r, lane);
+             k_reg[r] = FLOAT_TYPE(data_k[k_off + i]);
+             q_reg[r] = FLOAT_TYPE(data_q[q_off + i]);
++            if ((flags & 1u) != 0u) {
++                k_reg[r] = k_reg[r] * scale + 0.0f;
++                q_reg[r] = q_reg[r] * scale + 0.0f;
++            }
+         }
+ 
+         FLOAT_TYPE g_exp[ROWS_PER_LANE];
+--- a/ggml/src/ggml-vulkan/vulkan-shaders/gated_delta_net_cm.glsl
++++ b/ggml/src/ggml-vulkan/vulkan-shaders/gated_delta_net_cm.glsl
+@@ -10,6 +10,7 @@
+     uint neq1, rq3;
+     float scale;
+     uint K;
++    uint flags;
+ #ifdef GDN_REPLAY
+     uint n_pend, keep;
+     uint spk1, spk2, spk3;
+--- a/ggml/src/ggml-vulkan/ggml-vulkan-push-constants.h
++++ b/ggml/src/ggml-vulkan/ggml-vulkan-push-constants.h
+@@ -815,6 +815,7 @@
+     uint32_t neq1, rq3;
+     float scale;
+     uint32_t K;
++    uint32_t flags;
+     uint32_t n_pend, keep;     // replay: pending tokens per seq, write the state after the replay
+     uint32_t spk1, spk2, spk3; // replay: pend_k, pend_v and pend_gb strides in floats
+     uint32_t spv1, spv2, spv3;
+--- a/ggml/src/ggml-vulkan/ggml-vulkan-common.h
++++ b/ggml/src/ggml-vulkan/ggml-vulkan-common.h
+@@ -137,7 +137,7 @@
+ void ggml_vk_rwkv_wkv7(ggml_backend_vk_context * ctx, vk_context& subctx, ggml_tensor * dst);
+ void ggml_vk_gated_linear_attn(ggml_backend_vk_context * ctx, vk_context& subctx, ggml_tensor * dst);
+ void ggml_vk_lightning_indexer(ggml_backend_vk_context * ctx, vk_context& subctx, ggml_tensor * dst);
+-void ggml_vk_gated_delta_net(ggml_backend_vk_context * ctx, vk_context& subctx, ggml_tensor * dst);
++void ggml_vk_gated_delta_net(ggml_backend_vk_context * ctx, vk_context& subctx, ggml_tensor * dst, bool qk_prescale = false);
+ void ggml_vk_ssm_scan(ggml_backend_vk_context * ctx, vk_context& subctx, ggml_tensor * dst);
+ void ggml_vk_ssm_conv(ggml_backend_vk_context * ctx, vk_context& subctx, const struct ggml_cgraph * cgraph, int node_idx);
+ void ggml_vk_opt_step_adamw(ggml_backend_vk_context * ctx, vk_context& subctx, ggml_tensor * dst);
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -12248,7 +12248,75 @@
+         pc, {n_tiles_kv, n_tiles_t, n_streams});
+ }
+ 
+-void ggml_vk_gated_delta_net(ggml_backend_vk_context * ctx, vk_context& subctx, ggml_tensor * dst) {
++static bool ggml_vk_same_tensor_storage(ggml_backend_vk_context * ctx, const ggml_tensor * a, const ggml_tensor * b) {
++    vk_subbuffer sa = ggml_vk_tensor_subbuffer(ctx, a);
++    vk_subbuffer sb = ggml_vk_tensor_subbuffer(ctx, b);
++    return sa.buffer == sb.buffer && sa.offset == sb.offset;
++}
++
++static bool ggml_vk_gdn_scale_candidate(ggml_backend_vk_context * ctx, const ggml_cgraph * cgraph, const ggml_tensor * gdn, const ggml_tensor * scale) {
++    if (scale == nullptr || scale->op != GGML_OP_SCALE || scale->src[0] == nullptr) {
++        return false;
++    }
++    const float expected = 1.0f / sqrtf((float)gdn->src[2]->ne[0]);
++    if (ggml_get_op_params_f32(scale, 0) != expected || ggml_get_op_params_f32(scale, 1) != 0.0f) {
++        return false;
++    }
++    if (scale->type != GGML_TYPE_F32 || scale->src[0]->type != GGML_TYPE_F32 ||
++        !ggml_are_same_shape(scale, scale->src[0]) || !ggml_is_contiguous(scale) || !ggml_is_contiguous(scale->src[0])) {
++        return false;
++    }
++    for (int d = 0; d < GGML_MAX_DIMS; ++d) {
++        if (scale->nb[d] != scale->src[0]->nb[d]) {
++            return false;
++        }
++    }
++    for (int n = 0; n < cgraph->n_nodes; ++n) {
++        const ggml_tensor * node = cgraph->nodes[n];
++        if (node == gdn) {
++            continue;
++        }
++        for (int srci = 0; srci < GGML_MAX_SRC; ++srci) {
++            if (node->src[srci] == scale) {
++                return false;
++            }
++        }
++    }
++    return ggml_vk_same_tensor_storage(ctx, scale, scale->src[0]);
++}
++
++static bool ggml_vk_can_use_gdn_qk_scale_fusion(ggml_backend_vk_context * ctx, const ggml_cgraph * cgraph, ggml_tensor * gdn) {
++    if (getenv("LLAMA_VK_DISABLE_GDN_QK_SCALE_FUSION") != nullptr) {
++        return false;
++    }
++    if (gdn->op != GGML_OP_GATED_DELTA_NET || gdn->src[0] == nullptr || gdn->src[1] == nullptr || gdn->src[2] == nullptr) {
++        return false;
++    }
++    // This experimental fusion is implemented in the scan kernel only.
++    if (gdn->src[2]->ne[2] >= 64) {
++        return false;
++    }
++    const ggml_tensor * qscale = gdn->src[0];
++    const ggml_tensor * kscale = gdn->src[1];
++    return ggml_vk_gdn_scale_candidate(ctx, cgraph, gdn, qscale) &&
++           ggml_vk_gdn_scale_candidate(ctx, cgraph, gdn, kscale) &&
++           ggml_get_op_params_f32(qscale, 0) == ggml_get_op_params_f32(kscale, 0);
++}
++
++static bool ggml_vk_scale_is_fused_gdn_input(ggml_backend_vk_context * ctx, const ggml_cgraph * cgraph, const ggml_tensor * scale) {
++    if (scale->op != GGML_OP_SCALE) {
++        return false;
++    }
++    for (int n = 0; n < cgraph->n_nodes; ++n) {
++        ggml_tensor * node = cgraph->nodes[n];
++        if ((node->src[0] == scale || node->src[1] == scale) && ggml_vk_can_use_gdn_qk_scale_fusion(ctx, cgraph, node)) {
++            return true;
++        }
++    }
++    return false;
++}
++
++void ggml_vk_gated_delta_net(ggml_backend_vk_context * ctx, vk_context& subctx, ggml_tensor * dst, bool qk_prescale) {
+     const ggml_tensor * src_q     = dst->src[0];
+     const ggml_tensor * src_k     = dst->src[1];
+     const ggml_tensor * src_v     = dst->src[2];
+@@ -12361,6 +12429,7 @@
+         neq1, rq3,
+         scale,
+         K,
++        qk_prescale ? 1u : 0u,
+         src_pk  ? (uint32_t)ggml_get_op_params_i32(dst, 1) : 0u,
+         src_pk  ? (uint32_t)ggml_get_op_params_i32(dst, 2) : 0u,
+         src_pk  ? (uint32_t)(src_pk->nb[1]  / sizeof(float)) : 0u,
+@@ -14583,6 +14652,9 @@
+ 
+         break;
+     case GGML_OP_SCALE:
++        if (ggml_vk_scale_is_fused_gdn_input(ctx, cgraph, node)) {
++            break;
++        }
+         if (ctx->fused_hc_post_gate) {
+             ggml_tensor * hc_post = cgraph->nodes[node_idx + ctx->num_additional_fused_ops];
+             ggml_vk_dsv4_hc_post(ctx, compute_ctx, hc_post->src[0], hc_post->src[1], hc_post->src[2], hc_post->src[3], hc_post, node);
+@@ -14893,7 +14965,14 @@
+         break;
+ 
+     case GGML_OP_GATED_DELTA_NET:
+-        ggml_vk_gated_delta_net(ctx, compute_ctx, node);
++        if (ggml_vk_can_use_gdn_qk_scale_fusion(ctx, cgraph, node)) {
++            ggml_tensor fused_node = *node;
++            fused_node.src[0] = node->src[0]->src[0];
++            fused_node.src[1] = node->src[1]->src[0];
++            ggml_vk_gated_delta_net(ctx, compute_ctx, &fused_node, true);
++        } else {
++            ggml_vk_gated_delta_net(ctx, compute_ctx, node);
++        }
+ 
+         break;
+ 
