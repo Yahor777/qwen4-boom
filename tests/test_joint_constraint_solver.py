@@ -55,3 +55,26 @@ def test_ring_boundary_changes_index_memory_not_attention_memory():
     assert no_ring["scenarios"][sc]["index_bytes"] > base["scenarios"][sc]["index_bytes"]
     assert base["scenarios"][sc]["memory_pass"]
     assert not no_ring["scenarios"][sc]["memory_pass"]
+
+
+def test_extended_sensitivity_exact_counts_and_witness_mixed_memory():
+    rows = solver.evaluate_grid()
+    summary = solver.summarize(rows)
+    ext = solver.extended_summary(rows, summary)
+    assert ext["compute_buffer_sensitivity_survivor_counts"] == {
+        "0MiB": {"70pct_2ms_other": 155, "60pct_2ms_other": 15},
+        "300MiB": {"70pct_2ms_other": 71, "60pct_2ms_other": 10},
+        "800MiB": {"70pct_2ms_other": 0, "60pct_2ms_other": 0},
+    }
+    assert ext["ple_physical_io_sensitivity"]["serial_time_at_100MBs_ns"] == 1_966_080
+    assert ext["pcie_host_state_sensitivity"]["serial_time_ns_if_crossing_pcie"] == 10_586_424
+    mixed = ext["mixed_scenario_witness_4x128Ki_plus_2x1Mi"]
+    assert mixed["gpu_resident_bytes"] == 3_828_013_180
+    assert mixed["host_resident_bytes"] == 1_243_698_072
+    assert not mixed["memory_pass"]
+
+
+def test_owner_witness_fails_vram_with_lower_compute_buffer_estimate():
+    row = solver.witness_row()
+    overhead = 300 * 1024**2
+    assert row["scenarios"]["10x128Ki"]["gpu_resident_bytes"] + overhead > solver.VRAM_CAP_BYTES

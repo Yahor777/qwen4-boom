@@ -224,10 +224,147 @@ def witness_row():
     return row
 
 
+def mixed_memory(row, classes):
+    """Additive per-sequence memory for classes [(n_seq, context), ...]."""
+    kv_row = row["kv_owners"] * 32 * row["kv_block32_bytes"]
+    idx_row = 40 * row["index_block32_bytes"]
+    gpu = row["core_bytes"] + row["bank_bytes"] + row["aux_bytes"] + RESERVE_BYTES
+    host = INACTIVE_BYTES + VISION_BYTES + PLE_INDEX_BYTES + RESERVE_BYTES
+    total_seq = 0
+    context_parts = []
+    for n, L in classes:
+        rawrows = min(L, 128) if row["ring"] else L
+        kv = kv_row * n * L
+        index = n * (rawrows + ceil_div(L, 4) + 129) * idx_row
+        gpu += kv + index
+        total_seq += n
+        context_parts.append({"n_seq": n, "context": L, "kv_bytes": kv, "index_bytes": index})
+    ssm_total = SSM_BYTES_PER_SEQ * total_seq
+    if row["ssm_gpu"]:
+        gpu += ssm_total
+    else:
+        host += ssm_total
+    return {
+        "gpu_resident_bytes": gpu,
+        "host_resident_bytes": host,
+        "memory_pass": gpu <= VRAM_CAP_BYTES and host <= RAM_CAP_BYTES,
+        "sequence_classes": context_parts,
+        "ssm_bytes": ssm_total,
+    }
+
+
+def compute_buffer_sensitivity(rows):
+    out = {}
+    for mib in (0, 300, 800):
+        overhead = mib * 1024**2
+        counts = {}
+        for pname in ("70pct_2ms_other", "60pct_2ms_other"):
+            good = 0
+            for row in rows["survivors"][pname]:
+                if all(
+                    row["scenarios"][name]["gpu_resident_bytes"] + overhead <= VRAM_CAP_BYTES
+                    and row["scenarios"][name]["host_resident_bytes"] <= RAM_CAP_BYTES
+                    for name in PRIMARY_SCENARIOS
+                ):
+                    good += 1
+            counts[pname] = good
+        out[f"{mib}MiB"] = counts
+    return out
+
+
+def load_json_if_exists(path):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def compact_census(census):
+    if not census:
+        return None
+    return {
+        "total_active_decode_logical_bytes_per_token": census.get("total_active_decode_logical_bytes_per_token"),
+        "roles": [
+            {
+                "role": r.get("role"),
+                "placement": r.get("placement"),
+                "file_bytes": r.get("file_bytes"),
+                "active_decode_logical_bytes_per_token": r.get("active_decode_logical_bytes_per_token"),
+            }
+            for r in census.get("roles", [])
+        ],
+        "top_tensor_groups": [
+            {
+                "tensor_pattern": g.get("tensor_pattern"),
+                "file_bytes": g.get("file_bytes"),
+                "types": g.get("types"),
+                "layer_count": g.get("layer_count"),
+            }
+            for g in census.get("top_tensor_groups", [])
+        ],
+    }
+
+
+def extended_summary(rows, summary):
+    survivors70 = summary["survivors"]["70pct_2ms_other"]
+    survivors60 = summary["survivors"]["60pct_2ms_other"]
+    required70 = [max(r["times_ns"].values()) / TIME_GATE_NS for r in survivors70]
+    required60 = [max(r["times_ns"].values()) / TIME_GATE_NS for r in survivors60]
+    witness = witness_row()
+    mixed_classes = [[4, 131072], [2, 1048576]]
+    census = load_json_if_exists("results/boom_final/active_placement_ledger/dense_active_scan_breakdown.json")
+    roofline = load_json_if_exists("results/boom_final/production_vulkan_perf/dense_runtime_roofline.json")
+    roofline_anchor = None
+    if roofline:
+        roofline_anchor = {
+            "status": roofline.get("status"),
+            "median_matmul_ms_per_token": roofline.get("median_matmul_ms_per_token"),
+            "median_nonmatmul_ms_per_token": roofline.get("median_nonmatmul_ms_per_token"),
+            "measured_gpu_only_upper_bound_tok_s": roofline.get("measured_gpu_only_upper_bound_tok_s"),
+            "boundary": roofline.get("boundary"),
+        }
+    return {
+        "schema": "qwen4boom.joint-constraint-solver-extended.v0",
+        "status": "SENSITIVITY_AND_EVIDENCE_HOOKS_ONLY__NOT_ACCEPTANCE_MODEL",
+        "compute_buffer_sensitivity_survivor_counts": compute_buffer_sensitivity(summary),
+        "accepted_yield_sensitivity": {
+            "meaning": "minimum accepted-token yield required even under ideal serial scan timing, before omitted compute/PCIe/SSD terms",
+            "70pct_2ms_other": {"min": min(required70), "max": max(required70), "mean": sum(required70) / len(required70)},
+            "60pct_2ms_other": {"min": min(required60), "max": max(required60), "mean": sum(required60) / len(required60)},
+        },
+        "ple_physical_io_sensitivity": {
+            "worst_case_bytes_per_output": 16 * 2 * 4096,
+            "owner_witness_assumption_including_other_io_bytes": 196_608,
+            "strict_budget_fraction_of_1MB_per_output": 196_608 / 1_000_000,
+            "serial_time_at_100MBs_ns": ceil_ns(196_608, 100_000_000),
+            "note": "bandwidth occupancy, not automatically serial latency; overlap unmodeled",
+        },
+        "pcie_host_state_sensitivity": {
+            "effective_pcie_bytes_per_second_assumption": 12_500_000_000,
+            "ssm_rw_bytes_per_output": 2 * SSM_BYTES_PER_SEQ,
+            "serial_time_ns_if_crossing_pcie": ceil_ns(2 * SSM_BYTES_PER_SEQ, 12_500_000_000),
+            "note": "all 70/60 survivors use ssm_gpu=true; ssm-on-host solver passes are nonviable if this path crosses PCIe",
+        },
+        "mixed_scenario_witness_4x128Ki_plus_2x1Mi": mixed_memory(witness, mixed_classes),
+        "actual_packed_tensor_census": compact_census(census),
+        "current_runtime_measured_anchor_cloud_t4_non_target": roofline_anchor,
+        "missing_inputs": [
+            "measured operator coefficients for hypothetical compact core/bank alternatives",
+            "compute-buffer measured peak by context/batch/backend",
+            "PCIe overlap and host/device execution placement",
+            "accepted draft yield for any real MTP/speculative configuration",
+            "SSD miss distribution/alignment/write amplification for a real constructed survivor",
+            "quality evidence for every arithmetic survivor",
+        ],
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="results/boom_final/JOINT_CONSTRAINT_SOLVER_MANIFEST.json")
     ap.add_argument("--full-rows", action="store_true", help="include all rows; default includes survivors only")
+    ap.add_argument("--extended-out", help="write sensitivity/evidence extension JSON to this path")
     args = ap.parse_args()
     rows = evaluate_grid()
     summary = summarize(rows)
@@ -288,6 +425,10 @@ def main():
     }
     if args.full_rows:
         result["all_rows"] = rows
+    if args.extended_out:
+        with open(args.extended_out, "w") as ef:
+            json.dump(extended_summary(rows, summary), ef, indent=2)
+            ef.write("\n")
     with open(args.out, "w") as f:
         json.dump(result, f, indent=2)
         f.write("\n")

@@ -1,0 +1,368 @@
+{
+  "schema": "qwen4boom.joint-constraint-solver-extended.v0",
+  "status": "SENSITIVITY_AND_EVIDENCE_HOOKS_ONLY__NOT_ACCEPTANCE_MODEL",
+  "compute_buffer_sensitivity_survivor_counts": {
+    "0MiB": {
+      "70pct_2ms_other": 155,
+      "60pct_2ms_other": 15
+    },
+    "300MiB": {
+      "70pct_2ms_other": 71,
+      "60pct_2ms_other": 10
+    },
+    "800MiB": {
+      "70pct_2ms_other": 0,
+      "60pct_2ms_other": 0
+    }
+  },
+  "accepted_yield_sensitivity": {
+    "meaning": "minimum accepted-token yield required even under ideal serial scan timing, before omitted compute/PCIe/SSD terms",
+    "70pct_2ms_other": {
+      "min": 0.8758043,
+      "max": 0.9995739,
+      "mean": 0.9438639858064514
+    },
+    "60pct_2ms_other": {
+      "min": 0.9884383,
+      "max": 0.9991676,
+      "mean": 0.9946154266666667
+    }
+  },
+  "ple_physical_io_sensitivity": {
+    "worst_case_bytes_per_output": 131072,
+    "owner_witness_assumption_including_other_io_bytes": 196608,
+    "strict_budget_fraction_of_1MB_per_output": 0.196608,
+    "serial_time_at_100MBs_ns": 1966080,
+    "note": "bandwidth occupancy, not automatically serial latency; overlap unmodeled"
+  },
+  "pcie_host_state_sensitivity": {
+    "effective_pcie_bytes_per_second_assumption": 12500000000,
+    "ssm_rw_bytes_per_output": 132330292,
+    "serial_time_ns_if_crossing_pcie": 10586424,
+    "note": "all 70/60 survivors use ssm_gpu=true; ssm-on-host solver passes are nonviable if this path crosses PCIe"
+  },
+  "mixed_scenario_witness_4x128Ki_plus_2x1Mi": {
+    "gpu_resident_bytes": 3828013180,
+    "host_resident_bytes": 1243698072,
+    "memory_pass": false,
+    "sequence_classes": [
+      {
+        "n_seq": 4,
+        "context": 131072,
+        "kv_bytes": 301989888,
+        "index_bytes": 95112000
+      },
+      {
+        "n_seq": 2,
+        "context": 1048576,
+        "kv_bytes": 1207959552,
+        "index_bytes": 377857440
+      }
+    ],
+    "ssm_bytes": 396990876
+  },
+  "actual_packed_tensor_census": {
+    "total_active_decode_logical_bytes_per_token": 2209912448.0,
+    "roles": [
+      {
+        "role": "layer_dense",
+        "placement": "vulkan0_resident_model_buffer",
+        "file_bytes": 1296929280,
+        "active_decode_logical_bytes_per_token": 1296929280.0
+      },
+      {
+        "role": "routed_experts",
+        "placement": "external_host_streamed_experts",
+        "file_bytes": 13841203200,
+        "active_decode_logical_bytes_per_token": 432537600.0
+      },
+      {
+        "role": "output_head",
+        "placement": "vulkan0_resident_model_buffer",
+        "file_bytes": 354123776,
+        "active_decode_logical_bytes_per_token": 354123776.0
+      },
+      {
+        "role": "router_dense",
+        "placement": "vulkan0_resident_model_buffer",
+        "file_bytes": 84213760,
+        "active_decode_logical_bytes_per_token": 84213760.0
+      },
+      {
+        "role": "layer_ple_dense_projection",
+        "placement": "vulkan0_resident_model_buffer",
+        "file_bytes": 42106880,
+        "active_decode_logical_bytes_per_token": 42106880.0
+      },
+      {
+        "role": "token_embedding_sparse_table",
+        "placement": "vulkan_host_embedding_buffer",
+        "file_bytes": 286064640,
+        "active_decode_logical_bytes_per_token": 1152.0
+      },
+      {
+        "role": "ple_packed_sparse_table",
+        "placement": "cpu_mapped_lazy_sparse_table",
+        "file_bytes": 3232072536,
+        "active_decode_logical_bytes_per_token": 0.0
+      }
+    ],
+    "top_tensor_groups": [
+      {
+        "tensor_pattern": "blk.*.attn_qkv_gate.weight",
+        "file_bytes": 424673280,
+        "types": [
+          "Q4_K"
+        ],
+        "layer_count": 30
+      },
+      {
+        "tensor_pattern": "output.weight",
+        "file_bytes": 349634560,
+        "types": [
+          "Q5_K"
+        ],
+        "layer_count": 0
+      },
+      {
+        "tensor_pattern": "blk.*.ffn_gate_up_exps.weight",
+        "file_bytes": 9227468800,
+        "types": [
+          "Q3_K"
+        ],
+        "layer_count": 40
+      },
+      {
+        "tensor_pattern": "blk.*.ssm_out.weight",
+        "file_bytes": 206438400,
+        "types": [
+          "Q6_K"
+        ],
+        "layer_count": 30
+      },
+      {
+        "tensor_pattern": "blk.*.ffn_down_exps.weight",
+        "file_bytes": 4613734400,
+        "types": [
+          "Q3_K"
+        ],
+        "layer_count": 40
+      },
+      {
+        "tensor_pattern": "blk.*.attn_q.weight",
+        "file_bytes": 137625600,
+        "types": [
+          "Q6_K"
+        ],
+        "layer_count": 10
+      },
+      {
+        "tensor_pattern": "blk.*.hc_attn_down_inject.weight",
+        "file_bytes": 90521600,
+        "types": [
+          "Q8_0"
+        ],
+        "layer_count": 40
+      },
+      {
+        "tensor_pattern": "blk.*.hc_ffn_down_inject.weight",
+        "file_bytes": 90521600,
+        "types": [
+          "Q8_0"
+        ],
+        "layer_count": 40
+      },
+      {
+        "tensor_pattern": "blk.*.ffn_gate_inp.weight",
+        "file_bytes": 83886080,
+        "types": [
+          "F32"
+        ],
+        "layer_count": 40
+      },
+      {
+        "tensor_pattern": "blk.*.hc_attn_up.weight",
+        "file_bytes": 68812800,
+        "types": [
+          "Q6_K"
+        ],
+        "layer_count": 40
+      },
+      {
+        "tensor_pattern": "blk.*.hc_ffn_up.weight",
+        "file_bytes": 68812800,
+        "types": [
+          "Q6_K"
+        ],
+        "layer_count": 40
+      },
+      {
+        "tensor_pattern": "blk.*.attn_output.weight",
+        "file_bytes": 68812800,
+        "types": [
+          "Q6_K"
+        ],
+        "layer_count": 10
+      },
+      {
+        "tensor_pattern": "blk.*.ple_key.weight",
+        "file_bytes": 33554432,
+        "types": [
+          "BF16"
+        ],
+        "layer_count": 1
+      },
+      {
+        "tensor_pattern": "blk.*.ffn_down_shexp.weight",
+        "file_bytes": 28835840,
+        "types": [
+          "Q5_K"
+        ],
+        "layer_count": 40
+      },
+      {
+        "tensor_pattern": "blk.*.ffn_gate_shexp.weight",
+        "file_bytes": 28835840,
+        "types": [
+          "Q5_K"
+        ],
+        "layer_count": 40
+      },
+      {
+        "tensor_pattern": "blk.*.ffn_up_shexp.weight",
+        "file_bytes": 28835840,
+        "types": [
+          "Q5_K"
+        ],
+        "layer_count": 40
+      },
+      {
+        "tensor_pattern": "blk.*.indexer.q_proj.weight",
+        "file_bytes": 20971520,
+        "types": [
+          "BF16"
+        ],
+        "layer_count": 10
+      },
+      {
+        "tensor_pattern": "blk.*.attn_k.weight",
+        "file_bytes": 8601600,
+        "types": [
+          "Q6_K"
+        ],
+        "layer_count": 10
+      },
+      {
+        "tensor_pattern": "blk.*.attn_v.weight",
+        "file_bytes": 8601600,
+        "types": [
+          "Q6_K"
+        ],
+        "layer_count": 10
+      },
+      {
+        "tensor_pattern": "blk.*.ple_value.weight",
+        "file_bytes": 8388608,
+        "types": [
+          "BF16"
+        ],
+        "layer_count": 1
+      },
+      {
+        "tensor_pattern": "blk.*.indexer.k_proj.weight",
+        "file_bytes": 5242880,
+        "types": [
+          "BF16"
+        ],
+        "layer_count": 10
+      },
+      {
+        "tensor_pattern": "blk.*.ssm_beta_alpha.weight",
+        "file_bytes": 4177920,
+        "types": [
+          "Q8_0"
+        ],
+        "layer_count": 30
+      },
+      {
+        "tensor_pattern": "blk.*.ssm_conv1d.weight",
+        "file_bytes": 3932160,
+        "types": [
+          "F32"
+        ],
+        "layer_count": 30
+      },
+      {
+        "tensor_pattern": "output_hc_down.weight",
+        "file_bytes": 2228224,
+        "types": [
+          "Q8_0"
+        ],
+        "layer_count": 0
+      },
+      {
+        "tensor_pattern": "output_hc_up.weight",
+        "file_bytes": 2228224,
+        "types": [
+          "Q8_0"
+        ],
+        "layer_count": 0
+      },
+      {
+        "tensor_pattern": "blk.*.hc_attn_norm.weight",
+        "file_bytes": 1310720,
+        "types": [
+          "F32"
+        ],
+        "layer_count": 40
+      },
+      {
+        "tensor_pattern": "blk.*.hc_ffn_norm.weight",
+        "file_bytes": 1310720,
+        "types": [
+          "F32"
+        ],
+        "layer_count": 40
+      },
+      {
+        "tensor_pattern": "blk.*.ffn_gate_inp_shexp.weight",
+        "file_bytes": 327680,
+        "types": [
+          "F32"
+        ],
+        "layer_count": 40
+      },
+      {
+        "tensor_pattern": "blk.*.ple_conv1d.weight",
+        "file_bytes": 65536,
+        "types": [
+          "BF16"
+        ],
+        "layer_count": 1
+      },
+      {
+        "tensor_pattern": "output_hc_norm.weight",
+        "file_bytes": 32768,
+        "types": [
+          "F32"
+        ],
+        "layer_count": 0
+      }
+    ]
+  },
+  "current_runtime_measured_anchor_cloud_t4_non_target": {
+    "status": "PASS_MEASURED_CLOUD_T4_NON_TARGET",
+    "median_matmul_ms_per_token": 15.846257,
+    "median_nonmatmul_ms_per_token": 7.9937759999999995,
+    "measured_gpu_only_upper_bound_tok_s": 41.946250661649664,
+    "boundary": "hostcache removes disk-source miss cost but violates strict memory; timing is used only as a lower-interference GPU-kernel decomposition. Linux/T4 polarislike, not RX570."
+  },
+  "missing_inputs": [
+    "measured operator coefficients for hypothetical compact core/bank alternatives",
+    "compute-buffer measured peak by context/batch/backend",
+    "PCIe overlap and host/device execution placement",
+    "accepted draft yield for any real MTP/speculative configuration",
+    "SSD miss distribution/alignment/write amplification for a real constructed survivor",
+    "quality evidence for every arithmetic survivor"
+  ]
+}
