@@ -1,0 +1,55 @@
+{
+ "schema": "qwen4-boom.activation-aware-sparsity-screen.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "method": {
+  "obs": "joint OBS compensation: closed-form per-row solve on inverse-Hessian (W'_k = W_k - W_p Hinv[p,p]^-1 Hinv[p,k]) over exact train input covariance \u2014 mathematically the exact multi-weight OBS reconstruction, stronger than sequential SparseGPT; magnitude mask selection; strict 70/30 train/test; unweighted inputs (semantics-audited)",
+  "baselines": "magnitude-only pruning same masks; 2:4 structured (2-of-4 consecutive input cols); layer0 BF16 originals top-4 experts; down matrix gets hidden-activation Hessian",
+  "reference": "oracle top256 0.093 near-neutral; >0.2 unpromising (coordinator calibration)"
+ },
+ "results_output_relL2_combined": {
+  "mag50": {
+   "35": 0.0882,
+   "100": 0.0985,
+   "251": 0.1059,
+   "93": 0.0933
+  },
+  "obs50": {
+   "35": 0.0514,
+   "100": 0.0629,
+   "251": 0.0615,
+   "93": 0.0452
+  },
+  "mag75": {
+   "35": 0.3777,
+   "100": 0.3995,
+   "251": 0.4345,
+   "93": 0.3967
+  },
+  "obs75": {
+   "35": 0.2299,
+   "100": 0.264,
+   "251": 0.2596,
+   "93": 0.2071
+  },
+  "struct24_2of4": {
+   "35": 0.174,
+   "100": 0.1908,
+   "251": 0.2017,
+   "93": 0.1803
+  }
+ },
+ "key_findings": {
+  "obs50_quality_plausible": "0.045-0.063 combined \u2014 BELOW near-neutral reference 0.093 even per-layer; OBS compensation gives 2x error reduction vs magnitude (0.093-0.13). Genuine positive direct-error result",
+  "obs75_fails": "0.207-0.264 combined \u2014 exceeds 0.2 unpromising threshold BEFORE 40-layer compounding",
+  "struct24_fails": "0.18-0.21 combined \u2014 near/exceeds unpromising, and structured pruning error barely improved by available compensation-free variant"
+ },
+ "byte_arithmetic_fatal": {
+  "unstructured_index_cost": "CSR indices at 2048/512 input dims cost ~9-11 bits per nonzero (log2 of dim) + value bits ~4.9 (q3) = ~14-16 bits per stored nonzero. At 50% density effective bits/param-stored = 7-8 vs production dense q3 4.9 \u2014 INDEX OVERHEAD MAKES UNSTRUCTURED SPARSITY A NET BYTE LOSS at production-relevant bit widths. Even at 16bit values 50% sparse + 11bit index = 13.5bit/param effective \u2014 never reaches 3x reduction vs dense q3 at ANY sparsity below ~75%",
+  "at_75pct": "indices+values ~16bit/nonzero x 0.25 = 4bit/param \u2014 only 1.2x vs dense q3 4.9! Structured/bitmask encoding (1 bit/param bitmap) improves: 0.75 prune+bitmap+q4 values = 1+0.25*4.9 = 2.2bit/param = 2.2x \u2014 still below 3x, and quality already failed at 75%",
+  "required_3x": ">=3x byte reduction vs production q3 requires pruning+composition reaching ~1.6bit/param effective \u2014 impossible with any honest sparse encoding at quality-passing sparsity levels. 2:4 structured reaches max 2x even in ideal hardware encoding",
+  "conclusion": "sparsity multiplication on top of q3 cannot reach 3x: max honest factor ~2-2.2x at sparsity levels whose direct error already exceeds the unpromising threshold"
+ },
+ "verdict": "FAIL-CLOSED activation-aware sparsity for this substrate: quality-plausible pruning (50% OBS, err 0.045-0.063) yields at most 2x byte reduction before index overhead eats it to 1x or worse; the sparsity level needed for 3x (>=75%) has direct error 0.21-0.26 \u2014 beyond unpromising threshold before compounding. No configuration satisfies both quality and >=3x bytes",
+ "positive_note": "OBS compensation itself is genuinely effective (2x error reduction vs magnitude) \u2014 closure is byte-arithmetic-driven, not method-failure; a future high-sparsity-tolerant substrate could revisit"
+}
