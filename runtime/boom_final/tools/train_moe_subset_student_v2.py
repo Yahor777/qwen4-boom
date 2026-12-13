@@ -157,9 +157,10 @@ def main():
                     best={'validation_rel_l2':ev['rel_l2'],'step':step};beststate={k:v.detach().clone() for k,v in m.state_dict().items()}
         if beststate is not None:m.load_state_dict(beststate)
         finalval=eval_model(m,xv_t,yv);test=eval_model(m,xt_t,yt) if xt_t is not None else None
-        ckpt=os.path.join(args.outbase,f'moe_subset_n{nexp}_w{width}_top{topk}_{args.init}_{variant}_best.pt')
+        suffix=f'_dense{args.dense_width}' if args.dense_width else ''
+        ckpt=os.path.join(args.outbase,f'moe_subset_n{nexp}_w{width}_top{topk}_{args.init}{suffix}_{variant}_best.pt')
         save_checkpoint(ckpt,m,sel,{'layer':layer,'nexp':nexp,'topk':topk,'variant':variant,'width':width,'init':args.init,'lr':args.lr,'weight_decay':args.weight_decay,'dense_width':args.dense_width,'best':best},hidden_indices)
         results[variant]={'initial_validation':initial,'best_validation_rel_l2':best['validation_rel_l2'],'best_step':best['step'],'best_validation':finalval,'tail_test_diagnostic':test,'history':hist,'checkpoint':ckpt,'wall_time_s':time.time()-st}
-        json.dump(results,open(os.path.join(args.outbase,f'MOE_SUBSET{nexp}_W{width}_TOP{topk}_{args.init.upper()}_STUDENT_SCREEN_V2.json'),'w'),indent=2)
+        json.dump(results,open(os.path.join(args.outbase,f'MOE_SUBSET{nexp}_W{width}_TOP{topk}_{args.init.upper()}{("_DENSE"+str(args.dense_width)) if args.dense_width else ""}_STUDENT_SCREEN_V2.json'),'w'),indent=2)
     print(json.dumps({k:v for k,v in results.items() if isinstance(v,dict) and 'best_validation' in v},indent=2),flush=True)
 if __name__=='__main__':main()

@@ -19,6 +19,8 @@ param(
     [switch]$SkipHashCheck,
     [int]$Batch = 32,
     [int]$MicroBatch = 32,
+    [string]$CacheTypeK = 'q8_0',
+    [string]$CacheTypeV = 'f16',
     [string]$LoadMode = 'dio',
     [switch]$DisableStreamExperts,
     [switch]$AllowUnguarded,
@@ -81,6 +83,8 @@ $serverArgs = @(
     '--lazy-mode', 'on',
     '-b', "$Batch",
     '-ub', "$MicroBatch",
+    '-ctk', "$CacheTypeK",
+    '-ctv', "$CacheTypeV",
     '--fit', 'off',
     '--load-mode', $LoadMode,
     '--reasoning', 'off'
@@ -131,7 +135,7 @@ if ($streamExperts) {
 
 Write-Output "STARTING_QWEN4_BOOM_FINAL_CANDIDATE profile=$($profile.profile_id) status=$($profile.status)"
 Write-Output "parallel=$Parallel context_per_slot=$ContextPerSlot total_context=$totalContext gpu_layers=$GpuLayers port=$Port threads=$Threads batch=$Batch ubatch=$MicroBatch"
-Write-Output "load_mode=$LoadMode stream_experts=$streamExperts moe_cache_mib=$MoeCacheMiB guarded=$(-not $AllowUnguarded)"
+Write-Output "load_mode=$LoadMode stream_experts=$streamExperts moe_cache_mib=$MoeCacheMiB cache_k=$CacheTypeK cache_v=$CacheTypeV guarded=$(-not $AllowUnguarded)"
 Write-Output "mtp_mode=$(if ($EnableMtp) { $mtpMode } else { 'disabled' }) spec_n_max=$SpecDraftNMax adaptive=$(-not $DisableAdaptiveMtp)"
 Write-Output 'Accepted-token speed is the only valid generation speed measure; rejected speculative drafts are not output.'
 Write-Output 'This is a guarded diagnostic fallback, not RELEASE_GO. Press Ctrl+C for graceful shutdown.'
