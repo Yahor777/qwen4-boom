@@ -1,0 +1,59 @@
+{
+  "schema": "qwen4boom.io-vkalloc-validation.v4",
+  "created_utc": "2026-12-13T11:53:51Z",
+  "status": "PASS_LINUX_CPU_COMPILE_AND_APPLY_CONTROLS_PLUS_WORKER_VULKAN_SMOKE_NOT_WINDOWS_RX570_TARGET_EVIDENCE",
+  "combined_patch": {
+    "path": "runtime/boom_final/patches/llama-pr65-io-vkalloc-v4.patch",
+    "sha256": "025fcfd153142cfd86c64f1afbc0f4576f2f56f0c19d2fbae6d8b44f1cc33746",
+    "bytes": 46997,
+    "contents": "coordinator central GGUF/llama_file paced-I/O ledger plus speed-worker Vulkan allocator placement ledger"
+  },
+  "manifest": {
+    "path": "runtime/boom_final/patches/IO_VKALLOC_RUNTIME_TREE_MANIFEST_V4.json",
+    "sha256": "52e34c9675705d1056d2744cf61b60f834b0f850dddc6658c543e59642ce5cf6",
+    "bytes": 12387,
+    "files": 60
+  },
+  "base": {
+    "pinned_sha": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+    "canonical_patch_sha256": "783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
+    "prior_additive_v3_sha256": "700ae1b51a39298310a8097ceb251f9e0095d948bae92e9d07005a99a1560866"
+  },
+  "apply_validation": {
+    "method": "fresh pinned clone + canonical patch + v3 additive patch + git apply --check/apply combined patch; all 11 intentionally changed/new files byte-compared PASS",
+    "result": "PASS"
+  },
+  "compile_validation": {
+    "platform": "Linux x86_64 CPU-only cloud control",
+    "command": "cmake --build /tmp/llama-combinedbuild --parallel 8 --target llama-server llama-cli",
+    "result": "PASS"
+  },
+  "component_validation": {
+    "paced_io": {
+      "artifact": "results/boom_final/PACED_IO_VALIDATION_V4_LINUXCPU.json",
+      "sha256": "3a1addb35383dea64240317e0cdd22d5ca1d691028ad6456d6ecf327fb6016bb",
+      "result": "PASS_LINUX_CPU_COMPILE_AND_UNIT_CONTROLS"
+    },
+    "vk_allocator": {
+      "artifact": "results/boom_final/vk_alloc_ledger_v1/validation.json",
+      "sha256": "a931e32f4aa5cef40a505444bc4f25c7f8a714269fca01acf0aedcfad30c014c",
+      "result": "PASS_CLOUD_VULKAN_COMPILE_AND_SMOKE_DIAGNOSTIC_NOT_RX570_EVIDENCE",
+      "worker_commit": "27d9bc221e2439108fe4b8ad2c4b05b579f650cd"
+    }
+  },
+  "integration_limits": [
+    "local coordinator VM lacks Vulkan SDK/glslc, so the combined tree was CPU-compiled while Vulkan compile/smoke evidence comes from the speed worker standalone additive patch; the two patches have no file overlap and combined apply/hash checks passed",
+    "default-off ledger is enabled by start.ps1 as GGML_VK_ALLOC_LEDGER JSONL",
+    "mmap/page-fault traffic remains outside IO ledger; PDH remains required",
+    "no Windows/RX570/WDDM target claim"
+  ],
+  "strict_gates": {
+    "single_request_100_accepted_tok_s": "UNVERIFIED",
+    "ram_2gib": "UNVERIFIED",
+    "vram_6gib": "UNVERIFIED",
+    "ssd_1p4gbs": "UNVERIFIED",
+    "quality": "UNVERIFIED",
+    "long_context": "UNVERIFIED",
+    "concurrent10": "UNVERIFIED"
+  }
+}

@@ -29,7 +29,7 @@ param(
     [switch]$DisableStreamExperts,
     [switch]$AllowUnguarded,
     [string]$GuardOutputDir = 'E:\qwen4-boom-assistant\start_guard',
-    [string]$ExpectedAdditionalPatchSha256 = '700ae1b51a39298310a8097ceb251f9e0095d948bae92e9d07005a99a1560866',
+    [string]$ExpectedAdditionalPatchSha256 = '025fcfd153142cfd86c64f1afbc0f4576f2f56f0c19d2fbae6d8b44f1cc33746',
     [string]$PhysicalDiskInstance = '2 E:'
 )
 
@@ -193,6 +193,7 @@ if (-not $pythonCmd) { $pythonCmd = Get-Command python -ErrorAction SilentlyCont
 if (-not $pythonCmd) { throw 'python not found in PATH; required for the resource guard. Pass -AllowUnguarded only if you intentionally accept the risk.' }
 New-Item -ItemType Directory -Force $GuardOutputDir | Out-Null
 $env:LLAMA_BOOM_IO_RATE_LEDGER = Join-Path $GuardOutputDir 'io_rate_ledger.json'
+$env:GGML_VK_ALLOC_LEDGER = Join-Path $GuardOutputDir 'vk_alloc_ledger.jsonl'
 $env:GGML_VK_MEMORY_LOGGER = '1'
 
 $guardArgs = @(
