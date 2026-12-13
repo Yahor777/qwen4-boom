@@ -1,0 +1,42 @@
+{
+ "schema": "qwen4-boom.activation-aware-quantization-screen.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "method": {
+  "gptq": "correct Hessian-based GPTQ implementation: per-expert input covariance H from train activations (unweighted inputs \u2014 semantics-audited), cholesky-inverse compensation, groupwise 128 scales, strict 70/30 train/test split",
+  "baselines": "RTN groupwise-128 same bits/format \u2014 honest bits-not-format comparison (groupwise uniform symmetric vs q3_K superblock, comparable bit budget)",
+  "down_projection_hessian": "hidden-activation covariance for down matrix \u2014 correctly input-specific per matrix",
+  "reference_thresholds": "oracle hidden top256 direct output relerr ~0.093 was downstream near-neutral; k128 ~0.234 cost +0.062 (coordinator-provided calibration)",
+  "provenance": "layer0 BF16 original experts, top-4 frequency experts (35/100/251/93), exact activations"
+ },
+ "results_output_relL2sq": {
+  "rtn3_combined": {
+   "35": 0.1785,
+   "100": 0.206,
+   "251": 0.1948,
+   "93": 0.2208
+  },
+  "gptq3_combined": {
+   "35": 0.1671,
+   "100": 0.1962,
+   "251": 0.182,
+   "93": 0.2157
+  },
+  "gptq3_best_case": 0.1671,
+  "rtn2_gptq2": "both catastrophic ~0.75-1.3 \u2014 2bit dead regardless of compensation",
+  "gptq_improvement_over_rtn": "only 5-8% error reduction \u2014 compensation marginal on this substrate",
+  "down_only_3bit": {
+   "rtn": -0.018000000000000002,
+   "note": "down-projection quantizes slightly easier but cannot act alone \u2014 combined is what matters"
+  }
+ },
+ "reference_comparison": {
+  "near_neutral_threshold": 0.093,
+  "best_gptq3_combined": 0.167,
+  "gap": "1.8x ABOVE near-neutral reference even before layer compounding; approaches costly 0.234 reference",
+  "compounding": "single-layer error at this level compounded catastrophically across 40 layers in all prior measured evidence (captured-screen 0.065/layer -> catastrophic downstream)"
+ },
+ "verdict": "FAIL-CLOSED activation-aware quantization for this substrate: even correct GPTQ compensation at 3bit yields direct functional error 1.8-2.4x above the near-neutral reference per layer; marginal gain over RTN (5-8%) nowhere near the required ~2-5x. 2bit dead in both methods. The naive-vs-GPTQ distinction does not rescue scalar lowbit quantization of routed experts",
+ "why_marginal": "expert weight error dominated by intra-group dynamic range not input-covariance structure \u2014 Hessian compensation cannot fix magnitude spread; consistent with earlier finding that even imatrix-equipped iq2_xxs underperformed plain q2_K",
+ "byte_note": "honest arithmetic: 3bit groupwise-128 = ~3.19bit/weight effective \u2014 only 12% below production q3_K-equivalent payload, so even a marginal pass would have offered little byte gain; q2-equivalent savings require 2bit which is dead in all variants"
+}
