@@ -1,0 +1,102 @@
+{
+  "schema": "qwen4boom.densec-splithead-integrated-mtp-artifact.v1",
+  "status": "ARTIFACT_CONSTRUCTION_BYTE_VERIFY_PASS__RUNTIME_STREAMING_PROBE_RUNNING",
+  "created_utc": "2026-12-13T18:29:00Z",
+  "artifact": {
+    "path": "/home/ubuntu/models/Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf",
+    "bytes": 19200874912,
+    "sha256": "57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471",
+    "tensor_count": 872
+  },
+  "package": {
+    "mmproj_bytes": 614194528,
+    "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+    "total_bytes": 19815069440,
+    "cap_bytes": 20000000000,
+    "headroom_bytes": 184930560
+  },
+  "construction": {
+    "densec_pack": {
+      "release": "densec-recipe-v1",
+      "asset": "denseC_recipe_pack.tar.gz",
+      "bytes": 527437282,
+      "sha256": "c9452119150f2f23c53a6be6fc422fe2d78176db54b829212e1775e2c8686662",
+      "manifest_sha256": "ef30d4c04db591ac56f03ef4066d2cdae90df1ed87f627d5cd5eb176fdf10733",
+      "rewrite_packed_sha256": "76797578ca15527d5714589148b70a109bcb3c031d46956a1897e5d761009558",
+      "spec_C_sha256": "71164e008634f38a0e9553123ca8e08e301b43ab8d61b2039cfc2262be0ab09a"
+    },
+    "densec_intermediate": {
+      "bytes": 18941933048,
+      "sha256": "d94a057942c1efa99a4a4b5d47432b443911e2374bd55a392683aceb52134276",
+      "deleted_after_byte_verified_split": "yes_regenerable_from_recipe"
+    },
+    "splithead_intermediate": {
+      "bytes": 18895140408,
+      "sha256": "59c943c9ebd85b5b038c6460dc5c94f7c4d533ce5b634ecf40b5f473e03e263b",
+      "deleted_after_byte_verified_injection": "yes_regenerable",
+      "output_hi_sha256": "7120b69773cb63543e2e456571242602f71e9bd2970549c2ac47b46523f09336",
+      "output_lo_q4k_sha256": "e9c7329af193fbcbf4bd11b05280b72b94bf614e3463ea5ccb3bb9519ce79de1"
+    },
+    "draft_source": {
+      "path": "/home/ubuntu/models/qwen4-mtp-full-q2k-outiq1-embq2k.gguf",
+      "bytes": 582872832,
+      "sha256": "0aeda0320fd21fbb78d370bb890ab52403ba0df430dd36270ef812f2e9865eb0"
+    }
+  },
+  "validation": {
+    "densec_tensor_census_diff": {
+      "changed_tensors": 250,
+      "byte_delta": 205783040,
+      "transitions": {
+        "q5_K_to_q4_K_shared_expert": 120,
+        "q8_0_to_q4_K_hc_down_inject": 80,
+        "f32_to_q8_0_router": 40,
+        "q6_K_to_q4_K_attn_q_sparse_layers": 10
+      }
+    },
+    "splithead_verify": {
+      "status": "PASS",
+      "ncompared": 841,
+      "bytes_compared": 18581296472,
+      "kv_equal": true,
+      "file": "densec_splithead_verify.json"
+    },
+    "injection_verify": {
+      "status": "PASS",
+      "payload_tensors_compared": 872,
+      "payload_bytes_compared": 19189870936,
+      "file": "densec_joint_verify.json"
+    },
+    "quality_gate_carryover": "denseC+splithead combined downstream gate passed (mean KLD delta -0.00396). DenseC portion is byte-identical to the measured artifact; split-head real execution is less noisy than the validated f16 diagnostic; integrated MTP affects acceptance/draft path, not target weights. No full downstream rerun was required by the audit unless byte/runtime checks were anomalous.",
+    "quality_boundary": "integrated blk.40 tensors are q2_K/outIQ1 draft tensors; they affect draft quality/acceptance, not BF16-quality nextn. Artifact is not a strict-release quality proof."
+  },
+  "runtime": {
+    "vulkan_binary_hashes": {
+      "llama-server": "484a81652dade29dfabd81143b986dc2431e42e2907aa157197b9ed912173470",
+      "libllama.so": "9c84b4fb37c783712c59caef29dffdc026a479494af959e7e62053cd6fc05626",
+      "libggml-vulkan.so": "95106320c98ffca4285721e4a24eafb69cd6fd82e261b3955209854b42acf728"
+    },
+    "patches": {
+      "integrated_mtp_resident_blk40": "sha256 prefix recorded in PR artifact 4d0dc092b52609b9",
+      "vulkan_batchinvariance_v11": "a662a359a481cf77281957d786d74c43d5fed10128c7a47a1b7ae2a25f7facca",
+      "rs_equal_ubatch_relax": "sha256 prefix recorded in PR artifact 998b7ea29f03f384"
+    },
+    "status": "patched Vulkan quick streaming probe started; no speed claim yet"
+  },
+  "commands": [
+    "tar -xzf denseC_recipe_pack.tar.gz",
+    "cd recipe_pack && sha256sum -c packed_manifest.sha256",
+    "python3.12 rewrite_packed.py /home/ubuntu/models/Qwen4-Boom-denseC-real.gguf spec_C.json",
+    "python3.12 runtime/boom_final/tools/split_head_surgery.py Qwen4-Boom-denseC-real.gguf Qwen4-Boom-denseC-splithead-pfx65536-q4low.gguf 65536 /tmp/q4k_helper",
+    "python3.12 runtime/boom_final/tools/verify_split_head_gguf.py denseC-real denseC-splithead --out densec_splithead_verify.json",
+    "python3.12 runtime/boom_final/tools/inject_nextn_gguf.py denseC-splithead qwen4-mtp-full-q2k-outiq1-embq2k.gguf Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf",
+    "python3.12 runtime/boom_final/tools/verify_injected_nextn_gguf.py denseC-splithead qwen4-mtp-full Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf --out densec_joint_verify.json"
+  ],
+  "local_evidence_hashes": {
+    "densec_splithead.log": "0c4fce0d966923139e229190ebbc5e47d44cceb47dc4e5c027d6552dad31a42f",
+    "densec_joint_verify.json": "7659691e942ce7418ff28b22b84a2134ac7fddbc33029d21e73df4f8e2221818",
+    "post_resident_binary_hashes.txt": "f5bd39612d70adba6411e3b74d7c7e8703ada07e0a17563374043b931524339c",
+    "densec_splithead_verify.json": "9e4a8d45e1f64efdc554b499e8b3f0496004c4d497a6aa88a7389c97ecdf2fd1",
+    "densec_joint_inject.log": "8298725de84679fe171b0afab6f7cd5ec45321c0f91b918a391e80ba3405d082"
+  }
+}
