@@ -1,0 +1,26 @@
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+index c5beecc99..10a3e497b 100644
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -1329,8 +1329,19 @@ struct llama_moe_cache::impl {
+             }
+             uint8_t * first_stage = nullptr;
+             if (read_error.empty()) {
+-                first_stage = finish_pinned_read_plan(first_plan, false);
+-                upload_stream_copy_job(backend, bank, jobs[j], first_stage, first_stage_idx);
++                try {
++                    first_stage = finish_pinned_read_plan(first_plan, false);
++                    upload_stream_copy_job(backend, bank, jobs[j], first_stage, first_stage_idx);
++                } catch (...) {
++                    // drain the helper before unwinding so its state machine is reset for the next submit
++                    if (has_second) {
++                        try {
++                            wait_parallel_read();
++                        } catch (...) {
++                        }
++                    }
++                    throw;
++                }
+             }
+ 
+             if (has_second) {
