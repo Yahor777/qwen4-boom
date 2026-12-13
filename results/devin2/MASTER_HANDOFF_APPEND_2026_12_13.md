@@ -26,3 +26,9 @@ No new resource-feasible candidate exists; no training run; fallback untouched.
 Exact prompt: validated dense mixed precision combinations A) hc_down_inject q8->q4 + shared_expert q5->q4; B) A + router f32->q8; C) B + attn_q q6->q4 if B acceptable; paired downstream, per-domain deltas PL/RU, flip-rate/router caveats, machine-readable artifact + hashes.
 
 Results: ALL THREE COMBINATIONS QUALITY-NEUTRAL. A (100.9MB/token scan saving) delta -0.0058; B (162.5MB) delta -0.0056; C (205.8MB = 12.2% of dense scan) delta -0.0043, marginal polish +0.0025. Router q8 flip measured: 4.67% rows >=1 top8 flip, overlap 99.4%, downstream unchanged. No interaction blowup. First quality-free dense byte reduction with paired downstream evidence. Artifact DENSE_MIXED_COMBINED_DOWNSTREAM.json sha256 15d4c8477fd6cb91ec76ce92beff228e32f7cedaf71ae239e847532d14aa1af8. Methodology upgrade: real packed substitution (actual kernel paths) vs prior f16-effective.
+
+## 2026-12-13 denseC+splithead combined downstream gate (coordinator prompt 18:50 UTC+1)
+
+Exact prompt: build/evaluate actual combined dense-mixed-C + split-head-prefix65536-q4low downstream diagnostic; incremental dense arm if needed for package gap; mmproj vision census.
+
+Results: GATE PASSED — combined quality-neutral mean KLD 0.19732 vs baseline 0.20128 (delta -0.0040), polish worst +0.0023, no interaction blowup. Incremental arm unnecessary (coordinator integrated artifact headroom +184.9MB). mmproj census: F16 fallback 267.7MB in 27x ffn_down — lever exists but quality BLOCKED on missing vision harness, not required for gate. Artifact DENSEC_SPLITHEAD_COMBINED.json sha256 22d22aacf64698b6f41740716ab6d759049f8cd51f51a23f88ee22f0f88c39fb. Diag gguf sha256 9c18b990a3621f08139c796a4e9b43c69db2b6e07d5feb832278d8e607ea393e.
