@@ -1,0 +1,64 @@
+{
+ "artifact": "PLE exact lookup semantics verification - source+GGUF header derived, no assumptions",
+ "metadata_keys": {
+  "qwen4exp.ple.layers": "array, MUST be length 1 (llama-model load throws otherwise) - exactly ONE PLE layer per model",
+  "qwen4exp.ple.ngram_size": "N, window of token n-grams",
+  "qwen4exp.ple.heads_per_ngram": "G, lookup heads per n-gram order",
+  "qwen4exp.ple.conv_kernel": "conv state kernel (conv history rows sizing)",
+  "qwen4exp.ple.layer_multipliers": "array len ngram_size, hash mixing multipliers",
+  "qwen4exp.ple.head_offsets": "array len ple_n_heads, row offsets into table",
+  "qwen4exp.ple.head_vocab_sizes": "array len ple_n_heads, per-head modulus",
+  "qwen4exp.ple.eos_token_id / image_token_id": "context-cut/stand-in tokens"
+ },
+ "exact_lookup_count": "ple_n_heads = (ngram_size - 1) * heads_per_ngram lookups PER TOKEN per ubatch (models/qwen4exp.cpp:119). For each token: for each n-gram order n in 2..ngram_size, G rows hashed from the mixed n-gram. rows tensor is I32 [ple_n_heads * n_tokens] - count scales linearly with ubatch tokens ONLY",
+ "dependence": "NOT dependent on context length, sequence count, or position; purely per-token. EOS in window cuts older context (row hashes degrade to EOS-mixed but count unchanged). One PLE layer per model by construction",
+ "bytes_per_lookup": "one table row = ple_head_dim elements (= n_embd_per_layer), table dtype-dependent: synthetic F32; packed path reads exactly 128 fp32 values per row (qwen4exp.cpp qwen4exp_read_packed_row loop values i*128)",
+ "synthetic_model_evidence": {
+  "file": "qwen4exp-moe-topk2048.gguf (synthetic test checkpoint, NOT production)",
+  "header": {
+   "ngram_size": 3,
+   "heads_per_ngram": 2,
+   "conv_kernel": 4,
+   "layers": [
+    0
+   ],
+   "layer_multipliers": [
+    1,
+    3,
+    5
+   ],
+   "head_offsets": [
+    0,
+    128,
+    256,
+    384
+   ],
+   "head_vocab_sizes": [
+    128,
+    128,
+    128,
+    128
+   ]
+  },
+  "derived": "ple_n_heads = (3-1)*2 = 4 lookups/token; table per_layer_token_embd.weight F32 dims (64,512) row=256B; per-token logical lookup bytes = 4 rows x 256B = 1024 B/token (synthetic scale only)"
+ },
+ "discrepancy_8_vs_16_resolution": "count is (ngram_size-1)*heads_per_ngram - BOTH values are plausible production readings: 8 = ngram2 x hpg8 OR ngram3 x hpg4 (if counting only one order); 16 = ngram3 x hpg8 (both orders counted). The factor-of-2 discrepancy pattern matches counting ONE n-gram order vs BOTH orders (n=2 and n=3). Definitive resolution requires production GGUF header values for ngram_size and heads_per_ngram - extraction script provided for coordinator (production artifact not on this VM, no download per constraints)",
+ "production_extraction_needed": {
+  "keys": [
+   "qwen4exp.ple.ngram_size",
+   "qwen4exp.ple.heads_per_ngram",
+   "qwen4exp.ple.head_offsets",
+   "qwen4exp.ple.head_vocab_sizes",
+   "qwen4exp.ple.conv_kernel",
+   "qwen4exp.ple.layers"
+  ],
+  "plus": "per_layer_token_embd.weight (or .packed) tensor dims/type/nbytes"
+ },
+ "code_references": [
+  "src/models/qwen4exp.cpp:89-150 hparams load + validation",
+  "src/models/qwen4exp.cpp:1633-1665 build_inp_ple gather",
+  "src/models/qwen4exp.cpp set_input rows hashing (ngram mixing, EOS cut)",
+  "src/llama-arch.cpp:387-395 exact metadata key names"
+ ],
+ "honest_status": "exact semantics established from source; synthetic numbers measured; production values PENDING coordinator extraction - no assumptions made about 8 vs 16"
+}
