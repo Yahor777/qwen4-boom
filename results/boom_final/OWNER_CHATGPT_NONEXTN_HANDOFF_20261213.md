@@ -115,4 +115,4 @@ Do not interpret the diagnostic as release evidence:
 - cloud/T4/Linux measurements are not RX570/Windows proof;
 - q8_0 K / f16 V is a short owner diagnostic setting, not production-lossless quality evidence;
 - no strict 100 tok/s, <=2GiB RAM, <=6GiB VRAM, long-context, concurrency, vision-quality or BF16-noninferiority claim exists;
-- full-density KV arithmetic is only an upper bound because production uses 30 recurrent fixed-state layers plus 10 compress_ratio4 QSA attention layers; exact compressed-cache arithmetic is still being revised, so no strict long-context claim or impossibility proof is currently valid.
+- production still stores full attention K/V rows; compress_ratio4 affects indexer scoring/selection rather than eliminating those rows. Lossless KV+indexer memory is about 2.89GiB at 128K for one request and far beyond cap at 1M or 10x concurrency, so no strict long-context claim exists; exact startup/owner measurements are still required.
