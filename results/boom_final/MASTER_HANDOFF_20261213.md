@@ -93,7 +93,16 @@ After the pipeline-off cache1024 control exists, run the opt-in pipeline diagnos
 -ExpertStreamPipeline -GuardOutputDir E:\qwen4-boom-assistant\paced-v6-pipeline-r800
 ```
 
-and output `paced-v6-pipeline-r800\short_generation.json`. Compare it only against the matched cache1024 pipeline-off 800 MB/s run. The pipeline is default-off and remains a cloud-validated diagnostic, not target evidence.
+and output `paced-v6-pipeline-r800\short_generation.json`. Compare it only against the matched cache1024 pipeline-off 800 MB/s run. The pipeline is default-off and remains a cloud-validated diagnostic, not target evidence. A bounded artifact comparator is included:
+
+```powershell
+python runtime\boom_final\tools\compare_guarded_ab.py `
+  --a E:\qwen4-boom-assistant\paced-v6-a800 `
+  --b E:\qwen4-boom-assistant\paced-v6-pipeline-r800 `
+  --out E:\qwen4-boom-assistant\paced-v6-pipeline-vs-a800.json
+```
+
+Use `server_decode_tps_ratio_b_over_a` for decode critical-path comparison and `end_to_end_tps_ratio_b_over_a` separately; `content_sha256_equal` should be true for the fixed greedy short prompt.
 
 Do not run the two servers concurrently. Do not use `-AllowUnguarded`. If `PhysicalDiskInstance '2 E:'` is wrong on the machine, first inspect the guard/PDH instances and pass the correct E: instance; do not disable fail-closed disk telemetry.
 
