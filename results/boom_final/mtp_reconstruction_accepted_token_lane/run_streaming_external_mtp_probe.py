@@ -286,7 +286,7 @@ def main():
     ap.add_argument("--moe-cache-mib", type=int, default=1024)
     ap.add_argument("--moe-cache-cpu-share", type=float, default=0.0)
     ap.add_argument("--disk-device", default="vda1")
-    ap.add_argument("--stream-stats", action="store_true", help="enable expert stream stats; diagnostic only because upload hashing perturbs timing")
+    ap.add_argument("--stream-stats", action="store_true", help="enable expert stream stats; set LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH=1 for low-perturbation timing without upload hashing")
     ap.add_argument("--io-trace", action="store_true", help="write binary MoE cache trace; diagnostic only")
     ap.add_argument("--nmin", type=int, default=1)
     ap.add_argument("--pmin", type=float, default=0.0)
@@ -353,7 +353,15 @@ def main():
         "status": "DIAGNOSTIC_NOT_RX570_PROOF",
         "model": {"path": args.model, "sha256": sha256_file(args.model), "bytes": os.path.getsize(args.model)},
         "draft": ({"path": args.draft, "sha256": sha256_file(args.draft), "bytes": os.path.getsize(args.draft)} if args.draft else None),
-        "environment": {"polarislike": POLARISLIKE_ENV, "streaming": STREAMING_ENV, "cpu_reference_compatible": CPU_REFERENCE_COMPATIBLE_ENV, "exact_controls": EXACT_ENV if args.exact_controls else {}},
+        "environment": {
+            "polarislike": POLARISLIKE_ENV, "streaming": STREAMING_ENV,
+            "cpu_reference_compatible": CPU_REFERENCE_COMPATIBLE_ENV,
+            "exact_controls": EXACT_ENV if args.exact_controls else {},
+            "inherited_diagnostic_env": {k: os.environ.get(k) for k in (
+                "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ", "LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH",
+                "GGML_VK_PERF_LOGGER", "GGML_VK_PERF_LOGGER_CONCURRENT", "GGML_VK_PERF_LOGGER_FREQUENCY",
+            ) if os.environ.get(k) is not None},
+        },
         "wall_seconds_total": time.perf_counter() - started,
         "arms": results,
         "summary_by_arm": {a["label"]: summarize(a["rows"]) for a in results},
