@@ -97,6 +97,16 @@ and output `paced-v6-pipeline-r800\short_generation.json`. Compare it only again
 
 Do not run the two servers concurrently. Do not use `-AllowUnguarded`. If `PhysicalDiskInstance '2 E:'` is wrong on the machine, first inspect the guard/PDH instances and pass the correct E: instance; do not disable fail-closed disk telemetry.
 
+Optional bounded SSD queue-depth calibration, separate from inference and reported separately (compile once, then run against the same model file; it reads but does not modify the model):
+
+```powershell
+cd E:\qwen4-boom-pr65
+cl /std:c++17 /O2 /EHsc runtime\boom_final\tools\direct_io_qd_benchmark.cpp /Fe:direct_io_qd_benchmark.exe
+.\direct_io_qd_benchmark.exe --file E:\qwen4-boom-models\Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf --out E:\qwen4-boom-assistant\direct_io_qd.json --bytes 1351680 --align 4096 --iters 256 --seed 12345 --qds 1,2,4
+```
+
+The exact command contract is `results/boom_final/direct_io_qd_benchmark/direct_io_qd_commands.json` sha256 `7b4164afddd8b945d8d15b0f5021b1a83326fcf0f5ec88440be9e4b216a4f32a`; source sha256 `8a46ccfd6611276d4d4464251644db7099ac1aee7adab582a4e1c0c46fe7c42d`. Cloud Linux/T4 artifact is only a diagnostic reference, not owner-SSD evidence. Coordinator independently compiled the Linux source and ran an 8-iteration smoke successfully.
+
 After a successful cache1024 telemetry pair, the next memory-placement probe is cache2048 at the safer 800 MB/s rate. Repeat terminal 1/2 with only:
 
 ```powershell
