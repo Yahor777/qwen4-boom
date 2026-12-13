@@ -1,0 +1,28 @@
+{
+ "artifact": "windows_portability_audit_v6_exact.json",
+ "created_utc": "2026-12-13T13:12:31Z",
+ "lane": "production Windows portability audit against EXACT rollup v6 patch 1794cf278df35ee8 (supersedes stale-canonical audit for v6 content; prior B1 test fix remains applicable to canonical patch layer)",
+ "rollup_composition": "canonical llama.cpp 59b716523 + canonical patch 783f5c1c + v6 incremental patch 1794cf278df35ee8 (13 files: ggml.cpp, gguf.cpp, ggml-boom-io.h, ggml-vulkan.cpp/buffers/common/debug/types + 2 CMakeLists, llama-mmap.cpp/h, llama-moe-cache.cpp)",
+ "method": "static diff inspection of every added line for MSVC/Windows compile blockers; cross-check vs linux validation bf8e07f7 (PASS linux compile); NO Windows machine, MSVC syntax unverified - labeled partial evidence",
+ "verdict": "NO PRODUCTION COMPILE BLOCKERS FOUND in v6 incremental patch",
+ "findings": {
+  "V1_posix_guards_correct": "all POSIX-only constructs properly guarded: unistd.h appears only in #else branches (ggml-vulkan-debug.cpp line 250 region, gguf.cpp line 771 region); fileno/::read/ssize_t in gguf_file_read_physical correctly branched with _fileno/_read Windows path; /proc/self/status parsing in vulkan-debug under __linux__ with proper _WIN32 psapi GetProcessMemoryInfo branch",
+  "V2_exports_correct": "ggml-boom-io.h uses GGML_API + extern C on all 4 cross-DLL functions (ggml.dll -> llama.dll linkage correct on Windows); header platform-neutral",
+  "V3_psapi_linking_correct": "ggml-vulkan/CMakeLists.txt adds target_link_libraries(ggml-vulkan PRIVATE psapi) under if(WIN32) - the one genuinely needed new link dependency handled in-tree; no pragma needed",
+  "V4_nominmax_correct": "all windows.h includes (ggml.cpp, ggml-vulkan.cpp, ggml-vulkan-debug.cpp) preceded by NOMINMAX guard inside #ifdef _WIN32",
+  "V5_includes_portable": "all new includes standard C++/C (chrono/mutex/atomic/thread/cinttypes); cstdlib already present in ggml.cpp line 3 upstream; getenv/strtoull coverage fine",
+  "V6_no_threading_additions": "expert pipeline is single-threaded upload pipelining with ggml_backend_event completion tracking (matches sync contract C1 per-buffer completion design); no std::thread/CreateThread introduced; no new cross-thread hazards in this patch",
+  "V7_format_types_ok": "%llu scanf/printf MSVC-supported since VS2015; snprintf portable; no positional printf; no designated initializers; no VLAs; no __attribute__ in v6 additions",
+  "V8_advisory_int_truncation": "_read/_fileno path casts len to unsigned int - single-call truncation theoretical above 4GiB, bounded in practice by 1MiB cache_capacity chunks; non-blocking advisory only",
+  "V9_advisory_timer_resolution": "CreateWaitableTimerExW high-resolution flag (0x2) requires Win10 1803+; graceful fallback to sleep_until exists in both pacers; owner target Windows version should be >=1803 anyway for Vulkan runtime",
+  "V10_pacer_duplication_absorbed": "v6 correctly refactors to single shared ggml_boom_read_pacer in ggml.cpp behind ggml-boom-io.h API; llama-mmap.cpp no longer carries its own pacer copy (supersedes v3 structure); no ODR/duplication issue"
+ },
+ "residual_unverified": [
+  "MSVC warning-as-error escalation (C4244/C4267 size conversions) impossible to audit without MSVC - no /WX evidence in build.ps1 so warnings non-fatal",
+  "clang-cl debug build iterator workaround comment exists upstream; v6 does not affect it",
+  "runtime behavior of paced direct-io interplay on Windows verified only logically, not on target"
+ ],
+ "canonical_layer_reminder": "B1 test-qsa-memory-scaling.cpp blocker from prior audit still stands in canonical patch layer (tests only); fix patch test-qsa-memory-scaling-win32-fix.patch sha256 178c0feb4cd5efb17f2db056b2bbc82f0199418847cf956792098f78030cbda9 available for cherry-pick",
+ "evidence_labels": "STATIC INSPECTION + LINUX compile validation cross-reference only; NOT Windows/MSVC/MSVC-cl compile proof; NOT target hardware evidence",
+ "status": "COMPLETE"
+}
