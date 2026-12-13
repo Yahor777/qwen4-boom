@@ -1,0 +1,95 @@
+{
+  "schema": "qwen4boom.equb-mm-invariance-lowlevel.v1",
+  "status": "MM_ONLY_PASS_BOUNDED__DEFAULT_FAIL_BOUNDED",
+  "harness_source_sha256": "c8570f4a28ad30c9e14c414cfc52614295f673b5c2f40851ac207f770a949206",
+  "compile_command": "g++ -O2 -std=c++17 test_equb_mm_invariance.cpp -I src -I include -I ggml/include -L build-vulkan/bin -Wl,-rpath,build-vulkan/bin -lllama -lggml",
+  "compile_rc": 0,
+  "model_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+  "shape": "ctx64,n_batch2,n_ubatch2,n_seq_max1,n_rs_seq1,KV f32/f32,direct-I/O streamed experts,MoE cache1024MiB,Vulkan all layers,Polaris-like feature disables",
+  "vocab": 248320,
+  "default": {
+    "C1 composition len19 trim1+2s vs ref": {
+      "bitwise": 89,
+      "total": 248320,
+      "first_mismatch": 0,
+      "max_abs": 0.000905513763,
+      "bits_a": "41560df6",
+      "bits_b": "41560d30",
+      "exact": false
+    },
+    "T1 rollback r1 len19 trimmed vs ref": {
+      "bitwise": 211,
+      "total": 248320,
+      "first_mismatch": 0,
+      "max_abs": 0.000477790833,
+      "bits_a": "41560df6",
+      "bits_b": "41560db6",
+      "exact": false
+    },
+    "T1 exactK len2 rollback r1 self-repeat": {
+      "bitwise": 114,
+      "total": 248320,
+      "first_mismatch": 0,
+      "max_abs": 0.000823497772,
+      "bits_a": "40ee0ce6",
+      "bits_b": "40ee0cf0",
+      "exact": false
+    },
+    "T4 rollback r2 outside depth1 coverage": {
+      "rm": false,
+      "expected_fail": true,
+      "pass": true
+    }
+  },
+  "mm_only": {
+    "C1 composition len19 trim1+2s vs ref": {
+      "bitwise": 248320,
+      "total": 248320,
+      "first_mismatch": -1,
+      "max_abs": 0.0,
+      "bits_a": "00000000",
+      "bits_b": "00000000",
+      "exact": true
+    },
+    "T1 rollback r1 len19 trimmed vs ref": {
+      "bitwise": 248320,
+      "total": 248320,
+      "first_mismatch": -1,
+      "max_abs": 0.0,
+      "bits_a": "00000000",
+      "bits_b": "00000000",
+      "exact": true
+    },
+    "T1 exactK len2 rollback r1 self-repeat": {
+      "bitwise": 248320,
+      "total": 248320,
+      "first_mismatch": -1,
+      "max_abs": 0.0,
+      "bits_a": "00000000",
+      "bits_b": "00000000",
+      "exact": true
+    },
+    "T4 rollback r2 outside depth1 coverage": {
+      "rm": false,
+      "expected_fail": true,
+      "pass": true
+    }
+  },
+  "stdout_sha256": {
+    "default": "130f2f27f40ef1923c71c2385a9db5c637ee1b805a54132d4097aa1c72de88a5",
+    "mm_only": "87f6772cd5f0c0a6dc573eaaf0214df85842b391112743f6cdab7cc107b6735e"
+  },
+  "stderr_sha256": {
+    "default": "2c7b0511567d0c990e3853c2dcce805d3f67258c10a89413a0489c0f66d5f017",
+    "mm_only": "5c2394e324b5182345b582fbd72f6c416a13333b1fd2cf0768fbf784138a0056"
+  },
+  "interpretation": "Default production multi-column Vulkan matvec fails full-vocab bitwise composition invariance even before rollback. GGML_VK_BATCH_INVARIANT_MM=1 passes full-vocab bitwise equality for trim composition, in-coverage rollback r1, exactly-K len2 rollback/self-repeat, and preserves fail-closed rollback r2 outside depth1 coverage.",
+  "limitations": [
+    "single bounded token sequence len19 plus exact-K len2 control",
+    "not multi-seq",
+    "not long-context",
+    "not statistical sampling proof",
+    "local stale integration tree with manually reconstructed v11 Vulkan controls",
+    "T4 diagnostic only, not RX570 performance"
+  ]
+}
