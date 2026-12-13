@@ -119,6 +119,19 @@ Harness `harness/test_equb_mm_cost.py`; summary `results/mm_only_cost_control.js
 
 Ratios: decode `1.00181x`, prompt `0.99292x`. Therefore MM-only is neutral within this small T4 control and is not materially worse. This is not an RX570 performance inference.
 
+## Owner-shaped ub2/depth1 economics under MM-only
+
+Harness `harness/test_equb_mm_economics.py`; summary `results/mm_owner_shaped_economics.json`, sha256 `900cebcc118efe2af5be4c15269d607738900b263bf58159f58d158083a3fe21`. Config: b8/ub2, ngram-map-k depth1, ctx512, production fallback, direct-I/O streamed experts, `GGML_VK_BATCH_INVARIANT_MM=1`, greedy seed-pinned, T4 diagnostic.
+
+Greedy token arrays are exact across no-spec/checkpoint/rs_equal for both prompts.
+
+| prompt | acceptance | no-spec tok/s | checkpoint tok/s | rs_equal tok/s | rs/no-spec |
+|---|---:|---:|---:|---:|---:|
+| repetitive digits | `23/23` | `5.824` | `6.059` | `6.335` | `1.0878x` |
+| natural code | `0/2` | `2.776` | `2.522` | `2.784` | `1.0030x` |
+
+rs_equal removes all checkpoint fallbacks (`0` checkpoint events, 2 non-checkpoint rollbacks total), but the upside remains workload-dependent and small. It is not a general speedup and not by itself a path to 100 accepted tok/s.
+
 ## Real-acceptance/economics evidence before MM control
 
 These rows predate the selective MM control and therefore must not be treated as final economics. They explain why the failure was detected:
@@ -143,4 +156,4 @@ Even where output was exact, T4 diagnostic speedup is small and workload-depende
 
 **FAIL for production-default kernels; conditional bounded PASS for the MM-controlled witness.**
 
-`GGML_VK_BATCH_INVARIANT_MM=1` passes the minimal full-vocab logits-bitwise composition/rollback gate and its cost is neutral in the small T4 server control. Nevertheless this remains diagnostic-only because the evidence is bounded, the local tree is not exact rollup-v7, the Vulkan control patch is not integration-reviewed here, and broader multi-seq/long-context/sampling evidence is absent. No canonical integration and no owner-shaped performance claim.
+`GGML_VK_BATCH_INVARIANT_MM=1` passes the minimal full-vocab logits-bitwise composition/rollback gate and its cost is neutral in the small T4 server control. Owner-shaped ub2/depth1 rs_equal is exact in two bounded greedy workloads and gives only a small workload-dependent speedup (`1.088x` repetitive digits, neutral natural code). Nevertheless this remains diagnostic-only because the evidence is bounded, the local tree is not exact rollup-v7, the Vulkan control patch is not integration-reviewed here, and broader multi-seq/long-context/sampling evidence is absent. No canonical integration and no owner-shaped performance claim.

@@ -1,0 +1,107 @@
+{
+  "schema": "qwen4boom.equb-mm-owner-shaped-economics.v1",
+  "status": "PASS_BOUNDED_EXACT__SMALL_WORKLOAD_DEPENDENT_SPEEDUP",
+  "case": "owner-shaped ub2,b8,ngram-map-k depth1 (size_n2,size_m1),ctx512,production fallback,direct-I/O streamed experts,Vulkan Polaris-like T4,GGML_VK_BATCH_INVARIANT_MM=1,temp0 seed123,n48,one repeat",
+  "rows": {
+    "no_spec": {
+      "digits": {
+        "token_sha256": "7d77289f7b7d191412b54b8e8edc0cf12b211fec349156db4e44ad3c77e001f3",
+        "decode_tok_s": 5.8237271779593485,
+        "prompt_tok_s": 6.757263580240487,
+        "draft_n": null,
+        "draft_n_accepted": null
+      },
+      "code": {
+        "token_sha256": "b3723630ad8924721bca7ece47a7f73721f638c426a997d4ccada31f65d4b95c",
+        "decode_tok_s": 2.776082267485095,
+        "prompt_tok_s": 2.382285027614445,
+        "draft_n": null,
+        "draft_n_accepted": null
+      },
+      "_log": {
+        "nonckpt_rollback_events": 0,
+        "ckpt_fallback_events": 0,
+        "checkpoint_save_ms_mean": null,
+        "checkpoint_load_ms_mean": null,
+        "draft_acc": 0,
+        "draft_gen": 0,
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09"
+      }
+    },
+    "checkpoint": {
+      "digits": {
+        "token_sha256": "7d77289f7b7d191412b54b8e8edc0cf12b211fec349156db4e44ad3c77e001f3",
+        "decode_tok_s": 6.058517805532665,
+        "prompt_tok_s": 6.840251602522531,
+        "draft_n": 23,
+        "draft_n_accepted": 23
+      },
+      "code": {
+        "token_sha256": "b3723630ad8924721bca7ece47a7f73721f638c426a997d4ccada31f65d4b95c",
+        "decode_tok_s": 2.5215251063694635,
+        "prompt_tok_s": 2.320664824058796,
+        "draft_n": 4,
+        "draft_n_accepted": 0
+      },
+      "_log": {
+        "nonckpt_rollback_events": 0,
+        "ckpt_fallback_events": 4,
+        "checkpoint_save_ms_mean": 21.41555555555556,
+        "checkpoint_load_ms_mean": 22.53925,
+        "draft_acc": 23,
+        "draft_gen": 27,
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09"
+      }
+    },
+    "rs_equal": {
+      "digits": {
+        "token_sha256": "7d77289f7b7d191412b54b8e8edc0cf12b211fec349156db4e44ad3c77e001f3",
+        "decode_tok_s": 6.335086444950323,
+        "prompt_tok_s": 6.850377417019956,
+        "draft_n": 23,
+        "draft_n_accepted": 23
+      },
+      "code": {
+        "token_sha256": "b3723630ad8924721bca7ece47a7f73721f638c426a997d4ccada31f65d4b95c",
+        "decode_tok_s": 2.7842956955203233,
+        "prompt_tok_s": 2.319653643968327,
+        "draft_n": 2,
+        "draft_n_accepted": 0
+      },
+      "_log": {
+        "nonckpt_rollback_events": 2,
+        "ckpt_fallback_events": 0,
+        "checkpoint_save_ms_mean": null,
+        "checkpoint_load_ms_mean": null,
+        "draft_acc": 23,
+        "draft_gen": 25,
+        "n_rs_seq": "1",
+        "rs_replay": "true",
+        "rs_size_mib": "66.45"
+      }
+    }
+  },
+  "exactness": {
+    "digits": true,
+    "code": true
+  },
+  "ratios": {
+    "digits_rs_over_nospec": 1.0878061851740377,
+    "digits_rs_over_checkpoint": 1.0456495546097258,
+    "code_rs_over_nospec": 1.0029586399983272,
+    "code_rs_over_checkpoint": 1.1042109747339386
+  },
+  "interpretation": "Exact greedy token arrays in both bounded workloads. Repetitive digits with 23/23 accepted drafts improve modestly; natural code has 0/2 accepted drafts and is only neutral versus no-spec. This is not a general speedup and not a path by itself to 100 accepted tok/s.",
+  "limitations": [
+    "one repeat per prompt",
+    "two prompts only",
+    "T4 diagnostic not RX570",
+    "greedy only",
+    "no long-context/multislot economics",
+    "local manually reconstructed v11 control"
+  ]
+}
