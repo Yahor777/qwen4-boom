@@ -1,0 +1,38 @@
+{
+ "artifact": "INTEGRATED_MTP_SPLITHEAD_AUDIT_PR65_6DFF292.json",
+ "scope": "bounded review of integrated MTP+split-head artifact path at PR65 6dff2926ae79e468e57d6078738127b85310b895; no duplication",
+ "q1_tools_and_smoke": {
+  "inject_nextn_gguf.py": {
+   "verdict": "CORRECT with fail-closed incompleteness",
+   "strengths": "hard fails on unexpected block_count/nextn_predict/recurrent/compress array shapes; exact tensor-set validation (29 tensors) unless explicitly overridden; consistent offset recomputation; atomic tmp+replace; streaming chunked copies",
+   "metadata_analysis": "all four transformed keys verified against v9 loader semantics: block_count 40->41 (n_layer_all), nextn_predict_layers 0->1, recurrent_layers extended with false for layer 40 (correct - MTP block is full attention), compress_ratios extended with the single nonzero ratio (correct - MTP layer uses same indexer compression). PLE layer lists need NO extension (layer-index lists, not per-layer arrays; MTP layer is not PLE)",
+   "residual_gap_class": "any OTHER per-layer ARRAY metadata key read with n_layer_all (e.g. expert_feed_forward_length if stored as array) is NOT extended - but v9 get_key_or_arr throws LOUDLY on array length mismatch (llama-model-loader.cpp), so the gap class is fail-closed not silent. the passing 3/3 smoke on the real artifact is empirical evidence no such blocking key exists in practice for load+run",
+   "quality-relevant fact (not correctness)": "injected blk.40 tensors come from the QUANTIZED q2k/outiq1 draft GGUF (sha 0aeda032), not BF16 - the integrated nextn block therefore carries draft-quantization quality, which is what the smoke validated; runtime-compatible YES, but do not describe the artifact as BF16-quality nextn. actual artifact bytes 19,406,657,952 differ from noNextn dryrun estimate 19,453,450,592 consistent with injection onto the split-head trunk (output.weight removed) - inference, not verified"
+  },
+  "verify_injected_nextn_gguf.py": "SOUND - streaming chunked payload comparison, no full-file memory, metadata entry reparse; 872/872 PASS credible as full-payload verification",
+  "smoke_review": "3/3 token/content equality across math/code/Russian with nmax1+nmax2 is meaningfully stronger than the earlier single-prompt sidecar smoke (multi-domain, Russian control present). remaining gaps: still greedy short prompts only; CPU hot-cache; acceptance rates not cited as target evidence; speed neutral/negative honestly recorded. supports RUNTIME-COMPATIBLE claim for integrated mechanics - yes, honestly, within diagnostic boundary"
+ },
+ "q2_owner_shape_ub2": {
+  "verdict": "conceptually blocked at exact owner shape; cannot validate locally without duplicating 19GB artifact",
+  "analysis": "speculative verification width is bounded by target n_ubatch: ub2 caps draft depth at exactly 1. additionally the strict split_equal assert n_ubatch > n_keep_tail (analyzed in prior lane: equality CORRECT but relaxation never implemented) means rollback-capable verification at ub2 risks hard assert on exact owner shape. the CPU smoke used ub4 precisely because of this. owner-shape integrated-MTP diagnostic therefore REQUIRES either the equal-ubatch relaxation diagnostic or ub4 concession (departing from owner shape)",
+  "deterministic_check_when_artifact_available": "llama-server <integrated.gguf> -c 512 -b 2 -ub 2 --spec-type draft-mtp --spec-draft-n-max 1 --spec-draft-n-min 1 + fixed greedy prompt; PASS criteria: loads, generates, no assert; compare tokens vs nospec same-shape control"
+ },
+ "q3_tristate_needed_for_integrated": {
+  "verdict": "CONFIRMED NOT NEEDED for integrated MTP - coordinator reading correct",
+  "reasoning": "integrated MTP draft context shares the TARGET model weights (speculative.cpp has_draft false branch: llama_init_from_model(model_tgt)); no second llama_model_loader construction occurs, so process-wide LLAMA_BOOM_STREAM_EXPERTS poisoning of a draft load cannot arise. the nextn layer experts SHOULD be streamed (they are target weights) and are covered by the same moe cache/pacer. tri-state patch remains REQUIRED only for the external sidecar path (B1). no conflict: tri-state is additive default-off"
+ },
+ "q4_measurement_spec": {
+  "verdict": "do not implement duplicate harness; generalize speed worker probe with these additions",
+  "spec": [
+   "launch: streamed strict configuration (-lm dio mandatory anyway for target streaming), --spec-type draft-mtp --spec-draft-n-max 1 --spec-draft-n-min 1, cache1024 first per owner protocol",
+   "ledger boundary: copy io_rate_ledger.json at load-complete before first generation request; per-token rates = (final - boundary)/generated_tokens. integrated MTP adds NO model-load bytes beyond the one-time artifact read (single file), so boundary diff cleanly isolates steady-state",
+   "expert_stream_stats cross-check: stream read/upload bytes, hit/miss counts and fnv1a64 must be compared spec-vs-nospec at FIXED prompt/seed; expect stream bytes per ACCEPTED token to drop roughly proportionally to acceptance-driven verification amortization; draft forward expert reads appear in same counters (indistinguishable phase-wise) - this is inherent, note it",
+   "correctness gate: token equality vs nospec control at same shape; report acceptance rate draft_n_accepted/draft_n from server timings",
+   "owner-shape caveat: ub2 requires equal-ubatch relaxation or document ub4 departure honestly",
+   "neutral/negative CPU hot-cache prior means target value comes ONLY from IO-amortization at paced rates - measurement must be at paced 800MB/s, not hot-cache"
+  ],
+  "reuse": "speed worker probe harness reusable if it already captures ledger+stats per run; additions needed: load-boundary snapshot step and spec/nospec fnv1a64 cross-check rows in comparator"
+ },
+ "package_cap_note": "20,020,852,480 B total exceeds 20e9 cap by 20,852,480 B (~19.9 MiB) - small but real; denseC interaction pending per coordinator; no new analysis here",
+ "limitations": "static review; artifact not downloaded (no duplication); smoke artifacts read as committed"
+}
