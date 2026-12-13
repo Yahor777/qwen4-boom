@@ -1,12 +1,12 @@
 # Integrated-style MTP GGUF injection tool
 
-Status: **TOOL READY; synthetic PASS; real-target metadata transform PASS; no real draft available, no model artifact written, diagnostic-only**.
+Status: **TOOL READY; synthetic PASS; real-target metadata transform PASS; deterministic real-draft dry-run PASS; no model artifact written; numerical runtime validation deferred; diagnostic-only**.
 
 ## Назначение
 
 `runtime/boom_final/tools/inject_nextn_gguf.py` выполняет обратную операцию к `strip_nextn_gguf.py`: копирует ровно `blk.40.*` NextN tensors из external MTP draft GGUF в no-NextN production target и переписывает metadata trunk `40 -> 41` слоёв.
 
-Это package/memory optimization против external sidecar: sidecar дублирует token embedding/output head только для того, чтобы draft был standalone model. Integrated-style layout переиспользует target embedding/output и хранит только NextN block tensors. Для q3d6 finalcandidate это уменьшает package против rv64/europlus sidecar примерно с `19.926GB` до `19.804GB` incl mmproj, если quantization/type layout MTP совместим.
+Это package/memory optimization против external sidecar: sidecar дублирует token embedding/output head только для того, чтобы draft был standalone model. Integrated-style layout переиспользует target embedding/output и хранит только NextN block tensors. Для deterministic q2K draft layout real dry-run estimated integrated model `19,101,442,560` bytes; with mmproj `19,715,637,088` bytes, versus q3d6+rv64 external sidecar package `19,920,186,176` bytes. Это package/layout validation only, не speed evidence.
 
 ## Fail-closed validation
 
@@ -50,13 +50,22 @@ Result: **PASS**.
 
 Known limitation: это structural/binary validation только. Она не доказывает runtime numerical correctness, acceptance, speed или RX570 applicability. После появления deterministic draft artifact нужны sequential gates:
 
-1. `--dry-run` against real q3d6 target + draft;
-2. write diagnostic integrated-style GGUF in `/tmp` or bounded model dir;
-3. server load smoke no-spec;
-4. exact token-array equality no-spec vs nmax1/nmax2 under v11 Vulkan exact controls;
-5. accepted-output-only streaming cost comparison.
+1. `--dry-run` against real q3d6 target + deterministic draft: **PASS** for both rv64-europlus and full-vocab artifacts (`target_tensors=842`, `injected_nextn_tensors=29`, `total_tensors=871`, `metadata_delta_bytes=5`, estimated output `19,101,442,560` bytes);
+2. write diagnostic integrated-style GGUF in `/tmp` or bounded model dir: **not done**;
+3. server load smoke no-spec: **not done**;
+4. exact token-array equality no-spec vs nmax1/nmax2 under v11 Vulkan exact controls: **not done**;
+5. accepted-output-only streaming cost comparison: **not done**.
+
+Reason for deferral: external rv64 streaming probe completed after this structural validation and showed negative accepted-token economics dominated by target-side multi-position expert-union traffic. Integrated injection may reduce draft-resident/package duplication, but does not by itself remove that dominant target-side verification cost.
 
 ## Artifact hashes
+
+Real draft dry-run outputs:
+
+- `rv64_real_draft_dryrun.out`;
+- `full_vocab_real_draft_dryrun.out`;
+- both PASS structurally with identical injected blk40 payload because standalone embedding/output tensors are not copied into integrated target.
+
 
 - tool sha256: `8b085016cfb3dfc350d70f997857b7b4cbe109cb4a1530f5c406d40d02d9d154`
 - synthetic test sha256: `bbfbd3488ff5b9d097f727e9a50adfd51d90211c14a49055edfd4b0b0430a9f8`

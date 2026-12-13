@@ -1,0 +1,18 @@
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -3260,7 +3260,15 @@
+         model_path = params.speculative.draft.mparams.path;
+         LOG_INF("%s: loading draft model '%s'\n", __func__, model_path.c_str());
+
++        const bool disable_draft_expert_stream = common_get_env("LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM") == "1";
++        const std::string stream_experts_prev = disable_draft_expert_stream ? common_get_env("LLAMA_BOOM_STREAM_EXPERTS") : "";
++        if (disable_draft_expert_stream && !stream_experts_prev.empty()) {
++            common_set_env("LLAMA_BOOM_STREAM_EXPERTS", "");
++        }
+         llama_model * model_dft = common_model_load(params.speculative.draft.mparams.get_paths(), mparams);
++        if (!stream_experts_prev.empty()) {
++            common_set_env("LLAMA_BOOM_STREAM_EXPERTS", stream_experts_prev);
++        }
+         if (model_dft == NULL) {
+             LOG_ERR("%s: failed to load draft model, '%s'\n", __func__, model_path.c_str());
+             return;

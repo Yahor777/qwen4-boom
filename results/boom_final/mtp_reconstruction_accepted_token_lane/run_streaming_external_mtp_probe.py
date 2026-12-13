@@ -21,6 +21,22 @@ POLARISLIKE_ENV = {
     "GGML_VK_DISABLE_BFLOAT16": "1",
     "GGML_VK_DISABLE_F16": "1",
 }
+STREAMING_ENV = {
+    "LLAMA_BOOM_STREAM_EXPERTS": "1",
+    "LLAMA_BOOM_IO_FAIL_CLOSED": "1",
+    "LLAMA_BOOM_EXPERT_STREAM_PIPELINE": "1",
+    "LLAMA_SERVER_SPEC_ADAPTIVE": "0",
+    "LLAMA_BOOM_SPEC_DIAG": "1",
+    "LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM": "1",
+}
+CPU_REFERENCE_COMPATIBLE_ENV = {
+    "GGML_CPU_DISABLE_REPACK": "1",
+    "GGML_CPU_DISABLE_TILED_MMID": "1",
+    "GGML_CPU_DISABLE_TILED_MM": "1",
+    "GGML_CPU_DISABLE_LLAMAFILE": "1",
+    "GGML_CPU_DISABLE_TILED_FA": "1",
+}
+
 EXACT_ENV = {
     "GGML_VK_BATCH_INVARIANT_MM": "1",
     "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1",
@@ -54,16 +70,49 @@ def read_status(pid):
         pass
     return out
 
-def gpu_sampler(stop, rows):
+def read_diskstats(device):
+    try:
+        for line in open("/proc/diskstats"):
+            parts = line.split()
+            if len(parts) >= 14 and parts[2] == device:
+                return {
+                    "reads_completed": int(parts[3]),
+                    "sectors_read": int(parts[5]),
+                    "writes_completed": int(parts[7]),
+                    "sectors_written": int(parts[9]),
+                    "read_bytes": int(parts[5]) * 512,
+                    "written_bytes": int(parts[9]) * 512,
+                }
+    except Exception:
+        pass
+    return {}
+
+
+def gpu_sampler(stop, rows, pid=None):
     while not stop.is_set():
+        row = {"t": time.time()}
         try:
             r = subprocess.run([
                 "nvidia-smi", "--query-gpu=utilization.gpu,utilization.memory,power.draw,memory.used",
                 "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=2)
             if r.returncode == 0:
-                rows.append({"t": time.time(), "csv": r.stdout.strip()})
+                row["csv"] = r.stdout.strip()
         except Exception:
             pass
+        if pid is not None:
+            try:
+                r = subprocess.run([
+                    "nvidia-smi", "--query-compute-apps=pid,used_memory",
+                    "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=2)
+                if r.returncode == 0:
+                    for line in r.stdout.strip().splitlines():
+                        parts = [x.strip() for x in line.split(",")]
+                        if len(parts) == 2 and int(parts[0]) == pid:
+                            row["process_memory_mib"] = float(parts[1])
+                            break
+            except Exception:
+                pass
+        rows.append(row)
         stop.wait(0.5)
 
 def post(port, payload, timeout=900):
@@ -105,6 +154,8 @@ def wait_ready(port, proc, timeout=600):
 def run_arm(args, arm, port):
     env = os.environ.copy()
     env.update(POLARISLIKE_ENV)
+    env.update(STREAMING_ENV)
+    env.update(CPU_REFERENCE_COMPATIBLE_ENV)
     if args.exact_controls:
         env.update(EXACT_ENV)
     cmd = [args.server, "-m", args.model, "--host", "127.0.0.1", "--port", str(port),
@@ -118,10 +169,20 @@ def run_arm(args, arm, port):
                 "--spec-draft-p-min", str(arm["pmin"])]
     cmd += list(args.extra_server_arg or [])
     log_path = Path(args.outdir) / f"{arm['label']}.server.log"
+    ledger_path = Path(args.outdir) / f"{arm['label']}.ledger.json"
+    try:
+        ledger_path.unlink()
+    except FileNotFoundError:
+        pass
+    env["LLAMA_BOOM_IO_LEDGER"] = str(ledger_path)
+    if args.stream_stats:
+        env["LLAMA_BOOM_EXPERT_STREAM_STATS_JSON"] = str(Path(args.outdir) / f"{arm['label']}.expert_stream_stats.json")
+    if args.io_trace:
+        env["LLAMA_MOE_CACHE_TRACE"] = str(Path(args.outdir) / f"{arm['label']}.mct")
     log = open(log_path, "wb")
     proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env)
     stop = threading.Event(); gpu_rows = []
-    gt = threading.Thread(target=gpu_sampler, args=(stop, gpu_rows), daemon=True); gt.start()
+    gt = threading.Thread(target=gpu_sampler, args=(stop, gpu_rows, proc.pid), daemon=True); gt.start()
     try:
         startup = wait_ready(port, proc, args.startup_timeout)
         st0 = read_status(proc.pid)
@@ -131,6 +192,7 @@ def run_arm(args, arm, port):
                 if args.quick and not ((case == "math" and pi == 0) or rep == 0):
                     pass
                 before = read_io(proc.pid)
+                disk_before = read_diskstats(args.disk_device)
                 m0 = metrics(port)
                 t0 = time.perf_counter()
                 body = post(port, {
@@ -139,6 +201,7 @@ def run_arm(args, arm, port):
                 }, args.request_timeout)
                 wall = time.perf_counter() - t0
                 after = read_io(proc.pid)
+                disk_after = read_diskstats(args.disk_device)
                 m1 = metrics(port)
                 mdiff = {k: m1.get(k, 0) - m0.get(k, 0) for k in set(m0) | set(m1)}
                 rows.append({
@@ -149,11 +212,21 @@ def run_arm(args, arm, port):
                     "timings": body.get("timings"), "metrics_delta": mdiff,
                     "process_read_bytes_delta": after.get("read_bytes", 0) - before.get("read_bytes", 0),
                     "process_rchar_delta": after.get("rchar", 0) - before.get("rchar", 0),
+                    "disk_read_bytes_delta": disk_after.get("read_bytes", 0) - disk_before.get("read_bytes", 0),
+                    "disk_write_bytes_delta": disk_after.get("written_bytes", 0) - disk_before.get("written_bytes", 0),
                 })
         st1 = read_status(proc.pid)
+        streamed_experts_tail = ""
+        try:
+            txt = open(log_path, errors="replace").read()
+            lines = [x for x in txt.splitlines() if "streamed experts:" in x or "llama_moe_cache:" in x]
+            streamed_experts_tail = "\n".join(lines[-8:])
+        except Exception:
+            pass
         return {"label": arm["label"], "nmax": arm["nmax"], "pmin": arm["pmin"], "server_cmd": cmd,
                 "startup_seconds": startup, "memory_initial": st0, "memory_final": st1,
-                "gpu_samples": gpu_rows, "rows": rows, "log": str(log_path), "env_exact_controls": args.exact_controls}
+                "gpu_samples": gpu_rows, "rows": rows, "log": str(log_path), "ledger": str(ledger_path),
+                "moe_cache_log_tail": streamed_experts_tail, "env_exact_controls": args.exact_controls}
     finally:
         stop.set(); gt.join(timeout=2)
         if proc.poll() is None:
@@ -174,6 +247,7 @@ def summarize(rows):
             "accepted_decode_tps_server": (1000.0 * n / ms) if n and ms else None,
             "accepted_end_to_end_tps": n / r["wall_seconds"] if n and r["wall_seconds"] else None,
             "read_bytes_per_accepted_output": r["process_read_bytes_delta"] / n if n else None,
+            "disk_read_bytes_per_accepted_output": r.get("disk_read_bytes_delta", 0) / n if n else None,
             "target_decode_batches": r["metrics_delta"].get("llamacpp:n_decode_total"),
             "draft_tokens": r["metrics_delta"].get("llamacpp:spec_decode_num_draft_tokens_total"),
             "accepted_draft_tokens": r["metrics_delta"].get("llamacpp:spec_decode_num_accepted_tokens_total"),
@@ -184,7 +258,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", default="/home/ubuntu/llama-pr65-check/build-vulkan/bin/llama-server")
     ap.add_argument("--model", default="/home/ubuntu/models/release-20261212-a/Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf")
-    ap.add_argument("--draft", required=True)
+    ap.add_argument("--draft")
     ap.add_argument("--outdir", required=True)
     ap.add_argument("--n-predict", type=int, default=48)
     ap.add_argument("--repeats", type=int, default=1)
@@ -194,27 +268,56 @@ def main():
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--moe-cache-mib", type=int, default=1024)
     ap.add_argument("--moe-cache-cpu-share", type=float, default=0.0)
+    ap.add_argument("--disk-device", default="vda1")
+    ap.add_argument("--stream-stats", action="store_true", help="enable expert stream stats; diagnostic only because upload hashing perturbs timing")
+    ap.add_argument("--io-trace", action="store_true", help="write binary MoE cache trace; diagnostic only")
     ap.add_argument("--nmin", type=int, default=1)
     ap.add_argument("--pmin", type=float, default=0.0)
     ap.add_argument("--seed", type=int, default=1000)
     ap.add_argument("--startup-timeout", type=float, default=600)
     ap.add_argument("--request-timeout", type=float, default=900)
     ap.add_argument("--quick", action="store_true", help="math-only smoke")
+    ap.add_argument("--baseline-only", action="store_true", help="run only the no-spec arm for harness/server validation")
+    ap.add_argument("--arm-mode", choices=["full", "pair-nmax2", "pair-nmax2-norep", "nmax2-only"], default="full", help="bounded arm subsets for sensitivity runs")
+    ap.add_argument("--cases", default="math,code,ru,en", help="comma-separated prompt cases to run")
     ap.add_argument("--no-exact-controls", dest="exact_controls", action="store_false")
     ap.add_argument("--extra-server-arg", action="append")
     args = ap.parse_args()
     Path(args.outdir).mkdir(parents=True, exist_ok=True)
+    if not args.baseline_only and not args.draft:
+        ap.error("--draft is required unless --baseline-only is set")
     if args.quick:
         global PROMPTS
         PROMPTS = PROMPTS[:1]
-    arms = [
-        {"label": "nospec", "nmax": None, "pmin": 0.0},
-        {"label": "nmax1", "nmax": 1, "pmin": args.pmin},
-        {"label": "nmax2", "nmax": 2, "pmin": args.pmin},
-        {"label": "nmax2_repeat", "nmax": 2, "pmin": args.pmin},
-        {"label": "nmax1_repeat", "nmax": 1, "pmin": args.pmin},
-        {"label": "nospec_repeat", "nmax": None, "pmin": 0.0},
-    ]
+    wanted_cases = {x.strip() for x in args.cases.split(",") if x.strip()}
+    PROMPTS = [x for x in PROMPTS if x[0] in wanted_cases]
+    if not PROMPTS:
+        ap.error("no prompt cases selected")
+    if args.baseline_only:
+        arms = [{"label": "nospec", "nmax": None, "pmin": 0.0}]
+    elif args.arm_mode == "pair-nmax2":
+        arms = [
+            {"label": "nospec", "nmax": None, "pmin": 0.0},
+            {"label": "nmax2", "nmax": 2, "pmin": args.pmin},
+            {"label": "nmax2_repeat", "nmax": 2, "pmin": args.pmin},
+            {"label": "nospec_repeat", "nmax": None, "pmin": 0.0},
+        ]
+    elif args.arm_mode == "pair-nmax2-norep":
+        arms = [
+            {"label": "nospec", "nmax": None, "pmin": 0.0},
+            {"label": "nmax2", "nmax": 2, "pmin": args.pmin},
+        ]
+    elif args.arm_mode == "nmax2-only":
+        arms = [{"label": "nmax2", "nmax": 2, "pmin": args.pmin}]
+    else:
+        arms = [
+            {"label": "nospec", "nmax": None, "pmin": 0.0},
+            {"label": "nmax1", "nmax": 1, "pmin": args.pmin},
+            {"label": "nmax2", "nmax": 2, "pmin": args.pmin},
+            {"label": "nmax2_repeat", "nmax": 2, "pmin": args.pmin},
+            {"label": "nmax1_repeat", "nmax": 1, "pmin": args.pmin},
+            {"label": "nospec_repeat", "nmax": None, "pmin": 0.0},
+        ]
     started = time.perf_counter()
     results = []
     for i, arm in enumerate(arms):
@@ -232,8 +335,8 @@ def main():
         "schema": "qwen4boom.streaming-external-mtp-probe.v1",
         "status": "DIAGNOSTIC_NOT_RX570_PROOF",
         "model": {"path": args.model, "sha256": sha256_file(args.model), "bytes": os.path.getsize(args.model)},
-        "draft": {"path": args.draft, "sha256": sha256_file(args.draft), "bytes": os.path.getsize(args.draft)},
-        "environment": {"polarislike": POLARISLIKE_ENV, "exact_controls": EXACT_ENV if args.exact_controls else {}},
+        "draft": ({"path": args.draft, "sha256": sha256_file(args.draft), "bytes": os.path.getsize(args.draft)} if args.draft else None),
+        "environment": {"polarislike": POLARISLIKE_ENV, "streaming": STREAMING_ENV, "cpu_reference_compatible": CPU_REFERENCE_COMPATIBLE_ENV, "exact_controls": EXACT_ENV if args.exact_controls else {}},
         "wall_seconds_total": time.perf_counter() - started,
         "arms": results,
         "summary_by_arm": {a["label"]: summarize(a["rows"]) for a in results},

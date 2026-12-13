@@ -1,6 +1,6 @@
 {
   "schema": "qwen4boom.mtp-reconstruction-accepted-token-lane.v1",
-  "status": "PROVENANCE_ASSESSMENT_COMPLETE__EXPERIMENT_NOT_RUN__NO_CANONICAL_INTEGRATION",
+  "status": "STREAMING_EXTERNAL_RV64_EXPERIMENT_COMPLETE__EXACTNESS_PASS__ECONOMICS_FAIL_NEGATIVE__NO_CANONICAL_INTEGRATION",
   "pr65_evidence_commit": "26f5e853db79388d8cafc7ad225857c9cc5e92cb",
   "integrated_d3cc": {
     "sha256": "d3cc7a681c7bb05d9ea1d1b9c334fd0ec8a9e5d0908e6f919e56bb52200d1acc",
@@ -97,14 +97,19 @@
         "GGML_VK_FA_FIXED_SPLIT_K=4"
       ]
     },
-    "not_required_for_external_sidecar_baseline": "no additional model-graph patch beyond v9 for loading external reduced-vocab draft, assuming the coordinator extraction matches prior GGUF format",
-    "missing_for_integrated_surgery": "inverse GGUF surgery tool to append blk.40/NextN tensors and update metadata does not exist; only strip_nextn exists"
+    "required_for_external_sidecar_streaming": {
+      "patch": "results/boom_final/mtp_external_streaming_runtime_fix/llama-spec-draft-resident-streamfix-v1.patch",
+      "sha256": "53bdc6ebe6a01f4c85c6e9b92935f031c9c34aff236a2c029fa4db7d49c5aa7c",
+      "env": "LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM=1",
+      "reason": "without this default-off patch process-wide expert streaming reaches the zero-MoE-cache external draft context and startup fails closed"
+    },
+    "integrated_surgery_tool": "runtime/boom_final/tools/inject_nextn_gguf.py now exists and passed synthetic plus deterministic real-draft dry-run validation; no numerical runtime validation"
   },
   "smallest_bounded_experiment": {
     "script": "run_streaming_external_mtp_probe.py",
     "target_model": "/home/ubuntu/models/release-20261212-a/Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf",
     "target_sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
-    "first_draft_recommendation": "rv64europlus q2K/outIQ1/embq2K when coordinator supplies deterministic artifact; prior exactness sha256 c499a3730eda109ecbb5a72bebf6af00dd531cd4921e682ea6e9d950516f22e9, bytes 516485056",
+    "first_draft_recommendation": "executed with deterministic rv64europlus q2K/outIQ1/embq2K sha256 83845ca1760d14ee8e32fa7e12fabc40d99d6168b5281351c595b255382137d1, bytes 510283552",
     "arms": [
       "nospec",
       "nmax1",
@@ -129,6 +134,141 @@
       "memory and GPU samples"
     ],
     "streaming_shape": "Vulkan T4 Polaris-like disables, direct-I/O, streamed experts, cache1024 MiB, cpu-share 0.0, batch8/ubatch8, ctx1024, greedy top_k1",
-    "abort_condition": "if exact token arrays mismatch, record failure and make no speed claim"
-  }
+    "abort_condition": "if exact token arrays mismatch, record failure and make no speed claim",
+    "execution_status": "executed; see streaming_external_rv64_experiment"
+  },
+  "deterministic_draft_artifacts": {
+    "rv64europlus": {
+      "path": "/home/ubuntu/models/qwen4-mtp-rv64europlus-q2k-outiq1-embq2k-draft.gguf",
+      "bytes": 510283552,
+      "sha256": "83845ca1760d14ee8e32fa7e12fabc40d99d6168b5281351c595b255382137d1",
+      "package_with_q3d6_mmproj_bytes": 19920186176,
+      "package_headroom_bytes": 79813824
+    },
+    "full_vocab": {
+      "path": "/home/ubuntu/models/qwen4-mtp-full-q2k-outiq1-embq2k.gguf",
+      "bytes": 582872832,
+      "sha256": "0aeda0320fd21fbb78d370bb890ab52403ba0df430dd36270ef812f2e9865eb0",
+      "package_with_q3d6_mmproj_bytes": 19992775456,
+      "package_headroom_bytes": 7224544
+    },
+    "integrated_style_q2k_injection_dryrun": {
+      "estimated_output_bytes": 19101442560,
+      "with_mmproj_bytes": 19715637088,
+      "headroom_bytes": 284362912,
+      "blk40_payload_bytes": 305732608
+    },
+    "provenance_boundary": "new deterministic artifacts; not bit-exact reproduction of deleted historical drafts; surrogate imatrix sha256 28ee85f523b22d0f5691bafe12b96289ee4f73cf36b19af1dad5c9a2eb719182"
+  },
+  "streaming_external_rv64_experiment": {
+    "status": "PASS_EXACTNESS__FAIL_ACCEPTED_TOKEN_ECONOMICS__DIAGNOSTIC_NOT_RX570_PROOF",
+    "raw_json": "rv64europlus_streaming_probe/streaming_external_mtp_probe.json",
+    "raw_json_sha256": "47272a5efb48cccb4aeda2c7cfd566e8620d8e3f14f147e0c8431d2d3a32e2ad",
+    "summary_json": "rv64europlus_streaming_probe/streaming_external_mtp_probe.summary.json",
+    "summary_json_sha256": "ac85c135c643bf80fc5a75e6656fed4be3ab5a92a1b10ee2bd67bf176362e46a",
+    "harness_current_sha256": "6081072283c49b8efcad7aa91000d9fdb3cb530669fed232e43255f569612745",
+    "server_binary_sha256": "16560d3c6c9376e211161a6fe004c90248840ac1d1307bd5039b0d5d561e2445",
+    "runtime_fix_patch_sha256": "53bdc6ebe6a01f4c85c6e9b92935f031c9c34aff236a2c029fa4db7d49c5aa7c",
+    "shape": "Linux/T4/Vulkan Polaris-like disables; direct-I/O; streamed experts; cache1024 MiB; cpu-share0; batch8/ubatch8; ctx1024; greedy top_k1; exact Vulkan controls",
+    "accepted_output_tokens_per_arm": 192,
+    "exact_tokens_vs_nospec": {
+      "nmax1": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "nmax2": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "nmax1_repeat": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "nmax2_repeat": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    "arms": {
+      "nospec": {
+        "accepted_decode_tps_server_weighted": 3.2471915978511507,
+        "process_read_bytes_per_output": 213445229.33333334,
+        "target_decode_batches": 201,
+        "outputs_per_target_decode_batch": 0.9552238805970149,
+        "max_gpu_mib": 3033,
+        "vmhwm_bytes": 1487126528
+      },
+      "nmax1": {
+        "accepted_decode_tps_server_weighted": 2.955773727577512,
+        "server_decode_speedup": 0.9102554125643567,
+        "process_read_bytes_per_output": 241710885.33333334,
+        "read_bytes_per_output_ratio": 1.132425803510736,
+        "target_decode_batches": 129,
+        "outputs_per_target_decode_batch": 1.4883720930232558,
+        "target_decode_batch_reduction": 0.35820895522388063,
+        "draft_acceptance_ratio": 0.6260869565217392,
+        "max_gpu_mib": 3361,
+        "vmhwm_bytes": 1826525184
+      },
+      "nmax2": {
+        "accepted_decode_tps_server_weighted": 2.6586492145547087,
+        "server_decode_speedup": 0.8187534164334763,
+        "process_read_bytes_per_output": 266158186.66666666,
+        "read_bytes_per_output_ratio": 1.246962452606577,
+        "target_decode_batches": 107,
+        "outputs_per_target_decode_batch": 1.794392523364486,
+        "target_decode_batch_reduction": 0.46766169154228854,
+        "draft_acceptance_ratio": 0.5222222222222223,
+        "max_gpu_mib": 3362,
+        "vmhwm_bytes": 1883078656
+      }
+    },
+    "implied_process_read_mb_per_target_scan": {
+      "nospec": 203.9,
+      "nmax1": 359.8,
+      "nmax2": 477.6
+    },
+    "mechanism": "multi-position verification scans fewer target batches but reads more streamed expert bytes; hit/miss and traffic data are consistent with limited overlap in the union of experts across positions at cache1024 (inference, not direct expert-by-expert proof); process-read wall throughput already saturates at roughly 530-564 MB/s",
+    "perfect_nmax2_upper_bound": "roughly 159.2 MB/output before draft overhead if mean len 3, only about 25% below measured nospec 213.4 MB/output; cache1024-specific, not universal impossibility proof",
+    "repeat_control": "repeat/first end-to-end ratios within 1.7% nospec and 0.2% nmax arms; negative sign stable",
+    "decision": "FAIL economics for rv64 external sidecar MTP in this bounded streaming MoE shape; do not canonically integrate",
+    "gpu_memory_interpretation": "raw max memory_mib values are systemwide and include about 213 MiB idle host memory; direct process-attributed nmax2 sample 3148 MiB, exceeding strict 3 GiB=3072 MiB by about 76-77 MiB; nospec process estimate about 2820 MiB"
+  },
+  "default_kernel_sensitivity": {
+    "raw_json_sha256": "2d056105cee6ae3c189836eb9ca717adb86383793306be06ab3a3593feb8f56a",
+    "summary_json_sha256": "72cbd7215f1fe8d86be01a4f0ebc7162e8f384a7ce17fbb6fffebd942414b31d",
+    "shape": "math+code n32 pair without exact Vulkan controls; uninstrumented timing",
+    "nmax2_server_decode_speedup": 0.8400286686036564,
+    "read_bytes_per_output_ratio": 1.1902724011484274,
+    "disk_read_bytes_per_output_ratio": 1.1902724011484274,
+    "target_decode_batch_reduction": 0.46376811594202894,
+    "exact_tokens_vs_default_nospec": [
+      false,
+      true
+    ],
+    "interpretation": "negative economics persist even without exact controls, but default-kernel output is not exact evidence because greedy math path diverges"
+  },
+  "expert_stream_stats_corroboration": {
+    "instrumentation_warning": "LLAMA_BOOM_EXPERT_STREAM_STATS_JSON enables byte-by-byte FNV hashing and invalidates timing; use hit/miss/logical bytes only",
+    "nospec": {
+      "ubatch_le_8_hits": 14049,
+      "ubatch_le_8_misses": 12332,
+      "stream_read_bytes": 16668917760
+    },
+    "nmax2": {
+      "ubatch_le_8_hits": 11657,
+      "ubatch_le_8_misses": 15258,
+      "stream_read_bytes": 20623933440
+    },
+    "interpretation": "nmax2 lowers hit count/hit rate and increases logical expert traffic, corroborating process/disk byte measurements"
+  },
+  "full_vocab_sensitivity_decision": "not run as a speed matrix because rv64 code already reached 75.7% acceptance and mean len 2.47 without positive speed/bytes; full vocab used only for injection-layout dry-run validation"
 }
