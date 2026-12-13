@@ -1,0 +1,687 @@
+{
+  "comparisons": {
+    "ub2_pmin_direct": {
+      "p00_vs_nospec_decode_ratio_same_run": 1.003515575494127,
+      "p05_vs_nospec_decode_ratio_same_run": 1.0401426743271307,
+      "p05_vs_p00_bytes_ratio": 0.9865927719342417,
+      "p05_vs_p00_decode_ratio": 1.0364987846002973
+    },
+    "ub2_pmin_high": {
+      "p08_caveat": "math speed improved slightly but code collapsed to 2.68 tok/s in the one-repeat domain-sensitive run; do not use pmin0.8",
+      "p08_vs_p05_decode_ratio_same_run": 0.5266783144160448
+    },
+    "ub4_adaptive_width": {
+      "bytes_ratio": 1.0982507828369121,
+      "nmax2adaptive_vs_nospec_decode_ratio": 1.0312797575081545
+    },
+    "ub4_fixed_width": {
+      "nmax1_bytes_ratio_within_run": 1.0983852429079943,
+      "nmax1_vs_nmax2_crossrun_note": "separate matched nospec baselines; use within-run ratios first",
+      "nmax1_vs_nospec_decode_ratio": 1.1155236684452894,
+      "nmax2_bytes_ratio_within_run": 1.1248641090967197,
+      "nmax2_vs_nospec_decode_ratio": 1.0285697459229004
+    }
+  },
+  "created_utc": "2026-12-13T23:03:44Z",
+  "decision": {
+    "limitations": [
+      "one repeat short math/code sample",
+      "T4 Linux Vulkan diagnostic only",
+      "small speed differences remain noise-prone despite same-run pairing",
+      "exactness means final accepted tokens match nospec on these two prompts only"
+    ],
+    "pmin": "use pmin0.5 as the current owner diagnostic default for integrated MTP because direct same-run A/B is exact, +3.65% decode and -1.34% process read bytes versus pmin0; do not use pmin0.8",
+    "width": "fixed nmax1 remains strongest measured MTP width; nmax2/adaptive do not justify structural bytes/verification cost"
+  },
+  "runs": {
+    "cache3584_ub2_nmax1_pmin_directab": {
+      "environment": {
+        "cpu_reference_compatible": {
+          "GGML_CPU_DISABLE_LLAMAFILE": "1",
+          "GGML_CPU_DISABLE_REPACK": "1",
+          "GGML_CPU_DISABLE_TILED_FA": "1",
+          "GGML_CPU_DISABLE_TILED_MM": "1",
+          "GGML_CPU_DISABLE_TILED_MMID": "1"
+        },
+        "exact_controls": {
+          "GGML_VK_BATCH_INVARIANT_MM": "1",
+          "GGML_VK_FA_FIXED_SPLIT_K": "4",
+          "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1"
+        },
+        "inherited_diagnostic_env": {
+          "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ": "1"
+        },
+        "polarislike": {
+          "GGML_VK_DISABLE_BFLOAT16": "1",
+          "GGML_VK_DISABLE_COOPMAT": "1",
+          "GGML_VK_DISABLE_COOPMAT2": "1",
+          "GGML_VK_DISABLE_F16": "1",
+          "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT": "1"
+        },
+        "streaming": {
+          "LLAMA_BOOM_EXPERT_STREAM_PIPELINE": "1",
+          "LLAMA_BOOM_IO_FAIL_CLOSED": "1",
+          "LLAMA_BOOM_SPEC_DIAG": "1",
+          "LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM": "1",
+          "LLAMA_BOOM_STREAM_EXPERTS": "1",
+          "LLAMA_SERVER_SPEC_ADAPTIVE": "0"
+        }
+      },
+      "exact_tokens_vs_nospec": {
+        "nmax1p00": [
+          true,
+          true
+        ],
+        "nmax1p05": [
+          true,
+          true
+        ]
+      },
+      "metrics": {
+        "nmax1p00": {
+          "accepted_decode_tps": 7.250633712939255,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 6.803608180204902,
+              "accepted_draft_tokens": 19.0,
+              "case": "math",
+              "draft_tokens": 27.0,
+              "read_bytes_per_accepted_output": 133522346.66666667
+            },
+            {
+              "accepted_decode_tps_server": 7.760533226237975,
+              "accepted_draft_tokens": 22.0,
+              "case": "code",
+              "draft_tokens": 25.0,
+              "read_bytes_per_accepted_output": 95591082.66666667
+            }
+          ],
+          "draft_accepted": 41.0,
+          "draft_generated": 52.0,
+          "process_read_MiB_per_accepted_output": 109.24979654947917
+        },
+        "nmax1p05": {
+          "accepted_decode_tps": 7.515273031043479,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 6.992312244034029,
+              "accepted_draft_tokens": 19.0,
+              "case": "math",
+              "draft_tokens": 25.0,
+              "read_bytes_per_accepted_output": 130816928.0
+            },
+            {
+              "accepted_decode_tps_server": 8.122782628414,
+              "accepted_draft_tokens": 22.0,
+              "case": "code",
+              "draft_tokens": 24.0,
+              "read_bytes_per_accepted_output": 95224725.33333333
+            }
+          ],
+          "draft_accepted": 41.0,
+          "draft_generated": 49.0,
+          "process_read_MiB_per_accepted_output": 107.78505961100261
+        },
+        "nospec": {
+          "accepted_decode_tps": 7.225232861352523,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 7.0389395602921105,
+              "accepted_draft_tokens": 0.0,
+              "case": "math",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 117741024.0
+            },
+            {
+              "accepted_decode_tps_server": 7.421655152793325,
+              "accepted_draft_tokens": 0.0,
+              "case": "code",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 91645685.33333333
+            }
+          ],
+          "draft_accepted": 0.0,
+          "draft_generated": 0.0,
+          "process_read_MiB_per_accepted_output": 99.84336344401042
+        }
+      },
+      "raw_sha256": "587addf0fa32ad3890bcf034147d7e39c69cf315b3ae3b70020097404ffb7c89"
+    },
+    "cache3584_ub2_nmax1_pmin_highab": {
+      "environment": {
+        "cpu_reference_compatible": {
+          "GGML_CPU_DISABLE_LLAMAFILE": "1",
+          "GGML_CPU_DISABLE_REPACK": "1",
+          "GGML_CPU_DISABLE_TILED_FA": "1",
+          "GGML_CPU_DISABLE_TILED_MM": "1",
+          "GGML_CPU_DISABLE_TILED_MMID": "1"
+        },
+        "exact_controls": {
+          "GGML_VK_BATCH_INVARIANT_MM": "1",
+          "GGML_VK_FA_FIXED_SPLIT_K": "4",
+          "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1"
+        },
+        "inherited_diagnostic_env": {
+          "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ": "1"
+        },
+        "polarislike": {
+          "GGML_VK_DISABLE_BFLOAT16": "1",
+          "GGML_VK_DISABLE_COOPMAT": "1",
+          "GGML_VK_DISABLE_COOPMAT2": "1",
+          "GGML_VK_DISABLE_F16": "1",
+          "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT": "1"
+        },
+        "streaming": {
+          "LLAMA_BOOM_EXPERT_STREAM_PIPELINE": "1",
+          "LLAMA_BOOM_IO_FAIL_CLOSED": "1",
+          "LLAMA_BOOM_SPEC_DIAG": "1",
+          "LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM": "1",
+          "LLAMA_BOOM_STREAM_EXPERTS": "1",
+          "LLAMA_SERVER_SPEC_ADAPTIVE": "0"
+        }
+      },
+      "exact_tokens_vs_nospec": {
+        "nmax1p05": [
+          true,
+          true
+        ],
+        "nmax1p08": [
+          true,
+          true
+        ]
+      },
+      "metrics": {
+        "nmax1p05": {
+          "accepted_decode_tps": 7.614361764990021,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 7.318974318938944,
+              "accepted_draft_tokens": 19.0,
+              "case": "math",
+              "draft_tokens": 25.0,
+              "read_bytes_per_accepted_output": 130816928.0
+            },
+            {
+              "accepted_decode_tps_server": 7.934595132324252,
+              "accepted_draft_tokens": 22.0,
+              "case": "code",
+              "draft_tokens": 24.0,
+              "read_bytes_per_accepted_output": 95224725.33333333
+            }
+          ],
+          "draft_accepted": 41.0,
+          "draft_generated": 49.0,
+          "process_read_MiB_per_accepted_output": 107.78505961100261
+        },
+        "nmax1p08": {
+          "accepted_decode_tps": 4.010319219738925,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 7.469463897902388,
+              "accepted_draft_tokens": 19.0,
+              "case": "math",
+              "draft_tokens": 22.0,
+              "read_bytes_per_accepted_output": 129266965.33333333
+            },
+            {
+              "accepted_decode_tps_server": 2.74096509380953,
+              "accepted_draft_tokens": 21.0,
+              "case": "code",
+              "draft_tokens": 21.0,
+              "read_bytes_per_accepted_output": 92942037.33333333
+            }
+          ],
+          "draft_accepted": 40.0,
+          "draft_generated": 43.0,
+          "process_read_MiB_per_accepted_output": 105.95750935872395
+        },
+        "nospec": {
+          "accepted_decode_tps": 6.893388787773887,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 6.8676552751819395,
+              "accepted_draft_tokens": 0.0,
+              "case": "math",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 117741024.0
+            },
+            {
+              "accepted_decode_tps_server": 6.919315875707176,
+              "accepted_draft_tokens": 0.0,
+              "case": "code",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 91645685.33333333
+            }
+          ],
+          "draft_accepted": 0.0,
+          "draft_generated": 0.0,
+          "process_read_MiB_per_accepted_output": 99.84336344401042
+        }
+      },
+      "raw_sha256": "70aad6284f62adfe0382d0226b8a2b63d723097f5bacea7164fce55850e90316"
+    },
+    "cache3584_ub2_nmax1p05_n48_mathcode": {
+      "environment": {
+        "cpu_reference_compatible": {
+          "GGML_CPU_DISABLE_LLAMAFILE": "1",
+          "GGML_CPU_DISABLE_REPACK": "1",
+          "GGML_CPU_DISABLE_TILED_FA": "1",
+          "GGML_CPU_DISABLE_TILED_MM": "1",
+          "GGML_CPU_DISABLE_TILED_MMID": "1"
+        },
+        "exact_controls": {
+          "GGML_VK_BATCH_INVARIANT_MM": "1",
+          "GGML_VK_FA_FIXED_SPLIT_K": "4",
+          "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1"
+        },
+        "inherited_diagnostic_env": {
+          "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ": "1"
+        },
+        "polarislike": {
+          "GGML_VK_DISABLE_BFLOAT16": "1",
+          "GGML_VK_DISABLE_COOPMAT": "1",
+          "GGML_VK_DISABLE_COOPMAT2": "1",
+          "GGML_VK_DISABLE_F16": "1",
+          "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT": "1"
+        },
+        "streaming": {
+          "LLAMA_BOOM_EXPERT_STREAM_PIPELINE": "1",
+          "LLAMA_BOOM_IO_FAIL_CLOSED": "1",
+          "LLAMA_BOOM_SPEC_DIAG": "1",
+          "LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM": "1",
+          "LLAMA_BOOM_STREAM_EXPERTS": "1",
+          "LLAMA_SERVER_SPEC_ADAPTIVE": "0"
+        }
+      },
+      "exact_tokens_vs_nospec": {
+        "nmax1": [
+          true,
+          true
+        ]
+      },
+      "metrics": {
+        "nmax1": {
+          "accepted_decode_tps": 7.617466087993159,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 7.016596003697746,
+              "accepted_draft_tokens": 19.0,
+              "case": "math",
+              "draft_tokens": 25.0,
+              "read_bytes_per_accepted_output": 130816928.0
+            },
+            {
+              "accepted_decode_tps_server": 8.33088613553102,
+              "accepted_draft_tokens": 22.0,
+              "case": "code",
+              "draft_tokens": 24.0,
+              "read_bytes_per_accepted_output": 95224725.33333333
+            }
+          ],
+          "draft_accepted": 41.0,
+          "draft_generated": 49.0,
+          "process_read_MiB_per_accepted_output": 107.78505961100261
+        },
+        "nospec": {
+          "accepted_decode_tps": 6.35684002277073,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 6.0444174012732566,
+              "accepted_draft_tokens": 0.0,
+              "case": "math",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 117741024.0
+            },
+            {
+              "accepted_decode_tps_server": 6.703319861056937,
+              "accepted_draft_tokens": 0.0,
+              "case": "code",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 91645685.33333333
+            }
+          ],
+          "draft_accepted": 0.0,
+          "draft_generated": 0.0,
+          "process_read_MiB_per_accepted_output": 99.84336344401042
+        }
+      },
+      "raw_sha256": "dbc308255e37f0704d33a3bfd08e6b83e2e40e876eb8a45f3982298b4d64632d"
+    },
+    "cache3584_ub4_nmax1_n48_mathcode": {
+      "environment": {
+        "cpu_reference_compatible": {
+          "GGML_CPU_DISABLE_LLAMAFILE": "1",
+          "GGML_CPU_DISABLE_REPACK": "1",
+          "GGML_CPU_DISABLE_TILED_FA": "1",
+          "GGML_CPU_DISABLE_TILED_MM": "1",
+          "GGML_CPU_DISABLE_TILED_MMID": "1"
+        },
+        "exact_controls": {
+          "GGML_VK_BATCH_INVARIANT_MM": "1",
+          "GGML_VK_FA_FIXED_SPLIT_K": "4",
+          "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1"
+        },
+        "inherited_diagnostic_env": {
+          "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ": "1"
+        },
+        "polarislike": {
+          "GGML_VK_DISABLE_BFLOAT16": "1",
+          "GGML_VK_DISABLE_COOPMAT": "1",
+          "GGML_VK_DISABLE_COOPMAT2": "1",
+          "GGML_VK_DISABLE_F16": "1",
+          "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT": "1"
+        },
+        "streaming": {
+          "LLAMA_BOOM_EXPERT_STREAM_PIPELINE": "1",
+          "LLAMA_BOOM_IO_FAIL_CLOSED": "1",
+          "LLAMA_BOOM_SPEC_DIAG": "1",
+          "LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM": "1",
+          "LLAMA_BOOM_STREAM_EXPERTS": "1",
+          "LLAMA_SERVER_SPEC_ADAPTIVE": "0"
+        }
+      },
+      "exact_tokens_vs_nospec": {
+        "nmax1": [
+          true,
+          true
+        ]
+      },
+      "metrics": {
+        "nmax1": {
+          "accepted_decode_tps": 7.790891814458938,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 7.618850496407792,
+              "accepted_draft_tokens": 19.0,
+              "case": "math",
+              "draft_tokens": 27.0,
+              "read_bytes_per_accepted_output": 133521770.66666667
+            },
+            {
+              "accepted_decode_tps_server": 7.970882366714393,
+              "accepted_draft_tokens": 22.0,
+              "case": "code",
+              "draft_tokens": 25.0,
+              "read_bytes_per_accepted_output": 96774677.33333333
+            }
+          ],
+          "draft_accepted": 41.0,
+          "draft_generated": 52.0,
+          "process_read_MiB_per_accepted_output": 109.81390380859375
+        },
+        "nospec": {
+          "accepted_decode_tps": 6.9840667973608666,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 6.71883468531218,
+              "accepted_draft_tokens": 0.0,
+              "case": "math",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 117712512.0
+            },
+            {
+              "accepted_decode_tps_server": 7.271100088661977,
+              "accepted_draft_tokens": 0.0,
+              "case": "code",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 91955680.0
+            }
+          ],
+          "draft_accepted": 0.0,
+          "draft_generated": 0.0,
+          "process_read_MiB_per_accepted_output": 99.97758483886719
+        }
+      },
+      "raw_sha256": "21bf60885f8697b74289d1590fc6e3dffe8aa26b80423bdadeca98ca6f453d1c"
+    },
+    "cache3584_ub4_nmax2_n16": {
+      "environment": {
+        "cpu_reference_compatible": {
+          "GGML_CPU_DISABLE_LLAMAFILE": "1",
+          "GGML_CPU_DISABLE_REPACK": "1",
+          "GGML_CPU_DISABLE_TILED_FA": "1",
+          "GGML_CPU_DISABLE_TILED_MM": "1",
+          "GGML_CPU_DISABLE_TILED_MMID": "1"
+        },
+        "exact_controls": {
+          "GGML_VK_BATCH_INVARIANT_MM": "1",
+          "GGML_VK_FA_FIXED_SPLIT_K": "4",
+          "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1"
+        },
+        "inherited_diagnostic_env": {
+          "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ": "1"
+        },
+        "polarislike": {
+          "GGML_VK_DISABLE_BFLOAT16": "1",
+          "GGML_VK_DISABLE_COOPMAT": "1",
+          "GGML_VK_DISABLE_COOPMAT2": "1",
+          "GGML_VK_DISABLE_F16": "1",
+          "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT": "1"
+        },
+        "streaming": {
+          "LLAMA_BOOM_EXPERT_STREAM_PIPELINE": "1",
+          "LLAMA_BOOM_IO_FAIL_CLOSED": "1",
+          "LLAMA_BOOM_SPEC_DIAG": "1",
+          "LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM": "1",
+          "LLAMA_BOOM_STREAM_EXPERTS": "1",
+          "LLAMA_SERVER_SPEC_ADAPTIVE": "0"
+        }
+      },
+      "exact_tokens_vs_nospec": {
+        "nmax2": [
+          true
+        ]
+      },
+      "metrics": {
+        "nmax2": {
+          "accepted_decode_tps": 5.202834113812647,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 5.202834113812647,
+              "accepted_draft_tokens": 7.0,
+              "case": "math",
+              "draft_tokens": 16.0,
+              "read_bytes_per_accepted_output": 281443008.0
+            }
+          ],
+          "draft_accepted": 7.0,
+          "draft_generated": 16.0,
+          "process_read_MiB_per_accepted_output": 268.40496826171875
+        },
+        "nospec": {
+          "accepted_decode_tps": 6.875238484834942,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 6.875238484834942,
+              "accepted_draft_tokens": 0.0,
+              "case": "math",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 228181536.0
+            }
+          ],
+          "draft_accepted": 0.0,
+          "draft_generated": 0.0,
+          "process_read_MiB_per_accepted_output": 217.61087036132812
+        }
+      },
+      "raw_sha256": "0632e75e29cb8eb19d5da9a9251cd7f7385548b5a58d10590402069d261767d3"
+    },
+    "cache3584_ub4_nmax2_n48_mathcode": {
+      "environment": {
+        "cpu_reference_compatible": {
+          "GGML_CPU_DISABLE_LLAMAFILE": "1",
+          "GGML_CPU_DISABLE_REPACK": "1",
+          "GGML_CPU_DISABLE_TILED_FA": "1",
+          "GGML_CPU_DISABLE_TILED_MM": "1",
+          "GGML_CPU_DISABLE_TILED_MMID": "1"
+        },
+        "exact_controls": {
+          "GGML_VK_BATCH_INVARIANT_MM": "1",
+          "GGML_VK_FA_FIXED_SPLIT_K": "4",
+          "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1"
+        },
+        "inherited_diagnostic_env": {
+          "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ": "1"
+        },
+        "polarislike": {
+          "GGML_VK_DISABLE_BFLOAT16": "1",
+          "GGML_VK_DISABLE_COOPMAT": "1",
+          "GGML_VK_DISABLE_COOPMAT2": "1",
+          "GGML_VK_DISABLE_F16": "1",
+          "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT": "1"
+        },
+        "streaming": {
+          "LLAMA_BOOM_EXPERT_STREAM_PIPELINE": "1",
+          "LLAMA_BOOM_IO_FAIL_CLOSED": "1",
+          "LLAMA_BOOM_SPEC_DIAG": "1",
+          "LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM": "1",
+          "LLAMA_BOOM_STREAM_EXPERTS": "1",
+          "LLAMA_SERVER_SPEC_ADAPTIVE": "0"
+        }
+      },
+      "exact_tokens_vs_nospec": {
+        "nmax2": [
+          true,
+          true
+        ]
+      },
+      "metrics": {
+        "nmax2": {
+          "accepted_decode_tps": 6.787153727900745,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 6.275719828332914,
+              "accepted_draft_tokens": 26.0,
+              "case": "math",
+              "draft_tokens": 42.0,
+              "read_bytes_per_accepted_output": 139073546.66666666
+            },
+            {
+              "accepted_decode_tps_server": 7.389341152487829,
+              "accepted_draft_tokens": 29.0,
+              "case": "code",
+              "draft_tokens": 34.0,
+              "read_bytes_per_accepted_output": 96774677.33333333
+            }
+          ],
+          "draft_accepted": 55.0,
+          "draft_generated": 76.0,
+          "process_read_MiB_per_accepted_output": 112.46119689941406
+        },
+        "nospec": {
+          "accepted_decode_tps": 6.598632474661079,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 6.6270516247321565,
+              "accepted_draft_tokens": 0.0,
+              "case": "math",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 117712512.0
+            },
+            {
+              "accepted_decode_tps_server": 6.5704560266070615,
+              "accepted_draft_tokens": 0.0,
+              "case": "code",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 91955680.0
+            }
+          ],
+          "draft_accepted": 0.0,
+          "draft_generated": 0.0,
+          "process_read_MiB_per_accepted_output": 99.97758483886719
+        }
+      },
+      "raw_sha256": "6009dc49563592e1d47004e74543468ca214cfcb5f226b53ae7f6f7093d9e54b"
+    },
+    "cache3584_ub4_nmax2adaptive_n48_mathcode": {
+      "environment": {
+        "cpu_reference_compatible": {
+          "GGML_CPU_DISABLE_LLAMAFILE": "1",
+          "GGML_CPU_DISABLE_REPACK": "1",
+          "GGML_CPU_DISABLE_TILED_FA": "1",
+          "GGML_CPU_DISABLE_TILED_MM": "1",
+          "GGML_CPU_DISABLE_TILED_MMID": "1"
+        },
+        "exact_controls": {
+          "GGML_VK_BATCH_INVARIANT_MM": "1",
+          "GGML_VK_FA_FIXED_SPLIT_K": "4",
+          "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1"
+        },
+        "inherited_diagnostic_env": {
+          "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ": "1"
+        },
+        "polarislike": {
+          "GGML_VK_DISABLE_BFLOAT16": "1",
+          "GGML_VK_DISABLE_COOPMAT": "1",
+          "GGML_VK_DISABLE_COOPMAT2": "1",
+          "GGML_VK_DISABLE_F16": "1",
+          "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT": "1"
+        },
+        "streaming": {
+          "LLAMA_BOOM_EXPERT_STREAM_PIPELINE": "1",
+          "LLAMA_BOOM_IO_FAIL_CLOSED": "1",
+          "LLAMA_BOOM_SPEC_DIAG": "1",
+          "LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM": "1",
+          "LLAMA_BOOM_STREAM_EXPERTS": "1",
+          "LLAMA_SERVER_SPEC_ADAPTIVE": "1"
+        }
+      },
+      "exact_tokens_vs_nospec": {
+        "nmax2": [
+          true,
+          true
+        ]
+      },
+      "metrics": {
+        "nmax2": {
+          "accepted_decode_tps": 7.583795010020879,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 6.797256117636713,
+              "accepted_draft_tokens": 26.0,
+              "case": "math",
+              "draft_tokens": 36.0,
+              "read_bytes_per_accepted_output": 134141738.66666667
+            },
+            {
+              "accepted_decode_tps_server": 8.576180694409777,
+              "accepted_draft_tokens": 29.0,
+              "case": "code",
+              "draft_tokens": 33.0,
+              "read_bytes_per_accepted_output": 96126517.33333333
+            }
+          ],
+          "draft_accepted": 55.0,
+          "draft_generated": 69.0,
+          "process_read_MiB_per_accepted_output": 109.80046081542969
+        },
+        "nospec": {
+          "accepted_decode_tps": 7.353770841333431,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 7.218624773778826,
+              "accepted_draft_tokens": 0.0,
+              "case": "math",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 117712512.0
+            },
+            {
+              "accepted_decode_tps_server": 7.494073826931547,
+              "accepted_draft_tokens": 0.0,
+              "case": "code",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 91955680.0
+            }
+          ],
+          "draft_accepted": 0.0,
+          "draft_generated": 0.0,
+          "process_read_MiB_per_accepted_output": 99.97758483886719
+        }
+      },
+      "raw_sha256": "0242c32d381ad93d7905714623c0ddb204006585d4fd0d6a2fd9f4b03fad4ffa"
+    }
+  },
+  "schema": "boom-mtp-width-scaling-v1",
+  "shape": "denseC splithead integrated MTP, cache3584MiB, c1024, strict t2/b2 or b4/ub4, parallel read+pipeline, fixed adaptive off unless labeled, math+code greedy n48, one repeat",
+  "status": "MEASURED_T4_LINUX_DIAGNOSTIC_NOT_RX570_PROOF"
+}

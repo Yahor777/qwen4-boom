@@ -591,3 +591,14 @@ Unit normalization note: owner contract uses exactly `14,000,000B/accepted-token
 
 
 `build.ps1` defaults now point at validated v13 patch/manifest rather than stale v9, while preserving exact sha256/tree-manifest enforcement. The owner handoff's explicit v13 arguments remain valid and now match defaults. PowerShell parser validation remains 20/20 PASS after this edit.
+
+## Coordinator MTP width/confidence scaling — 2026-12-13 late
+
+Coordinator measured integrated-MTP width and draft-confidence economics directly on the v13 Vulkan binary at cache3584MiB, c1024, math+code greedy n48, exact production streaming env (`pipeline=1`, `parallel_read=1`), fixed width where stated. Artifact `results/boom_final/mtp_width_scaling/MTP_WIDTH_SCALING_CACHE3584.json` sha256 `11d42089fb3f785d9747f33ef3f10ca4270a40b54ab9971df90b22e6d707d76d`; raw per-run artifacts are preserved under `results/boom_final/mtp_width_scaling/raw/`.
+
+Findings:
+- Fixed `nmax1` remains the strongest measured width. In ub4/b4 probes fixed nmax1 was `1.115524x` its same-run nospec control, while fixed nmax2 was only `1.028570x` and adaptive nmax2 `1.031280x`; wider width also carried higher process-read bytes (`1.098-1.125x` within their runs). Runtime review had already shown batch-wide expert dedup is exact, so this is structural width economics, not a cache-layer duplication defect.
+- Direct owner-shaped ub2/b2 confidence-gate A/B: `pmin0.5` versus `pmin0` is exact-token preserving on the two prompts, accepted decode `7.250634 -> 7.515273 tok/s` (`1.036499x`), process read `114.556715 -> 113.020827 MiB/output` (`0.986593x`), draft generated `52 -> 49` while accepted drafts stayed `41`. Process VRAM remained `5183MiB` and VmHWM about `1.34GB` in both arms.
+- Do not use `pmin0.8`: in the high-confidence A/B it reduced generated drafts further (`43` vs `49`) but accepted decode collapsed to `4.010319` vs `7.614362 tok/s` for pmin0.5 because low-confidence positions still pay draft overhead without supplying usable speculation; code was the catastrophic case (`2.68 tok/s` in that one run). This is a boundary result, not an owner instruction.
+
+Decision: owner optional integrated-MTP arm now uses fixed `nmax1/nmin1/pmin0.5`; this remains a T4/Linux diagnostic improvement, not RX570 proof and not strict release evidence. Higher-bit blk40 draft quantization is under cheap offline/external-draft screening before any 19GB rewrite.
