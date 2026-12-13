@@ -1,0 +1,65 @@
+{
+ "artifact": "split_head_diagnostic_validation.json",
+ "scope": "bounded contiguous-prefix split-head diagnostic implementation (coordinator 15:48 lane)",
+ "not_target_hardware_evidence": true,
+ "halves": {
+  "surgery_tool": {
+   "path": "runtime/boom_final/tools/split_head_surgery.py",
+   "sha256": "5fa5cbfb4ab62992f20861175ae7bec08c32fd89ecc20a24641251eaef7ed4a5",
+   "properties": [
+    "hi rows copied byte-exact from q5_K source",
+    "lo rows requantized q4_K via exact ggml reference (q4k_helper links libggml)",
+    "output.weight removed; all other tensors byte-preserved (verified embd sha equality)",
+    "offsets 32B-aligned",
+    "header/KV byte-preserved"
+   ],
+   "fixture_result": {
+    "src_sha256": "2b06f43351db5984576e378e94afb9190be081b38746012276bb66b44131dd5e",
+    "dst_sha256": "ef4722bebafd5dafcd9291f20c341b64695a32c3efa6fe153bcf77ed0c444dad",
+    "split_row": 64,
+    "hi_sha256": "c9be02556096bc29b375a2b41f2c7800eeb0c0fa7684a154488401097d28f5bb",
+    "lo_q4k_sha256": "67b6b8efcb9c8d8ec932390ca0d6f249542e7da65cdcc83aae7723ff3db3a5ba",
+    "delta_bytes": -110528,
+    "hi_byte_exact_copy": true
+   }
+  },
+  "runtime": {
+   "patch": "split_head_runtime.patch",
+   "patch_sha256": "32859421dfe65b9d17c8006f137ff9ed2dbbfb8753ecb99c35d295a1dd1e02a0",
+   "files": [
+    "src/llama-arch.h",
+    "src/llama-arch.cpp",
+    "src/llama-model.h",
+    "src/models/qwen4exp.cpp"
+   ],
+   "mechanism": "detect output_hi.weight+output_lo.weight; two mul_mats; ggml_concat dim0 (vocab rows, exact token order); fail-closed on missing lo, n_embd mismatch, row-sum mismatch, output.weight coexistence; no scatter; standard output.path unchanged; MTP path identical construction (both call sites)",
+   "linux_compile": "PASS (cmake --build --target llama rc=0)",
+   "vulkan_compile": "NOT TESTED - build tree has no Vulkan backend enabled on this VM"
+  }
+ },
+ "validation": {
+  "structural_parse": "PASS: 70 tensors, no misaligned offsets, embd payload sha byte-identical across src/dst",
+  "hi_byte_equality": "PASS (hash-verified)",
+  "lo_reference_quant": "PASS by construction: quantize_row_q4_K_ref from linked libggml, hash recorded",
+  "logits_comparison": {
+   "method": "same prompt decode, CPU backend, baseline F32-output fixture vs split q5k/q4low",
+   "note": "split output is quantized vs F32 baseline, so exact equality impossible by design; validation checks quant-noise boundedness and row-mapping correctness",
+   "maxabs_diff": 0.0074121244,
+   "meanabs_diff": 0.0018514012,
+   "hi_region_rows_0_63_maxabs": 0.0037260056,
+   "lo_region_rows_64_127_maxabs": 0.0074121244,
+   "argmax_baseline": 118,
+   "argmax_split": 118,
+   "row_mapping_evidence": "hi(q5_K) error < lo(q4_K) error consistent with quant-noise ordering q5k<q4k; a scatter/misorder would produce uniform large errors - PASS",
+   "greedy_generation_8_tokens": "IDENTICAL baseline vs split: 757672465751d66"
+  },
+  "baseline_standard_model": "PASS unchanged (no split tensors -> standard path, runs and matches)",
+  "determinism": "seeded greedy outputs reproducible"
+ },
+ "limitations": [
+  "fixture vocab 128 rows split 64/64 - production shape [2048,248320] split at 65536 untested at scale but code paths shape-generic",
+  "fixture output converted F32->q5_K first (conversion path); production surgery consumes q5_K directly",
+  "no Vulkan compile evidence",
+  "logits equality vs rowwise reference indirect (no hidden-state extraction); quant-noise asymmetry used instead"
+ ]
+}
