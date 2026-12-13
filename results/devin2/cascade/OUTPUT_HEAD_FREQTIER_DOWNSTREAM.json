@@ -101,5 +101,43 @@
    "q8eff.f16": "89b8849db04ff3b4f66df18717d969896eea9bfe5ae86300f0ff748234d6b194",
    "packed_q8.bin": "03fb613e3708a84af8d3de14e85ed970e5b13b2b35f69f5a543eefcce033a2d9"
   }
+ },
+ "contiguous_prefix_variants": {
+  "motivation": "coordinator frequency-geometry insight: H16384 rows 96.6% concentrated in token IDs <32768 \u2014 contiguous prefix splits implementable by concatenated output segments, avoiding arbitrary row-scatter runtime support",
+  "construction": "identical F16-effective diagnostic; rows [0,H) exact production-Q5 dequant, rows [H,248320) implementation-accurate q3_K roundtrip",
+  "results_downstream_mean_kld_delta": {
+   "prefix32768": {
+    "bytes": 235823104,
+    "mean_delta": 0.00561,
+    "per_domain": {
+     "english": 0.0022,
+     "json_tool": 0.0,
+     "math": 0.0002,
+     "polish": 0.0069,
+     "python_code": 0.0034,
+     "russian": 0.0209
+    }
+   },
+   "prefix65536": {
+    "bytes": 253124608,
+    "mean_delta": 0.00375,
+    "per_domain": {
+     "english": -0.0001,
+     "json_tool": -0.0002,
+     "math": -0.0004,
+     "polish": 0.0012,
+     "python_code": 0.0009,
+     "russian": 0.0211
+    }
+   },
+   "byte_derivation": "q3 uniform base 218521600 + 528B/row upgrade delta (q5_K 1408B - q3_K 880B per 2048-col row)"
+  },
+  "key_findings": [
+   "prefix32768 (+0.0056) BEATS freqtier16384 (+0.0060) despite simpler implementation \u2014 frequency-scatter complexity buys nothing measurable downstream",
+   "prefix65536 (+0.0038) best quality-cost point measured among all compressed variants; both prefixes strictly dominate uniform q4 (286MB +0.0084) on bytes AND quality",
+   "russian delta flat +0.017-0.021 across ALL variants including prefix65536 with 26% vocab exact \u2014 cyrillic target rows evidently sit above ID 65536 or cost is non-local; prefix structure cannot fix RU tails, needs targeted row analysis or corpus-balanced protection",
+   "implementation conclusion: split-head runtime does NOT need arbitrary scatter \u2014 contiguous two-segment concatenation suffices for the best measured quality/byte tradeoff"
+  ],
+  "verdict_update": "implement contiguous-prefix split head (prefix32768 or prefix65536 by budget) in preference to frequency scatter; component-level Pareto win, full-candidate walls unchanged"
  }
 }
