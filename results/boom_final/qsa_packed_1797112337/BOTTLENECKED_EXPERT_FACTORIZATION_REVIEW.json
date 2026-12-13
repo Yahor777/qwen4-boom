@@ -1,0 +1,36 @@
+{
+ "artifact": "BOTTLENECKED_EXPERT_FACTORIZATION_REVIEW.json",
+ "scope": "runtime expressibility review of shared-A + per-expert-B bottlenecked factorization in pinned llama.cpp/ggml/Vulkan; design only, no implementation, no quality claims",
+ "verdict": "CONDITIONAL GO for p512/p768 with original-shaped down or r256-aligned bottleneck; NO-GO for r96/128/192 in k-quants and NO-GO for p384 in k-quants - hard 256-superblock alignment constraint, not a soft limitation",
+ "expressibility": {
+  "kernels": "ZERO kernel changes needed. expert weights remain uniform-shape 3D tensors {in_dim, out_dim, n_expert}; ggml_mul_mat_id is shape-generic over ne0/ne1 - input dim p instead of 2048 is invisible to the kernel. Vulkan mm_id already exercised in production path. bottleneck down (b) is a second chained mul_mat_id pair - same machinery, one extra intermediate activation buffer of dim r per token-expert",
+  "graph_wiring": "moderate and localized: shared A computed once per token per layer (plain mul_mat on hidden state, before expert dispatch), its p-dim output feeds the existing mm_id expert input path in place of the raw hidden state. router input UNCHANGED (still original h) - wiring detail that must be preserved exactly. all changes inside qwen4exp.cpp build path + loader tensor wiring",
+  "cache_and_streaming": "unchanged mechanisms, direct multiplicative win: cache slots are opaque expert-sized payloads keyed per expert; payload layout per expert in GGUF (contiguous B+D+C ranges per layer) is controlled at conversion time exactly as today. smaller payload = proportionally fewer miss bytes, same hit semantics, same coalesced-read path. no cache redesign",
+  "residency": "shared A must be resident every token: 2048 x p per layer x 40 layers. bf16 p512 = 80MiB total, p768 = 120MiB; quantizable. charged against VRAM/RAM placement budget not streaming bytes"
+ },
+ "alignment_blockers_exact": {
+  "kquant_constraint": "all k-quants (q3_K production included) use QK_K=256 superblocks along ne0 (the input dim of each projection); ggml requires ne0 divisible by block size",
+  "p384": "B_e input dim p=384 not divisible by 256 -> cannot k-quant B. fallback q8_0/q4_0 (block 32) costs ~2x bytes per weight vs q3_K - erases much of the factorization win. NO-GO for k-quant shape family",
+  "p512_p768": "GO - exact multiples of 256",
+  "r96_r128_r192": "C_e input dim r must be 256-aligned for k-quants -> ALL THREE FAIL. r128/192 representable in legacy quants (block 32) at q8_0 ~1.0B/weight vs q3_K 0.43B/weight - byte math degrades severely. minimum k-quant-compatible bottleneck is r256",
+  "D_e": "input dim 512 always aligned regardless of r - no constraint"
+ },
+ "byte_estimates_per_expert": {
+  "assumptions": "q3_K ~0.4297 B/weight (110B/256w); q8_0 ~1.0 +overhead; gate/up fused out=1024, hidden=512, embd=2048",
+  "baseline_today": "gate_up 901,120 + down 450,560 = 1,351,680B",
+  "p512_original_down": "B 512x1024=524,288w -> 225,280B + down 450,560 = 675,840B = 2.00x reduction",
+  "p768_original_down": "B 337,920 + 450,560 = 788,480B = 1.71x",
+  "p512_down_r256_kquant": "D 512x256 + C 256x2048 = 655,360w -> 281,560B; total 506,840B = 2.67x (note: MORE down weights than original - 655k vs 1048k is fewer actually: original down 1,048,576w; r256 factorized 655,360w = still fewer)",
+  "p512_down_r128_legacy_q8": "D+C = 327,680w but q8_0 ~1.06B/w -> ~347kB; total ~572kB = 2.36x with worse quant quality surface; marginal gain vs r256 for double quality risk",
+  "verdict": "the dominant win is B replacing gate_up (4x on that component alone); bottlenecked down adds little beyond r256 alignment and is where the quality/byte trade is worst - recommend first diagnostic with original-shaped down"
+ },
+ "compute": "strictly reduced per expert (p<2048 input); shared A adds 2048xp MACs/token/layer once - negligible vs expert compute. no Vulkan pipeline changes",
+ "patch_size_estimate": "qwen4exp.cpp graph rewiring ~100-150 lines; loader tensor creation/wiring ~40 lines; GGUF conversion/factorization tooling is OFFLINE quality-lane scope and larger; no ggml/Vulkan/kernel changes. diagnostic patch feasible in one bounded lane once factorized artifact exists",
+ "blockers_ordered": [
+  "1. quality lane must produce factorized weights - runtime cannot invent them",
+  "2. k-quant alignment eliminates p384 and r96/128/192 configs outright",
+  "3. conversion must emit per-expert contiguous streaming layout for B/D/C matching loader expectations",
+  "4. router wiring must stay on original h - easy to get subtly wrong"
+ ],
+ "limitations": "static design review; no quality assessment; byte math at nominal quant rates excluding scale-metadata padding (<1%)"
+}
