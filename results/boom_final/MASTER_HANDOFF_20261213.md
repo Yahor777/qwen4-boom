@@ -23,7 +23,7 @@ Owner evidence `results/boom_final/OWNER_PACER_TARGET_EVIDENCE_V1.json` and copi
 - additive final tree manifest sha256: `cced9be683576bd283460acca6179bcc85289f7afc778b710a9b519bf40e0108`
 - target model sha256: `1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1`
 
-Known v3 gap: the pacer covers `llama_file` buffered/direct Windows reads, including streamed expert reads that go through `llama_file`, and v3 adds a periodic/atexit aggregate `LLAMA_BOOM_IO_RATE_LEDGER` with read and llama_file write workload counters; Linux syntax validation passes. It still does not prove coverage of GGUF metadata parsing or mmap/page-fault traffic, and the ledger has not yet been validated in a Windows target run. Treat v3 as a reproducible diagnostic baseline, not final paced-I/O closure.
+Known v3 gap: the pacer covers `llama_file` buffered/direct Windows reads, including streamed expert reads that go through `llama_file`, and v3 adds a periodic/atexit aggregate `LLAMA_BOOM_IO_RATE_LEDGER` with read and llama_file write workload counters; Linux full CPU-only `llama-server`/`llama-cli` compile passes, and a Linux direct-I/O unit control emitted parseable JSON with exact 8192 read + 8192 write byte accounting (`results/boom_final/PACED_IO_VALIDATION_V3_LINUXCPU.json`). It still does not prove coverage of GGUF metadata parsing or mmap/page-fault traffic, and the ledger/pacer have not yet been validated in a Windows target run. Treat v3 as a reproducible diagnostic baseline, not final paced-I/O closure.
 
 ## Exact pinned Windows build for ChatGPT/KaroX
 
