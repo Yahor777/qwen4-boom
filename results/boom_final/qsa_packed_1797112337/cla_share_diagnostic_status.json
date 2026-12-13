@@ -1,0 +1,19 @@
+{
+ "artifact": "CLA cross-layer KV sharing diagnostic patch - runtime mechanics implemented, measurement protocol ready",
+ "patch": "llama_cla_share_diagnostic.patch",
+ "patch_sha256": "ece1c44573eb86cc0f2ae6469fe7432290b5f83c6431cfaf0f224bb9bdeb7141",
+ "implementation": {
+  "gate": "LLAMA_CLA_ATTN_SHARE env, off by default, canonical behavior unchanged when unset",
+  "memory_wiring": "llama-memory-hybrid.cpp attention cache constructor: reuse callback maps every non-recurrent layer to the first non-recurrent (owner) layer; owner allocates+writes, reusers allocate nothing",
+  "graph_surgery": "qwen4exp.cpp: reuser layers skip wk/wv projections, reshape, rope, norm and cpy_k/cpy_v cache writes entirely; Q projection+rope+gate+wo retained per layer (CLA semantics); dense fallback path fail-closed for reusers",
+  "serialization": "state_write/state_read fail-closed GGML_ASSERT when env set",
+  "compile": "clean build llama-completion target, zero errors"
+ },
+ "measurement_protocol": {
+  "command": "LLAMA_CLA_ATTN_SHARE=1 llama-completion -m MODEL -f prompt -n 16 --seed 1 -c 32768 vs baseline; compare llama_kv_cache size= lines in stderr -v and RSS",
+  "expected": "attention KV allocation drops by factor ~= n_full_attn_layers (10x production, with only owner rows) vs baseline; arithmetic: production 20,480 -> 2,048 B/token/seq f16",
+  " correctness": "graph must complete without assert; outputs will be quality-meaningless with unconverted weights - mechanics only"
+ },
+ "environment_blocker": "/tmp wipe on VM restart destroyed the synthetic test checkpoints and prompts (they were regenerable but generation pipeline cost is significant); measurement requires either synthetic regeneration or running on coordinator VM which has intact production artifact + build - measurement delegated per protocol above",
+ "boundary": "research probe, not integration, no quality/speed claim, not canonical"
+}
