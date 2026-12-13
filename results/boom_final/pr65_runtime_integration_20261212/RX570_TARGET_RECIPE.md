@@ -10,7 +10,7 @@
 - не более 2 physical CPU cores. Пример `--affinity 0,1,2,3 --threads 4` предполагает SMT-pairs `(0,1)` и `(2,3)`; если topology другая, скорректировать logical IDs;
 - никаких параллельных inference/browser-heavy/coordinator jobs;
 - `LLAMA_BOOM_IO_TEST_FAIL_AFTER_READS` и `LLAMA_BOOM_PLE_TEST_FAIL_AFTER_ROWS` не должны быть установлены; `LLAMA_BOOM_PLE_DIRECT_ROWS` не должен быть переопределён в `0` в acceptance/fail-closed configuration;
-- packed QSA в текущем PR65 изначально default ON, но всё ещё НЕ является acceptance path. Pre-fix CPU packed-vs-dense full logits семантически расходились (`current_pr65_qsa/qsa_packed_validation.json`); последующий `llama-qsa-packed-attention-flash-order.patch` доказал CPU exactness только для bounded one-chunk/ubatch<=8 path (`current_pr65_qsa/qsa_flashorder_validation.json`), но target-backend/Vulkan exactness и performance не доказаны. Перед target build обязательно применить canonical PR67 full patch (`llama_cpp_full_local_diff_59b7165.patch`, sha256 `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71`) поверх pristine llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523`, затем worker patch v6 (`llama-pr67-worker-runtime-deltas-v6.patch`, sha256 `b6a3b01d056760fdc00e5adc6e81021ca414548ec03f062ff947255c2f1aac04`; включает v5 CPU_REPACK/fail-closed/QSA fixes/default-off/test harness fixes и добавляет bounded direct-I/O packed-PLE row reads plus process-exit I/O accounting emitted directly to stderr). Проверенная worker compatibility: v6 apply/reverse PASS on canonical tree. В fail-closed mode packed PLE rows автоматически читаются через bounded unbuffered I/O вместо mmap dereference; explicit opt-out `LLAMA_BOOM_PLE_DIRECT_ROWS=0` не является acceptance configuration. Если patch ещё не интегрирован, явно установить `LLAMA_QSA_PACKED_DISABLE=1` и записать это как temporary guard. Не устанавливать `LLAMA_QSA_PACKED_ENABLE`; experimental packed mode допустим только после отдельного target-backend exactness PASS;
+- packed QSA в текущем PR65 изначально default ON, но всё ещё НЕ является acceptance path. Pre-fix CPU packed-vs-dense full logits семантически расходились (`current_pr65_qsa/qsa_packed_validation.json`); последующий `llama-qsa-packed-attention-flash-order.patch` доказал CPU exactness только для bounded one-chunk/ubatch<=8 path (`current_pr65_qsa/qsa_flashorder_validation.json`), но target-backend/Vulkan exactness и performance не доказаны. Перед target build обязательно применить canonical PR67 full patch (`llama_cpp_full_local_diff_59b7165.patch`, sha256 `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71`) поверх pristine llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523`, затем worker patch v6 (`llama-pr67-worker-runtime-deltas-v6.patch`, sha256 `b6a3b01d056760fdc00e5adc6e81021ca414548ec03f062ff947255c2f1aac04`; включает v5 CPU_REPACK/fail-closed/QSA fixes/default-off/test harness fixes и добавляет bounded direct-I/O packed-PLE row reads plus process-exit I/O accounting emitted directly to stderr) и worker patch v8 (`llama-pr67-worker-llamafile-disable-v8.patch`, sha256 `520c47962be3039a9beb4e6479e5cd844fa8729d34ed77b66d387b0be60e6dd1`; добавляет только default-off diagnostic control `GGML_CPU_DISABLE_LLAMAFILE`). Проверенная worker compatibility: v6 apply/reverse PASS on canonical tree; v8 apply/reverse PASS on isolated reconstruction. v7 force-MMID diagnostic не использовать для acceptance/performance. В fail-closed mode packed PLE rows автоматически читаются через bounded unbuffered I/O вместо mmap dereference; explicit opt-out `LLAMA_BOOM_PLE_DIRECT_ROWS=0` не является acceptance configuration. Если patch ещё не интегрирован, явно установить `LLAMA_QSA_PACKED_DISABLE=1` и записать это как temporary guard. Не устанавливать `LLAMA_QSA_PACKED_ENABLE`; experimental packed mode допустим только после отдельного target-backend exactness PASS;
 - не копировать T4-only polarislike env (`GGML_VK_DISABLE_*`) в native RX570 run без необходимости: настоящий RX570 сам определяет available Vulkan features; все feature bits должны быть записаны из `vulkaninfo`/server log.
 
 Canonical production fallback:
@@ -21,7 +21,7 @@ Canonical production fallback:
 
 ## Windows build/runtime artifact layout
 
-Собрать отдельный Windows Vulkan build из того же source state: pristine llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` + canonical PR67 full patch sha256 `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71` + worker runtime deltas v6 sha256 `b6a3b01d056760fdc00e5adc6e81021ca414548ec03f062ff947255c2f1aac04`. Не смешивать DLL от старых builds; после rollback/interface ABI changes обязателен полный rebuild всех executables/tests. Рекомендуемая компоновка каталога `E:\boom-runtime\`:
+Собрать отдельный Windows Vulkan build из того же source state: pristine llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` + canonical PR67 full patch sha256 `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71` + worker runtime deltas v6 sha256 `b6a3b01d056760fdc00e5adc6e81021ca414548ec03f062ff947255c2f1aac04` + worker llamafile-disable v8 sha256 `520c47962be3039a9beb4e6479e5cd844fa8729d34ed77b66d387b0be60e6dd1`. Не смешивать DLL от старых builds; после rollback/interface ABI changes обязателен полный rebuild всех executables/tests. Рекомендуемая компоновка каталога `E:\boom-runtime\`:
 
 - executables: `llama-server.exe`, `llama-completion.exe`;
 - project shared libraries по фактической Windows dependency closure: ожидаемые аналоги Linux artifacts — `llama.dll`, `llama-common.dll`, `llama-server-impl.dll`, `llama-completion-impl.dll`, `mtmd.dll`, `ggml.dll`, `ggml-base.dll`, `ggml-cpu.dll`, `ggml-vulkan.dll`;
@@ -69,6 +69,21 @@ $env:LLAMA_BOOM_PLE_TEST_FAIL_AFTER_ROWS="1"
 ```
 
 В v6 `LLAMA_BOOM_IO_FAIL_CLOSED=1` автоматически включает bounded direct-I/O reads для packed PLE header/q2 ids/rows; production acceptance path не dereference packed-PLE mmap payload. Logical row hook остаётся test-only fault-injection control, а реальные direct-I/O errors проходят через тот же exception/fail-closed path. Это не доказывает отсутствие mmap faults в других lazy tensors и не заменяет target Windows validation.
+
+## CPU batch-invariant exact diagnostic mode
+
+Для CPU-only numerical diagnostics (не acceptance speed mode) использовать default-off controls только когда нужен cross-batch bitwise control:
+
+```powershell
+$env:GGML_CPU_DISABLE_TILED_MMID="1"
+$env:GGML_CPU_DISABLE_TILED_MM="1"
+$env:GGML_CPU_DISABLE_LLAMAFILE="1"
+$env:GGML_CPU_REPACK_BATCH_INVARIANT="1"
+# additionally for ub64/rows64+ control:
+$env:GGML_CPU_DISABLE_TILED_FA="1"
+```
+
+Cloud/Xeon bounded evidence: full-vocabulary forced logits bitwise equal across physical ubatch 1/2/4/8/16/32 for fixed length40 EN/code probe and across ub32/ub64 for long136 probe; EN/code+RU+math ub1/ub32 also bitwise PASS. Это не RX570 evidence и не Vulkan evidence. Не включать эти flags в normal acceptance benchmark без отдельного решения, потому что performance target не доказан; записывать их явно в run metadata.
 
 ## Single-request server benchmark
 

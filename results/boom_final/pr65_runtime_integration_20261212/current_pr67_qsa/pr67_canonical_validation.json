@@ -578,7 +578,12 @@
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_stream_crossub8_ub32_raw.tar.xz",
       "sha256": "4a7b2e08629402aae665de2c95d6c3d36afe2a4afce84664c5f59124c7c2e6de",
       "size_bytes": 9299844
-    }
+    },
+    "cpu_batchinvariant_exact_mode_validation.json": "06e7a95494c248da29bfd043cccb40341fce42638688b1962dfd43940619e711",
+    "cpu_batchinvariant_exact_ub1_32_long136_raw.tar.xz": "5b420d0462e326e58b37d56d3e69b4bcf0c6cab9442ec5780db745e5d2be5ed5",
+    "cpu_batchinvariant_exact_multicase_raw.tar.xz": "a6e7570a5ba5db3d80e81db4a7bcbe3b202d5d2e6ab7bec8903b72f5d534cde3",
+    "cpu_batchinvariant_exact_prefill136_performance.json": "385a23b1e30e6d756fc35095460683b37f172a9d8e243323eead0542f9ad6da3",
+    "cpu_batchinvariant_exact_decode8_performance.json": "a4c02f3285a58e2e65d9e965877a10c1f4cb5130a473959cdd4f05a33341ed3b"
   },
   "fault_injection": {
     "production_exact_fallback_vulkan_canonical": {
@@ -742,9 +747,27 @@
       "delta": "v4 plus test-only LLAMA_BOOM_PLE_TEST_FAIL_AFTER_ROWS injection hook in packed PLE row reads; default behavior unchanged when env unset",
       "apply_reverse": "PASS on canonical PR67 tree",
       "ple_patch_sha256": "83fc66587fcc6fee45a8524cab89294139f48dd33153770455f6ffb284b89a53"
+    },
+    "worker_v6": {
+      "patch": "runtime/boom_final/patches/llama-pr67-worker-runtime-deltas-v6.patch",
+      "sha256": "b6a3b01d056760fdc00e5adc6e81021ca414548ec03f062ff947255c2f1aac04",
+      "delta": "v5 plus bounded direct-I/O packed-PLE q2-id/row reads and process-exit stderr I/O accounting",
+      "apply_reverse": "PASS on canonical PR67 tree"
+    },
+    "worker_v7_diagnostic": {
+      "patch": "runtime/boom_final/patches/llama-pr67-worker-mmid-force-v7.patch",
+      "sha256": "21a22e12727ebf92d85ee13aef09614bc6e4c93cf7938a0efa3f0e0e60e12cea",
+      "delta": "default-off GGML_CPU_TILED_MMID_FORCE diagnostic; performance-negative, not acceleration",
+      "apply_reverse": "PASS"
+    },
+    "worker_v8_llamafile_disable": {
+      "patch": "runtime/boom_final/patches/llama-pr67-worker-llamafile-disable-v8.patch",
+      "sha256": "520c47962be3039a9beb4e6479e5cd844fa8729d34ed77b66d387b0be60e6dd1",
+      "delta": "default-off GGML_CPU_DISABLE_LLAMAFILE control required for rows1/2 CPU batch-invariance diagnostic mode",
+      "apply_reverse": "PASS isolated; reverse-check PASS on canonical reconstruction"
     }
   },
-  "updated_utc": "2026-12-13T02:13:51Z",
+  "updated_utc": "2026-12-13T03:08:58Z",
   "post_v6_batch_invariance": {
     "tiled_fa_ub64_control": "PASS dense/packed byte-identical when GGML_CPU_DISABLE_TILED_FA=1; ub64 mismatch localized to tiled-FA numerical path",
     "selective_mmid_long136": "PASS ub8/ub32 bitwise forced logits when GGML_CPU_DISABLE_TILED_MMID=1; disable MM-only does not fix",
@@ -752,7 +775,13 @@
     "shape_matrix": "disable-MMID only: ub8/16/32 equal, ub4 differs; disable tiled MM+MMID: ub4/8/16/32 all bitwise equal",
     "force_mmid": "PASS ub8/ub32 bitwise but 2.23x slower batch1 decode in single-run CPU probe; default-off diagnostic only",
     "performance_boundary": "force-MMID 2.23x slower batch1 decode/1.64x slower long136 prefill; conservative disable tiled MM+MMID adjacent replicate mean prefill ratio 0.968 vs default, so no large batched-prefill penalty established but no speedup claim",
-    "conservative_cpu_exact_mode": "packed QSA OFF plus disable tiled MM+MMID for ub4-32; disable tiled FA additionally for ub64-class numerical parity; optimized fixed-order kernels not yet implemented",
-    "vulkan_stream_crossbatch": "FAIL bitwise ub8/ub32 full logits on T4 Vulkan polarislike streamed long136 despite matching greedy IDs; target-backend exact verification unresolved"
+    "conservative_cpu_exact_mode": "packed QSA OFF plus disable tiled MM+MMID+llamafile and enable q4_K repack fixed-reduction-order GEMV for ub1-32; add disable tiled FA for rows64/ub64-class numerical parity",
+    "vulkan_stream_crossbatch": "FAIL bitwise ub8/ub32 full logits on T4 Vulkan polarislike streamed long136 despite matching greedy IDs; target-backend exact verification unresolved",
+    "exact_mode_ub1_32_len40": "PASS bitwise full-object equality after removing only .ubatch across ubatch 1/2/4/8/16/32 using disable tiled MM+MMID, disable llamafile, and GGML_CPU_REPACK_BATCH_INVARIANT; normalized sha256 6dd240aaadef59a9383f26e9fc6618b9605a9a4b22312c77a162957ccfae3c1e",
+    "exact_mode_long136_ub64": "PASS ub32/ub64 bitwise object equality with GGML_CPU_DISABLE_TILED_FA=1 added; normalized sha256 1edc43bf7ff3d620f38586a65f80ba07a23cce058367c288d69e8cf86ea952a1",
+    "exact_mode_multicase": "PASS EN/code, RU, math ub1/ub32 bitwise equality; normalized hashes in cpu_batchinvariant_exact_mode_validation.json",
+    "exact_mode_performance": "single-run cloud/Xeon cost control: long136 prefill exact 33.84/33.81 s vs default 36.03/36.81 s; batch1 8 greedy steps exact 2.960 s vs default 3.176 s; no material penalty in probe, no speedup claim",
+    "exact_mode_reference_limit": "bitwise self-consistent across batch shapes but not proven bitwise identical to GGML_CPU_USE_REF; serialized logits differ from default numerics even when generated IDs match",
+    "llamafile_disable_patch": "llama-pr67-worker-llamafile-disable-v8.patch sha256 520c47962be3039a9beb4e6479e5cd844fa8729d34ed77b66d387b0be60e6dd1; default OFF; apply/reverse PASS isolated and reverse-check PASS canonical reconstruction"
   }
 }

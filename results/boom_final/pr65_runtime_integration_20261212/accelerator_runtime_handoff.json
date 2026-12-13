@@ -1,6 +1,6 @@
 {
   "schema": "qwen4-boom.worker-handoff.v1",
-  "created_utc": "2026-12-13T02:13:51Z",
+  "created_utc": "2026-12-13T03:09:03Z",
   "worker_role": "devin4_accelerator_runtime",
   "session_id": "devin-1c076b68861a4585abd183f47bd92d83",
   "branch_or_worktree": "devin/boom-worker-speed-20261212-1407",
@@ -164,6 +164,24 @@
       "cpu_ub64_packed_dense": "GGML_CPU_DISABLE_TILED_FA=1 makes dense/packed longub64 byte-identical; mismatch localized to tiled FA numerical path",
       "force_mmid_control": "PASS ub8/ub32 bitwise but measured 2.23x slower batch1 decode; diagnostic only, default OFF",
       "vulkan_cross_batch": "FAIL bitwise ub8/ub32 full logits on T4 Vulkan polarislike streamed long136; greedy IDs match but every compared logit differs, max abs up to 1.804"
+    },
+    "cpu_batchinvariant_exact_mode": {
+      "status": "PASS bounded CPU cloud evidence",
+      "env_core": [
+        "GGML_CPU_DISABLE_TILED_MMID=1",
+        "GGML_CPU_DISABLE_TILED_MM=1",
+        "GGML_CPU_DISABLE_LLAMAFILE=1",
+        "GGML_CPU_REPACK_BATCH_INVARIANT=1"
+      ],
+      "env_rows64_additional": [
+        "GGML_CPU_DISABLE_TILED_FA=1"
+      ],
+      "len40_shapes": "ub1/2/4/8/16/32 full objects bitwise equal after removing only .ubatch; normalized sha256 6dd240aaadef59a9383f26e9fc6618b9605a9a4b22312c77a162957ccfae3c1e; generated [1103,1973,1608,12760]",
+      "long136": "ub32/ub64 bitwise equal with tiled FA disabled; normalized sha256 1edc43bf7ff3d620f38586a65f80ba07a23cce058367c288d69e8cf86ea952a1; generated [271]",
+      "multicase": "EN/code, RU, math ub1/ub32 bitwise PASS; normalized hashes in artifact",
+      "operator_decomposition": "tiled MMID ub8/32; dense tiled-MM threshold ub4/8+; llamafile row-count GEMM ub1/2; q4_K repack fixed-order GEMV rows1-3 vs multiple-of-four GEMM; tiled FA rows64 boundary",
+      "reference_limit": "self-consistent across batch shapes but not proven bitwise identical to GGML_CPU_USE_REF; serialized logits differ from default numerics even when IDs match",
+      "artifact": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/cpu_batchinvariant_exact_mode_validation.json"
     }
   },
   "draft_acceptance": {
@@ -177,7 +195,8 @@
   },
   "measured_speed": {
     "cold": "canonical exact production fallback cloud/T4 Vulkan polarislike v6 end-to-end 2.0285 accepted tok/s; after TTFT 2.5567 accepted tok/s; non-target single-run diagnostic",
-    "warm": "no separate warm target measurement; strict gates remain unmet"
+    "warm": "no separate warm target measurement; strict gates remain unmet",
+    "cpu_batchinvariant_exact_mode_cost_control": "single adjacent cloud/Xeon runs: long136 prefill exact 33.8429/33.8068 s vs default 36.0313/36.8068 s; batch1 8 greedy steps exact 2.96003 s vs default 3.17552 s. No material penalty in probe; not a speedup claim or target evidence."
   },
   "analytical_traffic_model": {
     "separate_from_measured": true,
@@ -197,7 +216,7 @@
     },
     "subgroup_warning": "T4 subgroup32 is not Polaris/gfx803 wavefront64"
   },
-  "runtime_patch_sha256_or_diff": "b6a3b01d056760fdc00e5adc6e81021ca414548ec03f062ff947255c2f1aac04",
+  "runtime_patch_sha256_or_diff": "canonical PR67 full patch + worker v6 b6a3b01d056760fdc00e5adc6e81021ca414548ec03f062ff947255c2f1aac04 + optional diagnostic v7 21a22e12727ebf92d85ee13aef09614bc6e4c93cf7938a0efa3f0e0e60e12cea + worker v8 llamafile-disable 520c47962be3039a9beb4e6479e5cd844fa8729d34ed77b66d387b0be60e6dd1",
   "long_context_exactness": {
     "status": "UNVERIFIED",
     "tested_context_server_probe": 2048,
@@ -285,16 +304,6 @@
     }
   },
   "artifacts": [
-    {
-      "path": "results/boom_final/pr65_runtime_integration_20261212/DECISION.md",
-      "sha256": "473b41382ceed52c2549096dac17a6cb5abc2b7ee616ac7b58eccb35d200bb87",
-      "size_bytes": 38848
-    },
-    {
-      "path": "results/boom_final/pr65_runtime_integration_20261212/RX570_TARGET_RECIPE.md",
-      "sha256": "81a80cd033ce3570d7531ad0427197835174224d96970663eb39cd9c33b2fc50",
-      "size_bytes": 14291
-    },
     {
       "path": "runtime/boom_final/patches/llama-pr65-worker-runtime-deltas-v2.patch",
       "sha256": "5d8b85e461c84a811826673cf2ef03be23a504ed2ba834b891df82aff83d0d0f",
@@ -469,11 +478,6 @@
       "path": "runtime/boom_final/tools/rewrite_gguf_u32_metadata.py",
       "sha256": "58cfd8ccbaaca8b8a1c9892112b4b81f325d0757a9266d3a99d475bf465c7856",
       "size_bytes": 2160
-    },
-    {
-      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/pr67_canonical_validation.json",
-      "sha256": "7bfcc5ab624f6fc83299c04c1dbbcb109633c74ba1809d697f20366260eca200",
-      "size_bytes": 39765
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/qsa_bench_old_vs_flash.json",
@@ -879,6 +883,51 @@
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_stream_crossub8_ub32_raw.tar.xz",
       "sha256": "4a7b2e08629402aae665de2c95d6c3d36afe2a4afce84664c5f59124c7c2e6de",
       "size_bytes": 9299844
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/cpu_batchinvariant_exact_mode_validation.json",
+      "sha256": "06e7a95494c248da29bfd043cccb40341fce42638688b1962dfd43940619e711",
+      "size_bytes": 10947
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/cpu_batchinvariant_exact_ub1_32_long136_raw.tar.xz",
+      "sha256": "5b420d0462e326e58b37d56d3e69b4bcf0c6cab9442ec5780db745e5d2be5ed5",
+      "size_bytes": 28800624
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/cpu_batchinvariant_exact_multicase_raw.tar.xz",
+      "sha256": "a6e7570a5ba5db3d80e81db4a7bcbe3b202d5d2e6ab7bec8903b72f5d534cde3",
+      "size_bytes": 27591880
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/cpu_batchinvariant_exact_prefill136_performance.json",
+      "sha256": "385a23b1e30e6d756fc35095460683b37f172a9d8e243323eead0542f9ad6da3",
+      "size_bytes": 2507
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/cpu_batchinvariant_exact_decode8_performance.json",
+      "sha256": "a4c02f3285a58e2e65d9e965877a10c1f4cb5130a473959cdd4f05a33341ed3b",
+      "size_bytes": 2064
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/pr67_canonical_validation.json",
+      "sha256": "d63188de693f0434325870363922a9b090161b5f75c39cef36825f03e00090ee",
+      "size_bytes": 42846
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/DECISION.md",
+      "sha256": "2b31e944e5a4e05f3ec8141d857429f004348354ffd8488c6c6392a158ea207e",
+      "size_bytes": 41428
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/RX570_TARGET_RECIPE.md",
+      "sha256": "f3a020bd9714d79d15691093d1b7ae1c5a11c0a9028e3584c1a4650721994310",
+      "size_bytes": 15737
+    },
+    {
+      "path": "runtime/boom_final/patches/llama-pr67-worker-llamafile-disable-v8.patch",
+      "sha256": "520c47962be3039a9beb4e6479e5cd844fa8729d34ed77b66d387b0be60e6dd1",
+      "size_bytes": 1376
     }
   ],
   "hashes": {
@@ -937,7 +986,13 @@
     "batch_invariance_multicase_disablemmid": "eefe529ff9d472b188a0fdbc364d41e2dd7459dbf8357337fbaa41c9851c59e1",
     "batch_invariance_kernel_selection_shapes": "f5118e57573cbfaf51cc9842f8b7bb1742be102c4dbd975518c0bcc6667c4a75",
     "cpu_tiled_mmid_performance_boundary": "126bd60b7608f33b60fb18f3d0f6509f03374fd267613fa553ca83f0e014b6e2",
-    "vulkan_stream_crossbatch_negative": "8485ca2e6ec2654090c82f791403caece677aba36b0a83655efd735105f6282b"
+    "vulkan_stream_crossbatch_negative": "8485ca2e6ec2654090c82f791403caece677aba36b0a83655efd735105f6282b",
+    "llamafile_disable_patch_v8": "520c47962be3039a9beb4e6479e5cd844fa8729d34ed77b66d387b0be60e6dd1",
+    "cpu_batchinvariant_exact_mode_validation": "06e7a95494c248da29bfd043cccb40341fce42638688b1962dfd43940619e711",
+    "cpu_batchinvariant_exact_ub1_32_long136_raw": "5b420d0462e326e58b37d56d3e69b4bcf0c6cab9442ec5780db745e5d2be5ed5",
+    "cpu_batchinvariant_exact_multicase_raw": "a6e7570a5ba5db3d80e81db4a7bcbe3b202d5d2e6ab7bec8903b72f5d534cde3",
+    "cpu_exact_prefill136_performance": "385a23b1e30e6d756fc35095460683b37f172a9d8e243323eead0542f9ad6da3",
+    "cpu_exact_decode8_performance": "a4c02f3285a58e2e65d9e965877a10c1f4cb5130a473959cdd4f05a33341ed3b"
   },
   "train_val_test": {
     "type": "runtime regression/fixed capture only",
@@ -1328,7 +1383,8 @@
     "parity_harness": "runtime/boom_final/tools/run_hostcache_control.py with frozen inputs in results/boom_final/runtime_parity/input_manifest.json; exact invocations preserved in artifact stderr logs",
     "packed_qsa_validation": "see results/boom_final/pr65_runtime_integration_20261212/current_pr65_qsa/qsa_packed_validation.json raw artifact hashes and direct unit-test sources; dense control uses LLAMA_QSA_PACKED_DISABLE=1, packed uses current PR65 default or LLAMA_QSA_PACKED_ENABLE=1 after default-off patch",
     "execution_cost_v6": "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1 GGML_VK_DISABLE_COOPMAT=1 GGML_VK_DISABLE_COOPMAT2=1 GGML_VK_DISABLE_BFLOAT16=1 GGML_VK_DISABLE_F16=1 LLAMA_QSA_PACKED_DISABLE=1 python3 runtime/boom_final/tools/linux_execution_cost_probe.py --server-exe /tmp/pr67-vulkan-build/bin/llama-server --model /home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf --output /tmp/pr67v6final_execution_cost.json --threads 4 --context 2048 --batch 8 --ubatch 8 --gpu-layers all --moe-cache-mib 1024 --max-tokens 256 --extra-server-arg=--fit --extra-server-arg=off",
-    "exactness_matrix": "/tmp/run_pr67_v6_matrix.py using canonical PR67+v6 forced_logits harness; cases/IDs embedded in script and raw artifacts listed in production_vulkan_exactness_matrix.json"
+    "exactness_matrix": "/tmp/run_pr67_v6_matrix.py using canonical PR67+v6 forced_logits harness; cases/IDs embedded in script and raw artifacts listed in production_vulkan_exactness_matrix.json",
+    "cpu_batchinvariant_exact_mode": "forced_logits eager MODEL 0 cpu UB on INPUT FORCED POSITIONS STEPS with env GGML_CPU_DISABLE_TILED_MMID=1 GGML_CPU_DISABLE_TILED_MM=1 GGML_CPU_DISABLE_LLAMAFILE=1 GGML_CPU_REPACK_BATCH_INVARIANT=1; add GGML_CPU_DISABLE_TILED_FA=1 for rows64/ub64 controls"
   },
   "limitations": [
     "T4/Linux/Vulkan polarislike is not RX570/Windows target evidence.",
@@ -1346,8 +1402,9 @@
     "v6 direct packed-PLE rows remove mmap dereference from the packed-PLE row path in fail-closed acceptance config, but unrelated lazy mmap-backed tensors remain potentially fault-unsafe; logical injection does not prove recovery from real device/page-in faults",
     "packed-PLE q2 row IDs are still expanded into host RAM during initialization; direct rows reduce mmap dependency but not the one-time q2-ID table read/memory",
     "Batch-invariance evidence is bounded CPU fixed-input greedy/full-logit evidence; no sampling target-distribution preservation proof.",
-    "No optimized fixed-order batch-invariant tiled MM/MMID/FA kernel implemented; current exact CPU mode uses selective default-off tiled paths and batched prefill/verification cost is not fully characterized.",
-    "Vulkan/RX570 cross-batch invariance remains unproven."
+    "Vulkan/RX570 cross-batch invariance remains unproven.",
+    "CPU exact mode is bounded fixed-input greedy/full-logit evidence, not natural-corpus exhaustive proof and not sampling target-distribution proof.",
+    "CPU exact mode is not proven bitwise identical to full reference mode; it is a deterministic fixed-order configuration whose greedy IDs matched in bounded probes."
   ],
   "negative_results": {
     "cpu_moe_cache_relaxation": "segfault at/around first cache-backed MUL_MAT_ID; reverted; not a validated path",
@@ -1357,63 +1414,60 @@
     "compressed_expert_shared_structure": "negative synthesis artifact: dynamic exact-oracle truncation has large local error at 4x-8x, trainable probes poor, optimistic same-topology cache misses ~3.33 MB/token before other traffic, shared-basis rank256-512 test rel ~0.73-0.76; no credible order-of-magnitude quality-preserving direction measured",
     "persistent_context_memory_wall": "canonical production memory probe 128K x10: 31.70 GiB context allocation/29.73 GiB RSS delta; linear state 23,680 B/cell means even one 128K sequence is 3.77 GiB incl fixed recurrent state, so <=2 GiB strict RAM impossible for current layout",
     "ten_concurrent_resource_smoke": "canonical tiny-context ten-request smoke completes but aggregate is 0.247 accepted tok/s, peak RSS 2.71 GiB, process reads 98.0 GB, sampled VRAM 3474 MiB; strict concurrency/resource gates fail even before long context",
-    "cross_shape_batch_invariance": "default same-mode full logits mismatch across batch shapes; CPU root cause localized to batch-dependent tiled kernel selection: tiled MMID explains ub8-vs-ub32, dense tiled MM threshold explains ub4-vs-ub8; conservative disable-MM+MMID makes ub4/8/16/32 bitwise equal, but optimized fixed-order batched kernel and Vulkan/RX570 proof remain absent",
+    "cross_shape_batch_invariance": "default same-mode full logits mismatch across batch shapes; root causes now localized and bounded CPU exact mode passes ub1/2/4/8/16/32 plus long136 ub32/64 with default-off controls. Vulkan/RX570 cross-batch proof remains absent.",
     "packed_qsa_ub64": "CPU packed-vs-dense long136 is byte-identical at ub8/ub32 but diverges at ub64; disable tiled-FA control makes dense/packed ub64 byte-identical, localizing mismatch to tiled FA numerical path. Packed remains default OFF",
     "force_mmid_performance": "force tiled MMID restores bounded bitwise ub8/ub32 invariance but measured single-run 2.23x slower batch1 greedy decode and 1.64x slower long136 prefill; rejected as speed candidate, retained only as default-off diagnostic control",
     "vulkan_cross_shape_batch_invariance": "T4 Vulkan polarislike streamed long136 ub8-vs-ub32: greedy IDs match but all compared full logits differ, max abs up to 1.804; no target-backend exact speculative verification proof"
   },
   "next_independent_work": [
-    "measure repeated batched prefill/verification cost of disable tiled MM+MMID (+FA where relevant) on CPU",
-    "if cost is material, implement row-count-independent fixed-reduction-order batched kernels rather than global reference mode",
+    "validate whether CPU exact-mode fixed-order numerics are acceptable against reference/quality criteria beyond bounded greedy IDs",
+    "test sampling distribution preservation explicitly if speculative verification uses sampling",
     "validate Vulkan streamed cross-batch numerical behavior separately",
-    "coordinator integration/final Windows RX570 leased run"
+    "integrate v8 default-off control and coordinator final Windows/RX570 leased run",
+    "continue strict execution-cost breakthrough; exactness fix alone does not reduce 148 MB/token expert traffic"
   ],
   "cloud_resources": {
     "schema": "qwen4boom.cloud-resources.v1",
-    "timestamp_utc": "2026-12-13T02:13:51Z",
+    "timestamp_utc": "2026-12-13T03:09:03Z",
     "cpu": {
       "count": 32,
       "model": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz",
       "loadavg_1_5_15": [
-        0.09375,
-        0.58447265625,
-        0.89892578125
+        0.1,
+        0.53,
+        1.13
       ]
     },
     "ram": {
       "total_bytes": 135065149440,
-      "free_bytes": 65694490624,
-      "available_bytes": 131091968000,
-      "cached_bytes": 63937912832,
-      "used_excluding_cache_bytes": 3973181440,
-      "peak_available_evidence": "post-v6 batch-invariance/performance harness processes about 15.4 GiB RSS each, at most two concurrent CPU harnesses in final probes; v6 llama-server peak VmRSS 869507072 B; no cgroup memory.peak exposed"
+      "free_bytes": 65875861504,
+      "available_bytes": 131078258688,
+      "cached_bytes": 66551021568,
+      "used_excluding_cache_bytes": 2638266368,
+      "peak_available_evidence": "final exact-mode validation ran up to three concurrent forced-logits harnesses at about 15.4 GiB RSS each plus one compression process; available memory stayed far above 8 GiB reserve"
     },
     "gpu": {
       "present": true,
       "name": "Tesla T4",
       "vram_total_mib": 15360.0,
       "vram_used_mib": 212.0,
-      "utilization_percent": 0.0,
-      "power_w": 9.94,
-      "sm_clock_mhz": 300.0,
-      "pstate": "P8",
-      "note": "post-benchmark idle sample; Tesla T4 non-target"
+      "utilization_percent": 3.0,
+      "note": "idle/post-CPU-validation sample; Tesla T4 non-target"
     },
     "disk": {
       "path": "/home/ubuntu",
       "total_bytes": 532608356352,
-      "free_bytes": 444016734208,
-      "used_bytes": 88574844928,
+      "free_bytes": 443495141376,
+      "used_bytes": 89096437760,
       "reserved_minimum_bytes": 42949672960
     },
     "active_jobs": [],
     "completed_since_previous": [
-      "post-v6 selective tiled-FA/MM/MMID batch-invariance localization",
-      "multicase EN/code/RU/math disable-MMID ub8/ub32 validation",
-      "ub4/8/16/32 kernel-selection shape matrix",
-      "optional default-off MMID-force v7 patch validation and performance rejection",
-      "Vulkan streamed cross-batch negative control",
-      "adjacent conservative exact-mode prefill performance replication"
+      "canonical CPU exact-mode ub1/2/4/8/16/32 validation",
+      "long136 ub32/ub64 exact-mode validation",
+      "EN/code+RU+math ub1/ub32 exact-mode validation",
+      "llamafile-disable v8 patch apply/reverse validation",
+      "clean exact-mode prefill/decode cost controls"
     ],
     "observed_billing_quota_mode": "existing free cloud VM session only; no new sessions, paid resources, quota bypass, or artificial saturation"
   },
@@ -1436,9 +1490,10 @@
     }
   },
   "patch": {
-    "path": "runtime/boom_final/patches/llama-pr67-worker-runtime-deltas-v6.patch",
-    "sha256": "b6a3b01d056760fdc00e5adc6e81021ca414548ec03f062ff947255c2f1aac04",
-    "apply_reverse": "PASS on canonical PR67 tree",
-    "note": "v5 runtime controls plus bounded direct-I/O packed-PLE q2-id/row reads and process-exit stderr I/O accounting; numerical row bytes/selection unchanged"
+    "path": "runtime/boom_final/patches/llama-pr67-worker-llamafile-disable-v8.patch",
+    "sha256": "520c47962be3039a9beb4e6479e5cd844fa8729d34ed77b66d387b0be60e6dd1",
+    "apply_reverse": "PASS isolated apply/reverse; reverse-check PASS on canonical PR67+v6 reconstruction",
+    "default": "OFF",
+    "note": "minimal missing GGML_CPU_DISABLE_LLAMAFILE control required for bounded CPU batch-invariant exact mode; use together with worker v6 runtime controls"
   }
 }
