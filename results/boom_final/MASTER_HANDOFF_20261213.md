@@ -84,7 +84,7 @@ For the 1.4 GB/s comparison run, repeat terminal 1/2 with only these changes:
 -IoMaxBps 1400000000 -GuardOutputDir E:\qwen4-boom-assistant\paced-v5-b1400
 ```
 
-and output `paced-v5-b1400\short_generation.json`.
+and output `paced-v5-b1400\short_generation.json`. Expected interpretation: because synchronous expert-size random QD1 reads measured only about 885 MB/s on the owner SSD, the 1.4 GB/s run is primarily a control for whether the 800 MB/s limiter itself is binding; it is not expected to reach 1.4 GB/s expert streaming without deeper queueing/pipelining.
 
 Do not run the two servers concurrently. Do not use `-AllowUnguarded`. If `PhysicalDiskInstance '2 E:'` is wrong on the machine, first inspect the guard/PDH instances and pass the correct E: instance; do not disable fail-closed disk telemetry.
 
