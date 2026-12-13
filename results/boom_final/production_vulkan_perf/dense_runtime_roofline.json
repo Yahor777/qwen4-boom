@@ -1,0 +1,269 @@
+{
+  "schema": "qwen4boom.dense-runtime-roofline.v1",
+  "status": "PASS_MEASURED_CLOUD_T4_NON_TARGET",
+  "source": "vulkan_perf_hostcache_n32_parsed.json last 8 decode tokens",
+  "boundary": "hostcache removes disk-source miss cost but violates strict memory; timing is used only as a lower-interference GPU-kernel decomposition. Linux/T4 polarislike, not RX570.",
+  "median_matmul_ms_per_token": 15.846257,
+  "median_expert_matmul_ms_per_token": 4.124032000000001,
+  "median_nonexpert_matmul_ms_per_token": 11.722224999999998,
+  "median_nonmatmul_ms_per_token": 7.9937759999999995,
+  "measured_gpu_only_upper_bound_tok_s": 0.04194625066164966,
+  "interpretation": "Even with expert host-memory residency and before strict memory/byte penalties, measured GPU kernel time alone is about 23.8ms/token (~42 tok/s). Large dense kernels already run at roughly 170-240 GiB/s effective scan, close enough to memory-only controls that the remaining path to 100 tok/s must reduce active bytes/FLOPs or dependency latency, not merely polish the simple q4.5 prototype.",
+  "top_ops": [
+    {
+      "name": "MUL_MAT_ID_VEC q3_K m=1024 n=8 k=2048 n_expert=793",
+      "median_us_per_token": 2549.6160000000004,
+      "mean_us_per_token": 2550.6440000000002,
+      "max_us_per_token": 2559.84
+    },
+    {
+      "name": "MUL_MAT_VEC q4_K m=12288 n=1 k=2048",
+      "median_us_per_token": 2061.856,
+      "mean_us_per_token": 2061.876,
+      "max_us_per_token": 2064.6080000000006,
+      "logical_scan_label": "attn_qkv_gate",
+      "logical_scan_bytes_per_token": 424673280,
+      "effective_scan_gibps": 191.82125837109862
+    },
+    {
+      "name": "MUL_MAT_VEC q6_K m=2048 n=1 k=4096",
+      "median_us_per_token": 1865.5040000000004,
+      "mean_us_per_token": 1868.4920000000002,
+      "max_us_per_token": 1880.736,
+      "logical_scan_label": "ssm_out",
+      "logical_scan_bytes_per_token": 206438400,
+      "effective_scan_gibps": 103.06101846337502
+    },
+    {
+      "name": "MUL_MAT_VEC q6_K m=8192 n=1 k=256",
+      "median_us_per_token": 1845.7759999999998,
+      "mean_us_per_token": 1845.984,
+      "max_us_per_token": 1852.5760000000002,
+      "logical_scan_label": "hc_down_inject_pair",
+      "logical_scan_bytes_per_token": 181043200,
+      "effective_scan_gibps": 91.3489064440241
+    },
+    {
+      "name": "MUL_MAT_ID_MUL MUL_MAT_ID_VEC q3_K m=2048 n=8 k=512 n_expert=793",
+      "median_us_per_token": 1574.416,
+      "mean_us_per_token": 1573.2440000000001,
+      "max_us_per_token": 1579.2000000000003
+    },
+    {
+      "name": "MUL_MAT_VEC q5_K m=248320 n=1 k=2048",
+      "median_us_per_token": 1471.9850000000001,
+      "mean_us_per_token": 1471.83125,
+      "max_us_per_token": 1472.51,
+      "logical_scan_label": "output_head",
+      "logical_scan_bytes_per_token": 349634560,
+      "effective_scan_gibps": 221.21323151645566
+    },
+    {
+      "name": "MUL_MAT_VEC q8_0 m=260 n=1 k=8192",
+      "median_us_per_token": 1227.264,
+      "mean_us_per_token": 1228.992,
+      "max_us_per_token": 1242.4959999999999
+    },
+    {
+      "name": "SCALE",
+      "median_us_per_token": 829.1999999999998,
+      "mean_us_per_token": 829.1399999999999,
+      "max_us_per_token": 844.4159999999996
+    },
+    {
+      "name": "GATED_DELTA_NET",
+      "median_us_per_token": 827.696,
+      "mean_us_per_token": 828.784,
+      "max_us_per_token": 841.056
+    },
+    {
+      "name": "MUL_MAT_VEC q6_K m=8192 n=1 k=2048",
+      "median_us_per_token": 641.6479999999999,
+      "mean_us_per_token": 642.004,
+      "max_us_per_token": 644.7360000000001
+    },
+    {
+      "name": "MUL_MAT_VEC q5_K m=512 n=1 k=2048",
+      "median_us_per_token": 638.0,
+      "mean_us_per_token": 638.548,
+      "max_us_per_token": 647.5840000000001
+    },
+    {
+      "name": "RMS_NORM_MUL RMS_NORM(2048,4,1,1)",
+      "median_us_per_token": 550.0800000000002,
+      "mean_us_per_token": 549.9920000000001,
+      "max_us_per_token": 556.416
+    },
+    {
+      "name": "MUL_MAT_VEC f32 m=256 n=1 k=2048",
+      "median_us_per_token": 527.392,
+      "mean_us_per_token": 527.772,
+      "max_us_per_token": 532.1279999999999,
+      "logical_scan_label": "router_projection",
+      "logical_scan_bytes_per_token": 83886080,
+      "effective_scan_gibps": 148.1345943814089
+    },
+    {
+      "name": "SIGMOID",
+      "median_us_per_token": 496.4799999999999,
+      "mean_us_per_token": 498.728,
+      "max_us_per_token": 515.4240000000001
+    },
+    {
+      "name": "TOPK_MOE_EARLY_SOFTMAX_NORM SOFT_MAX",
+      "median_us_per_token": 447.312,
+      "mean_us_per_token": 446.012,
+      "max_us_per_token": 451.488
+    },
+    {
+      "name": "MUL_MAT_VEC q5_K m=2048 n=1 k=512",
+      "median_us_per_token": 417.9040000000001,
+      "mean_us_per_token": 418.02400000000006,
+      "max_us_per_token": 421.63200000000006
+    },
+    {
+      "name": "ADD",
+      "median_us_per_token": 400.0479999999999,
+      "mean_us_per_token": 400.336,
+      "max_us_per_token": 415.8720000000001
+    },
+    {
+      "name": "CPY",
+      "median_us_per_token": 333.072,
+      "mean_us_per_token": 332.916,
+      "max_us_per_token": 336.44800000000004
+    },
+    {
+      "name": "GET_ROWS",
+      "median_us_per_token": 332.384,
+      "mean_us_per_token": 333.29200000000003,
+      "max_us_per_token": 340.192
+    },
+    {
+      "name": "DSV4_HC_POST",
+      "median_us_per_token": 307.77599999999995,
+      "mean_us_per_token": 309.048,
+      "max_us_per_token": 320.8640000000001
+    },
+    {
+      "name": "SILU",
+      "median_us_per_token": 285.87199999999996,
+      "mean_us_per_token": 287.632,
+      "max_us_per_token": 300.288
+    },
+    {
+      "name": "DSV4_HC_PRE",
+      "median_us_per_token": 269.68,
+      "mean_us_per_token": 269.68800000000005,
+      "max_us_per_token": 281.4080000000001
+    },
+    {
+      "name": "GLU",
+      "median_us_per_token": 262.048,
+      "mean_us_per_token": 262.74,
+      "max_us_per_token": 268.86400000000003
+    },
+    {
+      "name": "MUL_MAT_VEC f32 m=1 n=1 k=2048",
+      "median_us_per_token": 255.82400000000007,
+      "mean_us_per_token": 257.372,
+      "max_us_per_token": 266.304
+    },
+    {
+      "name": "FLASH_ATTN_EXT dst(256,16,1,1),  q(256,1,16,1),  k(256,256,2,1),  v(256,256,2,1),  m(256,1,1,1)",
+      "median_us_per_token": 255.64799999999997,
+      "mean_us_per_token": 255.68,
+      "max_us_per_token": 262.624
+    },
+    {
+      "name": "SIGMOID_MUL SIGMOID",
+      "median_us_per_token": 241.12000000000006,
+      "mean_us_per_token": 241.12400000000005,
+      "max_us_per_token": 242.72000000000003
+    },
+    {
+      "name": "CONCAT",
+      "median_us_per_token": 228.752,
+      "mean_us_per_token": 228.948,
+      "max_us_per_token": 232.19199999999998
+    },
+    {
+      "name": "MULTI_ADD ADD",
+      "median_us_per_token": 226.33599999999996,
+      "mean_us_per_token": 225.988,
+      "max_us_per_token": 230.88
+    },
+    {
+      "name": "RMS_NORM(128,16,1,1)",
+      "median_us_per_token": 208.59199999999998,
+      "mean_us_per_token": 207.764,
+      "max_us_per_token": 211.71200000000002
+    },
+    {
+      "name": "MUL",
+      "median_us_per_token": 203.50399999999996,
+      "mean_us_per_token": 204.35600000000002,
+      "max_us_per_token": 214.368
+    },
+    {
+      "name": "MUL_MAT_VEC q6_K m=512 n=1 k=2048",
+      "median_us_per_token": 172.304,
+      "mean_us_per_token": 171.332,
+      "max_us_per_token": 173.72799999999998
+    },
+    {
+      "name": "SSM_CONV_SILU SSM_CONV",
+      "median_us_per_token": 163.32799999999997,
+      "mean_us_per_token": 163.41199999999998,
+      "max_us_per_token": 168.19200000000004
+    },
+    {
+      "name": "RMS_NORM_MUL RMS_NORM(128,32,1,1)",
+      "median_us_per_token": 161.98399999999998,
+      "mean_us_per_token": 162.076,
+      "max_us_per_token": 168.60799999999998
+    },
+    {
+      "name": "ROPE",
+      "median_us_per_token": 151.792,
+      "mean_us_per_token": 151.62,
+      "max_us_per_token": 155.04000000000002
+    },
+    {
+      "name": "MUL_MAT_VEC q8_0 m=64 n=1 k=2048",
+      "median_us_per_token": 145.35999999999996,
+      "mean_us_per_token": 145.43999999999997,
+      "max_us_per_token": 149.98399999999998
+    },
+    {
+      "name": "MUL_MAT_VEC bf16 m=512 n=1 k=2048",
+      "median_us_per_token": 131.216,
+      "mean_us_per_token": 131.436,
+      "max_us_per_token": 134.176
+    },
+    {
+      "name": "MUL_MAT_VEC bf16 m=8192 n=1 k=2048",
+      "median_us_per_token": 129.04000000000002,
+      "mean_us_per_token": 130.136,
+      "max_us_per_token": 139.232
+    },
+    {
+      "name": "SET_ROWS",
+      "median_us_per_token": 116.89599999999999,
+      "mean_us_per_token": 116.428,
+      "max_us_per_token": 118.94399999999999
+    },
+    {
+      "name": "SOFTPLUS_MUL SOFTPLUS",
+      "median_us_per_token": 109.93600000000004,
+      "mean_us_per_token": 110.10800000000002,
+      "max_us_per_token": 115.45600000000003
+    },
+    {
+      "name": "RMS_NORM_MUL RMS_NORM(256,2,1,1)",
+      "median_us_per_token": 96.848,
+      "mean_us_per_token": 97.836,
+      "max_us_per_token": 101.568
+    }
+  ]
+}
