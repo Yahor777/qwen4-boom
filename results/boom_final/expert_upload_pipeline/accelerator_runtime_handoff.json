@@ -1,0 +1,95 @@
+{
+  "schema": "qwen4-boom.worker-handoff.v1",
+  "created_utc": "2026-12-13T12:28:32Z",
+  "worker_role": "devin4_accelerator_runtime",
+  "session_id": "devin-1c076b68861a4585abd183f47bd92d83",
+  "branch_or_worktree": "devin/boom-worker-speed-20261212-1407",
+  "base_model": "Qwen4-35B-A3B derivative production fallback; no different base model",
+  "owner_prompt_exact": "OWNER TODAY SPEED \u2014 continue existing speed lane, no restart. Coordinator has your canonical additive rate-control patch plan. Real owner RX570 baseline now works with separate physical/commit limits: https://github.com/Yahor777/qwen4-boom/pull/65#issuecomment-7671091583; owner prototype source #issuecomment-7670919485. First finish validated canonical patch LLAMA_BOOM_IO_MAX_BPS + LLAMA_BOOM_IO_RATE_LEDGER, including actual issued-call pacing and GGUF metadata bypass audit, fail closed, exact additive tree manifest; no duplicate implementation. Then profile real production graph per-op and per-token (not microbench only), prioritize expert load/transfer overlap, fused exact kernels, command submission/sync and prefill; measure full accepted-token yield and end-to-end latency with same checkpoint/token settings, batch1 decode first. Use actual trace units; 49MB/forward corrected miss floor at cache3\u20135GiB, 14MB/accepted output budget; cache1024 known runnable, don't assume 3077 fits. Provide 1\u20132 concrete exact changes with reproducible A/B tests and clear numerical/greedy parity; deliver pinned Windows Vulkan patch for ChatGPT/KaroX bounded RX570 testing. No claims of RX570 performance from T4, no rejected draft tokens counted. Contract unchanged: 20e9 incl vision, 6GiB VRAM, 2GiB attributable physical RAM, 2 physical cores, <=1.4e9 B/s physical SSD, 100 accepted single-request tok/s, 128K\u20131M, 10 concurrent, BF16 quality, offline. No paid resources/new sessions/owner PC runs. Send actual source/manifest/SHA/results to coordinator, append exact prompt and results to master handoff. Preserve working fallback.",
+  "coordinator_scope": "production critical-path attribution and expert load/transfer overlap; no reader/allocator duplication; patch based on refreshed rollup-v5 final tree",
+  "hypothesis": "within-layer pinned N=2 stage pipeline can remove per-chunk full backend synchronization while preserving exact expert bytes/cache policy under the PR67 sync contract",
+  "status": "PASS_CLOUD_T4_DIAGNOSTIC_NOT_TARGET_GO",
+  "decision": "INTEGRATE_ONLY_AS_OPT_IN_PROFILE_CONTROLLED_DIAGNOSTIC_AFTER_COORDINATOR_REVIEW",
+  "accelerator_type": "exact reversible runtime overlap optimization; default OFF; no model/weight change",
+  "artifacts": {
+    "patch": {
+      "path": "runtime/boom_final/patches/llama-pr65-expert-upload-pipeline-v2.patch",
+      "sha256": "2f7d646d5f537ca7fef992715d92cd5ace2317b214be9843d3160f5d9db69629",
+      "bytes": 17693
+    },
+    "validation_json": {
+      "path": "results/boom_final/expert_upload_pipeline/expert_upload_pipeline_validation_v2.json",
+      "sha256": "f03e28d689ab469a4e3037a42918d12c50416dc76b001e1b69c1dda61a7fdbf1",
+      "bytes": 11460
+    },
+    "decision_md": {
+      "path": "results/boom_final/expert_upload_pipeline/DECISION.md",
+      "sha256": "a7f3d13ee2b027ad707819c1085da3d79412b84e59ff7dd092abcefdb040bbb2",
+      "bytes": 4564
+    },
+    "apply_validation_json": {
+      "path": "results/boom_final/expert_upload_pipeline/patch_apply_validation_v2.json",
+      "sha256": "4ca54278319bc81f06d6e500ba8989898e46a4ce2a2de8f390418d9c54e963df",
+      "bytes": 870
+    },
+    "modified_files_manifest": {
+      "path": "results/boom_final/expert_upload_pipeline/modified_files.json",
+      "sha256": "91303d163f3344cd14cb63a49792259823659d3e246e4ace4e485ecdab17d307",
+      "bytes": 608
+    }
+  },
+  "validation_summary": {
+    "apply_forward_reverse_exact": true,
+    "compile_rc": 0,
+    "n32_baseline_tok_s": [
+      2.96,
+      2.88,
+      2.93
+    ],
+    "n32_pipeline2_tok_s": [
+      3.49,
+      3.44,
+      3.48
+    ],
+    "mean_speedup_ratio": 1.1870011402508553,
+    "mean_ms_saved_per_token": 54.200000000000045,
+    "stdout_exact": true,
+    "upload_fnv1a64_exact": true,
+    "read_upload_bytes_exact": true,
+    "hit_miss_exact": true,
+    "pinned_stage_total_bytes_linux_alignment512": 2100224
+  },
+  "sync_contract_checklist": {
+    "C1_host_buffer_reuse": "PASS: N=2; ggml_backend_event_synchronize before any stage buffer is reused",
+    "C2_compute_hazard": "PASS conservative: no cross-layer overlap; all outstanding copies host-synced before slot map publication/return",
+    "C3_cross_queue": "PASS conservative: does not rely on bare transfer-to-compute ordering; explicit host event synchronization is the boundary",
+    "C4_slot_map_race": "PASS unchanged: backend synchronize after IDs read and before next lru.plan mutation serializes prior slot_map DMA before host mutation",
+    "C5_slot_map_vs_data_ordering": "PASS: sync_stream_stage_events() before slot_map upload preserves data copies -> slot_map copy -> compute",
+    "C6_memory_ordering_host": "PASS: read and upload remain same-thread; no new cross-thread ordering requirement",
+    "E1_read_failure": "PASS fail-closed: catch path uses GGML_ABORT and no partial slot_map publication",
+    "E3_eviction_in_flight": "PASS by construction: no copy is left in flight after copy callback; cross-layer eviction overlap not implemented",
+    "E5_cleanup": "PASS: destructor calls sync_stream_stage_events before buffers/events are destroyed"
+  },
+  "observed_remaining_bottleneck": {
+    "stream_upload_submit_ns_n12_pipeline2": 4701777407,
+    "stream_read_ns_n12_pipeline2": 4560969867,
+    "stream_event_sync_ns_n12_pipeline2": 129186896,
+    "interpretation": "Vulkan tensor_set_async host-side call cost remains the largest measured expert-copy CPU-side term; this patch removes most backend full-sync serialization but does not solve submit/encoding cost"
+  },
+  "target_interpretation": "Linux cloud T4 polarislike diagnostic only. No RX570/Windows/WDDM performance or resource claim. Requires bounded owner/ChatGPT/KaroX target validation after coordinator integration review.",
+  "limitations": [
+    "Linux cloud T4 Vulkan polarislike diagnostic only; no RX570 or Windows performance claim",
+    "single fixed prompt 2+2=; byte-movement correctness is additionally covered by exact FNV1a64 of all uploaded expert payload bytes",
+    "within-layer pipeline only; no producer/consumer disk thread and no cross-layer lookahead",
+    "multi-GPU pipeline fails closed; exact one GPU required when enabled",
+    "pinned logical accounting can include direct-I/O alignment padding in llama_file aggregate counters; stream-level logical expert bytes are exact and equal",
+    "not a 100 tok/s route and not evidence of meeting owner gates"
+  ],
+  "fallback_preserved": true,
+  "no_rejected_draft_tokens_counted": true,
+  "next_candidates": [
+    "batch/coalesce Vulkan expert copy command encoding/submission and measure whether tensor_set_async host cost falls",
+    "prefill/production graph per-op attribution for non-MoE critical path",
+    "bounded RX570 testing only by owner/ChatGPT/KaroX after coordinator integration review"
+  ]
+}
