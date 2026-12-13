@@ -1,0 +1,28 @@
+{
+ "schema": "qwen4-boom.quality-recovery-oracle.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "method": {
+  "oracle_chain": "production q3 dequantized vs BF16 layer0 experts; residual spectrum in exact Mahalanobis metric; cross-expert shared-subspace capture; end-to-end corrected mixture output error on test activations \u2014 all training-free exact measurements",
+  "provenance": "layer0 top-frequency experts, strict exact computation, no training runs"
+ },
+ "positive_oracle_findings": {
+  "residual_is_lowrank": "quantization error NOT white noise: gate/up top1 singular share 31-36%, rank 13-24 captures 50% \u2014 error strongly structured",
+  "shared_across_experts": "SHARED input subspace captures 60% (r20) / 66% (r40) per expert vs individual-oracle 62% at r20 \u2014 error directions are input-distribution-driven, nearly fully shareable. Correction arithmetic feasible: A_e coefficients 512r per expert, shared basis amortized"
+ },
+ "fatal_end2end_dilution": {
+  "production_mixture_err_layer0": 0.1232,
+  "corrected_r20": 0.115,
+  "corrected_r40": 0.1129,
+  "reduction": "only 6.7-8.4% mixture error reduction despite 60% gate/up residual capture",
+  "why": "mixture error dominated by uncorrected components (down-matrix quantization, silu nonlinear propagation, cross-matrix interactions) \u2014 the quality gap is DEATH BY A THOUSAND CUTS: distributed across 3 matrix types x 40 layers x attention x head with no dominant correctable component"
+ },
+ "byte_benefit_arithmetic": {
+  "cost_gate_up_only_r20_q4": "~157MB for all 40 layers (512x20 coeffs x 256 experts x 2 matrices x 40 layers at q4) \u2014 fits headroom but buys only ~7% per-layer error reduction of one component",
+  "cost_all_three_r40": "~470MB \u2014 exceeds even denseC headroom 491MB margin, for perhaps 15-25% per-layer reduction, downstream KLD gain unmeasurably speculative",
+  "breakeven_verdict": "no configuration reaches quality-benefit/byte-cost breakeven: the downstream KLD 0.201 accumulation is structurally diffuse"
+ },
+ "output_side_calibration_note": "same structural problem: output.weight error distributed across 248320 rows; no small correction captures a meaningful fraction of a diffuse accumulation",
+ "verdict": "FAIL-CLOSED quality recovery via low-rank residual/adapter correction: oracle-positive subspace structure exists (genuinely surprising \u2014 quantization error is shared low-rank) but nonlinear error budget dilutes corrections below byte breakeven. Nothing survives that justifies a real training run. STRUCTURAL CONCLUSION: production q3d6's 0.201 KLD gap to BF16 is an irreducible diffuse accumulation within the available headroom \u2014 it cannot be patched, only avoided at quantization time (and quantization-time improvement paths were all closed in the compression lanes). The owner's strict BF16-noninferiority release gate is unreachable for ANY artifact in the production q3d6 lineage; the noNextn diagnostic at production-equivalent quality is the ceiling of this compression lineage",
+ "recommendation": "accept noNextn trunk as final best-usable-diagnostic; report to owner that BF16-noninferiority requires a different base quantization (e.g. higher-bit production lineage) not patchable within headroom"
+}
