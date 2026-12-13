@@ -48,3 +48,9 @@ Results: real denseC artifact already exists byte-exact (diag_C IS real packed, 
 ## 2026-12-13 denseC recipe audit (coordinator prompt 19:14 UTC+1)
 
 Audit verdict PACK VALID: coverage exact (250/250 intended tensors, complete layers), zero accidental rewrites (output/experts/MTP absent), packed sizes match ggml block arithmetic exactly, integration disjoint. Flag documented: ffn_gate_inp_shexp tiny f32 vectors correctly untouched. Post-build validation battery specified: byte census diff + payload identity + one-doc KLD smoke, no full rerun required (denseC byte-identical to measured artifact, real split-head strictly less noisy than validated diagnostic). Artifact DENSEC_RECIPE_AUDIT.json sha256 2de45146a03d97c643e450f2c9228a0edf20ed51c078ed0005f3bd5e6ff189f9.
+
+## 2026-12-13 router topk reduction frontier (coordinator prompt 19:34 UTC+1)
+
+Exact prompt: measured router top-k reduction quality frontier — exact v9 router behavior first, metadata-only/minimal-runtime diagnostics topk 8/6/4(/2), paired fixed-teacher downstream per-domain, exact byte scaling separating logical vs cache-hit physical, layer-selective test if catastrophic, fail-closed verdicts.
+
+Results: CLOSED as quality-preserving. Router semantics verified in source (softmax-all -> topk -> renormalize kept -> scale). --override-kv validated: k8 control bit-identical 0.20128. top6 +0.0457 (not quality-neutral at 25% logical saving), top4 +0.3470 catastrophic, top2 +2.0086 extreme. Structural cause: experts 5-8 carry ~40% of renormalized mixture (softmax mass nearly uniform, captured layers 0-2). Layer heterogeneity weak; layer-selective not pursued with exact blocker. Combined closure: expert bytes irreducible by either requantization or activation-count reduction at preserved quality. Artifact ROUTER_TOPK_REDUCTION_FRONTIER.json sha256 3e64bdeb4199e89078b2dbdd5e595011a0063f4ddc74dd4f12c67f69efc68116.
