@@ -85,3 +85,10 @@ def test_measured_current_graph_compute_buffer_eliminates_solver_survivors_if_ap
     summary = solver.summarize(rows)
     counts = solver.survivor_count_with_vram_overhead(summary, int(545.5521 * 1024**2))
     assert counts == {"70pct_2ms_other": 0, "60pct_2ms_other": 0}
+
+def test_calibrated_current_nonmatmul_floor_leaves_no_solver_survivors_after_validated_fusion_estimate():
+    rows = solver.evaluate_grid()
+    summary = solver.summarize(rows)
+    counts = solver.survivor_counts_replacing_fixed_other(summary, 7_485_968)
+    assert counts == {"70pct_2ms_other": 0, "60pct_2ms_other": 0, "70pct_8ms_other": 0}
+

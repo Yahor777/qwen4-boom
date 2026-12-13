@@ -32,7 +32,9 @@
         "maximum_rss_kib": 19467116,
         "stderr_file": "c4096.stderr",
         "stderr_sha256": "4bb9a9af4cf8d3ab97947e250c515d23cfc406e866d2a3552f90e8001a6df5ac",
-        "rc": 0
+        "rc": 0,
+        "batch": 2048,
+        "ubatch": 512
       },
       {
         "context": 32768,
@@ -43,7 +45,9 @@
         "maximum_rss_kib": 20134308,
         "stderr_file": "c32768.stderr",
         "stderr_sha256": "719515fc227c91c83b3412502c39e1073bfc27af09f706f43b248482a5fa2036",
-        "rc": 0
+        "rc": 0,
+        "batch": 2048,
+        "ubatch": 512
       },
       {
         "context": 131072,
@@ -54,15 +58,80 @@
         "maximum_rss_kib": 22406540,
         "stderr_file": "c131072.stderr",
         "stderr_sha256": "3375e59d9360f3572371865bbef5f90c66336d5723eaaced2337eec1026ae8fb",
+        "rc": 0,
+        "batch": 2048,
+        "ubatch": 512
+      },
+      {
+        "context": 1048576,
+        "batch": 2048,
+        "ubatch": 512,
+        "compute_buffer_mib": 2011.3333,
+        "attention_kv_buffer_mib": 20480.0,
+        "indexer_kv_buffer_mib": 3200.31,
+        "recurrent_rs_buffer_mib": 63.09,
+        "maximum_rss_kib": 43722392,
+        "stderr_file": "c1048576.stderr",
+        "stderr_sha256": "0ebaa4bd66fa496516865906286cd8c241e6604715237781118dd42ba90be6a7",
+        "rc": 0
+      },
+      {
+        "context": 32768,
+        "batch": 1,
+        "ubatch": 1,
+        "compute_buffer_mib": 21.2207,
+        "attention_kv_buffer_mib": 640.0,
+        "indexer_kv_buffer_mib": 100.0,
+        "recurrent_rs_buffer_mib": 63.09,
+        "maximum_rss_kib": 20114116,
+        "stderr_file": "c32768_b1.stderr",
+        "stderr_sha256": "f957f6d146df238f55953ec7dd1c1126baf3a4043a3c3f900b3ff82e079fca24",
+        "rc": 0
+      },
+      {
+        "context": 1048576,
+        "batch": 1,
+        "ubatch": 1,
+        "compute_buffer_mib": 675.6114,
+        "attention_kv_buffer_mib": 20480.0,
+        "indexer_kv_buffer_mib": 3200.0,
+        "recurrent_rs_buffer_mib": 63.09,
+        "maximum_rss_kib": 43700156,
+        "stderr_file": "c1048576_b1.stderr",
+        "stderr_sha256": "5c8a273ddad60347e22b7994ef25dfaa1d01a877585260ea6f3450bd3526d9e5",
         "rc": 0
       }
     ],
-    "interpretation": "compute buffer is large even at ctx4096 (526.31MiB), slightly lower at32768 (518.27MiB), and 545.55MiB at131072. This is measured for the current production graph on CPU Linux. It is evidence that the 300-800MiB solver sensitivity range is realistic for same-shape graph families, but it is not a universal lower bound for redesigned compact architectures.",
-    "boundary": "single short prompt, batch/ubatch defaults as shown in stderr, cloud CPU diagnostic; not target hardware, not peak VRAM, not acceptance evidence"
+    "interpretation": "compute buffer depends strongly on batch/ubatch and context. With default batch2048/ubatch512 it is 518-546MiB at 32-128Ki and 2011.33MiB at 1Mi. With batch/ubatch1 decode-shape reservation it is only 21.22MiB at32Ki but still675.61MiB at1Mi, showing context-dependent sparse-attention/indexer scratch scaling separate from output-logit/prefill batch memory. Measured for current production graph on CPU Linux; not a universal lower bound for redesigned compact architectures.",
+    "boundary": "single short prompt, cloud CPU diagnostic; batch/ubatch1 rows isolate decode-shape scratch but do not represent fast prefill/TTFT; not target hardware, not peak VRAM, not acceptance evidence",
+    "updated_utc": "2026-12-13T10:13:33Z"
   },
   "survivor_counts_if_545p5521MiB_compute_buffer": {
     "70pct_2ms_other": 0,
     "60pct_2ms_other": 0
+  },
+  "calibrated_current_nonmatmul_sensitivity": {
+    "meaning": "replace the owner fixed other term by measured current-production cloud/T4 nonmatmul time; conditional sensitivity, not proof that a redesigned compact architecture must have the same nonmatmul path",
+    "current_measured_nonmatmul_ns": 7993776,
+    "after_validated_direct_fusion_estimate_ns": 7485968,
+    "survivor_counts_if_current_measured": {
+      "70pct_2ms_other": 0,
+      "60pct_2ms_other": 0,
+      "70pct_8ms_other": 0
+    },
+    "survivor_counts_if_after_validated_direct_fusion_estimate": {
+      "70pct_2ms_other": 0,
+      "60pct_2ms_other": 0,
+      "70pct_8ms_other": 0
+    },
+    "witness_times_ns_if_current_measured": {
+      "10x128Ki": 14894791,
+      "1x1Mi": 15948048
+    },
+    "witness_times_ns_if_after_validated_direct_fusion_estimate": {
+      "10x128Ki": 14386983,
+      "1x1Mi": 15440240
+    }
   },
   "accepted_yield_sensitivity": {
     "meaning": "minimum accepted-token yield required even under ideal serial scan timing, before omitted compute/PCIe/SSD terms",
@@ -408,7 +477,7 @@
   },
   "missing_inputs": [
     "measured operator coefficients for hypothetical compact core/bank alternatives",
-    "compute-buffer measured peak by context/batch/backend",
+    "compute-buffer measured peak for hypothetical compact alternatives and target backends",
     "PCIe overlap and host/device execution placement",
     "accepted draft yield for any real MTP/speculative configuration",
     "SSD miss distribution/alignment/write amplification for a real constructed survivor",

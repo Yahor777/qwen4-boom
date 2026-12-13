@@ -276,6 +276,34 @@ def compute_buffer_sensitivity(rows):
     return out
 
 
+def survivor_counts_replacing_fixed_other(summary, measured_nonmatmul_ns):
+    counts = {}
+    for pname in ("70pct_2ms_other", "60pct_2ms_other", "70pct_8ms_other"):
+        gpu_bps, host_bps, owner_other_ns = PROFILES[pname]
+        good = 0
+        for row in summary["memory_primary"]:
+            ok = True
+            for sname in PRIMARY_SCENARIOS:
+                sc = row["scenarios"][sname]
+                scan_ns = ceil_ns(sc["gpu_scan_bytes_per_output"], gpu_bps) + ceil_ns(sc["host_scan_bytes_per_output"], host_bps)
+                if scan_ns + measured_nonmatmul_ns > TIME_GATE_NS:
+                    ok = False
+                    break
+            good += int(ok)
+        counts[pname] = good
+    return counts
+
+
+def witness_times_replacing_fixed_other(witness, measured_nonmatmul_ns):
+    gpu_bps, host_bps, _ = PROFILES["70pct_2ms_other"]
+    out = {}
+    for sname in PRIMARY_SCENARIOS:
+        sc = witness["scenarios"][sname]
+        scan_ns = ceil_ns(sc["gpu_scan_bytes_per_output"], gpu_bps) + ceil_ns(sc["host_scan_bytes_per_output"], host_bps)
+        out[sname] = scan_ns + measured_nonmatmul_ns
+    return out
+
+
 def load_json_if_exists(path):
     try:
         with open(path) as f:
@@ -335,6 +363,15 @@ def extended_summary(rows, summary):
         "compute_buffer_sensitivity_survivor_counts": compute_buffer_sensitivity(summary),
         "measured_current_graph_compute_buffer_anchor": compute_probe,
         "survivor_counts_if_545p5521MiB_compute_buffer": survivor_count_with_vram_overhead(summary, int(545.5521 * 1024**2)),
+        "calibrated_current_nonmatmul_sensitivity": {
+            "meaning": "replace the owner fixed other term by measured current-production cloud/T4 nonmatmul time; conditional sensitivity, not proof that a redesigned compact architecture must have the same nonmatmul path",
+            "current_measured_nonmatmul_ns": 7_993_776,
+            "after_validated_direct_fusion_estimate_ns": 7_485_968,
+            "survivor_counts_if_current_measured": survivor_counts_replacing_fixed_other(summary, 7_993_776),
+            "survivor_counts_if_after_validated_direct_fusion_estimate": survivor_counts_replacing_fixed_other(summary, 7_485_968),
+            "witness_times_ns_if_current_measured": witness_times_replacing_fixed_other(witness, 7_993_776),
+            "witness_times_ns_if_after_validated_direct_fusion_estimate": witness_times_replacing_fixed_other(witness, 7_485_968),
+        },
         "accepted_yield_sensitivity": {
             "meaning": "minimum accepted-token yield required even under ideal serial scan timing, before omitted compute/PCIe/SSD terms",
             "70pct_2ms_other": {"min": min(required70), "max": max(required70), "mean": sum(required70) / len(required70)},
@@ -358,7 +395,7 @@ def extended_summary(rows, summary):
         "current_runtime_measured_anchor_cloud_t4_non_target": roofline_anchor,
         "missing_inputs": [
             "measured operator coefficients for hypothetical compact core/bank alternatives",
-            "compute-buffer measured peak by context/batch/backend",
+            "compute-buffer measured peak for hypothetical compact alternatives and target backends",
             "PCIe overlap and host/device execution placement",
             "accepted draft yield for any real MTP/speculative configuration",
             "SSD miss distribution/alignment/write amplification for a real constructed survivor",
