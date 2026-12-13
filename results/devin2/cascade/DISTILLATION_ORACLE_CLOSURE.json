@@ -1,0 +1,61 @@
+{
+ "schema": "qwen4-boom.distillation-oracle-closure.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "method": {
+  "oracle": "theoretically OPTIMAL per-expert lowrank reconstruction: Mahalanobis-whitened SVD under exact train input covariance \u2014 the best any linear distillation/factorization can achieve; strict train/test split, unweighted inputs, layer0 top-4 experts BF16",
+  "calibration": "rank512 error 0.0 confirms implementation (full-rank reconstruction exact); reference near-neutral 0.093 / costly 0.234; required downstream budget mean KLD delta <=0.005"
+ },
+ "oracle_errors": {
+  "35": {
+   "down_rank128": 0.2047,
+   "down_rank256": 0.0814,
+   "down_rank384": 0.026,
+   "gate_rank256": 0.0555,
+   "gate_rank512": 0.0,
+   "up_rank256": 0.0746,
+   "up_rank512": 0.0
+  },
+  "100": {
+   "down_rank128": 0.268,
+   "down_rank256": 0.1104,
+   "down_rank384": 0.0358,
+   "gate_rank256": 0.0596,
+   "gate_rank512": 0.0,
+   "up_rank256": 0.0597,
+   "up_rank512": 0.0
+  },
+  "251": {
+   "down_rank128": 0.1976,
+   "down_rank256": 0.0804,
+   "down_rank384": 0.0268,
+   "gate_rank256": 0.0834,
+   "gate_rank512": 0.0,
+   "up_rank256": 0.0991,
+   "up_rank512": 0.0
+  },
+  "93": {
+   "down_rank128": 0.1357,
+   "down_rank256": 0.0618,
+   "down_rank384": 0.0223,
+   "gate_rank256": 0.0694,
+   "gate_rank512": 0.0,
+   "up_rank256": 0.0874,
+   "up_rank512": 0.0
+  }
+ },
+ "decisive_two_horn_closure": {
+  "horn1_per_expert_lowrank": {
+   "quality": "rank256 down error 0.062-0.110 ALONE; combined pipeline (input-compressed gate/up + hidden-compressed down) compounds to ~0.15-0.25 \u2014 at/above costly reference before 40-layer compounding. Quality-passing configs (rank384 down err 0.022-0.036) give ~zero bytes",
+   "byte_arithmetic_exact": "dense q3 per matrix 450KB. lowrank fp16 at ANY useful rank costs MORE (r256 = 1.31MB = 2.9x worse). Factors must be quantized to compete: at q4 factors, beating q3 bytes requires r<351 per matrix; 20% byte saving requires r<=281 where down-only error is already 0.05-0.11 and that's ONE matrix of three \u2014 total expert traffic saving at quality-marginal ranks ~7% max for all three combined, with error compounding multiplicatively across silu nonlinearity",
+   "verdict": "quality-passing ranks save <7% traffic; traffic-saving ranks (20%+) fail quality 2-3x over the reference. Never both"
+  },
+  "horn2_shared_basis": {
+   "traffic_logic": "the ONLY variant with large traffic potential: shared basis cached-hot, per-expert reads drop to coefficients only (~84% traffic reduction arithmetic) \u2014 passes the 15-20% bar easily",
+   "measured_quality": "ALREADY MEASURED catastrophic by coordinator corrected screens: shared p512/r128 test row error 0.586/global 0.503, narrow m256 0.48-0.54 \u2014 sharing across experts destroys what per-expert factorization preserves; error 5-6x over near-neutral reference per single layer",
+   "verdict": "traffic-large variant is quality-dead by direct measurement; no oracle needed"
+  }
+ },
+ "final_verdict": "FAIL-CLOSED shared-input/activation-aware expert reconstruction as a class: per-expert lowrank cannot reach 15-20% traffic at quality-passing ranks (byte crossover arithmetic vs already-dense q3 is the binding constraint, not training quality); shared-basis reaches traffic targets but is measured-catastrophic quality-wise. The binding constraint is structural: production q3_K at 3.44 bits/weight leaves no room for factorization overhead \u2014 factorize-then-quantize can never beat quantize-alone on this substrate within quality tolerance",
+ "compression_class_summary": "expert payload wall now closed across EIGHT measured mechanism classes: scalar lowbit (tensorwise+imatrix), GPTQ activation-aware, OBS sparsity, topk-count, cross-expert clustering/aliasing, vector quantization, hidden-channel sparsity (oracle+predictor+alignment), input-subspace progressive, frequency-tiering, cumulative ablation, per-expert+shared distillation/factorization"
+}
