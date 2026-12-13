@@ -32,7 +32,7 @@ def simple_lru(records, n_layers, n_expert, capacity, expert_bytes):
     return {'misses': miss, 'hits': hit, 'miss_bytes': miss*expert_bytes}
 
 
-def class_lru(records, n_layers, n_expert, capacity, expert_bytes, half_life=128.0):
+def class_lru(records, n_layers, n_expert, capacity, expert_bytes, half_life=128.0, miss_counter=None):
     # Replay of the policy in src/llama-moe-cache.cpp: classed LRU lists,
     # CRF decay, victim score age/2^class, immediate admission of every miss.
     n_class = 8
@@ -139,6 +139,8 @@ def class_lru(records, n_layers, n_expert, capacity, expert_bytes, half_life=128
             slots[e] = slot
             move(slot, class_of(k))
             misses += 1
+            if miss_counter is not None:
+                miss_counter[(il, e)] += 1
         clock[il] += len(rec['ids'])//rec['n_used']
     return {'misses': misses, 'hits': hits, 'miss_bytes': misses*expert_bytes}
 
