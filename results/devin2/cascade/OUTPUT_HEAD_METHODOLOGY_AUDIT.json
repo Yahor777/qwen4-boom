@@ -50,5 +50,15 @@
   "controls": "equal-byte random-tier and uniform controls mandatory in same harness; per-domain tails reported; document-level split preserved; no test-set touch",
   "decision_rule": "output-head quantization only worth integration if downstream KLD delta < 0.01 mean added (10% of total quality budget) AND implementable bytes actually materialize in packed package; given output head is only 7-10% of dense scan, this lever cannot close gates regardless \u2014 value is incremental not decisive"
  },
- "bottom_line": "sound bounded screen, real but compositionally-inflated frequency effect; uniform q3/q4 implementable today with honest small quality cost; tiered variants blocked on runtime surgery; even perfect output-head compression is a minor lever (7-10% dense scan) \u2014 correctly framed in artifact, should not be over-prioritized"
+ "bottom_line": "sound bounded screen, real but compositionally-inflated frequency effect; uniform q3/q4 implementable today with honest small quality cost; tiered variants blocked on runtime surgery; even perfect output-head compression is a minor lever (7-10% dense scan) \u2014 correctly framed in artifact, should not be over-prioritized",
+ "amendment_2026_12_13_owner_p0": {
+  "additional_flags_per_owner": {
+   "OH7_load_hidden_rows_count_only": "train_output_head_tiered_qat.py load_hidden_rows validates only a[:255] record COUNT \u2014 no token-id/position identity check per row; misaligned or permuted rows pass silently, corrupting hidden->target pairing",
+   "OH8_exact_control_tautological": "'exact' control re-quantizing with the same type is tautological as validation \u2014 it verifies roundtrip mechanics, not information loss; target-PPL reproduction is not proof of correctness since PPL is insensitive to tail distribution damage that KLD measures",
+   "OH9_raw_blob_unchecked": "raw quant blob passed to ctypes dequant without length/type/hash validation \u2014 wrong nbytes or type confusion produces garbage silently rather than failing closed; must assert len(blob)==expected_bytes(type,ncols) and record sha256",
+   "OH10_row_metadata_absent": "frequency-row manifest lacks row IDs/index metadata in artifacts \u2014 train/validation alignment not auditable post hoc; doc-level bootstrap CIs absent from all pareto rows"
+  },
+  "status": "incorporated; OH7-OH10 reinforce OH5/OH4 \u2014 frequency-tier train/validation pipeline not yet trustworthy for selection decisions even before implementability blocker OH2",
+  "downstream_verification": "see OUTPUT_HEAD_DOWNSTREAM_VERIFICATION.json \u2014 uniform q3 arm executed decisively: +0.035 mean downstream KLD, propagates at full strength, FAILS <0.01 rule"
+ }
 }
