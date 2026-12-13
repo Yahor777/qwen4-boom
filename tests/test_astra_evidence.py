@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
+from runtime.boom_final.tools import analyze_runtime_attribution_gap as attribution
 from runtime.boom_final.tools import server_speed_benchmark, windows_server_benchmark
 from runtime.boom_final.tools import validate_runtime_manifest as manifest
 from runtime.boom_final.tools import windows_resource_guard as guard
@@ -71,6 +72,25 @@ def test_failed_disk_stops_child(tmp_path,monkeypatch):
     result = json.loads((tmp_path/"guarded_guard.json").read_text())
     assert result["stop_reason"] == "physical_disk_counter_failed"
     assert result["physical_disk_integrated_bytes_approx"] is None
+
+
+@pytest.mark.parametrize("telemetry,expected", [
+    ({}, None),
+    ({"physical_disk_integrated_bytes_approx": None}, None),
+    ({"physical_disk_integrated_bytes_approx": {"read_bytes": 0}}, 0),
+    ({"physical_disk_integrated_bytes_approx": {"read_bytes": 4096}}, 4096),
+])
+def test_attribution_preserves_disk_availability(tmp_path, monkeypatch, telemetry, expected):
+    summary = tmp_path / "summary.json"
+    source = tmp_path / "guard.json"
+    output = tmp_path / "report.json"
+    summary.write_text("{}")
+    source.write_text(json.dumps(telemetry))
+    monkeypatch.setattr(sys, "argv", ["analyze", "--summary", str(summary),
+                                      "--guard", str(source), "--output", str(output)])
+    assert attribution.main() == 0
+    peak = json.loads(output.read_text())["measured_guard_peak"]
+    assert peak["physical_read_bytes_integral_approx"] == expected
 
 
 def test_invalid_pdh_status():

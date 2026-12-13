@@ -16,6 +16,7 @@ def main() -> int:
     summary = json.loads(Path(args.summary).read_text())
     guard = json.loads(Path(args.guard).read_text())
     peak = guard.get("peak", {})
+    disk = guard.get("physical_disk_integrated_bytes_approx") or {}
     rss = int(peak.get("rss_bytes", 0))
     private = int(peak.get("private_bytes", 0))
     device = summary.get("positive_measured_evidence", {}).get("vulkan_memory_report_512mib_verbose", {})
@@ -26,7 +27,7 @@ def main() -> int:
             "rss_bytes": rss,
             "private_commit_bytes": private,
             "private_commit_minus_rss_bytes": private - rss,
-            "physical_read_bytes_integral_approx": guard.get("physical_disk_integrated_bytes_approx", {}).get("read_bytes", 0),
+            "physical_read_bytes_integral_approx": disk.get("read_bytes"),
             "process_read_bytes_last_live_sample": guard.get("process_io_delta_last_live_sample", {}).get("read_bytes", 0),
         },
         "measured_vulkan_context": {
