@@ -1,0 +1,78 @@
+{
+  "schema": "qwen4boom.cpu-batch-invariance-forcemmid.v1",
+  "created_utc": "2026-12-13T01:45:21Z",
+  "status": "PASS_LONG136_UB8_UB32_WHEN_TILED_MMID_FORCED",
+  "env": {
+    "GGML_CPU_TILED_MMID_FORCE": "1"
+  },
+  "patch": "runtime/boom_final/patches/llama-pr67-worker-mmid-force-v7.patch",
+  "patch_sha256": "21a22e12727ebf92d85ee13aef09614bc6e4c93cf7938a0efa3f0e0e60e12cea",
+  "patch_default": "OFF; no behavior change unless env is exactly 1",
+  "apply_reverse_validation": "PASS on canonical PR67+v6 tree copy",
+  "comparison": "dense CPU exact production fallback, long136 fixed input, forced positions 135-138, four greedy steps, ub8 versus ub32",
+  "results": {
+    "ub8_sha256": "87c4011789eac024f13c71d52ad7399504df63c7fef931066422e4001d762ad0",
+    "ub32_sha256": "ac8acbe01824071dadc959953e4285a03b15414b82553ef944c7ca95044054f9",
+    "generated_ub8": [
+      271,
+      760,
+      2790,
+      6355
+    ],
+    "generated_ub32": [
+      271,
+      760,
+      2790,
+      6355
+    ],
+    "generated_equal": true,
+    "object_equal_except_ubatch_metadata": true,
+    "positions": [
+      {
+        "position": 135,
+        "mismatched_logits": 0,
+        "total_logits": 248320
+      },
+      {
+        "position": 136,
+        "mismatched_logits": 0,
+        "total_logits": 248320
+      },
+      {
+        "position": 137,
+        "mismatched_logits": 0,
+        "total_logits": 248320
+      },
+      {
+        "position": 138,
+        "mismatched_logits": 0,
+        "total_logits": 248320
+      }
+    ]
+  },
+  "control_comparison": {
+    "generic_GGML_CPU_TILED_MM_FORCE_also_passes_but_changes_dense_small_batch_numerics": {
+      "generated": [
+        271,
+        760,
+        8358,
+        2790
+      ]
+    },
+    "MMID_only_force_preserves_default_dense_path_and_generated": [
+      271,
+      760,
+      2790,
+      6355
+    ]
+  },
+  "interpretation": "Forcing the tiled MMID path for every expert row count removes the cne1-dependent tiled/reference kernel mixture and makes this bounded long136 ub8/ub32 forced-logit probe bitwise batch-invariant. This is stronger evidence that cross-batch failure comes from per-expert kernel selection, not packed expert selection. It is not yet a performance recommendation: single-request decode may become slower or faster and must use measured timing. Disable-MMID is the zero-batch1-decode-change conservative control; force-MMID is an optional experimental kernel-consistency mode.",
+  "limitations": [
+    "CPU/cloud bounded probe only; not Vulkan/RX570",
+    "long136 fixed prompt only in this artifact; multicase evidence currently exists for disable-MMID, not force-MMID",
+    "no performance claim",
+    "does not resolve tiled-FA ub64 dense/packed mismatch"
+  ],
+  "raw_evidence_archive": "batch_invariance_forcemmid_long136_raw.tar.xz",
+  "raw_evidence_archive_sha256": "9a8b65b95b342cc0d54479d36601d325561a96169c57ab83f7769f46bbd585c0"
+}

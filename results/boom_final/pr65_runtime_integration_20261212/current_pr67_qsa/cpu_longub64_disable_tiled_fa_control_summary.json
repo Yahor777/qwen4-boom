@@ -1,0 +1,39 @@
+{
+  "schema": "qwen4boom.pr67-v6-cpu-packed-ub64-disable-tiled-fa.v1",
+  "created_utc": "2026-12-13T01:25:04Z",
+  "status": "PASS_BITEXACT_WHEN_TILED_FA_DISABLED",
+  "input_len": 136,
+  "ubatch": 64,
+  "env": {
+    "GGML_CPU_DISABLE_TILED_FA": "1"
+  },
+  "runs": {
+    "dense": {
+      "rc": 0,
+      "raw_sha256": "172f60d35aebbe39461e541fbd640a439a82ba40a7e81bc2db826193e1bb442b",
+      "generated_ids": [
+        271,
+        760,
+        8358,
+        2790
+      ]
+    },
+    "packed": {
+      "rc": 0,
+      "raw_sha256": "172f60d35aebbe39461e541fbd640a439a82ba40a7e81bc2db826193e1bb442b",
+      "generated_ids": [
+        271,
+        760,
+        8358,
+        2790
+      ]
+    }
+  },
+  "byte_identical": true,
+  "default_ub64_comparison": {
+    "dense_raw_sha256": "d1b8f15f81c06b577d5e1bf1008449a83860182c7634fd5896dad6ef8d84c553",
+    "packed_raw_sha256": "172f60d35aebbe39461e541fbd640a439a82ba40a7e81bc2db826193e1bb442b",
+    "disablefa_dense_raw_sha256_equals_default_packed": true
+  },
+  "interpretation": "Selective disable evidence localizes the previous CPU ub64 dense-vs-packed mismatch to the 64-row tiled flash-attention numerical path: with tiled FA disabled, dense and packed are byte-identical, and the dense output equals the original default packed output. Thus the mismatch is not evidence of wrong packed expert selection. Packed QSA still remains default OFF because target-backend exactness/performance and cross-batch invariance are not established."
+}

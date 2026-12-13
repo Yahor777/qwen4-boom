@@ -120,5 +120,11 @@
       }
     }
   ],
-  "interpretation": "CPU packed QSA is byte-identical to dense for the 136-token production probe at ubatch 8 and 32, but not at ubatch 64. This sharpens the validated boundary: multi-chunk ub8/ub32 alone is not the failing condition; the failure appears at the 64-row tiled-FA threshold, though operator-level root cause is not claimed. Packed remains default OFF."
+  "interpretation": "CPU packed QSA is byte-identical to dense for the 136-token production probe at ubatch 8 and 32, but not at ubatch 64. Post-commit controls sharpen this boundary: disabling tiled flash attention makes dense/packed ub64 byte-identical, so the ub64 dense/packed mismatch is localized to the tiled-FA numerical path rather than packed expert selection. Independently, cross-batch ub8-vs-ub32 batch-invariance failure is localized to tiled MMID: disabling tiled MMID alone makes forced full-vocabulary logits bitwise equal across ub8/ub32 for long136, and repeated 40-token EN/code, RU and math probes also pass. These are numerical-path controls, not a performance claim. Packed QSA remains default OFF.",
+  "updated_utc": "2026-12-13T01:40:09Z",
+  "post_commit_localization_controls": {
+    "disable_tiled_fa_control": "cpu_longub64_disable_tiled_fa_control_summary.json",
+    "cross_batch_selective_localization": "batch_invariance_selective_localization.json",
+    "cross_batch_multicase_disablemmid": "batch_invariance_multicase_disablemmid.json"
+  }
 }

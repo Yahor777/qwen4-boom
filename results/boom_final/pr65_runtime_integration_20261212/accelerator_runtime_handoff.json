@@ -1,6 +1,6 @@
 {
   "schema": "qwen4-boom.worker-handoff.v1",
-  "created_utc": "2026-12-13T01:18:19Z",
+  "created_utc": "2026-12-13T02:13:51Z",
   "worker_role": "devin4_accelerator_runtime",
   "session_id": "devin-1c076b68861a4585abd183f47bd92d83",
   "branch_or_worktree": "devin/boom-worker-speed-20261212-1407",
@@ -156,6 +156,14 @@
       "exactness_matrix": "5/5 supported Vulkan hostcache-vs-streamed cases bitwise PASS for EN/code, RU, math, long136 ub8/ub32; ub64 fail-closed max_batch=32 support boundary",
       "cpu_packed_ubatch_boundary": "dense/packed byte-identical for long136 ub8/ub32; full logits diverge at ub64; packed remains default OFF",
       "cross_shape_batch_invariance": "FAIL/negative: same-mode full logits differ across ubatch8 vs ubatch32; fixed-shape parity is the valid claim"
+    },
+    "post_v6_batch_invariance_localization": {
+      "cpu_long136_disable_mmid_ub8_ub32": "PASS bitwise forced logits after removing ubatch metadata; selective localization artifact",
+      "cpu_multicase_disable_mmid": "PASS repeated length40 EN/code, RU, math ub8/ub32 bitwise object equality",
+      "cpu_shape_matrix": "disable-MMID only: ub8/16/32 equal but ub4 differs; disable tiled MM+MMID: ub4/8/16/32 all bitwise equal",
+      "cpu_ub64_packed_dense": "GGML_CPU_DISABLE_TILED_FA=1 makes dense/packed longub64 byte-identical; mismatch localized to tiled FA numerical path",
+      "force_mmid_control": "PASS ub8/ub32 bitwise but measured 2.23x slower batch1 decode; diagnostic only, default OFF",
+      "vulkan_cross_batch": "FAIL bitwise ub8/ub32 full logits on T4 Vulkan polarislike streamed long136; greedy IDs match but every compared logit differs, max abs up to 1.804"
     }
   },
   "draft_acceptance": {
@@ -279,8 +287,8 @@
   "artifacts": [
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/DECISION.md",
-      "sha256": "2fb71ad9a02d6c1d8f2ec60633de8d0d0fce307289c8b37e30449f8229374c11",
-      "size_bytes": 35229
+      "sha256": "473b41382ceed52c2549096dac17a6cb5abc2b7ee616ac7b58eccb35d200bb87",
+      "size_bytes": 38848
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/RX570_TARGET_RECIPE.md",
@@ -464,8 +472,8 @@
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/pr67_canonical_validation.json",
-      "sha256": "03fcfba825b7b2722f3336285aa0674fb6e4d16ebe7518f9c5b858ece543b5ab",
-      "size_bytes": 35417
+      "sha256": "7bfcc5ab624f6fc83299c04c1dbbcb109633c74ba1809d697f20366260eca200",
+      "size_bytes": 39765
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/qsa_bench_old_vs_flash.json",
@@ -779,8 +787,8 @@
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/cpu_packed_ubatch_boundary_summary.json",
-      "sha256": "75fd5bac364d6167105c0e2b9ac21c757c896d45b0f66c48bd84c7eb38e653d6",
-      "size_bytes": 3272
+      "sha256": "a791a1571f2a81fb453a619bd9cb7ae350c53c8c220c0a5e496c1483644a6e15",
+      "size_bytes": 3978
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/batch_invariance_ub8_vs_ub32_negative.json",
@@ -811,6 +819,66 @@
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/production_vulkan_wave10_output_consistency.json",
       "sha256": "e9bf57b5b35c866e5546056a9e7444e5c9467d1f98667fb90c92db2a92cf0195",
       "size_bytes": 1114
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/cpu_longub64_disable_tiled_fa_control_summary.json",
+      "sha256": "e9bb1f63c7ba4999f08ffb56a8cf8f881bdb15ad160400bd0c19b645bb52d1d1",
+      "size_bytes": 1482
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/cpu_longub64_disable_tiled_fa_dense_packed_exact_raw.json.xz",
+      "sha256": "92cf9b996d39c4e26d9df5afaab23e24fb360bdec35411bb9232c4f07815c711",
+      "size_bytes": 5345916
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/batch_invariance_selective_localization.json",
+      "sha256": "b83d2fbcc7d6fff99c5802f83e476adc28cd1791008e0c7610663d30cfb714b3",
+      "size_bytes": 7149
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/batch_invariance_disablemmid_long136_raw.tar.xz",
+      "sha256": "8f770cf09f42669d9bd519153f07217896ac371b69d3d1b4834770946ec9d9d1",
+      "size_bytes": 9262796
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/batch_invariance_multicase_disablemmid.json",
+      "sha256": "eefe529ff9d472b188a0fdbc364d41e2dd7459dbf8357337fbaa41c9851c59e1",
+      "size_bytes": 5443
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/batch_invariance_forcemmid_long136.json",
+      "sha256": "3716dacc125ca7951c368d5951875725054e35eba0a1a45847e1f4896742328d",
+      "size_bytes": 2911
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/batch_invariance_forcemmid_long136_raw.tar.xz",
+      "sha256": "9a8b65b95b342cc0d54479d36601d325561a96169c57ab83f7769f46bbd585c0",
+      "size_bytes": 4638820
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/batch_invariance_kernel_selection_shapes.json",
+      "sha256": "f5118e57573cbfaf51cc9842f8b7bb1742be102c4dbd975518c0bcc6667c4a75",
+      "size_bytes": 7244
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/cpu_tiled_mmid_performance_boundary.json",
+      "sha256": "49e1f0cea47df839f5e9d2c91aee8e2021fcc5d43bfe3283106f5057f062a463",
+      "size_bytes": 12354
+    },
+    {
+      "path": "runtime/boom_final/patches/llama-pr67-worker-mmid-force-v7.patch",
+      "sha256": "21a22e12727ebf92d85ee13aef09614bc6e4c93cf7938a0efa3f0e0e60e12cea",
+      "size_bytes": 958
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_stream_crossbatch_ub8_ub32_negative.json",
+      "sha256": "8485ca2e6ec2654090c82f791403caece677aba36b0a83655efd735105f6282b",
+      "size_bytes": 2357
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_stream_crossub8_ub32_raw.tar.xz",
+      "sha256": "4a7b2e08629402aae665de2c95d6c3d36afe2a4afce84664c5f59124c7c2e6de",
+      "size_bytes": 9299844
     }
   ],
   "hashes": {
@@ -863,7 +931,13 @@
     "worker_patch_v6": "b6a3b01d056760fdc00e5adc6e81021ca414548ec03f062ff947255c2f1aac04",
     "ple_direct_rows_patch": "27124ca279a5191566dc87a8bc8bd935dee3ce44f5d76c2669ae846d7dd77151",
     "execution_cost_v6": "7b406591db3b64f949ce7619cf3ce6bb708bc702cab8c7c505916c3c1621e5ff",
-    "exactness_matrix_v6": "ed44a977c955c6b3ab6bca1fa3401671d6b407fa9f812d48364b502dc8dd35eb"
+    "exactness_matrix_v6": "ed44a977c955c6b3ab6bca1fa3401671d6b407fa9f812d48364b502dc8dd35eb",
+    "worker_mmid_force_patch_v7": "21a22e12727ebf92d85ee13aef09614bc6e4c93cf7938a0efa3f0e0e60e12cea",
+    "batch_invariance_selective_localization": "b83d2fbcc7d6fff99c5802f83e476adc28cd1791008e0c7610663d30cfb714b3",
+    "batch_invariance_multicase_disablemmid": "eefe529ff9d472b188a0fdbc364d41e2dd7459dbf8357337fbaa41c9851c59e1",
+    "batch_invariance_kernel_selection_shapes": "f5118e57573cbfaf51cc9842f8b7bb1742be102c4dbd975518c0bcc6667c4a75",
+    "cpu_tiled_mmid_performance_boundary": "126bd60b7608f33b60fb18f3d0f6509f03374fd267613fa553ca83f0e014b6e2",
+    "vulkan_stream_crossbatch_negative": "8485ca2e6ec2654090c82f791403caece677aba36b0a83655efd735105f6282b"
   },
   "train_val_test": {
     "type": "runtime regression/fixed capture only",
@@ -908,6 +982,12 @@
         "concurrent_speed": "packed step mean 38.52ms vs dense 24.40ms at 10x2048 threads8; packed slower in full coverage",
         "implementation_speed": "flash-order packed prefill about 1.9x faster than prior two-pass/scalar packed at ctx2048/8192; no reliable packed-over-dense crossover",
         "decision": "correctness/integration PASS; performance INCONCLUSIVE; default OFF"
+      },
+      "cpu_tiled_mmid_boundary": {
+        "force_mmid_batch1_decode_slowdown_x": 2.229874723217072,
+        "force_mmid_long136_prefill_slowdown_x": 1.6416077701017686,
+        "disable_mm_mmid_long136_prefill_ratio_vs_default": 0.9682375030260719,
+        "note": "single/adjacent cloud CPU runs, non-target; no speedup claim"
       }
     },
     "analytical": {
@@ -1260,12 +1340,14 @@
     "CPU-only streamed MoE cache is unsupported; experimental relaxation segfaulted and was reverted.",
     "packed sparse expert kernel not built because block-sparse oracle/byte screen was negative.",
     "packed QSA remains default OFF: CPU bounded path exact after flash-order patch, but target-backend/Vulkan/RX570 exactness is unproven and CUDA full logits diverge",
-    "strict final gates remain unmet: decode about 148.045 MB storage-attributed reads per accepted output token and about 2.557 accepted tok/s after TTFT in the final v6 cloud probe",
     "packed QSA long-context tiled-FA exactness and target-backend performance remain unverified; canonical synthetic 10x2048 concurrent control is bitwise exact within topk coverage, but no dense speedup is proven",
     "packed opt-in does not overcome the expert active-byte/disk wall and is not a strict-speed breakthrough",
     "canonical PR67+v4 multi-sequence small-batch constraint: n_batch must be at least n_seq_max; -b8 with ten slots aborts, target concurrency recipe uses -b16 -ub8",
     "v6 direct packed-PLE rows remove mmap dereference from the packed-PLE row path in fail-closed acceptance config, but unrelated lazy mmap-backed tensors remain potentially fault-unsafe; logical injection does not prove recovery from real device/page-in faults",
-    "packed-PLE q2 row IDs are still expanded into host RAM during initialization; direct rows reduce mmap dependency but not the one-time q2-ID table read/memory"
+    "packed-PLE q2 row IDs are still expanded into host RAM during initialization; direct rows reduce mmap dependency but not the one-time q2-ID table read/memory",
+    "Batch-invariance evidence is bounded CPU fixed-input greedy/full-logit evidence; no sampling target-distribution preservation proof.",
+    "No optimized fixed-order batch-invariant tiled MM/MMID/FA kernel implemented; current exact CPU mode uses selective default-off tiled paths and batched prefill/verification cost is not fully characterized.",
+    "Vulkan/RX570 cross-batch invariance remains unproven."
   ],
   "negative_results": {
     "cpu_moe_cache_relaxation": "segfault at/around first cache-backed MUL_MAT_ID; reverted; not a validated path",
@@ -1275,127 +1357,65 @@
     "compressed_expert_shared_structure": "negative synthesis artifact: dynamic exact-oracle truncation has large local error at 4x-8x, trainable probes poor, optimistic same-topology cache misses ~3.33 MB/token before other traffic, shared-basis rank256-512 test rel ~0.73-0.76; no credible order-of-magnitude quality-preserving direction measured",
     "persistent_context_memory_wall": "canonical production memory probe 128K x10: 31.70 GiB context allocation/29.73 GiB RSS delta; linear state 23,680 B/cell means even one 128K sequence is 3.77 GiB incl fixed recurrent state, so <=2 GiB strict RAM impossible for current layout",
     "ten_concurrent_resource_smoke": "canonical tiny-context ten-request smoke completes but aggregate is 0.247 accepted tok/s, peak RSS 2.71 GiB, process reads 98.0 GB, sampled VRAM 3474 MiB; strict concurrency/resource gates fail even before long context",
-    "cross_shape_batch_invariance": "same-mode full logits mismatch in every compared element across ubatch8 vs ubatch32 on Vulkan streamed and CPU dense long136; exact speculative verification across varying batch shapes is not established",
-    "packed_qsa_ub64": "CPU packed-vs-dense long136 is byte-identical at ub8/ub32 but diverges in full logits at ub64; packed remains default OFF"
+    "cross_shape_batch_invariance": "default same-mode full logits mismatch across batch shapes; CPU root cause localized to batch-dependent tiled kernel selection: tiled MMID explains ub8-vs-ub32, dense tiled MM threshold explains ub4-vs-ub8; conservative disable-MM+MMID makes ub4/8/16/32 bitwise equal, but optimized fixed-order batched kernel and Vulkan/RX570 proof remain absent",
+    "packed_qsa_ub64": "CPU packed-vs-dense long136 is byte-identical at ub8/ub32 but diverges at ub64; disable tiled-FA control makes dense/packed ub64 byte-identical, localizing mismatch to tiled FA numerical path. Packed remains default OFF",
+    "force_mmid_performance": "force tiled MMID restores bounded bitwise ub8/ub32 invariance but measured single-run 2.23x slower batch1 greedy decode and 1.64x slower long136 prefill; rejected as speed candidate, retained only as default-off diagnostic control",
+    "vulkan_cross_shape_batch_invariance": "T4 Vulkan polarislike streamed long136 ub8-vs-ub32: greedy IDs match but all compared full logits differ, max abs up to 1.804; no target-backend exact speculative verification proof"
   },
   "next_independent_work": [
-    "leased Windows/RX570 guarded reproduction using RX570_TARGET_RECIPE with canonical PR67 full patch plus worker v4 and dense-QSA default-off build",
-    "if packed memory saving matters for long-context gates, measure backend-native/target packed implementation; CPU exactness alone is not RX570 acceptance",
-    "complete memory attribution and long-context/concurrency gates only after execution-cost bottleneck is reduced",
-    "coordinator integration of CPU_REPACK/exception/fault-injection/QSA heap/default-off/flash-order/test-env patches",
-    "do not claim packed speedup unless repeated packed-over-dense measurements become consistent; current evidence is inconclusive"
+    "measure repeated batched prefill/verification cost of disable tiled MM+MMID (+FA where relevant) on CPU",
+    "if cost is material, implement row-count-independent fixed-reduction-order batched kernels rather than global reference mode",
+    "validate Vulkan streamed cross-batch numerical behavior separately",
+    "coordinator integration/final Windows RX570 leased run"
   ],
   "cloud_resources": {
     "schema": "qwen4boom.cloud-resources.v1",
-    "timestamp_utc": "2026-12-13T01:17:20Z",
+    "timestamp_utc": "2026-12-13T02:13:51Z",
     "cpu": {
       "count": 32,
       "model": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz",
       "loadavg_1_5_15": [
-        0.11572265625,
-        0.65576171875,
-        1.2451171875
+        0.09375,
+        0.58447265625,
+        0.89892578125
       ]
     },
     "ram": {
       "total_bytes": 135065149440,
-      "free_bytes": 54774824960,
-      "available_bytes": 130806382592,
-      "cached_bytes": 74092957696,
-      "used_excluding_cache_bytes": 6197366784,
-      "peak_available_evidence": "final v6 execution-cost llama-server peak VmRSS 869507072 B; memory scaling mmap probe peak RSS after model 19682226176 B; no cgroup memory.peak exposed"
+      "free_bytes": 65694490624,
+      "available_bytes": 131091968000,
+      "cached_bytes": 63937912832,
+      "used_excluding_cache_bytes": 3973181440,
+      "peak_available_evidence": "post-v6 batch-invariance/performance harness processes about 15.4 GiB RSS each, at most two concurrent CPU harnesses in final probes; v6 llama-server peak VmRSS 869507072 B; no cgroup memory.peak exposed"
     },
     "gpu": {
       "present": true,
       "name": "Tesla T4",
-      "vram_total_mib": 15360,
-      "vram_used_mib": 212,
+      "vram_total_mib": 15360.0,
+      "vram_used_mib": 212.0,
       "utilization_percent": 0.0,
-      "power_w": 13.24,
-      "sm_clock_mhz": 300,
+      "power_w": 9.94,
+      "sm_clock_mhz": 300.0,
       "pstate": "P8",
-      "note": "post-final-probe sample; during v6 execution probe process GPU memory peaked 2858 MiB; Tesla T4 non-target"
+      "note": "post-benchmark idle sample; Tesla T4 non-target"
     },
     "disk": {
       "path": "/home/ubuntu",
       "total_bytes": 532608356352,
-      "free_bytes": 444591575040,
-      "used_bytes": 88016781312,
+      "free_bytes": 444016734208,
+      "used_bytes": 88574844928,
       "reserved_minimum_bytes": 42949672960
     },
     "active_jobs": [],
     "completed_since_previous": [
-      "PR65 CPU/CUDA/Vulkan builds",
-      "production-final CPU_REPACK controlled negative/positive validation",
-      "Vulkan polarislike hostcache-vs-streamed BITEXACT parity",
-      "CUDA hostcache-vs-streamed BITEXACT parity",
-      "production-final Vulkan/CUDA injected-read fail-closed controls",
-      "compact-QSA exact-final memory probe",
-      "joint execution-cost probe full 256 accepted tokens",
-      "clean quiescent joint execution-cost probe",
-      "accelerator runtime handoff validator PASS",
-      "final artifact manifest regeneration",
-      "current PR65 4cdffc CPU/CUDA/Vulkan rebuilds with dense default-off patch",
-      "current PR65 CUDA dense hostcache-vs-streamed BITEXACT parity",
-      "current PR65 q3_K MMID CPU/CUDA/Vulkan backend-op controls",
-      "current PR65 packed QSA semantic mismatch validation and heap-order regression",
-      "post-patch Vulkan final default streamed output byte-identical dense control",
-      "QSA packed flash-order CPU exact production validation",
-      "model-level test-qsa-packed bitwise regression",
-      "Vulkan/CUDA packed portability controls",
-      "current compact QSA memory probe dense/packed",
-      "canonical PR67+v4 fresh CPU build and apply/reverse validation",
-      "canonical synthetic packed correctness/rollback/10x2048 concurrent bitwise validation",
-      "old-vs-flash packed attention benchmark ctx2048/8192/32768",
-      "32K repetition control showing no reliable dense crossover",
-      "canonical PR67+v4 production CPU dense-vs-packed byte-identical exact fallback capture",
-      "canonical PR67+v4 production Vulkan hostcache-vs-streamed bitwise parity",
-      "canonical PR67+v4 production Vulkan injected streamed-read fail-closed control",
-      "canonical PR67+v4 q3_K MMID CPU/Vulkan operator controls 16/16 each",
-      "canonical PR67+v4 joint execution-cost ledger exact production fallback",
-      "canonical PR67+v4 10x2048 memory probe and n_batch>=n_seq_max constraint identification",
-      "latest canonical patch hash compatibility check against integration head 1c7b622",
-      "canonical PR67+v6 exactness matrix EN/code+RU+math+long136 ub8/ub32 bitwise PASS",
-      "CPU packed-QSA ub8/ub32 exact and ub64 negative boundary",
-      "batch-invariance ub8-vs-ub32 negative artifact",
-      "direct packed-PLE row controls Vulkan/CUDA bitexact plus -4/-4 fault injection",
-      "final v6 256-token joint execution-cost ledger with packed-PLE logical/system stats",
-      "final v6 CPU/CUDA/Vulkan compile PASS"
+      "post-v6 selective tiled-FA/MM/MMID batch-invariance localization",
+      "multicase EN/code/RU/math disable-MMID ub8/ub32 validation",
+      "ub4/8/16/32 kernel-selection shape matrix",
+      "optional default-off MMID-force v7 patch validation and performance rejection",
+      "Vulkan streamed cross-batch negative control",
+      "adjacent conservative exact-mode prefill performance replication"
     ],
-    "billing_quota": {
-      "devin_session_insights_acus_consumed": 0.0,
-      "evidence": "devin_session_insights get for devin-1c076b68861a4585abd183f47bd92d83; no paid resources/sessions created by worker",
-      "mode": "existing free cloud VM as authorized"
-    },
-    "constraints": {
-      "reserve_ram_bytes": 8589934592,
-      "reserve_disk_bytes": 42949672960,
-      "windows_access": "no coordinator lease; not used"
-    },
-    "job_utilization_observations": [
-      {
-        "job": "test-qsa-packed-bench 32768 threads8",
-        "observed_process_cpu_percent": "about 690-730% during active runs",
-        "gpu_utilization_percent": 0,
-        "note": "CPU-only synthetic benchmark; timings discarded if overlapped with compilation and repeated under quieter conditions"
-      },
-      {
-        "job": "canonical exact-production Vulkan execution-cost probe",
-        "observed_gpu_memory_peak_mib": 2858,
-        "observed_process_cpu_core_equivalent_decode": 0.524,
-        "gpu_utilization_note": "nvidia-smi graphics utilization sampled low/variable because workload is disk/streaming-bound; T4 non-target",
-        "read_bytes_decode": 37897355264,
-        "accepted_tokens": 256
-      },
-      {
-        "job": "final v6 exact-production Vulkan execution-cost probe",
-        "observed_gpu_memory_peak_mib": 2858,
-        "observed_process_cpu_core_equivalent_decode": 0.503853388742329,
-        "read_bytes_decode": 37899525120,
-        "accepted_tokens": 256,
-        "note": "disk/streaming-bound; T4 non-target"
-      }
-    ]
+    "observed_billing_quota_mode": "existing free cloud VM session only; no new sessions, paid resources, quota bypass, or artificial saturation"
   },
   "concurrency": {
     "canonical_production_vulkan_wave10_smoke": {

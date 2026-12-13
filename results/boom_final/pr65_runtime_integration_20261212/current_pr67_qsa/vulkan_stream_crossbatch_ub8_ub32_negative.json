@@ -1,0 +1,60 @@
+{
+  "schema": "qwen4boom.vulkan-stream-crossbatch-negative.v1",
+  "created_utc": "2026-12-13T02:07:37Z",
+  "status": "FAIL_BITEXACT_CROSSBATCH_UB8_UB32_GREEDY_IDS_MATCH",
+  "backend": "Linux/T4 Vulkan polarislike feature-disabled control, non-target; streamed experts cache 1024MiB",
+  "comparison": "exact production fallback long136 fixed input, forced positions 135-138 plus four greedy steps, same streamed storage path, ub8 versus ub32",
+  "results": {
+    "ub8_sha256": "d03b9b66706555f571dfa46971c510b3335b09aba9d718994a9e8c351ac66149",
+    "ub32_sha256": "c32077c307a039ae634b50821e43f93f4ce59288eecdc530b7d1ad545b836ff4",
+    "generated_ub8": [
+      271,
+      760,
+      2790,
+      6355
+    ],
+    "generated_ub32": [
+      271,
+      760,
+      2790,
+      6355
+    ],
+    "generated_equal": true,
+    "object_equal_except_ubatch_metadata": false,
+    "positions": [
+      {
+        "position": 135,
+        "mismatched_logits": 248320,
+        "total_logits": 248320,
+        "max_abs_diff": 1.803973439
+      },
+      {
+        "position": 136,
+        "mismatched_logits": 248320,
+        "total_logits": 248320,
+        "max_abs_diff": 1.792213855
+      },
+      {
+        "position": 137,
+        "mismatched_logits": 248320,
+        "total_logits": 248320,
+        "max_abs_diff": 0.869834244
+      },
+      {
+        "position": 138,
+        "mismatched_logits": 248320,
+        "total_logits": 248320,
+        "max_abs_diff": 0.9567055700000004
+      }
+    ]
+  },
+  "raw_evidence_archive": "vulkan_stream_crossub8_ub32_raw.tar.xz",
+  "interpretation": "Greedy IDs happen to match for this bounded prompt, but strict full-vocabulary logits are not batch-invariant across ubatch8/32 on Vulkan streamed execution: every compared logit differs and max absolute differences reach about 1.804. CPU selective tiled-kernel guards therefore do not establish target-backend exact speculative verification. This remains a negative/unresolved Vulkan portability result and cannot be extrapolated to RX570 performance or numerics.",
+  "limitations": [
+    "T4 polarislike feature control is not RX570",
+    "one fixed long136 prompt",
+    "no Vulkan fixed-order kernel implemented",
+    "streamed cache numerical path; not a packed-QSA claim"
+  ],
+  "raw_evidence_archive_sha256": "4a7b2e08629402aae665de2c95d6c3d36afe2a4afce84664c5f59124c7c2e6de"
+}
