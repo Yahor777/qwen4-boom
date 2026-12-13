@@ -1,0 +1,74 @@
+{
+  "schema": "qwen4boom.mtp-splithead-joint-traffic-model.v1",
+  "created_utc": "2026-12-13T17:04:00Z",
+  "status": "ANALYTICAL_MODEL_ONLY__NOT_SPEED_OR_TARGET_PROOF",
+  "inputs": {
+    "mtp_traffic_model": "results/boom_final/mtp_active_traffic_model.json",
+    "normal_active_bytes_per_output": 2209912448.0,
+    "splithead_output_weight_saving_bytes_per_scan": 46792640,
+    "splithead_prefix65536_q4low_downstream_mean_kld_delta": 0.00026
+  },
+  "method": "Take the existing measured-scan-ratio MTP traffic model and subtract exact output.weight split-head saving once per target verification scan plus once per MTP draft token. output_head category in the source model is output tensor plus small global output-side tensors; the saving applies only to output.weight, so this is exact within that model rather than a quality-independent speed claim.",
+  "rows": [
+    {
+      "nmax": 1,
+      "verification_tokens_per_scan": 1.8285714285714285,
+      "draft_tokens_per_output": 0.53125,
+      "prior_estimated_bytes_per_output": 1565111859,
+      "splithead_output_weight_saving_bytes_per_output": 50448315.0,
+      "joint_estimated_bytes_per_output": 1514663544.0,
+      "joint_reduction_vs_normal": 0.3146047277253945,
+      "scan_gb_per_second_at_100_output_tokens_s": 151.4663544,
+      "target_output_head_component_after_split_estimate": 168071715.0,
+      "mtp_draft_component_after_split_estimate": 194346754.0
+    },
+    {
+      "nmax": 2,
+      "verification_tokens_per_scan": 2.3703703703703702,
+      "draft_tokens_per_output": 0.75,
+      "prior_estimated_bytes_per_output": 1408382575,
+      "splithead_output_weight_saving_bytes_per_output": 54835125.0,
+      "joint_estimated_bytes_per_output": 1353547450.0,
+      "joint_reduction_vs_normal": 0.3875108259492459,
+      "scan_gb_per_second_at_100_output_tokens_s": 135.354745,
+      "target_output_head_component_after_split_estimate": 129655323.0,
+      "mtp_draft_component_after_split_estimate": 274371888.0
+    },
+    {
+      "nmax": 3,
+      "verification_tokens_per_scan": 2.56,
+      "draft_tokens_per_output": 0.9375,
+      "prior_estimated_bytes_per_output": 1423710101,
+      "splithead_output_weight_saving_bytes_per_output": 62146475.0,
+      "joint_estimated_bytes_per_output": 1361563626.0,
+      "joint_reduction_vs_normal": 0.3838834532869241,
+      "scan_gb_per_second_at_100_output_tokens_s": 136.1563626,
+      "target_output_head_component_after_split_estimate": 120051225.0,
+      "mtp_draft_component_after_split_estimate": 342964860.0
+    },
+    {
+      "nmax": 5,
+      "verification_tokens_per_scan": 2.8444444444444446,
+      "draft_tokens_per_output": 1.1875,
+      "prior_estimated_bytes_per_output": 1447692690,
+      "splithead_output_weight_saving_bytes_per_output": 72016797.5,
+      "joint_estimated_bytes_per_output": 1375675892.5,
+      "joint_reduction_vs_normal": 0.3774975593512744,
+      "scan_gb_per_second_at_100_output_tokens_s": 137.56758925,
+      "target_output_head_component_after_split_estimate": 108046102.5,
+      "mtp_draft_component_after_split_estimate": 434422156.0
+    }
+  ],
+  "key_findings": [
+    "joint nmax2 estimate is about 1.3535 GB logical active weight bytes per accepted output versus 2.2099 GB normal, a 38.75% reduction versus 36.27% for MTP alone in the same model",
+    "joint nmax3 estimate is about 1.3616 GB per output, a 38.39% reduction; nmax5 does not improve further because draft cost grows",
+    "at 100 accepted output tok/s these are 135.4-136.2 GB/s logical weight scan, below the 70% RX570 theoretical-bandwidth comparison budget of 156.8 GB/s before attention retrieval/PLE/activations/PCIe/driver overhead; this does not prove real kernel time",
+    "the model does not close the physical SSD gate by itself: routed expert traffic remains hundreds of MB per output before cache hits, and cache/MTP interaction must be measured rather than assumed"
+  ],
+  "boundaries": [
+    "uses small-CPU measured scan ratios and approximate expert coalescing; not owner/RX570 evidence",
+    "assumes integrated MTP reconstruction is available and output split applies equally to target and MTP draft logits",
+    "excludes KV/indexer/recurrent state, attention retrieval, PLE gather amplification, compute buffers, draft runtime overhead, host/device sync and rejected-token rollback costs",
+    "quality of integrated MTP artifact is slightly worse than noNextN fallback (KLD 0.221005 vs 0.217780), and split-head evidence is a requant diagnostic"
+  ]
+}

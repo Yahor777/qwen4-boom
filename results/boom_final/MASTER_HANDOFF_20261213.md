@@ -2,7 +2,7 @@
 
 Status: diagnostic short generation is real on owner RX570, but there is no GO. The measured result is 6 accepted output tokens at 2.03147 tok/s in a short single request, about 49.23x below the 100 tok/s gate. RAM/context/quality/concurrency remain unproven. Preserve the working owner runtime and model files; do not overwrite them.
 
-Candidate selection matrix: `results/boom_final/CANDIDATE_SELECTION_20261213.json` sha256 `2abfd12d1a4863c0e8340543e9171b5667a66607822ee0c58351d1af333fe2b4`. It selects the production q3d6 model plus exact v9 runtime as the best usable diagnostic, selects no strict release candidate, and records component statuses without blind stacking. It also marks integrated MTP plus split-head as a promising but unmeasured reconstruction lane because prior CPU speed neutrality does not rule out a disk-bound RX570 benefit.
+Candidate selection matrix: `results/boom_final/CANDIDATE_SELECTION_20261213.json` sha256 `868a0b158b7786b1fbbb6942fa3666b73b302d5236531ccb7cc8ec0529535715`. It selects the production q3d6 model plus exact v9 runtime as the best usable diagnostic, selects no strict release candidate, and records component statuses without blind stacking. It also marks integrated MTP plus split-head as a promising but unmeasured reconstruction lane because prior CPU speed neutrality does not rule out a disk-bound RX570 benefit. New analytic extension `results/boom_final/MTP_SPLITHEAD_JOINT_TRAFFIC_MODEL.json` sha256 `1424689fa4b17d743f2ccf16008f778549a61d0820da2143a10cf131109dda03` estimates joint nmax2 at about `1.3535GB` logical active weight bytes per accepted output (`-38.75%` versus no-MTP normal), but this is not speed, SSD, quality, or RX570 proof.
 
 ## Actual measured anchor
 
