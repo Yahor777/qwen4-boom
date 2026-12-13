@@ -1,0 +1,217 @@
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -21,6 +21,7 @@
+ #include <chrono>
+ #include <cstdarg>
+ #include <cstring>
++#include <cstdlib>
+ #include <ctime>
+ #include <filesystem>
+ #include <fstream>
+@@ -1748,10 +1749,35 @@
+     cparams.n_ctx             = params.n_ctx;
+     cparams.n_seq_max         = params.n_parallel;
+     cparams.n_rs_seq          = params.speculative.need_n_rs_seq();
++
+     cparams.n_outputs_max     = std::max(params.n_outputs_max, 0);
+     cparams.n_outputs_max_per_seq = std::max(params.n_outputs_max_per_seq, 0);
+     cparams.n_batch           = params.n_batch;
+     cparams.n_ubatch          = params.n_ubatch;
++
++    const bool has_ngram_spec = std::any_of(params.speculative.types.begin(), params.speculative.types.end(), [](auto t) {
++        return t == COMMON_SPECULATIVE_TYPE_NGRAM_SIMPLE ||
++               t == COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K  ||
++               t == COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K4V ||
++               t == COMMON_SPECULATIVE_TYPE_NGRAM_MOD ||
++               t == COMMON_SPECULATIVE_TYPE_NGRAM_CACHE;
++    });
++    const char * ngram_rs_env = std::getenv("LLAMA_BOOM_SPEC_NGRAM_RS");
++    const bool ngram_rs = ngram_rs_env != nullptr && ngram_rs_env[0] != '\0' && ngram_rs_env[0] != '0';
++    if (has_ngram_spec && ngram_rs && cparams.n_rs_seq > 0) {
++        const uint64_t verify_tokens = (uint64_t) cparams.n_rs_seq + 1;
++        if ((uint64_t) cparams.n_ubatch <= verify_tokens) {
++            throw std::runtime_error(string_format(
++                    "LLAMA_BOOM_SPEC_NGRAM_RS requires n_ubatch > n_rs_seq + 1 (n_ubatch = %u, n_rs_seq = %u)",
++                    cparams.n_ubatch, cparams.n_rs_seq));
++        }
++        if ((uint64_t) cparams.n_seq_max*verify_tokens > (uint64_t) cparams.n_batch) {
++            throw std::runtime_error(string_format(
++                    "LLAMA_BOOM_SPEC_NGRAM_RS requires n_batch >= n_seq_max*(n_rs_seq + 1) (n_batch = %u, n_seq_max = %u, n_rs_seq = %u)",
++                    cparams.n_batch, cparams.n_seq_max, cparams.n_rs_seq));
++        }
++    }
++
+     cparams.n_threads         = params.cpuparams.n_threads;
+     cparams.n_threads_batch   = params.cpuparams_batch.n_threads == -1 ?
+                                 params.cpuparams.n_threads : params.cpuparams_batch.n_threads;
+--- a/common/common.h
++++ b/common/common.h
+@@ -20,6 +20,7 @@
+ #include <filesystem>
+ #include <fstream>
+ #include <cstdio>
++#include <cstdlib>
+ 
+ #if defined(_WIN32) && !defined(_WIN32_WINNT)
+ #define _WIN32_WINNT 0x0A00
+@@ -416,16 +417,51 @@
+     }
+ 
+     uint32_t need_n_rs_seq() const {
+-        bool needs_rs_seq = std::any_of(types.begin(), types.end(), [&](auto t) {
+-            return t == COMMON_SPECULATIVE_TYPE_DRAFT_MTP     ||
+-                   t == COMMON_SPECULATIVE_TYPE_DRAFT_EAGLE3  ||
+-                   t == COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH  ||
+-                   t == COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK  ||
+-                   t == COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2 ||
+-                   t == COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR;
+-        });
++        const char * ngram_rs_env = std::getenv("LLAMA_BOOM_SPEC_NGRAM_RS");
++        const bool ngram_rs = ngram_rs_env != nullptr && ngram_rs_env[0] != '\0' && ngram_rs_env[0] != '0';
+ 
+-        return needs_rs_seq ? draft.n_max : 0u;
++        uint32_t n_max = 0;
++        for (const auto t : types) {
++            switch (t) {
++                case COMMON_SPECULATIVE_TYPE_DRAFT_MTP:
++                case COMMON_SPECULATIVE_TYPE_DRAFT_EAGLE3:
++                case COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH:
++                case COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK:
++                case COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2:
++                case COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR:
++                    n_max = std::max(n_max, (uint32_t) std::max(0, draft.n_max));
++                    break;
++                case COMMON_SPECULATIVE_TYPE_NGRAM_SIMPLE:
++                    if (ngram_rs) {
++                        n_max = std::max(n_max, (uint32_t) ngram_simple.size_m);
++                    }
++                    break;
++                case COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K:
++                    if (ngram_rs) {
++                        n_max = std::max(n_max, (uint32_t) ngram_map_k.size_m);
++                    }
++                    break;
++                case COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K4V:
++                    if (ngram_rs) {
++                        n_max = std::max(n_max, (uint32_t) ngram_map_k4v.size_m);
++                    }
++                    break;
++                case COMMON_SPECULATIVE_TYPE_NGRAM_MOD:
++                    if (ngram_rs) {
++                        n_max = std::max(n_max, (uint32_t) std::max(0, ngram_mod.n_max));
++                    }
++                    break;
++                case COMMON_SPECULATIVE_TYPE_NGRAM_CACHE:
++                    if (ngram_rs) {
++                        n_max = std::max(n_max, 8u);
++                    }
++                    break;
++                default:
++                    break;
++            }
++        }
++
++        return n_max;
+     }
+ };
+ 
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -35,6 +35,7 @@
+ #include <random>
+ #include <utility>
+ #include <fstream>
++#include <cstdlib>
+ 
+ // fix problem with std::min and std::max
+ #if defined(_WIN32)
+@@ -47,6 +48,14 @@
+ 
+ constexpr int HTTP_POLLING_SECONDS = 1;
+ 
++static bool server_spec_diag_enabled() {
++    static const bool enabled = []() {
++        const char * env = std::getenv("LLAMA_BOOM_SPEC_DIAG");
++        return env != nullptr && env[0] != '\0' && env[0] != '0';
++    }();
++    return enabled;
++}
++
+ static common_speculative_output_limits server_output_limits(const common_params & params) {
+     if (!params.mmproj.path.empty()) {
+         const auto mcaps = mtmd_get_cap_from_file(params.mmproj.path.c_str());
+@@ -312,6 +321,10 @@
+     std::vector<int32_t> spec_i_batch;
+     common_prompt_checkpoint spec_ckpt;
+     bool spec_is_replay = false;
++    uint64_t spec_diag_ckpt_fallbacks = 0;
++    uint64_t spec_diag_nonckpt_rollbacks = 0;
++    uint64_t spec_diag_ckpt_save_us = 0;
++    uint64_t spec_diag_ckpt_load_us = 0;
+     int spec_n_max_cur = 0;
+     std::mt19937 spec_synth_rng;
+ 
+@@ -3970,17 +3983,22 @@
+                    (ctx_dft_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_RS && draft.size() > llama_n_rs_seq(ctx_dft));
+ 
+                 if (use_ckpt_tgt) {
+-                    //const int64_t t_start = ggml_time_us();
++                    const bool spec_diag = server_spec_diag_enabled();
++                    const int64_t t_start = spec_diag ? ggml_time_us() : 0;
+ 
+                     ckpt.update_tgt(ctx_tgt, slot.id, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY);
+ 
+-                    //const int64_t t_total = ggml_time_us() - t_start;
+-                    //printf("checkpoint total: %f ms\n", t_total / 1000.0);
++                    const int64_t t_total = spec_diag ? ggml_time_us() - t_start : 0;
++                    slot.spec_diag_ckpt_save_us += t_total;
+ 
+                     SLT_DBG(slot, "created speculative checkpoint (pos_min = %d, pos_max = %d, n_tokens = %d, size = %.3f MiB, draft = %.3f MiB)\n",
+                             ckpt.pos_min, ckpt.pos_max, slot.prompt.n_tokens(),
+                             (float) ckpt.size() / 1024 / 1024,
+                             (float) ckpt.data_dft.size() / 1024 / 1024);
++                    if (spec_diag) {
++                        SLT_INF(slot, "spec diag checkpoint save: %.3f ms, size = %zu, cumulative_save = %.3f ms\n",
++                                t_total/1000.0, ckpt.size(), slot.spec_diag_ckpt_save_us/1000.0);
++                    }
+                 }
+ 
+                 if (use_ckpt_dft) {
+@@ -4987,11 +5005,21 @@
+ 
+                         SLT_DBG(slot, "restoring speculative checkpoint (pos_min = %d, pos_max = %d, size = %zu)\n", ckpt.pos_min, ckpt.pos_max, ckpt.size());
+ 
++                        const bool spec_diag = server_spec_diag_enabled();
++                        const int64_t t_load_start = spec_diag ? ggml_time_us() : 0;
+                         GGML_ASSERT(ckpt.load_tgt(slot.ctx_tgt, slot.id, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY));
+ 
+                         if (slot.ctx_dft) {
+                             GGML_ASSERT(ckpt.load_dft(slot.ctx_dft, slot.id, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY));
+                         }
++                        const int64_t t_load_total = spec_diag ? ggml_time_us() - t_load_start : 0;
++                        slot.spec_diag_ckpt_load_us += t_load_total;
++                        slot.spec_diag_ckpt_fallbacks++;
++                        if (spec_diag) {
++                            SLT_INF(slot, "spec diag checkpoint load: %.3f ms, cumulative_load = %.3f ms, ckpt_fallbacks = %" PRIu64 ", nonckpt_rollbacks = %" PRIu64 "\n",
++                                    t_load_total/1000.0, slot.spec_diag_ckpt_load_us/1000.0,
++                                    slot.spec_diag_ckpt_fallbacks, slot.spec_diag_nonckpt_rollbacks);
++                        }
+ 
+                         slot.mem.seq_rm(slot.id, ckpt.pos_max + 1, -1);
+ 
+@@ -5042,6 +5070,15 @@
+ 
+             slot.mem.seq_rm(slot.id, slot.prompt.tokens.pos_next(), -1);
+ 
++            const uint32_t n_nonckpt_rollback = n_draft + 1 - ids.size();
++            if (n_nonckpt_rollback > 0) {
++                slot.spec_diag_nonckpt_rollbacks++;
++                if (server_spec_diag_enabled()) {
++                    SLT_INF(slot, "spec diag non-checkpoint rollback: %u tokens, ckpt_fallbacks = %" PRIu64 ", nonckpt_rollbacks = %" PRIu64 "\n",
++                            n_nonckpt_rollback, slot.spec_diag_ckpt_fallbacks, slot.spec_diag_nonckpt_rollbacks);
++                }
++            }
++
+             for (size_t i = 0; i < ids.size(); ++i) {
+                 completion_token_output result;
+ 
