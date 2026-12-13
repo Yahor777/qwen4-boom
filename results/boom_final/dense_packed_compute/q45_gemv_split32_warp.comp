@@ -1,0 +1,80 @@
+#version 450
+#extension GL_KHR_shader_subgroup_shuffle : require
+#ifndef LOCAL_SIZE
+#define LOCAL_SIZE 256
+#endif
+#ifndef SPLIT
+#define SPLIT 4
+#endif
+#ifndef MAX_XS
+#define MAX_XS 8192
+#endif
+layout(local_size_x = LOCAL_SIZE) in;
+
+layout(push_constant) uniform Push {
+    int nin;
+    int nout;
+    int batch;
+    int reps;
+} pc;
+
+layout(set = 0, binding = 0) readonly buffer WBuf { uint w[]; };
+layout(set = 0, binding = 1) readonly buffer XBuf { float x[]; };
+layout(set = 0, binding = 2) writeonly buffer YBuf { float y[]; };
+
+shared float xs[MAX_XS];
+
+void main() {
+    const int GROUP = 32;
+    const int PACK_BYTES = 16;
+    const int tid = int(gl_LocalInvocationID.x);
+    const int groups = pc.nin / GROUP;
+    const int rows_per_block = LOCAL_SIZE / SPLIT;
+    const int local_row = tid / SPLIT;
+    const int lane = tid - local_row * SPLIT;
+    const int row = int(gl_WorkGroupID.x) * rows_per_block + local_row;
+    const int mat = int(gl_WorkGroupID.y);
+    const int row_words = groups * 18 / 4;
+    const int mat_words = row_words * pc.nout;
+    const int base_word = mat * mat_words + row * row_words;
+    const int scale_byte0 = groups * PACK_BYTES;
+
+    for (int i = tid; i < pc.batch * pc.nin; i += LOCAL_SIZE) {
+        xs[i] = x[i];
+    }
+    float acc[4];
+    for (int b = 0; b < 4; ++b) acc[b] = 0.0;
+
+    if (row < pc.nout) {
+        for (int g = lane; g < groups; g += SPLIT) {
+            const int nib_word0 = base_word + g * 4;
+            const int scale_byte = scale_byte0 + g * 2;
+            const uint packed_scale = w[base_word + scale_byte / 4];
+            const vec2 hs = unpackHalf2x16(packed_scale);
+            const float scale = (scale_byte & 2) == 0 ? hs.x : hs.y;
+            for (int wi = 0; wi < 4; ++wi) {
+                const uint v = w[nib_word0 + wi];
+                for (int j = 0; j < 4; ++j) {
+                    const uint bytev = (v >> (8*j)) & 0xffu;
+                    const int idx = g*GROUP + wi*8 + j*2;
+                    const float w0 = (float(int(bytev & 0x0fu)) - 8.0) * scale;
+                    const float w1 = (float(int(bytev >> 4)) - 8.0) * scale;
+                    for (int b = 0; b < 4; ++b) {
+                        if (b < pc.batch) {
+                            acc[b] += w0 * xs[b*pc.nin + idx] + w1 * xs[b*pc.nin + idx + 1];
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (row < pc.nout) {
+        for (int b = 0; b < 4; ++b) {
+            if (b < pc.batch) {
+                float sum = acc[b];
+                for (int s = 16; s > 0; s >>= 1) sum += subgroupShuffleXor(sum, s);
+                if (lane == 0) y[(mat*pc.nout + row)*pc.batch + b] = sum;
+            }
+        }
+    }
+}

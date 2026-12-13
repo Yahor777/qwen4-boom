@@ -96,8 +96,16 @@ int main(int argc,char**argv){
     const bool h2mode=argc>7&&!strcmp(argv[7],"h2");
     const int shader_workgroup=argc>8?atoi(argv[8]):64;
     const bool rowfast=argc>9&&!strcmp(argv[9],"rowfast");
+    const bool tilefast=argc>9&&!strcmp(argv[9],"tilefast");
+    const int splitrows=argc>9&&!strncmp(argv[9],"split",5)?atoi(argv[9]+5):0;
+    const bool vecfast=argc>9&&!strcmp(argv[9],"vecfast");
+    const bool lutvec=argc>9&&!strcmp(argv[9],"lutvec");
+    const bool splitfast32=argc>9&&!strcmp(argv[9],"splitfast32");
     int nin=atoi(argv[1]),nout=atoi(argv[2]),batch=atoi(argv[3]),reps=atoi(argv[4]),iters=atoi(argv[5]);
     if(batch<1||batch>4||nin%32)return 2;
+    if(tilefast&&nout%256)return 3;
+    if(vecfast&&nout%8)return 3;
+    if(lutvec&&(nout%8||batch!=1))return 3;
     App a;
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};app.apiVersion=VK_API_VERSION_1_1;
     VkInstanceCreateInfo ii{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};ii.pApplicationInfo=&app;
@@ -121,9 +129,9 @@ int main(int argc,char**argv){
     VkCommandPoolCreateInfo pi{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};pi.queueFamilyIndex=a.qfam;pi.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     CK(vkCreateCommandPool(a.dev,&pi,nullptr,&a.pool));
 
-    VkDescriptorSetLayoutBinding binds[3]{};
-    for(int i=0;i<3;i++){binds[i].binding=i;binds[i].descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;binds[i].descriptorCount=1;binds[i].stageFlags=VK_SHADER_STAGE_COMPUTE_BIT;}
-    VkDescriptorSetLayoutCreateInfo dli{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};dli.bindingCount=3;dli.pBindings=binds;
+    VkDescriptorSetLayoutBinding binds[4]{};
+    for(int i=0;i<4;i++){binds[i].binding=i;binds[i].descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;binds[i].descriptorCount=1;binds[i].stageFlags=VK_SHADER_STAGE_COMPUTE_BIT;}
+    VkDescriptorSetLayoutCreateInfo dli{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};dli.bindingCount=4;dli.pBindings=binds;
     CK(vkCreateDescriptorSetLayout(a.dev,&dli,nullptr,&a.dsl));
     VkPushConstantRange pcr{VK_SHADER_STAGE_COMPUTE_BIT,0,16};
     VkPipelineLayoutCreateInfo pli{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};pli.setLayoutCount=1;pli.pSetLayouts=&a.dsl;pli.pushConstantRangeCount=1;pli.pPushConstantRanges=&pcr;
@@ -135,7 +143,7 @@ int main(int argc,char**argv){
     VkPipelineShaderStageCreateInfo st{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};st.stage=VK_SHADER_STAGE_COMPUTE_BIT;st.module=sm;st.pName="main";
     VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};ci.stage=st;ci.layout=a.pl;
     CK(vkCreateComputePipelines(a.dev,VK_NULL_HANDLE,1,&ci,nullptr,&a.pipe));
-    VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,3};
+    VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,4};
     VkDescriptorPoolCreateInfo dpi{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};dpi.maxSets=1;dpi.poolSizeCount=1;dpi.pPoolSizes=&ps;
     CK(vkCreateDescriptorPool(a.dev,&dpi,nullptr,&a.dp));
     VkDescriptorSetAllocateInfo dai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};dai.descriptorPool=a.dp;dai.descriptorSetCount=1;dai.pSetLayouts=&a.dsl;
@@ -170,10 +178,68 @@ int main(int argc,char**argv){
             dstg[16*(size_t)nout+(size_t)r*2+1]=srcrow[groups*PACK_BYTES+g*2+1];
         }
     }
+    if(tilefast){
+        std::vector<unsigned char> wrm=wrefpack;
+        const int TILE=256;
+        const size_t tf_group_bytes=(size_t)18*TILE;
+        const size_t tile_bytes=(size_t)groups*tf_group_bytes;
+        for(int m=0;m<reps;m++)for(int r=0;r<nout;r++){
+            const int tile=r/TILE,trow=r%TILE;
+            const unsigned char*srcrow=wrm.data()+(size_t)m*qmat+(size_t)r*rb;
+            unsigned char*dsttile=w.data()+(size_t)m*qmat+(size_t)tile*tile_bytes;
+            for(int g=0;g<groups;g++){
+                unsigned char*dstg=dsttile+(size_t)g*tf_group_bytes;
+                for(int c=0;c<4;c++)for(int k=0;k<4;k++) dstg[c*(size_t)TILE*4+(size_t)trow*4+k]=srcrow[g*PACK_BYTES+c*4+k];
+                dstg[16*(size_t)TILE+(size_t)trow*2]=srcrow[groups*PACK_BYTES+g*2];
+                dstg[16*(size_t)TILE+(size_t)trow*2+1]=srcrow[groups*PACK_BYTES+g*2+1];
+            }
+        }
+    }
+    if(splitfast32){
+        std::vector<unsigned char> wrm=wrefpack;
+        const int SPLIT=32;
+        const int nib_words=groups*4;
+        for(int m=0;m<reps;m++)for(int r=0;r<nout;r++){
+            const unsigned char*srcrow=wrm.data()+(size_t)m*qmat+(size_t)r*rb;
+            unsigned char*dstrow=w.data()+(size_t)m*qmat+(size_t)r*rb;
+            for(int step=0;step<groups/SPLIT;step++)for(int wi=0;wi<4;wi++)for(int lane=0;lane<SPLIT;lane++){
+                const int g=lane+SPLIT*step;
+                const unsigned char*src=srcrow+g*PACK_BYTES+wi*4;
+                unsigned char*dst=dstrow+4*(step*4*SPLIT+wi*SPLIT+lane);
+                memcpy(dst,src,4);
+            }
+            memcpy(dstrow+groups*PACK_BYTES,srcrow+groups*PACK_BYTES,groups*2);
+        }
+    }
+    if(vecfast||lutvec){
+        std::vector<unsigned char> wrm=wrefpack;
+        const size_t vf_group_bytes=(size_t)18*nout;
+        for(int m=0;m<reps;m++)for(int r=0;r<nout;r++)for(int g=0;g<groups;g++){
+            const unsigned char*srcrow=wrm.data()+(size_t)m*qmat+(size_t)r*rb;
+            unsigned char*dstg=w.data()+(size_t)m*qmat+(size_t)g*vf_group_bytes;
+            memcpy(dstg+(size_t)r*16,srcrow+g*PACK_BYTES,16);
+            dstg[16*(size_t)nout+(size_t)r*2]=srcrow[groups*PACK_BYTES+g*2];
+            dstg[16*(size_t)nout+(size_t)r*2+1]=srcrow[groups*PACK_BYTES+g*2+1];
+        }
+    }
     Buf dw=makebuf(a,qtotal,VK_BUFFER_USAGE_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_TRANSFER_DST_BIT,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
     const size_t xbytes=h2mode?xn/2*sizeof(uint32_t):xn*sizeof(float);
     Buf dx=makebuf(a,xbytes,VK_BUFFER_USAGE_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_TRANSFER_DST_BIT,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
     Buf dy=makebuf(a,(size_t)reps*nout*batch*sizeof(float),VK_BUFFER_USAGE_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_TRANSFER_SRC_BIT,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    Buf dl{};
+    std::vector<float> lut;
+    if(lutvec){
+        const int pairs=nin/2;
+        lut.resize((size_t)pairs*256);
+        for(int p=0;p<pairs;p++)for(int bytev=0;bytev<256;bytev++){
+            const int q0=bytev&15,q1=bytev>>4;
+            lut[(size_t)p*256+bytev]=(q0-8)*xh[(size_t)2*p]+(q1-8)*xh[(size_t)2*p+1];
+        }
+        dl=makebuf(a,lut.size()*sizeof(float),VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        writehost(a,dl,lut.data(),lut.size()*sizeof(float));
+    } else {
+        dl=makebuf(a,4,VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    }
     copy_to_device(a,w.data(),qtotal,dw);
     if(h2mode){
         std::vector<uint32_t> xp(xn/2);
@@ -182,10 +248,10 @@ int main(int argc,char**argv){
     } else {
         copy_to_device(a,xh.data(),xn*sizeof(float),dx);
     }
-    VkDescriptorBufferInfo db0{dw.b,0,VK_WHOLE_SIZE},db1{dx.b,0,VK_WHOLE_SIZE},db2{dy.b,0,VK_WHOLE_SIZE};
-    VkWriteDescriptorSet wr[3]{};
-    for(int i=0;i<3;i++){wr[i].sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;wr[i].dstSet=a.ds;wr[i].dstBinding=i;wr[i].descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;wr[i].descriptorCount=1;}
-    wr[0].pBufferInfo=&db0;wr[1].pBufferInfo=&db1;wr[2].pBufferInfo=&db2;vkUpdateDescriptorSets(a.dev,3,wr,0,nullptr);
+    VkDescriptorBufferInfo db0{dw.b,0,VK_WHOLE_SIZE},db1{dx.b,0,VK_WHOLE_SIZE},db2{dy.b,0,VK_WHOLE_SIZE},db3{dl.b,0,VK_WHOLE_SIZE};
+    VkWriteDescriptorSet wr[4]{};
+    for(int i=0;i<4;i++){wr[i].sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;wr[i].dstSet=a.ds;wr[i].dstBinding=i;wr[i].descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;wr[i].descriptorCount=1;}
+    wr[0].pBufferInfo=&db0;wr[1].pBufferInfo=&db1;wr[2].pBufferInfo=&db2;wr[3].pBufferInfo=&db3;vkUpdateDescriptorSets(a.dev,4,wr,0,nullptr);
 
     struct PC{int nin,nout,batch,reps;} pc{nin,nout,batch,reps};
     auto record=[&](VkCommandBuffer c){
@@ -193,9 +259,21 @@ int main(int argc,char**argv){
         vkCmdBindDescriptorSets(c,VK_PIPELINE_BIND_POINT_COMPUTE,a.pl,0,1,&a.ds,0,nullptr);
         vkCmdPushConstants(c,a.pl,VK_SHADER_STAGE_COMPUTE_BIT,0,sizeof(pc),&pc);
         for(int it=0;it<iters;it++){
-            const int groups_local=nin/32;
-            const int rows_per_block=std::max(1,shader_workgroup/groups_local);
-            vkCmdDispatch(c,(nout+rows_per_block-1)/rows_per_block,reps,1);
+            if (splitfast32) {
+                const int rows_per_block=std::max(1,shader_workgroup/32);
+                vkCmdDispatch(c,(nout+rows_per_block-1)/rows_per_block,reps,1);
+            } else if (vecfast || lutvec) {
+                vkCmdDispatch(c,(nout+shader_workgroup-1)/shader_workgroup,reps,1);
+            } else if (splitrows > 0) {
+                const int rows_per_block=std::max(1,shader_workgroup/splitrows);
+                vkCmdDispatch(c,(nout+rows_per_block-1)/rows_per_block,reps,1);
+            } else if (rowfast || tilefast) {
+                vkCmdDispatch(c,(nout+shader_workgroup-1)/shader_workgroup,reps,1);
+            } else {
+                const int groups_local=nin/32;
+                const int rows_per_block=std::max(1,64/groups_local);
+                vkCmdDispatch(c,(nout+rows_per_block-1)/rows_per_block,reps,1);
+            }
             VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};mb.srcAccessMask=VK_ACCESS_SHADER_WRITE_BIT;mb.dstAccessMask=VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_SHADER_WRITE_BIT;
             vkCmdPipelineBarrier(c,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,0,1,&mb,0,nullptr,0,nullptr);
         }
@@ -242,8 +320,8 @@ int main(int argc,char**argv){
     }
     double sec=best;double bytes=(double)qtotal*iters;double flops=2.0*nin*nout*(double)batch*reps*iters;
     printf("{\"kernel\":\"%s\",\"device\":\"%s\",\"input\":%d,\"output\":%d,\"batch\":%d,\"reps\":%d,\"iters\":%d,\"rounds\":%d,\"seconds_best\":%.9f,\"seconds_mean\":%.9f,\"us_per_matrix\":%.3f,\"effective_packed_gbps\":%.3f,\"gflops\":%.3f,\"row0_abs_err\":%.6g,\"row0_rel_err\":%.6g,\"spot_rows\":%d,\"spot_max_rel_err\":%.6g,\"spot_max_abs_err\":%.6g,\"weight_bytes_per_matrix\":%zu,\"total_scan_bytes\":%.0f}\n",
-        h2mode?"q45_group32_vulkan_h2":(rowfast?"q45_group32_vulkan_rowfast_fp32":"q45_group32_vulkan_fp32"),props.deviceName,nin,nout,batch,reps,iters,rounds,sec,total/rounds,sec*1e6/(reps*iters),bytes/sec/1e9,flops/sec/1e9,maxabs,maxrel,spot_count,spot_max_rel,spot_max_abs,qmat,bytes);
-    vkDestroyFence(a.dev,fence,nullptr);freebuf(a,dw);freebuf(a,dx);freebuf(a,dy);
+        h2mode?"q45_group32_vulkan_h2":(splitfast32?"q45_group32_vulkan_splitfast32_fp32":(lutvec?"q45_group32_vulkan_lutvec_fp32":(vecfast?"q45_group32_vulkan_vecfast_fp32":(tilefast?"q45_group32_vulkan_tilefast_fp32":(rowfast?"q45_group32_vulkan_rowfast_fp32":(splitrows?"q45_group32_vulkan_split_fp32":"q45_group32_vulkan_fp32")))))),props.deviceName,nin,nout,batch,reps,iters,rounds,sec,total/rounds,sec*1e6/(reps*iters),bytes/sec/1e9,flops/sec/1e9,maxabs,maxrel,spot_count,spot_max_rel,spot_max_abs,qmat,bytes);
+    vkDestroyFence(a.dev,fence,nullptr);freebuf(a,dw);freebuf(a,dx);freebuf(a,dy);freebuf(a,dl);
     vkDestroyShaderModule(a.dev,sm,nullptr);vkDestroyPipeline(a.dev,a.pipe,nullptr);vkDestroyPipelineLayout(a.dev,a.pl,nullptr);vkDestroyDescriptorPool(a.dev,a.dp,nullptr);vkDestroyDescriptorSetLayout(a.dev,a.dsl,nullptr);vkDestroyCommandPool(a.dev,a.pool,nullptr);vkDestroyDevice(a.dev,nullptr);vkDestroyInstance(a.inst,nullptr);
     return std::isfinite(maxabs)?0:1;
 }

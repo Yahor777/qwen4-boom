@@ -1,0 +1,74 @@
+#version 450
+#ifndef LOCAL_SIZE
+#define LOCAL_SIZE 256
+#endif
+layout(local_size_x = LOCAL_SIZE) in;
+
+layout(push_constant) uniform Push {
+    int nin;
+    int nout;
+    int batch;
+    int reps;
+} pc;
+
+layout(set = 0, binding = 0) readonly buffer WBuf { uint w[]; };
+layout(set = 0, binding = 1) readonly buffer XBuf { float x[]; };
+layout(set = 0, binding = 2) writeonly buffer YBuf { float y[]; };
+
+#ifndef MAX_XS
+#define MAX_XS 8192
+#endif
+shared float xs[MAX_XS];
+shared vec2 qlut[256];
+
+void main() {
+    const int GROUP = 32;
+    const int tid = int(gl_LocalInvocationID.x);
+    const int groups = pc.nin / GROUP;
+    const int row = int(gl_WorkGroupID.x) * LOCAL_SIZE + tid;
+    const int mat = int(gl_WorkGroupID.y);
+    const int scale_words = pc.nout / 2;
+    const int group_words = 4 * pc.nout + scale_words;
+    const int mat_words = groups * group_words;
+    const int base_word = mat * mat_words;
+
+    for (int i = tid; i < pc.batch * pc.nin; i += LOCAL_SIZE) {
+        xs[i] = x[i];
+    }
+    if (tid < 256) qlut[tid] = vec2(float((tid & 15) - 8), float((tid >> 4) - 8));
+    barrier();
+
+    float acc[4];
+    for (int b = 0; b < 4; ++b) acc[b] = 0.0;
+    if (row < pc.nout) {
+        for (int g = 0; g < groups; ++g) {
+            const int group_base = base_word + g * group_words;
+            const uint packed_scale = w[group_base + 4 * pc.nout + row / 2];
+            const vec2 hs = unpackHalf2x16(packed_scale);
+            const float scale = (row & 1) == 0 ? hs.x : hs.y;
+            float gacc[4];
+            for (int b = 0; b < 4; ++b) gacc[b] = 0.0;
+            for (int c = 0; c < 4; ++c) {
+                const uint v = w[group_base + c * pc.nout + row];
+                for (int j = 0; j < 4; ++j) {
+                    const uint bytev = (v >> (8*j)) & 0xffu;
+                    const int idx = g*GROUP + c*8 + j*2;
+                    const vec2 qw = qlut[bytev];
+                    const float w0 = qw.x;
+                    const float w1 = qw.y;
+                    for (int b = 0; b < 4; ++b) {
+                        if (b < pc.batch) {
+                            gacc[b] += w0 * xs[b*pc.nin + idx] + w1 * xs[b*pc.nin + idx + 1];
+                        }
+                    }
+                }
+            }
+            for (int b = 0; b < 4; ++b) {
+                if (b < pc.batch) acc[b] += scale * gacc[b];
+            }
+        }
+        for (int b = 0; b < 4; ++b) {
+            if (b < pc.batch) y[(mat*pc.nout + row)*pc.batch + b] = acc[b];
+        }
+    }
+}

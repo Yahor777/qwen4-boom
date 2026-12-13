@@ -1,0 +1,68 @@
+#version 450
+#ifndef LOCAL_SIZE
+#define LOCAL_SIZE 256
+#endif
+layout(local_size_x = LOCAL_SIZE) in;
+
+layout(push_constant) uniform Push {
+    int nin;
+    int nout;
+    int batch;
+    int reps;
+} pc;
+
+layout(set = 0, binding = 0) readonly buffer WBuf { uint w[]; };
+layout(set = 0, binding = 1) readonly buffer XBuf { float x[]; };
+layout(set = 0, binding = 2) writeonly buffer YBuf { float y[]; };
+
+#ifndef MAX_XS
+#define MAX_XS 8192
+#endif
+shared vec2 xs2[MAX_XS/2];
+
+void main() {
+    const int GROUP = 32;
+    const int tid = int(gl_LocalInvocationID.x);
+    const int groups = pc.nin / GROUP;
+    const int row = int(gl_WorkGroupID.x) * LOCAL_SIZE + tid;
+    const int mat = int(gl_WorkGroupID.y);
+    const int scale_words = pc.nout / 2;
+    const int group_words = 4 * pc.nout + scale_words;
+    const int mat_words = groups * group_words;
+    const int base_word = mat * mat_words;
+
+    const int pairn = pc.nin / 2;
+    for (int i = tid; i < pc.batch * pairn; i += LOCAL_SIZE) {
+        xs2[i] = vec2(x[2*i], x[2*i+1]);
+    }
+    barrier();
+
+    float acc[4];
+    for (int b = 0; b < 4; ++b) acc[b] = 0.0;
+    if (row < pc.nout) {
+        for (int g = 0; g < groups; ++g) {
+            const int group_base = base_word + g * group_words;
+            const uint packed_scale = w[group_base + 4 * pc.nout + row / 2];
+            const vec2 hs = unpackHalf2x16(packed_scale);
+            const float scale = (row & 1) == 0 ? hs.x : hs.y;
+            for (int c = 0; c < 4; ++c) {
+                const uint v = w[group_base + c * pc.nout + row];
+                for (int j = 0; j < 4; ++j) {
+                    const uint bytev = (v >> (8*j)) & 0xffu;
+                    const int pidx = g*(GROUP/2) + c*4 + j;
+                    const float w0 = (float(int(bytev & 0x0fu)) - 8.0) * scale;
+                    const float w1 = (float(int(bytev >> 4)) - 8.0) * scale;
+                    for (int b = 0; b < 4; ++b) {
+                        if (b < pc.batch) {
+                            const vec2 xv = xs2[b*pairn + pidx];
+                            acc[b] += w0 * xv.x + w1 * xv.y;
+                        }
+                    }
+                }
+            }
+        }
+        for (int b = 0; b < 4; ++b) {
+            if (b < pc.batch) y[(mat*pc.nout + row)*pc.batch + b] = acc[b];
+        }
+    }
+}

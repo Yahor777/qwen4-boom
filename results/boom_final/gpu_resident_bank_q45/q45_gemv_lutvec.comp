@@ -1,0 +1,52 @@
+#version 450
+#ifndef LOCAL_SIZE
+#define LOCAL_SIZE 256
+#endif
+layout(local_size_x = LOCAL_SIZE) in;
+
+layout(push_constant) uniform Push {
+    int nin;
+    int nout;
+    int batch;
+    int reps;
+} pc;
+
+layout(set = 0, binding = 0) readonly buffer WBuf { uvec4 w[]; };
+layout(set = 0, binding = 1) readonly buffer XBuf { float x[]; };
+layout(set = 0, binding = 2) writeonly buffer YBuf { float y[]; };
+layout(set = 0, binding = 3) readonly buffer LutBuf { float lut[]; };
+
+void main() {
+    const int GROUP = 32;
+    const int tid = int(gl_LocalInvocationID.x);
+    const int groups = pc.nin / GROUP;
+    const int row = int(gl_WorkGroupID.x) * LOCAL_SIZE + tid;
+    const int mat = int(gl_WorkGroupID.y);
+    const int group_vecs = pc.nout + pc.nout / 8;
+    const int mat_vecs = groups * group_vecs;
+    const int base_vec = mat * mat_vecs;
+
+    float acc = 0.0;
+    if (row < pc.nout) {
+        const int sr = row & 7;
+        for (int g = 0; g < groups; ++g) {
+            const int group_base = base_vec + g * group_vecs;
+            const uvec4 qv = w[group_base + row];
+            const uvec4 sv4 = w[group_base + pc.nout + row / 8];
+            const uint packed_scale = sr < 2 ? sv4.x : (sr < 4 ? sv4.y : (sr < 6 ? sv4.z : sv4.w));
+            const vec2 hs = unpackHalf2x16(packed_scale);
+            const float scale = (sr & 1) == 0 ? hs.x : hs.y;
+            float gacc = 0.0;
+            for (int c = 0; c < 4; ++c) {
+                const uint v = qv[c];
+                for (int j = 0; j < 4; ++j) {
+                    const uint bytev = (v >> (8*j)) & 0xffu;
+                    const int pair = g*16 + c*4 + j;
+                    gacc += lut[pair*256 + bytev];
+                }
+            }
+            acc += scale * gacc;
+        }
+        y[mat*pc.nout + row] = acc;
+    }
+}
