@@ -42,3 +42,29 @@ Results: real denseC artifact already exists byte-exact (diag_C IS real packed, 
 ## 2026-12-13 denseC recipe audit (coordinator prompt 19:14 UTC+1)
 
 Audit verdict PACK VALID: coverage exact (250/250 intended tensors, complete layers), zero accidental rewrites (output/experts/MTP absent), packed sizes match ggml block arithmetic exactly, integration disjoint. Flag documented: ffn_gate_inp_shexp tiny f32 vectors correctly untouched. Post-build validation battery specified: byte census diff + payload identity + one-doc KLD smoke, no full rerun required (denseC byte-identical to measured artifact, real split-head strictly less noisy than validated diagnostic). Artifact DENSEC_RECIPE_AUDIT.json sha256 2de45146a03d97c643e450f2c9228a0edf20ed51c078ed0005f3bd5e6ff189f9.
+
+
+## 2026-12-13 router topk reduction frontier (coordinator prompt 19:34 UTC+1)
+
+Exact prompt: measured router top-k reduction quality frontier — exact v9 router behavior first, metadata-only/minimal-runtime diagnostics topk 8/6/4(/2), paired fixed-teacher downstream per-domain, exact byte scaling separating logical vs cache-hit physical, layer-selective test if catastrophic, fail-closed verdicts.
+
+Results: CLOSED as quality-preserving. Router semantics verified in source (softmax-all -> topk -> renormalize kept -> scale). --override-kv validated: k8 control bit-identical 0.20128. top6 +0.0457 (not quality-neutral at 25% logical saving), top4 +0.3470 catastrophic, top2 +2.0086 extreme. Structural cause: experts 5-8 carry ~40% of renormalized mixture (softmax mass nearly uniform, captured layers 0-2). Layer heterogeneity weak; layer-selective not pursued with exact blocker. Combined closure: expert bytes irreducible by either requantization or activation-count reduction at preserved quality. Artifact ROUTER_TOPK_REDUCTION_FRONTIER.json sha256 3e64bdeb4199e89078b2dbdd5e595011a0063f4ddc74dd4f12c67f69efc68116.
+
+## 2026-12-13 hidden sparsity oracle + cross-expert screen (coordinator prompts 19:51/19:54 UTC+1)
+
+Exact prompt: cross-expert structure compression feasibility screen (redundancy/aliasing/vector quantization) + priority-reordered oracle hidden-topk quality frontier first.
+
+Results: ORACLE PASSES — k384 quality-neutral (-0.0026), k256 near-neutral (+0.0056), k128 material cost (+0.062). Only surviving payload-reduction mechanism; continue to predictor feasibility. Cross-expert aliasing KILLED (orthogonal experts, aliasing err 0.77 even at 2x). PQ better than scalar q2 in weight space (0.060 vs 0.096) but inference-labeled insufficient vs catastrophic downstream threshold. Artifact HIDDEN_SPARSITY_ORACLE_XEXPERT_SCREEN.json sha256 5a24146da5da05a0234d44f11ee98961556fc110ebb80233acce43ca1b7730ed.
+
+## 2026-12-13 hidden sparsity exploitability — triple closure (coordinator prompt 20:15 UTC+1)
+
+Exact prompt: oracle granularity gap k320/224/192/160, rigorous ML predictor screen train/test, superblock group-restricted offline analysis. Key decision: is hidden sparsity physically exploitable.
+
+Results: KILLED by triple independent closure. (1) exact oracle curve: k256 +0.006 max quality-feasible (2x only), k128 budget-required +0.062 fails — no width satisfies both. (2) predictors capture 0.52-0.62 (ridge/mlp) or 0.79 (coarse-weight) vs oracle 0.90+ required — insufficient. (3) aligned-group restriction caps 0.73-0.78 vs 0.98 oracle. Expert byte wall closed as a class from all measured directions. Artifact HIDDEN_SPARSITY_EXPLOITABILITY.json sha256 33f81c66a2637829aefd1836445ca6ded086386ab966f946a89a01c04a206058.
+
+## 2026-12-13 input-subspace progressive audit (coordinator prompt 20:26 UTC+1)
+
+Exact prompt: audit/test PCA progressive input-order mechanism — methodological validity, downstream quality of true truncation at p512/384/256, requant cost of rotated weights, permutation-only approximation. Do not rewrite 19GB.
+
+Results: CLOSED. PCA direction confirmed but magnitude lower under strict train/test (0.73/0.76/0.78 vs coordinator 0.834/0.883/0.918 — flagged possible overfitting). TRUE TRUNCATION catastrophic: hidden relL2sq 0.303/0.235/0.188 at p256/384/512. Rotation does not hurt quantization (positive incidental). Permutation nearly matches PCA at zero cost — moot. Mechanism closed via either truncation-failure or inherited sparsity closure. Artifact INPUT_SUBSPACE_PROGRESSIVE_AUDIT.json sha256 1f68488fe7ede740b396da79176ed900804e5d83d46ad251f6489ac4c987611d.
+
