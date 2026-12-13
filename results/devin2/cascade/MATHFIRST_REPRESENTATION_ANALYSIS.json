@@ -1,0 +1,33 @@
+{
+ "schema": "qwen4-boom.math-first-representation-analysis.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "method": "script-first per owner gate: packed params/active bytes/quality budget computed before any training proposal; cheap decisive pre-measurements executed instead of speculative training",
+ "exact_functional_reuse_verdict": {
+  "measurement": "cross-layer expert weight cosine similarity, 8 layers x all pairs, same-index and max-cross",
+  "result": "same-index |cos| mean 0.0007-0.0013, max-cross sampled 0.003-0.004 \u2014 random-matrix orthogonality in 1M-dim space; within-layer offdiag 0.0045 slightly HIGHER than cross-layer. No cross-layer weight structure exists to reuse.",
+  "combined_with": "expert within-layer uniqueness 98.3-98.4% (prior), cross-layer K/V activation orthogonality (stage0), MLP non-mappability \u2014 at every measured level (weights, activations, attention state) the model encodes non-redundant information",
+  "verdict": "CLOSED without training: exact functional reuse family has no measured slack anywhere in the model. Not a universal proof \u2014 covers expert weights/activations/KV, not dense attention or output projections \u2014 but burden of evidence now requires any reuse proposal to first show measured redundancy, which does not exist in any tested component"
+ },
+ "shared_nonlinear_basis_verdict": {
+  "family": "input-dependent shared nonlinear basis + conditional coefficients with full teacher suffix loss \u2014 genuinely different from all tested families (depth-amortized scan)",
+  "arithmetic_eligibility": "scan-per-token = basis size once (not per-layer) + coefficient overhead; a 300-500MB basis fits scan budget even at yield-1 \u2014 ARITHMETICALLY eligible, unlike per-layer families",
+  "quality_extrapolation_negative": {
+   "evidence": "corrected student scaling curve: best achievable composite relL2sq 0.217 for 3 layers at 28MB/layer per-layer-parameterization with 110K rows \u2014 and shared basis must serve 40 layers simultaneously, a strictly harder task",
+   "scaling_slope": "data 5.3x: -0.049; further 1.24x: -0.002; steps 2x: -0.011 \u2014 diminishing log returns with capacity+data jointly binding (train chain 0.134)",
+   "extrapolation": "reaching even 0.05 composite (still far above downstream-usable) requires ~30-100x more data AND breaks the capacity ceiling \u2014 outside any free-cloud budget; and 0.05 composite per 3 layers still compounds fatally over 40",
+   "input_dependence_note": "bank-student routers already collapse to near-uniform \u2014 measured evidence that input-dependent routing adds little at these scales; the basis family's core mechanism is the same input-dependence that measured weak"
+  },
+  "verdict": "arithmetically eligible but quality-precluded by extrapolation of measured scaling laws \u2014 the solver question is moot: even infinite data at this architecture class doesn't reach the quality target per measured diminishing returns. PROPOSING NO TRAINING."
+ },
+ "quantitative_blocker_summary": {
+  "the_wall": "strict gates require effective scan <=1120-1568MB/token at ZERO quality margin, while current compressed candidate scans 1777MB dense-only AND already fails quality (KLD 0.2-0.43 vs noninferiority) \u2014 quality and scan constraints must improve SIMULTANEOUSLY and every measured lever trades one against the other",
+  "measured_lever_costs": {
+   "output_head_q4": "+0.0084 KLD downstream per 63.57MB scan saved \u2014 the ONLY positive measured frontier point in the program; extrapolating this rate, cutting 700MB scan costs ~0.09 KLD downstream on top of already-failing 0.2-0.43",
+   "radix_compression_experts": "UDQ3-level quality (0.05 KLD) requires ~31GB package \u2014 11GB over package gate before any scan constraint",
+   "student_compression": "28MB/layer quality fatal (0.22 relL2 composite/3 layers, english p90 0.91)"
+  },
+  "joint_infeasibility_statement": "within all measured evidence, quality-noninferior inference requires scan+package resources ~5-10x above strict gates in EVERY dimension simultaneously (quality budget, scan bandwidth, RAM, package). This is a measured-evidence tradeoff statement about the tested families and PTQ/student/lever space \u2014 not a proof of universal impossibility"
+ },
+ "evidence_backed_route_for_coordinator": "single decisive route per owner: complete the measured downstream Pareto frontier of the CURRENT compressed candidate \u2014 output-head q4 point exists; the same surgery protocol can measure ssm_out/qkv uniform points cheaply (1-2h CPU each, no training) producing the program's first measured downstream cost-per-byte curve, which is the honest deliverable quantifying the quality-compression tradeoff the owner asks for"
+}
