@@ -1,0 +1,64 @@
+{
+ "schema": "qwen4-boom.expert-lowbit-downstream.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "method": {
+  "protocol": "fixed quality regression harness (matched BF16-teacher logits, teacher-forced greedy-equivalent, 6 val domains EN/PL/RU/code/math/json), patched runtime llama-perplexity, bit-deterministic eval",
+  "provenance": "REQUANT-FROM-PRODUCTION diagnostic: expert weights extracted by dequantizing production Q3_K tensors, then quantized implementation-accurately with ggml quant tool. NOT original BF16 (full-model BF16 extraction infeasible in disk budget); captured-state screen used true BF16 originals for layer0 validation",
+  "captured_state_screen_artifact": "EXPERT_LOWBIT_CAPTURED_SCREEN.json sha256 76944fc7475b4e60ade10c8cf1802bc968727ea0d90a83a3df2adc1561698ad3"
+ },
+ "baseline_production": {
+  "mean_kld": 0.20128466666666664,
+  "per_domain": {
+   "english": 0.426233,
+   "json_tool": 0.010407,
+   "math": 0.026275,
+   "polish": 0.359268,
+   "python_code": 0.16818,
+   "russian": 0.217345
+  }
+ },
+ "arms": {
+  "all_q2_K": {
+   "bytes_per_expert_read": 1032192,
+   "saving_vs_q3": "-23.6%",
+   "diag_gguf_size": 15876158968,
+   "mean_kld": 0.47666416666666667,
+   "mean_delta_vs_production": 0.27538,
+   "per_domain_delta": {
+    "english": 0.31287,
+    "json_tool": 0.01889,
+    "math": 0.02715,
+    "polish": 0.66392,
+    "python_code": 0.22398,
+    "russian": 0.40548
+   },
+   "verdict": "CATASTROPHIC \u2014 mean +0.275 (+137% relative), polish +0.66, english +0.31, russian +0.41; degradation not graceful",
+   "diag_gguf_sha256": "87cca1d2a3d44ae0e5df97814f6be1e04886089eff971018f9f5e5527087a4e4"
+  },
+  "guq2_dnq3_asymmetric": {
+   "bytes_per_expert_read": "mixed: gate_up q2 (688128-equiv share) + down q3 unchanged; per-layer measured gu q2 176160768 vs gu q3 230686720",
+   "diag_gguf_size": 16966678008,
+   "diag_gguf_sha256": "80eb573ecb1059358ab761c968e8b26ab9c88f34e1c8ab96936065938acac490",
+   "mean_kld": 0.36962433333333333,
+   "mean_delta_vs_production": 0.16834,
+   "per_domain_delta": {
+    "english": 0.21436,
+    "json_tool": 0.00311,
+    "math": 0.01947,
+    "polish": 0.43249,
+    "python_code": 0.13003,
+    "russian": 0.21059
+   },
+   "verdict": "CATASTROPHIC \u2014 mean +0.168 (+83% relative), polish +0.43, english +0.21, russian +0.21; down-q3 protection insufficient"
+  }
+ },
+ "declined_arms": {
+  "iq1_s_iq1_m": "captured-state catastrophic (weighted relL2sq 0.330, p90 0.82 \u2014 10x production) per staged protocol; iq1_m additionally absent from ggml build (tooling gap exact)",
+  "iq2_xxs": "dominated by plain q2_K in captured-state with genuine imatrix (0.159 vs 0.124) at only -40% bytes vs -23.6%; downstream would be strictly worse than all_q2 which is already catastrophic",
+  "guq3_dnq2": "captured-state worse than guq2_dnq3 (0.093 vs 0.065) \u2014 down projection more sensitive; the better asymmetric already catastrophic"
+ },
+ "captured_vs_downstream_calibration": "captured-state single-layer weighted relL2sq 0.065 (guq2dnq3) / 0.124 (all_q2) compounds across 40 layers to catastrophic downstream; screen correctly predicted ordering AND severity class",
+ "final_verdict": "ROUTED-EXPERT LOW-BIT PATH CLOSED DOWNSTREAM: no q2-range-or-lower expert quantization preserves quality; degradation is catastrophic not graceful at every tested point. The IQ1-range byte arithmetic that approaches 14MB/token is unreachable quality-wise. Expert SSD bytes cannot be materially reduced by tensorwise requantization alone.",
+ "reproducibility": "diagnostic ggufs bit-reproducible: rewrite_packed.py + expertbit/spec_{allq2,guq2dnq3}.json + expertbit/{tag}_{gu,dn}{layer}.packed (hashed artifacts deleted for disk floor); eval logs in expertbit/eval_*/"
+}
