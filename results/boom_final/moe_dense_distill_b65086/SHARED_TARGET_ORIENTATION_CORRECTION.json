@@ -1,0 +1,26 @@
+{
+  "schema": "qwen4boom.shared-target-orientation-correction.v1",
+  "created_utc": "2026-12-12T23:56:52Z",
+  "status": "CRITICAL_METHOD_CORRECTION_APPLIED_TO_NEW_DISTILLATION_RUNS",
+  "measured_validation": {
+    "layer": 10,
+    "capture": "capture_l10_heldout",
+    "tokens": 2048,
+    "wrong_silu_up_shared_reconstruction_rel_l2": 0.6964781284332275,
+    "correct_silu_gate_shared_reconstruction_rel_l2": 0.006648268550634384,
+    "wrong_derived_target_vs_captured_moe_rel_l2": 0.8012682795524597,
+    "correct_derived_target_vs_captured_moe_rel_l2": 0.0076485490426421165,
+    "moe_norm": 64.95955657958984,
+    "wrong_shared_norm": 72.14956665039062,
+    "correct_shared_norm": 32.072120666503906
+  },
+  "correction": "separate shared-expert SwiGLU uses x@ffn_up_shexp.T multiplied by silu(x@ffn_gate_shexp.T); prior distillation screens incorrectly applied silu to up projection, so their training target was contaminated by a wrong shared-expert estimate",
+  "invalidated_or_requires_reinterpretation": [
+    "MOE_SUBSET64_STUDENT_SCREEN_V2.json",
+    "MOE_SUBSET64_W256_STUDENT_SCREEN_V2.json",
+    "moe_subset_n64*_best.pt checkpoints created before 2026-12-13T00:55Z"
+  ],
+  "not_invalidated": "Exact routed-expert tensor orientation validation MOE_FORWARD_ORIENTATION_VALIDATION.json used captured ffn_moe_out directly and remains valid. Oracle baselines computed directly against captured ffn_moe_out are unaffected. Layer-ablation downstream controls do not depend on the shared-expert target subtraction.",
+  "boundary": "This correction proves the previous operator numbers are not valid teacher-distillation evidence. New corrected runs are required; do not use old checkpoints for downstream quality claims.",
+  "partially_affected_not_target_invalidated": "MOE_DENSE_STUDENT_SCREEN_32K.json trains directly against captured ffn_out and its Student uses silu(gate)*up, so the dense teacher target is not contaminated; only shared-init and shared-reimplementation diagnostics require reinterpretation."
+}

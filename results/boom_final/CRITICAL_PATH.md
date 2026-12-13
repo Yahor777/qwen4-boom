@@ -25,6 +25,11 @@
 - Devin3 packed QSA joint ledger: persistent KV/indexer state одинаков для packed и dense; packed экономит transient compute memory, но не persistent state. Derived projection даёт порядка **1.76 GB** при `1x128K`, **17.6 GB** при `10x128K`, **14.1 GB** при `1M` только на state, до весов и vision.
 - Собственный depth screen b65086: zero-training depth truncation catastrophically fails (`prefix32` PPL около 11973 против full fallback 3.9487; `prefix8` 105908; endblocks/depthspread хуже). Final affine/lowrank stitching overfits и не обобщается на heldout; shuffled control почти повторяет teacher-fit channel calibration.
 - Devin4 block-sparse expert pilot: даже optimistic oracle оставляет 4.7-4.8 MB/output при impossible-perfect batch16 и разрушает local function на strict-relevant retention.
+- Devin2 PLE redesign screen: frequency-pruned PLE falsified; train-hot rows покрывают только 46% validation ngrams, а paired damage приближается к полной ablation для natural language. Нельзя просто удалить 99.97% редких PLE rows и сохранить качество.
+- Devin3 cache quantization audit: q8_0 K-only cache — validated best-partial lever (near-lossless probe, flat scaling, rollback bitwise-exact), но он уменьшает только часть persistent attention state и не закрывает strict memory wall.
+- Координаторский small-MoE audit: pre-correction subset checkpoints недействительны из-за wrong shared-expert SwiGLU subtraction; correct reconstruction relL2 0.00665. Даже после correction operator distillation остаётся weak/overfit на layer10 (best validation relL2 около 0.62), поэтому это не quality-preserving route.
+- Downstream sensitivity control: layer10 почти insensitive — полная ablation routed MoE меняет calibration PPL только 3.9487→4.1123, поэтому layer10 нельзя использовать как downstream validation fidelity. Более sensitive layers: 0/30/39/20.
+- Cross-layer expert weights почти orthogonal (nearest cosine mean ~0.013 между слоями 10/20/30); zero-training universal shared expert bank не поддержан весовой структурой.
 
 ## Единственное правдоподобное направление
 
@@ -42,6 +47,6 @@
 
 1. Не повторять representation-only compression, depth truncation, posthoc stitching, width-only pruning, block-sparse deletion или packed-QSA-as-memory-solution: для них уже есть measured/proof-grade negative evidence.
 2. Собрать joint ledger одного fallback candidate на одной конфигурации, с раздельными prefill/decode, logical/physical bytes, RAM/VRAM/context/vision и accepted tokens only.
-3. Использовать BF16 teacher controls Devin2 для честной reduced-vs-reduced quality matrix production fallback; явно маркировать absent/untestable vision и reduced-forward boundary.
+3. Использовать BF16 teacher controls Devin2 для честной quality matrix production fallback; reduced-forward caveat исправлен — текущий integration runtime исполняет trunk indexer/QSA/hc, absent/unexecuted только blk.40/MTP в fallback.
 4. Замерять actual CUDA/CPU hybrid runtime fallback на этой VM как diagnostic, never as RX570 proof.
 5. Если продолжать research после overnight, начинать только с compressed recurrent/retrieval state + compact resident functional core и teacher-logit distillation small blocks; это пока unvalidated, а не fallback.

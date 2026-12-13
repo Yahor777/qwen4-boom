@@ -28,7 +28,10 @@
       "bf16_teacher_ppl": 5.4098,
       "candidate_ppl": 5.8641,
       "candidate_teacher_kld": 0.21778,
-      "status": "FAIL near/noninferiority unproven"
+      "status": "FAIL near/noninferiority measured and independently replicated",
+      "candidate_teacher_kld_independent_replication": 0.2533,
+      "ud_q3_control_same_runtime_kld": 0.0586,
+      "active_over_ud_q3_factor": 4.3
     },
     "windows_rx570_speed": {
       "streamed_warm_tokens_per_second": "2.22-2.34",
@@ -42,7 +45,11 @@
       "older_nonstreamed_rss_gib": "12-13+",
       "q4_kv_indexer_layout_bytes_per_token_per_sequence": 7200,
       "context128k_q4_kv_indexer_gib_per_sequence": 0.879,
-      "context1m_q4_kv_indexer_gib_per_sequence": 7.031
+      "context1m_q4_kv_indexer_gib_per_sequence": 7.031,
+      "real_production_persistent_state_mib_1x128k": 3023.4,
+      "real_production_persistent_state_mib_projected_10x128k": 30230,
+      "real_production_measurement": "REAL_MEMORY_SCALING.json full attention KV 2560MiB + indexer 400.31MiB + recurrent 63.09MiB at 1x131072 before weights/runtime",
+      "q8_k_cache_validated_lever": "q8_0 K-only cache essentially lossless in synthetic per-logit probe, flat to 32K, rollback bitwise-exact; reduces measured ctx bytes 8.4MB to 6.0MB at 4096, fallback support not strict-GO"
     },
     "vram": {
       "streamed_lazy_nominal_device_gib": 2.731,
@@ -59,7 +66,7 @@
     },
     "vision": {
       "controlled_linux_cpu_synthetic": "PASS 6/6",
-      "status": "functional smoke only, not quality proof"
+      "status": "functional smoke passed on active candidate/mmproj, but BF16-referenced vision quality remains unmeasured"
     },
     "mtp_exactness": {
       "controlled_short_cloud_cpu": "exact 3/3 for integrated/external reduced-vocab controls",
@@ -88,6 +95,15 @@
       "ratio_vs_1mb_per_output_token": 125.83,
       "source": "results/devin2/cascade/REPRESENTATION_TRAFFIC_FLOOR.json",
       "interpretation": "proof-level topology wall for full-expert streaming; dense/state/traffic amplification not included"
+    },
+    "compact_student_resource_arithmetic": {
+      "artifact": "results/boom_final/COMPACT_STUDENT_RESOURCE_ARITHMETIC.json",
+      "current_scan_theory": "current fallback logical active scan 2.209GB/token consumes essentially all theoretical RX570 224GB/s bandwidth at 100tok/s before overhead",
+      "design_requirement": "strict-speed derivative needs <=1.1-1.6GB/token effective scan or high-acceptance exact multi-token amortization plus all resident state inside joint memory"
+    },
+    "ple_redesign": {
+      "artifact": "results/devin2/cascade/PLE_REDESIGN_FEASIBILITY.json",
+      "status": "frequency-pruned PLE falsified: train-hot rows cover only 46% validation ngrams and paired damage approximates full ablation for natural language; package floor effectively irreducible without retraining a different memory architecture"
     }
   },
   "decision": {
@@ -97,7 +113,7 @@
     "architecture_requirement": "compact resident inference core inside strict memory, with cold teacher/package access rare enough to fit <=1MB/accepted token and compressed long-context state; streaming full MoE plus local corrections is not a credible simultaneous route"
   },
   "boundary": "Measured values are labeled by host/config and are not extrapolated into success. Oracle arithmetic is analytical and deliberately optimistic; it is not a measured speed claim.",
-  "updated_utc": "2026-12-12T22:08:50Z",
+  "updated_utc": "2026-12-13T00:03:04Z",
   "coordinator_update_b65086": {
     "active_integration": "https://github.com/Yahor777/qwen4-boom/pull/65",
     "new_measured_evidence": {
@@ -129,5 +145,15 @@
     },
     "updated_wall_interpretation": "Strict simultaneous gates now have independent proof-grade walls in at least two dimensions for the full streaming/exact topology: representation-independent expert traffic exceeds SSD budget by >=125x even at impossible-perfect 1bpw, and exact long-context state exceeds memory before weights. Remaining research is therefore limited to architecture-changing compressed recurrent/retrieval state plus a compact resident functional core; no measured candidate currently validates that route.",
     "worker_coordination": "Devin2 quality synthesis/verification, Devin3 PR67 packed QSA evidence/manifest, Devin4 runtime fault/execution-cost ledger were explicitly coordinated from this session without restart."
+  },
+  "coordinator_update_b65086_final_evidence": {
+    "created_utc": "2026-12-12T23:24:57Z",
+    "runtime_execution_correction": "Current integration runtime executes trunk indexer/QSA/hc/PLE/SSM/experts; older reduced-forward caveats are version/build-specific. blk.40/MTP remains absent/unexecuted in fallback.",
+    "quality_replication": "Independent patched-runtime replication: active hybrid teacher KLD mean 0.2533 vs UD-Q3 0.0586 on identical runtime/teacher/docs; active candidate quality FAIL strengthened.",
+    "cache_quantization": "q8_0 K-only cache is validated best-partial memory lever: essentially lossless per-logit probe, flat scaling, rollback bitwise-exact, no code changes; recurrent SSM state remains hardcoded F32 and exact-state strict wall remains.",
+    "ple_redesign_negative": "Frequency-pruned/hash-reduced PLE without full retraining is falsified by paired KLD; compact-student path cannot assume hot-row PLE deletion.",
+    "coordinator_research_in_progress": "Small-MoE subset distillation is being rerun after a critical shared-expert target correction. Pre-correction subset/operator checkpoints are invalid as teacher-distillation evidence; layer10 downstream PPL is insensitive even to full MoE ablation, so downstream validation is pivoting to sensitivity-selected layers. No positive quality claim yet.",
+    "shared_target_correction": "Wrong shared-expert subtraction relL2 0.696 vs correct 0.00665 on heldout; see SHARED_TARGET_ORIENTATION_CORRECTION.json. Dense full-FFN screen target is only partially affected, subset-MoE target is invalidated.",
+    "layer_downstream_sensitivity": "Single-layer MoE ablation PPL ctx512 calibration: baseline 3.9487; layer0 4.8672, layer5 3.9156, layer10 4.1123, layer20 4.3230, layer30 4.4746, layer39 4.3785. Layer10 is a weak downstream validation layer."
   }
 }
