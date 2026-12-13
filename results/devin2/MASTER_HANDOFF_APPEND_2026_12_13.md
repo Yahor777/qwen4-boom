@@ -66,3 +66,9 @@ Results: ORACLE PASSES — k384 quality-neutral (-0.0026), k256 near-neutral (+0
 Exact prompt: oracle granularity gap k320/224/192/160, rigorous ML predictor screen train/test, superblock group-restricted offline analysis. Key decision: is hidden sparsity physically exploitable.
 
 Results: KILLED by triple independent closure. (1) exact oracle curve: k256 +0.006 max quality-feasible (2x only), k128 budget-required +0.062 fails — no width satisfies both. (2) predictors capture 0.52-0.62 (ridge/mlp) or 0.79 (coarse-weight) vs oracle 0.90+ required — insufficient. (3) aligned-group restriction caps 0.73-0.78 vs 0.98 oracle. Expert byte wall closed as a class from all measured directions. Artifact HIDDEN_SPARSITY_EXPLOITABILITY.json sha256 33f81c66a2637829aefd1836445ca6ded086386ab966f946a89a01c04a206058.
+
+## 2026-12-13 input-subspace progressive audit (coordinator prompt 20:26 UTC+1)
+
+Exact prompt: audit/test PCA progressive input-order mechanism — methodological validity, downstream quality of true truncation at p512/384/256, requant cost of rotated weights, permutation-only approximation. Do not rewrite 19GB.
+
+Results: CLOSED. PCA direction confirmed but magnitude lower under strict train/test (0.73/0.76/0.78 vs coordinator 0.834/0.883/0.918 — flagged possible overfitting). TRUE TRUNCATION catastrophic: hidden relL2sq 0.303/0.235/0.188 at p256/384/512. Rotation does not hurt quantization (positive incidental). Permutation nearly matches PCA at zero cost — moot. Mechanism closed via either truncation-failure or inherited sparsity closure. Artifact INPUT_SUBSPACE_PROGRESSIVE_AUDIT.json sha256 1f68488fe7ede740b396da79176ed900804e5d83d46ad251f6489ac4c987611d.
