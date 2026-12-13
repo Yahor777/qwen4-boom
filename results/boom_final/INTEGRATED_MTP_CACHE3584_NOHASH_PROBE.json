@@ -1,0 +1,104 @@
+{
+  "schema": "qwen4boom.integrated-mtp-cache3584-nohash-probe.v1",
+  "status": "BEST_VISION_CAPABLE_EXACT_T4_DIAGNOSTIC_SO_FAR__OWNER_AB_CANDIDATE__NOT_RELEASE_GO",
+  "model": {
+    "path": "/home/ubuntu/models/Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf",
+    "sha256": "57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471",
+    "bytes": 19200874912
+  },
+  "shape": "Linux/T4 Vulkan, c1024, moe-cache3584MiB, strict taskset t2, b2/ub2, parallel-read, stats-nohash, integrated draft-mtp nmax1/nmin1/pmin0, math+code n48 greedy",
+  "exact_tokens_vs_nospec": {
+    "nmax1": [
+      true,
+      true
+    ]
+  },
+  "comparison": {
+    "accepted_decode_tps_weighted": {
+      "nospec": 7.02124849207718,
+      "nmax1": 7.355107823582224,
+      "ratio": 1.0475498526909812
+    },
+    "accepted_decode_tps_by_case": {
+      "nospec": [
+        6.888056454510702,
+        7.159693075890658
+      ],
+      "nmax1": [
+        6.945720640221801,
+        7.815776927305459
+      ]
+    },
+    "process_read_mib_per_output_mean": {
+      "nospec": 99.84336344401041,
+      "nmax1": 109.24979654947917,
+      "ratio": 1.0942119013322669
+    },
+    "stream_read_mib_per_output_totalstats": {
+      "nospec": 106.575927734375,
+      "nmax1": 109.16748046875,
+      "ratio": 1.0243164923774726
+    },
+    "target_decode_batches": {
+      "nospec": [
+        56.0,
+        54.0
+      ],
+      "nmax1": [
+        37.0,
+        32.0
+      ]
+    },
+    "accepted_draft_tokens": [
+      19.0,
+      22.0
+    ],
+    "draft_tokens": [
+      27.0,
+      25.0
+    ],
+    "max_process_vram_mib": {
+      "nospec": 5132.0,
+      "nmax1": 5183.0,
+      "delta": 51.0
+    },
+    "vmhwm_bytes": {
+      "nospec": 1032269824,
+      "nmax1": 1342308352,
+      "delta": 310038528
+    }
+  },
+  "stream_stats": {
+    "nospec": {
+      "stream_read_mib_per_output": 106.575927734375,
+      "stream_read_ns": 9846612001,
+      "stream_event_sync_ns": 1136439908,
+      "hit_small": 30231,
+      "miss_small": 7937,
+      "stream_upload_hash_bytes": 0
+    },
+    "nmax1": {
+      "stream_read_mib_per_output": 109.16748046875,
+      "stream_read_ns": 9605402014,
+      "stream_event_sync_ns": 766724840,
+      "hit_small": 26820,
+      "miss_small": 8130,
+      "stream_upload_hash_bytes": 0
+    }
+  },
+  "vision_vram_probe": {
+    "cache3072_max_mib": 5252,
+    "cache3584_max_mib": 5765,
+    "cache4096_max_mib": 6275,
+    "cache3584_headroom_to_6144_mib": 379,
+    "interpretation": "simple real mmproj red-image request passed at cache3072/3584 and exceeded 6GiB at cache4096; vision memory increment about581MiB over text-only maxima"
+  },
+  "interpretation": "cache3584 is currently the best vision-capable exact Linux/T4 diagnostic candidate: it preserves most cache scaling while leaving 379MiB VRAM headroom with mmproj in the simple vision probe. It remains far below strict100 tok/s and is not RX570 evidence.",
+  "limitations": [
+    "one repeat, two prompts, short generation",
+    "vision probe is one synthetic color image, not a quality benchmark",
+    "nmax1 only at ub2 with equality relaxation opt-in",
+    "T4/Linux only",
+    "long context/concurrency/strict RAM/SSD gates unresolved"
+  ]
+}

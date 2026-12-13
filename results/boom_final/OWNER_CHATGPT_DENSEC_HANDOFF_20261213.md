@@ -1,3 +1,9 @@
+# SUPERSEDED — do not use as the primary owner handoff
+
+This older denseC integrated handoff is retained only for provenance. It contains stale v10 patch references and a stale early hash-contaminated negative statement about integrated MTP. Use `OWNER_CHATGPT_NONEXTN_HANDOFF_20261213.md` instead: it has the corrected noNextn-first A/B, the v11 owner runtime patch, and the corrected optional integrated-MTP diagnostic instructions.
+
+---
+
 # Owner/ChatGPT denseC joint diagnostic handoff — 2026-12-13
 
 Status: byte-verified experimental diagnostic, not RELEASE_GO and not an owner-hardware result. Preserve the existing fallback release `boom-final-20261212-c` and `E:\Qwen4-Boom-Today.cmd` unchanged. Do not overwrite existing model/runtime files.
