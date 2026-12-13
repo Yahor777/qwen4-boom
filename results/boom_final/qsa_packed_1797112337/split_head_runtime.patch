@@ -1,0 +1,234 @@
+diff --git a/src/llama-arch.cpp b/src/llama-arch.cpp
+index 7ce297e19..541da3fd5 100644
+--- a/src/llama-arch.cpp
++++ b/src/llama-arch.cpp
+@@ -551,6 +551,8 @@ static const std::map<llm_tensor, const char *> LLM_TENSOR_NAMES = {
+     { LLM_TENSOR_OUTPUT_NORM,                            "output_norm" },
+     { LLM_TENSOR_OUTPUT_NORM_LFM2,                       "token_embd_norm" }, // fix for wrong tensor name
+     { LLM_TENSOR_OUTPUT,                                 "output" },
++    { LLM_TENSOR_OUTPUT_HI,                              "output_hi" },
++    { LLM_TENSOR_OUTPUT_LO,                              "output_lo" },
+     { LLM_TENSOR_OUTPUT_RES_QUERY,                       "output_res_query" },
+     { LLM_TENSOR_ROPE_FREQS,                             "rope_freqs" },
+     { LLM_TENSOR_HRM_Z_L_INIT,                           "hrm.z_l_init" },
+@@ -991,6 +993,8 @@ static const std::map<llm_tensor, llm_tensor_info> LLM_TENSOR_INFOS = {
+     {LLM_TENSOR_TOKEN_EMBD_NORM,            {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL}},  // do the norms on the first layer (not the input layer)
+     {LLM_TENSOR_TOKEN_EMBD_PROJ,            {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_OUTPUT,                     {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
++    {LLM_TENSOR_OUTPUT_HI,                  {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
++    {LLM_TENSOR_OUTPUT_LO,                  {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_CLS,                        {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_CLS_OUT,                    {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_CLS_NORM,                   {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL}},
+diff --git a/src/llama-arch.h b/src/llama-arch.h
+index 9e7eb99aa..fc6110a7d 100644
+--- a/src/llama-arch.h
++++ b/src/llama-arch.h
+@@ -558,6 +558,8 @@ enum llm_tensor {
+     LLM_TENSOR_DENSE_2_OUT,
+     LLM_TENSOR_DENSE_3_OUT,
+     LLM_TENSOR_OUTPUT,
++    LLM_TENSOR_OUTPUT_HI,
++    LLM_TENSOR_OUTPUT_LO,
+     LLM_TENSOR_OUTPUT_NORM,
+     LLM_TENSOR_OUTPUT_NORM_LFM2, // fix for wrong tensor name
+     LLM_TENSOR_OUTPUT_RES_QUERY,
+diff --git a/src/llama-model.h b/src/llama-model.h
+index d19973666..43b91d312 100644
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -860,6 +860,8 @@ struct llama_model {
+     struct ggml_tensor * output_res_query = nullptr; // inkling2: query of the final attention-residual mix
+     struct ggml_tensor * output_norm_b   = nullptr;
+     struct ggml_tensor * output          = nullptr;
++    struct ggml_tensor * output_hi       = nullptr; // diagnostic split-head: rows [0, split) in source type
++    struct ggml_tensor * output_lo       = nullptr; // diagnostic split-head: rows [split, n_vocab) q4_K
+     struct ggml_tensor * output_b        = nullptr;
+     struct ggml_tensor * output_norm_enc = nullptr;
+ 
+diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
+index 78ce6038e..eb8cbfd39 100644
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -200,11 +200,32 @@ void llama_model_qwen4exp::load_arch_tensors(llama_model_loader & ml) {
+         d2t = create_tensor(tn(LLM_TENSOR_D2T), { n_vocab_out }, 0);
+     }
+ 
++    const bool has_split_head = ml.get_tensor_meta("output_hi.weight") != nullptr;
+     output = create_tensor(tn(LLM_TENSOR_OUTPUT, "weight"), { n_embd, n_vocab_out }, TENSOR_NOT_REQUIRED);
+-    if (output == NULL) {
++    if (output == NULL && !has_split_head) {
+         output = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD, "weight"), { n_embd, n_vocab }, TENSOR_DUPLICATED);
+     }
+ 
++    // diagnostic split-head: output_hi/output_lo replace output.weight when present
++    if (const auto * hi_meta = ml.get_tensor_meta("output_hi.weight")) {
++        const auto * lo_meta = ml.get_tensor_meta("output_lo.weight");
++        if (lo_meta == nullptr) {
++            throw std::runtime_error("split-head: output_hi.weight present without output_lo.weight");
++        }
++        if (hi_meta->ne[0] != n_embd || lo_meta->ne[0] != n_embd) {
++            throw std::runtime_error("split-head: n_embd mismatch in output_hi/output_lo");
++        }
++        if (hi_meta->ne[1] + lo_meta->ne[1] != n_vocab_out) {
++            throw std::runtime_error("split-head: output_hi+output_lo rows do not sum to n_vocab");
++        }
++        if (output != NULL && ml.get_tensor_meta("output.weight") != nullptr) {
++            throw std::runtime_error("split-head: output.weight must be absent when output_hi/output_lo are present");
++        }
++        output_hi = create_tensor(tn(LLM_TENSOR_OUTPUT_HI, "weight"), { hi_meta->ne[0], hi_meta->ne[1] }, 0);
++        output_lo = create_tensor(tn(LLM_TENSOR_OUTPUT_LO, "weight"), { lo_meta->ne[0], lo_meta->ne[1] }, 0);
++        output = NULL;
++    }
++
+     // flat [ple_head_dim, n_rows] gather target, or a row-hybrid packed byte blob
+     if (hparams.ple_n_heads > 0) {
+         const std::string packed_name = tn(LLM_TENSOR_PER_LAYER_TOKEN_EMBD, "packed").str();
+@@ -624,7 +645,7 @@ llama_model_qwen4exp::graph::graph(const llm_graph_params & params) :
+     cb(cur, "result_norm", -1);
+     res->t_embd = cur;
+ 
+-    cur = build_lora_mm(model.output, cur);
++    cur = model.output_hi ? ggml_concat(ctx0, ggml_mul_mat(ctx0, model.output_hi, cur), ggml_mul_mat(ctx0, model.output_lo, cur), 0) : build_lora_mm(model.output, cur);
+     cb(cur, "result_output", -1);
+     res->t_logits = cur;
+ }
+@@ -719,7 +740,7 @@ llama_model_qwen4exp::graph_mtp::graph_mtp(const llm_graph_params & params) :
+     cb(cur, "result_norm", -1);
+     res->t_embd = cur;
+ 
+-    cur = build_lora_mm(model.output, cur);
++    cur = model.output_hi ? ggml_concat(ctx0, ggml_mul_mat(ctx0, model.output_hi, cur), ggml_mul_mat(ctx0, model.output_lo, cur), 0) : build_lora_mm(model.output, cur);
+     if (model.d2t) {
+         const int64_t n_draft_vocab = cur->ne[0];
+         const int64_t n_outputs     = cur->ne[1];
+@@ -1044,32 +1065,35 @@ ggml_tensor * llama_model_qwen4exp::graph::build_attn_qsa(
+         int64_t                   n_sel,
+         float                     kq_scale,
+         int                       il) {
++    const bool cla_reuser = k_cur == nullptr;
++
+     // rotate q/k/v before they reach a quantized cache, as the dense path does. the indexer
+     // has already scored with its own query in build_qsa_sel, so the selection is unaffected.
+-    if (inp->self_k_rot[il]) {
++    if (!cla_reuser && inp->self_k_rot[il]) {
+         q_cur = llama_mul_mat_hadamard(ctx0, q_cur, inp->self_k_rot[il]);
+         k_cur = llama_mul_mat_hadamard(ctx0, k_cur, inp->self_k_rot[il]);
+     }
+ 
+-    if (inp->self_v_rot[il]) {
++    if (!cla_reuser && inp->self_v_rot[il]) {
+         v_cur = llama_mul_mat_hadamard(ctx0, v_cur, inp->self_v_rot[il]);
+     }
+ 
+     ggml_format_name(q_cur, "qsa_qcur-%d", il);
+-    ggml_format_name(k_cur, "qsa_kcur-%d", il);
+-    ggml_format_name(v_cur, "qsa_vcur-%d", il);
+ 
+     // these nodes are added to the graph together so that they are not reordered
+     // by doing so, the number of splits in the graph is reduced
+     // expand k later to enable rope fusion which directly writes into k-v cache
+     ggml_build_forward_expand(gf, q_cur);
+-    ggml_build_forward_expand(gf, v_cur);
+-    ggml_build_forward_expand(gf, k_cur);
+ 
+     const auto * mctx_cur = inp->mctx;
+ 
+-    // store to KV cache
+-    {
++    if (!cla_reuser) {
++        ggml_format_name(k_cur, "qsa_kcur-%d", il);
++        ggml_format_name(v_cur, "qsa_vcur-%d", il);
++        ggml_build_forward_expand(gf, v_cur);
++        ggml_build_forward_expand(gf, k_cur);
++
++        // store to KV cache - skipped for CLA reusers: the owner layer wrote the shared rows
+         const auto & k_idxs = inp->get_k_idxs();
+         const auto & v_idxs = inp->get_v_idxs();
+ 
+@@ -1109,6 +1133,24 @@ ggml_tensor * llama_model_qwen4exp::graph::build_attn_qsa(
+     return cur;
+ }
+ 
++// CLA diagnostic (LLAMA_CLA_ATTN_SHARE): non-owner full-attention layers neither project nor
++// write K/V - they read the owner layer's shared cache rows. research probe only, no quality claim.
++static bool qwen4exp_cla_active() {
++    return getenv("LLAMA_CLA_ATTN_SHARE") != nullptr;
++}
++
++static bool qwen4exp_cla_is_reuser(const llama_hparams & hparams, int il) {
++    if (!qwen4exp_cla_active() || hparams.is_recr(il)) {
++        return false;
++    }
++    for (uint32_t ow = 0; ow < hparams.n_layer(); ++ow) {
++        if (!hparams.is_recr(ow)) {
++            return (uint32_t) il != ow;
++        }
++    }
++    return false;
++}
++
+ ggml_tensor * llama_model_qwen4exp::graph::build_layer_attn(
+         llm_graph_input_attn_kv * inp,
+         const llama_memory_hybrid_idx_context * mctx_hyb,
+@@ -1136,15 +1178,21 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_attn(
+     Qcur = build_norm(Qcur, model.layers[il].attn_q_norm, nullptr, LLM_NORM_RMS, il);
+     cb(Qcur, "Qcur_normed", il);
+ 
+-    ggml_tensor * Kcur = build_lora_mm(model.layers[il].wk, cur);
+-    cb(Kcur, "Kcur", il);
++    const bool cla_reuser = qwen4exp_cla_is_reuser(hparams, il);
+ 
+-    ggml_tensor * Vcur = build_lora_mm(model.layers[il].wv, cur);
+-    cb(Vcur, "Vcur", il);
++    ggml_tensor * Kcur = nullptr;
++    ggml_tensor * Vcur = nullptr;
++    if (!cla_reuser) {
++        Kcur = build_lora_mm(model.layers[il].wk, cur);
++        cb(Kcur, "Kcur", il);
+ 
+-    Kcur = ggml_reshape_3d(ctx0, Kcur, n_embd_head, n_head_kv, n_tokens);
+-    Kcur = build_norm(Kcur, model.layers[il].attn_k_norm, nullptr, LLM_NORM_RMS, il);
+-    cb(Kcur, "Kcur_normed", il);
++        Vcur = build_lora_mm(model.layers[il].wv, cur);
++        cb(Vcur, "Vcur", il);
++
++        Kcur = ggml_reshape_3d(ctx0, Kcur, n_embd_head, n_head_kv, n_tokens);
++        Kcur = build_norm(Kcur, model.layers[il].attn_k_norm, nullptr, LLM_NORM_RMS, il);
++        cb(Kcur, "Kcur_normed", il);
++    }
+ 
+     ggml_tensor * gate = ggml_view_3d(ctx0, Qcur_full, n_embd_head, n_head, n_tokens,
+         ggml_element_size(Qcur_full) * n_embd_head * 2,
+@@ -1153,21 +1201,27 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_attn(
+     gate = ggml_cont_2d(ctx0, gate, n_embd_head * n_head, n_tokens);
+     cb(gate, "gate_reshaped", il);
+ 
+-    Vcur = ggml_reshape_3d(ctx0, Vcur, n_embd_head, n_head_kv, n_tokens);
++    if (!cla_reuser) {
++        Vcur = ggml_reshape_3d(ctx0, Vcur, n_embd_head, n_head_kv, n_tokens);
++
++        Kcur = build_rope(Kcur, inp_pos, il);
++    }
+ 
+     // Apply IMRoPE
+     Qcur = build_rope(Qcur, inp_pos, il);
+-    Kcur = build_rope(Kcur, inp_pos, il);
+ 
+     cb(Qcur, "Qcur", il);
+-    cb(Kcur, "Kcur", il);
+-    cb(Vcur, "Vcur", il);
++    if (!cla_reuser) {
++        cb(Kcur, "Kcur", il);
++        cb(Vcur, "Vcur", il);
++    }
+ 
+     const float kq_scale = hparams.f_attention_scale == 0.0f ? 1.0f / sqrtf(float(n_embd_head)) : hparams.f_attention_scale;
+ 
+     if (sel) {
+         cur = build_attn_qsa(inp, Qcur, Kcur, Vcur, sel, inp_kpool->n_sel, kq_scale, il);
+     } else {
++        GGML_ASSERT(!(cla_reuser) && "CLA reuser without QSA selection is not supported in the diagnostic probe");
+         cur = build_attn(inp,
+                     nullptr, nullptr,
+                     Qcur, Kcur, Vcur, nullptr, nullptr, nullptr, kq_scale, il);
