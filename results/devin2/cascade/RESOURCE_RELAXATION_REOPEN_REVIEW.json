@@ -8,14 +8,14 @@
   {
    "candidate": "independent per-layer q4_0 KV at 128Kx10seq",
    "prior_rejection": "memory: q4 independent KV 10x128Ki = 7.03GiB > combined 5GiB before weights (owner math)",
-   "relaxation_effect": "REOPENED memory-wise: combined RAM+VRAM now 8GiB; 7.03GiB KV fits with ~1GiB slack before weights \u2014 tight but arithmetic passes for state alone",
+   "relaxation_effect": "CORRECTED FRAMING: RAM2GiB and VRAM6GiB are SEPARATE gates. q4 independent KV 7.03GiB exceeds VRAM6GiB alone; a RAM/VRAM split would be required but RAM2GiB must also host runtime/OS/other state and SSM recurrent adds 660MB at 10seq \u2014 no concrete split demonstrated that respects both caps with required state. Memory arithmetic remains UNPROVEN-to-tight, not reopened.",
    "quality_evidence": "cache quant audit: q5/q8 material nonzero cost at ctx2048 (0.028-0.042 KLD), compounding with position \u2014 worse at 128K; q4 worse empirically (monotonicity, not theorem); type ordering unproven below noise floor",
    "still_unproven": [
     "q4 KV downstream cost at production scale/positions",
     "independent per-layer selection attention cost \u2014 KV resident but attention scan of selected positions is memory bandwidth not SSD",
     "SSM recurrent state 66MB/seq x10 = 660MB additional"
    ],
-   "verdict": "memory arithmetic reopens but this is a COMPONENT not a candidate \u2014 does not address weight scan bandwidth or weight quality walls; cannot promote alone"
+   "verdict": "memory arithmetic NOT cleanly reopened under separate-gate framing; component regardless cannot promote alone"
   },
   {
    "candidate": "UDQ3-class quality reference (~30.87GB, measured best downstream 0.051 mean KLD)",
@@ -27,9 +27,9 @@
   {
    "candidate": "streaming/higher-precision expert tiering (q4+ experts cold)",
    "prior_rejection": "SSD bandwidth: active expert scan 432MB/token vs 0.1-1MB/token budget",
-   "relaxation_effect": "partial: 14MB/token budget \u2014 still 30x short of 432MB/token active scan; miss-rate evidence (retrieval traffic audit: even ideal needs <=0.23% miss) unchanged",
+   "relaxation_effect": "CORRECTED FRAMING: full demand 432.5376MB/token is 30.9x the 14MB budget, BUT demand traffic != miss traffic: runtime lane fallback trace logical LRU misses are 1.59-5.86MB/token depending on cache size \u2014 INSIDE the relaxed 14MB/token SSD budget. The expert cold-streaming SSD wall is therefore lifted for the measured fallback trace distribution; binding constraints on this candidate are quality of the compressed experts themselves and GPU/memory bandwidth, not SSD.",
    "quality_evidence": "expert compression quality tradeoff measured everywhere \u2014 quality-preserving requires MORE scan not less",
-   "verdict": "STILL CLOSED \u2014 relaxation insufficient by 30x even before quality"
+   "verdict": "SSD wall lifted under relaxed contract for measured miss traffic; candidate remains closed on quality grounds (compressed expert quality failure measured) \u2014 not on streaming resources"
   },
   {
    "candidate": "dense core resident-hot + cold-encoding split",
@@ -81,5 +81,6 @@
   "core_logic": "the relaxations lift MEMORY-STATE walls but the binding constraints for every full candidate were the INTERSECTION of quality failure and bandwidth \u2014 neither is resource-lifted. No prior rejection was purely-resource for a quality-backed FULL candidate: quality-backed entities (UDQ3) fail package unchanged; resource-passing entities fail quality measured."
  },
  "verdict": "NO_QUALITY_BACKED_REOPEN",
- "qualification": "component-level reopenings (q4 KV memory, PLE/vision residency) are real but serve no quality-backed full candidate; tested-family closures stand; not a universal impossibility claim"
+ "qualification": "component-level reopenings (q4 KV memory, PLE/vision residency) are real but serve no quality-backed full candidate; tested-family closures stand; not a universal impossibility claim",
+ "corrections_2026_12_13_coordinator": "framing corrections per audit: (1) separate RAM/VRAM gates \u2014 no 8GiB combined-pool claims; (2) demand vs miss traffic distinguished \u2014 fallback LRU misses 1.59-5.86MB/token fit relaxed SSD budget. Verdict unchanged: NO_QUALITY_BACKED_REOPEN because binding constraints are quality failure x memory bandwidth, not the lifted walls."
 }
