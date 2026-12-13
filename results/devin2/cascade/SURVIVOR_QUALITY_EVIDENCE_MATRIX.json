@@ -1,0 +1,60 @@
+{
+ "schema": "qwen4-boom.survivor-quality-evidence-matrix.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "subject": "quality evidence matrix for solver survivor families (155 at 70%/2ms, 15 at 60%) per coordinator request",
+ "assumptions": {
+  "one_shared_kv_owner": {
+   "classification": "tested-family negative (frozen conversion) + untested (end-to-end retrained)",
+   "evidence": [
+    "CROSSLAYER_KV_STAGE0_ANALYSIS.json sha d3b86798 \u2014 MLP 1M-param train loss 0, position-heldout relL2sq 0.85-0.95; zero-shot 1.9-2.3 worse than ablation; ridge crossvalidated 0.84-1.12 (Devin3)",
+    "devin2 activation-level corroboration: cross-layer K same-token cosine ~0 vs within-layer adjacent 0.61"
+   ],
+   "note": "retrained CLA not falsified but no cheap decisive proxy: attention quality manifests only through full-model forward at scale; retraining cost exceeds bank-student direction already closed"
+  },
+  "ringed_indexer": {
+   "classification": "direct measured negative (exactness) \u2014 quality question moot",
+   "evidence": [
+    "ring_eviction_rootcause.json (coordinator): architectural data loss \u2014 expansion consumes indexer cell IDs destroyed by eviction; position-based redesign required before any quality evaluation"
+   ],
+   "note": "even redesigned, eviction means information loss by construction for long-context retrieval; quality cost unmeasured but bounded below by top64 sparsity evidence: mixed-domain KLD 0.0796 already at top128"
+  },
+  "q4_class_kv_indexer": {
+   "classification": "direct measured negative for q5/q8 cache (small but material); inference negative for q4 (strictly worse); untested at production scale for indexer",
+   "evidence": [
+    "CACHE_QUANT_METHODOLOGY_AUDIT.json (devin2): cache quant causes material nonzero distribution change already at ctx2048 (0.028-0.042 KLD), compounding to later positions \u2014 worse at gate-relevant 128K; accepted by coordinator integration",
+    "type ordering below noise floor \u2014 q4-specific cost unmeasured but monotonicity inference from q2/q3 weight-quant measurements"
+   ]
+  },
+  "q2_q4_expert_banks_width128_top1": {
+   "classification": "tested-family negative at width512+; inference/extrapolation negative at width128 (strictly smaller)",
+   "evidence": [
+    "STUDENT_DIRECTION_FALSIFICATION.json: bank16 width512 corrected best 0.2168 composite relL2sq per 3 layers \u2014 fatal downstream; english p90 0.91; asymptote ~0.20-0.21 with data/step diminishing returns",
+    "BANK_ROUTING_ORACLE.json: oracle top16-frequency bank coverage 11-22% routing mass, relL2sq 1.2-3.0 worse than ablation \u2014 routing mimicry dead",
+    "witness bank 503M routed params = 1.56% of original vs failed width512 bank \u2014 owner explicitly rejects training on arithmetic alone"
+   ]
+  },
+  "core40_50_retention": {
+   "classification": "untested directly; inference negative from measured lever propagation",
+   "evidence": [
+    "OUTPUT_HEAD_DOWNSTREAM_VERIFICATION.json: single-component quantization errors propagate downstream at ~full strength, no absorption \u2014 halving dense core is orders beyond any measured lever step",
+    "current candidate already quality-FAIL at 100% core retention (KLD 0.2-0.43 vs UDQ3 0.051)"
+   ]
+  },
+  "top1_top2_routing": {
+   "classification": "tested-family negative",
+   "evidence": [
+    "output-head QAT top1 mass stagnation 0.618->0.625 (OUTPUT_HEAD_METHODOLOGY_AUDIT OH3)",
+    "routing dispersion measurements: top16 experts = 26% of top8 selections \u2014 top1 routing discards ~7/8 of expert compute mass; quality-inversion territory",
+    "ledger blocking gap: top1 width128/q2 quality 'not plausible: direct distillation/current ablations are negative'"
+   ]
+  }
+ },
+ "narrow_answer_cheap_decisive_probe": {
+  "elimination": "NO further elimination probes needed \u2014 every survivor-family assumption is already eliminated in its cheap/frozen form by existing direct measurements; the eliminations are complete",
+  "promotion": "NO cheap promotion probe exists for any family: (a) retrained CLA \u2014 attention quality manifests only through full forward at scale, no proxy; (b) retrained expert banks \u2014 student experiments show even cheap-proxy training saturates fatally, promotion would require full downstream KLD measurement of a constructed model; (c) core50 \u2014 ablation probes measure damage not retrained quality",
+  "cheapest_remaining_decisive_probe": "one EXISTS but only for elimination-strengthening, not promotion: layer-drop/core-halving ablation downstream KLD on existing candidate (~1-2h CPU, no training) \u2014 quantifies minimum damage of core50 before any investment. Expected: fatal. Value: converts core50 from untested-inference to direct measured negative.",
+  "bottom_line": "full end-to-end retraining with downstream evaluation is required for any promotion decision; there is no cheap decisive gate that can promote a survivor family. Any investment in retraining is a research bet on unmeasurables, not evidence-driven progression"
+ },
+ "integrity": "classifications cover tested families only; no universal impossibility claimed"
+}
