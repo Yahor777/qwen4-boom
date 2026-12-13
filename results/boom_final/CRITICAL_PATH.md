@@ -60,7 +60,7 @@
 
 1. **Compact resident core**: примерно `<=2-3 GiB` весов, реально сканируемых на trunk pass; вероятно q3/q4 small dense или radically compressed recurrent/attention hybrid.
 2. **Teacher-cold semantic memory**: большой compressed Qwen4 package может оставаться на SSD как knowledge/weight memory, но обращения к нему должны быть rare/amortized, в среднем заметно ниже `1 MB/accepted token`.
-3. **Exact multi-token verification**: не для ускорения полного 35B trunk, а для amortization compact core; accepted draft tokens считаются только после verifier acceptance.
+3. **Exact multi-token verification**: не для ускорения полного 35B trunk, а для amortization compact core; accepted draft tokens считаются только после verifier acceptance. Важное уточнение после закрытия expert-lowbit: integrated full-vocab MTP остаётся единственным уже измеренным механизмом с real target-scan amortization (`~1.83/2.37/2.56` outputs/target scan at nmax1/2/3 в small-CPU diagnostic), но прежний negative speed verdict был сделан в cloud/CPU non-disk-bound условиях и до split-head/batch-invariant Vulkan evidence. Поэтому joint MTP+split-head streaming diagnostic является open research lane, не повторением tiny-ngram и не selected candidate.
 4. **Compressed long-context state**: recurrent/indexed/retrieval memory с measured quality vs BF16 teacher, not exact-KV relabelling.
 5. **Small vision pathway**: mmproj/vision encoder должен входить в тот же memory/compute/SSD ledger.
 
