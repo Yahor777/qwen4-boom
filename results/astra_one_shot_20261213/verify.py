@@ -82,7 +82,15 @@ def check_evidence():
     require(math.isclose(sum(len(r["ids"]) for r in requests) / concurrent["seconds"],
                          concurrent["aggregate"]), "aggregate")
     trace = load("trace93.json")
+    require(trace["n_positions"] == 93 and trace["cold_unique_keys"] == 35220, "trace identity")
+    require(trace["cold_first_read_bytes"] == 35220 * 4608, "cold reads")
+    expected_misses = {2785280: 476160, 11141120: 476160, 57000000: 35492, 59768832: 35262}
+    require([r["requested_cap_bytes"] for r in trace["runs"]] == list(expected_misses), "cache caps")
     for replay in trace["runs"]:
+        cap = replay["requested_cap_bytes"]
+        require(replay["slots"] == cap // 4352 and replay["cap_payload"] == replay["slots"] * 4352, "slots")
+        misses = sum(s["demands"] - s["hits"] for s in replay["seq"])
+        require(misses == expected_misses[cap] and replay["proc_read_total"] == misses * 4608, "misses")
         reads = sum(s["proc_io"][0] for s in replay["seq"])
         require(reads == replay["proc_read_total"] == sum(s["requested_read"] for s in replay["seq"]), "IO")
         require(reads / 93 == replay["proc_read_per_position"], "positions")

@@ -57,9 +57,14 @@
       "location": "results/boom_final/qsa_packed_1797112337/production_pager_replay_verdict.json:19,24,29",
       "reproduction": "trace_audit.py on trace SHA in trace93.json. 930 records / 10 layers.",
       "expected": "Divide measured totals by 93. No-hit bound 512*10*4608=23592960 per position under this layout.",
-      "observed": "2194145280/16 and 163547136/16 match published numbers exactly. Correct per-position values 23592960 and 1758571.35. A divisor of 16 is inferred, not established from unavailable v3 source.",
-      "status": "independent correction here. Request raw replay source, caps, counters, denominator from context lane",
-      "prior_claim_affected": "137134080 and 10221696 B/position inconsistent under stated layout. Both corrected cold cases still exceed budget."
+      "observed": "2194145280/16 and 163547136/16 reproduce both published numbers. PR67 confirms integer division by 930/60+1 = 16. The exact factor for the same totals is 93/16 = 5.8125, correcting the 5.64x label in v2. Independent cold replay gives 23592960 B/position at both small caps, 1758571.35 at 57000000 B and 1747175.23 at 59768832 B. The extra 636 slots account for all 230 fewer misses in sequence 1. Tail ordering does not enter this replay.",
+      "status": "corrected by PR67 and independently reproduced at matching caps. Original v3 source unavailable.",
+      "correction": {
+        "commit": "d367a33f06728fd2539782593d7565a7060e4bb6",
+        "path": "results/boom_final/qsa_packed_1797112337/production_pager_correction_v2.json",
+        "sha256": "7378942364a533b41f0e19a189176dcbdb4056f127320a2779843729fd9de841"
+      },
+      "prior_claim_affected": "Supersedes 137134080 and 10221696 B/position. With an empty cache and one 4608 B read per new sequence/layer/pool key, 35220 distinct keys require at least 162293760 B over these 93 positions."
     },
     {
       "severity": "P1",

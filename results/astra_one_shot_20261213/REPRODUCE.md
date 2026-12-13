@@ -97,6 +97,8 @@ git -C "$repo" show b784a72bc2dfa3449f3f7d3f96fb2b03e70763c6:results/boom_final/
 python3 "$scripts/trace_audit.py" > trace93.json
 ~~~
 
+Compare both 57 MB (57,000,000 B) and 57 MiB (59,768,832 B) caps. Divide each by 4,352 and round down to complete payload slots. PR67 correction v2 at d367a33f06728fd2539782593d7565a7060e4bb6 uses the latter. Check 440,898 hits and 35,262 misses there. Divide total read bytes by 93 positions. The 35,220 distinct sequence/layer/pool keys give a cold first-read bound for this layout, assuming a separate aligned 4,608-byte read on every first touch.
+
 Linux O_DIRECT with 512-byte support is required. The trace hash is mandatory. Payload construction uses an ordinary file plus fdatasync. Read counters exclude fixture creation and negative controls. LRU keys include sequence, epoch, layer and pool. Sequence segments are disjoint. Payload slots exclude object and staging overhead. Tail remains live. The experiment supplies synthetic cache contents for real reference selections. Full prefill, append writes, layer mixing, packed selector order, physical device sectors and concurrent updates remain untested.
 
 From repository root with the above Python dependencies, pytest, zstandard 0.23.0, tokenizers 0.21.4 and safetensors 0.5.3 installed, run

@@ -1,4 +1,4 @@
-"""Independent falsification of the 137 MB/position denominator. Linux only."""
+"""Replay the 93-position trace at decimal and binary cache limits. Linux only."""
 import hashlib
 import json
 import mmap
@@ -138,11 +138,16 @@ if __name__ == "__main__":
     if hashlib.sha256(raw).hexdigest() != TRACE:
         raise ValueError("trace hash")
     rows = sorted(map(json.loads,raw.splitlines()),key=lambda r:(r["seq"],r["pos"],r["layer"]))
-    out = dict(trace=TRACE, n_positions=93, reversed_tail_order_records=validate(rows),
+    tail_mismatches = validate(rows)
+    unique_keys = {(r["seq"], r["layer"], pool) for r in rows for pool in r["pools"]}
+    out = dict(trace=TRACE, n_positions=93, reversed_tail_order_records=tail_mismatches,
+               cold_unique_keys=len(unique_keys), cold_first_read_bytes=len(unique_keys)*4608,
                semantics="Reference top2048 tokens = 512 completed pools plus live tail. File fixture uses synthetic bytes. Linux O_DIRECT /proc (read,write), not sector telemetry. Cold start per sequence via disjoint keys. No prefill or live append.",
                layout="4352 B q8 K+V per layer/pool, 512 alignment, 4608 per demand. Payload cap excludes Python objects and staging.",
                cold_no_hit_request_ceiling=512*10*4608, runs=[])
     with tempfile.TemporaryDirectory(dir=".") as td:
-        for slots in (640,2560,57000000//WIDTH):
-            out["runs"].append(replay(rows,slots,td))
+        for cap in (640*WIDTH, 2560*WIDTH, 57_000_000, 57*1024**2):
+            run = replay(rows, cap//WIDTH, td)
+            run["requested_cap_bytes"] = cap
+            out["runs"].append(run)
     print(json.dumps(out,indent=2))
