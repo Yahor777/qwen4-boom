@@ -1,0 +1,51 @@
+{
+ "artifact": "Q3K128_SMALL_SUPERBLOCK_DESIGN.json",
+ "scope": "runtime design review of hypothetical q3_K128 small-superblock quant type for bottlenecked expert down tensors; no implementation, no quality claims",
+ "format_design": {
+  "q3K256_reference": "hmask[32] + qs[64] + scales[12 x 6bit-packed across 16 subblocks] + d fp16 = 110B / 256w = 0.4297 B/w",
+  "q3K128_proposal": "8 subblocks of 16: hmask[16] + qs[32] + scales 6bit x 8 = 6B + d fp16 2B = 56B / 128w = 0.4375 B/w = only +1.8% byte penalty vs q3_K256 - scale packing simplifies (8 subblocks x 6bit = exactly 6 bytes, no split hi/lo nibble gymnastics of the 16-subblock layout)",
+  "alignment": "ne0 must be divisible by 128 instead of 256 - r128 C tensors become legal exactly one superblock per row; r96/192 still illegal (not 128-multiples) - 128 is the maximum useful granularity reduction; a q3K64 variant would cover r64/192 at further +overhead but diminishing returns"
+ },
+ "byte_math_exact": {
+  "C_r128_q3K128": "262,144w -> 114,688B",
+  "D_r128_stays_q3K256": "input dim 512 always aligned -> standard q3_K 28,160B NO new type needed for D",
+  "down_total_r128": "142,848B vs original 450,560B",
+  "p256_r128_total": "112,640 + 142,848 = 255,488B = 5.29x reduction; scaled perfect-cache floor 8.63MB/decode - real headroom under eviction churn",
+  "p512_r128_total": "368,128B = 3.67x; floor 12.43MB",
+  "key_simplification": "ONLY the C tensor needs the new type - D is 512-input-aligned regardless of r, gate_up/B untouched. quant types are per-tensor in GGUF, loader is type-agnostic - zero cross-contamination with shared A or gate_up"
+ },
+ "kernel_dependencies_exact": {
+  "cpu": [
+   "ggml type enum APPEND (never insert - ids serialized in GGUF)",
+   "type_size/blck_size/traits tables",
+   "dequantize_row + vec_dot scalar reference in quants.c",
+   "AVX2 vec_dot for target-relevant perf; other archs fall back to generic/scalar via arch-fallback - acceptable for Windows/RX570 owner shape where Vulkan carries decode",
+   "from_float reference quantizer for conversion"
+  ],
+  "vulkan": [
+   "dequant shader variant (copy of dequant_q3_k.comp with halved constants)",
+   "mul_mat_vec variant",
+   "CRITICAL: mul_mat_id/mm_id path is what production expert streaming actually uses - the id shaders share dequant core so marginal work is small but must be wired",
+   "std430 block size entry in ggml-vulkan.cpp type table (pattern at line ~1913)",
+   "no attention/FA wiring needed - expert tensors never enter attention"
+  ],
+  "gguf": [
+   "python gguf writer type enum mirror",
+   "conversion/factorization tooling (quality lane artifact production)"
+  ],
+  "estimated_lines": "scalar+tables+gguf ~150; AVX2 vec_dot ~150-250; vulkan shaders+wiring ~200-350; total realistic 500-750 lines across ggml - dominated by mechanical shader/simd adaptation not design risk"
+ },
+ "endianness_packing": "all fields byte arrays + one fp16 scalar - no endianness-sensitive multi-byte fields beyond existing fp16 convention; scales byte-packed 6-bit groups little-endian bit order must be pinned in the format spec before any conversion; static_assert size pattern copied",
+ "rx570_risk": "LOW. dequant is integer bit manipulation + fp16/fp32 multiply-add - same instruction classes as existing q3_K path already targeted at owner RX570; no dp4a/int8 dot required for dequant-based path; Polaris wavefront64 differences already absorbed by existing shader infrastructure; expert mm_id path is memory-bound so shader arithmetic overhead of smaller blocks is hidden",
+ "validation_matrix": [
+  "1. scalar dequant/vec_dot roundtrip vs reference floats (exact)",
+  "2. AVX2 vs scalar bitwise output equality",
+  "3. Vulkan dequant vs CPU bitwise on T4 proxy (NOT proof for RX570)",
+  "4. mm_id mixed-type graph: q3K256 B + q3K128 C in same layer",
+  "5. owner-shape exactness fixture hash match for non-factorized control (type unused must be invisible)",
+  "6. RX570 owner validation remains REQUIRED target proof - cloud results never transferable per contract"
+ ],
+ "alternatives_rejected": "r96/192 cannot be saved even by q3K128 (not 128-aligned); q8 fallback dead (established prior artifact); padding exact-waste",
+ "honest_position": "even 5.29x is necessary-not-sufficient: quality lane must validate that p256/r128 bottlenecked experts preserve quality at all - runtime cannot help that; format work should not start before quality signal",
+ "limitations": "design review only; scale-packing bit order and kernel numerics need pinning at implementation time; vulkan mmq (quantized mm) path NOT covered - dequant+fp16 path assumed, matching how q3_K expert streaming operates today"
+}
