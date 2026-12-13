@@ -1,0 +1,65 @@
+{
+ "schema": "qwen4-boom.quality-regression-harness.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "purpose": "bounded quality regression harness for coordinator runtime iterations: matched BF16-teacher logits, teacher-forced scoring, independent val docs, greedy-consistent",
+ "usage": "run_regression.sh MODEL.gguf OUTDIR [BINARY] ; outputs REGRESSION_RESULT.json with per-domain KLD mean",
+ "domains": {
+  "english": "doc001",
+  "json_tool": "doc007",
+  "math": "doc011",
+  "polish": "doc017",
+  "python_code": "doc023",
+  "russian": "doc029"
+ },
+ "split_rule": "val split; train/test untouched per CORPUS_MANIFEST.json; documents indivisible",
+ "binary": "/home/ubuntu/repos/llama-integration/build-rt/bin/llama-perplexity (patched integration runtime, required for hybrid layout)",
+ "bf16_reference": {
+  "files": "tails_rt/doc{001,007,011,017,023,029}_bf16_logits.bin",
+  "note": "pinned reference; regenerate only with regen_bf16_reference.sh against sha-verified BF16 teacher"
+ },
+ "baseline_current_candidate": {
+  "model": "active_candidate/hybrid_joined.gguf",
+  "per_domain": {
+   "english": {
+    "doc": "doc001",
+    "kld_mean": 0.426233,
+    "sha_log": "743313a1f546eebd"
+   },
+   "json_tool": {
+    "doc": "doc007",
+    "kld_mean": 0.010407,
+    "sha_log": "6b26c9644ff40b91"
+   },
+   "math": {
+    "doc": "doc011",
+    "kld_mean": 0.026275,
+    "sha_log": "1299293c6351d866"
+   },
+   "polish": {
+    "doc": "doc017",
+    "kld_mean": 0.359268,
+    "sha_log": "6275f4794479ec35"
+   },
+   "python_code": {
+    "doc": "doc023",
+    "kld_mean": 0.16818,
+    "sha_log": "cf3c644cf79b118d"
+   },
+   "russian": {
+    "doc": "doc029",
+    "kld_mean": 0.217345,
+    "sha_log": "834f3618a3832d49"
+   }
+  },
+  "mean_kld": 0.20128466666666664,
+  "worst_kld": 0.426233
+ },
+ "input_shas": {
+  "run_regression.sh": "e1b6d80dbc2e8388e39f6439dcf876ab02c0f8d551c0f760334f499fdbc02a3c",
+  "parse_regression.py": "fe67b3997277c77ec5a3659864e8540e89e76b09ece6af2f3fa461811725c0eb",
+  "regen_bf16_reference.sh": "46a8e9e9ccd49f78cee4448b12ee8eb2cdd12988b9234ae2fb4e9c7c6adf8cd8",
+  "baseline_hybrid/REGRESSION_RESULT.json": "2cdc5fe42db4ab124f83214a6dc6088bc899b22aa670b90d2a8a8a4afe33cc22"
+ },
+ "limitations": "CPU inference (-ngl 0); ctx 256 teacher-forced scoring; measures local positional KLD not long-context; vision harness not included yet"
+}
