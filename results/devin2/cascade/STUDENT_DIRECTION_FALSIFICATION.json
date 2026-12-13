@@ -1,0 +1,30 @@
+{
+ "schema": "qwen4-boom.student-direction-falsification.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "status": "FINAL \u2014 direction closed by convergent independent evidence",
+ "experiment_family": "compressed student replacing routed MoE in 3 adjacent layers (0-2), end-to-end rollout training per owner morning priority; captures teacher BF16, document-level split, controls uniform",
+ "positive_facts": [
+  "student chains do reduce composite error vs ablation: best val chain relL2sq ~0.30 vs 1.0",
+  "training is stable, rollout mechanics work, learned router weights beat frozen (0.31 vs 0.37-0.46)"
+ ],
+ "fatal_evidence": {
+  "E1_modularity_null": "dense8192 param-and-byte-equal comparator reaches 0.325 vs bank16 0.308 \u2014 modular routing architecture gives nothing over flat dense at equal params/bytes; difference within overfitting noise. early bank>dense2048 result was confounded by 4x param asymmetry",
+  "E2_exposure_bias_null": "teacherforced training \u2261 rollout training (0.31 both) \u2014 end-to-end adaptation gives nothing; binding constraint is not training distribution",
+  "E3_data_scaling_null": "2.7x training data (44544 vs 16640 rows, expanded full-length captures) improves best val only 0.308\u21920.299 \u2014 log-linear slope hopeless; closing gap to even 0.10 would need orders of magnitude more data than exists; inverse test consistent (half data costs only +0.05)",
+  "E4_routing_mimicry_dead": "oracle top16-frequency bank with teacher routing renormalized is WORSE than ablation (relL2sq 1.2-3.0); routing too dispersed (top16=26% selections) \u2014 no compressed-expert-library semantics possible",
+  "E5_generalization_regime": "train chain 0.02 vs val 0.30 \u2014 pure memorization regime; heavy val tails (p90 0.95); natural-language val docs worst (english 0.68) reproducing program-wide rare-tail pattern",
+  "E6_absolute_level_insufficient": "even best 0.30 relL2sq = ~55% relative composite error per 3-layer window; compounding over 40 layers makes downstream quality catastrophic regardless of architecture"
+ },
+ "conclusion": "no compressed student architecture at gate-compatible bytes (~28MB/layer, 98% reduction) can recover sufficient composite function. The failure is not architectural (E1), not training-methodological (E2), not data-volume (E3) \u2014 it is the fundamental capacity/information ceiling of the byte budget, consistent with the independent traffic-floor and package-floor proofs. Direction CLOSED for strict-gate purposes; recommend no further scaling investment",
+ "positive_residual": "methodology contributions: rollout-chain harness, uniform-control comparison protocol, frequency/dispersion measurements, oracle falsification technique \u2014 reusable for any future student research at relaxed gates",
+ "evidence_boundary": "3-layer window with frozen attention, not full-model; analytic byte accounting; fp16 training; q4.5 packing quality untested for either architecture (but irrelevant given functional ceiling)",
+ "cloud_resources": {
+  "gpu_util_mean_pct": 90,
+  "gpu_mem_peak_mib": 6323,
+  "capture_cpu_hours": "~3h x 28 threads",
+  "disk_free_gb": 66,
+  "ram_free_gb": 120
+ },
+ "provenance": "STUDENT_ROLLOUT_PROVENANCE.json + rollout_summary.json + per-doc tails rollout_perdoc.json; scripts in results/devin2/scripts/"
+}
