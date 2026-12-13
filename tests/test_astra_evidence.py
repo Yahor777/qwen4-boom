@@ -47,11 +47,26 @@ def test_missing_disk_prevents_launch(tmp_path,monkeypatch):
     assert result["status"] == "BLOCKED_PHYSICAL_DISK_UNAVAILABLE"
 
 
+def test_invalid_first_disk_rate_prevents_launch(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "argv", argv(tmp_path, "--max-physical-disk-bps", "100000000"))
+    with patch.object(guard, "WinPdhDisk") as disk, patch.object(guard.subprocess, "Popen") as popen:
+        disk.return_value.supported = True
+        disk.return_value.sample.side_effect = OSError("invalid PDH write rate")
+        assert guard.main() == 2
+        popen.assert_not_called()
+        disk.return_value.close.assert_called_once()
+    result = json.loads((tmp_path / "guarded_guard.json").read_text())
+    assert result["status"] == "BLOCKED_PHYSICAL_DISK_UNAVAILABLE"
+    assert "invalid PDH write rate" in result["physical_disk"]["status"]
+
+
 def test_failed_disk_stops_child(tmp_path,monkeypatch):
     monkeypatch.setattr(sys,"argv",argv(tmp_path,"--max-physical-disk-bps","100000000"))
     with patch.object(guard,"WinPdhDisk") as disk:
         disk.return_value.supported = True
-        disk.return_value.sample.side_effect = OSError("PDH failure")
+        disk.return_value.sample.side_effect = [
+            dict(read_bps=0, write_bps=0, total_bps=0), OSError("PDH failure")
+        ]
         assert guard.main() == 1
     result = json.loads((tmp_path/"guarded_guard.json").read_text())
     assert result["stop_reason"] == "physical_disk_counter_failed"

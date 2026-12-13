@@ -517,6 +517,16 @@ def main() -> int:
     samples_path = outdir / f"{args.label}_samples.csv"
     job_memory_limit = args.windows_job_memory_bytes or args.max_private_bytes or args.max_rss_bytes
     physdisk = WinPdhDisk(args.physical_disk_instance)
+    if args.max_physical_disk_bps and physdisk.supported:
+        # PDH can open a nonexistent instance. Validate both formatted rates
+        # over a second collection before creating even a suspended child.
+        time.sleep(max(0.02, args.sample_ms / 1000.0))
+        try:
+            physdisk.sample()
+        except OSError as exc:
+            physdisk.error = str(exc)
+            physdisk.supported = False
+            physdisk.close()
     result["physical_disk"] = {"instance": args.physical_disk_instance, "status": "active_english_pdh" if physdisk.supported else f"unavailable: {physdisk.error or 'not requested'}", "attribution": "system-wide physical disk, not per-process"}
     if args.max_physical_disk_bps and not physdisk.supported:
         result["status"] = "BLOCKED_PHYSICAL_DISK_UNAVAILABLE"
