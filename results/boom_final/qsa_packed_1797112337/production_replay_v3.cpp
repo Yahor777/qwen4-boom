@@ -168,7 +168,7 @@ int main(int argc, char ** argv) {
     auto pct = [&](double q) { return lat.empty() ? 0.0 : lat[(size_t) (q/100.0*(lat.size() - 1))]; };
     long positions = 0; { for (const auto & l : lines) { long p2; if (jnum(l, "pos", p2)) positions++; } }
     printf("{\"schema\":\"production-replay-v3\",\"lines\":%zu,\"malformed\":%lu,\"positions\":%ld,\"demands\":%lu,\"served\":%lu,\"read_bytes\":%lu,\"read_bytes_per_position\":%.0f,\"hits\":%lu,\"misses\":%lu,\"evictions\":%lu,\"verify_errors\":%lu,\"failed_reads\":%lu,\"cache_highwater_bytes\":%zu,\"cap_bytes\":%zu,\"p50_us\":%.1f,\"p95_us\":%.1f,\"p99_us\":%.1f,\"total_ms\":%.1f,\"positions_per_sec\":%.1f}\n",
-        lines.size(), malformed, positions/60, demands, served, rb, positions ? (double) rb/(positions/60 + 1) : 0.0,
+        lines.size(), malformed, positions/10, demands, served, rb, positions ? (double) rb/(positions/10) : 0.0,
         cache.hits, cache.misses, cache.evictions, cache.verify_errors, cache.failed_reads,
         cache.highwater_bytes, cap, pct(50), pct(95), pct(99), total_us/1000.0, positions/60/(total_us/1e6 + 1e-9));
     return (cache.verify_errors || cache.failed_reads || malformed) ? 1 : 0;
