@@ -70,5 +70,116 @@
     "assumes integrated MTP reconstruction is available and output split applies equally to target and MTP draft logits",
     "excludes KV/indexer/recurrent state, attention retrieval, PLE gather amplification, compute buffers, draft runtime overhead, host/device sync and rejected-token rollback costs",
     "quality of integrated MTP artifact is slightly worse than noNextN fallback (KLD 0.221005 vs 0.217780), and split-head evidence is a requant diagnostic"
-  ]
+  ],
+  "cache_interaction_sensitivity": {
+    "status": "NAIVE_SENSITIVITY_NOT_MEASURED",
+    "method": "Scale measured no-MTP steady-state cache miss ranges by the source model target routed-expert byte ratio. This is only a first-order sensitivity because cache hits, eviction state, request coalescing and draft/target overlap are nonlinear; it is not a measurement.",
+    "rows": [
+      {
+        "nmax": 1,
+        "cache_scenario": "cache4GiB_RX570_long_trace_steady_MB_per_token",
+        "expert_traffic_ratio_estimate": 0.8644457152395537,
+        "unadjusted_MB_per_token_range": [
+          38,
+          51
+        ],
+        "naive_mtp_scaled_MB_per_token_range": [
+          32.84893717910304,
+          44.08673147721724
+        ]
+      },
+      {
+        "nmax": 1,
+        "cache_scenario": "cache5GiB_RX570_long_trace_high_end_MB_per_token",
+        "expert_traffic_ratio_estimate": 0.8644457152395537,
+        "unadjusted_MB_per_token_range": [
+          24,
+          39
+        ],
+        "naive_mtp_scaled_MB_per_token_range": [
+          20.74669716574929,
+          33.713382894342594
+        ]
+      },
+      {
+        "nmax": 2,
+        "cache_scenario": "cache4GiB_RX570_long_trace_steady_MB_per_token",
+        "expert_traffic_ratio_estimate": 0.8070666665741891,
+        "unadjusted_MB_per_token_range": [
+          38,
+          51
+        ],
+        "naive_mtp_scaled_MB_per_token_range": [
+          30.668533329819187,
+          41.16039999528365
+        ]
+      },
+      {
+        "nmax": 2,
+        "cache_scenario": "cache5GiB_RX570_long_trace_high_end_MB_per_token",
+        "expert_traffic_ratio_estimate": 0.8070666665741891,
+        "unadjusted_MB_per_token_range": [
+          24,
+          39
+        ],
+        "naive_mtp_scaled_MB_per_token_range": [
+          19.36959999778054,
+          31.475599996393377
+        ]
+      },
+      {
+        "nmax": 3,
+        "cache_scenario": "cache4GiB_RX570_long_trace_steady_MB_per_token",
+        "expert_traffic_ratio_estimate": 0.7920479999889027,
+        "unadjusted_MB_per_token_range": [
+          38,
+          51
+        ],
+        "naive_mtp_scaled_MB_per_token_range": [
+          30.097823999578303,
+          40.39444799943404
+        ]
+      },
+      {
+        "nmax": 3,
+        "cache_scenario": "cache5GiB_RX570_long_trace_high_end_MB_per_token",
+        "expert_traffic_ratio_estimate": 0.7920479999889027,
+        "unadjusted_MB_per_token_range": [
+          24,
+          39
+        ],
+        "naive_mtp_scaled_MB_per_token_range": [
+          19.009151999733668,
+          30.889871999567205
+        ]
+      },
+      {
+        "nmax": 5,
+        "cache_scenario": "cache4GiB_RX570_long_trace_steady_MB_per_token",
+        "expert_traffic_ratio_estimate": 0.769520000110973,
+        "unadjusted_MB_per_token_range": [
+          38,
+          51
+        ],
+        "naive_mtp_scaled_MB_per_token_range": [
+          29.241760004216975,
+          39.24552000565962
+        ]
+      },
+      {
+        "nmax": 5,
+        "cache_scenario": "cache5GiB_RX570_long_trace_high_end_MB_per_token",
+        "expert_traffic_ratio_estimate": 0.769520000110973,
+        "unadjusted_MB_per_token_range": [
+          24,
+          39
+        ],
+        "naive_mtp_scaled_MB_per_token_range": [
+          18.46848000266335,
+          30.011280004327947
+        ]
+      }
+    ],
+    "reading": "even under this optimistic simple scaling, cache4 remains about 29-41MB/token and cache5 about 18-32MB/token for nmax2-5, above the 14MB/accepted-token provisional strict SSD budget; MTP helps but does not by itself close the SSD gate"
+  }
 }
