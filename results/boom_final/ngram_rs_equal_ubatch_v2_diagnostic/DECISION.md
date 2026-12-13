@@ -95,6 +95,30 @@ Odd/trim forced-reject results:
 
 Interpretation: the necessary exactness control in this witness is batch-invariant multi-column matvec. Fixed FA split is not the cause/control for this short-context case.
 
+## Minimal low-level logits-bitwise gate under MM-only
+
+Harness `harness/test_equb_mm_invariance.cpp`, sha256 `c8570f4a28ad30c9e14c414cfc52614295f673b5c2f40851ac207f770a949206`, compares the full vocab (`248,320` float logits), not token IDs only. Shape: ctx64, n_batch2, n_ubatch2, n_seq_max1, n_rs_seq1, KV f32/f32, direct-I/O streamed experts, Vulkan all layers, Polaris-like disables. Summary JSON: `results/mm_invariance_lowlevel_summary.json`, sha256 `12d26cd901c8f4668b980be2d79b5eac98883e5b269a31f6fddda4c25a63cbb4`.
+
+| gate | default Vulkan MM | `GGML_VK_BATCH_INVARIANT_MM=1` |
+|---|---|---|
+| composition len19, trimmed `1+2...+2` vs reference `2+...+1` | FAIL `89/248320` bitwise | PASS `248320/248320` bitwise |
+| rollback r=1 after len19 trimmed composition, redecode final token | FAIL `211/248320` bitwise | PASS `248320/248320` bitwise |
+| exactly-K len2 ubatch, rollback r=1, redecode same token | FAIL `114/248320` bitwise | PASS `248320/248320` bitwise |
+| rollback r=2 outside depth1 coverage | fail-closed PASS | fail-closed PASS |
+
+This is the minimal decisive T1/T4/composition scope: it directly tests the production-shaped ub2/depth1 boundary and the trimmed-prefill witness. T2/T3/T5-T7 were not expanded because the numerical gate was decisive at this minimal scope; the analytic degeneration/zero-progress matrix remains in `results/rs_equal_ubatch_microanalysis.json`, and no claim is made beyond these bounded cases.
+
+## MM-only cost control
+
+Harness `harness/test_equb_mm_cost.py`; summary `results/mm_only_cost_control.json`, sha256 `bee611c941f076fc0106cd96d241c269ac44cd4ef3788ea2e09c6a3471cf7d23`. Same production server shape, no speculation, code prompt19, n32, two repeats per mode.
+
+| mode | decode tok/s mean | prompt tok/s mean | output hash |
+|---|---:|---:|---|
+| default | `3.20184` | `3.44750` | `7ba1ef2b49ef31cfc662098d0b87fb58072e73aa06808412265706ae28ae4c7f` |
+| MM-only | `3.20763` | `3.42307` | same |
+
+Ratios: decode `1.00181x`, prompt `0.99292x`. Therefore MM-only is neutral within this small T4 control and is not materially worse. This is not an RX570 performance inference.
+
 ## Real-acceptance/economics evidence before MM control
 
 These rows predate the selective MM control and therefore must not be treated as final economics. They explain why the failure was detected:
@@ -108,7 +132,7 @@ Even where output was exact, T4 diagnostic speedup is small and workload-depende
 
 ## Limitations
 
-- Token-array/hash equality is not logits-bitwise equality. T1-T7 low-level logits evidence is still required before any correctness claim.
+- Full-vocab logits-bitwise evidence exists only for the minimal bounded low-level cases above. Broader multi-seq/long-context/sampling target-distribution evidence remains absent.
 - Local integration tree is stale relative to exact rollup-v7/v8 in QSA/context areas. This artifact intentionally avoids `src/llama-context.cpp` in patch surface.
 - Vulkan batch-invariance v11 did not apply cleanly to the local tree at first hunk ordering; it was manually reconstructed only for local diagnostic testing. Runtime worker/coordinator own any integration-quality port.
 - qsa-packed exact production differences are outside this test; no claim is made for exact rollup-v7 production graph.
@@ -117,6 +141,6 @@ Even where output was exact, T4 diagnostic speedup is small and workload-depende
 
 ## Decision
 
-**FAIL for production-default kernels; conditional PASS only for the bounded MM-controlled witness.**
+**FAIL for production-default kernels; conditional bounded PASS for the MM-controlled witness.**
 
-Next gate is deliberately narrow: test whether `GGML_VK_BATCH_INVARIANT_MM=1` gives logits-bitwise composition invariance across the minimal production-shaped T1-T7 cases and measure default-vs-MM-only cost. If any bitwise gate fails or MM-only is materially worse, stop and keep equality relaxation out of canonical integration.
+`GGML_VK_BATCH_INVARIANT_MM=1` passes the minimal full-vocab logits-bitwise composition/rollback gate and its cost is neutral in the small T4 server control. Nevertheless this remains diagnostic-only because the evidence is bounded, the local tree is not exact rollup-v7, the Vulkan control patch is not integration-reviewed here, and broader multi-seq/long-context/sampling evidence is absent. No canonical integration and no owner-shaped performance claim.
