@@ -1,0 +1,14 @@
+{
+ "schema": "qwen4boom.ring-slice-boundary.v1",
+ "created_utc": "2026-12-13T09:30:00Z",
+ "implementation": "llama_ring_slice.patch - env-gated LLAMA_QSA_RING_WINDOW (off by default, zero behavior change when unset): separate n_swa/kv_size for indexer cache + fail-closed preflight in seq_rm (rollback coverage vs window) + seq_div refusal",
+ "positive_evidence": "append-only decode with ring window 8/16/64 produces BITWISE IDENTICAL token output vs baseline at 300-position decode (synthetic topk2048, exit 0, no errors) - supports core hypothesis that completed pools never need old raw keys in append-only forward",
+ "negative_boundary": "test-qsa-rollback crashes at init: qwen4exp.cpp:510 GGML_ASSERT - indexer cache must track attention cache cell for cell; ring kv_size reduction violates the 1:1 cell-mapping invariant. The cell-id mirroring between attention and indexer caches is THE architectural coupling point",
+ "interface_for_full_integration": {
+  "required_surgery": "cell-id indirection layer: attention cells stay 1:1 with positions; indexer needs pos->ring-slot translation in (a) cpy_k input index construction, (b) kpool gather_key_gate member indices, (c) slot info of mem_idx must become independent from attention slot info",
+  "preflight_contract": "rollback exact iff pos_max - pool_boundary(p0) + 1 <= ring_window; seq_cp pooled-row copy remains exact (positions identical); seq_div/shift/restore/serialize unsupported - refuse before mutation; rollback horizon = max(draft len) + kpool + tail margin",
+  "sizing": "ring_window >= draft_max + kpool + 1; per-seq bytes = ring_window x 128 x sizeof(f16-or-q8) x n_idx_layers"
+ },
+ "owner_decision_point": "full integration is invasive multi-hour surgery in llama_kv_cache cell management - stopped here per instruction; small tested component delivered: env plumbing + preflight + positive append-only evidence",
+ "harness_validation": "ring semantics themselves proven in raw_ring_semantics_harness_v2 (43/43 ASan-clean): in-coverage rollback re-pool bitwise exact, deep rollback fail-closed, invalid ids no-mutation"
+}
