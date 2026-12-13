@@ -1,0 +1,24 @@
+{
+ "schema": "qwen4-boom.qkv-gate-screen-methodology-audit.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "subject": "coordinator QKV_GATE_GGML_QUANT_LOCAL_SCREEN.json (PR65)",
+ "verdict_summary": "screen is internally careful (hashes, split assumption disclosed, self-control present) but three structural defects make tier conclusions unusable for integration decisions; predicted downstream cost of even uniform q3 is severe per output-head propagation measurement",
+ "findings": {
+  "QG1_not_equal_byte": "CRITICAL: uniform q3 = 10.81MB/layer vs energytier4096 = 11.93MB vs randtier4096 = 11.93MB \u2014 tier variants cost 10% MORE bytes. Quality comparisons (0.0033 uniform vs 0.0021 tier) are not byte-matched; no evidence tiering beats uniform at equal bytes. Byte-equal control absent \u2014 same defect class as output-head OH6 frame.",
+  "QG2_implementability_blocker": "attn_qkv_gate.weight is ONE fused ggml tensor; ggml requires uniform type per tensor. Mixed q3/q4 row tiering cannot exist inside the fused tensor whose fusion is the source of the scan saving. Same blocker class as output-head OH2. Splitting into per-tier tensors reintroduces kernel/scan overhead the design tries to avoid \u2014 unmeasured.",
+  "QG3_energytier_vs_random_null": "energytier4096 val relL2sq 0.002097 vs randtier4096 0.002203 \u2014 energy-based row selection beats random by only ~5% relative, no uncertainty estimates, single split; at 2048 the gap is similar magnitude. Row importance is nearly uniform \u2014 the tiering premise (few rows matter more) is weak for qkv+gate unlike output-vocab frequency skew.",
+  "QG4_local_metric_not_downstream": "relL2 on linear operator outputs does not bound downstream: attention softmax amplifies logit errors, gate multiplies. OUTPUT_HEAD_DOWNSTREAM_VERIFICATION showed output-side local error propagates at ~full strength downstream (local 0.0435 -> downstream +0.035). qkv+gate sits upstream of attention+SSM recurrence compounding over 30 layers \u2014 expected downstream amplification, not absorption. q3 uniform val relL2 0.057 per operator is far above anything that survived downstream in this program.",
+  "QG5_tautological_control": "q4_K_requant near-zero (1e-5) is same-type roundtrip \u2014 validates mechanics only, carries no quality information; fine as control, must not appear in quality comparisons (owner OH8 class).",
+  "QG6_capture_identity": "honestly disclosed: qcap rows lack token IDs \u2014 acceptable for local screen, blocks paired downstream reuse; consistent with owner P0 row-identity requirement for any future downstream use.",
+  "QG7_extrapolation": "5-of-30 layers measured, arithmetic extrapolation to 100.27MB/token scan saving \u2014 fine arithmetically, but layer heterogeneity (0 vs 38 val numbers differ) means the saving is exact only if all layers converted, compounding the quality cost.",
+  "QG8_no_uncertainty": "no doc bootstrap, no position decomposition, no tail metrics beyond p90 absmax \u2014 mean relL2 hides tail damage which downstream KLD weights heavily"
+ },
+ "minimal_downstream_verification_implementable_now": {
+  "design": "identical GGUF-surgery protocol as output head: dequantize production q4_K attn_qkv_gate tensor on 2-3 captured layers (0,20,38), requantize q3_K, requantize back to q4_K, patch in place \u2014 information content exactly uniform q3, runtime unchanged; paired KLD vs existing bf16 teacher logits on 4+ val docs",
+  "cost": "~1-2h cloud CPU total incl copy; no captures needed, no training, GPU untouched",
+  "decision_rule": "same as output head: downstream mean KLD delta < 0.01 \u2014 predicted FAIL at multiples of that given relL2 0.057 upstream of attention",
+  "note": "per coordinator instruction and owner P0: no combined output+qkv integration path without independent downstream evidence; output q3 already FAIL +0.035"
+ },
+ "recommendation": "do not invest further in tier variants until (a) byte-equal uniform control exists, (b) downstream surgery test quantifies actual cost; expected outcome negative \u2014 priority low"
+}

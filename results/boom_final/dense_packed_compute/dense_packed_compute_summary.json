@@ -1,0 +1,177 @@
+{
+  "schema": "qwen4boom.dense-packed-compute.v1",
+  "created_utc": "2026-12-13T08:06:25Z",
+  "status": "INCONCLUSIVE_KERNEL_FEASIBILITY_WITH_STRONG_COMPUTE_WALL",
+  "non_target_boundary": "cloud Vulkan Tesla T4 synthetic random-weight GEMV only; not RX570/Polaris/Windows/production evidence",
+  "student_direction": "Devin2 resident-bank student is FAIL; these kernels are generic packed-compute evidence only, not integration justification",
+  "benchmark_harness_correction": "initial rowfast harness overdispatched out-of-range workgroups; corrected dispatch is (nout+255)/256 for one-row-per-thread kernels and shape-appropriate row blocks for split kernels. Corrected single-matrix controls are the primary evidence.",
+  "measurement_matrix_file": "dense_packed_compute_matrix.jsonl",
+  "utilization": {
+    "samples": 71,
+    "nonzero_samples": 49,
+    "max_gpu_percent": 100,
+    "nonzero_mean_gpu_percent": 78.85714285714286,
+    "mean_all_gpu_percent": 54.42253521126761,
+    "memory_controller_nonzero_mean_percent": 50.46938775510204,
+    "max_memory_used_mib": 333,
+    "max_power_w": 73.75
+  },
+  "dense_q45_hypothetical_timing_model": {
+    "hypothesis": "all listed dense tensors replaced by same-byte-budget q4.5 and executed as isolated GEMVs in measured best shape-specific kernel",
+    "components": [
+      {
+        "tensor_group": "attn_qkv_gate",
+        "instances_per_token": 30,
+        "measured_us_per_matrix": 169.075,
+        "total_us_per_token": 5072.25
+      },
+      {
+        "tensor_group": "attn_q",
+        "instances_per_token": 10,
+        "measured_us_per_matrix": 94.178,
+        "total_us_per_token": 941.78
+      },
+      {
+        "tensor_group": "ssm_out",
+        "instances_per_token": 30,
+        "measured_us_per_matrix": 77.654,
+        "total_us_per_token": 2329.62
+      },
+      {
+        "tensor_group": "attn_output_shape_proxy",
+        "instances_per_token": 10,
+        "measured_us_per_matrix": 77.654,
+        "total_us_per_token": 776.54
+      },
+      {
+        "tensor_group": "hc_up_pair",
+        "instances_per_token": 80,
+        "measured_us_per_matrix": 13.741,
+        "total_us_per_token": 1099.28
+      },
+      {
+        "tensor_group": "hc_downinject_pair",
+        "instances_per_token": 80,
+        "measured_us_per_matrix": 52.15,
+        "total_us_per_token": 4172.0
+      },
+      {
+        "tensor_group": "output_head",
+        "instances_per_token": 1,
+        "measured_us_per_matrix": 1877.27,
+        "total_us_per_token": 1877.27
+      },
+      {
+        "tensor_group": "router",
+        "instances_per_token": 40,
+        "measured_us_per_matrix": 27.351,
+        "total_us_per_token": 1094.04
+      }
+    ],
+    "total_ms_per_token": 17.362779999999997,
+    "compute_only_upper_bound_tokens_per_second": 57.59446355940697,
+    "not_included": [
+      "attention/GDN state math",
+      "norms/router nonlinear logic",
+      "PLE/indexer",
+      "MoE expert bank/shared experts",
+      "kernel launch/dispatch dependencies",
+      "sampling",
+      "host synchronization"
+    ],
+    "warning": "upper-bound arithmetic, not a production forecast; several rows use best-of exploratory variants and shape proxies",
+    "cache_interpretation": "17.36 ms/token is an optimistic arithmetic upper bound, because small-matrix repeated measurements may use L2 and because independent matrices are treated as perfectly overlappable only where explicitly measured; production dependency structure can be worse."
+  },
+  "key_findings": [
+    "memory-only scan controls reach 167-255 GB/s in the same access patterns, while fp32 q4.5 dequant GEMV reaches only about 23-152 GB/s depending on shape; dequant arithmetic/parallelism, not raw DRAM scan, is the dominant kernel wall",
+    "large output head is the best shape: 1.877 ms/token and 152 GB/s for hypothetical q4.5 286 MiB scan; current Q5_K head is larger and unmeasured in this layout",
+    "tall skinny hc_downinject/router matrices are especially bad in fp32 dequant kernels: 52.15 us and 27.35 us per isolated matrix despite small byte scans",
+    "fusing gate+up along output rows halves isolated wall time versus sequential separate GEMVs and increases effective packed bandwidth to 51 GB/s, but independent active-matrix batching can overlap some of this cost",
+    "AVX2 q4.5 prototype reaches only about 3.2 GB/s with two cloud threads; CPU cannot carry dense scan at target rate even before memory constraints",
+    "activation-pair LUT, tilefast, splitfast, qsum bias correction, and fp conversion microvariants were measured as negatives or inconsistent and are not integration candidates"
+  ],
+  "exactness_boundary": "fp32 spot checks are small-error correctness only, generally 1e-7..4e-6 relative; group-scale/reordered reductions are not bitwise CPU-reference equality. No sampler/rollback/integration validation.",
+  "artifacts": {
+    "bench_q45_gemv_avx2.cpp": {
+      "sha256": "960002c0fd10883c4b9c0a65e0c594005827a9afe62d01b295e6989e32c1f987",
+      "size_bytes": 5083
+    },
+    "bench_q45_gemv_vulkan.cpp": {
+      "sha256": "81c18cdc353c958c8f1282d62238c80efe19bb7b8034e1d5d7fdb9645dad02f6",
+      "size_bytes": 21414
+    },
+    "corrected_gpu_utilization_samples.jsonl": {
+      "sha256": "5cb20fd912760c19f1a2c16a086bf2827c2117733f89c91d309c7e9800ddc160",
+      "size_bytes": 2602
+    },
+    "dense_packed_compute_matrix.jsonl": {
+      "sha256": "7c3992f0f2dfe7c50266e24d949350a02c85ddfe12fde5b47b0f44cd570bb64f",
+      "size_bytes": 5367
+    },
+    "expertdown_sustained_benchmark.json": {
+      "sha256": "00c23ce60304323e30b2639b78af4026c8a65b17b7a2b971f587cdebeb12ec03",
+      "size_bytes": 452
+    },
+    "expertup_sustained_benchmark.json": {
+      "sha256": "b1f2befc19ea758b2dd44328c3432d5880ea446efcecc09bf8d976bbb4f2fcad",
+      "size_bytes": 448
+    },
+    "q45_gemv_lutvec.comp": {
+      "sha256": "1dd0b485ee37fd63fbb62fb2a9aeb3dabdc74be6a69499f4e3915b95634b5e64",
+      "size_bytes": 1799
+    },
+    "q45_gemv_rowfast.comp": {
+      "sha256": "bf737950cf9e54415caed9ba1d15ed6ff99455955794a94c880b3e2faae52c1c",
+      "size_bytes": 2228
+    },
+    "q45_gemv_rowfast_groupscale.comp": {
+      "sha256": "231e83b62e94a1c142958e9259f172d12eaca1be96f125e9d7669009f4765fa0",
+      "size_bytes": 2408
+    },
+    "q45_gemv_rowfast_groupscale_bit.comp": {
+      "sha256": "b28ecbc779ca59c1cf177c9b6221323c99903fae7584742adebebb2e4f80d587",
+      "size_bytes": 2462
+    },
+    "q45_gemv_split.comp": {
+      "sha256": "ddd7b1d38cac4c7d25930d11c793a8ce029b16ba4a417cff24a9c9f7f47abb2f",
+      "size_bytes": 2807
+    },
+    "q45_gemv_split32_warp.comp": {
+      "sha256": "05d66238a385472114135dbb7ffaf07bf93913715a6df39636ced3b3af14d9f9",
+      "size_bytes": 2729
+    },
+    "q45_gemv_tilefast.comp": {
+      "sha256": "a490e76c9884ca6e2f0c871bf06624163eed4ce0d1779a5e0e49f1341da9224b",
+      "size_bytes": 2468
+    },
+    "q45_gemv_vecfast.comp": {
+      "sha256": "d22aeac2b2073cfeb9db5f636a4fb7cd2ac023b7ec8e06cf1d28478fef7dc172",
+      "size_bytes": 2575
+    },
+    "q45_rowfast_groupscale_bit256_b1.spv": {
+      "sha256": "2c77d0080090f2b5ab33919c2defbf04bae29f218e6587ba401e63cbce7096f1",
+      "size_bytes": 5056
+    },
+    "q45_split32_warp256.spv": {
+      "sha256": "c5798d976b101caf02e25bd7d4d0c9ddb74fcc3aa5d948409e7c93cd0829b235",
+      "size_bytes": 4980
+    },
+    "q45_split4_256.spv": {
+      "sha256": "3df69bbb19ed7759883a5672236cc38dcad32d5ae18104451dabd43fc02a1fee",
+      "size_bytes": 5352
+    },
+    "q45_vecfast256_b1.spv": {
+      "sha256": "9e91022051d8c431c8f44adbafd8139290cd48658ed58bcd9dfc5ee5b6c022f3",
+      "size_bytes": 5564
+    },
+    "q45_vecfast256_x4096.spv": {
+      "sha256": "b8cc0e7245a0a634e66d0e22c1acc3d51d0690a2943d2d983637192fb48d47ef",
+      "size_bytes": 5564
+    },
+    "qkv_vecfast_sustained_benchmark.json": {
+      "sha256": "eef79703b3859cd0cc9593a46d354d8960e42136612360bae103495f9978c9f1",
+      "size_bytes": 455
+    }
+  },
+  "cache_limitation": "Most isolated small-matrix measurements repeat the same 0.3-4.7 MiB weight matrix for hundreds of iterations and therefore can hit L2; they are optimistic for cold full-model scans. This does not weaken the main conclusion because those same cases are far below even their optimistic memory-only scan controls due to dequant compute/parallelism. Output-head and qkv working sets are larger than T4 L2 and are more scan-representative."
+}

@@ -1,0 +1,149 @@
+{
+  "artifact_sha256": {
+    "moe_cache_stats_hostcache_greedy_n32.json": "46d9f214cdd5974bc5c543f2c7dad6913093ca63bc41d367f2b88dfb27d1fa85",
+    "moe_cache_stats_hostcache_greedy_n32.stderr.txt": "a922661ef11dc80856c677c00594269be2a8b5eedf36ba6d6343322c620f48c5",
+    "moe_cache_stats_hostcache_greedy_n32.stdout.txt": "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d",
+    "moe_cache_stats_hostcache_temp1_n32.json": "1875ca86ab3cd7aae068928942eb0e3cec9502d2b63aa9fc248346d4d8b1c191",
+    "moe_cache_stats_hostcache_temp1_n32.stderr.txt": "539774dbc1dba251da3ae53e525b021bedb6611c76666c49063322480e7e2c8c",
+    "moe_cache_stats_hostcache_temp1_n32.stdout.txt": "f71d41eda8b437ad79762a3d0c5b510ce91018a498457868102df8a5d170d060",
+    "moe_cache_stats_hostcache_temp1_trace_run.json": "1875ca86ab3cd7aae068928942eb0e3cec9502d2b63aa9fc248346d4d8b1c191",
+    "moe_cache_stats_stream_greedy_n32.json": "e1bd8305c8792a97f01cc28291bf5994bcfdd3cf46b063f79d477f47a1e79f71",
+    "moe_cache_stats_stream_greedy_n32.stderr.txt": "0ae48a6ba78ebd2b0d6af623dff9fc0cf4c89664ac7500dea6b9d33f343b64ed",
+    "moe_cache_stats_stream_greedy_n32.stdout.txt": "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d",
+    "moe_cache_trace_hostcache_temp1_n32.bin": "c1c39a41e263bc86da983e61a34cdb0d2c482b2136b331e6d3e64d21c4d304f8",
+    "parse_vulkan_perf.py": "dda9cdef47ceeb9129678b59fd55291a627e085834404be8d55409fd0bcd590f",
+    "stream_stage_ring_negative_fragment.diff": "59ecd9caf8b41cd07fbd0e4233df425badc8152103353113889ac0d3e3d2b1a1",
+    "vulkan_perf_hostcache_n12.stderr.txt": "d5ee5ae7007ca4f2d2a27a8fc1d8d634977132490955a2a23109cea62d0e6f6e",
+    "vulkan_perf_hostcache_n12_parsed.json": "c4a290f63d1b0f717c79c469d3f25a1ed3d15bbea7a430fbb1808d4dfff720ec",
+    "vulkan_perf_hostcache_n32.stderr.txt": "84b8eda189ad855b9f535e0234cb34daa6acef8e54182dcb718ff6c2eb0bc4e7",
+    "vulkan_perf_hostcache_n32_parsed.json": "7d7fdcb70abe57d013b5120ea36a8256c44585fe6b5cf51a873cca07d864a91b",
+    "vulkan_perf_n12.stderr.txt": "ddcac5abdcfaace5fdd812a7993a8fffe7ef2deca725eb8ada775db16d453e7d",
+    "vulkan_perf_n12.stdout.txt": "217969e4da498c762082202f73e0575aeb65f8d4d5bf2db785e8c01d29f8503a",
+    "vulkan_perf_n12_parsed.json": "3c9bcfa8564fd2d1765b57e6799b9fc073979ec0fb7d4a5091963d764815802f",
+    "vulkan_perf_stream_n32.stderr.txt": "b3e7889ef7703a4cce9ff1e9bc70d52df6284c482c177061e7fbdafeeeafbf69",
+    "vulkan_perf_stream_n32_parsed.json": "9b219021ec5290914ec1bf252cbe58c40ebdd418aff0848a84095e6e8799f9e5",
+    "vulkan_perf_stream_n32_samples.txt": "155c5d88fb61481cda12ba6e2e575b1aa0a9c9b82cf30983e16c56485d030d9c",
+    "vulkan_perf_stream_ring64_n32.stderr.txt": "0d2e2a1222febf77bc839b0f55ebadfa847010642b08e1e6cc3863f124e0ce31",
+    "vulkan_perf_stream_ring64_n32_parsed.json": "e003055b395e8453d36a5d2d8fb71b8a2487220b1a863d7ca274889d1403a916"
+  },
+  "command_template": "llama-completion -m PRODUCTION_FALLBACK -c 512 -b 8 -ub 8 -ngl all -t 4 --lazy-mode on --load-mode dio -cmoe --moe-cache-mib 1024 --moe-cache-cpu-share 0.0 --fit off -p PROMPT -n N --no-warmup -no-cnv --simple-io",
+  "instrumentation": {
+    "final_binary_sha256": {
+      "libggml_vulkan": "155dd65a607ca37a1a963d6937d781b468009a92977dde02e2fc879aa2d0eb92",
+      "libllama_completion_impl": "51c4aeca70b1668244f483d42cd2e32ae59979a2da6cabf95d86ba7d24a3f35b",
+      "llama_completion": "258a84a67bd2baff740e37d57128428bafbfcdd8a7c3e905ae29d1e0a6cb8add"
+    },
+    "perf_logger": "GGML_VK_PERF_LOGGER=1; one diagnostic assert guard was relaxed in /tmp/llama-pr67-reconstruct/ggml/src/ggml-vulkan/ggml-vulkan.cpp because the existing perf logger asserted before first graph. No canonical launch or numerics flag changed.",
+    "ring_patch": "LLAMA_BOOM_STREAM_STAGE_RING experimental default-off staging-ring prototype. It did not improve speed and is not recommended."
+  },
+  "key_findings": [
+    "Bounded expert streaming preserves memory (about 0.55 GiB process RSS in sampled run, about 3 GiB VRAM) but only about 2.2 tok/s in this cloud/T4 setup.",
+    "Hostcache reaches 11.9-13.6 tok/s but touches about 14 GiB file-backed expert memory and violates the strict attributable RAM gate.",
+    "The same greedy workload has identical MoE cache hits/misses in hostcache and streaming: 6495 hits, 4318 misses, 5.836 GiB copied/uploaded over the 35-token run; only the source of misses changes.",
+    "Streamed logical expert reads average about 166.8 MiB/token in this run. At 100 tok/s that would be about 16.7 GiB/s before dense/PLE traffic, so the strict 100 MiB/s gate requires a representation/cache-hit change of orders of magnitude, not a small I/O optimization.",
+    "Steady measured GPU kernel time is about 65 ms/token while streaming and 23.8 ms/token in hostcache. Thus dense/non-expert GPU compute is material but disk/cache miss servicing dominates current streaming wall time.",
+    "The experimental staging ring did not reduce GPU kernel time (about 65.5 ms/token median) or wall time (2.00 vs 2.21 tok/s), because expert fetch remains on the autoregressive critical path and copies are scheduled at cache-lookup boundaries.",
+    "Production q4_K/q5_K/q6_K Vulkan matvec kernels are substantially faster than the simple fp32 q4.5 prototype for several large shapes; the earlier synthetic microkernel wall is an upper-bound prototype result, not a literal production-kernel timing."
+  ],
+  "limitations": [
+    "Short 32-token greedy/sampled runs on one cloud T4; long-context behavior, RX570 performance, Windows filesystem behavior, and concurrent requests unmeasured.",
+    "Perf logger timestamp instrumentation may perturb asynchronous execution; wall-clock stats runs without perf logger are the primary speed evidence.",
+    "Output text equality across baseline/hostcache/ring was checked only by identical stdout SHA for this fixed greedy control, not a full logits exactness matrix.",
+    "The routing overlap measurement uses one temp=1 code prompt and does not prove universal prefetch coverage.",
+    "Strict final gates remain unmet."
+  ],
+  "moe_cache_stats": {
+    "hostcache_greedy": {
+      "bytes_per_token_avg35": 166758692.57142857,
+      "hit_rate": 0.6006658651623046,
+      "hits": 6495,
+      "misses": 4318,
+      "stream_logical_read_bytes": 0,
+      "uploaded_or_copied_bytes": 5836554240
+    },
+    "hostcache_temp1_code_prompt": {
+      "bytes_per_token_avg35": 177185938.2857143,
+      "hit_rate": 0.5827573663150236,
+      "hits": 6408,
+      "misses": 4588,
+      "stream_logical_read_bytes": 0,
+      "uploaded_or_copied_bytes": 6201507840
+    },
+    "streamed_greedy": {
+      "bytes_per_token_avg35": 166758692.57142857,
+      "hit_rate": 0.6006658651623046,
+      "hits": 6495,
+      "misses": 4318,
+      "stream_logical_read_bytes": 5836554240,
+      "uploaded_or_copied_bytes": 5836554240
+    }
+  },
+  "moe_cache_trace_temp1": {
+    "decode_same_layer_consecutive_top8_overlap_mean": 0.44889675270607826,
+    "exact_same_top8_fraction": 0.0016652789342214821,
+    "interpretation": "previous-token exact top8 routing is a poor exact prefetch predictor; even perfect prefetch would not reduce physical bytes unless hit rate improves radically.",
+    "records": 1280,
+    "unique_experts_per_layer_mean_over31to32_tokens": 54.35,
+    "unique_per_layer_max": 83,
+    "unique_per_layer_min": 32
+  },
+  "non_target_boundary": "Linux cloud NVIDIA T4 measurements with conservative Polaris-like feature disables; not RX570/Windows evidence.",
+  "polarislike_env": {
+    "GGML_VK_DISABLE_BFLOAT16": "1",
+    "GGML_VK_DISABLE_COOPMAT": "1",
+    "GGML_VK_DISABLE_COOPMAT2": "1",
+    "GGML_VK_DISABLE_F16": "1",
+    "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT": "1"
+  },
+  "schema": "qwen4boom.production-vulkan-perf.v1",
+  "status": "PASS_MEASUREMENT__RING_NEGATIVE__STRICT_GATES_UNMET",
+  "steady_gpu_kernel_time_last8": {
+    "hostcache_n32": {
+      "expert_mm_id_ms_median": 4.124688,
+      "gpu_kernel_total_ms_median": 23.85271899999999,
+      "matmul_total_ms_median": 15.848686,
+      "output_head_q5k_ms_median": 1.471985,
+      "q4k_qkv_ms_median": 2.061856,
+      "ssm_out_q6k_ms_median": 1.8655040000000005
+    },
+    "stream_ring64_n32": {
+      "expert_mm_id_ms_median": 15.101552000000002,
+      "gpu_kernel_total_ms_median": 65.53120999999999,
+      "matmul_total_ms_median": 46.558589999999995,
+      "output_head_q5k_ms_median": 4.32568,
+      "q4k_qkv_ms_median": 6.00352,
+      "ssm_out_q6k_ms_median": 4.09576
+    },
+    "streamed_n32": {
+      "expert_mm_id_ms_median": 15.110496000000003,
+      "gpu_kernel_total_ms_median": 65.044801,
+      "matmul_total_ms_median": 46.550081,
+      "output_head_q5k_ms_median": 4.325725,
+      "q4k_qkv_ms_median": 6.003456,
+      "ssm_out_q6k_ms_median": 4.09656
+    }
+  },
+  "wall_clock_n32": {
+    "hostcache_greedy_perf32": {
+      "decode_ms_per_token": 84.18,
+      "decode_tokens_per_second": 11.88
+    },
+    "hostcache_greedy_stats_run": {
+      "decode_ms_per_token": 73.54,
+      "decode_tokens_per_second": 13.6,
+      "process_rss_bytes_observed": 14546558976,
+      "rss_file_backed_note": "about 13.9 GiB file-backed RSS observed; violates strict <=2 GiB attributable RAM gate"
+    },
+    "streamed_greedy": {
+      "decode_ms_per_token": 444.8,
+      "decode_tokens_per_second": 2.25,
+      "note": "RSS sample from ring64 run; baseline streaming sample was about 555 MiB. File-backed expert RSS stays bounded.",
+      "peak_or_final_process_rss_bytes": 653905920
+    },
+    "streamed_ring64_greedy_perf32": {
+      "decode_ms_per_token": 500.97,
+      "decode_tokens_per_second": 2.0,
+      "result": "negative vs 2.21 tok/s baseline in perf32 run"
+    }
+  }
+}
