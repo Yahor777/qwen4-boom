@@ -1,0 +1,277 @@
+--- a/src/llama-moe-cache.cpp	2026-12-13 21:59:57.483206949 +0000
++++ b/src/llama-moe-cache.cpp	2026-12-13 22:00:05.383344063 +0000
+@@ -371,12 +371,24 @@
+     return llama_moe_cache_env_flag("LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ");
+ }
+ 
+-
++static int llama_moe_cache_stream_read_depth() {
++    const char * env = getenv("LLAMA_BOOM_EXPERT_STREAM_READ_DEPTH");
++    if (env == nullptr || *env == 0) {
++        return 2;
++    }
++    char * end = nullptr;
++    const long value = strtol(env, &end, 10);
++    if (end == env || *end != 0) {
++        throw std::runtime_error(format("invalid LLAMA_BOOM_EXPERT_STREAM_READ_DEPTH='%s' (expected integer 1..8)", env));
++    }
++    return std::clamp((int) value, 1, 8);
++}
+ 
+ struct llama_moe_cache::impl {
+     struct stream_file {
+         std::unique_ptr<llama_file> file;
+         std::unique_ptr<llama_file> parallel_file;
++        std::vector<std::unique_ptr<llama_file>> pool_files;
+         std::mutex mutex;
+     };
+ 
+@@ -407,7 +419,20 @@
+     uint64_t stream_parallel_bytes_read = 0;
+     uint64_t stream_parallel_helper_wall_ns = 0;
+     uint64_t stream_parallel_helper_cpu_ns = 0;
+-
++    int stream_read_depth = 2;
++    struct read_worker {
++        std::thread thread;
++        std::mutex mutex;
++        std::condition_variable cv;
++        int state = 0; // 0 idle, 1 assigned, 2 done
++        bool stop = false;
++        llama_file * file = nullptr;
++        uint8_t * ptr = nullptr;
++        size_t offset = 0;
++        size_t bytes = 0;
++        std::string error;
++    };
++    std::vector<std::unique_ptr<read_worker>> read_workers;
+     uint64_t stream_read_requests = 0;
+     uint64_t stream_read_bytes = 0;
+     uint64_t stream_uploaded_bytes = 0;
+@@ -513,6 +538,10 @@
+         const char * stats_env = getenv("LLAMA_BOOM_EXPERT_STREAM_STATS_JSON");
+         stream_stats_enabled = stats_env != nullptr && *stats_env != 0;
+         stream_parallel_read = llama_moe_cache_stream_parallel_read();
++        stream_read_depth = llama_moe_cache_stream_read_depth();
++        if (stream_read_depth > 2 && !stream_parallel_read) {
++            throw std::runtime_error("LLAMA_BOOM_EXPERT_STREAM_READ_DEPTH requires LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ");
++        }
+         for (size_t i = 0; i < backends.size(); ++i) {
+             const auto dev_type = ggml_backend_dev_type(ggml_backend_get_device(backends[i]));
+             if (dev_type == GGML_BACKEND_DEVICE_TYPE_GPU || dev_type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+@@ -561,6 +590,13 @@
+                         if (!sf->parallel_file->has_direct_io()) {
+                             throw std::runtime_error(format("parallel streamed expert file %s could not be opened with unbuffered I/O", source.path.c_str()));
+                         }
++                        for (int i = 0; i < stream_read_depth; ++i) {
++                            auto clone = llama_file::open_direct_clone(source.path.c_str(), sf->file->read_alignment());
++                            if (!clone->has_direct_io()) {
++                                throw std::runtime_error(format("pooled streamed expert file %s could not be opened with unbuffered I/O", source.path.c_str()));
++                            }
++                            sf->pool_files.push_back(std::move(clone));
++                        }
+                     }
+                 }
+                 if (source.offset + source.nbytes < source.offset || source.offset + source.nbytes > sf->file->size()) {
+@@ -578,7 +614,7 @@
+                 throw std::runtime_error("parallel expert stream reads require the expert stream upload pipeline");
+             }
+             if (llama_moe_cache_stream_pinned_stage()) {
+-                const size_t n_stage = stream_stage_pipeline ? (stream_parallel_read ? 4 : 2) : 1;
++                const size_t n_stage = stream_stage_pipeline ? (stream_parallel_read ? std::max<size_t>(4, stream_read_depth) : 2) : 1;
+                 if (devices.size() != 1) {
+                     if (stream_stage_pipeline) {
+                         throw std::runtime_error("streamed expert upload pipeline requires exactly one GPU device");
+@@ -1078,6 +1114,104 @@
+         }
+     }
+ 
++    void read_worker_loop(read_worker * w) {
++        std::unique_lock<std::mutex> lock(w->mutex);
++        for (;;) {
++            w->cv.wait(lock, [w]() { return w->stop || w->state == 1; });
++            if (w->stop) {
++                return;
++            }
++            llama_file * file = w->file;
++            uint8_t * ptr = w->ptr;
++            const size_t offset = w->offset;
++            const size_t bytes = w->bytes;
++            lock.unlock();
++
++            std::string error;
++            const uint64_t wall0 = stream_clock_ns();
++            const uint64_t cpu0 = parallel_thread_cpu_ns();
++            try {
++                file->seek(offset, SEEK_SET);
++                file->read_raw_unsafe(ptr, bytes);
++            } catch (const std::exception & err) {
++                error = err.what();
++            } catch (...) {
++                error = "unknown pooled expert read error";
++            }
++            const uint64_t cpu1 = parallel_thread_cpu_ns();
++            const uint64_t wall1 = stream_clock_ns();
++
++            lock.lock();
++            stream_parallel_helper_wall_ns += wall1 - wall0;
++            if (cpu1 >= cpu0) {
++                stream_parallel_helper_cpu_ns += cpu1 - cpu0;
++            }
++            w->error = error;
++            w->state = 2;
++            lock.unlock();
++            w->cv.notify_all();
++            lock.lock();
++        }
++    }
++
++    void submit_pool_read(read_worker * w, llama_file * file, uint8_t * ptr, size_t offset, size_t bytes) {
++        {
++            std::lock_guard<std::mutex> lock(w->mutex);
++            if (w->state != 0) {
++                throw std::runtime_error("pooled expert read worker is busy");
++            }
++            w->file = file;
++            w->ptr = ptr;
++            w->offset = offset;
++            w->bytes = bytes;
++            w->error.clear();
++            stream_parallel_tasks++;
++            stream_parallel_bytes_read += bytes;
++            w->state = 1;
++        }
++        w->cv.notify_one();
++    }
++
++    void wait_pool_read(read_worker * w) {
++        std::string error;
++        {
++            std::unique_lock<std::mutex> lock(w->mutex);
++            w->cv.wait(lock, [w]() { return w->state == 2; });
++            w->state = 0;
++            error = w->error;
++            w->error.clear();
++        }
++        if (!error.empty()) {
++            throw std::runtime_error(format("pooled streamed expert read failed: %s", error.c_str()));
++        }
++    }
++
++    void ensure_read_workers() {
++        if ((int) read_workers.size() >= stream_read_depth) {
++            return;
++        }
++        while ((int) read_workers.size() < stream_read_depth) {
++            auto w = std::make_unique<read_worker>();
++            read_worker * raw = w.get();
++            read_workers.push_back(std::move(w));
++            read_workers.back()->thread = std::thread([this, raw]() { read_worker_loop(raw); });
++        }
++    }
++
++    void stop_read_workers() {
++        for (auto & w : read_workers) {
++            if (!w->thread.joinable()) {
++                continue;
++            }
++            {
++                std::lock_guard<std::mutex> lock(w->mutex);
++                w->stop = true;
++            }
++            w->cv.notify_all();
++            w->thread.join();
++        }
++    }
++
+     void stop_parallel_read_worker() {
+         stop_read_workers();
+         if (!stream_parallel_thread.joinable()) {
+@@ -1296,6 +1430,66 @@
+         stream_stage_used[stage_idx] = true;
+     }
+ 
++    // depth-N pooled variant: all reads on worker threads, uploads strictly in job order,
++    // so bytes/slots/commit order are identical to the serial path - only read scheduling changes
++    void copy_stream_jobs_pool(ggml_backend_t backend, ggml_tensor * bank, const std::vector<stream_copy_job> & jobs) {
++        if (jobs.empty()) {
++            return;
++        }
++        ensure_read_workers();
++        const size_t depth = (size_t) stream_read_depth;
++        const size_t n_stage = stream_stage_ptrs.size();
++        if (n_stage < depth) {
++            throw std::runtime_error("pooled expert stream reads require at least as many pinned stages as the read depth");
++        }
++        std::vector<pinned_read_plan> plans(jobs.size());
++        std::vector<uint8_t> submitted(jobs.size(), 0);
++        std::vector<uint8_t> waited(jobs.size(), 0);
++        size_t next_submit = 0;
++        try {
++            for (size_t next_upload = 0; next_upload < jobs.size(); ++next_upload) {
++                while (next_submit < jobs.size() && next_submit < next_upload + depth) {
++                    const size_t j = next_submit++;
++                    const size_t stage_idx = j % n_stage;
++                    plans[j] = prepare_streamed_expert_read_pinned(jobs[j].w, jobs[j].first_expert, jobs[j].n_experts, stage_idx);
++                    if ((size_t) stream_read_depth > plans[j].sf->pool_files.size()) {
++                        throw std::runtime_error("pooled streamed expert file clones are not open");
++                    }
++                    sync_stream_stage_for_reuse(stage_idx);
++                    submit_pool_read(read_workers[j % depth].get(), plans[j].sf->pool_files[j % depth].get(),
++                                     plans[j].aligned_ptr, plans[j].aligned_offset, plans[j].read_size);
++                    submitted[j] = 1;
++                }
++                const size_t j = next_upload;
++                read_worker * w = read_workers[j % depth].get();
++                const uint64_t t_wait0 = stream_stats_enabled ? stream_clock_ns() : 0;
++                wait_pool_read(w);
++                waited[j] = 1;
++                if (stream_stats_enabled) {
++                    stream_read_ns += stream_clock_ns() - t_wait0;
++                }
++                uint8_t * stage = finish_pinned_read_plan(plans[j], true);
++                upload_stream_copy_job(backend, bank, jobs[j], stage, j % n_stage);
++            }
++        } catch (...) {
++            // drain every submitted-but-not-waited worker so its state machine is reset for the next use
++            for (size_t j = 0; j < jobs.size(); ++j) {
++                if (!submitted[j] || waited[j]) {
++                    continue;
++                }
++                read_worker * w = read_workers[j % depth].get();
++                try {
++                    std::unique_lock<std::mutex> lock(w->mutex);
++                    w->cv.wait(lock, [w]() { return w->state == 2; });
++                    w->state = 0;
++                    w->error.clear();
++                } catch (...) {
++                }
++            }
++            throw;
++        }
++    }
++
+     void copy_stream_jobs_parallel(ggml_backend_t backend, ggml_tensor * bank, const std::vector<stream_copy_job> & jobs) {
+         if (stream_stage_buffers.size() < 4) {
+             throw std::runtime_error("parallel expert stream reads require four pinned stream stage buffers");
+@@ -1420,6 +1614,7 @@
+         fprintf(out, "  \"stream_upload_fnv1a64\": \"%016llx\",\n", (unsigned long long) stream_upload_fnv1a64);
+         fprintf(out, "  \"stream_upload_hash_bytes\": %llu,\n", (unsigned long long) stream_upload_hash_bytes);
+         fprintf(out, "  \"parallel_read\": %s,\n", stream_parallel_read ? "true" : "false");
++        fprintf(out, "  \"read_depth\": %d,\n", stream_read_depth);
+         fprintf(out, "  \"parallel_tasks\": %llu,\n", (unsigned long long) stream_parallel_tasks);
+         fprintf(out, "  \"parallel_bytes\": %llu,\n", (unsigned long long) stream_parallel_bytes_read);
+         fprintf(out, "  \"parallel_helper_wall_ns\": %llu,\n", (unsigned long long) stream_parallel_helper_wall_ns);
+@@ -1603,7 +1798,11 @@
+                     i += n;
+                 }
+                 try {
+-                    copy_stream_jobs_parallel(backend, bank, jobs);
++                    if (stream_read_depth > 2) {
++                        copy_stream_jobs_pool(backend, bank, jobs);
++                    } else {
++                        copy_stream_jobs_parallel(backend, bank, jobs);
++                    }
+                 } catch (const std::exception & err) {
+                     GGML_ABORT("parallel streamed expert copy failed: %s", err.what());
+                 }
