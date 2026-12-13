@@ -1,0 +1,68 @@
+{
+ "artifact": "split_head_implementation_matrix.json",
+ "created_utc": "2026-12-13T14:17:11Z",
+ "lane": "split-head implementation architecture static assessment (analysis only)",
+ "context": "output.weight [2048, 248320]; coordinator geometry: H16384 96.6% frequency mass within token IDs <32768, 97.9% <65536; quality worker measuring contiguous-prefix downstream variants",
+ "option_A_arbitrary_scatter": {
+  "design": "GGUF surgery splits rows by arbitrary frequency permutation into two tensors; permutation stored in metadata; runtime does two mul_mats then must restore token-ID logit order",
+  "gguf_surgery": "COMPLEX: row permutation extraction from BF16/source, two tensor payloads, permutation table metadata (248320 x 4B ~ 1MB), offsets rewrite",
+  "graph_changes": "two mul_mat + logits reorder step. Reorder options: (a) scatter logits vector via permutation each token - extra 248320x4B ~ 1MB traffic/token plus custom/indexed copy op; (b) fold inverse permutation into sampling/detokenizer mapping - invasive in common sampling chain, error-prone",
+  "vulkan_support": "get_rows pipelines exist for ALL quant types (verified lines 3744-3760 incl q5_K/q4_K) so gather is supported, but a per-token logits permutation op would need cpy/get_rows on f32 vector - supported though adds a pass",
+  "performance_risk": "extra logits pass per token is small vs matrix scan but nonzero; bigger risk: indexed row gather of WEIGHTS is NOT needed if permutation baked at surgery - acceptable; complexity risk in sampling correctness high",
+  "exactness": "row-wise dot products per-row exact; risk concentrated in permutation bookkeeping - any off-by-one silently swaps token logits (catastrophic quality corruption detectable only by eval)"
+ },
+ "option_B_contiguous_split": {
+  "design": "rows [0,N) prefix type_hi, [N,V) suffix type_lo as two separate tensors; two mul_mats; ggml_concat along row dim in order - logits emerge in exact token-ID order, zero permutation",
+  "gguf_surgery": "SIMPLEST: pure row-range split at a row boundary aligned to quant block rows (N must make both tensors row-aligned: any row boundary works since rows independent; block structure is intra-row), no additional metadata",
+  "graph_changes": "qwen4exp build_output: replace single build_lora_mm(model.output) with two mul_mats + concat - small localized change; concat supported in Vulkan (pipelines verified) and CPU",
+  "vulkan_support": "mul_mat all types yes; concat yes; NO scatter/gather needed at runtime - zero new op requirements",
+  "performance": "same total matmul FLOPs/bytes as single matrix (row-partitioned); concat copies logits once (1MB/token f32 full vocab - same order as option A reorder cost but simpler; could be avoided by writing both matmul outputs into one preallocated logits buffer via views - optimization available, needs care)",
+  "exactness": "HIGHEST of the three: logits order exact by construction; per-row dot products unchanged modulo kernel reduction-order batch effects (same caveat as batch-invariance work); concat is pure copy",
+  "frequency_coverage": "96.6% mass at N=32768 / 97.9% at N=65536 means suffix handles only 2-4% of token mass - modest precision loss exposure in practice; quality worker measuring exact downstream impact",
+  "scan_bytes_reality_check": "CRITICAL honest note: at batch-1 every token needs ALL logits, so the FULL matrix is scanned every token regardless of split. Byte savings come only from cheaper TYPE on suffix rows, not from scan avoidance. The frequency geometry value is different: (a) hot prefix rows can be pinned VRAM-resident cheaply (small), (b) cold suffix if file-backed streams SEQUENTIALLY (SSD-friendly) rather than scattered, (c) future output-sparsity schemes would need ordering anyway"
+ },
+ "option_C_mixed_quant_single_tensor": {
+  "design": "one tensor, custom mixed-precision type",
+  "verdict": "REJECT: requires new ggml type + custom dequant/mulmat kernels for CPU AND Vulkan AND every backend + quantization tooling + type-system surgery; highest cost, highest risk, zero reuse; no redeeming advantage over B since row-split achieves same byte profile"
+ },
+ "comparison_matrix": {
+  "surgery_complexity": {
+   "A": "high",
+   "B": "low",
+   "C": "extreme"
+  },
+  "runtime_op_requirements": {
+   "A": "matmul+permutation handling",
+   "B": "matmul+concat only",
+   "C": "new kernels everywhere"
+  },
+  "exactness_risk": {
+   "A": "high (permutation bookkeeping)",
+   "B": "low (ordering by construction)",
+   "C": "medium-high (new kernel parity)"
+  },
+  "frequency_capture": {
+   "A": "100% arbitrary",
+   "B": "96.6-97.9% at 32K/64K boundaries",
+   "C": "same as A in principle"
+  },
+  "gguf_metadata_additions": {
+   "A": "permutation table ~1MB",
+   "B": "none",
+   "C": "new type definition"
+  },
+  "vulkan_polaris_risk": {
+   "A": "fallback paths for gather",
+   "B": "none beyond base mulmat fallbacks",
+   "C": "unimplemented kernels"
+  }
+ },
+ "recommendation_static": "B is the only proportionate option for the current geometry given 96.6-97.9% contiguous capture; A justified only if quality worker shows prefix variants insufficient AND scatter gain proven significant; C never. Boundary N selection belongs to quality worker downstream data. NOTE: exact byte/quality accounting must include that per-token scan cost is type-driven only",
+ "cpu_vulkan_parity_checks": [
+  "bitwise logits equality single-matmul vs split-concat on same weights (CPU)",
+  "same on Vulkan",
+  "cross-backend logits equality within batch-invariance tolerance policy",
+  "boundary N row-alignment edge cases (N multiple of 1 row - always fine; check q4_0/q5_K block alignment intra-row unaffected)"
+ ],
+ "status": "COMPLETE"
+}
