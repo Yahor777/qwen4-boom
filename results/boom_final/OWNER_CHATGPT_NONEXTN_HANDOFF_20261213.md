@@ -1,6 +1,6 @@
 # Owner/ChatGPT denseC-noNextn diagnostic handoff — 2026-12-13
 
-Status: **alternate VRAM/package-headroom diagnostic arm, not RELEASE_GO and not an owner-hardware result**. After the matched Linux/T4 cache3072 comparison, the immutable production fallback remains the best measured operational diagnostic because denseC was slightly slower; this noNextn artifact is still worth one matched owner A/B only if RX570 behavior differs or VRAM headroom matters. Preserve the immutable fallback release `boom-final-20261212-c` and `E:\Qwen4-Boom-Today.cmd` unchanged. Do not overwrite existing model/runtime files.
+Status: **best measured package/VRAM/T4-speed diagnostic candidate, not RELEASE_GO and not an owner-hardware result**. The corrected immutable-owner-fallback comparison is diagnostically positive, but owner RX570 A/B is still required. Preserve the immutable fallback release `boom-final-20261212-c` and `E:\Qwen4-Boom-Today.cmd` unchanged. Do not overwrite existing model/runtime files.
 
 ## Exact artifact
 
@@ -108,7 +108,7 @@ Only after both cache1024/800 MB/s runs finish within guard limits, repeat the s
 
 ## Decision rule and hard boundaries
 
-Report exact status, accepted output tokens/s end-to-end and server decode, RSS/private bytes, GPU dedicated bytes, process and physical disk bytes per request, startup seconds, content hashes, and server command. Candidate is useful only if generation is sane and speed/memory are not worse than fallback at matched settings. Linux/T4 evidence is cautionary: denseC accepted decode was 0.963130x fallback, process read/output 1.037418x, process VRAM -241MiB, VmHWM +155,729,920B; do not expect a speedup before owner measurement.
+Report exact status, accepted output tokens/s end-to-end and server decode, RSS/private bytes, GPU dedicated bytes, process and physical disk bytes per request, startup seconds, content hashes, and server command. Candidate is useful only if generation is sane and speed/memory are not worse than fallback at matched settings. Corrected Linux/T4 evidence is diagnostically positive but not target proof: denseC accepted decode was 1.077605x the immutable owner fallback, end-to-end 1.087370x, process read/output 0.997926x, direct-I/O read wait 0.901311x, process VRAM -241MiB, with exact math/code token/content hashes in the two-prompt control; owner measurement still decides.
 
 Do not interpret the diagnostic as release evidence:
 

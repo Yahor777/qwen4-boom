@@ -336,7 +336,7 @@
     "reason": "cache1024 multi-position verification increases streamed-expert bytes/output despite fewer target scans",
     "canonical_integration": "rejected_currently"
   },
-  "updated_utc": "2026-12-13T21:36:00Z",
+  "updated_utc": "2026-12-13T21:58:00Z",
   "immutable_operational_fallback": {
     "candidate": "production q3d6 hybrid PLE-optimized GGUF plus exact rollup-v9 runtime",
     "model_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
@@ -417,6 +417,54 @@
       "artifact_sha256": "cd0a74a2c77d8ed4",
       "patch_sha256": "da6b87900e8e857a",
       "effect": "perf-init path drains/resets live compute context before query instrumentation; normal non-perf runtime unchanged"
+    }
+  },
+  "speed_lever_closure": {
+    "integrated_mtp_cache3072_ub2": {
+      "status": "NEGATIVE_IN_MEASURED_CACHE3072_UB2_SHAPE__NOT_NEXT_SPEED_LEVER",
+      "artifact": "results/boom_final/INTEGRATED_MTP_CACHE3072_PROBE.json",
+      "artifact_sha256": "1d5b35e5cf16323b41a567d1097737cc9cd3ceafcb468c024d6d722ae73a5f64",
+      "accepted_decode_ratio_nmax1_over_nospec": 0.9538442098404283,
+      "stream_read_ratio": 1.0384526824775502,
+      "mean_len": "1.70-1.88",
+      "interpretation": "high acceptance does not overcome increased unique expert traffic in measured denseC cache3072 ub2 shape; T4/Linux diagnostic only"
+    },
+    "host_tier_cache1024_512mib": {
+      "status": "IMPLEMENTATION_AND_EXACTNESS_PASS__BYTES_REDUCED__SPEED_FAIL_CLOSED__NOT_PRODUCTION_DEFAULT",
+      "artifact": "results/boom_final/hosttier_cache1024/hosttier_cache1024_comparison_summary.json",
+      "artifact_sha256": "27342641856218cbae2cf21ca49d0ef539e1384d338a6d7032f3508a31d2f9bb",
+      "decision_sha256": "24bf7c0761e3e5b0d7adc9db2a3726c1e63119539584386adf8f5d7cb66e83db",
+      "accepted_decode_ratio_hosttier_over_baseline": 0.883598,
+      "process_plus_physical_read_ratio": 0.928828,
+      "cpu_ratio": 1.766292,
+      "hit_rate_by_bytes": 0.06906293,
+      "interpretation": "verbatim host caching reduces bytes but insertion-copy CPU cost exceeds SSD wait saving in the measured owner-fallback cache1024 shape; no default enable"
+    }
+  },
+  "measurement_methodology_correction": {
+    "status": "CRITICAL_CORRECTION_APPLIED_TO_INTERPRETATION",
+    "artifact": "results/boom_final/STREAM_STATS_HASH_MEASUREMENT_CORRECTION.json",
+    "artifact_sha256": "4847ce3066e05f319ae7fb9c2219321f41fadcfe594f4efa6d05bdf0f9192535",
+    "patch": "results/boom_final/stream_stats_nohash_fix.patch",
+    "patch_sha256": "80c8730722a8cebd767a966741416c3bf9cd1a1d8f8d35d547b3512acfcceb3f",
+    "finding": "LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH had no implementation; stats-enabled diagnostics byte-by-byte hashed every expert upload",
+    "densec_cache3072_weighted_decode": {
+      "stats_hash_prior_behavior": 3.8305981798274313,
+      "stats_nohash": 6.361865282996312,
+      "no_stats_production_shape": 6.361165087142992
+    },
+    "rule": "same-instrumentation relative comparisons may still be useful, but absolute speed/CPU/MTP/hosttier/vkperf overhead values from hash-contaminated runs are not production values"
+  },
+  "runtime_attribution": {
+    "vkperf_densec_cache3072_nohash": {
+      "artifact": "results/boom_final/vkperf_production_subtraction/vkperf_densec_cache3072_nohash_subtraction.json",
+      "decode_wall_ms_per_output": 163.267,
+      "kernel_ms_per_output": 32.421,
+      "overhead_ms_per_output": 130.846,
+      "overhead_fraction": 0.8014,
+      "decode_stream_read_ms_per_output": 79.361,
+      "decode_stream_event_sync_ms_per_output": 9.606,
+      "interpretation": "after removing diagnostic hash distortion, I/O wait still dominates decode overhead; kernel-only optimization ceiling is about 20% of wall even if kernels were free, so cache/overlap/io economics remain primary"
     }
   }
 }

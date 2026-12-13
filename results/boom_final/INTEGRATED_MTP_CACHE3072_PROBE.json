@@ -1,0 +1,105 @@
+{
+  "schema": "qwen4boom.integrated-mtp-cache3072-probe.v1",
+  "status": "DIAGNOSTIC_NEGATIVE_IN_MEASURED_UB2_SHAPE__NOT_RX570_PROOF",
+  "model": {
+    "path": "/home/ubuntu/models/Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf",
+    "sha256": "57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471",
+    "bytes": 19200874912
+  },
+  "draft": "integrated blk40 MTP tensors in same GGUF; no external draft",
+  "shape": "Linux/T4 Vulkan, c1024, moe-cache3072MiB, strict taskset t2, b2/ub2, parallel-read, nospec vs draft-mtp nmax1/nmin1/pmin0, two greedy prompts n48 each",
+  "diagnostic_runtime_flags": [
+    "LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH=1 required because ub2 cannot verify even nmax1 otherwise",
+    "LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH=1",
+    "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ=1"
+  ],
+  "prompts": {
+    "math": "What is 17 times 23? Answer with only the final number.",
+    "code": "Write Python code for a function that returns the nth Fibonacci number."
+  },
+  "arms": {
+    "nospec": {
+      "rows": [
+        {
+          "case": "math",
+          "accepted_output_tokens": 48,
+          "decode_ms": 12783.66,
+          "accepted_decode_tps_server": 3.754793228230413
+        },
+        {
+          "case": "code",
+          "accepted_output_tokens": 48,
+          "decode_ms": 12277.7,
+          "accepted_decode_tps_server": 3.9095270286780095
+        }
+      ],
+      "draft_acceptance": [],
+      "stream_read_bytes_total": 11740692480,
+      "stream_read_ns_total": 11853098715,
+      "parallel_read_bytes_total": 4481038848,
+      "stream_read_mib_per_accepted_output": 116.63330078125
+    },
+    "nmax1": {
+      "rows": [
+        {
+          "case": "math",
+          "accepted_output_tokens": 48,
+          "decode_ms": 14239.05,
+          "accepted_decode_tps_server": 3.3710114087667367
+        },
+        {
+          "case": "code",
+          "accepted_output_tokens": 48,
+          "decode_ms": 12035.01,
+          "accepted_decode_tps_server": 3.9883639481811812
+        }
+      ],
+      "draft_acceptance": [
+        {
+          "rate": 0.7037,
+          "accepted": 19,
+          "generated": 27,
+          "mean_len": 1.7
+        },
+        {
+          "rate": 0.88,
+          "accepted": 22,
+          "generated": 25,
+          "mean_len": 1.88
+        }
+      ],
+      "stream_read_bytes_total": 12192153600,
+      "stream_read_ns_total": 11998425849,
+      "parallel_read_bytes_total": 5170016256,
+      "stream_read_mib_per_accepted_output": 121.1181640625
+    }
+  },
+  "comparison": {
+    "accepted_decode_tps_weighted": {
+      "nospec": 3.8305981798274313,
+      "nmax1": 3.653793894053679,
+      "nmax1_over_nospec": 0.9538442098404283
+    },
+    "stream_read_mib_per_output": {
+      "nospec": 116.63330078125,
+      "nmax1": 121.1181640625,
+      "nmax1_over_nospec": 1.0384526824775502
+    },
+    "mean_draft_acceptance_rate": 0.7918499999999999,
+    "mean_len_values": [
+      1.7,
+      1.88
+    ]
+  },
+  "interpretation": "Despite high integrated-MTP acceptance (mean len 1.70-1.88), accepted decode is not consistently faster and weighted decode is about 0.961x nospec while streamed expert bytes rise about 3.85%. Multi-position verification increases unique expert traffic enough to offset scan reduction in this ub2/cache3072 shape. This is evidence against integrated MTP as the next production speed lever, not exact universal closure.",
+  "limitations": [
+    "nmax2 is impossible at ub2 because verification width exceeds the microbatch; only nmax1 with opt-in equality relaxation was measured",
+    "T4/Linux/Vulkan diagnostic only; no RX570 inference",
+    "process GPU samples and final harness JSON were unavailable because the measurement shell was stopped while the harness was hashing the 19GB model; values here are parsed directly from raw server and stream-stat logs",
+    "two prompts only; not a broad quality or acceptance benchmark"
+  ],
+  "raw_files": {
+    "nospec": "/home/ubuntu/repos/qwen4-boom/results/boom_final/integrated_mtp_cache3072_probe/raw/densec_integrated_cache3072_nmax1/nospec.server.log",
+    "nmax1": "/home/ubuntu/repos/qwen4-boom/results/boom_final/integrated_mtp_cache3072_probe/raw/densec_integrated_cache3072_nmax1/nmax1.server.log"
+  }
+}
