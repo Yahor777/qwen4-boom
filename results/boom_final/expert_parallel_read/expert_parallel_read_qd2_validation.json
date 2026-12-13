@@ -1,0 +1,295 @@
+{
+  "schema": "qwen4boom.expert-parallel-read-qd2-validation.v1",
+  "created_utc": "2026-12-13T13:25:08Z",
+  "status": "INCONCLUSIVE_TARGET_PERFORMANCE__EXACTNESS_PASS__CLOUD_UNPACED_POSITIVE__PACED_NEUTRAL",
+  "decision": "Do not enable by default and do not claim RX570/target performance. Integrate only as an opt-in diagnostic if coordinator accepts the added complexity.",
+  "base": {
+    "tree": "exact rollup-v6 final tree supplied by coordinator",
+    "src/llama-moe-cache.cpp": {
+      "sha256": "d358f04a78cd8b55bc81f822db26428a8e2d9f531a8ca151263c7e73a4f0f738",
+      "bytes": 72273
+    },
+    "src/llama-mmap.cpp": {
+      "sha256": "96312ec354f0907cdd02bd15f452e0120b113b6554d0d47ee9f648bf6a1d747c"
+    }
+  },
+  "candidate": {
+    "patch_path": "runtime/boom_final/patches/llama-pr65-expert-parallel-read-qd2-v1.patch",
+    "patch_sha256": "b28c52f295712bdf2ac3d7dcbd7652881b20111edb53320b3825bb26bae33c18",
+    "patch_bytes": 25067,
+    "postimage_sha256": {
+      "src/llama-moe-cache.cpp": "601d89953f2a3ccf77da7a2cffde621696813318ee3f3495174419762614635a",
+      "src/llama-mmap.cpp": "6105b2322d81b018213e061b08ea33ac86cf070324f359f616469bbeb49060b3"
+    },
+    "opt_in_env": [
+      "LLAMA_BOOM_EXPERT_STREAM_PIPELINE=1",
+      "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ=1"
+    ]
+  },
+  "build_validation": {
+    "compile_command": "cmake --build /home/ubuntu/llama-pr65-check/build-vulkan -j4 --target llama-completion",
+    "compile_result": "PASS rc=0 after final patch content",
+    "git_apply_check": "PASS",
+    "git_apply": "PASS",
+    "git_apply_reverse": "PASS",
+    "reverse_restored_sha256": {
+      "src/llama-moe-cache.cpp": "d358f04a78cd8b55bc81f822db26428a8e2d9f531a8ca151263c7e73a4f0f738",
+      "src/llama-mmap.cpp": "96312ec354f0907cdd02bd15f452e0120b113b6554d0d47ee9f648bf6a1d747c"
+    },
+    "failclosed_no_pipeline": {
+      "rc": 1,
+      "expected_error": "parallel expert stream reads require the expert stream upload pipeline"
+    }
+  },
+  "run_config": {
+    "command": "/home/ubuntu/llama-pr65-check/build-vulkan/bin/llama-completion -m /home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf -c 512 -b 8 -ub 8 -ngl all -t 4 --lazy-mode on --load-mode dio -cmoe --moe-cache-mib 1024 --moe-cache-cpu-share 0.0 --fit off -p 2+2= -n 32 --temp 0 --seed 123 --no-warmup -no-cnv --simple-io",
+    "common_env": {
+      "LLAMA_BOOM_STREAM_EXPERTS": "1",
+      "LLAMA_BOOM_IO_FAIL_CLOSED": "1",
+      "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT": "1",
+      "GGML_VK_DISABLE_COOPMAT": "1",
+      "GGML_VK_DISABLE_COOPMAT2": "1",
+      "GGML_VK_DISABLE_BFLOAT16": "1",
+      "GGML_VK_DISABLE_F16": "1"
+    },
+    "hardware_boundary": "cloud NVIDIA T4 Vulkan diagnostic with Polaris-like feature disables; not RX570 evidence"
+  },
+  "repeat_matrix_unpaced": {
+    "artifact": "results/boom_final/expert_parallel_read/parallel_matrix.json",
+    "summary": {
+      "pipeline_off": {
+        "n": 2,
+        "tok_s_values": [
+          3.0403901114744323,
+          2.874010784030142
+        ],
+        "tok_s_mean": 2.957200447752287,
+        "ms_per_token_values": [
+          328.90516129032255,
+          347.9458064516129
+        ],
+        "ms_per_token_mean": 338.4254838709677,
+        "stdout_sha256_values": [
+          "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d"
+        ]
+      },
+      "pipeline_v3": {
+        "n": 2,
+        "tok_s_values": [
+          3.4402358892066482,
+          3.3988209380526513
+        ],
+        "tok_s_mean": 3.4195284136296498,
+        "ms_per_token_values": [
+          290.6777419354839,
+          294.2196774193548
+        ],
+        "ms_per_token_mean": 292.44870967741934,
+        "stdout_sha256_values": [
+          "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d"
+        ]
+      },
+      "qd2_producer": {
+        "n": 2,
+        "tok_s_values": [
+          4.106476973923871,
+          4.180325768741682
+        ],
+        "tok_s_mean": 4.143401371332777,
+        "ms_per_token_values": [
+          243.51774193548388,
+          239.21580645161288
+        ],
+        "ms_per_token_mean": 241.3667741935484,
+        "stdout_sha256_values": [
+          "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d"
+        ]
+      },
+      "ratios": {
+        "qd2_vs_pipeline_v3_tok_s": 1.211687949372754,
+        "qd2_vs_pipeline_off_tok_s": 1.4011229352011287,
+        "pipeline_v3_vs_off_tok_s": 1.1563397456634261,
+        "qd2_ms_saved_vs_pipeline_v3": 51.08193548387095
+      }
+    }
+  },
+  "stats_validation": {
+    "artifact": "results/boom_final/expert_parallel_read/parallel_stats_validation.json",
+    "comparison": {
+      "stream_read_requests": [
+        true,
+        4805,
+        4805
+      ],
+      "stream_read_bytes": [
+        true,
+        3299450880,
+        3299450880
+      ],
+      "stream_uploaded_bytes": [
+        true,
+        3299450880,
+        3299450880
+      ],
+      "stream_upload_fnv1a64": [
+        true,
+        "50e80d40f1408763",
+        "50e80d40f1408763"
+      ],
+      "stream_upload_hash_bytes": [
+        true,
+        3299450880,
+        3299450880
+      ],
+      "ubatch_le_8_hits": [
+        true,
+        1972,
+        1972
+      ],
+      "ubatch_le_8_misses": [
+        true,
+        2441,
+        2441
+      ],
+      "ubatch_gt_8_hits": [
+        true,
+        0,
+        0
+      ],
+      "ubatch_gt_8_misses": [
+        true,
+        0,
+        0
+      ],
+      "stdout_exact": [
+        true,
+        "217969e4da498c762082202f73e0575aeb65f8d4d5bf2db785e8c01d29f8503a",
+        "217969e4da498c762082202f73e0575aeb65f8d4d5bf2db785e8c01d29f8503a"
+      ],
+      "ledger_logical_read_bytes": [
+        true,
+        5365738496,
+        5365738496
+      ],
+      "ledger_system_read_request_bytes": [
+        true,
+        5365739008,
+        5365739008
+      ],
+      "ledger_system_read_returned_bytes": [
+        true,
+        5365739008,
+        5365739008
+      ],
+      "ledger_direct_read_bytes": [
+        true,
+        5365739008,
+        5365739008
+      ],
+      "ledger_alignment_padding_bytes": [
+        true,
+        2849792,
+        2849792
+      ],
+      "ledger_fallback_events": [
+        true,
+        0,
+        0
+      ],
+      "ledger_gguf_read_request_bytes": [
+        true,
+        11002012,
+        11002012
+      ],
+      "ledger_gguf_read_returned_bytes": [
+        true,
+        11002012,
+        11002012
+      ],
+      "ledger_paced_read_bytes": [
+        true,
+        0,
+        0
+      ],
+      "ledger_paced_read_requests": [
+        true,
+        0,
+        0
+      ]
+    },
+    "critical_path_n12": {
+      "pipeline_v3": {
+        "stream_read_s": 4.548590098,
+        "event_sync_s": 0.124336144,
+        "read_plus_event_sync_s": 4.672926242
+      },
+      "qd2_producer": {
+        "stream_read_s": 2.822659991,
+        "event_sync_s": 0.171024619,
+        "read_plus_event_sync_s": 2.99368461,
+        "parallel_tasks": 2163,
+        "parallel_bytes": 1487955456,
+        "parallel_helper_wall_s": 2.464086655,
+        "parallel_helper_cpu_s": 0.155891377,
+        "parallel_helper_cpu_over_helper_wall": 0.06326537935817846
+      }
+    }
+  },
+  "paced_800mbs_matrix": {
+    "artifact": "results/boom_final/expert_parallel_read/parallel_paced_matrix.json",
+    "rows": [
+      {
+        "config": "pipeline_v3",
+        "rc": 0,
+        "stdout_sha256": "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d",
+        "decode_ms_per_token": 308.5403225806452,
+        "decode_tok_s": 3.2410674612509474
+      },
+      {
+        "config": "qd2_producer",
+        "rc": 0,
+        "stdout_sha256": "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d",
+        "decode_ms_per_token": 307.6909677419355,
+        "decode_tok_s": 3.2500141532874416
+      }
+    ],
+    "ledger_byte_equality": {
+      "logical_read_bytes": true,
+      "system_read_request_bytes": true,
+      "read_syscalls": true,
+      "paced_read_bytes": true
+    },
+    "note": "paced wait time is summed across threads and is not wall time"
+  },
+  "threading_and_race_contract": {
+    "file_position_race_control": "primary llama_file is used only by the main copy thread for even jobs; a separate direct-I/O llama_file clone is used only by the single helper thread for odd jobs. Each object has an independent file handle/cursor. The primary object remains mutex-protected. No shared FILE/fd cursor is read concurrently.",
+    "windows_paced_concurrency": "the patch removes the global mutex around blocking ReadFile after pacing; the central pacer remains shared/thread-safe. This is required because per-handle synchronous Windows reads cannot overlap if the mutex is held across ReadFile.",
+    "fail_closed": "worker exceptions are returned through the condition-variable completion state and are consumed before the odd job upload; primary exceptions still wait for the outstanding helper before throwing. The caller aborts before slot_map publication. Existing final sync_stream_stage_events remains before slot_map upload.",
+    "in_order_publication": "job flattening preserves the original fill/chunk order; even job upload precedes odd job upload in every pair; hash order and byte order are unchanged."
+  },
+  "ram_accounting": {
+    "pipeline_v3_pinned_stage_bytes_linux_alignment512": 2100224,
+    "qd2_pinned_stage_bytes_linux_alignment512": 4200448,
+    "additional_pinned_stage_bytes_linux_alignment512": 2100224,
+    "estimated_additional_pinned_stage_bytes_windows_alignment4096": 2121728,
+    "threading": "one helper thread; Linux pthread default stack is commonly 8 MiB virtual reservation and Windows default is commonly 1 MiB reserve, but committed/physical stack use is much smaller and OS-dependent",
+    "measured_linux_n8_maxrss_kib": {
+      "pipeline_v3": 743732,
+      "qd2_producer": 743748,
+      "delta": 16,
+      "caveat": "single short warm-cache measurement, not a proof of worst-case physical memory"
+    }
+  },
+  "limitations": [
+    "Cloud T4/Vulkan only; no RX570, Windows, Polaris, owner-PC, or target-performance claim.",
+    "At LLAMA_BOOM_IO_MAX_BPS=800000000 cloud QD2 and pipeline-v3 decode were essentially equal (307.69 vs 308.54 ms/token), so the unpaced cloud gain must not be interpreted as paced/target gain.",
+    "The helper uses a second direct-I/O llama_file clone. The exact central ledger bytes/syscalls matched in validation, but opening the clone performs the same small direct-alignment probe as any direct file open during initialization; that probe is a one-time preexisting constructor behavior outside per-token expert streaming.",
+    "Thread CPU occupancy was measured only for the helper thread on Linux-like cloud run; no owner 2-physical-core test exists.",
+    "The implementation is pairwise lockstep QD2, not a deeply queued producer/consumer ring. It is a bounded diagnostic, not the most aggressive possible overlap."
+  ],
+  "next_candidates": [
+    "If coordinator integrates: require Windows compile plus owner controlled RX570 A/B at the canonical pacer before any target claim.",
+    "Profile the remaining non-read critical path after QD2; unpaced cloud decode remains about 241 ms/token even though read+sync attribution is lower.",
+    "If target QD1 is already at the configured physical cap, prioritize reducing expert bytes/read amplification rather than deeper queue depth."
+  ]
+}

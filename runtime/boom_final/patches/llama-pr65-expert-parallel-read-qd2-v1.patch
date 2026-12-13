@@ -1,0 +1,533 @@
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -8,6 +8,16 @@
+ 
+ #include "ggml-cpp.h"
+ 
++#ifdef _WIN32
++#ifndef WIN32_LEAN_AND_MEAN
++#define WIN32_LEAN_AND_MEAN
++#endif
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#endif
++
+ #include <algorithm>
+ #include <array>
+ #include <cmath>
+@@ -15,7 +25,10 @@
+ #include <cstdlib>
+ #include <cstring>
+ #include <chrono>
++#include <condition_variable>
++#include <ctime>
+ #include <mutex>
++#include <thread>
+ #include <stdexcept>
+ #include <unordered_map>
+ #include <vector>
+@@ -354,9 +367,14 @@
+     return llama_moe_cache_env_flag("LLAMA_BOOM_EXPERT_STREAM_PIPELINE");
+ }
+ 
++static bool llama_moe_cache_stream_parallel_read() {
++    return llama_moe_cache_env_flag("LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ");
++}
++
+ struct llama_moe_cache::impl {
+     struct stream_file {
+         std::unique_ptr<llama_file> file;
++        std::unique_ptr<llama_file> parallel_file;
+         std::mutex mutex;
+     };
+ 
+@@ -372,6 +390,21 @@
+     size_t stream_stage_alignment = 1;
+     size_t stream_stage_idx = 0;
+     bool stream_stage_pipeline = false;
++    bool stream_parallel_read = false;
++    std::thread stream_parallel_thread;
++    std::mutex stream_parallel_mutex;
++    std::condition_variable stream_parallel_cv;
++    int stream_parallel_state = 0;
++    bool stream_parallel_stop = false;
++    llama_file * stream_parallel_file = nullptr;
++    uint8_t * stream_parallel_ptr = nullptr;
++    size_t stream_parallel_offset = 0;
++    size_t stream_parallel_bytes = 0;
++    std::string stream_parallel_error;
++    uint64_t stream_parallel_tasks = 0;
++    uint64_t stream_parallel_bytes_read = 0;
++    uint64_t stream_parallel_helper_wall_ns = 0;
++    uint64_t stream_parallel_helper_cpu_ns = 0;
+     uint64_t stream_read_requests = 0;
+     uint64_t stream_read_bytes = 0;
+     uint64_t stream_uploaded_bytes = 0;
+@@ -474,6 +507,7 @@
+             model(&model), n_expert_used(model.hparams.n_expert_used_max()), layers(model.layers.size()), cpu_share(std::clamp(cpu_share, 0.0f, 1.0f)) {
+         const char * stats_env = getenv("LLAMA_BOOM_EXPERT_STREAM_STATS_JSON");
+         stream_stats_enabled = stats_env != nullptr && *stats_env != 0;
++        stream_parallel_read = llama_moe_cache_stream_parallel_read();
+         for (size_t i = 0; i < backends.size(); ++i) {
+             const auto dev_type = ggml_backend_dev_type(ggml_backend_get_device(backends[i]));
+             if (dev_type == GGML_BACKEND_DEVICE_TYPE_GPU || dev_type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+@@ -517,6 +551,12 @@
+                     if (!sf->file->has_direct_io()) {
+                         throw std::runtime_error(format("streamed expert file %s could not be opened with unbuffered I/O", source.path.c_str()));
+                     }
++                    if (stream_parallel_read) {
++                        sf->parallel_file = std::make_unique<llama_file>(source.path.c_str(), "rb", true);
++                        if (!sf->parallel_file->has_direct_io()) {
++                            throw std::runtime_error(format("parallel streamed expert file %s could not be opened with unbuffered I/O", source.path.c_str()));
++                        }
++                    }
+                 }
+                 if (source.offset + source.nbytes < source.offset || source.offset + source.nbytes > sf->file->size()) {
+                     throw std::runtime_error(format("streamed expert tensor %s is outside its GGUF file", name.c_str()));
+@@ -529,8 +569,11 @@
+                 stream_stage_alignment = std::max(stream_stage_alignment, sf->file->read_alignment());
+             }
+             stream_stage_pipeline = llama_moe_cache_stream_pipeline();
++            if (stream_parallel_read && !stream_stage_pipeline) {
++                throw std::runtime_error("parallel expert stream reads require the expert stream upload pipeline");
++            }
+             if (llama_moe_cache_stream_pinned_stage()) {
+-                const size_t n_stage = stream_stage_pipeline ? 2 : 1;
++                const size_t n_stage = stream_stage_pipeline ? (stream_parallel_read ? 4 : 2) : 1;
+                 if (devices.size() != 1) {
+                     if (stream_stage_pipeline) {
+                         throw std::runtime_error("streamed expert upload pipeline requires exactly one GPU device");
+@@ -569,8 +612,8 @@
+                 }
+             }
+             if (stream_stage_buffers.empty()) {
+-                if (stream_stage_pipeline) {
+-                    throw std::runtime_error("streamed expert upload pipeline requires pinned stream stage buffers");
++                if (stream_stage_pipeline || stream_parallel_read) {
++                    throw std::runtime_error("streamed expert pinned/parallel read path requires pinned stream stage buffers");
+                 }
+                 stream_stage.resize(stream_stage_size);
+             }
+@@ -933,7 +976,117 @@
+         fwrite(ids.data(), sizeof(int32_t), ids.size(), trace);
+     }
+ 
++    static uint64_t parallel_thread_cpu_ns() {
++#ifdef _WIN32
++        FILETIME creation_time{}, exit_time{}, kernel_time{}, user_time{};
++        if (!GetThreadTimes(GetCurrentThread(), &creation_time, &exit_time, &kernel_time, &user_time)) {
++            return 0;
++        }
++        ULARGE_INTEGER kernel{};
++        ULARGE_INTEGER user{};
++        kernel.LowPart = kernel_time.dwLowDateTime;
++        kernel.HighPart = kernel_time.dwHighDateTime;
++        user.LowPart = user_time.dwLowDateTime;
++        user.HighPart = user_time.dwHighDateTime;
++        return (kernel.QuadPart + user.QuadPart)*100;
++#elif defined(CLOCK_THREAD_CPUTIME_ID)
++        timespec ts{};
++        if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts) != 0) {
++            return 0;
++        }
++        return (uint64_t) ts.tv_sec*1000000000ull + (uint64_t) ts.tv_nsec;
++#else
++        return 0;
++#endif
++    }
++
++    void parallel_read_worker() {
++        std::unique_lock<std::mutex> lock(stream_parallel_mutex);
++        for (;;) {
++            stream_parallel_cv.wait(lock, [this]() { return stream_parallel_stop || stream_parallel_state == 1; });
++            if (stream_parallel_stop) {
++                return;
++            }
++
++            llama_file * file = stream_parallel_file;
++            uint8_t * ptr = stream_parallel_ptr;
++            const size_t offset = stream_parallel_offset;
++            const size_t bytes = stream_parallel_bytes;
++            lock.unlock();
++
++            std::string error;
++            const uint64_t wall0 = stream_clock_ns();
++            const uint64_t cpu0 = parallel_thread_cpu_ns();
++            try {
++                file->seek(offset, SEEK_SET);
++                file->read_raw_unsafe(ptr, bytes);
++            } catch (const std::exception & err) {
++                error = err.what();
++            } catch (...) {
++                error = "unknown parallel expert read error";
++            }
++            const uint64_t cpu1 = parallel_thread_cpu_ns();
++            const uint64_t wall1 = stream_clock_ns();
++
++            lock.lock();
++            stream_parallel_helper_wall_ns += wall1 - wall0;
++            if (cpu1 >= cpu0) {
++                stream_parallel_helper_cpu_ns += cpu1 - cpu0;
++            }
++            stream_parallel_error = error;
++            stream_parallel_state = 2;
++            lock.unlock();
++            stream_parallel_cv.notify_all();
++            lock.lock();
++        }
++    }
++
++    void submit_parallel_read(llama_file * file, uint8_t * ptr, size_t offset, size_t bytes) {
++        {
++            std::lock_guard<std::mutex> lock(stream_parallel_mutex);
++            if (stream_parallel_state != 0) {
++                throw std::runtime_error("parallel expert read worker is busy");
++            }
++            stream_parallel_file = file;
++            stream_parallel_ptr = ptr;
++            stream_parallel_offset = offset;
++            stream_parallel_bytes = bytes;
++            stream_parallel_error.clear();
++            stream_parallel_tasks++;
++            stream_parallel_bytes_read += bytes;
++            stream_parallel_state = 1;
++        }
++        stream_parallel_cv.notify_one();
++    }
++
++    void wait_parallel_read() {
++        std::string error;
++        {
++            std::unique_lock<std::mutex> lock(stream_parallel_mutex);
++            stream_parallel_cv.wait(lock, [this]() { return stream_parallel_state == 2; });
++            stream_parallel_state = 0;
++            error = stream_parallel_error;
++            stream_parallel_error.clear();
++        }
++        if (!error.empty()) {
++            throw std::runtime_error(format("parallel streamed expert read failed: %s", error.c_str()));
++        }
++    }
++
++    void stop_parallel_read_worker() {
++        if (!stream_parallel_thread.joinable()) {
++            return;
++        }
++        {
++            std::lock_guard<std::mutex> lock(stream_parallel_mutex);
++            stream_parallel_stop = true;
++        }
++        stream_parallel_cv.notify_all();
++        stream_parallel_thread.join();
++    }
++
+     ~impl() {
++        stop_parallel_read_worker();
+         sync_stream_stage_events();
+         write_stream_stats();
+         log_stats();
+@@ -1021,7 +1174,26 @@
+         stream_read_bytes += bytes;
+     }
+ 
+-    uint8_t * read_streamed_experts_pinned(const ggml_tensor * w, int32_t first_expert, size_t n_experts, size_t stage_idx) {
++    struct pinned_read_plan {
++        stream_file * sf = nullptr;
++        uint8_t * data = nullptr;
++        uint8_t * aligned_ptr = nullptr;
++        size_t aligned_offset = 0;
++        size_t read_size = 0;
++        size_t padding = 0;
++        size_t bytes = 0;
++    };
++
++    struct stream_copy_job {
++        const ggml_tensor * w = nullptr;
++        int32_t first_expert = 0;
++        int32_t slot = 0;
++        size_t n_experts = 0;
++        size_t bytes = 0;
++        size_t expert_size = 0;
++    };
++
++    pinned_read_plan prepare_streamed_expert_read_pinned(const ggml_tensor * w, int32_t first_expert, size_t n_experts, size_t stage_idx) {
+         const auto it = model->expert_sources.find(w->name);
+         if (it == model->expert_sources.end()) {
+             throw std::runtime_error(format("no GGUF stream source for expert tensor %s", w->name));
+@@ -1048,28 +1220,132 @@
+             throw std::runtime_error(format("streamed expert file %s is not open", source.path.c_str()));
+         }
+         stream_file & sf = *fit->second;
+-        std::lock_guard<std::mutex> lock(sf.mutex);
+ 
+         const size_t alignment = sf.file->read_alignment();
+         if (alignment <= 1 || (alignment & (alignment - 1)) != 0 || alignment > stream_stage_alignment) {
+             throw std::runtime_error(format("streamed expert file %s has invalid unbuffered I/O alignment", source.path.c_str()));
+         }
+ 
++        pinned_read_plan plan;
++        plan.sf = &sf;
+         uint8_t * base = stream_stage_ptrs[stage_idx];
+-        uint8_t * aligned_ptr = (uint8_t *) (((uintptr_t) base + alignment - 1) & ~(uintptr_t) (alignment - 1));
+-        const size_t aligned_offset = offset & ~(alignment - 1);
+-        const size_t padding = offset - aligned_offset;
+-        const size_t read_size = (padding + bytes + alignment - 1) & ~(alignment - 1);
+-        if ((size_t) (aligned_ptr - base) + read_size > stream_stage_buffer_size) {
+-            throw std::runtime_error(format("aligned expert read of %zu bytes exceeds the pinned stream stage of %zu bytes", read_size, stream_stage_buffer_size));
+-        }
+-
+-        sf.file->seek(aligned_offset, SEEK_SET);
+-        sf.file->read_raw_unsafe(aligned_ptr, read_size);
+-        sf.file->account_alignment_padding(read_size - bytes);
++        plan.aligned_ptr = (uint8_t *) (((uintptr_t) base + alignment - 1) & ~(uintptr_t) (alignment - 1));
++        plan.aligned_offset = offset & ~(alignment - 1);
++        plan.padding = offset - plan.aligned_offset;
++        plan.read_size = (plan.padding + bytes + alignment - 1) & ~(alignment - 1);
++        plan.bytes = bytes;
++        if ((size_t) (plan.aligned_ptr - base) + plan.read_size > stream_stage_buffer_size) {
++            throw std::runtime_error(format("aligned expert read of %zu bytes exceeds the pinned stream stage of %zu bytes", plan.read_size, stream_stage_buffer_size));
++        }
++        plan.data = plan.aligned_ptr + plan.padding;
++        return plan;
++    }
++
++    void read_pinned_plan_primary(const pinned_read_plan & plan) {
++        std::lock_guard<std::mutex> lock(plan.sf->mutex);
++        plan.sf->file->seek(plan.aligned_offset, SEEK_SET);
++        plan.sf->file->read_raw_unsafe(plan.aligned_ptr, plan.read_size);
++    }
++
++    uint8_t * finish_pinned_read_plan(const pinned_read_plan & plan, bool parallel_file) {
++        llama_file * file = parallel_file ? plan.sf->parallel_file.get() : plan.sf->file.get();
++        file->account_alignment_padding(plan.read_size - plan.bytes);
+         stream_read_requests++;
+-        stream_read_bytes += bytes;
+-        return aligned_ptr + padding;
++        stream_read_bytes += plan.bytes;
++        return plan.data;
++    }
++
++    uint8_t * read_streamed_experts_pinned(const ggml_tensor * w, int32_t first_expert, size_t n_experts, size_t stage_idx) {
++        pinned_read_plan plan = prepare_streamed_expert_read_pinned(w, first_expert, n_experts, stage_idx);
++        read_pinned_plan_primary(plan);
++        return finish_pinned_read_plan(plan, false);
++    }
++
++    void sync_stream_stage_for_reuse(size_t stage_idx) {
++        if (!stream_stage_used[stage_idx]) {
++            return;
++        }
++        const uint64_t t_sync0 = stream_stats_enabled ? stream_clock_ns() : 0;
++        ggml_backend_event_synchronize(stream_stage_events[stage_idx].get());
++        if (stream_stats_enabled) {
++            stream_event_sync_ns += stream_clock_ns() - t_sync0;
++        }
++        stream_stage_used[stage_idx] = false;
++    }
++
++    void upload_stream_copy_job(ggml_backend_t backend, ggml_tensor * bank, const stream_copy_job & job, const uint8_t * stage, size_t stage_idx) {
++        const uint64_t t_hash0 = stream_stats_enabled ? stream_clock_ns() : 0;
++        hash_stream_upload(stage, job.bytes);
++        const uint64_t t_submit0 = stream_stats_enabled ? stream_clock_ns() : 0;
++        if (stream_stats_enabled) {
++            stream_hash_ns += t_submit0 - t_hash0;
++        }
++        ggml_backend_tensor_set_async(backend, bank, stage, (size_t) job.slot*job.expert_size, job.bytes);
++        const uint64_t t_submit1 = stream_stats_enabled ? stream_clock_ns() : 0;
++        if (stream_stats_enabled) {
++            stream_upload_submit_ns += t_submit1 - t_submit0;
++            stream_uploaded_bytes += job.bytes;
++        }
++        ggml_backend_event_record(stream_stage_events[stage_idx].get(), backend);
++        stream_stage_used[stage_idx] = true;
++    }
++
++    void copy_stream_jobs_parallel(ggml_backend_t backend, ggml_tensor * bank, const std::vector<stream_copy_job> & jobs) {
++        if (stream_stage_buffers.size() < 4) {
++            throw std::runtime_error("parallel expert stream reads require four pinned stream stage buffers");
++        }
++        if (!stream_parallel_thread.joinable()) {
++            stream_parallel_thread = std::thread([this]() { parallel_read_worker(); });
++        }
++
++        for (size_t j = 0; j < jobs.size(); j += 2) {
++            const bool has_second = j + 1 < jobs.size();
++            const size_t first_stage_idx = 2*((j/2) % 2);
++            const size_t second_stage_idx = first_stage_idx + 1;
++            pinned_read_plan first_plan = prepare_streamed_expert_read_pinned(jobs[j].w, jobs[j].first_expert, jobs[j].n_experts, first_stage_idx);
++            pinned_read_plan second_plan;
++            if (has_second) {
++                second_plan = prepare_streamed_expert_read_pinned(jobs[j + 1].w, jobs[j + 1].first_expert, jobs[j + 1].n_experts, second_stage_idx);
++                if (second_plan.sf->parallel_file == nullptr) {
++                    throw std::runtime_error("parallel streamed expert file is not open");
++                }
++                sync_stream_stage_for_reuse(second_stage_idx);
++                submit_parallel_read(second_plan.sf->parallel_file.get(), second_plan.aligned_ptr, second_plan.aligned_offset, second_plan.read_size);
++            }
++
++            sync_stream_stage_for_reuse(first_stage_idx);
++            std::string read_error;
++            const uint64_t t_read0 = stream_stats_enabled ? stream_clock_ns() : 0;
++            try {
++                read_pinned_plan_primary(first_plan);
++            } catch (const std::exception & err) {
++                read_error = err.what();
++            }
++            const uint64_t t_read1 = stream_stats_enabled ? stream_clock_ns() : 0;
++            if (stream_stats_enabled) {
++                stream_read_ns += t_read1 - t_read0;
++            }
++            uint8_t * first_stage = nullptr;
++            if (read_error.empty()) {
++                first_stage = finish_pinned_read_plan(first_plan, false);
++                upload_stream_copy_job(backend, bank, jobs[j], first_stage, first_stage_idx);
++            }
++
++            if (has_second) {
++                const uint64_t t_wait0 = stream_stats_enabled ? stream_clock_ns() : 0;
++                wait_parallel_read();
++                if (stream_stats_enabled) {
++                    stream_read_ns += stream_clock_ns() - t_wait0;
++                }
++            }
++            if (!read_error.empty()) {
++                throw std::runtime_error(read_error);
++            }
++            if (has_second) {
++                uint8_t * second_stage = finish_pinned_read_plan(second_plan, true);
++                upload_stream_copy_job(backend, bank, jobs[j + 1], second_stage, second_stage_idx);
++            }
++        }
+     }
+ 
+     static uint64_t stream_clock_ns() {
+@@ -1126,6 +1402,11 @@
+         fprintf(out, "  \"stream_event_sync_ns\": %llu,\n", (unsigned long long) stream_event_sync_ns);
+         fprintf(out, "  \"stream_upload_fnv1a64\": \"%016llx\",\n", (unsigned long long) stream_upload_fnv1a64);
+         fprintf(out, "  \"stream_upload_hash_bytes\": %llu,\n", (unsigned long long) stream_upload_hash_bytes);
++        fprintf(out, "  \"parallel_read\": %s,\n", stream_parallel_read ? "true" : "false");
++        fprintf(out, "  \"parallel_tasks\": %llu,\n", (unsigned long long) stream_parallel_tasks);
++        fprintf(out, "  \"parallel_bytes\": %llu,\n", (unsigned long long) stream_parallel_bytes_read);
++        fprintf(out, "  \"parallel_helper_wall_ns\": %llu,\n", (unsigned long long) stream_parallel_helper_wall_ns);
++        fprintf(out, "  \"parallel_helper_cpu_ns\": %llu,\n", (unsigned long long) stream_parallel_helper_cpu_ns);
+         fprintf(out, "  \"ubatch_le_8_hits\": %zu,\n", stats_small.hits);
+         fprintf(out, "  \"ubatch_le_8_misses\": %zu,\n", stats_small.misses);
+         fprintf(out, "  \"ubatch_gt_8_hits\": %zu,\n", stats_large.hits);
+@@ -1246,12 +1527,58 @@
+             const ggml_tensor * w    = l.experts[ip];
+             ggml_tensor       * bank = g.banks[ip];
+             const size_t expert_size = w->nb[2];
++            auto copy_scale_run = [&](int32_t expert, int32_t slot, size_t n) {
++                for (int k = 0; k < LLAMA_MOE_CACHE_SCALE_COUNT; ++k) {
++                    if (ggml_tensor * scale_bank = g.scale_banks[ip][k]) {
++                        const int64_t rows = g.scale_rows[ip][k];
++                        const size_t scale_size = rows*sizeof(float);
++                        ggml_backend_tensor_set_async(backend, scale_bank, l.scales[ip][k].data() + expert*rows, slot*scale_size, n*scale_size);
++                        bytes += n*scale_size;
++                    }
++                }
++            };
++
++            const bool is_streamed = model->expert_sources.find(w->name) != model->expert_sources.end();
++            if (is_streamed && stream_parallel_read) {
++                std::vector<stream_copy_job> jobs;
++                for (size_t i = 0; i < fills.size();) {
++                    size_t n = 1;
++                    while (i + n < fills.size() && fills[i + n].expert == fills[i].expert + (int32_t) n && fills[i + n].slot == fills[i].slot + (int32_t) n) {
++                        n++;
++                    }
++                    bytes += n*expert_size;
++                    copy_scale_run(fills[i].expert, fills[i].slot, n);
++                    for (size_t done = 0; done < n;) {
++                        const size_t n_chunk = std::min(n - done, stream_stage_size/expert_size);
++                        if (n_chunk == 0) {
++                            throw std::runtime_error(format("expert size %zu exceeds the stream stage of %zu bytes", expert_size, stream_stage_size));
++                        }
++                        stream_copy_job job;
++                        job.w = w;
++                        job.first_expert = fills[i].expert + (int32_t) done;
++                        job.slot = fills[i].slot + (int32_t) done;
++                        job.n_experts = n_chunk;
++                        job.bytes = n_chunk*expert_size;
++                        job.expert_size = expert_size;
++                        jobs.push_back(job);
++                        done += n_chunk;
++                    }
++                    i += n;
++                }
++                try {
++                    copy_stream_jobs_parallel(backend, bank, jobs);
++                } catch (const std::exception & err) {
++                    GGML_ABORT("parallel streamed expert copy failed: %s", err.what());
++                }
++                continue;
++            }
++
+             for (size_t i = 0; i < fills.size();) {
+                 size_t n = 1;
+                 while (i + n < fills.size() && fills[i + n].expert == fills[i].expert + (int32_t) n && fills[i + n].slot == fills[i].slot + (int32_t) n) {
+                     n++;
+                 }
+-                if (model->expert_sources.find(w->name) != model->expert_sources.end()) {
++                if (is_streamed) {
+                     size_t done = 0;
+                     while (done < n) {
+                         const size_t n_chunk = std::min(n - done, stream_stage_size/expert_size);
+@@ -1265,13 +1592,8 @@
+                         try {
+                             if (!stream_stage_buffers.empty()) {
+                                 stage_idx = stream_stage_idx;
+-                                if (stream_stage_pipeline && stream_stage_used[stage_idx]) {
+-                                    const uint64_t t_sync0 = stream_stats_enabled ? stream_clock_ns() : 0;
+-                                    ggml_backend_event_synchronize(stream_stage_events[stage_idx].get());
+-                                    if (stream_stats_enabled) {
+-                                        stream_event_sync_ns += stream_clock_ns() - t_sync0;
+-                                    }
+-                                    stream_stage_used[stage_idx] = false;
++                                if (stream_stage_pipeline) {
++                                    sync_stream_stage_for_reuse(stage_idx);
+                                 }
+                                 stage = read_streamed_experts_pinned(w, fills[i].expert + (int32_t) done, n_chunk, stage_idx);
+                             } else {
+@@ -1313,14 +1635,7 @@
+                     ggml_backend_tensor_set_async(backend, bank, (const uint8_t *) w->data + fills[i].expert*expert_size, fills[i].slot*expert_size, n*expert_size);
+                 }
+                 bytes += n*expert_size;
+-                for (int k = 0; k < LLAMA_MOE_CACHE_SCALE_COUNT; ++k) {
+-                    if (ggml_tensor * scale_bank = g.scale_banks[ip][k]) {
+-                        const int64_t rows = g.scale_rows[ip][k];
+-                        const size_t scale_size = rows*sizeof(float);
+-                        ggml_backend_tensor_set_async(backend, scale_bank, l.scales[ip][k].data() + fills[i].expert*rows, fills[i].slot*scale_size, n*scale_size);
+-                        bytes += n*scale_size;
+-                    }
+-                }
++                copy_scale_run(fills[i].expert, fills[i].slot, n);
+                 i += n;
+             }
+         }
+diff --git a/src/llama-mmap.cpp b/src/llama-mmap.cpp
+--- a/src/llama-mmap.cpp
++++ b/src/llama-mmap.cpp
+@@ -65,17 +65,8 @@
+ 
+ static BOOL llama_boom_read_file(HANDLE file, void * ptr, DWORD count, DWORD * got) {
+     if (!ggml_boom_io_max_bps()) return ReadFile(file, ptr, count, got, NULL);
+-    static std::mutex issue_mutex;
+-    BOOL result;
+-    DWORD error;
+-    {
+-        std::lock_guard<std::mutex> guard(issue_mutex);
+-        ggml_boom_pace_read_request(count);
+-        result = ReadFile(file, ptr, count, got, NULL);
+-        error = GetLastError();
+-    }
+-    SetLastError(error);
+-    return result;
++    ggml_boom_pace_read_request(count);
++    return ReadFile(file, ptr, count, got, NULL);
+ }
+ 
+ static std::string llama_format_win_err(DWORD err) {

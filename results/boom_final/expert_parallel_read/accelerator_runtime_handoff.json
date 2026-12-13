@@ -1,0 +1,109 @@
+{
+  "schema": "qwen4-boom.worker-handoff.v1",
+  "created_utc": "2026-12-13T13:27:44Z",
+  "worker_role": "devin4_accelerator_runtime",
+  "session_id": "devin-1c076b68861a4585abd183f47bd92d83",
+  "branch_or_worktree": "devin/boom-worker-speed-20261212-1407",
+  "base_model": "Qwen4-35B-A3B derivative production fallback; no different base model",
+  "owner_prompt_exact": "OWNER TODAY SPEED \u2014 continue existing speed lane, no restart. Coordinator has your canonical additive rate-control patch plan. Real owner RX570 baseline now works with separate physical/commit limits: https://github.com/Yahor777/qwen4-boom/pull/65#issuecomment-7671091583; owner prototype source #issuecomment-7670919485. First finish validated canonical patch LLAMA_BOOM_IO_MAX_BPS + LLAMA_BOOM_IO_RATE_LEDGER, including actual issued-call pacing and GGUF metadata bypass audit, fail closed, exact additive tree manifest; no duplicate implementation. Then profile real production graph per-op and per-token (not microbench only), prioritize expert load/transfer overlap, fused exact kernels, command submission/sync and prefill; measure full accepted-token yield and end-to-end latency with same checkpoint/token settings, batch1 decode first. Use actual trace units; 49MB/forward corrected miss floor at cache3\u20135GiB, 14MB/accepted output budget; cache1024 known runnable, don't assume 3077 fits. Provide 1\u20132 concrete exact changes with reproducible A/B tests and clear numerical/greedy parity; deliver pinned Windows Vulkan patch for ChatGPT/KaroX bounded RX570 testing. No claims of RX570 performance from T4, no rejected draft tokens counted. Contract unchanged: 20e9 incl vision, 6GiB VRAM, 2GiB attributable physical RAM, 2 physical cores, <=1.4e9 B/s physical SSD, 100 accepted single-request tok/s, 128K\u20131M, 10 concurrent, BF16 quality, offline. No paid resources/new sessions/owner PC runs. Send actual source/manifest/SHA/results to coordinator, append exact prompt and results to master handoff. Preserve working fallback.",
+  "coordinator_scope": "bounded QD2 parallel-read diagnostic against exact rollup-v6; no submit batching; no owner PC",
+  "hypothesis": "one bounded helper thread reading odd independent expert jobs through a separate direct-I/O llama_file can overlap main-thread even jobs, reducing direct-I/O read critical path while preserving exact bytes and publication order",
+  "status": "INCONCLUSIVE_TARGET_PERFORMANCE__EXACTNESS_PASS__CLOUD_UNPACED_POSITIVE__PACED_NEUTRAL",
+  "decision": "INTEGRATE_ONLY_AS_OPT_IN_DIAGNOSTIC_DEFAULT_OFF_OR_REJECT_FOR_COMPLEXITY; no RX570/target claim",
+  "accelerator_type": "exact reversible runtime parallel-read diagnostic; default OFF; no model/weight change",
+  "artifacts": {
+    "patch": {
+      "path": "runtime/boom_final/patches/llama-pr65-expert-parallel-read-qd2-v1.patch",
+      "sha256": "b28c52f295712bdf2ac3d7dcbd7652881b20111edb53320b3825bb26bae33c18",
+      "bytes": 25067
+    },
+    "validation_json": {
+      "path": "results/boom_final/expert_parallel_read/expert_parallel_read_qd2_validation.json",
+      "sha256": "7839e9c468429242cc220d72aedebead73ec970d75db5e2ce49678d2e7f58e13",
+      "bytes": 11419
+    },
+    "decision_md": {
+      "path": "results/boom_final/expert_parallel_read/DECISION.md",
+      "sha256": "dcded6902c701449349247502cae616879194e1f560e6a1ee6ae1fc7f8c533c6",
+      "bytes": 4389
+    },
+    "apply_validation_json": {
+      "path": "results/boom_final/expert_parallel_read/patch_apply_validation_qd2.json",
+      "sha256": "bcb69acba77c4d5524815e505b6734b82f2946bb8c147551115ab4ab2f3c9eeb",
+      "bytes": 1025
+    },
+    "modified_files_manifest": {
+      "path": "results/boom_final/expert_parallel_read/modified_files_qd2.json",
+      "sha256": "cffcd7737aada9bf38bbebbeac33c249b7fa2d0353120d59564e1865c61708d8",
+      "bytes": 534
+    }
+  },
+  "validation_summary": {
+    "apply_forward_reverse_exact": true,
+    "compile_rc": 0,
+    "n32_pipeline_off_tok_s": [
+      3.0403901114744323,
+      2.874010784030142
+    ],
+    "n32_pipeline_v3_tok_s": [
+      3.4402358892066482,
+      3.3988209380526513
+    ],
+    "n32_qd2_tok_s": [
+      4.106476973923871,
+      4.180325768741682
+    ],
+    "mean_speedup_ratio_qd2_vs_v3": 1.211687949372754,
+    "mean_speedup_ratio_qd2_vs_off": 1.4011229352011287,
+    "mean_ms_saved_per_token_qd2_vs_v3": 51.08193548387095,
+    "stdout_exact": true,
+    "upload_fnv1a64_exact": true,
+    "read_upload_bytes_exact": true,
+    "hit_miss_exact": true,
+    "central_ledger_bytes_syscalls_exact": true,
+    "paced_800mbs_pipeline_v3_ms_per_token": 308.5403225806452,
+    "paced_800mbs_qd2_ms_per_token": 307.6909677419355,
+    "helper_cpu_over_helper_wall": 0.06326537935817846
+  },
+  "sync_contract_checklist": {
+    "C1_host_buffer_reuse": "PASS: 4 pinned stages; ggml_backend_event_synchronize before any stage buffer reuse",
+    "C2_compute_hazard": "PASS conservative: no cross-layer overlap; existing sync_stream_stage_events before slot_map publication/return is unchanged",
+    "C3_cross_queue": "PASS conservative: explicit host event synchronization is the reuse/publication boundary; no bare transfer-order assumption added",
+    "C4_slot_map_race": "PASS unchanged: scheduler/backend ordering and host synchronization before slot_map mutation are unchanged",
+    "C5_slot_map_vs_data_ordering": "PASS: all outstanding expert copy events are synchronized before slot_map upload",
+    "C6_memory_ordering_host": "PASS: helper completion is consumed through mutex/condition-variable before hashing/upload of helper-filled stage; main and helper write disjoint stage buffers",
+    "E1_read_failure": "PASS fail-closed: helper error is propagated before odd-job upload; primary error waits for helper completion then throws; caller aborts before slot_map publication",
+    "E3_eviction_in_flight": "PASS by construction: no copy is left in flight after copy callback; cross-layer eviction overlap not implemented",
+    "E5_cleanup": "PASS: destructor stops/joins helper before synchronizing events and destroying buffers/events"
+  },
+  "file_position_and_ledger_contract": {
+    "no_shared_cursor": "primary llama_file even jobs main thread only; parallel_file clone odd jobs helper thread only; independent handles/cursors",
+    "central_pacer": "unchanged shared process-wide pacing on Linux; Windows global mutex no longer wraps blocking ReadFile so independent paced handles can overlap after reservation",
+    "ledger_exact": "logical/system/direct bytes, read syscall count, fallback count, GGUF bytes and paced bytes matched exactly in n12/n32 ledger validation"
+  },
+  "resource_accounting": {
+    "pipeline_v3_pinned_stage_bytes_linux_alignment512": 2100224,
+    "qd2_pinned_stage_bytes_linux_alignment512": 4200448,
+    "additional_pinned_stage_bytes_linux_alignment512": 2100224,
+    "estimated_additional_pinned_stage_bytes_windows_alignment4096": 2121728,
+    "threading": "one helper thread; Linux pthread default stack is commonly 8 MiB virtual reservation and Windows default is commonly 1 MiB reserve, but committed/physical stack use is much smaller and OS-dependent",
+    "measured_linux_n8_maxrss_kib": {
+      "pipeline_v3": 743732,
+      "qd2_producer": 743748,
+      "delta": 16,
+      "caveat": "single short warm-cache measurement, not a proof of worst-case physical memory"
+    }
+  },
+  "limitations": [
+    "Cloud T4/Vulkan only; no RX570, Windows, Polaris, owner-PC, or target-performance claim.",
+    "At LLAMA_BOOM_IO_MAX_BPS=800000000 cloud QD2 and pipeline-v3 decode were essentially equal (307.69 vs 308.54 ms/token), so the unpaced cloud gain must not be interpreted as paced/target gain.",
+    "The helper uses a second direct-I/O llama_file clone. The exact central ledger bytes/syscalls matched in validation, but opening the clone performs the same small direct-alignment probe as any direct file open during initialization; that probe is a one-time preexisting constructor behavior outside per-token expert streaming.",
+    "Thread CPU occupancy was measured only for the helper thread on Linux-like cloud run; no owner 2-physical-core test exists.",
+    "The implementation is pairwise lockstep QD2, not a deeply queued producer/consumer ring. It is a bounded diagnostic, not the most aggressive possible overlap."
+  ],
+  "next_candidates": [
+    "If coordinator integrates: require Windows compile plus owner controlled RX570 A/B at the canonical pacer before any target claim.",
+    "Profile the remaining non-read critical path after QD2; unpaced cloud decode remains about 241 ms/token even though read+sync attribution is lower.",
+    "If target QD1 is already at the configured physical cap, prioritize reducing expert bytes/read amplification rather than deeper queue depth."
+  ]
+}
