@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Windows llama-server benchmark: repeated >=256-token requests, TTFT, process memory, IO and GPU telemetry."""
-import argparse, json, subprocess, time, urllib.request
+import argparse, json, os, subprocess, time, urllib.request
 from pathlib import Path
 
 import psutil
@@ -157,6 +157,14 @@ def main():
     ap.add_argument('--moe-cache-cpu-share',type=float,default=0.0)
     ap.add_argument('--cpu-only',action='store_true')
     ap.add_argument('--load-mode',default='mmap',choices=['mmap','dio','direct_io'])
+    ap.add_argument('--stream-experts',action='store_true')
+    ap.add_argument('--batch',type=int,default=512)
+    ap.add_argument('--micro-batch',type=int,default=512)
+    ap.add_argument('--cache-type-k',default='f16')
+    ap.add_argument('--cache-type-v',default='f16')
+    ap.add_argument('--io-max-bps',type=int,default=0)
+    ap.add_argument('--io-stage-bytes',type=int,default=0)
+    ap.add_argument('--io-rate-ledger')
     ap.add_argument('--startup-timeout',type=float,default=900)
     ap.add_argument('--request-timeout',type=float,default=1800)
     ap.add_argument('--extra-server-arg',action='append',default=[])
@@ -169,12 +177,28 @@ def main():
         {'name':'russian_explanation','prompt':'Подробно объясни на русском языке, как работает спекулятивное декодирование в больших языковых моделях, какие ошибки методологии измерения встречаются и как проверить реальное ускорение. Напиши развернутый технический ответ.'},
         {'name':'math_reasoning','prompt':'Solve and explain step by step: a storage system reads expert weights from SSD while a model generates tokens. Derive a simple performance model, give numerical examples, and discuss cache misses, bandwidth and latency. Be detailed.'},
     ]
+    if args.stream_experts:
+        if args.cpu_only or args.load_mode not in ('dio','direct_io'):
+            raise SystemExit('--stream-experts requires GPU mode and --load-mode dio')
+        if args.moe_cache_mib <= 0:
+            raise SystemExit('--stream-experts requires --moe-cache-mib > 0')
+        os.environ['LLAMA_BOOM_STREAM_EXPERTS'] = '1'
+        os.environ['LLAMA_BOOM_IO_FAIL_CLOSED'] = '1'
+    if args.io_max_bps > 0:
+        os.environ['LLAMA_BOOM_IO_MAX_BPS'] = str(args.io_max_bps)
+    if args.io_stage_bytes > 0:
+        os.environ['LLAMA_BOOM_IO_STAGE_BYTES'] = str(args.io_stage_bytes)
+    if args.io_rate_ledger:
+        os.environ['LLAMA_BOOM_IO_RATE_LEDGER'] = args.io_rate_ledger
+
     cmd=[args.server_exe,'-m',args.model,'-c',str(args.context),'--host','127.0.0.1','--port',str(args.port),
          '--parallel',str(args.parallel),'--cont-batching','--jinja','-t',str(args.threads),'-ngl','0' if args.cpu_only else args.gpu_layers,
-         '--lazy-mode','on','--load-mode','dio' if args.load_mode=='direct_io' else args.load_mode,'--reasoning','off']
+         '--lazy-mode','on','--load-mode','dio' if args.load_mode=='direct_io' else args.load_mode,'--reasoning','off',
+         '-b',str(args.batch),'-ub',str(args.micro_batch),'-ctk',args.cache_type_k,'-ctv',args.cache_type_v,'--fit','off','--no-webui']
     if args.mmproj: cmd += ['--mmproj',args.mmproj]
     if not args.cpu_only:
-        cmd += ['-cmoe']
+        if not args.stream_experts:
+            cmd += ['-cmoe']
         if args.moe_cache_mib>0: cmd += ['--moe-cache-mib',str(args.moe_cache_mib),'--moe-cache-cpu-share',str(args.moe_cache_cpu_share)]
     cmd += list(args.extra_server_arg)
     log_path=Path(args.output+'.server.log')
@@ -222,7 +246,7 @@ def main():
         out={
             'schema':'qwen4boom.windows-server-speed-benchmark.v1',
             'status':'PASS' if len(valid)==len(measurements) else 'INCOMPLETE',
-            'model':args.model,'server_cmd':cmd,'startup_seconds':startup,'threads':args.threads,
+            'model':args.model,'server_cmd':cmd,'startup_seconds':startup,'threads':args.threads,'stream_experts':bool(args.stream_experts),'io_max_bps':args.io_max_bps,'io_stage_bytes':args.io_stage_bytes,
             'affinity_logical_processors':args.affinity,'context':args.context,'parallel':args.parallel,
             'max_tokens':args.max_tokens,'repeats':args.repeats,
             'process_initial':initial,'process_final':final,'process_peak_observed':peak,

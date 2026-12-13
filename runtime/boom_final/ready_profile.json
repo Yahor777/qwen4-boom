@@ -32,14 +32,17 @@
     "lazy_mode": "on",
     "reasoning": "off",
     "cpu_moe": false,
-    "moe_cache_mib": 1024,
+    "moe_cache_mib": 3077,
     "moe_cache_cpu_share": 0.0,
-    "note": "Safe guarded diagnostic default: streamed external experts with direct I/O, 1 GiB MoE cache, parallel1/context512, resource guard enabled. threads=4 represents two physical Ryzen cores plus SMT. This is not RELEASE_GO and not a strict-gate proof.",
+    "note": "Guarded diagnostic default for acceptance profile v1: streamed external experts with direct I/O, conservative 3077MiB MoE cache diagnostic setting, aggregate startup+decode rate limit interface and bounded8MiB I/O staging, parallel1/context512, resource guard enabled. 3076MiB is the exact integer minimum for the comparative fixed-trace bound; 3077MiB is conservative rounding already used in bounded local preflight. threads=4 represents two physical Ryzen cores plus SMT. This is not RELEASE_GO and not a strict-gate proof.",
     "load_mode": "dio",
     "stream_experts": true,
     "batch": 32,
     "micro_batch": 32,
-    "guarded_by_default": true
+    "guarded_by_default": true,
+    "io_max_bps": 1400000000,
+    "io_rate_ledger": "start_guard/io_rate_ledger.json",
+    "io_stage_bytes": 8388608
   },
   "mtp": {
     "mode": "none",
@@ -79,9 +82,9 @@
     "RUNNABLE_OFFLINE_FULL": "PARTIAL_MEASURED: exact Windows release hash, AVX2 smoke 391, API smoke PASS incl text/code/ru/pl, controlled benchmarks 9/9 valid; full clean-directory validation still not complete",
     "MODEL_SIZE20": "MEASURED_PASS_19761910616_OF_20000000000_BYTES",
     "RAM2": "MEASURED_FAIL_OR_STRICT_UNVERIFIED; ACTIVE WEIGHT BYTES ESTIMATE ABOUT 2067MiB_PER_TOKEN AND LINUX STRICT-CAP KarLex COLLAPSED TO 0.06 TOK/S",
-    "VRAM3": "MEASURED_PASS_BY_WINDOWS_PROCESS_DEDICATED_TELEMETRY: final Vulkan cache0 peak 2.90419GiB < 3GiB; not full system-wide attribution",
+    "VRAM3": "SUPERSEDED_BY_CONTRACT_V1: old measured pass at3GiB retained as history; current gate is6GiB including device/runtime/driver buffers, full attribution still unverified",
     "CPU2": "PARTIAL_MEASURED: benchmark used 4 logical threads pinned to logical processors 0-3, interpreted as two physical Ryzen cores plus SMT",
-    "SSD100": "UNVERIFIED_ON_WINDOWS; COLD FIRST REQUEST READ ABOUT 8.15GB AND STRICT-CAP SPEED IS EXPECTED TO COLLAPSE",
+    "SSD100": "SUPERSEDED_BY_CONTRACT_V1: old strict100MB/s comparison preserved; ungoverned startup hit1.722GB/s and would fail even the new provisional cap without rate control",
     "QUALITY_ORIGINAL_NONINFERIOR": "MEASURED_FAIL_OR_UNPROVEN: final PPL 5.8641 vs BF16 teacher 5.4098",
     "QUALITY_ORIGINAL_SUPERIOR": "MEASURED_FAIL",
     "VISION": "MEASURED_FUNCTIONAL_SMOKE_PASS_ON_WINDOWS_RX570: synthetic image real mmproj/model request; vision quality benchmark not run",
@@ -90,11 +93,13 @@
     "CONTEXT128K": "UNVERIFIED",
     "CONTEXT1M": "UNVERIFIED",
     "SPEC_EXACT": "MEASURED_FAIL_MTP_DISABLED",
-    "JOINT_PROFILE": "MEASURED_FAIL_OR_UNVERIFIED",
-    "COMPETITOR_PARETO": "PARTIAL_MEASURED: smaller than KarLex, +23.35% decode/+19.80% end-to-end in fair AVX2 CPU benchmark, better BF16 teacher KLD/same-top, but worse full-heldout PPL 5.8641 vs 5.6884"
+    "JOINT_PROFILE": "MEASURED_FAIL_OR_UNVERIFIED_UNDER_V1: no success claim; expert cache traffic, nonmatmul latency, RAM/context memory and BF16 quality remain blocking/unproven",
+    "COMPETITOR_PARETO": "PARTIAL_MEASURED: smaller than KarLex, +23.35% decode/+19.80% end-to-end in fair AVX2 CPU benchmark, better BF16 teacher KLD/same-top, but worse full-heldout PPL 5.8641 vs 5.6884",
+    "VRAM6": "UNVERIFIED: bounded cache3077 startup was terminated by disk guard before full model peak; global GPU reading3.398GiB vs baseline1.520GiB was partial only",
+    "SSD1400_PROVISIONAL": "MEASURED_FAIL_BEFORE_RATE_CONTROL: startup PDH peak1.722GB/s >1.4GB/s; no tokens generated. Rate-controlled load/direct-I/O required before any further target claim"
   },
   "created_utc": "2026-12-12T03:52:00Z",
-  "updated_utc": "2026-12-13T04:32:08Z",
+  "updated_utc": "2026-12-13T10:57:43Z",
   "measured_speed_windows_rx570": {
     "status": "MEASURED_CPUONLY_AVX2_AND_VULKAN_CACHE0",
     "benchmark": "results/boom_final/windows_rx570/rx570_hybrid_final_cpuonly_avx2_bench256_rerun.json",
@@ -168,5 +173,14 @@
       "system_safety": "whole-machine available RAM must always remain >=4GiB; stop own experiment proactively at <=5GiB; E free >=40GiB; no C/D writes",
       "note": "Every experiment must have a credible route back to the final acceptance profile."
     }
+  },
+  "acceptance_profile": {
+    "current_profile_id": "v1_20261213_6gib_1400MBps_provisional",
+    "vram_cap_bytes": 6442450944,
+    "ram_cap_bytes": 2147483648,
+    "physical_ssd_cap_bytes_per_second_provisional": 1400000000,
+    "physical_io_bytes_per_accepted_token_at_100toks": 14000000,
+    "previous_profile_id": "v0_original_3gib_100MBps",
+    "note": "profile versioning only; old evidence preserved. 1.4GB/s is provisional advertised-percentage calibration, not verified sustained random/mixed target bandwidth."
   }
 }

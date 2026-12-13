@@ -5,6 +5,10 @@ param(
     [string]$ExpectedPatchSha256 = '783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71',
     [string]$TreeManifestPath = "$PSScriptRoot/runtime/boom_final/patches/CANONICAL_RUNTIME_TREE_MANIFEST.json",
     [string]$ExpectedTreeManifestSha256 = '61844c02db89013d455b552a6d588fe095a1fccc835a69fad673821275200cc9',
+    [string]$AdditionalPatchPath = '',
+    [string]$ExpectedAdditionalPatchSha256 = '',
+    [string]$AdditionalTreeManifestPath = '',
+    [string]$ExpectedAdditionalTreeManifestSha256 = '',
     [int]$Jobs = 4,
     [switch]$CpuOnly,
     [switch]$StockRuntime,
@@ -29,6 +33,20 @@ if (Test-Path $PatchPath) {
     }
 }
 
+$useAdditionalPatch = -not [string]::IsNullOrWhiteSpace($AdditionalPatchPath)
+$additionalPatchSha256 = $null
+if ($useAdditionalPatch) {
+    if (-not (Test-Path $AdditionalPatchPath)) { throw "Additional runtime patch not found: $AdditionalPatchPath" }
+    if ([string]::IsNullOrWhiteSpace($ExpectedAdditionalPatchSha256)) { throw 'ExpectedAdditionalPatchSha256 is required when AdditionalPatchPath is used.' }
+    $additionalPatchSha256 = (Get-FileHash -Algorithm SHA256 $AdditionalPatchPath).Hash.ToLowerInvariant()
+    if ($additionalPatchSha256 -ne $ExpectedAdditionalPatchSha256.ToLowerInvariant()) {
+        throw "Additional runtime patch sha256 mismatch: expected $ExpectedAdditionalPatchSha256, got $additionalPatchSha256. Refusing to build an unverified runtime patch."
+    }
+    if ([string]::IsNullOrWhiteSpace($AdditionalTreeManifestPath) -or [string]::IsNullOrWhiteSpace($ExpectedAdditionalTreeManifestSha256)) {
+        throw 'AdditionalTreeManifestPath and ExpectedAdditionalTreeManifestSha256 are required when AdditionalPatchPath is used.'
+    }
+}
+
 function Invoke-Checked {
     param([string]$File, [string[]]$CommandArgs)
     & $File @CommandArgs
@@ -47,7 +65,7 @@ function Test-GitApply {
 }
 
 function Test-CanonicalRuntimeTree {
-    param([string]$Dir, [string]$ManifestPath, [string]$ExpectedManifestSha256)
+    param([string]$Dir, [string]$ManifestPath, [string]$ExpectedManifestSha256, [string]$ExpectedPatchSha256)
     if (-not (Test-Path $ManifestPath)) { throw "Canonical runtime tree manifest not found: $ManifestPath" }
     $manifestSha256 = (Get-FileHash -Algorithm SHA256 $ManifestPath).Hash.ToLowerInvariant()
     if ($manifestSha256 -ne $ExpectedManifestSha256.ToLowerInvariant()) {
@@ -55,7 +73,7 @@ function Test-CanonicalRuntimeTree {
     }
     $manifest = Get-Content -Raw -Encoding UTF8 $ManifestPath | ConvertFrom-Json
     if ($manifest.pinned_sha -ne $PinnedSha -or $manifest.patch_sha256.ToLowerInvariant() -ne $ExpectedPatchSha256.ToLowerInvariant()) {
-        throw 'Canonical runtime tree manifest does not match the pinned upstream revision or canonical patch hash.'
+        throw 'Runtime tree manifest does not match the pinned upstream revision or expected patch hash.'
     }
     $statusLines = @(& git -C $Dir status --porcelain)
     $actualEntries = @{}
@@ -110,12 +128,23 @@ if (-not (Test-Path $LlamaCppDir)) {
 
 $dirty = (& git -C $LlamaCppDir status --porcelain)
 $patchApplied = $false
+$additionalPatchApplied = $false
+$treeExactMatch = $false
+$additionalTreeExactMatch = $false
 if ($dirty) {
-    if (-not $StockRuntime -and (Test-Path $PatchPath) -and (Test-GitApply -Dir $LlamaCppDir -Patch $PatchPath -Reverse)) {
+    if ($useAdditionalPatch -and (Test-GitApply -Dir $LlamaCppDir -Patch $AdditionalPatchPath -Reverse)) {
+        $patchApplied = $true
+        $additionalPatchApplied = $true
+        $additionalTreeExactMatch = Test-CanonicalRuntimeTree -Dir $LlamaCppDir -ManifestPath $AdditionalTreeManifestPath -ExpectedManifestSha256 $ExpectedAdditionalTreeManifestSha256 -ExpectedPatchSha256 $ExpectedAdditionalPatchSha256
+        Write-Output 'Existing llama.cpp checkout already has the canonical plus additional runtime patches; final exact tree manifest validation PASS.'
+    } elseif (-not $StockRuntime -and (Test-Path $PatchPath) -and (Test-GitApply -Dir $LlamaCppDir -Patch $PatchPath -Reverse)) {
+        if ($useAdditionalPatch) {
+            throw "llama.cpp checkout has only the canonical Qwen4-Boom patch, but an additional runtime patch was requested. Use -Clean with a separate build directory, or reset the source worktree and rerun."
+        }
         $patchApplied = $true
         Write-Output 'Existing llama.cpp checkout already has the Qwen4-Boom runtime patch; reusing it.'
     } else {
-        throw "llama.cpp checkout has local changes that do not exactly match the canonical Qwen4-Boom patch; refusing to modify it. Use a clean separate -LlamaCppDir or restore the streaming worktree manually: $LlamaCppDir"
+        throw "llama.cpp checkout has local changes that do not exactly match the requested runtime provenance; refusing to modify it. Use a clean separate -LlamaCppDir or restore the streaming worktree manually: $LlamaCppDir"
     }
 } else {
     Invoke-Checked git @('-C', $LlamaCppDir, 'fetch', 'origin', 'master')
@@ -131,10 +160,19 @@ if (-not $patchApplied -and -not $StockRuntime) {
     $patchApplied = $true
 }
 
-$treeExactMatch = $false
-if (-not $StockRuntime) {
-    $treeExactMatch = Test-CanonicalRuntimeTree -Dir $LlamaCppDir -ManifestPath $TreeManifestPath -ExpectedManifestSha256 $ExpectedTreeManifestSha256
+if (-not $StockRuntime -and -not $additionalTreeExactMatch) {
+    $treeExactMatch = Test-CanonicalRuntimeTree -Dir $LlamaCppDir -ManifestPath $TreeManifestPath -ExpectedManifestSha256 $ExpectedTreeManifestSha256 -ExpectedPatchSha256 $ExpectedPatchSha256
     Write-Output 'Canonical llama.cpp worktree exact manifest validation PASS; this is diagnostic source provenance only, not RELEASE_GO evidence.'
+}
+
+if ($useAdditionalPatch -and -not $additionalPatchApplied) {
+    Invoke-Checked git @('-C', $LlamaCppDir, 'apply', '--check', $AdditionalPatchPath)
+    Invoke-Checked git @('-C', $LlamaCppDir, 'apply', $AdditionalPatchPath)
+    $additionalPatchApplied = $true
+}
+if ($useAdditionalPatch -and -not $additionalTreeExactMatch) {
+    $additionalTreeExactMatch = Test-CanonicalRuntimeTree -Dir $LlamaCppDir -ManifestPath $AdditionalTreeManifestPath -ExpectedManifestSha256 $ExpectedAdditionalTreeManifestSha256 -ExpectedPatchSha256 $ExpectedAdditionalPatchSha256
+    Write-Output 'Additional llama.cpp worktree exact manifest validation PASS; this is diagnostic source provenance only, not RELEASE_GO evidence.'
 }
 
 $vulkanSetting = if ($CpuOnly) { 'OFF' } else { 'ON' }
@@ -181,6 +219,11 @@ $info = [ordered]@{
     llama_speculative_simple = $specsimple
     vulkan_requested = (-not $CpuOnly)
     cpu_only = [bool]$CpuOnly
+    additional_patch_path = if ($additionalPatchApplied) { $AdditionalPatchPath } else { $null }
+    additional_patch_sha256 = if ($additionalPatchApplied) { $additionalPatchSha256 } else { $null }
+    additional_tree_manifest_path = if ($additionalPatchApplied) { $AdditionalTreeManifestPath } else { $null }
+    additional_tree_manifest_sha256 = if ($additionalPatchApplied) { $ExpectedAdditionalTreeManifestSha256.ToLowerInvariant() } else { $null }
+    additional_tree_exact_match = [bool]$additionalTreeExactMatch
     created_utc = (Get-Date).ToUniversalTime().ToString('o')
 }
 $infoPath = Join-Path $BuildDir 'qwen4-boom-build-info.json'

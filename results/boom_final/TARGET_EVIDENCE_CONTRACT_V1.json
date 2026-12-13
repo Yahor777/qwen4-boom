@@ -1,0 +1,165 @@
+{
+ "schema": "qwen4boom.target-evidence-contract-v1.v1",
+ "created_utc": "2026-12-13T10:51:09Z",
+ "status": "OWNER_LOCAL_TARGET_EVIDENCE_PLUS_COORDINATOR_AUDIT__DIAGNOSTIC_ONLY_NO_SUCCESS_CLAIM",
+ "acceptance_profile": {
+  "id": "v1_20261213_6gib_1400MBps_provisional",
+  "vram_cap_bytes": 6442450944,
+  "ram_cap_bytes": 2147483648,
+  "physical_ssd_cap_bytes_per_second_provisional": 1400000000,
+  "physical_io_bytes_per_accepted_token_at_100toks": 14000000,
+  "old_comparison_profile": "v0 3GiB VRAM +100MB/s SSD; old evidence preserved, not erased",
+  "ssd_calibration_warning": "1.4GB/s is 40% advertised sequential Lexar NM620 bandwidth, not verified sustained random/mixed target bandwidth"
+ },
+ "local_ssd_read_only_calibration": {
+  "source": "owner bounded local tests 2026-12-13, E: read-only direct unbuffered QD1 on actual fallback file; lease released; no coordinator local job",
+  "file_bytes_sampled": 2238709760,
+  "pdh_peak_capped_bytes_per_second": 992428816,
+  "random_qd1": {
+   "4096B": {
+    "mb_per_s": 21.988,
+    "p50_us": 179.0,
+    "p95_us": 219.5
+   },
+   "65536B": {
+    "mb_per_s": 270.123,
+    "p50_us": 224.9,
+    "p95_us": 300.9
+   },
+   "1048576B": {
+    "mb_per_s": 999.507,
+    "p50_us": 1018.0,
+    "p95_us": 1248.6,
+    "note": "capped"
+   },
+   "1351680B_expert_size": {
+    "mb_per_s": 884.931,
+    "p50_us": 1244.55,
+    "p95_us": 2633.0
+   }
+  },
+  "sequential_1mib": {
+   "mb_per_s": 999.588,
+   "note": "capped",
+   "per_read_call_mb_per_s": 1271.43
+  },
+  "qd2_qd4_note": "coarse Python pacing/wall overhead makes those results limiter-confounded; not intrinsic queue scaling",
+  "safety": "2 physical cores affinity0-3, system reserve safe"
+ },
+ "unguarded_startup_failure_under_new_guard": {
+  "cache_mib": 3077,
+  "time_seconds": 1.6097,
+  "physical_read_write_peak_bytes_per_second": 1722305053,
+  "guard_cap_bytes_per_second": 1400000000,
+  "result": "own child terminated before tokens; no speed claim",
+  "rss_bytes": 735899648,
+  "private_bytes": 2532253696,
+  "gpu_global_bytes": 3398946816,
+  "gpu_baseline_bytes": 1520066560,
+  "note": "not full model peak; proves rate-controlled load/direct-I/O is required"
+ },
+ "trace_provenance": {
+  "invalid_comparative_trace": {
+   "file": "rx570_cache512_long256_2250.mct",
+   "sha256": "d0cc6b8f971457c4a4ae05af7e834d9d6985c6442778cf1358b0759fab174b9e",
+   "problem": "KarLexAI/Qwen4-35B-A3B-KLX-IQ1_S, not canonical fallback; use comparative only"
+  },
+  "actual_fallback_trace": {
+   "path": "results/boom_final/windows_streaming_rx570_20261212/pdh_server_moe_cache_trace.mct",
+   "sha256": "607c42358522ff47a60df4a6d1c263ecb47acaa5f69cddf57aae83e21980a38c",
+   "records": 2774,
+   "incomplete_tail_bytes": 32,
+   "expert_bytes": 1351680,
+   "n_expert_used": 8
+  }
+ },
+ "expert_cache_traffic_audit": {
+  "owner_pinned_group_whole_prefix_lru_mb_per_token": {
+   "1GiB": [
+    181.56,
+    147.06
+   ],
+   "2GiB": [
+    57.12,
+    82.81
+   ],
+   "3GiB": [
+    49.4,
+    65.69
+   ],
+   "4GiB": [
+    49.1,
+    59.02
+   ],
+   "5GiB": [
+    49.1,
+    55.42
+   ],
+   "interpretation": "per-token magnitudes; runtime worker v1 division by31 was retracted"
+  },
+  "coordinator_independent_simple_global_lru_decode_only": {
+   "1GiB": {
+    "miss_mb_per_token": 175.92917776889243,
+    "byte_hit_rate": 0.5932626949220312
+   },
+   "2GiB": {
+    "miss_mb_per_token": 90.75334090363855,
+    "byte_hit_rate": 0.7901839264294283
+   },
+   "3GiB": {
+    "miss_mb_per_token": 82.71135833666533,
+    "byte_hit_rate": 0.8087764894042383
+   },
+   "4GiB": {
+    "miss_mb_per_token": 80.74409916033586,
+    "byte_hit_rate": 0.8133246701319472
+   },
+   "5GiB": {
+    "miss_mb_per_token": 80.4198256697321,
+    "byte_hit_rate": 0.8140743702518992
+   }
+  },
+  "comparison": "independent simple LRU is worse than owner pinned simultaneous-group replay but same order; both exceed 14MB/token for useful cache sizes",
+  "best_owner_3to5gib_floor_mb_per_token": 49.1,
+  "best_floor_ratio_to_14mb_budget": 3.507142857142857,
+  "full_cold_expert_demand_mb_per_token": 432.5376,
+  "full_cold_demand_ratio_to_budget": 30.895542857142857,
+  "conclusion": "expert streaming is still a binding wall under v1. Cache sizing/policy alone cannot close the compulsory-miss floor; expert bytes must shrink at source, be resident-hot, or be amortized across multiple accepted tokens/sequences. Logical-not-physical, short single-request decode-focused trace, prefill/concurrency/MTP amplification unrepresented."
+ },
+ "fixed_trace_cache_bound": {
+  "formula_bytes": "6795362304 - 255*14000000 = 3225362304",
+  "mib": 3075.9451904296875,
+  "gib": 3.0038527250289917,
+  "boundary": "comparative KarLex trace only, necessary not sufficient; 3076MiB is the minimum integer MiB meeting this bound, 3077MiB is a conservative rounded diagnostic setting"
+ },
+ "memory_context_invariants": {
+  "independent_q4_kv_10x128Ki_gib": 7.03125,
+  "meaning": "full independent q4 KV alone exceeds the new6GiB VRAM gate before other data; memory is not solved",
+  "compute_buffer_current_cpu_graph_mib": {
+   "batch1_ubatch1": {
+    "4096": 2.75,
+    "32768": 21.2207,
+    "131072": 84.5489,
+    "1048576": 675.6114
+   },
+   "batch2048_ubatch512": {
+    "32768": 518.2708,
+    "131072": 545.5521,
+    "1048576": 2011.3333
+   }
+  }
+ },
+ "worker_lane_results": {
+  "quality_reopen": {
+   "artifact": "results/devin2/cascade/RESOURCE_RELAXATION_REOPEN_REVIEW.json",
+   "sha256": "e2ac9f1374883db606fc321d88879011d05a2322159a19e9cb6e34a8575373d6",
+   "verdict": "NO_QUALITY_BACKED_REOPEN"
+  },
+  "pager_corrected_v3": {
+   "artifact": "results/boom_final/qsa_packed_1797112337/pager_reevaluation_newcontract_v3.json",
+   "sha256": "8598a0172f6c47994ad4783a4ed9c4fd584ba287b14c3652e47fa889ebd20c8a",
+   "verdict": "cache sizing/policy cannot close compulsory floor; run labels corrected"
+  }
+ },
+ "updated_utc": "2026-12-13T10:58:06Z"
+}

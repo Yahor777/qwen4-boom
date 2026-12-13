@@ -98,3 +98,25 @@ def test_overlap_corrected_nonmatmul_floor_still_leaves_no_solver_survivors():
     counts = solver.survivor_counts_replacing_fixed_other(summary, 5_927_440)
     assert counts == {"70pct_2ms_other": 0, "60pct_2ms_other": 0, "70pct_8ms_other": 0}
 
+def test_contract_v1_6gib_profile_recomputes_owner_grid_counts():
+    rows = solver.evaluate_grid()
+    summary = solver.summarize_for_vram_cap(rows, solver.ACCEPTANCE_PROFILES["v1_20261213_6gib_1400MBps_provisional"]["vram_cap_bytes"])
+    assert summary["memory_primary_pass_count"] == 46744
+    assert summary["scan_pass_counts_conditioned_on_memory_primary"] == {
+        "ideal_scan_only": 33609,
+        "70pct_2ms_other": 2026,
+        "60pct_2ms_other": 96,
+        "70pct_8ms_other": 0,
+    }
+    assert summary["ten_x_1mi_memory_pass_count"] == 0
+    assert summary["ten_x_1mi_ideal_scan_pass_count"] == 0
+
+
+def test_contract_v1_actual_compute_buffer_sensitivity_counts():
+    rows = solver.evaluate_grid()
+    summary = solver.summarize_for_vram_cap(rows, solver.ACCEPTANCE_PROFILES["v1_20261213_6gib_1400MBps_provisional"]["vram_cap_bytes"])
+    cap = solver.ACCEPTANCE_PROFILES["v1_20261213_6gib_1400MBps_provisional"]["vram_cap_bytes"]
+    assert solver.survivor_count_with_vram_overhead_at_cap(summary, int(545.5521 * 1024**2), cap) == {"70pct_2ms_other": 1717, "60pct_2ms_other": 89}
+    assert solver.survivor_count_with_vram_overhead_at_cap(summary, int(675.6114 * 1024**2), cap) == {"70pct_2ms_other": 1572, "60pct_2ms_other": 80}
+    assert solver.survivor_count_with_vram_overhead_at_cap(summary, int(2011.3333 * 1024**2), cap) == {"70pct_2ms_other": 716, "60pct_2ms_other": 54}
+

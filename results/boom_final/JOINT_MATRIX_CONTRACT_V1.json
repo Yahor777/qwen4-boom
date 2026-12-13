@@ -1,0 +1,274 @@
+{
+ "schema": "qwen4boom.joint-matrix-contract-v1.v1",
+ "created_utc": "2026-12-13T10:55:27Z",
+ "status": "OLD_VS_NEW_RESOURCE_MATRIX_AND_DECISIVE_BUILD_PATH__NO_RELEASE_GO",
+ "acceptance_profiles": {
+  "v0_original_3gib_100MBps": {
+   "vram_cap_bytes": 3221225472,
+   "physical_io_bytes_per_accepted_token_at_100toks": 1000000,
+   "physical_io_bytes_per_second": 100000000
+  },
+  "v1_20261213_6gib_1400MBps_provisional": {
+   "vram_cap_bytes": 6442450944,
+   "physical_io_bytes_per_accepted_token_at_100toks": 14000000,
+   "physical_io_bytes_per_second": 1400000000
+  }
+ },
+ "solver_grid_comparison": {
+  "v0_original": {
+   "memory_primary_pass_count": 2986,
+   "scan_pass_counts_conditioned_on_memory_primary": {
+    "ideal_scan_only": 2557,
+    "70pct_2ms_other": 155,
+    "60pct_2ms_other": 15,
+    "70pct_8ms_other": 0
+   },
+   "ten_x_1mi_memory_pass_count": 0,
+   "ten_x_1mi_ideal_scan_pass_count": 0
+  },
+  "v1_contract": {
+   "memory_primary_pass_count": 46744,
+   "scan_pass_counts_conditioned_on_memory_primary": {
+    "ideal_scan_only": 33609,
+    "70pct_2ms_other": 2026,
+    "60pct_2ms_other": 96,
+    "70pct_8ms_other": 0
+   },
+   "ten_x_1mi_memory_pass_count": 0,
+   "ten_x_1mi_ideal_scan_pass_count": 0
+  },
+  "compute_buffer_sensitivity_v1": {
+   "0MiB": {
+    "70pct_2ms_other": 2026,
+    "60pct_2ms_other": 96
+   },
+   "300MiB": {
+    "70pct_2ms_other": 1917,
+    "60pct_2ms_other": 94
+   },
+   "545.5521MiB": {
+    "70pct_2ms_other": 1717,
+    "60pct_2ms_other": 89
+   },
+   "675.6114MiB": {
+    "70pct_2ms_other": 1572,
+    "60pct_2ms_other": 80
+   },
+   "800MiB": {
+    "70pct_2ms_other": 1495,
+    "60pct_2ms_other": 76
+   },
+   "2011.3333MiB": {
+    "70pct_2ms_other": 716,
+    "60pct_2ms_other": 54
+   }
+  },
+  "survivor_distribution_v1_70pct_2ms": {
+   "core_pct": [
+    [
+     40,
+     1188
+    ],
+    [
+     45,
+     743
+    ],
+    [
+     50,
+     95
+    ]
+   ],
+   "bank": [
+    [
+     4,
+     511
+    ],
+    [
+     8,
+     552
+    ],
+    [
+     16,
+     521
+    ],
+    [
+     32,
+     442
+    ]
+   ],
+   "width": [
+    [
+     128,
+     1029
+    ],
+    [
+     256,
+     666
+    ],
+    [
+     512,
+     331
+    ]
+   ],
+   "top_k": [
+    [
+     1,
+     866
+    ],
+    [
+     2,
+     641
+    ],
+    [
+     4,
+     387
+    ],
+    [
+     8,
+     132
+    ]
+   ],
+   "expert_block32_bytes": [
+    [
+     10,
+     1002
+    ],
+    [
+     18,
+     676
+    ],
+    [
+     34,
+     348
+    ]
+   ],
+   "kv_owners": [
+    [
+     1,
+     1104
+    ],
+    [
+     2,
+     743
+    ],
+    [
+     5,
+     179
+    ]
+   ],
+   "kv_block32_bytes": [
+    [
+     18,
+     1012
+    ],
+    [
+     34,
+     708
+    ],
+    [
+     64,
+     306
+    ]
+   ],
+   "index_block32_bytes": [
+    [
+     18,
+     1864
+    ],
+    [
+     34,
+     162
+    ]
+   ],
+   "ring": [
+    [
+     false,
+     888
+    ],
+    [
+     true,
+     1138
+    ]
+   ],
+   "ssm_gpu": [
+    [
+     true,
+     2026
+    ]
+   ]
+  },
+  "quality_relevant_subsets_v1_70pct_2ms": {
+   "no_ring": 888,
+   "owners_at_least2": 922,
+   "top8": 132,
+   "q8_experts": 348,
+   "width512": 331,
+   "core50": 95,
+   "core100": 0
+  },
+  "interpretation": "6GiB greatly expands arithmetic survivors and even leaves survivors after measured compute-buffer sensitivity, but these are still hypothetical resident representations, not constructed quality-backed models. 10x1Mi remains zero."
+ },
+ "actual_existing_weight_candidate": {
+  "model": "production fallback q3d6 hybrid PLE noNextn, unchanged weights",
+  "package_bytes": 19761910616,
+  "target_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+  "practical_memory_projection": {
+   "old_windows_dedicated_peak_gib_cache1024": 2.90419,
+   "cache_increase_mib": 2053,
+   "projected_peak_gib_cache3077_if_additive": 4.9090728125,
+   "headroom_to_6gib_gib": 1.0909271875000002,
+   "boundary": "projection assumes dedicated peak scales additively with cache allocation and unchanged short-context compute; not full system-wide attribution or long-context proof"
+  },
+  "why_this_is_best_runnable_path": "it uses existing verified weights and existing runtime path; increasing expert cache is a concrete memory-placement change rather than a speculative new model",
+  "known_failures_unresolved": [
+   "startup/decode physical I/O currently uncontrolled and exceeded1.4GB/s before tokens",
+   "expert logical miss floor remains about49MB/token even at3-5GiB cache on short trace, about3.5x over14MB before amplification",
+   "measured nonmatmul critical path leaves little/no timing margin",
+   "RAM/context memory at128Ki-1Mi and10 concurrent remains failed/marginal",
+   "BF16 near-noninferior quality already fails/unproven"
+  ]
+ },
+ "worker_quality_resource_reopen": {
+  "artifact": "results/devin2/cascade/RESOURCE_RELAXATION_REOPEN_REVIEW.json",
+  "sha256": "e2ac9f1374883db606fc321d88879011d05a2322159a19e9cb6e34a8575373d6",
+  "verdict": "NO_QUALITY_BACKED_REOPEN; no quality-backed full candidate was rejected purely by old resource gates"
+ },
+ "decisive_build_test_path": [
+  {
+   "step": 1,
+   "action": "integrate additive rate-control patch only after cloud compile/runtime validation; preserve exact canonical tree provenance and additive file manifest",
+   "blocker": "speed worker validation in progress"
+  },
+  {
+   "step": 2,
+   "action": "rebuild pinned Windows/Vulkan runtime on E: with exact provenance; do not use stale old build",
+   "command_hint": "build.ps1 with updated additive patch/provenance once integrated"
+  },
+  {
+   "step": 3,
+   "action": "run start.ps1 diagnostic profile: cache3077, q8K/f16V, dio, streamed experts, LLAMA_BOOM_IO_MAX_BPS=1400000000, guard enabled, affinity0-3, no unguarded mode",
+   "success_output": "server reaches first token without guard termination; collect io_rate_ledger, RSS/private/GPU/PDH"
+  },
+  {
+   "step": 4,
+   "action": "bounded real generation A/B cache1024 vs3077 at same prompt/seeds; report TTFT/decode/accepted tokens/physical read-write union, not aggregate throughput",
+   "decision": "if disk now passes but speed still low, bottleneck shifts to compute/expert miss latency; if startup exceeds time/memory, rate-control/chunking insufficient"
+  },
+  {
+   "step": 5,
+   "action": "only after generation works, evaluate whether hot-resident expert set or compact cold encoding can reduce the49MB/token logical miss floor; cache resizing alone is insufficient"
+  }
+ ],
+ "explicit_nonclaims": [
+  "no target generation has completed under v1 yet",
+  "no quality improvement is claimed",
+  "3077MiB cache is a diagnostic conservative setting, not proof of sufficiency",
+  "1.4GB/s SSD cap is provisional and must be calibrated separately",
+  "no candidate is RELEASE_GO"
+ ],
+ "worker_runtime_pager_v3": {
+  "artifact": "results/boom_final/qsa_packed_1797112337/pager_reevaluation_newcontract_v3.json",
+  "sha256": "8598a0172f6c47994ad4783a4ed9c4fd584ba287b14c3652e47fa889ebd20c8a"
+ },
+ "updated_utc": "2026-12-13T10:58:06Z"
+}

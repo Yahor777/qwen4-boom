@@ -23,6 +23,22 @@ VRAM_CAP_BYTES = 3 * 1024**3
 PACKAGE_CAP_BYTES = 20_000_000_000
 TIME_GATE_NS = 10_000_000
 
+# Versioned acceptance-resource profiles.  v0 is the original strict profile;
+# v1 is the owner contract update of 2026-12-13.  The scan-time bandwidth
+# profiles below remain theoretical sensitivity profiles, not measured target evidence.
+ACCEPTANCE_PROFILES = {
+    "v0_original_3gib_100MBps": {
+        "vram_cap_bytes": 3 * 1024**3,
+        "physical_io_bytes_per_accepted_token_at_100toks": 1_000_000,
+        "physical_io_bytes_per_second": 100_000_000,
+    },
+    "v1_20261213_6gib_1400MBps_provisional": {
+        "vram_cap_bytes": 6 * 1024**3,
+        "physical_io_bytes_per_accepted_token_at_100toks": 14_000_000,
+        "physical_io_bytes_per_second": 1_400_000_000,
+    },
+}
+
 CORE_PCTS = [40, 45, 50, 55, 60, 70, 80, 100]
 BANKS = [4, 8, 16, 32]
 WIDTHS = [128, 256, 512]
@@ -253,6 +269,54 @@ def mixed_memory(row, classes):
     }
 
 
+def memory_pass_at(row, scenario_name, vram_cap_bytes):
+    sc = row["scenarios"][scenario_name]
+    return sc["gpu_resident_bytes"] <= vram_cap_bytes and sc["host_resident_bytes"] <= RAM_CAP_BYTES
+
+
+def summarize_for_vram_cap(rows, vram_cap_bytes):
+    memory_primary = [
+        row for row in rows
+        if row["package_pass"] and all(memory_pass_at(row, name, vram_cap_bytes) for name in PRIMARY_SCENARIOS)
+    ]
+    profile_counts = {}
+    survivors = {}
+    for pname, profile in PROFILES.items():
+        good = []
+        for row in memory_primary:
+            times = {}
+            ok = True
+            for sname in PRIMARY_SCENARIOS:
+                sc = row["scenarios"][sname]
+                t = serial_time_ns(sc["gpu_scan_bytes_per_output"], sc["host_scan_bytes_per_output"], profile)
+                times[sname] = t
+                ok = ok and t <= TIME_GATE_NS
+            if ok:
+                r = dict(row)
+                r["times_ns"] = times
+                good.append(r)
+        profile_counts[pname] = len(good)
+        survivors[pname] = good
+    ten_x_1mi_memory = [
+        row for row in rows
+        if row["package_pass"] and memory_pass_at(row, "10x1Mi", vram_cap_bytes)
+    ]
+    ideal = PROFILES["ideal_scan_only"]
+    ten_x_1mi_ideal_scan = [
+        row for row in ten_x_1mi_memory
+        if serial_time_ns(row["scenarios"]["10x1Mi"]["gpu_scan_bytes_per_output"], row["scenarios"]["10x1Mi"]["host_scan_bytes_per_output"], ideal) <= TIME_GATE_NS
+    ]
+    return {
+        "total_configurations": len(rows),
+        "memory_primary_pass_count": len(memory_primary),
+        "scan_pass_counts_conditioned_on_memory_primary": profile_counts,
+        "ten_x_1mi_memory_pass_count": len(ten_x_1mi_memory),
+        "ten_x_1mi_ideal_scan_pass_count": len(ten_x_1mi_ideal_scan),
+        "survivors": survivors,
+        "memory_primary": memory_primary,
+    }
+
+
 def survivor_count_with_vram_overhead(rows, overhead_bytes):
     counts = {}
     for pname in ("70pct_2ms_other", "60pct_2ms_other"):
@@ -266,6 +330,29 @@ def survivor_count_with_vram_overhead(rows, overhead_bytes):
                 good += 1
         counts[pname] = good
     return counts
+
+
+def survivor_count_with_vram_overhead_at_cap(summary, overhead_bytes, vram_cap_bytes):
+    counts = {}
+    for pname in ("70pct_2ms_other", "60pct_2ms_other"):
+        good = 0
+        for row in summary["survivors"][pname]:
+            if all(
+                row["scenarios"][name]["gpu_resident_bytes"] + overhead_bytes <= vram_cap_bytes
+                and row["scenarios"][name]["host_resident_bytes"] <= RAM_CAP_BYTES
+                for name in PRIMARY_SCENARIOS
+            ):
+                good += 1
+        counts[pname] = good
+    return counts
+
+
+def compute_buffer_sensitivity_at_cap(summary, vram_cap_bytes):
+    out = {}
+    for mib in (0, 300, 545.5521, 675.6114, 800, 2011.3333):
+        overhead = int(mib * 1024**2)
+        out[f"{mib}MiB"] = survivor_count_with_vram_overhead_at_cap(summary, overhead, vram_cap_bytes)
+    return out
 
 
 def compute_buffer_sensitivity(rows):
@@ -339,6 +426,7 @@ def compact_census(census):
 
 
 def extended_summary(rows, summary):
+    summary_v1 = summarize_for_vram_cap(rows, ACCEPTANCE_PROFILES["v1_20261213_6gib_1400MBps_provisional"]["vram_cap_bytes"])
     survivors70 = summary["survivors"]["70pct_2ms_other"]
     survivors60 = summary["survivors"]["60pct_2ms_other"]
     required70 = [max(r["times_ns"].values()) / TIME_GATE_NS for r in survivors70]
@@ -361,6 +449,24 @@ def extended_summary(rows, summary):
         "schema": "qwen4boom.joint-constraint-solver-extended.v0",
         "status": "SENSITIVITY_AND_EVIDENCE_HOOKS_ONLY__NOT_ACCEPTANCE_MODEL",
         "compute_buffer_sensitivity_survivor_counts": compute_buffer_sensitivity(summary),
+        "acceptance_profile_comparison": {
+            "profiles": ACCEPTANCE_PROFILES,
+            "v0_original_3gib_100MBps": {
+                "memory_primary_pass_count": summary["memory_primary_pass_count"],
+                "scan_pass_counts_conditioned_on_memory_primary": summary["scan_pass_counts_conditioned_on_memory_primary"],
+                "ten_x_1mi_memory_pass_count": summary["ten_x_1mi_memory_pass_count"],
+                "ten_x_1mi_ideal_scan_pass_count": summary["ten_x_1mi_ideal_scan_pass_count"],
+                "compute_buffer_sensitivity_survivor_counts": compute_buffer_sensitivity_at_cap(summary, ACCEPTANCE_PROFILES["v0_original_3gib_100MBps"]["vram_cap_bytes"]),
+            },
+            "v1_20261213_6gib_1400MBps_provisional": {
+                "memory_primary_pass_count": summary_v1["memory_primary_pass_count"],
+                "scan_pass_counts_conditioned_on_memory_primary": summary_v1["scan_pass_counts_conditioned_on_memory_primary"],
+                "ten_x_1mi_memory_pass_count": summary_v1["ten_x_1mi_memory_pass_count"],
+                "ten_x_1mi_ideal_scan_pass_count": summary_v1["ten_x_1mi_ideal_scan_pass_count"],
+                "compute_buffer_sensitivity_survivor_counts": compute_buffer_sensitivity_at_cap(summary_v1, ACCEPTANCE_PROFILES["v1_20261213_6gib_1400MBps_provisional"]["vram_cap_bytes"]),
+                "note": "arithmetic memory/scan sensitivity only; the provisional 14MB physical I/O budget is not modeled by these fully-resident survivor equations",
+            },
+        },
         "measured_current_graph_compute_buffer_anchor": compute_probe,
         "survivor_counts_if_545p5521MiB_compute_buffer": survivor_count_with_vram_overhead(summary, int(545.5521 * 1024**2)),
         "calibrated_current_nonmatmul_sensitivity": {

@@ -1,0 +1,29 @@
+{
+ "artifact": "CORRECTED pager re-evaluation v2 under new contract - supersedes pager_reevaluation_newcontract.json division error",
+ "correction": {
+  "error": "divided owner per-round figures by 31 assuming round=31 tokens; independent analyze_moe_cache_oracle cross-check (1GiB LRU ~175.9MB/token ~= owner 181.56MB/round) proves each MCT1 decode round IS one token/layer pass - owner figures are already per-token",
+  "retraction": "the positive expert-streaming shift published 10 minutes earlier is RETRACTED in full"
+ },
+ "per_token_logical_misses_mb_corrected": {
+  "cold_compulsory": 80.796,
+  "cache_1GiB_LRU": 181.56,
+  "cache_1GiB_pinned": 147.06,
+  "cache_2GiB_LRU": 57.12,
+  "cache_2GiB_pinned": 82.81,
+  "cache_3GiB_LRU": 49.4,
+  "cache_3GiB_pinned": 65.69,
+  "cache_4GiB_LRU": 49.1,
+  "cache_5GiB_LRU": 49.1
+ },
+ "budget_evaluation_corrected": {
+  "budget_mb_per_accepted_token": 14,
+  "verdict": "expert streaming is NOT clear of budget: even best 3-5GiB LRU logical misses 49.1-49.4MB/token = ~3.5x OVER budget before physical amplification, write traffic and MTP verification amplification; 1GiB 13x over, 2GiB 4.1x over. Pinned grouping worse than LRU at >=2GiB. Diminishing returns beyond 3-4GiB (49.4->49.1) indicate a compulsory-miss floor at ~49MB/token under this trace - the trace working set simply does not fit any feasible cache",
+  "implication": "expert bytes per token must shrink at the source (compact/restructured representation, fewer unique experts per token, or quality-validated sharing) - cache sizing/policy alone cannot close a 3.5x gap to a floor that does not move with capacity",
+  "honest_caveats": [
+   "still logical-not-physical, short trace, single-request decode, no concurrency/prefill representation",
+   "floor may be trace-specific; production diverse routing could be worse, not better"
+  ]
+ },
+ "memory_ledger_vram6GiB": "unchanged from superseded artifact - ledger arithmetic was independent of the division error: 10x128Ki marginal-negative 6.20GiB before compute buffers even under quality-blocked one-owner CLA; binding walls: nonmatmul ~8ms compute, quality-blocked CLA/ring, concurrency KV, AND expert-miss floor 3.5x over budget",
+ "LABELING_SUPERSEDED": "v3 corrects field names: owner pairs are run1/run2 under the SAME whole-prefix weighted global LRU policy with pinned simultaneous group, all prefills included - not separate LRU/pinned policies; verdict unchanged"
+}

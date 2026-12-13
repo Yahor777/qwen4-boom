@@ -8,7 +8,7 @@ param(
     [int]$ContextPerSlot = 512,
     [int]$Threads = 4,
     [string]$GpuLayers = '99',
-    [int]$MoeCacheMiB = 1024,
+    [int]$MoeCacheMiB = 3077,
     [double]$MoeCacheCpuShare = 0.0,
     [string]$ApiKey,
     [switch]$CpuOnly,
@@ -22,9 +22,12 @@ param(
     [string]$CacheTypeK = 'q8_0',
     [string]$CacheTypeV = 'f16',
     [string]$LoadMode = 'dio',
+    [long]$IoMaxBps = 1400000000,
+    [long]$IoStageBytes = 8388608,
     [switch]$DisableStreamExperts,
     [switch]$AllowUnguarded,
     [string]$GuardOutputDir = 'E:\qwen4-boom-assistant\start_guard',
+    [string]$ExpectedAdditionalPatchSha256 = '',
     [string]$PhysicalDiskInstance = '2 E:'
 )
 
@@ -65,6 +68,12 @@ if ($buildInfo.pinned_sha -ne '59b716523f1ba73be12a9f0f51eb4c072b7fa523') { thro
 $patchShaOk = ($null -ne $buildInfo.patch_sha256) -and ($buildInfo.patch_sha256.ToLowerInvariant() -eq $expectedPatchSha256)
 if (-not $patchShaOk) { throw "Build-info patch sha256 mismatch: $($buildInfo.patch_sha256)" }
 if (-not $buildInfo.tree_exact_match) { throw 'Build-info does not certify exact canonical runtime tree match; refusing to start an unversioned diagnostic binary.' }
+if ($ExpectedAdditionalPatchSha256) {
+    if (-not $buildInfo.additional_patch_sha256 -or $buildInfo.additional_patch_sha256.ToLowerInvariant() -ne $ExpectedAdditionalPatchSha256.ToLowerInvariant()) { throw "Build-info additional patch sha256 mismatch: $($buildInfo.additional_patch_sha256)" }
+    if (-not $buildInfo.additional_tree_exact_match) { throw 'Build-info does not certify exact additional runtime tree match; refusing to start an unversioned diagnostic binary.' }
+} elseif ($buildInfo.additional_patch_sha256) {
+    throw "Build-info contains additional runtime patch $($buildInfo.additional_patch_sha256), but no -ExpectedAdditionalPatchSha256 was supplied; refusing unversioned additive provenance."
+}
 if (-not $buildInfo.llama_server_sha256) { throw 'Build-info missing llama_server_sha256.' }
 Test-FileSha256 -Path $LlamaServer -Expected $buildInfo.llama_server_sha256 -Label 'llama-server binary vs build-info'
 Write-Output "Canonical runtime source/binary provenance PASS (diagnostic only): patch=$expectedPatchSha256 server_sha256=$($buildInfo.llama_server_sha256)"
@@ -147,15 +156,26 @@ if ($streamExperts) {
     }
 }
 
+if ($IoMaxBps -gt 0) {
+    $env:LLAMA_BOOM_IO_MAX_BPS = "$IoMaxBps"
+} else {
+    Remove-Item Env:LLAMA_BOOM_IO_MAX_BPS -ErrorAction SilentlyContinue
+}
+if ($IoStageBytes -gt 0) {
+    $env:LLAMA_BOOM_IO_STAGE_BYTES = "$IoStageBytes"
+} else {
+    Remove-Item Env:LLAMA_BOOM_IO_STAGE_BYTES -ErrorAction SilentlyContinue
+}
+
 Write-Output "STARTING_QWEN4_BOOM_FINAL_CANDIDATE profile=$($profile.profile_id) status=$($profile.status)"
 Write-Output "parallel=$Parallel context_per_slot=$ContextPerSlot total_context=$totalContext gpu_layers=$GpuLayers port=$Port threads=$Threads batch=$Batch ubatch=$MicroBatch"
-Write-Output "load_mode=$LoadMode stream_experts=$streamExperts moe_cache_mib=$MoeCacheMiB cache_k=$CacheTypeK cache_v=$CacheTypeV guarded=$(-not $AllowUnguarded)"
+Write-Output "load_mode=$LoadMode stream_experts=$streamExperts moe_cache_mib=$MoeCacheMiB io_max_bps=$IoMaxBps io_stage_bytes=$IoStageBytes cache_k=$CacheTypeK cache_v=$CacheTypeV guarded=$(-not $AllowUnguarded)"
 if ($CacheTypeK -ne 'f16' -or $CacheTypeV -ne 'f16') {
     Write-Output 'cache quantization reduces memory but has nonzero production distribution change and unproven quality ranking; it is not production-lossless or RELEASE_GO evidence'
 }
 Write-Output "mtp_mode=$(if ($EnableMtp) { $mtpMode } else { 'disabled' }) spec_n_max=$SpecDraftNMax adaptive=$(-not $DisableAdaptiveMtp)"
 Write-Output 'Accepted-token speed is the only valid generation speed measure; rejected speculative drafts are not output.'
-Write-Output 'This is a guarded diagnostic fallback, not RELEASE_GO. Physical disk guard max is 3,221,225,472 B/s diagnostic headroom, NOT the strict 100,000,000 B/s acceptance gate. Press Ctrl+C for graceful shutdown.'
+Write-Output 'This is a guarded diagnostic fallback, not RELEASE_GO. Acceptance profile v1 diagnostic: VRAM cap 6 GiB and provisional physical SSD cap 1,400,000,000 B/s. Press Ctrl+C for graceful shutdown.'
 
 if ($AllowUnguarded) {
     Write-Output 'WARNING: running llama-server without the resource guard because -AllowUnguarded was explicitly passed.'
@@ -170,6 +190,7 @@ $pythonCmd = Get-Command python.exe -ErrorAction SilentlyContinue
 if (-not $pythonCmd) { $pythonCmd = Get-Command python -ErrorAction SilentlyContinue }
 if (-not $pythonCmd) { throw 'python not found in PATH; required for the resource guard. Pass -AllowUnguarded only if you intentionally accept the risk.' }
 New-Item -ItemType Directory -Force $GuardOutputDir | Out-Null
+$env:LLAMA_BOOM_IO_RATE_LEDGER = Join-Path $GuardOutputDir 'io_rate_ledger.json'
 
 $guardArgs = @(
     $guardScript,
@@ -178,14 +199,14 @@ $guardArgs = @(
     '--estimated-rss-bytes', '2147483648',
     '--max-rss-bytes', '2147483648',
     '--use-windows-job',
-    '--windows-job-memory-bytes', '8589934592',
+    '--windows-job-memory-bytes', '5905580032',
     '--min-system-available-bytes', '5368709120',
     '--min-disk-free-bytes', '42949672960',
     '--affinity', '0,1,2,3',
     '--sample-ms', '250'
 )
 if ($PhysicalDiskInstance) {
-    $guardArgs += @('--physical-disk-instance', $PhysicalDiskInstance, '--max-physical-disk-bps', '3221225472')
+    $guardArgs += @('--physical-disk-instance', $PhysicalDiskInstance, '--max-physical-disk-bps', "$IoMaxBps")
 }
 $guardArgs += @('--keep-created-files', '--', $LlamaServer)
 $guardArgs += $serverArgs
