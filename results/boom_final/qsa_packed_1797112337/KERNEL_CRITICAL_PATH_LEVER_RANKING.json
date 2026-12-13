@@ -1,0 +1,67 @@
+{
+ "artifact": "KERNEL_CRITICAL_PATH_LEVER_RANKING.json",
+ "scope": "design/ranking review of exactness-preserving runtime/kernel levers beyond I/O overlap, tied to speed worker decomposition: total ~62.4ms/output kernel-ish; expert matmul 14.32, elementwise/copy/runtime 14.13, attention 8.51, HC 7.65, output head 4.21; no implementation, no measurement duplication",
+ "framing_facts": "cloud diagnostic per-output wall 311ms is read-dominated (222ms io wait) but zero-byte floor leaves ~62ms kernel path; owner target needs kernel path reduction independent of byte levers. at owner shape t2/b2/ub2 activations are tiny -> elementwise/copy cost is LAUNCH/dispatch-bound not memory-traffic-bound; this inverts the usual lever ordering",
+ "levers_ranked": [
+  {
+   "rank": 1,
+   "lever": "elementwise-chain fusion / dispatch consolidation",
+   "upper_bound_ms": 14.13,
+   "mechanism": "rmsnorm/residual/swiglu/rope/copy chains currently dispatch one shader per op per layer; at ub2 each dispatch is microseconds of work with fixed launch cost. fusing chains into multi-op shaders attacks both launch overhead AND the small activation traffic. EXPECTED capture 30-60% of bucket = 4-8ms/output",
+   "exactness": "pointwise ops fuse bit-exactly (same per-element op order); reduction ops (rmsnorm) keep deterministic order per shape - verify against fixture hash, expected exact",
+   "rx570_risk": "LOW-MEDIUM - pure shader work, no new instructions; risk is tuning not correctness; GCN wave64 needs occupancy check but memory footprint tiny",
+   "size": "moderate-large: ggml vulkan fusion infrastructure or graph-level multi-op nodes 300-600 lines + per-chain shaders",
+   "validation": "fixture token equality + per-op bitwise intermediate diff on diagnostic shapes"
+  },
+  {
+   "rank": 2,
+   "lever": "HC-path consolidation",
+   "upper_bound_ms": 7.65,
+   "mechanism": "qwen4exp-specific hc machinery (indexer/compress/inject chain) is a dense series of small matmuls and copies per layer; candidates: fuse inject copies into parent matmul epilogues, precompute static index arithmetic once per ubatch instead of per layer-op, fp16 intermediate layout matching to avoid conversion copies. capture potential 30-50% = 2.5-4ms",
+   "exactness": "copy elimination is bit-exact by construction; matmul epilogue fusion reorders nothing mathematically - validate",
+   "rx570_risk": "LOW - same shader classes",
+   "size": "moderate 200-400 lines mostly in qwen4exp graph + vulkan epilogue plumbing",
+   "validation": "fixture equality + hc-intermediate bitwise diff"
+  },
+  {
+   "rank": 3,
+   "lever": "flash-attention shader tuning for tiny-batch decode",
+   "upper_bound_ms": 8.51,
+   "mechanism": "at ub2 decode the FA kernel processes handful of query rows against long KV; work decomposition across wavefronts is likely imbalanced on GCN (wave64). split-KV / work-stealing variants and head-dim unrolling can capture 20-40% = 2-3.5ms. EXACTNESS NOTE: split-KV changes reduction ORDER - bitwise different though mathematically same; passes token-equality almost always but violates strict bitwise exactness - flag as exactness-adjacent, requires explicit program decision",
+   "exactness": "NOT bitwise-guaranteed if reduction reordered; exact only if tiling keeps per-row reduction order intact (possible with careful decomposition)",
+   "rx570_risk": "MEDIUM - occupancy tuning is device-specific, T4 numbers non-transferable, needs owner measurement",
+   "size": "200-400 lines shader variants",
+   "validation": "token equality suite + owner-shape timing"
+  },
+  {
+   "rank": 4,
+   "lever": "expert matmul VRAM bandwidth path",
+   "upper_bound_ms": 14.32,
+   "mechanism": "memory-bound on bank-resident payloads; NOTHING exactness-preserving reduces these bytes - they are the weights. only lever is payload reduction (quality lane) or better overlap with reads (already parallel-read). mmq quantized-matmul pipelines reduce dequant overhead but bytes dominate at these sizes",
+   "exactness": "n/a",
+   "rx570_risk": "n/a",
+   "size": "not applicable",
+   "validation": "n/a - listed for completeness to close the bucket"
+  },
+  {
+   "rank": 5,
+   "lever": "output head",
+   "upper_bound_ms": 4.21,
+   "mechanism": "full-vocab matmul per token is mathematically required for sampling exactness; no exactness-preserving reduction exists at fixed vocab. IGNORE",
+   "exactness": "n/a",
+   "rx570_risk": "n/a",
+   "size": "n/a",
+   "validation": "n/a"
+  }
+ ],
+ "cross_cutting": {
+  "highest_value_diagnostic": "elementwise/copy/runtime 14.13ms is a BUCKET not a mechanism - next-level per-opcode attribution (vulkan per-op timing already partially wired in shape-names patch) should decompose it before shader investment; without it fusion targets are guessed",
+  "submission_batching": "verify ggml vulkan submits one command buffer per graph not per op - if per-op, submission consolidation is the single cheapest large win and should be checked first in source"
+ },
+ "explicitly_rejected": [
+  "quantize output head / dense weights - violates exactness",
+  "reduce attention precision - violates exactness",
+  "larger ubatch - owner shape fixed by contract"
+ ],
+ "limitations": "design ranking from published decomposition without new measurements; upper bounds assume complete elimination which never happens; capture estimates are engineering judgment not measurements"
+}
