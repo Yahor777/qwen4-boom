@@ -35,17 +35,30 @@ Observed scaling:
 - `system_read_request_bytes` почти совпадают с logical read bytes; это syscall request accounting, не proof of physical device sectors.
 - max RSS в instrumented rows около `726 MiB`, плюс pinned stage `2 * 1,050,112 B`; cloud measurement only.
 
+
+## n128 extension, byte/hit-miss only
+
+После первого packaging был выполнен longer instrumented probe `n_predict=128` (`harness/run_cache_n128_stats.py`). stdout hash снова identical для всех cache sizes. Timing в этой таблице instrumented и не является clean speed row; важны bytes/hit/miss. Деление использует 127 eval output tokens и всё ещё включает prompt/cold start, но cold-start dilution лучше, чем у n32.
+
+| cache MiB | stdout exact | expert stream bytes | stream MB/output approx | hit rate ubatch<=8 | misses |
+|---:|:---:|---:|---:|---:|---:|
+| 1024 | yes | 18,385,551,360 | 144.77 | 67.25% | 13602 |
+| 2048 | yes | 5,320,212,480 | 41.89 | 90.52% | 3936 |
+| 3072 | yes | 4,168,581,120 | 32.82 | 92.57% | 3084 |
+
+Главное изменение интерпретации: n32 short-run был сильно cold dominated. В этом longer simple-arithmetic workload cache2048/3072 достигают `41.9/32.8 MB/output`, близко к ранее обсуждавшемуся порядку десятков MB/forward, но всё ещё выше owner budget `14 MB/accepted output` примерно в `2.3-3.0x`. Это не natural-text evidence: output простого arithmetic prompt может быть unusually repetitive/cache-friendly. cache1024 остаётся намного хуже (`144.8 MB/output`).
+
 ## Интерпретация
 
 1. cache1024 runnable и значительно медленнее из-за expert miss bytes.
 2. cache2048 даёт главный выигрыш для этого workload; cache3072 почти не уменьшает bytes дальше, но добавляет примерно 1 GiB GPU memory per extra cache GiB в measured T4 process memory.
-3. Даже при cache3072 short-run expert stream остаётся около `98 MB/generated output`, что несовместимо с owner target `14 MB/accepted output` без уменьшения активных expert bytes/amplification или повышения reuse.
+3. n32 short-run при cache3072 даёт около `98 MB/generated output` из-за cold-start; longer n128 simple workload снижается до `32.8 MB/output`, но всё равно остаётся выше owner target `14 MB/accepted output` без уменьшения активных expert bytes/amplification или повышения reuse.
 4. Поскольку QD2 parallel-read под paced cap ранее почти не помогал, следующий bottleneck — не queue depth, а hit ratio/layout/activation reuse и реальный размер читаемого payload на expert.
 
 ## Limitations
 
 - Нет RX570/Windows/owner-PC claim.
-- Короткий cold workload `2+2=`, 32 output tokens; нельзя использовать как long-run steady-state floor.
+- Основная матрица короткая (`n32`) и cold dominated; n128 extension лучше, но это всё ещё один simple arithmetic greedy workload, не long-run natural-text steady-state floor.
 - Промпт и cold-start включены в hit/miss/bytes; prompt-only 4 tokens, но cold cache effect существенен.
 - Instrumented resource rows не использовать для скорости из-за diagnostic hashing; uninstrumented rows exact same stdout и предназначены для timing.
 - `cache3072` peak T4 process memory `4859 MiB` не доказывает fit на RX570; это только cloud accounting.
