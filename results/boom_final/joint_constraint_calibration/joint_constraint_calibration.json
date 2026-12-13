@@ -1,0 +1,638 @@
+{
+  "schema": "qwen4boom.joint-constraint-calibration.v1",
+  "created_utc": "2026-12-13T10:08:16Z",
+  "status": "MEASURED_CLOUD_T4_COEFFICIENTS_AND_ARITHMETIC__NOT_RX570_OR_QUALITY_PROOF",
+  "source_artifacts": {
+    "results/boom_final/production_vulkan_perf/dense_runtime_roofline.json": "0f9560b4b5faff029eae76c702af27243d66566cd2d207741b2a026e543763de",
+    "results/boom_final/production_vulkan_perf/nonmatmul_fusion_priorities.json": "db378d1045a5ab0fba58b9da21cadabe217bc4e47f4f62f2cb4fa66d4c3994eb",
+    "results/boom_final/production_vulkan_perf/moe_cache_timing_stream_greedy_n32.json": "e65490d2af23cc66b840395e4e82a02024fc3b223b8e61afa18b660d94a6465c",
+    "results/boom_final/production_vulkan_perf/moe_cache_timing_hostcache_greedy_n32.json": "e4bcc5834eb62695bcf84f1fd74019e3cc2707f30620045bdf52eb6d87012741",
+    "results/boom_final/cold_pager_payload_crosscheck/payload_pager_crosscheck_summary.json": "72ecb2393fad4ae2d5eaa5ca29c75833f9a64e7e0c4e9625c6cc52b491d6de6b",
+    "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/ple_direct_rows_incremental_cost.json": "4a5c676c506c5bf069096ebea378398c43f7c17ee478a8639dba0e9b9d36866e",
+    "results/boom_final/graph_fusion_analysis/scale_fusion_perf_comparison.json": "c958126abe008e176232a73fef43832742a828ff80c8b5a74bfa7baab3d6aee2",
+    "results/boom_final/graph_fusion_analysis/gdn_qk_scale/gdn_scale_perf_grouped.json": "29ae05001b09fb31efaba1decdc32d7303641266303e7700de6d4a533db1d81c",
+    "results/boom_final/joint_constraint_calibration/direct_io_latency_probe.json": "990d2351412701458e7a9d67bb4daa73cba1b13242874c3c1a2ebe74d6313a10",
+    "results/boom_final/joint_constraint_calibration/joint_constraint_solver_manifest_reference.json": "887989c060fe8449c4baee5024ca3fc0024fea84b65ae93b2c0cd88f0442b068",
+    "results/boom_final/context_scaling/ctx16k/run.err": "8c1528e4d61eea15a8f2effb8421b2711a944c5039cd82bc00c49a2bc5570b48",
+    "results/boom_final/context_scaling/ctx16k/run_meta.json": "996b5afe280655cf8113040fc4b17cf1689a2ed0194083ea23c08ac49af73451",
+    "results/boom_final/context_scaling/ctx16k/decode_summary.json": "810b064e7f75c4ce0123e2ef7019277aadab5b0c478a27eb7d6d3de8ef720716",
+    "results/boom_final/context_scaling/ctx32k/run.err": "a7f1b8bafdc013d19a8b83179a02682f637d7a0f05ebdbc2a934d19e4936ed67",
+    "results/boom_final/context_scaling/ctx32k/run_meta.json": "f64c5b53ca3529818396fd20cb3ba0636239f1a4f97ee05eadb23725bf0c9b0a",
+    "results/boom_final/context_scaling/ctx32k/decode_summary.json": "c485fe767c6a4bb69cebec56d4a94e59f2d1b039c8f2eb5119bc725dfdca67a3",
+    "results/boom_final/context_scaling/ctx32k/resources.json": "b585bb38bfb4ab5b2fa5485fafc03daa844acff0f6dc89459f3c07eee2a43eae",
+    "results/boom_final/context_scaling/ctx4k/run.err": "3617388c5922bd56ac3d43d95d230d86d2a33e8624d0a48618a24195f8e13107",
+    "results/boom_final/context_scaling/ctx4k/run_meta.json": "810d3d239161c65761c0fcbdaa74b0ddff74e8c2db691626ee023fa1c304cc08",
+    "results/boom_final/context_scaling/ctx4k/decode_summary.json": "e3ecddf3b0591e8bb0e9b7ec9d8ba9efad3255023a511a0b7c13523b486bd608",
+    "results/boom_final/context_scaling/ctx512/run.err": "6c51d3fbf9bf47b41972dfb890fe10b418324c0953a3584aa81dc0d7e84fe1ee",
+    "results/boom_final/context_scaling/ctx512/run_meta.json": "ebc3e929d44a8c26e0aa61d9466bb0471e9a6920823264266b166da10b803bb1",
+    "results/boom_final/context_scaling/ctx512/decode_summary.json": "2055eccf78673175b38d93cec89348daeba518a1481f07354bcbcdd4205910c1"
+  },
+  "dense_matmul_coefficients": [
+    {
+      "op": "MUL_MAT_VEC q4_K m=12288 n=1 k=2048",
+      "label": "attn_qkv_gate",
+      "bytes_per_token": 424673280,
+      "median_us_per_token": 2061.856,
+      "effective_gib_per_s": 191.82125837109862,
+      "effective_decimal_gb_per_s": 205.9665078453587
+    },
+    {
+      "op": "MUL_MAT_VEC q6_K m=2048 n=1 k=4096",
+      "label": "ssm_out",
+      "bytes_per_token": 206438400,
+      "median_us_per_token": 1865.5040000000004,
+      "effective_gib_per_s": 103.06101846337502,
+      "effective_decimal_gb_per_s": 110.66092594816197
+    },
+    {
+      "op": "MUL_MAT_VEC q6_K m=8192 n=1 k=256",
+      "label": "hc_down_inject_pair",
+      "bytes_per_token": 181043200,
+      "median_us_per_token": 1845.7759999999998,
+      "effective_gib_per_s": 91.3489064440241,
+      "effective_decimal_gb_per_s": 98.0851414256118
+    },
+    {
+      "op": "MUL_MAT_VEC q5_K m=248320 n=1 k=2048",
+      "label": "output_head",
+      "bytes_per_token": 349634560,
+      "median_us_per_token": 1471.9850000000001,
+      "effective_gib_per_s": 221.21323151645566,
+      "effective_decimal_gb_per_s": 237.5258987014134
+    },
+    {
+      "op": "MUL_MAT_VEC f32 m=256 n=1 k=2048",
+      "label": "router_projection",
+      "bytes_per_token": 83886080,
+      "median_us_per_token": 527.392,
+      "effective_gib_per_s": 148.1345943814089,
+      "effective_decimal_gb_per_s": 159.05830956859415
+    }
+  ],
+  "ssm_coefficients": {
+    "full_recurrent_state_bytes_per_sequence": 62914560,
+    "read_plus_write_bytes_per_token_lower_bound": 125829120,
+    "solver_conservative_ssm_bytes_per_sequence": 66165146,
+    "solver_read_plus_write_bytes_per_token": 132330292,
+    "measured_gated_delta_net_us_per_token_by_context": {
+      "256": 804.7040000000001,
+      "3584": 801.5999999999999,
+      "14080": 952.2560000000001,
+      "28160": 796.3200000000003
+    },
+    "measured_effective_state_rw_decimal_gb_per_s_range": [
+      132.1379124941192,
+      158.0132610006027
+    ],
+    "measured_state_rw_decimal_gb_per_s_by_context": {
+      "256": 156.36696226190003,
+      "3584": 156.9724550898204,
+      "14080": 132.1379124941192,
+      "28160": 158.0132610006027
+    },
+    "additional_ssm_conv_us_short_context": 162.88,
+    "additional_set_rows_us_short_context": 123.072
+  },
+  "context_scaling_current_implementation": {
+    "method": "median of final 3 decode forwards per run; Vulkan perf logger, streamed-expert diagnostic build, polarislike controls; linear fit is descriptive over measured padded positions, not a proof of asymptotic behavior",
+    "rows": [
+      {
+        "label": "ctx512",
+        "effective_context_positions": 256,
+        "total_us": 23428.86199999999,
+        "flash_attn": 261.824,
+        "lightning_indexer": 120.09599999999999,
+        "get_rows": 336.54400000000004,
+        "gated_delta_net": 804.7040000000001,
+        "ssm_conv": 162.88,
+        "set_rows": 123.072,
+        "cpy": 347.58399999999995
+      },
+      {
+        "label": "ctx4k",
+        "effective_context_positions": 3584,
+        "total_us": 24015.268,
+        "flash_attn": 585.184,
+        "lightning_indexer": 118.624,
+        "get_rows": 451.52000000000015,
+        "gated_delta_net": 801.5999999999999,
+        "ssm_conv": 168.16,
+        "set_rows": 126.75200000000001,
+        "cpy": 342.33599999999996
+      },
+      {
+        "label": "ctx16k",
+        "effective_context_positions": 14080,
+        "total_us": 29612.856000000003,
+        "flash_attn": 1219.808,
+        "lightning_indexer": 207.936,
+        "get_rows": 948.6399999999999,
+        "gated_delta_net": 952.2560000000001,
+        "ssm_conv": 204.64,
+        "set_rows": 159.80800000000002,
+        "cpy": 389.216
+      },
+      {
+        "label": "ctx32k",
+        "effective_context_positions": 28160,
+        "total_us": 25586.752,
+        "flash_attn": 1146.8480000000002,
+        "lightning_indexer": 266.36799999999994,
+        "get_rows": 1201.664,
+        "gated_delta_net": 796.3200000000003,
+        "ssm_conv": 165.21599999999998,
+        "set_rows": 129.40800000000002,
+        "cpy": 348.25600000000003
+      }
+    ],
+    "fits": {
+      "total_us": {
+        "intercept_us": 24514.909966629733,
+        "slope_us_per_context_token": 0.0994812962995018,
+        "max_abs_residual_us": 3697.2493814732843,
+        "points": [
+          [
+            256,
+            23428.86199999999
+          ],
+          [
+            3584,
+            24015.268
+          ],
+          [
+            14080,
+            29612.856000000003
+          ],
+          [
+            28160,
+            25586.752
+          ]
+        ]
+      },
+      "flash_attn": {
+        "intercept_us": 447.73879147050667,
+        "slope_us_per_context_token": 0.030874757684851848,
+        "max_abs_residual_us": 337.3526203267793,
+        "points": [
+          [
+            256,
+            261.824
+          ],
+          [
+            3584,
+            585.184
+          ],
+          [
+            14080,
+            1219.808
+          ],
+          [
+            28160,
+            1146.8480000000002
+          ]
+        ]
+      },
+      "lightning_indexer": {
+        "intercept_us": 113.25640985876488,
+        "slope_us_per_context_token": 0.005642325533093324,
+        "max_abs_residual_us": 15.235646635281142,
+        "points": [
+          [
+            256,
+            120.09599999999999
+          ],
+          [
+            3584,
+            118.624
+          ],
+          [
+            14080,
+            207.936
+          ],
+          [
+            28160,
+            266.36799999999994
+          ]
+        ]
+      },
+      "get_rows": {
+        "intercept_us": 368.27689615065094,
+        "slope_us_per_context_token": 0.03179818609803378,
+        "max_abs_residual_us": 132.6446435890333,
+        "points": [
+          [
+            256,
+            336.54400000000004
+          ],
+          [
+            3584,
+            451.52000000000015
+          ],
+          [
+            14080,
+            948.6399999999999
+          ],
+          [
+            28160,
+            1201.664
+          ]
+        ]
+      },
+      "gated_delta_net": {
+        "intercept_us": 832.3221489891997,
+        "slope_us_per_context_token": 0.0005553690113542057,
+        "max_abs_residual_us": 112.11425533093313,
+        "points": [
+          [
+            256,
+            804.7040000000001
+          ],
+          [
+            3584,
+            801.5999999999999
+          ],
+          [
+            14080,
+            952.2560000000001
+          ],
+          [
+            28160,
+            796.3200000000003
+          ]
+        ]
+      },
+      "ssm_conv": {
+        "intercept_us": 172.6957252838549,
+        "slope_us_per_context_token": 0.00021946829133204037,
+        "max_abs_residual_us": 28.854161174189954,
+        "points": [
+          [
+            256,
+            162.88
+          ],
+          [
+            3584,
+            168.16
+          ],
+          [
+            14080,
+            204.64
+          ],
+          [
+            28160,
+            165.21599999999998
+          ]
+        ]
+      },
+      "set_rows": {
+        "intercept_us": 130.61566325117698,
+        "slope_us_per_context_token": 0.0003597514538908894,
+        "max_abs_residual_us": 24.127036278039327,
+        "points": [
+          [
+            256,
+            123.072
+          ],
+          [
+            3584,
+            126.75200000000001
+          ],
+          [
+            14080,
+            159.80800000000002
+          ],
+          [
+            28160,
+            129.40800000000002
+          ]
+        ]
+      },
+      "cpy": {
+        "intercept_us": 352.9680553863196,
+        "slope_us_per_context_token": 0.0003368007477153174,
+        "max_abs_residual_us": 31.505790085848787,
+        "points": [
+          [
+            256,
+            347.58399999999995
+          ],
+          [
+            3584,
+            342.33599999999996
+          ],
+          [
+            14080,
+            389.216
+          ],
+          [
+            28160,
+            348.25600000000003
+          ]
+        ]
+      }
+    },
+    "dense_kv_scan_per_point": [
+      {
+        "effective_context_positions": 256,
+        "assumed_f16_dense_kv_bytes_per_token_10_layers": 2621440,
+        "flash_attn_us": 261.824,
+        "apparent_effective_decimal_gb_per_s": 10.012221950623319
+      },
+      {
+        "effective_context_positions": 3584,
+        "assumed_f16_dense_kv_bytes_per_token_10_layers": 36700160,
+        "flash_attn_us": 585.184,
+        "apparent_effective_decimal_gb_per_s": 62.71559031005633
+      },
+      {
+        "effective_context_positions": 14080,
+        "assumed_f16_dense_kv_bytes_per_token_10_layers": 144179200,
+        "flash_attn_us": 1219.808,
+        "apparent_effective_decimal_gb_per_s": 118.19827382670059
+      },
+      {
+        "effective_context_positions": 28160,
+        "assumed_f16_dense_kv_bytes_per_token_10_layers": 288358400,
+        "flash_attn_us": 1146.8480000000002,
+        "apparent_effective_decimal_gb_per_s": 251.43558693043886
+      }
+    ]
+  },
+  "nonmatmul_critical_path": {
+    "measured_current_ms_per_token": 7.9937759999999995,
+    "class_medians_us_per_token": {
+      "matmul_or_expert_matmul": 15854.91,
+      "elementwise_norm_or_hc_potentially_fusible": 4799.968,
+      "copy_or_layout": 1013.504,
+      "recurrent_state": 986.72,
+      "attention_or_sparse_index": 571.808,
+      "routing_or_sampler": 447.904,
+      "other": 176.0
+    },
+    "solver_fixed_other_ms": 2.0,
+    "excess_over_solver_ms": 5.9937759999999995,
+    "validated_fusion_direct_category_reduction_ms_estimate": 0.5078079999999999,
+    "validated_fusion_total_upper_reduction_ms_diagnostic": 0.7874569999999985,
+    "remaining_nonmatmul_after_direct_category_fusion_ms_estimate": 7.485968,
+    "remaining_excess_after_direct_category_fusion_ms": 5.485968,
+    "interpretation": "even optimistic use of the two validated fusion deltas leaves several ms/token above the solver 2 ms other allowance; additional architectural overlap/fusion is required"
+  },
+  "ssd_pcie_cache_coefficients": {
+    "source": "moe_cache_timing_stream_greedy_n32.json, 32 greedy tokens, cloud Linux direct-I/O, diagnostic",
+    "logical_expert_read_bytes_per_token": 182392320.0,
+    "read_requests_per_token": 267.46875,
+    "stream_read_ms_per_token": 326.21750171875,
+    "stream_read_ms_per_request": 1.219647161467461,
+    "logical_stream_read_decimal_gb_per_s": 0.5591126136366846,
+    "cache_lookup_ms_per_token_stream": 405.0548565,
+    "cache_lookup_ms_per_token_hostcache": 48.05527825,
+    "expert_upload_submit_ms_per_token_stream": 74.606761375,
+    "expert_upload_submit_ms_per_request": 0.278936366865288,
+    "independent_o_direct_probe": {
+      "schema": "qwen4boom.direct-io-latency-probe.v1",
+      "hardware": "linux cloud VM, not RX570 target",
+      "read_file": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+      "reads": [
+        {
+          "size_bytes": 4096,
+          "pattern": "rotating_offset",
+          "iters": 100,
+          "avg_ms": 0.106296,
+          "min_ms": 0.078972,
+          "max_ms": 0.355406,
+          "decimal_gb_per_s": 0.039
+        },
+        {
+          "size_bytes": 4096,
+          "pattern": "random_offset",
+          "iters": 100,
+          "avg_ms": 0.105635,
+          "min_ms": 0.07865,
+          "max_ms": 0.171026,
+          "decimal_gb_per_s": 0.039
+        },
+        {
+          "size_bytes": 65536,
+          "pattern": "rotating_offset",
+          "iters": 100,
+          "avg_ms": 0.235366,
+          "min_ms": 0.128307,
+          "max_ms": 0.470203,
+          "decimal_gb_per_s": 0.278
+        },
+        {
+          "size_bytes": 65536,
+          "pattern": "random_offset",
+          "iters": 100,
+          "avg_ms": 0.306102,
+          "min_ms": 0.182166,
+          "max_ms": 1.030247,
+          "decimal_gb_per_s": 0.214
+        },
+        {
+          "size_bytes": 1048576,
+          "pattern": "rotating_offset",
+          "iters": 30,
+          "avg_ms": 1.178458,
+          "min_ms": 0.824923,
+          "max_ms": 2.528874,
+          "decimal_gb_per_s": 0.89
+        },
+        {
+          "size_bytes": 1048576,
+          "pattern": "random_offset",
+          "iters": 30,
+          "avg_ms": 0.99969,
+          "min_ms": 0.771983,
+          "max_ms": 1.35925,
+          "decimal_gb_per_s": 1.049
+        },
+        {
+          "size_bytes": 1351680,
+          "pattern": "rotating_offset",
+          "iters": 30,
+          "avg_ms": 1.547287,
+          "min_ms": 0.913844,
+          "max_ms": 3.915032,
+          "decimal_gb_per_s": 0.874
+        },
+        {
+          "size_bytes": 1351680,
+          "pattern": "random_offset",
+          "iters": 30,
+          "avg_ms": 1.329475,
+          "min_ms": 0.911495,
+          "max_ms": 3.100909,
+          "decimal_gb_per_s": 1.017
+        }
+      ],
+      "writes": [
+        {
+          "size_bytes": 4096,
+          "iters": 100,
+          "avg_ms": 0.054252,
+          "min_ms": 0.043134,
+          "max_ms": 0.549018,
+          "decimal_gb_per_s": 0.075
+        },
+        {
+          "size_bytes": 65536,
+          "iters": 100,
+          "avg_ms": 0.10703,
+          "min_ms": 0.079489,
+          "max_ms": 1.071264,
+          "decimal_gb_per_s": 0.612
+        },
+        {
+          "size_bytes": 1048576,
+          "iters": 30,
+          "avg_ms": 0.882262,
+          "min_ms": 0.441309,
+          "max_ms": 3.708204,
+          "decimal_gb_per_s": 1.189
+        }
+      ]
+    },
+    "caveat": "aggregate synchronous path coefficients, not intrinsic clean-device latency; includes small-request scheduling/sync behavior; independent probe is cloud virtualized storage and cannot expose physical write amplification"
+  },
+  "witness_validation_and_margin_failure": {
+    "validated_solver_counts": {
+      "total_configurations": 155520,
+      "memory_primary_pass_count": 2986,
+      "scan_pass_counts_conditioned_on_memory_primary": {
+        "ideal_scan_only": 2557,
+        "70pct_2ms_other": 155,
+        "60pct_2ms_other": 15,
+        "70pct_8ms_other": 0
+      },
+      "ten_x_1mi_ideal_scan_pass_count": 0
+    },
+    "witness_times_ms": {
+      "10x128Ki": 8.901015,
+      "1x1Mi": 9.954272
+    },
+    "witness_decomposition": {
+      "10x128Ki": {
+        "gpu_scan_bytes_per_output": 1082079076,
+        "scan_components_bytes": {
+          "core_bytes": 888686848,
+          "active_expert_scan_bytes": 17694720,
+          "aux_bytes": 7865600,
+          "kv_scan_bytes_capped_at_2051_positions": 11814336,
+          "index_scan_bytes": 23687280,
+          "ssm_read_write_scan_bytes": 132330292
+        },
+        "host_scan_bytes_per_output": 0,
+        "kv_memory_footprint_bytes_not_scan": 754974720,
+        "index_memory_footprint_bytes_not_scan": 237780000,
+        "ssm_memory_footprint_bytes_not_scan": 661651460,
+        "scan_ms_at_70pct_rx570_theoretical_156p8GBs": 6.901014515306123,
+        "fixed_other_ms": 2.0,
+        "predicted_total_ms": 8.901014515306123,
+        "solver_reported_ms": 8.901015
+      },
+      "1x1Mi": {
+        "gpu_scan_bytes_per_output": 1247229796,
+        "scan_components_bytes": {
+          "core_bytes": 888686848,
+          "active_expert_scan_bytes": 17694720,
+          "aux_bytes": 7865600,
+          "kv_scan_bytes_capped_at_2051_positions": 11814336,
+          "index_scan_bytes": 188838000,
+          "ssm_read_write_scan_bytes": 132330292
+        },
+        "host_scan_bytes_per_output": 0,
+        "kv_memory_footprint_bytes_not_scan": 603979776,
+        "index_memory_footprint_bytes_not_scan": 188928720,
+        "ssm_memory_footprint_bytes_not_scan": 66165146,
+        "scan_ms_at_70pct_rx570_theoretical_156p8GBs": 7.9542716581632655,
+        "fixed_other_ms": 2.0,
+        "predicted_total_ms": 9.954271658163265,
+        "solver_reported_ms": 9.954272
+      }
+    },
+    "witness_scan_time_ms_before_fixed_other": {
+      "10x128Ki": 6.9010145,
+      "1x1Mi": 7.9542717
+    },
+    "witness_margin_us": {
+      "10x128Ki": 1098.985,
+      "1x1Mi": 45.728
+    },
+    "best_60pct_survivor_margin_us": 115.617,
+    "witness_time_if_fixed_other_replaced_by_measured_ms": {
+      "10x128Ki_current_nonmatmul": 14.894790515306124,
+      "1x1Mi_current_nonmatmul": 15.948047658163265,
+      "10x128Ki_after_direct_category_fusion_estimate": 14.386982515306123,
+      "1x1Mi_after_direct_category_fusion_estimate": 15.440239658163264
+    },
+    "small_terms_already_exceeding_1mi_witness_margin_us": {
+      "ssm_conv_plus_set_rows_short_context_measured": 285.952,
+      "flash_attention_regression_intercept": 447.73879147050667,
+      "lightning_indexer_regression_intercept": 113.25640985876488
+    },
+    "interpretation": "these terms may be intended inside the fixed 2 ms allowance, but measured aggregate nonmatmul is about 8 ms; therefore the witness margins are not credible without a much larger exact nonmatmul reduction than the validated fusions provide"
+  },
+  "machine_readable_solver_extension_model": {
+    "formula": "time_ns = dense_weight_time + expert_weight_time + state_time + attention_index_time(context) + copy_layout_time + launch_sync_intercepts + io_miss_time + pcie_upload_time + fixed_cpu_sampler_time - measured_overlap_credit",
+    "defaults": {
+      "measured_overlap_credit_ns": 0,
+      "uncertainty_policy": "propagate min/max and hardware label",
+      "serial_conservative": true
+    },
+    "required_candidate_inputs": [
+      "per-tensor packed bytes/layout",
+      "per-op effective decimal B/s or affine latency coefficients",
+      "context-dependent attention/indexer coefficients",
+      "physical aligned SSD read/write union per verification pass",
+      "accepted outputs per verification pass",
+      "quality status"
+    ],
+    "current_coefficient_sources": {
+      "dense_weight_time": "dense_matmul_coefficients",
+      "state_time": "ssm_coefficients",
+      "attention_index_time": "context_scaling_current_implementation",
+      "nonmatmul_floor": "nonmatmul_critical_path",
+      "io_and_pcie": "ssd_pcie_cache_coefficients",
+      "accepted_yield": "accepted_yield_model"
+    }
+  },
+  "accepted_yield_model": {
+    "formula": "minimum_accepted_outputs_per_verification_pass = physical_ssd_read_bytes_per_pass / 1e6, for 100 accepted tok/s under 100 MB/s physical SSD; ignores writes and all other I/O",
+    "examples": {
+      "current_routed_expert_measured_miss_stream_bytes_per_token": {
+        "bytes": 182392320.0,
+        "required_yield": 182.39232
+      },
+      "current_routed_expert_full_active_scan_bytes_per_token_if_no_reuse": {
+        "bytes": 432537600,
+        "required_yield": 432.5376
+      },
+      "corrected_payload_pager_wholepool_256_B_per_position": {
+        "bytes": 584960,
+        "required_yield": 0.58496,
+        "caveat": "synthetic one-layer saturated trace, not production proof"
+      },
+      "corrected_payload_pager_slice256_B_per_position": {
+        "bytes": 620996,
+        "required_yield": 0.620996,
+        "caveat": "synthetic one-layer saturated trace, not production proof"
+      },
+      "ple_direct_system_request_bytes_per_token": {
+        "bytes": 8510.984126984127,
+        "required_yield": 0.008510984126984127
+      }
+    },
+    "note": "resident-bank/fully resident candidates can have near-zero steady-state SSD traffic but remain quality-blocked; do not count draft tokens as accepted output"
+  },
+  "solver_extension_suggestions": [
+    "replace uniform scan/rate + fixed other with per-op affine time coefficients and explicit per-layer launch/intercept terms",
+    "use measured effective decimal GB/s per operator/quant layout; do not use theoretical RX570 bandwidth as measured evidence",
+    "model context terms as piecewise padded-shape functions for FLASH_ATTN_EXT, LIGHTNING_INDEXER, GET_ROWS, and copy/state-cache kernels",
+    "separate serial_time, perfect_overlap_time, and measured_overlap_credit; default overlap credit to zero unless measured end-to-end",
+    "model SSD traffic as aligned physical read/write union per verification pass and derive required accepted yield as bytes/1e6",
+    "include PCIe/upload submit and cache lookup synchronous coefficients for any nonresident expert path",
+    "carry uncertainty ranges and hardware labels through every survivor rather than a single PASS/FAIL bit"
+  ],
+  "boundary": "all performance coefficients are Linux cloud/T4 diagnostic unless explicitly marked theoretical; no RX570 execution evidence exists in this artifact"
+}
