@@ -110,5 +110,6 @@
   "decisive_verdict": "strict 2GiB RAM gate FAILS by arithmetic at production dims even for a SINGLE 128K sequence (2.0x f16 / 1.7x q8K, before weights/compute/expert cache) - attention KV alone 20,480B/token f16. K-cache quantization is insufficient (17-20x gap at concurrency target). Dense per-token KV retention is categorically incompatible with the strict cap at 128K+ context; only structural redesign (sparse eviction with exact-selection semantics, ring with expansion redesign, or much more aggressive KV compression) can close a 17-20x gap - and even perfect eviction of indexer rows does nothing for the dominant attention KV term",
   "implication_priority": "attention KV is 2/3 of per-token cost (20,480 of 33,280 f16) - indexer ring alone CANNOT save the gate even if perfectly fixed; attention KV must also be windowed/sparse/evicted with exactness or the acceptance target is unreachable at production scale",
   "honest_status": "pure arithmetic from verified hparams, labeled projection not measurement; packed-vs-dense allocation identity confirmed means compute packing alone cannot solve context RAM"
- }
+ },
+ "SUPERSEDED indexer-head arithmetic": "indexer keys are shared across the 4 indexer heads: correct cell cost 2560B/cell (10 layers x 128 x f16), not head-multiplied; see mathfirst_gate_validation.json and solver_audit_extension_coefficients.json. attention-KV dominance conclusions unchanged"
 }

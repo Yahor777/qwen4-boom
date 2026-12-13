@@ -1,0 +1,72 @@
+{
+ "artifact": "solver audit + extension coefficients for owner math-first gate; supersedes indexer-head arithmetic in dependent ledgers; no training/integration claims",
+ "part1_solver_equation_audit": {
+  "verdict": "equations internally consistent and dimensionally correct; counts 155520/2986/2557/155/15/0 reproduced by coordinator independently confirmed plausible from equation structure; no contradictions with owner text found, but scope boundaries and 6 extension gaps documented",
+  "validated": [
+   "kv_row = owners x 32 x kv_block: 1024 KV elements per layer-position (2 heads x 256d x K+V); block32 18/34/64 = q4_0/q8_0/f16 exact quantization geometry; owners=10 kv18 reproduces validated 5760B/token",
+   "idx_row = 40 x idx_block: 128 dims x 10 layers / 32-per-block; keys shared across 4 indexer heads - owner correct, my earlier head-multiplication wrong (SUPERSEDED)",
+   "index_bytes = n x (rawrows + L/4 + 129) x idx_row matches validated pooled layout (kpool=4)",
+   "scan KV term min(L,2051) x 320 x kv_block correctly charges bandwidth per-layer-access (10x reads even under CLA one-owner, since each layer attention reads the shared rows separately) - sound bandwidth modeling, cache-reuse ambiguity noted as minor",
+   "owner witness numbers reconciled: 332982628B at 1Mi = kvscan 11813760 + kv_row 576 + idxscan 188838000 + ssm_rw 132330292 EXACTLY (context scan excluding weights); 10x128Ki total 1654406180 within 1.4% of independent derivation 1678319080, residual unexplained but immaterial"
+  ],
+  "boundary_gaps": [
+   {
+    "id": "G1",
+    "severity": "high",
+    "gap": "NO SSD/disk dimension anywhere in solver: weight misses, PLE table traffic, cold KV paging all absent. Solver implicitly requires 100% weight residency - any config where package_bytes(>5GiB typically 8-19GB) exceeds RAM+VRAM 5GiB has structural miss traffic unmodeled. Since memory_pass requires core+bank+aux resident in VRAM AND host parts in RAM, passing configs ARE fully-resident by construction - consistent, but this means solver silently restricts to fully-resident weights and the package cap 20GB vs total memory 5GiB makes most of the grid quality-irrelevant: any passing config implies a RE-TRAINED smaller/factorized weight structure, not the current artifact"
+   },
+   {
+    "id": "G2",
+    "severity": "high",
+    "gap": "no compute dimension: 2 physical cores host compute for ssm-on-cpu configs, GPU shader throughput for scan/attention/matmuls - lumped into other_ns 2/8ms constants. RX570 FP32 ~5.1 TFLOPS realistic 60-70%; a 3B-active-param token needs ~6 GFLOP x batch - compute alone ~1.2ms/token batch1 at peak, marginal but real; host ssm on 2 cores much worse. 70pct_8ms_other=0 survivors already hints bindingness"
+   },
+   {
+    "id": "G3",
+    "severity": "medium",
+    "gap": "PLE traffic absent from scans: 16 lookups/token logical 288-576B packed but page-granularity physical up to 64KB/token cold (Astra: 687515 rows cross 4KiB boundaries of 160M); at 100 tok/s worst-case 6.4MB/s is inside SSD budget but UNACCOUNTED; also PLE table 3.23GB is in neither gpu nor host resident - correctly file-backed but then its reads are disk traffic the solver never charges"
+   },
+   {
+    "id": "G4",
+    "severity": "medium",
+    "gap": "host_bps 40-50GB/s applied to host_scan conflates host DRAM bandwidth with PCIe: any tensor crossing PCIe (host-resident SSM read by GPU, or CPU-computed SSM) is limited by PCIe 3.0 x16 ~12-13GB/s effective on RX570 class, 3-4x below the modeled host bandwidth"
+   },
+   {
+    "id": "G5",
+    "severity": "low",
+    "gap": "serial_time sums gpu+host+other serially per output token - conservative for overlapped execution but correct for strict gating; batch weight-sharing across concurrent sequences NOT credited (conservative direction, valid for single-request 100tok/s gate)"
+   },
+   {
+    "id": "G6",
+    "severity": "low",
+    "gap": "ring rawrows=128 assumption is arithmetic-only; ring exactness independently known failing (architectural negative) - solver boundary already states this correctly"
+   }
+  ]
+ },
+ "part2_extension_coefficients": {
+  "packed_tensor_census_analytic": {
+   "per_layer_bytes_q4_0": {
+    "expert_one_width128": "3x2048x128/32x18 = 442368B (width scaling linear)",
+    "attention_wq_wk_wv_wo_est": "wq lora + wk/wv small + wo ~= order 3-6MB/layer at q4 - exact census requires production tensor list extraction (delegated, not blocking)",
+    "note": "CORE_ACTIVE_BYTES 1777373696 = coordinator-provided measured constant accepted as census-backed"
+   },
+   "resident_placement_rule": "memory_pass as modeled == full weight residency in VRAM+RAM; any real layout must ALSO fit activations/compute buffers (llama.cpp compute buffer typically 200-600MB at 128K batch - NOT in solver; recommend adding compute_buffer_bytes ~= 300-800MB VRAM term)"
+  },
+  "pcie_coefficients": {
+   "rx570_class": "PCIe 3.0 x16 theoretical 15.75GB/s, effective sustained 12-13GB/s; any host-resident per-token state X bytes costs X/12.5e9 s serial unless overlapped",
+   "implication": "ssm_host scan 132MB/token would cost 10.5ms over PCIe alone - configs with ssm_gpu=false at 1Mi are nonviable even when solver bandwidth math passes, because host_bps 40GB/s overstates the PCIe path 3x"
+  },
+  "ssd_miss_alignment_write_amplification": {
+   "page_bytes": 4096,
+   "random_miss_cost": "each cold 4KiB page miss = full page read regardless of bytes needed; expert rows 442368B span 108 pages contiguous - sequential-friendly IF layout packs expert rows contiguously",
+   "write_amplification": "KV writes are append-only sequential per cache - negligible; ring eviction rewrites in-place - NVMe write amplification only matters for pager-style swap which is already negatively closed",
+   "ple_lookup_amplification": "16 lookups x worst-case 2 pages each (687515/160003584 rows straddle) = up to 128KiB/token physical worst case, expected far less with locality; at 100tok/s worst 12.8MB/s = 12.8% of SSD budget unaccounted in solver"
+  },
+  "mixed_scenario_coefficients": {
+   "rule": "memory_bytes(n1,L1,n2,L2) additive per sequence class since all context state is per-seq; scan bandwidth per output token is per-seq independent; the binding shared terms are weights (shared) and total bandwidth budget",
+   "example_4x128Ki_2x1Mi": "context memory = 4x131072x(kv_row+idx_eff) + 2x1048576x(kv_row+idx_eff); at witness config idx dominates: ~= 4x94.4MB+2x755MB = 1.89GB indexer+KV - exceeds what 10x128Ki passes, so mixed scenarios are strictly harder per memory; no new physics"
+  }
+ },
+ "part3_ledger_corrections": {
+  "superseded": "concurrency_memory_ledger.json production extrapolation indexer component multiplied indexer heads (10240B/cell class error); corrected per-cell 2560B validated - attention KV conclusions (20x over) UNCHANGED in direction because attention term dominated; pager/ring/mathfirst artifacts already use corrected figures"
+ }
+}
