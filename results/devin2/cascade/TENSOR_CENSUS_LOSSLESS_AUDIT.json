@@ -44,10 +44,11 @@
    "fused gate_up layout",
    "I8 packed PLE"
   ],
-  "remaining_scan": "dense nonrouted core 1.777GB/token \u2014 irreducible without quality loss; SSD miss floor 49.1MB/token at memory-IMPOSSIBLE 4-5GiB cache (owner pinned-group floor, TARGET_EVIDENCE_CONTRACT_V1) = best-case 28.6 tok/s ceiling; under actual RAM2GiB cap measured whole-expert LRU 57-91MB/token = 15-24 tok/s. Oracle channel-granular hypotheticals inapplicable to current candidate.",
+  "remaining_scan": "dense nonrouted core 1.777GB/token \u2014 irreducible without quality loss; SSD miss floor under joint-VRAM arithmetic (cache device-side per rollup-v6, VRAM6 must also host core/KV/compute; realistic cache 1-2GiB): whole-expert misses 57-181MB/token = 7.7-24.6 tok/s memory-feasible ceiling; absolute best-case 28.6 tok/s only at memory-infeasible 4-5GiB cache (49.1MB/token floor)",
   "weight_tying": "output.weight vs token_embd.weight are distinct trained tensors \u2014 tying is lossy, not reversible",
   "verdict": "no lossless compute skip or reversible packing found beyond what the current design already implements; measured, not assumed"
  },
  "conclusion": "quality-preserving speed opportunities exhausted at byte/layout level; remaining levers are all quality-costly. Regression harness delivered for runtime iteration.",
- "accuracy_note_2026_12_13": "28.6 tok/s ceiling is an OPTIMISTIC upper bound using memory-infeasible cache; memory-feasible ceiling is 15-24 tok/s. See RESOURCE_RELAXATION_REOPEN_REVIEW.json corrections v2."
+ "accuracy_note_2026_12_13": "28.6 tok/s ceiling is an OPTIMISTIC upper bound using memory-infeasible cache; memory-feasible ceiling is 15-24 tok/s. See RESOURCE_RELAXATION_REOPEN_REVIEW.json corrections v2.",
+ "accuracy_note_2026_12_13_v3": "cache placement is device-side VRAM not host RAM (rollup-v6 llama-moe-cache.cpp:448/748/754); memory-feasible ceiling justified by joint-VRAM arithmetic: 7.7-24.6 tok/s at realistic 1-2GiB cache."
 }
