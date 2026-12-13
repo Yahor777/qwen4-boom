@@ -1,0 +1,37 @@
+{
+ "schema": "qwen4-boom.bank-routing-oracle.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "question": "can a reduced resident expert bank replicate teacher routing?",
+ "routing_dispersion": {
+  "selection_coverage_top16": {
+   "L0": 0.27,
+   "L1": 0.257,
+   "L2": 0.274
+  },
+  "selection_coverage_top64": {
+   "L0": 0.552,
+   "L1": 0.584,
+   "L2": 0.577
+  },
+  "selection_coverage_top128": {
+   "L0": 0.807,
+   "L1": 0.832,
+   "L2": 0.82
+  },
+  "note": "top8-of-256 routing extremely dispersed; even top64 barely covers half of selections"
+ },
+ "oracle_bank16": {
+  "method": "top16 frequency experts, teacher routing renormalized to bank, NO training \u2014 upper bound of routing-mimicry quality",
+  "relL2sq": {
+   "L0": 1.196,
+   "L1": 1.607,
+   "L2": 2.977
+  },
+  "verdict": "WORSE than ablation (1.0) \u2014 routing mimicry structurally dead at bank16; trained students can only work as function approximators"
+ },
+ "implication": "any small-bank student must be compared against byte-equal dense student; routing machinery only justified if it beats dense at equal bytes",
+ "moe_output_scale": {
+  "note": "moe_out/input rms ratio 0.20 L0, 0.11 L1-2 \u2014 rescale relL2 when reasoning about residual-stream drift"
+ }
+}
