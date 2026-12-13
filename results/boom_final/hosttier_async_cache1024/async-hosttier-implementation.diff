@@ -1,0 +1,591 @@
+--- results/boom_final/expert_cache_traffic_mechanism/host_tier_implementation/llama-moe-cache.hosttier.cpp	2026-12-13 21:39:21.114940406 +0000
++++ /home/ubuntu/llama-pr65-check/src/llama-moe-cache.cpp	2026-12-13 23:33:47.448392610 +0000
+@@ -20,6 +20,7 @@
+ 
+ #include <algorithm>
+ #include <array>
++#include <atomic>
+ #include <cmath>
+ #include <cstdio>
+ #include <cstdlib>
+@@ -28,7 +29,9 @@
+ #include <functional>
+ #include <condition_variable>
+ #include <ctime>
++#include <deque>
+ #include <list>
++#include <memory>
+ #include <mutex>
+ #include <thread>
+ #include <stdexcept>
+@@ -453,7 +456,7 @@
+     };
+ 
+     struct host_tier_entry {
+-        std::vector<uint8_t> data;
++        std::shared_ptr<const std::vector<uint8_t>> data;
+         std::list<host_tier_key>::iterator lru;
+     };
+ 
+@@ -468,9 +471,32 @@
+     uint64_t host_tier_inserted_bytes = 0;
+     uint64_t host_tier_evicted_bytes = 0;
+     uint64_t host_tier_evictions = 0;
+-    uint64_t host_tier_copy_ns = 0;
++    std::atomic<uint64_t> host_tier_copy_ns{0};
++    std::atomic<uint64_t> host_tier_insert_copy_ns{0};
++    std::atomic<uint64_t> host_tier_hit_copy_ns{0};
++    std::atomic<uint64_t> host_tier_insert_wait_ns{0};
+     uint64_t host_tier_upload_submit_ns = 0;
+     uint64_t host_tier_uploaded_bytes = 0;
++    mutable std::mutex host_tier_mutex;
++
++    struct host_insert_job {
++        const ggml_tensor * w = nullptr;
++        int32_t first_expert = 0;
++        size_t n_experts = 0;
++        size_t expert_size = 0;
++        const uint8_t * src = nullptr;
++        size_t stage_idx = 0;
++        uint64_t generation = 0;
++    };
++
++    std::deque<host_insert_job> host_insert_queue;
++    std::mutex host_insert_mutex;
++    std::condition_variable host_insert_cv;
++    std::thread host_insert_thread;
++    bool host_insert_stop = false;
++    uint64_t host_insert_next_generation = 0;
++    std::vector<uint64_t> host_insert_pending;
++    std::vector<uint64_t> host_insert_done;
+ 
+     // a GPU with its own budget and banks, it caches the layers assigned to it
+     struct device {
+@@ -565,9 +591,6 @@
+         stream_hash_enabled = stream_stats_enabled && !llama_moe_cache_env_flag("LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH");
+         stream_parallel_read = llama_moe_cache_stream_parallel_read();
+         host_tier_capacity_bytes = llama_moe_cache_host_tier_bytes();
+-        if (host_tier_capacity_bytes > 0 && stream_parallel_read) {
+-            throw std::runtime_error("LLAMA_BOOM_MOE_HOST_TIER_MIB currently requires LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ to be disabled");
+-        }
+         for (size_t i = 0; i < backends.size(); ++i) {
+             const auto dev_type = ggml_backend_dev_type(ggml_backend_get_device(backends[i]));
+             if (dev_type == GGML_BACKEND_DEVICE_TYPE_GPU || dev_type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+@@ -1153,6 +1176,7 @@
+     }
+ 
+     ~impl() {
++        stop_host_insert_worker();
+         stop_parallel_read_worker();
+         sync_stream_stage_events();
+         write_stream_stats();
+@@ -1219,38 +1243,53 @@
+             return false;
+         }
+         const host_tier_key key{w, expert};
++        std::lock_guard<std::mutex> lock(host_tier_mutex);
+         const auto it = host_tier_entries.find(key);
+-        return it != host_tier_entries.end() && it->second.data.size() == bytes;
++        return it != host_tier_entries.end() && it->second.data->size() == bytes;
+     }
+ 
+-    const uint8_t * host_tier_lookup(const ggml_tensor * w, int32_t expert, size_t bytes) {
++    std::shared_ptr<const std::vector<uint8_t>> host_tier_lookup(const ggml_tensor * w, int32_t expert, size_t bytes) {
+         if (!host_tier_enabled()) {
+             return nullptr;
+         }
+         const host_tier_key key{w, expert};
++        std::lock_guard<std::mutex> lock(host_tier_mutex);
+         const auto it = host_tier_entries.find(key);
+         if (it == host_tier_entries.end()) {
+             host_tier_misses++;
+             host_tier_miss_bytes += bytes;
+             return nullptr;
+         }
+-        if (it->second.data.size() != bytes) {
+-            throw std::runtime_error(format("host-tier expert %s[%d] has %zu cached bytes, expected %zu", w->name, expert, it->second.data.size(), bytes));
++        if (it->second.data->size() != bytes) {
++            throw std::runtime_error(format("host-tier expert %s[%d] has %zu cached bytes, expected %zu", w->name, expert, it->second.data->size(), bytes));
+         }
+         host_tier_lru.splice(host_tier_lru.begin(), host_tier_lru, it->second.lru);
+         host_tier_hits++;
+         host_tier_hit_bytes += bytes;
+-        return it->second.data.data();
++        return it->second.data;
+     }
+ 
+-    void host_tier_insert(const ggml_tensor * w, int32_t expert, const uint8_t * src, size_t bytes) {
++    void host_tier_note_misses(const ggml_tensor * w, int32_t first_expert, size_t n_experts, size_t expert_size) {
++        if (!host_tier_enabled() || n_experts == 0) {
++            return;
++        }
++        (void) w;
++        (void) first_expert;
++        std::lock_guard<std::mutex> lock(host_tier_mutex);
++        host_tier_misses += n_experts;
++        host_tier_miss_bytes += n_experts*expert_size;
++    }
++
++    void host_tier_insert_copy(const ggml_tensor * w, int32_t expert, const uint8_t * src, size_t bytes) {
+         if (!host_tier_enabled() || bytes > host_tier_capacity_bytes) {
+             return;
+         }
++        auto copy = std::make_shared<std::vector<uint8_t>>(src, src + bytes);
+         const host_tier_key key{w, expert};
++        std::lock_guard<std::mutex> lock(host_tier_mutex);
+         const auto existing = host_tier_entries.find(key);
+         if (existing != host_tier_entries.end()) {
+-            if (existing->second.data.size() != bytes || std::memcmp(existing->second.data.data(), src, bytes) != 0) {
++            if (existing->second.data->size() != bytes || std::memcmp(existing->second.data->data(), copy->data(), bytes) != 0) {
+                 throw std::runtime_error(format("host-tier expert %s[%d] payload changed between verbatim cache fills", w->name, expert));
+             }
+             host_tier_lru.splice(host_tier_lru.begin(), host_tier_lru, existing->second.lru);
+@@ -1260,8 +1299,8 @@
+             const host_tier_key victim = host_tier_lru.back();
+             const auto vit = host_tier_entries.find(victim);
+             GGML_ASSERT(vit != host_tier_entries.end());
+-            host_tier_bytes -= vit->second.data.size();
+-            host_tier_evicted_bytes += vit->second.data.size();
++            host_tier_bytes -= vit->second.data->size();
++            host_tier_evicted_bytes += vit->second.data->size();
+             host_tier_evictions++;
+             host_tier_entries.erase(vit);
+             host_tier_lru.pop_back();
+@@ -1269,12 +1308,8 @@
+         if (host_tier_bytes + bytes > host_tier_capacity_bytes) {
+             return;
+         }
+-        const uint64_t t_copy0 = stream_stats_enabled ? stream_clock_ns() : 0;
+         host_tier_entry entry;
+-        entry.data.assign(src, src + bytes);
+-        if (stream_stats_enabled) {
+-            host_tier_copy_ns += stream_clock_ns() - t_copy0;
+-        }
++        entry.data = std::move(copy);
+         host_tier_lru.push_front(key);
+         entry.lru = host_tier_lru.begin();
+         host_tier_entries.emplace(key, std::move(entry));
+@@ -1282,6 +1317,120 @@
+         host_tier_inserted_bytes += bytes;
+     }
+ 
++    void host_insert_worker() {
++        std::unique_lock<std::mutex> lock(host_insert_mutex);
++        for (;;) {
++            host_insert_cv.wait(lock, [this]() { return host_insert_stop || !host_insert_queue.empty(); });
++            if (host_insert_queue.empty()) {
++                if (host_insert_stop) {
++                    return;
++                }
++                continue;
++            }
++            const host_insert_job job = host_insert_queue.front();
++            host_insert_queue.pop_front();
++            lock.unlock();
++
++            std::string error;
++            const uint64_t t0 = stream_stats_enabled ? stream_clock_ns() : 0;
++            try {
++                for (size_t e = 0; e < job.n_experts; ++e) {
++                    host_tier_insert_copy(job.w, job.first_expert + (int32_t) e, job.src + e*job.expert_size, job.expert_size);
++                }
++            } catch (const std::exception & err) {
++                error = err.what();
++            } catch (...) {
++                error = "unknown host-tier insert error";
++            }
++            if (stream_stats_enabled) {
++                const uint64_t ns = stream_clock_ns() - t0;
++                host_tier_copy_ns.fetch_add(ns);
++                host_tier_insert_copy_ns.fetch_add(ns);
++            }
++
++            lock.lock();
++            if (!error.empty()) {
++                GGML_ABORT("host-tier asynchronous insert failed: %s", error.c_str());
++            }
++            if (job.stage_idx < host_insert_done.size() && job.generation > host_insert_done[job.stage_idx]) {
++                host_insert_done[job.stage_idx] = job.generation;
++            }
++            lock.unlock();
++            host_insert_cv.notify_all();
++            lock.lock();
++        }
++    }
++
++    void submit_host_tier_insert(const ggml_tensor * w, int32_t first_expert, size_t n_experts, size_t expert_size, const uint8_t * src, size_t stage_idx) {
++        if (!host_tier_enabled() || n_experts == 0) {
++            return;
++        }
++        if (stream_stage_buffers.empty() || !stream_stage_pipeline) {
++            for (size_t e = 0; e < n_experts; ++e) {
++                const uint64_t t0 = stream_stats_enabled ? stream_clock_ns() : 0;
++                host_tier_insert_copy(w, first_expert + (int32_t) e, src + e*expert_size, expert_size);
++                if (stream_stats_enabled) {
++                    const uint64_t ns = stream_clock_ns() - t0;
++                    host_tier_copy_ns.fetch_add(ns);
++                    host_tier_insert_copy_ns.fetch_add(ns);
++                }
++            }
++            return;
++        }
++        if (stage_idx >= stream_stage_buffers.size()) {
++            throw std::runtime_error("invalid host-tier insertion stream stage index");
++        }
++        std::lock_guard<std::mutex> lock(host_insert_mutex);
++        if (host_insert_pending.size() < stream_stage_buffers.size()) {
++            host_insert_pending.resize(stream_stage_buffers.size(), 0);
++            host_insert_done.resize(stream_stage_buffers.size(), 0);
++        }
++        host_insert_job job;
++        job.w = w;
++        job.first_expert = first_expert;
++        job.n_experts = n_experts;
++        job.expert_size = expert_size;
++        job.src = src;
++        job.stage_idx = stage_idx;
++        job.generation = ++host_insert_next_generation;
++        host_insert_pending[stage_idx] = job.generation;
++        host_insert_queue.push_back(job);
++        if (!host_insert_thread.joinable()) {
++            host_insert_thread = std::thread([this]() { host_insert_worker(); });
++        }
++        host_insert_cv.notify_one();
++    }
++
++    void wait_host_tier_insert_for_stage(size_t stage_idx) {
++        if (!host_tier_enabled() || stage_idx >= host_insert_pending.size()) {
++            return;
++        }
++        const uint64_t pending = host_insert_pending[stage_idx];
++        if (pending == 0) {
++            return;
++        }
++        const uint64_t t0 = stream_stats_enabled ? stream_clock_ns() : 0;
++        {
++            std::unique_lock<std::mutex> lock(host_insert_mutex);
++            host_insert_cv.wait(lock, [this, stage_idx, pending]() { return host_insert_done[stage_idx] >= pending; });
++        }
++        if (stream_stats_enabled) {
++            host_tier_insert_wait_ns.fetch_add(stream_clock_ns() - t0);
++        }
++    }
++
++    void stop_host_insert_worker() {
++        if (!host_insert_thread.joinable()) {
++            return;
++        }
++        {
++            std::lock_guard<std::mutex> lock(host_insert_mutex);
++            host_insert_stop = true;
++        }
++        host_insert_cv.notify_all();
++        host_insert_thread.join();
++    }
++
+     void read_streamed_experts(const ggml_tensor * w, int32_t first_expert, size_t n_experts, uint8_t * dst) {
+         const auto it = model->expert_sources.find(w->name);
+         if (it == model->expert_sources.end()) {
+@@ -1330,6 +1479,7 @@
+         size_t n_experts = 0;
+         size_t bytes = 0;
+         size_t expert_size = 0;
++        bool host_hit = false;
+     };
+ 
+     pinned_read_plan prepare_streamed_expert_read_pinned(const ggml_tensor * w, int32_t first_expert, size_t n_experts, size_t stage_idx) {
+@@ -1401,6 +1551,7 @@
+     }
+ 
+     void sync_stream_stage_for_reuse(size_t stage_idx) {
++        wait_host_tier_insert_for_stage(stage_idx);
+         if (!stream_stage_used[stage_idx]) {
+             return;
+         }
+@@ -1412,7 +1563,7 @@
+         stream_stage_used[stage_idx] = false;
+     }
+ 
+-    void upload_stream_copy_job(ggml_backend_t backend, ggml_tensor * bank, const stream_copy_job & job, const uint8_t * stage, size_t stage_idx) {
++    void upload_stream_copy_job(ggml_backend_t backend, ggml_tensor * bank, const stream_copy_job & job, const uint8_t * stage, size_t stage_idx, bool host_hit = false) {
+         const uint64_t t_hash0 = stream_stats_enabled ? stream_clock_ns() : 0;
+         hash_stream_upload(stage, job.bytes);
+         const uint64_t t_submit0 = stream_stats_enabled ? stream_clock_ns() : 0;
+@@ -1424,11 +1575,39 @@
+         if (stream_stats_enabled) {
+             stream_upload_submit_ns += t_submit1 - t_submit0;
+             stream_uploaded_bytes += job.bytes;
++            if (host_hit) {
++                host_tier_upload_submit_ns += t_submit1 - t_submit0;
++                host_tier_uploaded_bytes += job.bytes;
++            }
+         }
+         ggml_backend_event_record(stream_stage_events[stage_idx].get(), backend);
+         stream_stage_used[stage_idx] = true;
+     }
+ 
++    bool copy_host_tier_job_to_stage(const stream_copy_job & job, size_t stage_idx) {
++        if (!job.host_hit) {
++            return false;
++        }
++        if (job.n_experts != 1) {
++            throw std::runtime_error("host-tier parallel copy jobs must contain exactly one expert");
++        }
++        auto data = host_tier_lookup(job.w, job.first_expert, job.expert_size);
++        if (data == nullptr) {
++            return false;
++        }
++        if (job.bytes > stream_stage_buffer_size) {
++            throw std::runtime_error(format("host-tier expert copy of %zu bytes exceeds the pinned stream stage of %zu bytes", job.bytes, stream_stage_buffer_size));
++        }
++        const uint64_t t0 = stream_stats_enabled ? stream_clock_ns() : 0;
++        std::memcpy(stream_stage_ptrs[stage_idx], data->data(), job.bytes);
++        if (stream_stats_enabled) {
++            const uint64_t ns = stream_clock_ns() - t0;
++            host_tier_copy_ns.fetch_add(ns);
++            host_tier_hit_copy_ns.fetch_add(ns);
++        }
++        return true;
++    }
++
+     void copy_stream_jobs_parallel(ggml_backend_t backend, ggml_tensor * bank, const std::vector<stream_copy_job> & jobs) {
+         if (stream_stage_buffers.size() < 4) {
+             throw std::runtime_error("parallel expert stream reads require four pinned stream stage buffers");
+@@ -1441,37 +1620,52 @@
+             const bool has_second = j + 1 < jobs.size();
+             const size_t first_stage_idx = 2*((j/2) % 2);
+             const size_t second_stage_idx = first_stage_idx + 1;
+-            pinned_read_plan first_plan = prepare_streamed_expert_read_pinned(jobs[j].w, jobs[j].first_expert, jobs[j].n_experts, first_stage_idx);
++            const stream_copy_job & first_job = jobs[j];
++
++            pinned_read_plan first_plan = prepare_streamed_expert_read_pinned(first_job.w, first_job.first_expert, first_job.n_experts, first_stage_idx);
+             pinned_read_plan second_plan;
+-            if (has_second) {
++            bool second_parallel_pending = false;
++            if (has_second && !jobs[j + 1].host_hit) {
+                 second_plan = prepare_streamed_expert_read_pinned(jobs[j + 1].w, jobs[j + 1].first_expert, jobs[j + 1].n_experts, second_stage_idx);
+                 if (second_plan.sf->parallel_file == nullptr) {
+                     throw std::runtime_error("parallel streamed expert file is not open");
+                 }
+                 sync_stream_stage_for_reuse(second_stage_idx);
+                 submit_parallel_read(second_plan.sf->parallel_file.get(), second_plan.aligned_ptr, second_plan.aligned_offset, second_plan.read_size);
++                second_parallel_pending = true;
+             }
+ 
+             sync_stream_stage_for_reuse(first_stage_idx);
+             std::string read_error;
+-            const uint64_t t_read0 = stream_stats_enabled ? stream_clock_ns() : 0;
+-            try {
+-                read_pinned_plan_primary(first_plan);
+-            } catch (const std::exception & err) {
+-                read_error = err.what();
+-            }
+-            const uint64_t t_read1 = stream_stats_enabled ? stream_clock_ns() : 0;
+-            if (stream_stats_enabled) {
+-                stream_read_ns += t_read1 - t_read0;
+-                stream_primary_read_ns += t_read1 - t_read0;
+-            }
+             uint8_t * first_stage = nullptr;
+-            if (read_error.empty()) {
+-                first_stage = finish_pinned_read_plan(first_plan, false);
+-                upload_stream_copy_job(backend, bank, jobs[j], first_stage, first_stage_idx);
++            const bool first_host_hit = copy_host_tier_job_to_stage(first_job, first_stage_idx);
++            if (first_host_hit) {
++                first_stage = stream_stage_ptrs[first_stage_idx];
++            } else {
++                const uint64_t t_read0 = stream_stats_enabled ? stream_clock_ns() : 0;
++                try {
++                    read_pinned_plan_primary(first_plan);
++                } catch (const std::exception & err) {
++                    read_error = err.what();
++                }
++                const uint64_t t_read1 = stream_stats_enabled ? stream_clock_ns() : 0;
++                if (stream_stats_enabled) {
++                    stream_read_ns += t_read1 - t_read0;
++                    stream_primary_read_ns += t_read1 - t_read0;
++                }
++                if (read_error.empty()) {
++                    first_stage = finish_pinned_read_plan(first_plan, false);
++                    if (!first_job.host_hit) {
++                        host_tier_note_misses(first_job.w, first_job.first_expert, first_job.n_experts, first_job.expert_size);
++                    }
++                    submit_host_tier_insert(first_job.w, first_job.first_expert, first_job.n_experts, first_job.expert_size, first_stage, first_stage_idx);
++                }
++            }
++            if (first_stage != nullptr) {
++                upload_stream_copy_job(backend, bank, first_job, first_stage, first_stage_idx, first_host_hit);
+             }
+ 
+-            if (has_second) {
++            if (second_parallel_pending) {
+                 const uint64_t t_wait0 = stream_stats_enabled ? stream_clock_ns() : 0;
+                 wait_parallel_read();
+                 if (stream_stats_enabled) {
+@@ -1484,8 +1678,41 @@
+                 throw std::runtime_error(read_error);
+             }
+             if (has_second) {
+-                uint8_t * second_stage = finish_pinned_read_plan(second_plan, true);
+-                upload_stream_copy_job(backend, bank, jobs[j + 1], second_stage, second_stage_idx);
++                const stream_copy_job & second_job = jobs[j + 1];
++                uint8_t * second_stage = nullptr;
++                bool second_host_hit = false;
++                if (second_job.host_hit) {
++                    sync_stream_stage_for_reuse(second_stage_idx);
++                    second_host_hit = copy_host_tier_job_to_stage(second_job, second_stage_idx);
++                    if (second_host_hit) {
++                        second_stage = stream_stage_ptrs[second_stage_idx];
++                    }
++                }
++                if (!second_host_hit) {
++                    if (!second_parallel_pending) {
++                        second_plan = prepare_streamed_expert_read_pinned(second_job.w, second_job.first_expert, second_job.n_experts, second_stage_idx);
++                        sync_stream_stage_for_reuse(second_stage_idx);
++                        const uint64_t t_read0 = stream_stats_enabled ? stream_clock_ns() : 0;
++                        try {
++                            read_pinned_plan_primary(second_plan);
++                        } catch (const std::exception & err) {
++                            GGML_ABORT("streamed expert read failed: %s", err.what());
++                        }
++                        const uint64_t t_read1 = stream_stats_enabled ? stream_clock_ns() : 0;
++                        if (stream_stats_enabled) {
++                            stream_read_ns += t_read1 - t_read0;
++                            stream_primary_read_ns += t_read1 - t_read0;
++                        }
++                        second_stage = finish_pinned_read_plan(second_plan, false);
++                    } else {
++                        second_stage = finish_pinned_read_plan(second_plan, true);
++                    }
++                    if (!second_job.host_hit) {
++                        host_tier_note_misses(second_job.w, second_job.first_expert, second_job.n_experts, second_job.expert_size);
++                    }
++                    submit_host_tier_insert(second_job.w, second_job.first_expert, second_job.n_experts, second_job.expert_size, second_stage, second_stage_idx);
++                }
++                upload_stream_copy_job(backend, bank, second_job, second_stage, second_stage_idx, second_host_hit);
+             }
+         }
+     }
+@@ -1563,7 +1790,10 @@
+         fprintf(out, "  \"host_tier_inserted_bytes\": %llu,\n", (unsigned long long) host_tier_inserted_bytes);
+         fprintf(out, "  \"host_tier_evicted_bytes\": %llu,\n", (unsigned long long) host_tier_evicted_bytes);
+         fprintf(out, "  \"host_tier_evictions\": %llu,\n", (unsigned long long) host_tier_evictions);
+-        fprintf(out, "  \"host_tier_copy_ns\": %llu,\n", (unsigned long long) host_tier_copy_ns);
++        fprintf(out, "  \"host_tier_copy_ns\": %llu,\n", (unsigned long long) host_tier_copy_ns.load());
++        fprintf(out, "  \"host_tier_insert_copy_ns\": %llu,\n", (unsigned long long) host_tier_insert_copy_ns.load());
++        fprintf(out, "  \"host_tier_hit_copy_ns\": %llu,\n", (unsigned long long) host_tier_hit_copy_ns.load());
++        fprintf(out, "  \"host_tier_insert_wait_ns\": %llu,\n", (unsigned long long) host_tier_insert_wait_ns.load());
+         fprintf(out, "  \"host_tier_upload_submit_ns\": %llu,\n", (unsigned long long) host_tier_upload_submit_ns);
+         fprintf(out, "  \"host_tier_uploaded_bytes\": %llu,\n", (unsigned long long) host_tier_uploaded_bytes);
+         fprintf(out, "  \"ubatch_le_8_hits\": %zu,\n", stats_small.hits);
+@@ -1708,17 +1938,31 @@
+                     bytes += n*expert_size;
+                     copy_scale_run(fills[i].expert, fills[i].slot, n);
+                     for (size_t done = 0; done < n;) {
+-                        const size_t n_chunk = std::min(n - done, stream_stage_size/expert_size);
+-                        if (n_chunk == 0) {
++                        const size_t max_chunk = std::min(n - done, stream_stage_size/expert_size);
++                        if (max_chunk == 0) {
+                             throw std::runtime_error(format("expert size %zu exceeds the stream stage of %zu bytes", expert_size, stream_stage_size));
+                         }
++                        const int32_t first_expert = fills[i].expert + (int32_t) done;
++                        size_t n_chunk = 1;
++                        bool host_hit = false;
++                        if (host_tier_enabled()) {
++                            host_hit = host_tier_peek(w, first_expert, expert_size);
++                            if (!host_hit) {
++                                while (n_chunk < max_chunk && !host_tier_peek(w, first_expert + (int32_t) n_chunk, expert_size)) {
++                                    n_chunk++;
++                                }
++                            }
++                        } else {
++                            n_chunk = max_chunk;
++                        }
+                         stream_copy_job job;
+                         job.w = w;
+-                        job.first_expert = fills[i].expert + (int32_t) done;
++                        job.first_expert = first_expert;
+                         job.slot = fills[i].slot + (int32_t) done;
+                         job.n_experts = n_chunk;
+                         job.bytes = n_chunk*expert_size;
+                         job.expert_size = expert_size;
++                        job.host_hit = host_hit;
+                         jobs.push_back(job);
+                         done += n_chunk;
+                     }
+@@ -1758,15 +2002,11 @@
+                             n_chunk = max_chunk;
+                         }
+                         const size_t chunk_bytes = n_chunk*expert_size;
+-                        const uint8_t * host_data = nullptr;
++                        std::shared_ptr<const std::vector<uint8_t>> host_data;
++                        bool host_hit_effective = false;
+                         if (host_hit) {
+                             host_data = host_tier_lookup(w, first_expert, expert_size);
+-                        } else if (host_tier_enabled()) {
+-                            for (size_t e = 0; e < n_chunk; ++e) {
+-                                if (host_tier_lookup(w, first_expert + (int32_t) e, expert_size) != nullptr) {
+-                                    throw std::runtime_error(format("host-tier expert %s[%d] changed state during a verbatim cache fill", w->name, first_expert + (int32_t) e));
+-                                }
+-                            }
++                            host_hit_effective = host_data != nullptr;
+                         }
+                         uint8_t * stage = nullptr;
+                         size_t stage_idx = 0;
+@@ -1777,18 +2017,18 @@
+                                 if (stream_stage_pipeline) {
+                                     sync_stream_stage_for_reuse(stage_idx);
+                                 }
+-                                if (host_hit) {
++                                if (host_hit_effective) {
+                                     stage = stream_stage_ptrs[stage_idx];
+                                     if (chunk_bytes > stream_stage_buffer_size) {
+                                         throw std::runtime_error(format("host-tier expert copy of %zu bytes exceeds the pinned stream stage of %zu bytes", chunk_bytes, stream_stage_buffer_size));
+                                     }
+-                                    std::memcpy(stage, host_data, chunk_bytes);
++                                    std::memcpy(stage, host_data->data(), chunk_bytes);
+                                 } else {
+                                     stage = read_streamed_experts_pinned(w, first_expert, n_chunk, stage_idx);
+                                 }
+                             } else {
+-                                if (host_hit) {
+-                                    std::memcpy(stream_stage.data(), host_data, chunk_bytes);
++                                if (host_hit_effective) {
++                                    std::memcpy(stream_stage.data(), host_data->data(), chunk_bytes);
+                                 } else {
+                                     read_streamed_experts(w, first_expert, n_chunk, stream_stage.data());
+                                 }
+@@ -1799,17 +2039,20 @@
+                         }
+                         const uint64_t t_submit0 = stream_stats_enabled ? stream_clock_ns() : 0;
+                         if (stream_stats_enabled) {
+-                            if (host_hit) {
+-                                host_tier_copy_ns += t_submit0 - t_read0;
++                            if (host_hit_effective) {
++                                const uint64_t ns = t_submit0 - t_read0;
++                                host_tier_copy_ns.fetch_add(ns);
++                                host_tier_hit_copy_ns.fetch_add(ns);
+                             } else {
+                                 stream_read_ns += t_submit0 - t_read0;
+                                 stream_primary_read_ns += t_submit0 - t_read0;
+                             }
+                         }
+-                        if (host_tier_enabled() && !host_hit) {
+-                            for (size_t e = 0; e < n_chunk; ++e) {
+-                                host_tier_insert(w, first_expert + (int32_t) e, stage + e*expert_size, expert_size);
++                        if (host_tier_enabled() && !host_hit_effective) {
++                            if (!host_hit) {
++                                host_tier_note_misses(w, first_expert, n_chunk, expert_size);
+                             }
++                            submit_host_tier_insert(w, first_expert, n_chunk, expert_size, stage, stage_idx);
+                         }
+                         hash_stream_upload(stage, chunk_bytes);
+                         const uint64_t t_hash1 = stream_stats_enabled ? stream_clock_ns() : 0;
+@@ -1822,7 +2065,7 @@
+                         if (stream_stats_enabled) {
+                             stream_upload_submit_ns += t_submit1 - t_submit_start;
+                             stream_uploaded_bytes += chunk_bytes;
+-                            if (host_hit) {
++                            if (host_hit_effective) {
+                                 host_tier_upload_submit_ns += t_submit1 - t_submit_start;
+                                 host_tier_uploaded_bytes += chunk_bytes;
+                             }
