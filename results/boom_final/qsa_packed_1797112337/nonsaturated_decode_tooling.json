@@ -1,0 +1,25 @@
+{
+ "schema": "qwen4boom.nonsaturated-decode-tooling.v1",
+ "created_utc": "2026-12-13T09:15:00Z",
+ "tooling_chain": "VALIDATED end-to-end: legal topk reduction (gguf metadata indexer_top_k 2048->64 in-place patch) -> decode_capture -> indexer_score extraction -> per-position pool selections -> pager replay, zero verify errors, exit 0",
+ "non_saturated": "topk64/kpool4 = 16 pools selected of 64 existing - selection now non-saturated, decode locality measurable",
+ "decode_locality_measured": {
+  "consecutive_overlap_mean": 0.622,
+  "overlap_min": 0.3125,
+  "distinct_pools_64_steps": 36,
+  "of": 64,
+  "steps": 64
+ },
+ "pager_on_decode_trace": {
+  "caveat_CRITICAL": "scaled working set (36 distinct pools x 10 layers x 4352B = 1.57MB) FITS INSIDE even the small 2.78MB cache - measurements (24-26KB/token) reflect cache-resident trivial regime, NOT feasibility evidence",
+  "wholepool": 24480,
+  "slice": 25920,
+  "units": "bytes/token, trivially cache-resident"
+ },
+ "conclusion": "tooling valid; feasibility conclusion impossible at synthetic scale because working set < cache; production capture from coordinator remains the binding evidence gap - decode overlap 62% suggests real locality exists but dispersion at 128K scale unknown",
+ "artifacts": {
+  "decode_model": "qwen4exp-moe-topk64.gguf (patched metadata copy, synthetic)",
+  "trace": "/tmp/pagerproto/decode_trace64.bin",
+  "selections": "/tmp/decode_trace64.json"
+ }
+}
