@@ -20,3 +20,9 @@
 - Vision harness: not included (marked limitation).
 
 No new resource-feasible candidate exists; no training run; fallback untouched.
+
+## 2026-12-13 dense mixed combined downstream lane (coordinator prompt 17:50 UTC+1)
+
+Exact prompt: validated dense mixed precision combinations A) hc_down_inject q8->q4 + shared_expert q5->q4; B) A + router f32->q8; C) B + attn_q q6->q4 if B acceptable; paired downstream, per-domain deltas PL/RU, flip-rate/router caveats, machine-readable artifact + hashes.
+
+Results: ALL THREE COMBINATIONS QUALITY-NEUTRAL. A (100.9MB/token scan saving) delta -0.0058; B (162.5MB) delta -0.0056; C (205.8MB = 12.2% of dense scan) delta -0.0043, marginal polish +0.0025. Router q8 flip measured: 4.67% rows >=1 top8 flip, overlap 99.4%, downstream unchanged. No interaction blowup. First quality-free dense byte reduction with paired downstream evidence. Artifact DENSE_MIXED_COMBINED_DOWNSTREAM.json sha256 15d4c8477fd6cb91ec76ce92beff228e32f7cedaf71ae239e847532d14aa1af8. Methodology upgrade: real packed substitution (actual kernel paths) vs prior f16-effective.
