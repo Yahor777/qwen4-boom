@@ -1,0 +1,88 @@
+{
+  "schema": "qwen4boom.vulkan-v11-numerical-closure.v1",
+  "created_utc": "2026-12-13T06:36:52Z",
+  "status": "PASS_BOUNDED_INTERNAL_SAMPLER_INCREMENTAL_ROLLBACK__FAIL_CROSS_BACKEND_EXACT_REFERENCE",
+  "model_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+  "v11_patch_sha256": "91feebb572011cc6624db1d2b00fd443facabcce473f4174e4ec75991a88ac36",
+  "cross_backend_exact_reference": {
+    "status": "FAIL_NEGATIVE_BOUNDARY",
+    "cpu_reference_tiny_ub1_raw_sha256": "63b38e385b68f5136c47f62d1f2c13304df26ddd172265748d5406ff597eafcd",
+    "vulkan_v11_tiny_ub1_raw_sha256": "6c71be35165d6a095d4d7ef18a8077898703e44591b52df5e9131d841b0ed5bb",
+    "cpu_generated_ids": [
+      20,
+      271,
+      40,
+      2688
+    ],
+    "vulkan_generated_ids": [
+      20,
+      271,
+      17,
+      10
+    ],
+    "greedy_equal": false,
+    "mismatched_logits": "248320/248320 floats differ across 4 captured positions in tiny control",
+    "interpretation": "v11 proves backend-internal Vulkan batch invariance only; it is not bitwise equality to CPU reference and must not be used as backend-correctness proof"
+  },
+  "fixed_seed_sampling_control": {
+    "status": "PASS_BOUNDED_INTERNAL",
+    "artifact_sha256": "769fbf1ebed240dd5ed11775505e85933866b8a6f984c9546c65e56ff59606b0",
+    "ubatches": [
+      1,
+      4,
+      8
+    ],
+    "seeds": [
+      123,
+      456,
+      789
+    ],
+    "seed_stdout_tokens_equal_across_ubatch": {
+      "123": true,
+      "456": true,
+      "789": true
+    },
+    "n_predict": 8,
+    "sampling": "temperature 0.8 top_k40 top_p0.9 fixed seed",
+    "limitation": "short fixed-seed logical control, not target-distribution statistical proof"
+  },
+  "incremental_prefill_control": {
+    "status": "PASS_BOUNDED_INTERNAL",
+    "exact_by_ubatch": {
+      "1": true,
+      "4": true,
+      "8": true
+    },
+    "method": "greedy 8-token base on 2+2=, then fresh prompt prefix plus first 4 generated token IDs; compare continuation suffix 4..7",
+    "limitation": "small harness control; not long-context or application-level cache reuse proof"
+  },
+  "rollback_control": {
+    "status": "PASS_BOUNDED_IN_COVERAGE_PLUS_FAIL_CLOSED",
+    "stdout_sha256": "d776de5af56195c4058b63bbc165dbea5754d541607b0d2f8a7a834d1f3d6cc4",
+    "stderr_sha256": "4f2935625bdf0576c13bc86286846d1af3a22f36e568f44d302f54f76e936b66",
+    "harness_source_sha256": "0f5246be86ee718e313287c602f84ca3a2785418802bd9c5f949608bb51d45f8",
+    "harness_delta": "test-qsa-rollback generalized with QSA_ROLLBACK_NGL/DIO/MOE_CACHE_MIB; batch/ubatch 32 and n_rs_seq30 to fit streamed max_batch32 boundary",
+    "result": "dense and packed identical behavior in all 4 scenarios; in-coverage two-batch-16+16 rollback30 succeeds and redecode logits bitwise 128/128 vs straight-through; other rollback requests fail closed when outside snapshot/boundary coverage",
+    "moe_cache": "streamed experts used, 4838 reads, 3285.82 MiB logical GGUF bytes across harness",
+    "limitation": "rollback semantics remain bounded by snapshot coverage/max_batch32; this is not application-level speculative rollback proof or long-context proof"
+  },
+  "repeat_cost_control": {
+    "artifact": "../vulkan_batchinvariant_v11_servercost_summary.json",
+    "artifact_sha256": "c2d8c7b59af3e6cdf7124d3700d583ae48e37ee4eb9c9a377a72db5c10d3442e",
+    "ordered_probes": "control,fixed,fixed,control",
+    "ttft_mean_control_s": 31.594738179999695,
+    "ttft_mean_fixed_s": 23.225990372498927,
+    "decode_after_ttft_control_tok_s": 2.2778433970760887,
+    "decode_after_ttft_fixed_tok_s": 2.3576920278333633,
+    "storage_attributed_decode_bytes_control": 2474222592,
+    "storage_attributed_decode_bytes_fixed": 2485044224,
+    "status": "PASS_BOUNDED_NON_TARGET; TTFT/prefill improvement repeated in ordered controls, decode not reliably improved, bytes +0.437%"
+  },
+  "limitations": [
+    "cloud T4 polarislike non-target evidence only",
+    "no RX570 proof",
+    "no sampling target-distribution statistical proof",
+    "no cross-backend exact-reference equality",
+    "no canonical launch enablement"
+  ]
+}
