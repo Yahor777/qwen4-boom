@@ -1,0 +1,59 @@
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+index b22ec96..c5beecc 100644
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -477,6 +477,7 @@ struct llama_moe_cache::impl {
+     stats stats_small; // up to 8 tokens per ubatch
+     stats stats_large;
+     stats stats_copy;  // experts copied from the cache for large batches
++    std::vector<stats> stats_layer; // per-layer hits/misses/bytes, indexed like model.layers
+ 
+     std::vector<device> devices;
+     std::vector<group> groups;
+@@ -505,6 +506,7 @@ struct llama_moe_cache::impl {
+ 
+     impl(const llama_model & model, bool no_alloc, const std::vector<ggml_backend_t> & backends, const std::vector<ggml_backend_buffer_type_t> & bufts, size_t size, float cpu_share) :
+             model(&model), n_expert_used(model.hparams.n_expert_used_max()), layers(model.layers.size()), cpu_share(std::clamp(cpu_share, 0.0f, 1.0f)) {
++        stats_layer.resize(layers.size());
+         const char * stats_env = getenv("LLAMA_BOOM_EXPERT_STREAM_STATS_JSON");
+         stream_stats_enabled = stats_env != nullptr && *stats_env != 0;
+         stream_parallel_read = llama_moe_cache_stream_parallel_read();
+@@ -1407,6 +1409,26 @@ struct llama_moe_cache::impl {
+         fprintf(out, "  \"parallel_bytes\": %llu,\n", (unsigned long long) stream_parallel_bytes_read);
+         fprintf(out, "  \"parallel_helper_wall_ns\": %llu,\n", (unsigned long long) stream_parallel_helper_wall_ns);
+         fprintf(out, "  \"parallel_helper_cpu_ns\": %llu,\n", (unsigned long long) stream_parallel_helper_cpu_ns);
++        fprintf(out, "  \"per_layer_hits\": [");
++        for (size_t i = 0; i < stats_layer.size(); ++i) {
++            fprintf(out, "%s%zu", i == 0 ? "" : ", ", stats_layer[i].hits);
++        }
++        fprintf(out, "],\n");
++        fprintf(out, "  \"per_layer_misses\": [");
++        for (size_t i = 0; i < stats_layer.size(); ++i) {
++            fprintf(out, "%s%zu", i == 0 ? "" : ", ", stats_layer[i].misses);
++        }
++        fprintf(out, "],\n");
++        fprintf(out, "  \"per_layer_cpu\": [");
++        for (size_t i = 0; i < stats_layer.size(); ++i) {
++            fprintf(out, "%s%zu", i == 0 ? "" : ", ", stats_layer[i].cpu);
++        }
++        fprintf(out, "],\n");
++        fprintf(out, "  \"per_layer_bytes\": [");
++        for (size_t i = 0; i < stats_layer.size(); ++i) {
++            fprintf(out, "%s%zu", i == 0 ? "" : ", ", stats_layer[i].bytes);
++        }
++        fprintf(out, "],\n");
+         fprintf(out, "  \"ubatch_le_8_hits\": %zu,\n", stats_small.hits);
+         fprintf(out, "  \"ubatch_le_8_misses\": %zu,\n", stats_small.misses);
+         fprintf(out, "  \"ubatch_gt_8_hits\": %zu,\n", stats_large.hits);
+@@ -1645,6 +1667,11 @@ struct llama_moe_cache::impl {
+         st.misses += fills.size() + cpu.size();
+         st.cpu    += cpu.size();
+         st.bytes  += bytes;
++        stats & sl = stats_layer[il];
++        sl.hits   += n_hit;
++        sl.misses += fills.size() + cpu.size();
++        sl.cpu    += cpu.size();
++        sl.bytes  += bytes;
+ 
+         // conservative within-layer pipeline boundary: all expert data copies are complete before
+         // the slot map can expose the slots to later compute or to a later eviction plan

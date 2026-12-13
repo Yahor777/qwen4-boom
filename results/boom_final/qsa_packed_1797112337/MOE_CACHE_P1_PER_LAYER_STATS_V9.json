@@ -1,0 +1,22 @@
+{
+ "artifact": "MOE_CACHE_P1_PER_LAYER_STATS_V9.json",
+ "scope": "P1 per-layer hit/miss/bytes instrumentation patch + P2 top-k override design evaluation",
+ "p1_patch": {
+  "file": "moe_cache_per_layer_stats_v9.patch",
+  "sha256_full": "a10ca11834b217c4ebe703a095b5f7019b577a8e8388527f839b72ead2454433",
+  "mechanism": "pure instrumentation, zero behavior change: stats_layer vector indexed like model.layers, accumulated at the same build_lookup site as aggregate stats (hits/misses/cpu/bytes per layer), emitted as per_layer_hits/misses/cpu/bytes arrays in expert_stream_stats.json (additive fields, schema v1 backward-compatible for readers that ignore unknown keys)",
+  "validation": "apply/reverse round-trip EXACT; compile PASS zero errors; baseline fixture generation byte-identical (2284c29e control hash match)",
+  "usage": "speed worker cache1024/2048/3072 sweep now attributes exactly which layers dominate misses: per_layer_misses array indexed by layer; bytes column shows where miss-bytes concentrate; cpu column shows zero-slot placements per layer",
+  "limitations": "stats written at graceful shutdown only (existing file semantics); arrays include only cache-managed layers (non-cached layers show zeros)"
+ },
+ "p2_design_evaluation": {
+  "verdict": "P2 MOSTLY ALREADY EXISTS - no new runtime patch required for the experiment itself",
+  "evidence": "quality worker method --override-kv qwen4exp.expert_used_count=int:* targets LLM_KV_EXPERT_USED_COUNT which is a real per-layer array in hparams (n_expert_used_arr) read through the override-aware metadata path; n_expert_used(il) drives build_moe_ffn selection width directly (qwen4exp.cpp:1363). reducing k reduces selected experts per token -> fewer misses -> fewer streamed bytes proportionally",
+  "residual_gaps": [
+   "verification needed that kv override int array syntax actually reaches n_expert_used_arr for ALL layers (per-layer array vs scalar broadcast semantics of the override parser) - cheap to validate in one server launch with LLAMA_LOG or stats comparison",
+   "no byte-side validation harness needed beyond P1+existing ledger: bytes/token drop should be ~proportional to k/8 of the miss-driven component",
+   "quality gating is entirely quality-lane owned"
+  ],
+  "recommendation": "do NOT canonicalize any new clamp patch; document in handoff that top-k byte experiments run through existing override + P1 per-layer attribution; a runtime patch would only be needed if override array semantics prove broken"
+ }
+}
