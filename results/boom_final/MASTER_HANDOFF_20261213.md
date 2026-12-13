@@ -346,3 +346,17 @@ Immediate consequence: denseC+split-head remains a byte/package/compute candidat
 3. Keep only an optimization if it improves accepted output tok/s or memory at fixed quality evidence. Do not count rejected drafts.
 4. The next evidence blocker is Windows/RX570 target telemetry from the combined I/O plus allocator ledgers, not another reader or allocator duplicate.
 5. Success criteria remain unchanged: 100 accepted tok/s one request, <=2 GiB attributable physical RAM, <=6 GiB model-attributable VRAM, <=2 physical cores, <=1.4e9 B/s physical SSD combined, <=20e9 B package, 128Ki-1Mi context, 10 concurrent, BF16-comparable quality, offline.
+
+## Downloadable denseC joint release published
+
+Release `boom-densec-joint-20261213`: https://github.com/Yahor777/qwen4-boom/releases/tag/boom-densec-joint-20261213
+
+The complete byte-verified denseC+split-head+integrated-MTP GGUF is now downloadable as 13 verified parts plus mmproj and `manifest.json` in schema `qwen4boom.release-manifest.v1`. Remote asset digest verification passed in `DENSEC_JOINT_RELEASE_UPLOAD_VERIFICATION.json` sha256 `74e70f174165b0b9e6634747e833a02b2d0361889613395971aa95fa4e9d88e0`: all 13 parts present, sizes sum exactly `19,200,874,912B`, every part has a GitHub sha256 digest matching the locally hashed upload, mmproj digest matches `c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21`, and manifest digest matches `15e54802bd01a16a341180ca546536280c017095d7255b8c940f3c90d2b328ac`.
+
+Owner/ChatGPT practical handoff is `OWNER_CHATGPT_DENSEC_HANDOFF_20261213.md` sha256 `a1937dc96eae8f0fb69ee64ed6203f4d2815a05d59d08d3911a22f1eec419c41`; exact runtime profile `runtime/boom_final/ready_profile_densec_joint.json` sha256 `6a6673d502ae3c58636b0be5faade24df6c953d2f7d1bcc8ad203305f5d29219`. Recommended first owner test is nospec denseC vs immutable fallback, cache1024, c512/b2/ub2/q8K/f16V, 800MB/s first and <=1.4GB/s only after successful completion. Do not enable MTP in that first A/B because both external and integrated MTP are measured speed-negative in streamed cache1024 diagnostics.
+
+Runtime build provenance for the recommended exact-Vulkan diagnostic is canonical patch sha256 `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71` plus additive v10 patch sha256 `2c6f0610bc68e81c67653bee5538de1cd47ce540271b1290bb81dad4eac0362f`, tree manifest sha256 `f1247312f324dbf30224bb844cdbd530b7b7abb9151ec1b11e8fac329094cc1d`. v10 is rollup v9 plus Vulkan exact batch-invariance controls. It deliberately excludes resident-blk40/equal-ubatch because first owner evidence is nospec.
+
+## MoE cache byte-reduction review result
+
+Runtime worker artifact `results/boom_final/qsa_packed_1797112337/MOE_CACHE_BYTE_REDUCTION_REVIEW.json` sha256 `9e8f9ba4ac3deb2c...` (manifest authoritative) establishes that cache transfer accounting is already efficient: slots exactly expert-sized, reads coalesced, alignment padding <0.5%, so byte reduction must reduce miss count or payload. At cache1024 there are only about795 expert slots versus up to320 distinct `(layer,expert)` activations/token with no cross-layer dedup; that is only about2.5 tokens of working set. Exact router-ahead cross-layer lookahead is impossible because layer M routing depends on layer M-1 output. CPU-share/pipeline/pinned/parallel are placement/latency-only and do not reduce bytes. Runtime worker is now assigned per-layer hit/miss/bytes instrumentation; quality worker is measuring fixed top-k quality with runtime metadata override where valid.
