@@ -765,9 +765,15 @@
       "sha256": "520c47962be3039a9beb4e6479e5cd844fa8729d34ed77b66d387b0be60e6dd1",
       "delta": "default-off GGML_CPU_DISABLE_LLAMAFILE control required for rows1/2 CPU batch-invariance diagnostic mode",
       "apply_reverse": "PASS isolated; reverse-check PASS on canonical reconstruction"
+    },
+    "worker_v9_disable_repack": {
+      "patch": "runtime/boom_final/patches/llama-pr67-worker-disable-repack-v9.patch",
+      "sha256": "fde75502e7066f391840ad9d95376eefa444100376cc6eb453efc049a0ff1334",
+      "delta": "default-off GGML_CPU_DISABLE_REPACK diagnostic control; required for reference-bitwise CPU batch-invariant mode because USE_REF does not reach CPU_REPACK extra-buffer kernels",
+      "apply_reverse": "PASS isolated"
     }
   },
-  "updated_utc": "2026-12-13T03:08:58Z",
+  "updated_utc": "2026-12-13T04:18:00Z",
   "post_v6_batch_invariance": {
     "tiled_fa_ub64_control": "PASS dense/packed byte-identical when GGML_CPU_DISABLE_TILED_FA=1; ub64 mismatch localized to tiled-FA numerical path",
     "selective_mmid_long136": "PASS ub8/ub32 bitwise forced logits when GGML_CPU_DISABLE_TILED_MMID=1; disable MM-only does not fix",
@@ -783,5 +789,26 @@
     "exact_mode_performance": "single-run cloud/Xeon cost control: long136 prefill exact 33.84/33.81 s vs default 36.03/36.81 s; batch1 8 greedy steps exact 2.960 s vs default 3.176 s; no material penalty in probe, no speedup claim",
     "exact_mode_reference_limit": "bitwise self-consistent across batch shapes but not proven bitwise identical to GGML_CPU_USE_REF; serialized logits differ from default numerics even when generated IDs match",
     "llamafile_disable_patch": "llama-pr67-worker-llamafile-disable-v8.patch sha256 520c47962be3039a9beb4e6479e5cd844fa8729d34ed77b66d387b0be60e6dd1; default OFF; apply/reverse PASS isolated and reverse-check PASS canonical reconstruction"
+  },
+  "post_v9_reference_bitwise_batch_invariance": {
+    "status": "PASS_BOUNDED_CPU_REFERENCE_BITWISE_BATCH_INVARIANCE",
+    "validation_artifact": "current_pr67_qsa/cpu_batchinvariant_reference_compatible_validation.json",
+    "validation_artifact_sha256": "a9c9e7f065d6ba21fe2aac847dcedfec3d3de4dc57527673dfe6d0e7e55f33dc",
+    "env_core": {
+      "GGML_CPU_DISABLE_REPACK": "1",
+      "GGML_CPU_DISABLE_TILED_MMID": "1",
+      "GGML_CPU_DISABLE_TILED_MM": "1",
+      "GGML_CPU_DISABLE_LLAMAFILE": "1"
+    },
+    "env_rows64": "GGML_CPU_DISABLE_TILED_FA=1",
+    "fixed_len40_avx512_normalized_sha256": "dfbf282b74b6de3dada93725cd42bc075f267030cb35ba1f00eae6bcaa9b4e70",
+    "long136_ub32_ub64_normalized_sha256": "d5b3d77dca09480e819ae0d5b4d32de0a998e6f4998de613256700af80550035",
+    "avx2_internal_len40_normalized_sha256": "ded02470a85144d2ddec93dc3da610d587818bd8b948392e33b8e485540f1786",
+    "limitations": [
+      "CPU-only bounded evidence",
+      "not RX570/Vulkan",
+      "sampling distribution unproven",
+      "prefill/memory cost not fully measured"
+    ]
   }
 }

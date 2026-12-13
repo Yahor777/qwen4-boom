@@ -70,20 +70,22 @@ $env:LLAMA_BOOM_PLE_TEST_FAIL_AFTER_ROWS="1"
 
 В v6 `LLAMA_BOOM_IO_FAIL_CLOSED=1` автоматически включает bounded direct-I/O reads для packed PLE header/q2 ids/rows; production acceptance path не dereference packed-PLE mmap payload. Logical row hook остаётся test-only fault-injection control, а реальные direct-I/O errors проходят через тот же exception/fail-closed path. Это не доказывает отсутствие mmap faults в других lazy tensors и не заменяет target Windows validation.
 
-## CPU batch-invariant exact diagnostic mode
+## CPU batch-invariant reference-compatible diagnostic mode
 
-Для CPU-only numerical diagnostics (не acceptance speed mode) использовать default-off controls только когда нужен cross-batch bitwise control:
+Для CPU-only numerical diagnostics (не acceptance speed mode) использовать default-off controls только когда нужен cross-batch bitwise/reference control:
 
 ```powershell
+$env:GGML_CPU_DISABLE_REPACK="1"
 $env:GGML_CPU_DISABLE_TILED_MMID="1"
 $env:GGML_CPU_DISABLE_TILED_MM="1"
 $env:GGML_CPU_DISABLE_LLAMAFILE="1"
-$env:GGML_CPU_REPACK_BATCH_INVARIANT="1"
 # additionally for ub64/rows64+ control:
 $env:GGML_CPU_DISABLE_TILED_FA="1"
 ```
 
-Cloud/Xeon bounded evidence: full-vocabulary forced logits bitwise equal across physical ubatch 1/2/4/8/16/32 for fixed length40 EN/code probe and across ub32/ub64 for long136 probe; EN/code+RU+math ub1/ub32 also bitwise PASS. Это не RX570 evidence и не Vulkan evidence. Не включать эти flags в normal acceptance benchmark без отдельного решения, потому что performance target не доказан; записывать их явно в run metadata.
+Required additional patch after v8: worker disable-repack v9 sha256 `fde75502e7066f391840ad9d95376eefa444100376cc6eb453efc049a0ff1334`. Source state therefore needs canonical PR67 full patch + worker v6 + v8 + v9 (или интегрированный эквивалент). Не использовать `GGML_CPU_USE_REF=1` alone как universal reference на CPU_REPACK build: он не достаёт до extra-buffer CPU_REPACK kernels. `GGML_CPU_REPACK_BATCH_INVARIANT` не нужен, когда repack полностью diagnostic-disabled.
+
+Cloud/Xeon bounded evidence: reference-compatible mode bitwise equal to `USE_REF+DISABLE_REPACK` control on fixed len40 EN/code; full-vocabulary forced logits bitwise equal across physical ubatch 1/2/4/8/16/32; EN/code+RU+math ub1/ub32 bitwise PASS; long136 ub32/ub64 bitwise PASS with tiled FA disabled. AVX2-only portable build internally bitwise batch-invariant across the same ubatch set, но не bitwise equal AVX512. Это не RX570 evidence и не Vulkan evidence. Не включать эти flags в normal acceptance benchmark без отдельного решения, потому что performance/memory target не доказан; записывать их явно в run metadata.
 
 ## Single-request server benchmark
 

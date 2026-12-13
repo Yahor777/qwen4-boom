@@ -1,0 +1,12 @@
+--- a/ggml/src/ggml-cpu/ggml-cpu.cpp
++++ b/ggml/src/ggml-cpu/ggml-cpu.cpp
+@@ -62,7 +62,8 @@
+ #endif
+ 
+ #ifdef GGML_USE_CPU_REPACK
+-        if (ggml_backend_cpu_repack_buffer_type()) {
++        static const bool disable_repack = getenv("GGML_CPU_DISABLE_REPACK") != nullptr;
++        if (!disable_repack && ggml_backend_cpu_repack_buffer_type()) {
+             bufts.push_back(ggml_backend_cpu_repack_buffer_type());
+         }
+ #endif

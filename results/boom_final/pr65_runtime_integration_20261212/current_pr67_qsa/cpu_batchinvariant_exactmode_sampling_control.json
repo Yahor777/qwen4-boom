@@ -1,0 +1,115 @@
+{
+  "schema": "qwen4boom.cpu-exactmode-sampling-control.v1",
+  "created_utc": "2026-12-13T03:16:29Z",
+  "status": "PASS_BOUNDED_SEED_SENSITIVE_CROSS_UBATCH_STDOUT_EQUALITY__NOT_TARGET_DISTRIBUTION_PROOF",
+  "command_shape": "llama-completion -m PRODUCTION -c 256 -b 32 -ub {1,8,32} -ngl 0 -t 8 --temp 0.8 --top-k 40 --top-p 0.9 --seed {123,456,789} -st -p 2+2= -n 16 --no-warmup",
+  "exact_mode_env": [
+    "GGML_CPU_DISABLE_TILED_MMID=1",
+    "GGML_CPU_DISABLE_TILED_MM=1",
+    "GGML_CPU_DISABLE_LLAMAFILE=1",
+    "GGML_CPU_REPACK_BATCH_INVARIANT=1"
+  ],
+  "results": {
+    "123": {
+      "stdout_hashes": {
+        "1": "94dff8e87f1683d0510f42ed95949074726f1bb25dec94f08abbbaa7733e2536",
+        "8": "94dff8e87f1683d0510f42ed95949074726f1bb25dec94f08abbbaa7733e2536",
+        "32": "94dff8e87f1683d0510f42ed95949074726f1bb25dec94f08abbbaa7733e2536"
+      },
+      "all_equal": true,
+      "stdout": "user\n2+2=\nassistant\nThe user has sent \"2+2=\" \u2014 a simple arithmetic question.\n\n"
+    },
+    "456": {
+      "stdout_hashes": {
+        "1": "94dff8e87f1683d0510f42ed95949074726f1bb25dec94f08abbbaa7733e2536",
+        "8": "94dff8e87f1683d0510f42ed95949074726f1bb25dec94f08abbbaa7733e2536",
+        "32": "94dff8e87f1683d0510f42ed95949074726f1bb25dec94f08abbbaa7733e2536"
+      },
+      "all_equal": true,
+      "stdout": "user\n2+2=\nassistant\nThe user has sent \"2+2=\" \u2014 a simple arithmetic question.\n\n"
+    },
+    "789": {
+      "stdout_hashes": {
+        "1": "9dd538f93fcc80fb5e84f50f399b6a90ea36b21c1ca0b1af4447b395269daa98",
+        "8": "9dd538f93fcc80fb5e84f50f399b6a90ea36b21c1ca0b1af4447b395269daa98",
+        "32": "9dd538f93fcc80fb5e84f50f399b6a90ea36b21c1ca0b1af4447b395269daa98"
+      },
+      "all_equal": true,
+      "stdout": "user\n2+2=\nassistant\nThe user asked \"2+2=\" \u2014 a simple arithmetic question. Answer\n\n"
+    }
+  },
+  "seed_sensitivity": "seeds 123/456 happen to produce identical bounded text, while seed 789 differs, so the sampler path is not seed-invariant in general",
+  "limitations": [
+    "only one tiny fixed prompt and 16 tokens",
+    "stdout equality is deterministic replay evidence, not statistical target-distribution proof",
+    "exact-mode logits are not proven bitwise identical to reference/default, so target-distribution preservation remains unproven"
+  ],
+  "raw_results": {
+    "created_utc": "2026-12-13T03:15:24Z",
+    "runs": [
+      {
+        "seed": 123,
+        "ubatch": 1,
+        "rc": 0,
+        "stdout_sha256": "94dff8e87f1683d0510f42ed95949074726f1bb25dec94f08abbbaa7733e2536",
+        "stdout": "user\n2+2=\nassistant\nThe user has sent \"2+2=\" \u2014 a simple arithmetic question.\n\n"
+      },
+      {
+        "seed": 123,
+        "ubatch": 8,
+        "rc": 0,
+        "stdout_sha256": "94dff8e87f1683d0510f42ed95949074726f1bb25dec94f08abbbaa7733e2536",
+        "stdout": "user\n2+2=\nassistant\nThe user has sent \"2+2=\" \u2014 a simple arithmetic question.\n\n"
+      },
+      {
+        "seed": 123,
+        "ubatch": 32,
+        "rc": 0,
+        "stdout_sha256": "94dff8e87f1683d0510f42ed95949074726f1bb25dec94f08abbbaa7733e2536",
+        "stdout": "user\n2+2=\nassistant\nThe user has sent \"2+2=\" \u2014 a simple arithmetic question.\n\n"
+      },
+      {
+        "seed": 456,
+        "ubatch": 1,
+        "rc": 0,
+        "stdout_sha256": "94dff8e87f1683d0510f42ed95949074726f1bb25dec94f08abbbaa7733e2536",
+        "stdout": "user\n2+2=\nassistant\nThe user has sent \"2+2=\" \u2014 a simple arithmetic question.\n\n"
+      },
+      {
+        "seed": 456,
+        "ubatch": 8,
+        "rc": 0,
+        "stdout_sha256": "94dff8e87f1683d0510f42ed95949074726f1bb25dec94f08abbbaa7733e2536",
+        "stdout": "user\n2+2=\nassistant\nThe user has sent \"2+2=\" \u2014 a simple arithmetic question.\n\n"
+      },
+      {
+        "seed": 456,
+        "ubatch": 32,
+        "rc": 0,
+        "stdout_sha256": "94dff8e87f1683d0510f42ed95949074726f1bb25dec94f08abbbaa7733e2536",
+        "stdout": "user\n2+2=\nassistant\nThe user has sent \"2+2=\" \u2014 a simple arithmetic question.\n\n"
+      },
+      {
+        "seed": 789,
+        "ubatch": 1,
+        "rc": 0,
+        "stdout_sha256": "9dd538f93fcc80fb5e84f50f399b6a90ea36b21c1ca0b1af4447b395269daa98",
+        "stdout": "user\n2+2=\nassistant\nThe user asked \"2+2=\" \u2014 a simple arithmetic question. Answer\n\n"
+      },
+      {
+        "seed": 789,
+        "ubatch": 8,
+        "rc": 0,
+        "stdout_sha256": "9dd538f93fcc80fb5e84f50f399b6a90ea36b21c1ca0b1af4447b395269daa98",
+        "stdout": "user\n2+2=\nassistant\nThe user asked \"2+2=\" \u2014 a simple arithmetic question. Answer\n\n"
+      },
+      {
+        "seed": 789,
+        "ubatch": 32,
+        "rc": 0,
+        "stdout_sha256": "9dd538f93fcc80fb5e84f50f399b6a90ea36b21c1ca0b1af4447b395269daa98",
+        "stdout": "user\n2+2=\nassistant\nThe user asked \"2+2=\" \u2014 a simple arithmetic question. Answer\n\n"
+      }
+    ]
+  }
+}

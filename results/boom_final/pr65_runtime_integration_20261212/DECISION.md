@@ -353,3 +353,31 @@ Raw evidence is preserved in `cpu_batchinvariant_exact_ub1_32_long136_raw.tar.xz
 **PASS_BOUNDED_INTEGRATION / FAIL_STRICT_FINAL / INCONCLUSIVE_TARGET_HARDWARE.**
 
 Integrate CPU_REPACK full-tensor staging patch, streamed exception propagation patch и default-off fault injection hook как runtime correctness controls. Использовать clean execution-cost ledger как current joint non-target baseline. Не integrate experimental CPU-MoE-cache relaxation. Не claim target readiness, пока Windows/RX570 leased run не воспроизведёт guarded recipe и execution-cost gates не улучшатся на orders of magnitude.
+
+## Reference-bitwise CPU batch invariance breakthrough (2026-12-13 04:15 UTC)
+
+Новый bounded PASS supersede прежнюю formulation “exact mode не доказан reference-bitwise” для tested CPU cases. Ключевой факт: `GGML_CPU_USE_REF=1` alone на CPU_REPACK build не является universal reference control, потому что extra-buffer CPU_REPACK kernels всё равно обслуживают quantized weights; в fixed len40 probe это давало совпадающие greedy IDs, но разные full logits для ub1/ub32. Новый default-off patch `llama-pr67-worker-disable-repack-v9.patch` sha256 `fde75502e7066f391840ad9d95376eefa444100376cc6eb453efc049a0ff1334` добавляет diagnostic `GGML_CPU_DISABLE_REPACK=1` (apply/reverse PASS).
+
+Reference-compatible CPU mode:
+
+```text
+GGML_CPU_DISABLE_REPACK=1
+GGML_CPU_DISABLE_TILED_MMID=1
+GGML_CPU_DISABLE_TILED_MM=1
+GGML_CPU_DISABLE_LLAMAFILE=1
+# plus for rows64/ub64-class control:
+GGML_CPU_DISABLE_TILED_FA=1
+```
+
+Validated evidence:
+
+- `GGML_CPU_USE_REF=1 GGML_CPU_DISABLE_REPACK=1` ub1/ub32 fixed len40: full-vocabulary logits bitwise equal after removing only `.ubatch`, normalized sha256 `dfbf282b74b6de3dada93725cd42bc075f267030cb35ba1f00eae6bcaa9b4e70`.
+- Reference-compatible mode без `GGML_CPU_USE_REF` byte-identical to that reference control for ub32 raw output and normalized-equal across ub1/2/4/8/16/32; all forced-position logits mismatch count 0. Generated IDs `[1103,1973,1608,12760]`.
+- Mechanism: this is not scalar reference everywhere. Removing CPU_REPACK makes quantized weights use direct fixed-order SIMD vector kernels; tiled MM/MMID and llamafile row-count-dependent GEMM remain disabled. Therefore `GGML_CPU_USE_REF` и `GGML_CPU_REPACK_BATCH_INVARIANT` не нужны в этой configuration.
+- Selective negative controls: no-repack alone, no-repack+no-llamafile only и no-repack+no-tiled only do not match reference at ub32; both llamafile and tiled shape-dependent paths must remain disabled in tested configuration.
+- RU explanation и math len40 ub1/ub32: bitwise PASS, mismatch `[0,0,0,0]`; generated IDs respectively `[157066,45527,11,173961]` и `[478,220,21,283]`.
+- long136 ub32/ub64 с `GGML_CPU_DISABLE_TILED_FA=1`: bitwise PASS, zero mismatched logits, normalized sha256 `d5b3d77dca09480e819ae0d5b4d32de0a998e6f4998de613256700af80550035`.
+- Portable AVX2-only build (`GGML_NATIVE=OFF`, AVX512 family OFF) internally bitwise batch-invariant for ub1/2/4/8/16/32, normalized sha256 `ded02470a85144d2ddec93dc3da610d587818bd8b948392e33b8e485540f1786`. AVX2 не bitwise equal AVX512, что ожидаемо из-за разных SIMD reduction lanes; target-relevant evidence is self-consistency on AVX2.
+- Single-run cloud/Xeon batch1 decode cost: default `3.2216 s` for eight greedy steps, previous repack exact mode `3.26027 s`, reference-compatible no-repack `3.305 s` (ratio 1.026 vs default). This is a single non-target noisy run, not a speedup claim. Prefill/multibatch cost and attributable memory/file-cache cost remain unmeasured limitations.
+
+Primary artifact: `current_pr67_qsa/cpu_batchinvariant_reference_compatible_validation.json`; raw archives and performance JSON are in the same directory. Vulkan full-logit crossbatch remains FAIL, so this is CPU-only evidence and not RX570 acceptance.

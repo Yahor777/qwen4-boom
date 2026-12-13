@@ -1,0 +1,114 @@
+{
+  "artifact": "cpu_batchinvariant_exactmode_avx2_portability_control",
+  "status": "PASS_BOUNDED_AVX2_INTERNAL_BATCH_INVARIANCE_NOT_AVX512_BITWISE_EQUALITY",
+  "timestamp_utc": "2026-12-13T03:25:00Z",
+  "build": {
+    "source_tree": "/tmp/llama-pr67-reconstruct",
+    "build_dir": "/tmp/pr67-avx2-build",
+    "configure": "cmake -S /tmp/llama-pr67-reconstruct -B /tmp/pr67-avx2-build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_AVX512=OFF -DGGML_AVX512_BF16=OFF -DGGML_AVX512_VBMI=OFF -DGGML_AVX512_VNNI=OFF -DGGML_CUDA=OFF -DGGML_VULKAN=OFF",
+    "libggml_cpu_sha256": "428c8959fb474dafa662fc71a7a5e95816404082218bcf69af07a362323b4aad",
+    "llama_completion_sha256": "ec6e9e32c5fe4fba32223b1a49f1bda637aa83c91de57fdab32c4aaa38d5f8a9"
+  },
+  "exact_mode_env": {
+    "GGML_CPU_DISABLE_TILED_MMID": "1",
+    "GGML_CPU_DISABLE_TILED_MM": "1",
+    "GGML_CPU_DISABLE_LLAMAFILE": "1",
+    "GGML_CPU_REPACK_BATCH_INVARIANT": "1"
+  },
+  "case": {
+    "input_ids": [
+      7734,
+      264,
+      12654,
+      709,
+      421,
+      4523,
+      279,
+      21853,
+      314,
+      264,
+      1103,
+      1973,
+      1608,
+      12760,
+      13,
+      7734,
+      264,
+      12654,
+      709,
+      421,
+      4523,
+      279,
+      21853,
+      314,
+      264,
+      1103,
+      1973,
+      1608,
+      12760,
+      13,
+      7734,
+      264,
+      12654,
+      709,
+      421,
+      4523,
+      279,
+      21853,
+      314,
+      264
+    ],
+    "forced_suffix": [
+      20,
+      198,
+      198,
+      17
+    ],
+    "generated_ids": [
+      1103,
+      1973,
+      1608,
+      12760
+    ]
+  },
+  "results": {
+    "ubatches": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32
+    ],
+    "all_generated_ids_equal": true,
+    "all_full_logits_bitwise_equal_after_removing_ubatch": true,
+    "mismatched_logits_ub1_vs_ub32": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "normalized_sha256": "3aa72af349fc75664d2b41615976c9c92ea7e748192a860e244a52fba8c76e6e",
+    "raw_sha256_by_ubatch": {
+      "1": "68625b5ce7ad5d97268ef658afa20537df85faefe21c9212a6734cc8838a29cb",
+      "2": "20c202502b13a0c91ea069bb6d39ec555ee5c520fea093fa5f16718e842e6869",
+      "4": "6594ecbb0ff975e44ece51d0f12b0e1d0a4f8da3449ded83354c452d7e3b79d1",
+      "8": "1cce2821c725a871d16b522e8b4aed8dd5894e0db74ffa2b69452d0d3b6478c1",
+      "16": "6c1886e5e0300dd7f38c3275104c84952a86fe0204d705597884b2ac3575ed99",
+      "32": "eed8c1cf4026233b2c12fb40e8b34393e0a27e5bffeae3c9a4ab8ba923e436e9"
+    },
+    "compressed_canonical_ub1_raw": "cpu_batchinvariant_exact_avx2_ub1_len40_raw.json.xz"
+  },
+  "comparison_to_avx512": {
+    "generated_ids_match_avx512_control": true,
+    "normalized_logits_equal_to_avx512": false,
+    "interpretation": "AVX2 is internally batch invariant but not expected or required to be bitwise equal to AVX512 kernels; target-relevant evidence is self-consistency on AVX2."
+  },
+  "limitations": [
+    "bounded 40-token code/English case only",
+    "greedy deterministic decode only",
+    "CPU-only diagnostic env not a speed acceptance flag",
+    "does not prove sampling distribution preservation",
+    "not measured on Ryzen 5 5600/RX570"
+  ]
+}
