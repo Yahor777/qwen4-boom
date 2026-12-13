@@ -1,0 +1,45 @@
+{
+ "artifact": "independent audit of Astra PR68 handoff/artifacts (results/astra_one_shot_20261213/) - no weights downloaded",
+ "auditor": "worker session, audit only no integration changes",
+ "q1_package_advantage_origin": {
+  "finding": "architecture+training change, NOT mere packaging omission: TableFree ple_layers=[] - PLE mechanism surgically ablated and model distilled (publisher-reported two-stage surgical distillation, PPL ablated 30.8 -> distilled 4.76). The 3.2GB PLE table absence is a consequence of architecture change, not packaging. MTP tensors present but unused; no adapters",
+  "severity": "info",
+  "refs": [
+   "EXTERNAL_MODEL_MATRIX.json models.table",
+   "HANDOFF_TO_COORDINATOR.md runnable alternative"
+  ],
+  "caveat": "package 16,424,781,632 B passes 20GB size gate ONLY via this architecture change; quality cost severe per publisher own evals"
+ },
+ "q2_t4_measurement_consistency": {
+  "finding": "internally consistent and correctly labeled non-target: joint run -c 1310720 np10 measured single_tps 3.32-3.35 (median 3.34 as claimed), concurrent ~0.22 tok/s/slot, peak RSS 50.7GB (47.21GiB) of which file-backed 15.7GB - implies ~35GB anonymous context-dominated, gpu_pid 6232MiB vs 3GiB cap. FAIL labels honest, scope statements explicit, no RX570 inference anywhere",
+  "severity": "info",
+  "refs": [
+   "JOINT_ACCEPTANCE.json",
+   "gpu_tf_ten.json"
+  ],
+  "cross_validation_bonus": "measured ~35GB anonymous at 128Kx10 independently corroborates worker concurrency arithmetic (43.6GB f16 projection for production qwen4exp same magnitude) - mutual reinforcement"
+ },
+ "q3_integration_safe_evidence": {
+  "safe": [
+   "measurement-guard fixes (already cherry-picked per coordinator)",
+   "divisor-16 cross-validation of pager replay (already corrected in PR67 production_pager_correction_v2.json)",
+   "PLE index facts: 64,001,432 B sorted-ID vector RAM cost, 562,513 Q1 + 125,002 Q2 rows straddling 4KiB pages - safe as ledger facts for physical-traffic accounting",
+   "joint context RSS cross-validation of concurrency arithmetic"
+  ],
+  "not_safe": [
+   "TableFree as package candidate (see q4)",
+   "rejected dictionary patch (publisher-quality-negative)",
+   "any speed/memory number as target evidence - all T4 non-target"
+  ],
+  "severity": "info"
+ },
+ "q4_lineage_risk": {
+  "finding": "HIGH risk vs owner requirement. TableFree = gr0010/Qwen4-35B-A3B-TableFree third-party published checkpoint; teacher ancestry publisher-reported only, no end-to-end distillation recipe/data in inspected files; owner constraint requires derivation from Qwen4-35B-A3B BF16 teacher with near/noninferior quality - publisher own evals show TriviaQA 57.3 vs 80.2 teacher, Nontrivia296 81.8 vs 86.8: clearly INFERIOR, fails quality gate even if lineage accepted. Experimental derivatives are permitted by owner but quality noninferiority is not negotiable",
+  "severity": "high",
+  "refs": [
+   "EXTERNAL_MODEL_MATRIX.json models.table.reported"
+  ],
+  "recommendation": "do not promote TableFree beyond measured non-target reference; Astra own handoff already says do not promote on package size alone - audit concurs"
+ },
+ "overall": "Astra artifacts high quality, honest labeling, internally consistent; measurement-guard and cross-validation contributions valuable; TableFree itself is not a viable candidate under owner constraints"
+}
