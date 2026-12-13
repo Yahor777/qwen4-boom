@@ -116,7 +116,8 @@ def run_arm(args, arm, port):
         env.update(EXACT_ENV)
     env["LLAMA_BOOM_STREAM_EXPERTS"] = "1"
     env["LLAMA_BOOM_IO_RATE_LEDGER"] = str(Path(args.outdir) / f"{arm['label']}.io_rate_ledger.json")
-    env["LLAMA_BOOM_EXPERT_STREAM_STATS_JSON"] = str(Path(args.outdir) / f"{arm['label']}.expert_stream_stats.json")
+    if args.expert_stream_stats:
+        env["LLAMA_BOOM_EXPERT_STREAM_STATS_JSON"] = str(Path(args.outdir) / f"{arm['label']}.expert_stream_stats.json")
     if args.io_max_bps:
         env["LLAMA_BOOM_IO_MAX_BPS"] = str(args.io_max_bps)
     cmd = [args.server, "-m", args.model, "--host", "127.0.0.1", "--port", str(port),
@@ -226,6 +227,7 @@ def main():
     ap.add_argument("--quick", action="store_true", help="math-only smoke")
     ap.add_argument("--arms", default="nospec,nmax1,nmax2,nmax2_repeat,nmax1_repeat,nospec_repeat", help="comma-separated arm labels from the built-in matrix")
     ap.add_argument("--no-exact-controls", dest="exact_controls", action="store_false")
+    ap.add_argument("--no-expert-stream-stats", dest="expert_stream_stats", action="store_false")
     ap.add_argument("--extra-server-arg", action="append")
     args = ap.parse_args()
     Path(args.outdir).mkdir(parents=True, exist_ok=True)

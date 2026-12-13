@@ -1,6 +1,6 @@
 {
   "schema": "qwen4boom.densec-splithead-integrated-mtp-artifact.v1",
-  "status": "ARTIFACT_CONSTRUCTION_BYTE_VERIFY_PASS__RUNTIME_STREAMING_PROBE_RUNNING",
+  "status": "ARTIFACT_BYTE_VERIFY_AND_STREAMING_EXACTNESS_PASS__MTP_ACCEPTED_ECONOMICS_NEGATIVE_QUICK",
   "created_utc": "2026-12-13T18:29:00Z",
   "artifact": {
     "path": "/home/ubuntu/models/Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf",
@@ -81,7 +81,40 @@
       "vulkan_batchinvariance_v11": "a662a359a481cf77281957d786d74c43d5fed10128c7a47a1b7ae2a25f7facca",
       "rs_equal_ubatch_relax": "sha256 prefix recorded in PR artifact 998b7ea29f03f384"
     },
-    "status": "patched Vulkan quick streaming probe started; no speed claim yet"
+    "status": "patched Vulkan quick streaming probe started; no speed claim yet",
+    "streaming_probe": {
+      "uninstrumented_quick_sha256": "016dec54222b59a4ffc1a98dd416ae28c25bd94dca741c17a26e48530ae40c49",
+      "instrumented_quick_sha256": "a188e2f33dc050b41c295215fbff76fd045e25ae7d5682045b1d4b79671f2eec",
+      "shape": "cache1024MiB,c1024,b8,ub8,q8_0K/f16V,direct-io,Vulkan exact controls,Tesla T4 Linux diagnostic,one math prompt,n_predict32",
+      "exact_tokens_vs_nospec": {
+        "nmax1": true,
+        "nmax2": true
+      },
+      "nospec": {
+        "accepted_decode_tps": 2.646280165319738,
+        "read_bytes_per_accepted_output": 283390112,
+        "target_decode_batches": 35
+      },
+      "nmax1": {
+        "accepted_decode_tps": 2.2191530103226675,
+        "speed_ratio": 0.8385933732207593,
+        "read_bytes_per_accepted_output": 325153456,
+        "bytes_ratio": 1.1473705052913068,
+        "target_decode_batches": 24,
+        "draft_accepted": 11,
+        "draft_tokens": 19
+      },
+      "nmax2": {
+        "accepted_decode_tps": 2.2430572646211058,
+        "speed_ratio": 0.8476265264793259,
+        "read_bytes_per_accepted_output": 322448080,
+        "bytes_ratio": 1.1378240324771811,
+        "target_decode_batches": 20,
+        "draft_accepted": 15,
+        "draft_tokens": 24
+      },
+      "interpretation": "integrated MTP is exact but not speed-positive in this bounded streaming diagnostic despite resident blk40; consistent with external-MTP multi-position expert-union byte scaling. Not RX570 evidence and not a full matrix."
+    }
   },
   "commands": [
     "tar -xzf denseC_recipe_pack.tar.gz",
