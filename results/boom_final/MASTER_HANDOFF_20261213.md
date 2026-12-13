@@ -14,7 +14,7 @@ Owner evidence `results/boom_final/OWNER_PACER_TARGET_EVIDENCE_V1.json` and copi
 ## Exact source provenance in this checkpoint
 
 - integration branch: `devin/boom-final-integration-b65086`, PR65
-- use `origin/devin/boom-final-integration-b65086` as instructed below because it carries the exact validated patch hashes; the exact commit SHA is reported in the PR checkpoint because a handoff file cannot contain its own commit hash
+- use `origin/devin/boom-final-integration-b65086` as instructed below when it carries the exact validated patch hashes; the exact commit SHA is reported in the PR/session checkpoint because a handoff file cannot contain its own commit hash. If PR65 is still paused at the older pushed SHA, apply the coordinator-supplied offline patchseries/bundle first and verify the announced checkpoint SHA before building; do not build the stale pushed tree as if it were v6.
 - pinned llama.cpp: `59b716523f1ba73be12a9f0f51eb4c072b7fa523`
 - canonical patch sha256: `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71`
 - canonical tree manifest sha256: `61844c02db89013d455b552a6d588fe095a1fccc835a69fad673821275200cc9`
