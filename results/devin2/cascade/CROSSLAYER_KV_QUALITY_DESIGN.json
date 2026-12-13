@@ -1,0 +1,62 @@
+{
+ "schema": "qwen4-boom.crosslayer-kv-quality-experiment-design.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "context": "runtime audit (PR67): CLA mechanics easy/moderate, reuse infra production-exercised; quality question entirely open. Production attention KV 20,480 B/token/seq f16 across 10 full-attn layers arithmetically fails strict RAM at 128Kx10seq even before weights \u2014 sharing to one owner drops to ~2,048.",
+ "scope_exclusions": [
+  "no bank-student revival",
+  "no affine/lowrank prefix-truncation lanes",
+  "no big training",
+  "no weight downloads"
+ ],
+ "stage0_zero_shot_substitution": {
+  "principle": "attention_out = softmax(QK^T)V \u2014 with captured post-RoPE K,V,Q per layer per position, substitution effect computable OFFLINE exactly, no model forward needed for the attention-operator-level metrics",
+  "metrics": [
+   "M1 cross-layer K/V correlation structure: cosine(K_i(t), K_j(t)) per head/position across layer pairs (3,7,11,...) \u2014 if far from 1, zero-shot sharing structurally costly; measure whether correlation is position-dependent (early vs late) and head-dependent",
+   "M2 substitution logit error: for client layer L using owner O's K: delta_logits = Q_L (K_O - K_L)^T / sqrt(d) \u2014 distribution of logit perturbation magnitude relative to logit spread (attention temperature); logits shifted by >>1 softmax unit destroy attention selectivity",
+   "M3 attention distribution KL: KL(softmax(Q_L K_L^T) || softmax(Q_L K_O^T)) per query position/head, median/p90/max \u2014 direct measure of attention pattern corruption",
+   "M4 output relL2: ||A_shared V_O - A_own V_L|| / ||A_own V_L|| per position \u2014 end-of-operator error, BEFORE downstream compounding",
+   "M5 positional decomposition: all metrics split by position bucket (early/mid/late) \u2014 long-context viability is the entire point; damage concentrated at late positions is worse than uniform"
+  ],
+  "decision_thresholds": {
+   "M3 median KL < 0.05 nats AND M4 relL2 < 0.05": "trivial-weight-copy sharing plausible \u2014 proceed directly to runtime smoke + downstream KLD measurement, no training needed",
+   "M3 median 0.05-0.5 OR M4 0.05-0.3": "learned adaptation justified \u2014 stage1 probe",
+   "M3 median > 0.5 OR M4 > 0.3": "structural mismatch large \u2014 even learned adaptation unlikely to close gap cheaply (adaptation must invent layer-specific information not present in shared K/V); publish negative, do not invest",
+   "note": "thresholds in attention-KL units calibrated against output-head propagation evidence: local errors propagate downstream at ~full strength, and attention errors additionally compound multiplicatively over 10 shared layers AND over sequence positions"
+  }
+ },
+ "stage1_learned_adaptation_probe": {
+  "trigger": "stage0 middle band only",
+  "design": "per-client-layer lightweight transform of owner K/V: per-head affine (scale+shift per channel, ~2x2x512 params/layer) first, then low-rank (r8) if affine insufficient; trained to minimize attention-output relL2 + attention-KL on train positions, evaluated on heldout positions AND heldout docs",
+  "budget": "params trivial; training minutes-hours on T4 from captures only \u2014 NO full-model forward",
+  "falsification": "if affine probe cannot reduce M4 below 50% of zero-shot error on heldout, information-theoretically the client layers need their own K/V \u2014 sharing dead at this architecture scale",
+  "hard_controls": [
+   "random-owner control: share from a random layer vs best-correlated owner \u2014 tests whether owner choice matters",
+   "position-heldout: train on first half positions, eval on second half \u2014 temporal generalization is the gate-relevant regime"
+  ]
+ },
+ "stage2_downstream": {
+  "trigger": "stage1 probe passes thresholds",
+  "design": "in-place GGUF surgery is NOT applicable here (cache-sharing is runtime memory architecture, not weight quantization); downstream measurement requires the runtime CLA wiring from stage1-mechanics + converted checkpoint (weight-copy or adapted). Paired KLD vs bf16 teacher on val docs, ctx >=2048 to exercise position compounding",
+  "decision": "downstream KLD delta < 0.01 mean as in output-head protocol; note attention KV feeds EVERY downstream layer \u2014 compounding severe, expect amplification not absorption"
+ },
+ "capture_needs": {
+  "per_full_attn_layer": [
+   "post-RoPE Kcur [pos, heads, dim]",
+   "Vcur [pos, heads, dim]",
+   "Q post-RoPE [pos, qheads, dim] (REQUIRED for M2-M4 \u2014 K/V alone insufficient)",
+   "position ids"
+  ],
+  "layers": "minimum 3 spread full-attn layers (3/7/11 as planned); ideally all 10 for owner-choice optimization but 3 suffices for decision",
+  "rows": "2-4K positions/doc, 4-6 docs incl train/val split; exact position keys mandatory (owner P0 lesson)",
+  "bytes_estimate": "K+V+Q f16 per pos per layer ~ (2x512 + 2x512 + qheads x128) x2B ~ 8-10KB \u2014 4K pos x 6 docs x 3 layers ~ 600-700MB total, cheap",
+  "existing": "verify whether qcap already stores Q; if only K/V, M1 computable immediately but M2-M4 blocked \u2014 then use approximate M2' with captured attention-output or hidden instead"
+ },
+ "integrity_requirements": [
+  "exact position/sequence keys per row (fail closed on mismatch across layers)",
+  "train/val doc split enforced at capture level",
+  "seeded eval",
+  "no metric on train positions for selection decisions"
+ ],
+ "timeline_estimate": "stage0 analysis 1-2h after captures arrive; stage1 probe half day if triggered; stage2 blocked on runtime+conversion"
+}
