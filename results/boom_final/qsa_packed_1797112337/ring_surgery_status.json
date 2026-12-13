@@ -48,6 +48,14 @@
    "validate rollback probes still pass"
   ],
   "open_defect": "eviction-active path still diverges in final generated tokens; anchor+arena fixes landed and no-eviction/long-prefill stability improved (exit 0) but exactness unproven; next: position-keyed pooled comparison or probe instrumentation inside kpool_layout_update",
-  "honest_status": "WIP diagnostic, exactness NOT achieved, do not use for any memory claim"
+  "honest_status": "WIP diagnostic, exactness NOT achieved, deterministic divergence at frac 0.9961 persists identically across anchored+arena+key fixes - next isolation step: position-keyed pooled tensor comparison or probe in indexer selection path",
+  "iteration_log": [
+   "arena exhaustion fixed: kv_size_pool member decoupled from ring kv_size, live_total consistent",
+   "anchored layout landed: sentinel placeholders stabilize pool indices",
+   "pool key identity fixed: position-anchored keys (strm + positions) replace cell-id keys which collided on sentinel evictions",
+   "RESULT: eviction-active decode STILL diverges at identical point frac 0.9961 across all fix iterations - deterministic corruption unaffected by layout/key fixes, suggesting mechanism elsewhere (selection inputs, indexer score path, or attention gather - not pooled row assignment)",
+   "capture hook ported to llama-completion (build clean) but record-wise comparison invalid due to shape misalignment"
+  ],
+  "patch_sha256": "833947d8c02aea5471a7957e645b346aabdccd0124d5052efe77347a989d7fce"
  }
 }

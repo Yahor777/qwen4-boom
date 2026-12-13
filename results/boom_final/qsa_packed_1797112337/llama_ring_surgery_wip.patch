@@ -43,7 +43,7 @@ index 1393d4b43..39321a41c 100644
      // SWA
      const uint32_t n_swa = 0;
 diff --git a/src/llama-memory-hybrid-idx.cpp b/src/llama-memory-hybrid-idx.cpp
-index 0b418d3c5..10c73895c 100644
+index 0b418d3c5..57e515c60 100644
 --- a/src/llama-memory-hybrid-idx.cpp
 +++ b/src/llama-memory-hybrid-idx.cpp
 @@ -328,6 +328,7 @@ std::map<ggml_backend_buffer_type_t, size_t> llama_memory_hybrid_idx::memory_bre
@@ -104,6 +104,25 @@ index 0b418d3c5..10c73895c 100644
          // Pools start at the first valid token
          size_t j = sq.j_next;
          if (hparams_idx.indexer_kpool_by_order) {
+@@ -565,13 +595,12 @@ const llama_memory_hybrid_idx::kpool_layout & llama_memory_hybrid_idx::kpool_lay
+             const auto & sq = lay.seqs[s];
+             keys_by_seq[s].reserve(sq.pools.size());
+             for (const uint32_t j : sq.pools) {
+-                std::vector<uint32_t> key(kpool);
++                // position-anchored identity: evicted members keep the pool key unique and stable,
++                // cell ids cannot do that because eviction reuses cells and sentinels collide
++                std::vector<uint32_t> key(kpool + 1);
++                key[0] = (uint32_t) sq.strm;
+                 for (uint32_t k = 0; k < kpool; ++k) {
+-                    const uint64_t cell = uint64_t(sq.strm)*kv_size + sq.cells[j + k].second;
+-                    if (cell > UINT32_MAX) {
+-                        throw std::runtime_error("compact QSA cell id exceeds 32 bits");
+-                    }
+-                    key[k] = (uint32_t) cell;
++                    key[k + 1] = (uint32_t) sq.cells[j + k].first;
+                 }
+                 keys_by_seq[s].push_back(std::move(key));
+             }
 diff --git a/tools/completion/completion.cpp b/tools/completion/completion.cpp
 index b5b5daf2a..750c44f1b 100644
 --- a/tools/completion/completion.cpp
