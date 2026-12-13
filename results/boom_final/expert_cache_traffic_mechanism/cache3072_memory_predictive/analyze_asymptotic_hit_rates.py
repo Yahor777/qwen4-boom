@@ -72,10 +72,52 @@ def main():
             vals.append(sum(v for _, v in c.most_common(k)) / sum(c.values()))
         per_layer_coverage[str(k)] = sum(vals) / len(vals)
 
+
+    # Infinite-capacity oracle: process warmup and prompt first, then count only
+    # decode first-use misses. This is the compulsory-miss floor for the bounded trace.
+    seen = set()
+    oracle_cases = {}
+    for pi, p in enumerate(passes):
+        role = roles[pi]
+        for r in p:
+            for e in set(r['ids']):
+                key = (r['il'], e)
+                hit = key in seen
+                if not hit:
+                    seen.add(key)
+                if role['role'] == 'decode':
+                    row = oracle_cases.setdefault(role['case'], {'hits': 0, 'misses': 0})
+                    row['hits' if hit else 'misses'] += 1
+    expert_bytes = trace['groups'][0]['expert_bytes']
+    oracle_rows = []
+    total_hits = total_misses = 0
+    for case in ['math', 'code']:
+        row = oracle_cases[case]
+        total_hits += row['hits']
+        total_misses += row['misses']
+        oracle_rows.append({
+            'case': case,
+            **row,
+            'hit_rate': row['hits'] / (row['hits'] + row['misses']),
+            'miss_bytes_per_decode_forward': row['misses']*expert_bytes/31,
+        })
+    oracle_floor = {
+        'cases': oracle_rows,
+        'combined': {
+            'hits': total_hits,
+            'misses': total_misses,
+            'hit_rate': total_hits/(total_hits + total_misses),
+            'miss_bytes': total_misses*expert_bytes,
+            'miss_bytes_per_decode_forward': total_misses*expert_bytes/62,
+        },
+        'note': 'This is a capacity/persistence floor after warmup+prompt for this bounded trace; it does not include speculative prediction or cross-request reuse beyond the two cases.',
+    }
+
     out = {
         'schema': 'qwen4boom.asymptotic-hit-rate-analysis.v1',
         'trace': args.trace,
         'hit_rate_rows': rows,
+        'oracle_infinite_cache_decode_floor': oracle_floor,
         'frequency_skew': {
             'decode_uses': total,
             'unique_keys': len(counts),
