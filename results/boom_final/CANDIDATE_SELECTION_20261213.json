@@ -65,6 +65,23 @@
     },
     "expert_stream_pipeline_qd2": {
       "status": "optional owner A/B arm only; changes utilization, not compulsory expert bytes or strict feasibility"
+    },
+    "integrated_mtp_splithead_joint": {
+      "status": "promising_unmeasured_reconstruction_lane__not_selected",
+      "rationale": "integrated full-vocab MTP already measured real target-scan amortization (about 1.83/2.37/2.56 outputs per target scan at nmax1/2/3 in small CPU diagnostics) and exactness under exactfull CPU controls, but was speed-neutral because draft cost repeatedly scans the full-vocab output head and cloud CPU is not disk-bound. Split-head q4low directly reduces that draft cost, batch-invariant Vulkan MM addresses part of the exactness blocker, and owner RX570 is disk/streaming-bound, so the joint sign can differ from prior CPU-only evidence.",
+      "existing_integrated_gguf_sha256": "d3cc7a681c7bb05d9ea1d1b9c334fd0ec8a9e5d0908e6f919e56bb52200d1acc",
+      "existing_integrated_package_with_mmproj_bytes": 19703349088,
+      "measured_integrated_quality": {
+        "heldout_ppl": 5.9754,
+        "paired_teacher_kld": 0.221005
+      },
+      "key_blockers": [
+        "integrated GGUF is deleted locally and reconstructability is unproven",
+        "no production rollup-v9 Vulkan streaming MTP measurement",
+        "no owner/RX570 evidence",
+        "draft output-head cost and verification batch numerics remain dominant risks"
+      ],
+      "decision": "do not canonically integrate; speed worker is assigned reconstruction plus minimal streaming-like accepted-output-only diagnostic after current q6 probe"
     }
   },
   "negative_boundaries": [

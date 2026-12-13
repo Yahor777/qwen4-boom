@@ -2,7 +2,7 @@
 
 Status: diagnostic short generation is real on owner RX570, but there is no GO. The measured result is 6 accepted output tokens at 2.03147 tok/s in a short single request, about 49.23x below the 100 tok/s gate. RAM/context/quality/concurrency remain unproven. Preserve the working owner runtime and model files; do not overwrite them.
 
-Candidate selection matrix: `results/boom_final/CANDIDATE_SELECTION_20261213.json` sha256 `a9781ee41fdf8415a1ccbb9b6e9256afd0b2be63271e7507b105641a99e5ac5d`. It selects the production q3d6 model plus exact v9 runtime as the best usable diagnostic, selects no strict release candidate, and records component statuses without blind stacking.
+Candidate selection matrix: `results/boom_final/CANDIDATE_SELECTION_20261213.json` sha256 `2abfd12d1a4863c0e8340543e9171b5667a66607822ee0c58351d1af333fe2b4`. It selects the production q3d6 model plus exact v9 runtime as the best usable diagnostic, selects no strict release candidate, and records component statuses without blind stacking. It also marks integrated MTP plus split-head as a promising but unmeasured reconstruction lane because prior CPU speed neutrality does not rule out a disk-bound RX570 benefit.
 
 ## Actual measured anchor
 
