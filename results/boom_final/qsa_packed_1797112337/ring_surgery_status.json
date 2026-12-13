@@ -54,8 +54,15 @@
    "anchored layout landed: sentinel placeholders stabilize pool indices",
    "pool key identity fixed: position-anchored keys (strm + positions) replace cell-id keys which collided on sentinel evictions",
    "RESULT: eviction-active decode STILL diverges at identical point frac 0.9961 across all fix iterations - deterministic corruption unaffected by layout/key fixes, suggesting mechanism elsewhere (selection inputs, indexer score path, or attention gather - not pooled row assignment)",
-   "capture hook ported to llama-completion (build clean) but record-wise comparison invalid due to shape misalignment"
+   "capture hook ported to llama-completion (build clean) but record-wise comparison invalid due to shape misalignment",
+   "w512 retest after fixes: STILL divergent at frac 0.9959 - window>=ubatch hypothesis weakened; corruption is eviction-required, deterministic, and insensitive to layout/key/arena fixes"
   ],
-  "patch_sha256": "833947d8c02aea5471a7957e645b346aabdccd0124d5052efe77347a989d7fce"
+  "patch_sha256": "833947d8c02aea5471a7957e645b346aabdccd0124d5052efe77347a989d7fce",
+  "next_isolation_hypotheses": [
+   "pool completion reads raw keys of members already evicted mid-prefill even at w512 (eviction outpaces batch completion over 2000 positions)",
+   "scoring input path differs: tail/incomplete-pool raw key gather reads evicted rows",
+   "sentinel placeholder positions participate in gather with garbage",
+   "proven invariant so far: NO eviction = bitwise exact; ANY eviction = deterministic divergence at same output point regardless of layout fixes"
+  ]
  }
 }
