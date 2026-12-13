@@ -481,3 +481,11 @@ New exact evidence:
 - Owner handoff corrected sha256 `0fb1f77ef11a9824d044e3d9cac48eba964128d168ce6093e35f8a483cd44ee6` to state denseC is not expected to be faster before owner measurement.
 
 Open worker decision: use exact speed/runtime evidence to choose next work. No blind stacking of denseC, MTP, cache, host-tier, or compression claims.
+
+## 2026-12-13 21:25 UTC — baseline mismatch correction and concurrency fix
+
+Correction: the denseC cache3072 comparison integrated above used q3d6-finalcandidate sha256 `803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2` / `18,795,708,096B`, not immutable owner fallback sha256 `1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1` / `19,147,716,088B`. Therefore its denseC-vs-finalcandidate numbers remain valid evidence for that pair, but must not be used as denseC-vs-owner-fallback selection evidence. Candidate selection has been corrected: fallback remains best operational diagnostic because it is the only candidate with owner RX570 diagnostic evidence; denseC speed position is unresolved pending corrected control, not negative-proven.
+
+Runtime concurrency fix integrated from worker commit `8444d6f` as coordinator cherry-pick `d1fa8f4`: `parallel_output_reserve_fix_v9.patch` sha256 `a81432fd8dbd1855052fac3e79fa34b9763f6cb88f70a01ec1072f3d65535a66`; artifact sha256 `caa540225ffd2638c365899a53318480cac5bf4f3ac52a9dfaa1dcd88b87e1ba`. Mechanism: output rows are compact per output token and capped by tokens-per-call `n_batch`; sizing by full `n_seq_max` was over-conservative. Validated startup `--parallel 10 -c 2048 -b 2 -ub 2` PASS, 3 concurrent seeded completions PASS, buffer sizing stays about `5.96MB` rather than `47.7MB` b16 workaround. Diagnostic patch only, no owner-hardware claim.
+
+Coordinator original lossless-compression probe is fail-closed: `Q3K_SYMBOL_ENTROPY_PROBE.json` sha256 `d0cbaca220dcdd8fa00abc150280f7e824a08043e15f96fd74408badb27075ea`. zstd expands q3_K payload samples; reconstructed q3 symbols have order-0 entropy `2.855-2.885` bits/weight vs fixed 3 bits, only `3.36-4.22%` ideal saving before bitstream overhead/runtime decode cost. This is not a material payload-reduction path.

@@ -1,7 +1,7 @@
 {
   "schema": "qwen4boom.candidate-selection.v2",
   "created_utc": "2026-12-13T18:00:00Z",
-  "status": "BEST_USABLE_DIAGNOSTIC_REMAINS_IMMUTABLE_PRODUCTION_FALLBACK__DENSEC_NONEXTN_IS_ALTERNATE_VRAM_HEADROOM_ARM__NO_STRICT_RELEASE_GO",
+  "status": "BEST_USABLE_DIAGNOSTIC_REMAINS_IMMUTABLE_PRODUCTION_FALLBACK__DENSEC_NONEXTN_ALTERNATE_UNRESOLVED_PENDING_OWNER_BASELINE_RERUN__NO_STRICT_RELEASE_GO",
   "selection_rule": "fixed measured quality plus exact byte/runtime evidence only; no blind stacking of independent gains; cloud T4/Linux measurements are diagnostic only and never RX570 target proof",
   "best_usable_diagnostic": {
     "candidate": "immutable production q3d6 hybrid noNextn fallback plus exact rollup-v9/v10 runtime",
@@ -11,7 +11,7 @@
     "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
     "complete_package_bytes_including_vision": 19761910616,
     "package_headroom_under_20e9_bytes": 238089384,
-    "why_selected": "matched cache3072 Linux/T4 comparison shows denseC joint trunk slower than fallback in accepted decode (6.598361 vs 6.850956 tok/s, 0.963130x), worse process read/output (115.247280 vs 111.090549 MiB, 1.037418x), and higher VmHWM; fallback also fits package cap including vision, so denseC package reduction is not currently worth the measured runtime regression",
+    "why_selected": "it is the only candidate with an actual owner Windows/RX570 bounded diagnostic and exact immutable operational fallback status; the prior denseC speed comparison did NOT use this owner fallback as control, so it cannot yet demote or promote denseC",
     "owner_rx570_diagnostic_anchor": "isolated Windows/RX570 cache1024 c512 b2 ub2 q8K/f16V no-vision 800MB/s paced run returned 6 accepted output tokens at 2.03147 tok/s and correct Paris; diagnostic only",
     "blocking_gaps": [
       "no strict simultaneous speed/RAM/VRAM/SSD/context/concurrency/BF16-quality evidence",
@@ -290,7 +290,8 @@
     "cross-expert sharing/low-rank compression is measured dead",
     "tested compact student scale is closed as gate-quality path",
     "cache scaling is a practical lever but not strict proof",
-    "opaque Devin Review/Octopus infrastructure is not validation evidence"
+    "opaque Devin Review/Octopus infrastructure is not validation evidence",
+    "lossless entropy/zstd compression of q3_K expert payloads is fail-closed as a material compression lane: zstd expands samples and ideal order-0 symbol entropy saves only 3.36-4.22% before overhead; artifact Q3K_SYMBOL_ENTROPY_PROBE.json sha256 d0cbaca220dcdd8fa00abc150280f7e824a08043e15f96fd74408badb27075ea"
   ],
   "integrated_mtp_splithead_joint": {
     "status": "REAL_ARTIFACT_AND_EXACTNESS_PASS__MTP_ECONOMICS_NEGATIVE_QUICK__NOSPEC_DENSEC_SPLITHEAD_STILL_USABLE_DIAGNOSTIC",
@@ -325,7 +326,7 @@
     "reason": "cache1024 multi-position verification increases streamed-expert bytes/output despite fewer target scans",
     "canonical_integration": "rejected_currently"
   },
-  "updated_utc": "2026-12-13T21:20:00Z",
+  "updated_utc": "2026-12-13T21:25:00Z",
   "immutable_operational_fallback": {
     "candidate": "production q3d6 hybrid PLE-optimized GGUF plus exact rollup-v9 runtime",
     "model_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
@@ -346,7 +347,7 @@
   },
   "alternate_vram_headroom_diagnostic": {
     "candidate": "denseC-splithead-noNextn GGUF plus exact rollup-v9/v10 runtime",
-    "status": "ALTERNATE_VRAM_HEADROOM_ARM__NOT_SPEED_SELECTED_AFTER_MATCHED_COMPARISON",
+    "status": "ALTERNATE_VRAM_HEADROOM_ARM__OWNER_FALLBACK_SPEED_POSITION_UNRESOLVED",
     "model_sha256": "2ca8a3056541c30efaf3bc8089b895c48b25a59f90cd842f761c71e8ce9d01ed",
     "model_bytes": 18895140416,
     "complete_package_bytes_including_vision": 19509334944,
@@ -375,7 +376,7 @@
       "no owner/RX570 matched A/B yet",
       "no strict RAM/VRAM/SSD/context/concurrency evidence",
       "no BF16-noninferiority evidence",
-      "matched denseC comparison is speed-negative on Linux/T4; owner A/B must not be interpreted as proven speedup"
+      "corrected denseC-vs-immutable-owner-fallback cache3072 measurement pending"
     ],
     "matched_speed_result": {
       "artifact": "results/boom_final/densec_joint_cache3072_critical_path/densec_cache3072_comparison_summary.json",
@@ -384,7 +385,19 @@
       "process_read_ratio_densec_over_fallback": 1.037418,
       "process_vram_delta_mib": -241,
       "vmhwm_delta_bytes": 155729920,
-      "boundary": "integrated denseC trunk was measured; noNextn strip is numerically inert in nospec, so trunk result carries over; n32 cold-start-sensitive T4 diagnostic only"
+      "boundary": "integrated denseC trunk was measured; noNextn strip is numerically inert in nospec, so trunk result carries over; n32 cold-start-sensitive T4 diagnostic only",
+      "status": "INVALID_FOR_OWNER_FALLBACK_SELECTION__BASELINE_MISMATCH",
+      "baseline_mismatch": "comparison control was q3d6-finalcandidate sha256 803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2 bytes 18,795,708,096, not immutable owner fallback sha256 1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1 bytes 19,147,716,088; speed worker is rerunning corrected control"
+    }
+  },
+  "runtime_patches": {
+    "parallel_output_reserve_fix_v9": {
+      "status": "VALIDATED_DIAGNOSTIC_PATCH_INTEGRATED_FOR_REVIEW_NOT_MERGED_TO_MAIN",
+      "artifact": "results/boom_final/qsa_packed_1797112337/PARALLEL_OUTPUT_RESERVE_FIX_V9.json",
+      "artifact_sha256": "caa540225ffd2638c365899a53318480cac5bf4f3ac52a9dfaa1dcd88b87e1ba",
+      "patch": "results/boom_final/qsa_packed_1797112337/parallel_output_reserve_fix_v9.patch",
+      "patch_sha256": "a81432fd8dbd1855052fac3e79fa34b9763f6cb88f70a01ec1072f3d65535a66",
+      "effect": "allows parallel10 startup with b2/ub2 by clamping output rows to true simultaneous cap min(n_seq_max,n_batch); no numeric effect, no microbatch increase, b2 buffer remains about 5.96MB vs b16 workaround 47.7MB"
     }
   }
 }
