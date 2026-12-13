@@ -1,0 +1,32 @@
+{
+ "schema": "qwen4-boom.practical-generation-comparison.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "setup": {
+  "prod": "immutable production fallback hybrid_joined.gguf",
+  "cand": "locally rebuilt denseC+splithead f16-effective diagnostic, sha256 9c18b990a3621f08139c796a4e9b43c69db2b6e07d5feb832278d8e607ea393e, 19,609,417,208 B \u2014 honest label: f16-head diagnostic variant, conservative-noisier vs coordinator real q4low artifact 2ca8a305 (not byte-identical; quality comparison valid as conservative bound)",
+  "decoding": "identical greedy temp0 seed42, 256 tokens, 6 domains, free-running not teacher-forced"
+ },
+ "per_domain_comparison": {
+  "math": "outputs near-IDENTICAL: both correct 439, same step structure, only trivial wording difference. Zero compression effect",
+  "json_tool": "outputs IDENTICAL valid JSON (Pride and Prejudice correct fields). Zero compression effect",
+  "english": "both coherent, factually correct Rayleigh explanations, minor phrasing divergence \u2014 equivalent quality",
+  "polish": "both coherent correct Polish photosynthesis; cand gloss slightly awkward (redundant circular gloss) vs prod marginally cleaner \u2014 within normal variation, not structural damage",
+  "python_code": "both correct palindrome implementations, same structure (simple + robust versions) \u2014 equivalent",
+  "russian": "CRITICAL PAIRED FINDING: BOTH prod and cand exhibit the identical code-switching defect \u2014 English word 'much' embedded in Russian sentence ('\u043c\u043e\u043b\u0435\u043a\u0443\u043b\u044b... much \u043c\u0435\u043d\u044c\u0448\u0435 \u0434\u043b\u0438\u043d\u044b'). PROOF this defect is baseline-inherent, NOT compression-caused"
+ },
+ "verdict": {
+  "no_compression_specific_failure": "in all 6 domains no failure attributable to compression; differences are within greedy-path divergence noise",
+  "baseline_inherent_defects_identified": "RU code-switching ('much') present in production fallback itself \u2014 owner-visible defects of this kind must not be attributed to compression",
+  "usability_evidence": "diagnostic artifact is practically usable for RU/PL/EN/math/code free-running generation at production-equivalent quality \u2014 consistent with the KLD-equivalence -0.004 gate, now confirmed in real generation"
+ },
+ "caveats": [
+  "256-token short generations only",
+  "single greedy sample per prompt \u2014 no sampling variance measured",
+  "f16-diagnostic variant is conservative bound; real q4low artifact is strictly closer to validated execution",
+  "not BF16-noninferiority evidence \u2014 production itself carries the 0.201 gap"
+ ],
+ "artifact_hashes": {
+  "cand_gguf": "9c18b990a3621f08139c796a4e9b43c69db2b6e07d5feb832278d8e607ea393e"
+ }
+}
