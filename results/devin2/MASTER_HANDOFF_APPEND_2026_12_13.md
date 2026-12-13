@@ -88,3 +88,9 @@ Results: FAIL-CLOSED. GPTQ improves RTN only 5-8% (3bit combined 0.167-0.216 vs 
 Exact prompt: SparseGPT/OBS-style pruning screen layer0 top experts, magnitude vs OBS-compensated, 50%/75%/2:4, gu/down/combined, direct output error + byte arithmetic, fail-close if no quality-safe config at >=3x byte reduction.
 
 Results: FAIL-CLOSED. obs50 quality-plausible (0.045-0.063 below 0.093 reference) but only 2x max and index arithmetic eats it (net loss vs dense q3); obs75 (needed for ~3x) error 0.207-0.264 exceeds unpromising threshold. Closure is multiplication-arithmetic — q3 dense already too compressed for sparsity to stack 3x. OBS compensation genuinely effective (2x error reduction). Artifact SPARSE_ACTIVATION_AWARE_SCREEN.json sha256 0208f831c48aebce1306b3d9e9e5b36519165feed597e3f7f7b00260f37126d8.
+
+## 2026-12-13 Frequency-tiered mixed precision screen (coordinator prompt 21:21 UTC+1)
+
+Exact prompt: cold-expert q2 tiering (25/50/75% by routing frequency) vs production q3, mixture-output direct error on captures, package-byte and miss-weighted SSD-byte savings with trace distributions, fail-close if quality fails or saving <15-20%.
+
+Results: FAIL-CLOSED. Quality plausible for cold25/50 (delta over q3 floor +0.0014/+0.0132) but miss-weighted traffic saving only 1.4-7.5% (LRU trace simulation at honest 2GiB-budget cache sizes) — misses spread across all experts in small-cache regime. Package saving 886-1772MB real but cannot reach payload wall. Artifact FREQTIER_MIXED_PRECISION_SCREEN.json sha256 9483ada4304a7a8b718669ca3051db81cc3b094be0bd5e7eba086afb2c4a9f03.
