@@ -1,0 +1,80 @@
+{
+ "schema": "qwen4-boom.output-head-freqtier-downstream.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "method": {
+  "diagnostic_construction": "output.weight replaced by F16 effective weights: rows in train-frequency topK = exact production Q5 dequant values; remaining rows = implementation-accurate ggml q3_K roundtrip of dequantized production Q5 (quant_roundtrip_tool q3_K, packed sha b7bc5c40..., 218521600 B exact match to coordinator frontier arithmetic). F16 rounding introduces <=5.6e-5 max element error \u2014 negligible vs q-tier gaps. Diagnostic GGUFs intentionally larger (19.82GB), quality-only, NO package/speed claim.",
+  "frequency_source": "coordinator OUTPUT_HEAD_FREQUENCY_ROWS.json ordering (stable descending train target count); tier rows are exact prefixes \u2014 no recomputation",
+  "runtime": "patched integration llama-perplexity build-rt, CPU -ngl 0, ctx256 teacher-forced, KLD vs pinned BF16 teacher logits, 6 independent val docs; identical protocol to prior uniform q3/q4 verification \u2014 paired design",
+  "caveat_corpus_dependence": "frequency ordering derives from coordinator EN-heavy train capture; non-latin-script rows (RU/PL) are low-frequency hence never protected \u2014 the persistent RU/PL tail cost is partly an artifact of tier-definition corpus, not intrinsic"
+ },
+ "results_downstream_mean_kld_delta_vs_production_baseline": {
+  "uniform_q3_reference": {
+   "bytes": 218521600,
+   "mean_delta": 0.031,
+   "note": "prior measurement, 4doc mean 0.035/6doc 0.031"
+  },
+  "uniform_q4_reference": {
+   "bytes": 286064640,
+   "mean_delta": 0.0084
+  },
+  "freqtier4096": {
+   "bytes": 220684288,
+   "mean_delta": 0.00907,
+   "per_domain": {
+    "english": 0.00626,
+    "json_tool": 0.00072,
+    "math": 0.00259,
+    "polish": 0.0146,
+    "python_code": 0.01138,
+    "russian": 0.01886
+   },
+   "worst": "russian +0.0189"
+  },
+  "freqtier8192": {
+   "bytes": 223870976,
+   "mean_delta": 0.00775,
+   "per_domain": {
+    "english": 0.00595,
+    "json_tool": 0.00053,
+    "math": 0.00096,
+    "polish": 0.01261,
+    "python_code": 0.00841,
+    "russian": 0.01801
+   },
+   "worst": "russian +0.0180"
+  },
+  "freqtier16384": {
+   "bytes": 227172352,
+   "mean_delta": 0.00601,
+   "per_domain": {
+    "english": 0.00425,
+    "json_tool": 0.00015,
+    "math": 0.00036,
+    "polish": 0.00742,
+    "python_code": 0.00649,
+    "russian": 0.01738
+   },
+   "worst": "russian +0.0174"
+  },
+  "production_q5_baseline": {
+   "bytes": 349634560,
+   "mean_delta": 0.0
+  }
+ },
+ "key_findings": [
+  "freqtier16384 and freqtier8192 STRICTLY DOMINATE uniform q4: fewer bytes AND lower downstream cost \u2014 first strict Pareto improvement over the only positive measured implementable point in the program",
+  "tier scaling is shallow (H4096 +0.0091 -> H16384 +0.0060): marginal protection value saturates; downstream cost dominated by mid-frequency rows and tier-corpus mismatch",
+  "worst-domain cost concentrates in russian/polish (+0.017-0.019) across ALL tiers \u2014 consistent with corpus-dependent frequency ordering, not intrinsic failure; a corpus-balanced frequency definition may cheaply improve tails",
+  "scan saving vs production: 122.4-128.9MB/token of 1777MB dense scan (6.9-7.3%) at quality cost <= q4-uniform which was already marginal-accepted"
+ ],
+ "verdict": "SPLIT-HEAD RUNTIME IMPLEMENTATION JUSTIFIED: freqtier8192/16384 strictly dominate the best implementable uniform alternative on both bytes and measured downstream quality. Bounded scope: justification is for the output-head component only; it does not change any full-candidate viability conclusion (dense scan reduction 7% vs the 60%+ needed; quality walls elsewhere unchanged). Recommended frequency-definition audit: rebalance ordering with RU/PL/code representation before final implementation.",
+ "artifacts": {
+  "tier_f16_blobs_sha256": {
+   "h4096": "6843435de9ebe48e88f64a9734e7dfe219cdb3ab9ee7900c47c530bf514ca213",
+   "h8192": "bf480538944177871c29564f968b55672cef1a9590f5a07921b2e5354ee0267a",
+   "h16384": "907cff5a0f67b08991d0e9a87e127a143601f95a2251c4a7334cb42b61e92f0e"
+  },
+  "reproducibility": "tier_rewrite.py + tier_hK.f16 + hybrid_joined.gguf => diagnostic ggufs; diagnostic ggufs deleted after measurement (disk floor), bit-reproducible via script"
+ }
+}
