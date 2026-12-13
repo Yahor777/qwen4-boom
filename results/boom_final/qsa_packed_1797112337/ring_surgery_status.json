@@ -36,5 +36,16 @@
   "batch_collapse_hypothesis": "FALSIFIED: window 512 with batch 128 (no intra-batch cell reuse possible) still diverges; baseline is bitwise batch-invariant so comparison valid",
   "remaining_hypothesis": "sq.cells layout entries reference ring cells that SWA reuse silently overwrote - pool completion gather for a pool whose members were written in an earlier batch may read cells already reassigned; needs validation-before-read instrumentation in gather_key_gate/new_pool_flat construction",
   "boundary": "corruption silent today - ring mode must stay diagnostic-only until either fixed or fail-closed detection added"
+ },
+ "anchored_layout_progress": {
+  "root_cause_confirmed": "pool index realignment after eviction - sq.cells rebuilt over retained positions only",
+  "fix_landed": "position-anchored layout with sentinel placeholders + pos_min_anchored + arena sizing decoupled from ring kv_size (kv_size_pool member, live_total consistent)",
+  "validation_state": "arena exhaustion FIXED (exit 0 at long prefill); pre-eviction pooled rows bitwise identical; full eviction-time bitwise validation BLOCKED on capture path: llama-cli hits state_write internally (fail-closed assert fires as designed), perplexity needs 2x ctx tokens",
+  "remaining_divergence": "long-prefill decode still diverges in final generated tokens - either residual layout bug or capture-needed pooled comparison; NOT yet root-caused",
+  "next_steps": [
+   "port capture hook into llama-completion or neutralize cli internal state_write in ring diagnostic",
+   "compare full pooled series eviction-active",
+   "validate rollback probes still pass"
+  ]
  }
 }
