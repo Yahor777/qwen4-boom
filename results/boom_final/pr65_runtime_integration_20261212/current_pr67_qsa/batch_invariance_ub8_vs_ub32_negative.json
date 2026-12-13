@@ -1,0 +1,112 @@
+{
+  "schema": "qwen4boom.pr67-batch-invariance-negative.v1",
+  "created_utc": "2026-12-13T01:02:17Z",
+  "status": "FAIL_BATCH_INVARIANT_EXACTNESS_LONG136",
+  "input_len": 136,
+  "comparison": "same mode/backend/host state, ubatch 8 vs 32; this is separate from hostcache-vs-streamed parity, which passes within each fixed shape",
+  "cases": {
+    "vulkan_polarislike_streamed": {
+      "generated_ub8": [
+        271,
+        760,
+        2790,
+        6355
+      ],
+      "generated_ub32": [
+        271,
+        760,
+        2790,
+        6355
+      ],
+      "generated_equal": true,
+      "positions": [
+        {
+          "position": 135,
+          "mismatched_logits": 248320,
+          "total_logits": 248320,
+          "first_mismatch_index": 0,
+          "max_abs_diff": 1.803973439,
+          "mean_abs_diff": 0.2250862343851268
+        },
+        {
+          "position": 136,
+          "mismatched_logits": 248320,
+          "total_logits": 248320,
+          "first_mismatch_index": 0,
+          "max_abs_diff": 1.792213855,
+          "mean_abs_diff": 0.23985910311280415
+        },
+        {
+          "position": 137,
+          "mismatched_logits": 248320,
+          "total_logits": 248320,
+          "first_mismatch_index": 0,
+          "max_abs_diff": 0.869834244,
+          "mean_abs_diff": 0.11122398228878695
+        },
+        {
+          "position": 138,
+          "mismatched_logits": 248320,
+          "total_logits": 248320,
+          "first_mismatch_index": 0,
+          "max_abs_diff": 0.9567055700000004,
+          "mean_abs_diff": 0.1268248827973804
+        }
+      ],
+      "raw_ub8_sha256": "d03b9b66706555f571dfa46971c510b3335b09aba9d718994a9e8c351ac66149",
+      "raw_ub32_sha256": "c32077c307a039ae634b50821e43f93f4ce59288eecdc530b7d1ad545b836ff4"
+    },
+    "cpu_dense": {
+      "generated_ub8": [
+        271,
+        760,
+        2790,
+        6355
+      ],
+      "generated_ub32": [
+        271,
+        2,
+        220,
+        96114
+      ],
+      "generated_equal": false,
+      "positions": [
+        {
+          "position": 135,
+          "mismatched_logits": 248320,
+          "total_logits": 248320,
+          "first_mismatch_index": 0,
+          "max_abs_diff": 2.5080027549999997,
+          "mean_abs_diff": 0.33867193551737995
+        },
+        {
+          "position": 136,
+          "mismatched_logits": 248320,
+          "total_logits": 248320,
+          "first_mismatch_index": 0,
+          "max_abs_diff": 3.066572194,
+          "mean_abs_diff": 0.36652965571774937
+        },
+        {
+          "position": 137,
+          "mismatched_logits": 248320,
+          "total_logits": 248320,
+          "first_mismatch_index": 0,
+          "max_abs_diff": 1.9920206030000003,
+          "mean_abs_diff": 0.31958224198808083
+        },
+        {
+          "position": 138,
+          "mismatched_logits": 248320,
+          "total_logits": 248320,
+          "first_mismatch_index": 0,
+          "max_abs_diff": 5.046584724000001,
+          "mean_abs_diff": 0.761063292435951
+        }
+      ],
+      "raw_ub8_sha256": "eac58c190c5ddf145b518ac0fb29213a074bcffbcf3d1636c31d7086c3dd65f9",
+      "raw_ub32_sha256": "befb9878ca5a838ce89bb5718a45ac22d7899e228863537b57f646b4c92e7751"
+    }
+  },
+  "interpretation": "full-vocabulary forced-position logits are not batch-invariant across microbatch shapes; first generated IDs can still coincide in some cases. This is negative evidence for exact speculative verification across varying batch shapes and does not invalidate fixed-shape production hostcache-vs-streamed parity."
+}

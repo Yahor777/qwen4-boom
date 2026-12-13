@@ -1,0 +1,124 @@
+{
+  "schema": "qwen4boom.pr67-v6-cpu-packed-ubatch-boundary.v1",
+  "created_utc": "2026-12-13T01:02:46Z",
+  "status": "PASS_UB8_UB32_FAIL_BITEXACT_UB64",
+  "input_len": 136,
+  "results": [
+    {
+      "ubatch": 8,
+      "exact": true,
+      "runs": [
+        {
+          "mode": "dense",
+          "rc": 0,
+          "sha256": "eac58c190c5ddf145b518ac0fb29213a074bcffbcf3d1636c31d7086c3dd65f9",
+          "generated_ids": [
+            271,
+            760,
+            2790,
+            6355
+          ]
+        },
+        {
+          "mode": "packed",
+          "rc": 0,
+          "sha256": "eac58c190c5ddf145b518ac0fb29213a074bcffbcf3d1636c31d7086c3dd65f9",
+          "generated_ids": [
+            271,
+            760,
+            2790,
+            6355
+          ]
+        }
+      ]
+    },
+    {
+      "ubatch": 32,
+      "exact": true,
+      "runs": [
+        {
+          "mode": "dense",
+          "rc": 0,
+          "sha256": "befb9878ca5a838ce89bb5718a45ac22d7899e228863537b57f646b4c92e7751",
+          "generated_ids": [
+            271,
+            2,
+            220,
+            96114
+          ]
+        },
+        {
+          "mode": "packed",
+          "rc": 0,
+          "sha256": "befb9878ca5a838ce89bb5718a45ac22d7899e228863537b57f646b4c92e7751",
+          "generated_ids": [
+            271,
+            2,
+            220,
+            96114
+          ]
+        }
+      ]
+    },
+    {
+      "ubatch": 64,
+      "exact": false,
+      "runs": [
+        {
+          "mode": "dense",
+          "rc": 0,
+          "sha256": "d1b8f15f81c06b577d5e1bf1008449a83860182c7634fd5896dad6ef8d84c553",
+          "generated_ids": [
+            271,
+            760,
+            8358,
+            2790
+          ]
+        },
+        {
+          "mode": "packed",
+          "rc": 0,
+          "sha256": "172f60d35aebbe39461e541fbd640a439a82ba40a7e81bc2db826193e1bb442b",
+          "generated_ids": [
+            271,
+            760,
+            8358,
+            2790
+          ]
+        }
+      ],
+      "forced_position_mismatch": {
+        "max_abs_diff_max": 3.4024505699999996,
+        "mismatched_logits_per_position": [
+          248320,
+          248320,
+          248320,
+          248320
+        ],
+        "argmax_differences": [
+          {
+            "position": 136,
+            "mismatched_logits": 248320,
+            "total_logits": 248320,
+            "first_mismatch_index": 0,
+            "max_abs_diff": 3.123625759,
+            "max_abs_index": 209130,
+            "argmax_dense": 16,
+            "argmax_packed": 13
+          },
+          {
+            "position": 138,
+            "mismatched_logits": 248320,
+            "total_logits": 248320,
+            "first_mismatch_index": 0,
+            "max_abs_diff": 3.4024505699999996,
+            "max_abs_index": 430,
+            "argmax_dense": 4277,
+            "argmax_packed": 198
+          }
+        ]
+      }
+    }
+  ],
+  "interpretation": "CPU packed QSA is byte-identical to dense for the 136-token production probe at ubatch 8 and 32, but not at ubatch 64. This sharpens the validated boundary: multi-chunk ub8/ub32 alone is not the failing condition; the failure appears at the 64-row tiled-FA threshold, though operator-level root cause is not claimed. Packed remains default OFF."
+}

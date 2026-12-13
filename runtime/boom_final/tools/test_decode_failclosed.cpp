@@ -6,8 +6,8 @@
 #include <vector>
 
 int main(int argc,char**argv) {
-    if (argc != 2) {
-        std::cerr << "usage: test_decode_failclosed MODEL\n";
+    if (argc != 2 && argc != 3) {
+        std::cerr << "usage: test_decode_failclosed MODEL [N_INPUT_TOKENS]\n";
         return 2;
     }
     llama_backend_init();
@@ -23,7 +23,15 @@ int main(int argc,char**argv) {
     }
     auto cp = llama_context_default_params();
     cp.n_ctx = 512;
-    cp.n_batch = 8;
+    int n_input = 4;
+    if (argc == 3) {
+        n_input = std::atoi(argv[2]);
+        if (n_input < 1 || n_input > 256) {
+            std::cerr << "{\"result\":\"invalid_input_length\"}\n";
+            return 2;
+        }
+    }
+    cp.n_batch = n_input > 8 ? n_input : 8;
     cp.n_ubatch = 8;
     cp.n_seq_max = 1;
     cp.n_threads = cp.n_threads_batch = 1;
@@ -39,11 +47,11 @@ int main(int argc,char**argv) {
         std::cerr << "{\"result\":\"batch_init_failed\"}\n";
         return 2;
     }
-    const int tokens[] = {17,10,17,28};
-    for (int i = 0; i < 4; ++i) {
-        const int n = llama_batch_ext_add_token(batch.get(),0,tokens[i]);
+    const int pattern[] = {17,10,17,28};
+    for (int i = 0; i < n_input; ++i) {
+        const int n = llama_batch_ext_add_token(batch.get(),0,pattern[i%4]);
         llama_pos pos = i;
-        if (n != i || !llama_batch_ext_set_pos(batch.get(),n,&pos) || !llama_batch_ext_set_output_logits(batch.get(),n,i == 3)) {
+        if (n != i || !llama_batch_ext_set_pos(batch.get(),n,&pos) || !llama_batch_ext_set_output_logits(batch.get(),n,i == n_input - 1)) {
             std::cerr << "{\"result\":\"batch_construct_failed\"}\n";
             return 2;
         }
@@ -51,6 +59,7 @@ int main(int argc,char**argv) {
     const int first = llama_process(ctx.get(),LLAMA_PROCESS_TYPE_DECODE,batch.get());
     const int second = llama_process(ctx.get(),LLAMA_PROCESS_TYPE_DECODE,batch.get());
     std::cout << "{\"first_decode_rc\":" << first << ",\"second_decode_rc\":" << second
+              << ",\"input_tokens\":" << n_input
               << ",\"failclosed\":" << ((first == -4 && second == -4) ? "true" : "false") << "}\n";
     return first == -4 && second == -4 ? 0 : 1;
 }

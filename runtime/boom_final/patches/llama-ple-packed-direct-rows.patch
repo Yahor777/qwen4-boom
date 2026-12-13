@@ -1,0 +1,190 @@
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -9,6 +9,7 @@
+ 
+ #include <map>
+ #include <memory>
++#include <mutex>
+ #include <string>
+ #include <unordered_map>
+ #include <unordered_set>
+@@ -16,6 +17,7 @@
+ 
+ struct llama_cparams;
+ struct llama_ubatch;
++struct llama_file;
+ struct llama_model_loader;
+ struct llama_model;
+ 
+@@ -929,6 +931,9 @@
+     mutable uint64_t per_layer_tok_embd_packed_q1_off = 0;
+     mutable uint64_t per_layer_tok_embd_packed_q2_off = 0;
+     mutable std::vector<uint32_t> per_layer_tok_embd_packed_q2_ids;
++    llama_model_expert_source per_layer_tok_embd_packed_source;
++    mutable std::mutex per_layer_tok_embd_packed_mutex;
++    mutable std::shared_ptr<llama_file> per_layer_tok_embd_packed_file;
+ 
+     // limite value embeddings
+     struct ggml_tensor * value_embd = nullptr;
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -2,14 +2,19 @@
+ #include "llama-impl.h"
+ #include "llama-memory-hybrid-idx.h"
+ #include "llama-memory-recurrent.h"
++#include "llama-mmap.h"
+ 
+ #include <algorithm>
+ #include <atomic>
+ #include <cerrno>
+ #include <cinttypes>
+ #include <cmath>
++#include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
++#include <memory>
++#include <mutex>
++#include <vector>
+ 
+ // bad metadata must be catchable: GGML_ASSERT aborts the whole process
+ static void qwen4exp_require_nonzero(const llama_model_loader & ml, llm_kv kid, uint32_t value) {
+@@ -214,6 +219,16 @@
+         if (const auto * packed_meta = ml.get_tensor_meta(packed_name.c_str())) {
+             per_layer_tok_embd_packed = create_tensor(tn(LLM_TENSOR_PER_LAYER_TOKEN_EMBD, "packed"),
+                                                       { packed_meta->ne[0] }, TENSOR_READ_LAZY);
++            const auto * packed_w = ml.get_weight(packed_name.c_str());
++            if (packed_w == nullptr) {
++                throw std::runtime_error(format("missing GGUF source for tensor %s", packed_name.c_str()));
++            }
++            per_layer_tok_embd_packed_source = {
++                ml.files.at(packed_w->idx)->name(),
++                packed_w->idx,
++                packed_w->offs,
++                ggml_nbytes(per_layer_tok_embd_packed),
++            };
+         } else {
+             // the head ranges are what the gather indexes, so they set the minimum row count
+             int64_t ple_rows = 0;
+@@ -1383,6 +1398,91 @@
+     return v;
+ }
+ 
++static std::vector<std::shared_ptr<llama_file>> & qwen4exp_ple_direct_files() {
++    static auto * files = new std::vector<std::shared_ptr<llama_file>>();
++    return *files;
++}
++
++static std::mutex & qwen4exp_ple_direct_files_mutex() {
++    static auto * mutex = new std::mutex();
++    return *mutex;
++}
++
++static void qwen4exp_log_ple_direct_files() {
++    std::lock_guard<std::mutex> lock(qwen4exp_ple_direct_files_mutex());
++    for (const auto & file : qwen4exp_ple_direct_files()) {
++        const llama_file_io_stats stats = file->io_stats();
++        fprintf(stderr, "%s: packed PLE direct-I/O reads: logical %llu B, system requests %llu B, syscalls %llu, alignment padding %llu B, stage peak %llu B\n",
++                __func__,
++                (unsigned long long) stats.logical_read_bytes,
++                (unsigned long long) stats.system_read_request_bytes,
++                (unsigned long long) stats.read_syscalls,
++                (unsigned long long) stats.alignment_padding_bytes,
++                (unsigned long long) stats.stage_allocated_peak_bytes);
++    }
++    qwen4exp_ple_direct_files().clear();
++}
++
++static void qwen4exp_register_ple_direct_file(const std::shared_ptr<llama_file> & file) {
++    std::lock_guard<std::mutex> lock(qwen4exp_ple_direct_files_mutex());
++    static bool registered = false;
++    if (!registered) {
++        std::atexit(qwen4exp_log_ple_direct_files);
++        registered = true;
++    }
++    qwen4exp_ple_direct_files().push_back(file);
++}
++
++static bool qwen4exp_ple_direct_rows() {
++    static const bool value = []() {
++        const char * env = std::getenv("LLAMA_BOOM_PLE_DIRECT_ROWS");
++        if (env == nullptr || *env == 0) {
++            return llama_boom_direct_io_fail_closed();
++        }
++        if (std::strcmp(env, "1") == 0 || std::strcmp(env, "true") == 0 || std::strcmp(env, "yes") == 0 || std::strcmp(env, "on") == 0) {
++            return true;
++        }
++        if (std::strcmp(env, "0") == 0 || std::strcmp(env, "false") == 0 || std::strcmp(env, "no") == 0 || std::strcmp(env, "off") == 0) {
++            return false;
++        }
++        throw std::runtime_error(format("invalid LLAMA_BOOM_PLE_DIRECT_ROWS='%s'", env));
++    }();
++    return value;
++}
++
++static void qwen4exp_read_packed_bytes(const llama_model & model, uint64_t off, void * dst, size_t size) {
++    ggml_tensor * packed = model.per_layer_tok_embd_packed;
++    if (!qwen4exp_ple_direct_rows()) {
++        ggml_backend_tensor_get(packed, dst, off, size);
++        return;
++    }
++
++    const auto & source = model.per_layer_tok_embd_packed_source;
++    if (source.path.empty() || off > source.nbytes || size > source.nbytes - off) {
++        throw std::runtime_error("packed PLE read is outside its GGUF tensor payload");
++    }
++
++    std::lock_guard<std::mutex> lock(model.per_layer_tok_embd_packed_mutex);
++    if (!model.per_layer_tok_embd_packed_file) {
++        model.per_layer_tok_embd_packed_file = std::make_shared<llama_file>(source.path.c_str(), "rb", true);
++        qwen4exp_register_ple_direct_file(model.per_layer_tok_embd_packed_file);
++        if (!model.per_layer_tok_embd_packed_file->has_direct_io()) {
++            throw std::runtime_error(format("packed PLE file %s could not be opened with unbuffered I/O", source.path.c_str()));
++        }
++        if (source.offset > model.per_layer_tok_embd_packed_file->size() || source.nbytes > model.per_layer_tok_embd_packed_file->size() - source.offset) {
++            throw std::runtime_error("packed PLE tensor is outside its GGUF file");
++        }
++    }
++    // Keep the reusable direct-I/O stage small; the one-time q2 row-id table can be large.
++    size_t done = 0;
++    while (done < size) {
++        const size_t n = std::min<size_t>(size - done, 1024*1024);
++        model.per_layer_tok_embd_packed_file->seek(source.offset + off + done, SEEK_SET);
++        model.per_layer_tok_embd_packed_file->read_raw(reinterpret_cast<char *>(dst) + done, n);
++        done += n;
++    }
++}
++
+ static bool qwen4exp_init_packed_ple(const llama_model & model) {
+     if (model.per_layer_tok_embd_packed_ready) {
+         return true;
+@@ -1394,7 +1494,7 @@
+     }
+ 
+     uint8_t header[128];
+-    ggml_backend_tensor_get(packed, header, 0, sizeof(header));
++    qwen4exp_read_packed_bytes(model, 0, header, sizeof(header));
+     if (std::memcmp(header, "QPLEH01\0", 8) != 0 || qwen4exp_u32le(header + 8) != 1 || qwen4exp_u32le(header + 12) != 128) {
+         throw std::runtime_error("per_layer_token_embd.packed has an unsupported header");
+     }
+@@ -1412,7 +1512,7 @@
+ 
+     model.per_layer_tok_embd_packed_q2_ids.resize(n_q2);
+     if (n_q2 > 0) {
+-        ggml_backend_tensor_get(packed, model.per_layer_tok_embd_packed_q2_ids.data(), ids_off, n_q2*4);
++        qwen4exp_read_packed_bytes(model, ids_off, model.per_layer_tok_embd_packed_q2_ids.data(), n_q2*4);
+     }
+     model.per_layer_tok_embd_packed_rows   = rows;
+     model.per_layer_tok_embd_packed_q2     = n_q2;
+@@ -1490,10 +1590,10 @@
+ 
+     uint8_t buf[36];
+     const uint8_t * src = buf;
+-    if (packed->buffer != nullptr && ggml_backend_buffer_is_host(packed->buffer) && packed->data != nullptr) {
++    if (!qwen4exp_ple_direct_rows() && packed->buffer != nullptr && ggml_backend_buffer_is_host(packed->buffer) && packed->data != nullptr) {
+         src = (const uint8_t *) packed->data + off;
+     } else {
+-        ggml_backend_tensor_get(packed, buf, off, size);
++        qwen4exp_read_packed_bytes(model, off, buf, size);
+     }
+     qwen4exp_decode_packed_row(src, is_q2, dst);
+ }

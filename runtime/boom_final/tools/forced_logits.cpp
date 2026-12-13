@@ -91,7 +91,7 @@ static int run(int argc,char **argv) {
     const std::string mode(argv[1]),device(argv[4]),lazy(argv[6]);
     const bool streamed=mode=="streamed";
     const bool hostcache=mode=="hostcache";
-    const int cache=number(argv[3],4096),ub=number(argv[5],32),steps=number(argv[10],256);
+    const int cache=number(argv[3],4096),ub=number(argv[5],128),steps=number(argv[10],256);
     const ids in=parse(argv[7],256), forced=parse(argv[8],256), positions=parse(argv[9],16);
     const int end=int(in.size())-1;
     check(((streamed || hostcache) && cache>0) || (mode=="eager" && cache==0),"mode/cache mismatch");

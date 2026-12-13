@@ -325,6 +325,32 @@ def main():
                 out["max_total_gpu_memory_used_mib"] = max(vals) if vals else None
                 return out
 
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=5)
+
+            packed_ple = None
+            try:
+                import re
+                log_text = log_path.read_text(errors="replace")
+                matches = re.findall(r"packed PLE direct-I/O reads: logical (\d+) B, system requests (\d+) B, syscalls (\d+), alignment padding (\d+) B, stage peak (\d+) B", log_text)
+                if matches:
+                    vals = [int(v) for v in matches[-1]]
+                    packed_ple = {
+                        "logical_read_bytes": vals[0],
+                        "system_read_request_bytes": vals[1],
+                        "read_syscalls": vals[2],
+                        "alignment_padding_bytes": vals[3],
+                        "stage_allocated_peak_bytes": vals[4],
+                        "boundary": "packed PLE direct-I/O file stats include header/q2-id initialization and row reads; process IO counters remain the total-system measurement",
+                    }
+            except Exception:
+                pass
+
             out = {
                 "schema": "qwen4boom.linux-execution-cost-probe.v1",
                 "status": "PASS" if result["completion_tokens"] >= args.max_tokens and result["finish_reason"] else "INCOMPLETE",
@@ -334,6 +360,7 @@ def main():
                     "LLAMA_BOOM_STREAM_EXPERTS": env.get("LLAMA_BOOM_STREAM_EXPERTS"),
                     "LLAMA_BOOM_IO_FAIL_CLOSED": env.get("LLAMA_BOOM_IO_FAIL_CLOSED"),
                     "LLAMA_BOOM_IO_LEDGER": env.get("LLAMA_BOOM_IO_LEDGER"),
+                    "LLAMA_BOOM_PLE_DIRECT_ROWS": env.get("LLAMA_BOOM_PLE_DIRECT_ROWS") or "auto-on-because-fail-closed",
                     "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT": env.get("GGML_VK_DISABLE_INTEGER_DOT_PRODUCT"),
                     "GGML_VK_DISABLE_COOPMAT": env.get("GGML_VK_DISABLE_COOPMAT"),
                     "GGML_VK_DISABLE_COOPMAT2": env.get("GGML_VK_DISABLE_COOPMAT2"),
@@ -351,6 +378,8 @@ def main():
                     "total_request": total,
                 },
                 "resource_peaks": peaks(),
+                "packed_ple_direct_io": packed_ple,
+                "server_exit_rc": proc.poll(),
                 "monitor_samples": len(samples),
                 "counter_semantics": {
                     "rchar": "logical bytes returned by read-like syscalls, including cache hits",

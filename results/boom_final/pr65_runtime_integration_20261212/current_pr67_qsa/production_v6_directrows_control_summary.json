@@ -1,0 +1,118 @@
+{
+  "schema": "qwen4boom.pr67-v6-directrows-control.v1",
+  "created_utc": "2026-12-13T00:58:14Z",
+  "worker_patch_sha256": "b6a3b01d056760fdc00e5adc6e81021ca414548ec03f062ff947255c2f1aac04",
+  "direct_rows_patch_sha256": "27124ca279a5191566dc87a8bc8bd935dee3ce44f5d76c2669ae846d7dd77151",
+  "model_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+  "behavior": "with LLAMA_BOOM_IO_FAIL_CLOSED=1, packed PLE header/q2 ids/rows use bounded unbuffered file reads rather than dereferencing the mmap-backed lazy tensor payload; LLAMA_BOOM_PLE_DIRECT_ROWS can explicitly override for diagnostics",
+  "results": {
+    "vulkan_polarislike_streamed": {
+      "rc": 0,
+      "raw_sha256": "949a2d5f36ba40d36b8e9a291b1ba57c02e357aa498984efc4b65a16b1058ee3",
+      "expected_prior_raw_sha256": "949a2d5f36ba40d36b8e9a291b1ba57c02e357aa498984efc4b65a16b1058ee3",
+      "byte_identical_to_v5_mmap_control": true
+    },
+    "cuda_streamed": {
+      "rc": 0,
+      "raw_sha256": "befb2b2ea675f911f6d2472f014c566398a7b21a5e82aa468513bc21dba30de7",
+      "expected_prior_raw_sha256": "befb2b2ea675f911f6d2472f014c566398a7b21a5e82aa468513bc21dba30de7",
+      "byte_identical_to_v5_mmap_control": true
+    },
+    "vulkan_ple_fault": {
+      "first_decode_rc": -4,
+      "second_decode_rc": -4,
+      "input_tokens": 4,
+      "failclosed": true
+    },
+    "cuda_ple_fault": {
+      "first_decode_rc": -4,
+      "second_decode_rc": -4,
+      "input_tokens": 4,
+      "failclosed": true
+    },
+    "cpu_short_dense_packed": {
+      "runs": [
+        {
+          "mode": "dense",
+          "rc": 0,
+          "sha256": "74d814a4d14925ca8e549ddd5fbf537aeea394f4cf7e93112cca25dec65fe02c",
+          "generated_ids": [
+            20,
+            271,
+            40,
+            2688
+          ]
+        },
+        {
+          "mode": "packed",
+          "rc": 0,
+          "sha256": "74d814a4d14925ca8e549ddd5fbf537aeea394f4cf7e93112cca25dec65fe02c",
+          "generated_ids": [
+            20,
+            271,
+            40,
+            2688
+          ]
+        }
+      ],
+      "exact": true
+    }
+  },
+  "raw_reference_artifacts": {
+    "vulkan_streamed_raw": "production_vulkan_streamed_raw.json.xz (same uncompressed sha256)",
+    "cuda_streamed_raw": "production_cuda_streamed_raw.json.xz (same uncompressed sha256)",
+    "cpu_dense_raw": "../current_pr65_qsa/cpu_dense_raw.json.xz (same uncompressed sha256 for short CPU capture)"
+  },
+  "limitations": [
+    "direct rows prove controlled exception propagation for file-read errors in the packed-PLE path; they do not make unrelated mmap-backed tensors fault-safe",
+    "q2 row ids remain expanded in host RAM during initialization",
+    "q2 row ids remain expanded in host RAM during initialization; the fixed one-time table dominates tiny probes and must be amortized or restructured separately"
+  ],
+  "process_exit_stats_implementation": "process-lifetime registration plus atexit summary emitted directly to stderr, because llama-server shutdown logging can drop late LLAMA_LOG_INFO messages; numerical row-read path is unchanged",
+  "pre_registry_final_binary_smoke": {
+    "vulkan_polarislike_streamed": {
+      "rc": 0,
+      "raw_sha256": "949a2d5f36ba40d36b8e9a291b1ba57c02e357aa498984efc4b65a16b1058ee3",
+      "byte_identical_to_expected": true,
+      "packed_ple_direct_io": {
+        "logical_read_bytes": 64007338,
+        "system_read_request_bytes": 64162816,
+        "read_syscalls": 303,
+        "alignment_padding_bytes": 155478,
+        "stage_allocated_peak_bytes": 1049088
+      }
+    },
+    "cuda_streamed": {
+      "rc": 0,
+      "raw_sha256": "befb2b2ea675f911f6d2472f014c566398a7b21a5e82aa468513bc21dba30de7",
+      "byte_identical_to_expected": true,
+      "packed_ple_direct_io": {
+        "logical_read_bytes": 64007392,
+        "system_read_request_bytes": 64162816,
+        "read_syscalls": 303,
+        "alignment_padding_bytes": 155424,
+        "stage_allocated_peak_bytes": 1049088
+      }
+    },
+    "libllama_sha256": {
+      "vulkan": "35622af4677446d1fbff9346f22b40ec0d053f5490b89cadd2d7bcd082ff7da6",
+      "cuda": "82e90edc292139e790f5770a3c354eca8d9f5f00e555bba2ed20e3a99e5ed7ea"
+    }
+  },
+  "final_registry_smoke": {
+    "vulkan_polarislike_streamed": {
+      "rc": 0,
+      "raw_sha256": "949a2d5f36ba40d36b8e9a291b1ba57c02e357aa498984efc4b65a16b1058ee3",
+      "byte_identical_to_expected": true,
+      "process_exit_stats_present": true,
+      "packed_ple_direct_io": {
+        "logical_read_bytes": 64007338,
+        "system_read_request_bytes": 64162816,
+        "read_syscalls": 303,
+        "alignment_padding_bytes": 155478,
+        "stage_allocated_peak_bytes": 1049088
+      }
+    }
+  },
+  "updated_utc": "2026-12-13T01:07:18Z"
+}

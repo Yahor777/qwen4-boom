@@ -1,0 +1,683 @@
+--- a/src/llama-model-loader.cpp
++++ b/src/llama-model-loader.cpp
+@@ -16,6 +16,7 @@
+ #include <regex>
+ #include <string>
+ #include <unordered_set>
++#include <vector>
+ 
+ static const size_t kiB = 1024;
+ static const size_t MiB = 1024*kiB;
+@@ -2121,6 +2122,17 @@
+                         staging_peak_bytes = std::max(staging_peak_bytes, fixed_buf_size);
+                     }
+ 
++                    const ggml_backend_buffer_type_t cur_buft = ggml_backend_buffer_get_type(cur->buffer);
++                    const ggml_backend_dev_t cur_dev = cur_buft ? ggml_backend_buft_get_device(cur_buft) : nullptr;
++                    const bool cpu_full_tensor_set = cur_dev && ggml_backend_dev_type(cur_dev) == GGML_BACKEND_DEVICE_TYPE_CPU &&
++                        !ggml_backend_buft_is_host(cur_buft) && n_size > logical_cap;
++
++                    std::vector<uint8_t> full_stage;
++                    if (cpu_full_tensor_set) {
++                        full_stage.resize(n_size);
++                        staging_peak_bytes = std::max(staging_peak_bytes, fixed_buf_size + n_size);
++                    }
++
+                     size_t tensor_done = 0;
+                     while (tensor_done < n_size) {
+                         const size_t data_to_copy = std::min(n_size - tensor_done, logical_cap);
+@@ -2135,12 +2147,23 @@
+                         file->account_alignment_padding(read_size - data_to_copy);
+ 
+                         const uint8_t * data = read_dst + pad;
+-                        ggml_backend_tensor_set(cur, data, tensor_done, data_to_copy);
+-                        if (check_tensors && n_size <= logical_cap && !ggml_validate_row_data(cur->type, data, n_size)) {
+-                            throw std::runtime_error(format("tensor '%s' has invalid data", ggml_get_name(cur)));
++                        if (cpu_full_tensor_set) {
++                            memcpy(full_stage.data() + tensor_done, data, data_to_copy);
++                        } else {
++                            ggml_backend_tensor_set(cur, data, tensor_done, data_to_copy);
++                            if (check_tensors && n_size <= logical_cap && !ggml_validate_row_data(cur->type, data, n_size)) {
++                                throw std::runtime_error(format("tensor '%s' has invalid data", ggml_get_name(cur)));
++                            }
+                         }
+                         tensor_done += data_to_copy;
+                     }
++
++                    if (cpu_full_tensor_set) {
++                        if (check_tensors && !ggml_validate_row_data(cur->type, full_stage.data(), n_size)) {
++                            throw std::runtime_error(format("tensor '%s' has invalid data", ggml_get_name(cur)));
++                        }
++                        ggml_backend_tensor_set(cur, full_stage.data(), 0, n_size);
++                    }
+                 }
+             }
+         }
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -1064,7 +1064,7 @@
+                         try {
+                             read_streamed_experts(w, fills[i].expert + (int32_t) done, n_chunk, stream_stage.data());
+                         } catch (const std::exception & err) {
+-                            GGML_ABORT("streamed expert read failed: %s", err.what());
++                            throw std::runtime_error(format("streamed expert read failed: %s", err.what()));
+                         }
+                         ggml_backend_tensor_set_async(backend, bank, stream_stage.data(), (fills[i].slot + (int32_t) done)*expert_size, n_chunk*expert_size);
+                         ggml_backend_synchronize(backend);
+--- a/src/llama-mmap.cpp
++++ b/src/llama-mmap.cpp
+@@ -116,6 +116,23 @@
+     return std::strcmp(env, "1") == 0 || std::strcmp(env, "true") == 0 || std::strcmp(env, "yes") == 0 || std::strcmp(env, "on") == 0;
+ }
+ 
++static uint64_t llama_boom_direct_io_test_fail_after_reads() {
++    static const uint64_t value = []() {
++        const char * env = std::getenv("LLAMA_BOOM_IO_TEST_FAIL_AFTER_READS");
++        if (env == nullptr || *env == 0) {
++            return uint64_t(0);
++        }
++        char * end = nullptr;
++        errno = 0;
++        const unsigned long long parsed = std::strtoull(env, &end, 10);
++        if (errno != 0 || end == env || *end != 0 || parsed == 0) {
++            throw std::runtime_error(format("invalid LLAMA_BOOM_IO_TEST_FAIL_AFTER_READS='%s'", env));
++        }
++        return uint64_t(parsed);
++    }();
++    return value;
++}
++
+ static size_t llama_boom_align_up(size_t value, size_t alignment) {
+     return alignment <= 1 ? value : (value + alignment - 1) & ~(alignment - 1);
+ }
+@@ -637,8 +654,13 @@
+                 throw std::runtime_error("unexpectedly reached end of file");
+             }
+         } else {
++            const uint64_t test_fail_after_reads = llama_boom_direct_io_test_fail_after_reads();
+             size_t bytes_read = 0;
+             while (bytes_read < len) {
++                if (test_fail_after_reads != 0 && stats.read_syscalls.load() >= test_fail_after_reads) {
++                    throw std::runtime_error(format("injected unbuffered I/O test failure for '%s' after %llu reads",
++                                                    fname.c_str(), (unsigned long long) test_fail_after_reads));
++                }
+                 const size_t to_read = len - bytes_read;
+                 ssize_t ret = ::read(fd, reinterpret_cast<char *>(ptr) + bytes_read, to_read);
+                 stats.account_syscall(to_read, ret > 0 ? (uint64_t) ret : 0, true);
+--- a/ggml/src/ggml-cpu/ops.cpp
++++ b/ggml/src/ggml-cpu/ops.cpp
+@@ -12416,22 +12416,22 @@
+         return score + GGML_CPU_FP16_TO_FP32(m);
+     };
+ 
+-    // entries are kept as a max-heap keyed by entry_worse, so the root is the worst entry
+-    auto entry_worse = [](const qsa_topk_entry & a, const qsa_topk_entry & b) {
+-        return qsa_topk_better(b, a);
++    // entries are kept as a heap ordered by better entries first, so the root is the worst entry
++    auto entry_better = [](const qsa_topk_entry & a, const qsa_topk_entry & b) {
++        return qsa_topk_better(a, b);
+     };
+     auto insert_entry = [&](qsa_topk_entry * entries, int & n_entries, int64_t n_keep, qsa_topk_entry cur) {
+         if (n_entries < n_keep) {
+             entries[n_entries++] = cur;
+             if (n_entries == n_keep) {
+-                std::make_heap(entries, entries + n_keep, entry_worse);
++                std::make_heap(entries, entries + n_keep, entry_better);
+             }
+             return;
+         }
+         if (qsa_topk_better(cur, entries[0])) {
+-            std::pop_heap(entries, entries + n_keep, entry_worse);
++            std::pop_heap(entries, entries + n_keep, entry_better);
+             entries[n_keep - 1] = cur;
+-            std::push_heap(entries, entries + n_keep, entry_worse);
++            std::push_heap(entries, entries + n_keep, entry_better);
+         }
+     };
+ 
+@@ -12560,13 +12560,24 @@
+ 
+     const int ith = params->ith;
+     const int nth = params->nth;
+-    const size_t thread_bytes = GGML_PAD((size_t) (dk + dv + n_sel + dv)*sizeof(float), CACHE_LINE_SIZE);
++    const size_t thread_bytes = GGML_PAD((size_t) (2*dk + dv + n_sel + dv)*sizeof(float), CACHE_LINE_SIZE);
+     char * thread_data = (char *) params->wdata + ith*thread_bytes;
+-    float * k_buf = (float *) thread_data;
+-    float * v_buf = k_buf + dk;
++    char * q_buf = thread_data;
++    char * k_buf = q_buf + dk*sizeof(float);
++    float * v_buf = (float *) k_buf + dk;
+     float * score = v_buf + dv;
+     float * acc   = score + n_sel;
+ 
++    // match the CPU flash-attention one-chunk kernel numerically for the normal flash-attention
++    // cache layout: same q/k conversion, same vector dot implementation, same online softmax rescaling
++    const ggml_type k_dot_type = k->type == GGML_TYPE_F32 ? GGML_TYPE_F16 : k->type;
++    ggml_type         const k_vec_dot_type = ggml_get_type_traits_cpu(k_dot_type)->vec_dot_type;
++    ggml_from_float_t const q_to_vec_dot   = ggml_get_type_traits_cpu(k_vec_dot_type)->from_float;
++    ggml_vec_dot_t    const kq_vec_dot     = ggml_get_type_traits_cpu(k_dot_type)->vec_dot;
++    ggml_from_float_t const f32_to_f16     = ggml_get_type_traits_cpu(GGML_TYPE_F16)->from_float;
++    ggml_to_float_t   const v_to_float     = ggml_get_type_traits(v->type)->to_float;
++    GGML_ASSERT(q_to_vec_dot != nullptr && kq_vec_dot != nullptr && f32_to_f16 != nullptr);
++
+     for (int64_t ir = ith; ir < nr; ir += nth) {
+         const int64_t t = ir/n_head;
+         const int64_t h = ir - t*n_head;
+@@ -12575,7 +12586,67 @@
+ 
+         const char * sel_row = (const char *) sel->data + t*sel->nb[1];
+         const float * q_row = (const float *) ((const char *) q->data + h*q->nb[1] + t*q->nb[2]);
++        float * out = (float *) ((char *) dst->data + t*dst->nb[1]) + h*dv;
++
++        if (v_normal) {
++            q_to_vec_dot(q_row, q_buf, dk);
++
++            float sum = 0.0f;
++            float max_score = -INFINITY;
++            std::fill(acc, acc + dv, 0.0f);
++
++            for (int64_t i = 0; i < n_sel; ++i) {
++                const int32_t c = *(const int32_t *) (sel_row + i*sel->nb[0]);
++                if (c < 0 || c >= n_kv) {
++                    continue;
++                }
++
++                const char * k_data = (const char *) k->data + hk*k->nb[1] + c*k->nb[2] + s*k->nb[3];
++                if (k->type == GGML_TYPE_F32) {
++                    f32_to_f16((const float *) k_data, k_buf, dk);
++                    k_data = k_buf;
++                }
++
++                float qk = 0.0f;
++                kq_vec_dot((int) dk, &qk, 0, k_data, 0, q_buf, 0, 1);
++                qk *= scale;
++
++                const float mold = max_score;
++                float ms = 1.0f;
++                float vs = 1.0f;
++
++                const char * v_data = (const char *) v->data + hk*v->nb[1] + c*v->nb[2] + s*v->nb[3];
++                if (qk > max_score) {
++                    max_score = qk;
++                    ms = expf(mold - max_score);
++                    ggml_vec_scale_f32((int) dv, acc, ms);
++                } else {
++                    vs = expf(qk - max_score);
++                }
+ 
++                if (v->type == GGML_TYPE_F32) {
++                    f32_to_f16((const float *) v_data, v_buf, dv);
++                    ggml_vec_mad_f16_f32((int) dv, acc, (const ggml_fp16_t *) v_buf, vs);
++                } else if (v->type == GGML_TYPE_F16) {
++                    ggml_vec_mad_f16_f32((int) dv, acc, (const ggml_fp16_t *) v_data, vs);
++                } else if (v_to_float) {
++                    v_to_float(v_data, v_buf, dv);
++                    ggml_vec_mad_f32((int) dv, acc, v_buf, vs);
++                } else {
++                    GGML_ABORT("unsupported QSA V type");
++                }
++
++                sum = sum*ms + vs;
++            }
++
++            const float sum_inv = sum == 0.0f ? 0.0f : 1.0f/sum;
++            ggml_vec_scale_f32((int) dv, acc, sum_inv);
++            memcpy(out, acc, dv*sizeof(float));
++            continue;
++        }
++
++        // non-flash transposed-V fallback: this path is not part of the packed flash-attention
++        // exactness contract, but keeps the operator functional for non-flash configurations
+         float max_score = -INFINITY;
+         int n_used = 0;
+         for (int64_t i = 0; i < n_sel; ++i) {
+@@ -12585,7 +12656,7 @@
+                 continue;
+             }
+             const char * k_row_raw = (const char *) k->data + hk*k->nb[1] + c*k->nb[2] + s*k->nb[3];
+-            const float * k_row = qsa_row_f32(k, k_row_raw, dk, k_buf);
++            const float * k_row = qsa_row_f32(k, k_row_raw, dk, (float *) k_buf);
+             float qk = 0.0f;
+             for (int64_t d = 0; d < dk; ++d) {
+                 qk += q_row[d]*k_row[d];
+@@ -12595,7 +12666,6 @@
+             ++n_used;
+         }
+ 
+-        float * out = (float *) ((char *) dst->data + t*dst->nb[1]) + h*dv;
+         if (n_used == 0) {
+             std::fill(out, out + dv, 0.0f);
+             continue;
+@@ -12610,19 +12680,11 @@
+             }
+             const float p = expf(score[i] - max_score);
+             sum += p;
+-            if (v_normal) {
+-                const char * v_row_raw = (const char *) v->data + hk*v->nb[1] + c*v->nb[2] + s*v->nb[3];
+-                const float * v_row = qsa_row_f32(v, v_row_raw, dv, v_buf);
+-                for (int64_t d = 0; d < dv; ++d) {
+-                    acc[d] += p*v_row[d];
+-                }
+-            } else {
+-                const char * v_base = (const char *) v->data + c*v->nb[0] + hk*v->nb[1] + s*v->nb[3];
+-                for (int64_t d = 0; d < dv; ++d) {
+-                    const char * ve = v_base + d*v->nb[2];
+-                    const float value = v->type == GGML_TYPE_F32 ? *(const float *) ve : GGML_CPU_FP16_TO_FP32(*(const ggml_fp16_t *) ve);
+-                    acc[d] += p*value;
+-                }
++            const char * v_base = (const char *) v->data + c*v->nb[0] + hk*v->nb[1] + s*v->nb[3];
++            for (int64_t d = 0; d < dv; ++d) {
++                const char * ve = v_base + d*v->nb[2];
++                const float value = v->type == GGML_TYPE_F32 ? *(const float *) ve : GGML_CPU_FP16_TO_FP32(*(const ggml_fp16_t *) ve);
++                acc[d] += p*value;
+             }
+         }
+ 
+--- a/tests/test-qsa-packed.cpp
++++ b/tests/test-qsa-packed.cpp
+@@ -126,6 +126,54 @@
+     return ok;
+ }
+ 
++static bool test_select_order() {
++    ggml_init_params params = { 1024*1024, nullptr, false };
++    ggml_context * ctx = ggml_init(params);
++    if (!ctx) {
++        return false;
++    }
++
++    ggml_tensor * q      = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, 1, 1, 1);
++    ggml_tensor * keys   = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, 1, 1, 5);
++    ggml_tensor * weight = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, 1, 1);
++    ggml_tensor * mask   = ggml_new_tensor_2d(ctx, GGML_TYPE_F16, 5, 1);
++    ggml_tensor * blocks = ggml_new_tensor_2d(ctx, GGML_TYPE_I32, 2, 5);
++    ggml_tensor * tail   = ggml_new_tensor_2d(ctx, GGML_TYPE_I32, 1, 1);
++
++    ((float *) q->data)[0] = 1.0f;
++    const float key_scores[5] = { 1.0f, 5.0f, 3.0f, 4.0f, 0.1f };
++    for (int i = 0; i < 5; ++i) {
++        ((float *) keys->data)[i] = key_scores[i];
++        ((ggml_fp16_t *) mask->data)[i] = ggml_fp32_to_fp16(0.0f);
++    }
++    ((float *) weight->data)[0] = 1.0f;
++    for (int p = 0; p < 5; ++p) {
++        ((int32_t *) blocks->data)[p*2 + 0] = 2*p;
++        ((int32_t *) blocks->data)[p*2 + 1] = 2*p + 1;
++    }
++    ((int32_t *) tail->data)[0] = 9;
++
++    ggml_tensor * args[] = { q, keys, weight, mask, blocks, tail };
++    ggml_tensor * out = ggml_custom_4d(ctx, GGML_TYPE_I32, 5, 1, 1, 1,
++            args, 6, nullptr, GGML_N_TASKS_MAX, const_cast<char *>("ggml_internal_qsa_select"));
++    const int32_t n_kv = 10;
++    memcpy(&out->op_params[GGML_INTERNAL_OP_PARAMS], &n_kv, sizeof(n_kv));
++
++    ggml_cgraph * gf = ggml_new_graph(ctx);
++    ggml_build_forward_expand(gf, out);
++    ggml_graph_compute_with_ctx(ctx, gf, 1);
++
++    const int32_t expected[5] = {2, 3, 6, 7, 9};
++    const bool ok = std::memcmp(out->data, expected, sizeof(expected)) == 0;
++    if (!ok) {
++        std::fprintf(stderr, "qsa order selection mismatch:");
++        for (int i = 0; i < 5; ++i) std::fprintf(stderr, " %d", ((int32_t *) out->data)[i]);
++        std::fprintf(stderr, "\n");
++    }
++    ggml_free(ctx);
++    return ok;
++}
++
+ static bool test_attention_values() {
+     ggml_init_params params = { 1024*1024, nullptr, false };
+     ggml_context * ctx = ggml_init(params);
+@@ -189,8 +237,10 @@
+ 
+     auto make_ctx = [&](bool packed, bool unified) {
+         if (packed) {
++            setenv("LLAMA_QSA_PACKED_ENABLE", "1", 1);
+             unsetenv("LLAMA_QSA_PACKED_DISABLE");
+         } else {
++            unsetenv("LLAMA_QSA_PACKED_ENABLE");
+             setenv("LLAMA_QSA_PACKED_DISABLE", "1", 1);
+         }
+         llama_context_params cparams = llama_context_default_params();
+@@ -283,13 +333,14 @@
+     // seq_rm partial rollback behavior and post-rollback position tracking are under
+     // investigation, so rollback results are informational and excluded from the verdict.
+     std::printf("test-qsa-packed: %s tie=%d attention=%d logits max_abs=%.9g bitwise=%d/%d rollback max_abs=%.9g copy max_abs=%.9g mixed max_abs=%.9g rollbackfailclosed=%d consistent=%d close=%d/%d/%d/%d\n",
+-            ok && close0 && close2 && closecopy ? "OK" : "FAIL", test_select_tie(), test_attention_values(),
++            ok && close0 && close2 && closecopy ? "OK" : "FAIL", test_select_tie() && test_select_order(), test_attention_values(),
+             c0.max_abs, c0.n_bitwise, c0.n, c1.max_abs, ccopy.max_abs, c2.max_abs, (int) rollback_failclosed, (int) failclosed_consistent, close0, close1, closecopy, close2);
+ 
+     llama_free(dense);
+     llama_free(packed);
+     llama_model_free(model);
+     llama_backend_free();
++    unsetenv("LLAMA_QSA_PACKED_ENABLE");
+     unsetenv("LLAMA_QSA_PACKED_DISABLE");
+     return ok && close0 && close1 && close2 && closecopy ? 0 : 1;
+ }
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -314,7 +314,7 @@
+     // only the indexer models build this mask, skip the probe for the others
+     cparams.fused_top_k_mask = true;
+     cparams.auto_ftkm        = hparams.indexer_top_k > 0;
+-    cparams.qsa_packed       = hparams.indexer_top_k > 0 && getenv("LLAMA_QSA_PACKED_DISABLE") == nullptr;
++    cparams.qsa_packed       = hparams.indexer_top_k > 0 && getenv("LLAMA_QSA_PACKED_ENABLE") != nullptr && getenv("LLAMA_QSA_PACKED_DISABLE") == nullptr;
+ 
+     // with causal attention, the batch size is limited by the context size
+     cparams.n_batch = cparams.causal_attn ? std::min(cparams.n_ctx, params.n_batch) : params.n_batch;
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -3194,7 +3194,7 @@
+                             const int64_t n_head = node->src[0]->ne[1];
+                             const int64_t dv     = node->ne[0]/n_head;
+                             const int64_t n_sel  = node->src[3]->ne[0];
+-                            const size_t per_thread = GGML_PAD((size_t) (dk + dv + n_sel + dv)*sizeof(float), CACHE_LINE_SIZE);
++                            const size_t per_thread = GGML_PAD((size_t) (2*dk + dv + n_sel + dv)*sizeof(float), CACHE_LINE_SIZE);
+                             cur = per_thread*n_tasks;
+                         }
+                     } break;
+--- a/tests/test-qsa-packed-bench.cpp
++++ b/tests/test-qsa-packed-bench.cpp
+@@ -55,8 +55,10 @@
+ 
+     auto make_ctx = [&](bool packed) {
+         if (packed) {
++            setenv("LLAMA_QSA_PACKED_ENABLE", "1", 1);
+             unsetenv("LLAMA_QSA_PACKED_DISABLE");
+         } else {
++            unsetenv("LLAMA_QSA_PACKED_ENABLE");
+             setenv("LLAMA_QSA_PACKED_DISABLE", "1", 1);
+         }
+         llama_context_params cparams = llama_context_default_params();
+@@ -123,6 +125,7 @@
+ 
+     llama_model_free(model);
+     llama_backend_free();
++    unsetenv("LLAMA_QSA_PACKED_ENABLE");
+     unsetenv("LLAMA_QSA_PACKED_DISABLE");
+     return ok ? 0 : 1;
+ }
+--- a/tests/test-qsa-concurrent.cpp
++++ b/tests/test-qsa-concurrent.cpp
+@@ -79,7 +79,13 @@
+     }
+ 
+     auto make_ctx = [&](bool packed) {
+-        if (packed) { unsetenv("LLAMA_QSA_PACKED_DISABLE"); } else { setenv("LLAMA_QSA_PACKED_DISABLE", "1", 1); }
++        if (packed) {
++            setenv("LLAMA_QSA_PACKED_ENABLE", "1", 1);
++            unsetenv("LLAMA_QSA_PACKED_DISABLE");
++        } else {
++            unsetenv("LLAMA_QSA_PACKED_ENABLE");
++            setenv("LLAMA_QSA_PACKED_DISABLE", "1", 1);
++        }
+         llama_context_params cparams = llama_context_default_params();
+         cparams.n_ctx = (ctx_tokens + decode_steps + 16)*n_seq;
+         cparams.n_batch = 512;
+@@ -166,8 +172,7 @@
+                 rss_prefill - rss0, rss_decode - rss_prefill, n_seq);
+         llama_free(ctx);
+     }
+-    std::printf("\n");
+-    std::printf("{\"step_parity_max_abs\":[");
++    std::printf(",\"step_parity_max_abs\":[");
+     bool first = true;
+     for (size_t i = 0; i < step_parity.size(); ++i) {
+         if (step_parity[i] < 0.0) continue;
+@@ -179,6 +184,7 @@
+ 
+     llama_model_free(model);
+     llama_backend_free();
++    unsetenv("LLAMA_QSA_PACKED_ENABLE");
+     unsetenv("LLAMA_QSA_PACKED_DISABLE");
+     return ok ? 0 : 1;
+ }
+--- a/tests/test-qsa-rollback.cpp
++++ b/tests/test-qsa-rollback.cpp
+@@ -64,8 +64,10 @@
+ 
+     for (int packed_mode = 0; packed_mode < 2; ++packed_mode) {
+         if (packed_mode) {
++            setenv("LLAMA_QSA_PACKED_ENABLE", "1", 1);
+             unsetenv("LLAMA_QSA_PACKED_DISABLE");
+         } else {
++            unsetenv("LLAMA_QSA_PACKED_ENABLE");
+             setenv("LLAMA_QSA_PACKED_DISABLE", "1", 1);
+         }
+         for (const auto & sc : scenarios) {
+@@ -141,5 +143,7 @@
+ 
+     llama_model_free(model);
+     llama_backend_free();
++    unsetenv("LLAMA_QSA_PACKED_ENABLE");
++    unsetenv("LLAMA_QSA_PACKED_DISABLE");
+     return 0;
+ }
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -2,11 +2,19 @@
+ #include "llama-impl.h"
+ #include "llama-memory-hybrid-idx.h"
+ #include "llama-memory-recurrent.h"
++#include "llama-mmap.h"
+ 
+ #include <algorithm>
++#include <atomic>
++#include <cerrno>
+ #include <cinttypes>
+ #include <cmath>
++#include <cstdio>
++#include <cstdlib>
+ #include <cstring>
++#include <memory>
++#include <mutex>
++#include <vector>
+ 
+ // bad metadata must be catchable: GGML_ASSERT aborts the whole process
+ static void qwen4exp_require_nonzero(const llama_model_loader & ml, llm_kv kid, uint32_t value) {
+@@ -211,6 +219,16 @@
+         if (const auto * packed_meta = ml.get_tensor_meta(packed_name.c_str())) {
+             per_layer_tok_embd_packed = create_tensor(tn(LLM_TENSOR_PER_LAYER_TOKEN_EMBD, "packed"),
+                                                       { packed_meta->ne[0] }, TENSOR_READ_LAZY);
++            const auto * packed_w = ml.get_weight(packed_name.c_str());
++            if (packed_w == nullptr) {
++                throw std::runtime_error(format("missing GGUF source for tensor %s", packed_name.c_str()));
++            }
++            per_layer_tok_embd_packed_source = {
++                ml.files.at(packed_w->idx)->name(),
++                packed_w->idx,
++                packed_w->offs,
++                ggml_nbytes(per_layer_tok_embd_packed),
++            };
+         } else {
+             // the head ranges are what the gather indexes, so they set the minimum row count
+             int64_t ple_rows = 0;
+@@ -1380,6 +1398,91 @@
+     return v;
+ }
+ 
++static std::vector<std::shared_ptr<llama_file>> & qwen4exp_ple_direct_files() {
++    static auto * files = new std::vector<std::shared_ptr<llama_file>>();
++    return *files;
++}
++
++static std::mutex & qwen4exp_ple_direct_files_mutex() {
++    static auto * mutex = new std::mutex();
++    return *mutex;
++}
++
++static void qwen4exp_log_ple_direct_files() {
++    std::lock_guard<std::mutex> lock(qwen4exp_ple_direct_files_mutex());
++    for (const auto & file : qwen4exp_ple_direct_files()) {
++        const llama_file_io_stats stats = file->io_stats();
++        fprintf(stderr, "%s: packed PLE direct-I/O reads: logical %llu B, system requests %llu B, syscalls %llu, alignment padding %llu B, stage peak %llu B\n",
++                __func__,
++                (unsigned long long) stats.logical_read_bytes,
++                (unsigned long long) stats.system_read_request_bytes,
++                (unsigned long long) stats.read_syscalls,
++                (unsigned long long) stats.alignment_padding_bytes,
++                (unsigned long long) stats.stage_allocated_peak_bytes);
++    }
++    qwen4exp_ple_direct_files().clear();
++}
++
++static void qwen4exp_register_ple_direct_file(const std::shared_ptr<llama_file> & file) {
++    std::lock_guard<std::mutex> lock(qwen4exp_ple_direct_files_mutex());
++    static bool registered = false;
++    if (!registered) {
++        std::atexit(qwen4exp_log_ple_direct_files);
++        registered = true;
++    }
++    qwen4exp_ple_direct_files().push_back(file);
++}
++
++static bool qwen4exp_ple_direct_rows() {
++    static const bool value = []() {
++        const char * env = std::getenv("LLAMA_BOOM_PLE_DIRECT_ROWS");
++        if (env == nullptr || *env == 0) {
++            return llama_boom_direct_io_fail_closed();
++        }
++        if (std::strcmp(env, "1") == 0 || std::strcmp(env, "true") == 0 || std::strcmp(env, "yes") == 0 || std::strcmp(env, "on") == 0) {
++            return true;
++        }
++        if (std::strcmp(env, "0") == 0 || std::strcmp(env, "false") == 0 || std::strcmp(env, "no") == 0 || std::strcmp(env, "off") == 0) {
++            return false;
++        }
++        throw std::runtime_error(format("invalid LLAMA_BOOM_PLE_DIRECT_ROWS='%s'", env));
++    }();
++    return value;
++}
++
++static void qwen4exp_read_packed_bytes(const llama_model & model, uint64_t off, void * dst, size_t size) {
++    ggml_tensor * packed = model.per_layer_tok_embd_packed;
++    if (!qwen4exp_ple_direct_rows()) {
++        ggml_backend_tensor_get(packed, dst, off, size);
++        return;
++    }
++
++    const auto & source = model.per_layer_tok_embd_packed_source;
++    if (source.path.empty() || off > source.nbytes || size > source.nbytes - off) {
++        throw std::runtime_error("packed PLE read is outside its GGUF tensor payload");
++    }
++
++    std::lock_guard<std::mutex> lock(model.per_layer_tok_embd_packed_mutex);
++    if (!model.per_layer_tok_embd_packed_file) {
++        model.per_layer_tok_embd_packed_file = std::make_shared<llama_file>(source.path.c_str(), "rb", true);
++        qwen4exp_register_ple_direct_file(model.per_layer_tok_embd_packed_file);
++        if (!model.per_layer_tok_embd_packed_file->has_direct_io()) {
++            throw std::runtime_error(format("packed PLE file %s could not be opened with unbuffered I/O", source.path.c_str()));
++        }
++        if (source.offset > model.per_layer_tok_embd_packed_file->size() || source.nbytes > model.per_layer_tok_embd_packed_file->size() - source.offset) {
++            throw std::runtime_error("packed PLE tensor is outside its GGUF file");
++        }
++    }
++    // Keep the reusable direct-I/O stage small; the one-time q2 row-id table can be large.
++    size_t done = 0;
++    while (done < size) {
++        const size_t n = std::min<size_t>(size - done, 1024*1024);
++        model.per_layer_tok_embd_packed_file->seek(source.offset + off + done, SEEK_SET);
++        model.per_layer_tok_embd_packed_file->read_raw(reinterpret_cast<char *>(dst) + done, n);
++        done += n;
++    }
++}
++
+ static bool qwen4exp_init_packed_ple(const llama_model & model) {
+     if (model.per_layer_tok_embd_packed_ready) {
+         return true;
+@@ -1391,7 +1494,7 @@
+     }
+ 
+     uint8_t header[128];
+-    ggml_backend_tensor_get(packed, header, 0, sizeof(header));
++    qwen4exp_read_packed_bytes(model, 0, header, sizeof(header));
+     if (std::memcmp(header, "QPLEH01\0", 8) != 0 || qwen4exp_u32le(header + 8) != 1 || qwen4exp_u32le(header + 12) != 128) {
+         throw std::runtime_error("per_layer_token_embd.packed has an unsupported header");
+     }
+@@ -1409,7 +1512,7 @@
+ 
+     model.per_layer_tok_embd_packed_q2_ids.resize(n_q2);
+     if (n_q2 > 0) {
+-        ggml_backend_tensor_get(packed, model.per_layer_tok_embd_packed_q2_ids.data(), ids_off, n_q2*4);
++        qwen4exp_read_packed_bytes(model, ids_off, model.per_layer_tok_embd_packed_q2_ids.data(), n_q2*4);
+     }
+     model.per_layer_tok_embd_packed_rows   = rows;
+     model.per_layer_tok_embd_packed_q2     = n_q2;
+@@ -1447,7 +1550,34 @@
+     }
+ }
+ 
++static uint64_t qwen4exp_ple_test_fail_after_rows() {
++    static const uint64_t value = []() {
++        const char * env = std::getenv("LLAMA_BOOM_PLE_TEST_FAIL_AFTER_ROWS");
++        if (env == nullptr || *env == 0) {
++            return uint64_t(0);
++        }
++        char * end = nullptr;
++        errno = 0;
++        const unsigned long long parsed = std::strtoull(env, &end, 10);
++        if (errno != 0 || end == env || *end != 0 || parsed == 0) {
++            throw std::runtime_error(format("invalid LLAMA_BOOM_PLE_TEST_FAIL_AFTER_ROWS='%s'", env));
++        }
++        return uint64_t(parsed);
++    }();
++    return value;
++}
++
++static std::atomic<uint64_t> qwen4exp_ple_test_rows{0};
++
+ static inline void qwen4exp_read_packed_row(const llama_model & model, uint32_t row, float * dst) {
++    const uint64_t fail_after = qwen4exp_ple_test_fail_after_rows();
++    if (fail_after != 0) {
++        const uint64_t count = qwen4exp_ple_test_rows.fetch_add(1) + 1;
++        if (count > fail_after) {
++            throw std::runtime_error(format("injected PLE packed row read failure at row read %" PRIu64, count));
++        }
++    }
++
+     ggml_tensor * packed = model.per_layer_tok_embd_packed;
+     const auto & ids = model.per_layer_tok_embd_packed_q2_ids;
+     const auto it = std::lower_bound(ids.begin(), ids.end(), row);
+@@ -1460,10 +1590,10 @@
+ 
+     uint8_t buf[36];
+     const uint8_t * src = buf;
+-    if (packed->buffer != nullptr && ggml_backend_buffer_is_host(packed->buffer) && packed->data != nullptr) {
++    if (!qwen4exp_ple_direct_rows() && packed->buffer != nullptr && ggml_backend_buffer_is_host(packed->buffer) && packed->data != nullptr) {
+         src = (const uint8_t *) packed->data + off;
+     } else {
+-        ggml_backend_tensor_get(packed, buf, off, size);
++        qwen4exp_read_packed_bytes(model, off, buf, size);
+     }
+     qwen4exp_decode_packed_row(src, is_q2, dst);
+ }
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -9,6 +9,7 @@
+ 
+ #include <map>
+ #include <memory>
++#include <mutex>
+ #include <string>
+ #include <unordered_map>
+ #include <unordered_set>
+@@ -16,6 +17,7 @@
+ 
+ struct llama_cparams;
+ struct llama_ubatch;
++struct llama_file;
+ struct llama_model_loader;
+ struct llama_model;
+ 
+@@ -929,6 +931,9 @@
+     mutable uint64_t per_layer_tok_embd_packed_q1_off = 0;
+     mutable uint64_t per_layer_tok_embd_packed_q2_off = 0;
+     mutable std::vector<uint32_t> per_layer_tok_embd_packed_q2_ids;
++    llama_model_expert_source per_layer_tok_embd_packed_source;
++    mutable std::mutex per_layer_tok_embd_packed_mutex;
++    mutable std::shared_ptr<llama_file> per_layer_tok_embd_packed_file;
+ 
+     // limite value embeddings
+     struct ggml_tensor * value_embd = nullptr;

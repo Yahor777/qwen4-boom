@@ -1,8 +1,8 @@
 {
-  "schema": "qwen4boom.pr67-canonical-qsa-validation.v1",
+  "schema": "qwen4boom.pr67-canonical-validation.v6",
   "created_utc": "2026-12-13T00:33:02.345849Z",
-  "integration_branch_observed_head": "1c7b622",
-  "source_state": "pristine llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523 + canonical PR67 full patch + worker v4",
+  "integration_branch_observed_head": "9da6fbd23d26a605c6230f5c9299477d09363442",
+  "source_state": "pristine llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523 + canonical PR67 full patch + worker v6",
   "patch_layering": {
     "canonical_full_apply_check": "PASS on reconstructed pristine tree",
     "worker_v4_apply_check_after_canonical": "PASS",
@@ -11,7 +11,12 @@
     "test_env_patch_scope": "explicit LLAMA_QSA_PACKED_ENABLE in packed harness arms plus valid single-object JSON output fix in test-qsa-concurrent",
     "latest_observed_canonical_full_patch_sha256": "783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
     "latest_observed_worker_v4_apply_check": "PASS with harmless offsets; src+ggml runtime trees identical to validated fbab-era canonical+v4 after applying latest patch+v4",
-    "latest_observed_patch_delta_scope": "test-only cachetype probe additions/test-qsa-rollback generalization; no runtime src/ggml delta"
+    "latest_observed_patch_delta_scope": "test-only cachetype probe additions/test-qsa-rollback generalization; no runtime src/ggml delta",
+    "worker_v6_apply_check_after_canonical": "PASS",
+    "worker_v6_reverse_apply_check": "PASS",
+    "worker_v6_patch_sha256": "b6a3b01d056760fdc00e5adc6e81021ca414548ec03f062ff947255c2f1aac04",
+    "worker_v6_scope": "v5 runtime controls plus bounded direct-I/O packed-PLE q2-id/row reads and process-exit I/O accounting; numerical row bytes/selection unchanged",
+    "direct_rows_patch_sha256": "27124ca279a5191566dc87a8bc8bd935dee3ce44f5d76c2669ae846d7dd77151"
   },
   "binary_sha256": {
     "test-qsa-packed": "8e4776ba0a2a7f1959514052e037ceac6ff8c3f7c500fbd3292ea4c1de67d417",
@@ -121,6 +126,15 @@
         10
       ],
       "interpretation": "PLE injection hook is test-only/default-off; v4 exactness evidence carries over only for paths whose binaries/behavior are unchanged with env unset"
+    },
+    "production_v6_directrows": {
+      "result": "PASS numerical controls unchanged; direct packed-PLE rows enabled in fail-closed mode",
+      "control_summary": "production_v6_directrows_control_summary.json",
+      "vulkan_streamed_raw_sha256": "949a2d5f36ba40d36b8e9a291b1ba57c02e357aa498984efc4b65a16b1058ee3",
+      "cuda_streamed_raw_sha256": "befb2b2ea675f911f6d2472f014c566398a7b21a5e82aa468513bc21dba30de7",
+      "exactness_matrix": "production_vulkan_exactness_matrix.json: 5/5 supported hostcache-vs-streamed cases bitwise PASS for EN/code, RU, math, long136 ub8/ub32; ub64 fail-closed support boundary max_batch=32",
+      "cpu_packed_boundary": "cpu_packed_ubatch_boundary_summary.json: dense/packed byte-identical ub8/ub32, full-logit mismatch ub64; packed remains default OFF",
+      "batch_invariance_negative": "batch_invariance_ub8_vs_ub32_negative.json: same-mode full logits not batch-invariant across ubatch 8/32"
     }
   },
   "performance_cloud_cpu_nontarget": {
@@ -227,7 +241,7 @@
       "interpretation": "packed is clearly slower in full-coverage 2048 concurrency in the valid post-fix run, but lowers measured prefill RSS delta by about 6.4 MiB"
     }
   },
-  "decision": "PASS integration correctness/build compatibility for canonical PR67+v4; PERFORMANCE INCONCLUSIVE for dense speedup. Keep packed default OFF; use explicit opt-in only for memory/long-context experiments after target-backend validation.",
+  "decision": "PASS_BOUNDED_CANONICAL_INTEGRATION_V6 / FAIL_STRICT_FINAL: canonical PR67+v6 builds and same-backend direct-rows controls pass, but strict speed/memory/concurrency/target-hardware gates remain unmet.",
   "limitations": [
     "cloud Xeon CPU only; no RX570/Windows evidence",
     "synthetic random weights and periodic inputs; not BF16 teacher quality",
@@ -475,6 +489,46 @@
     "production_vulkan_v5_streamed_control_ledger.json": {
       "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
       "size_bytes": 1394
+    },
+    "worker_v6_patch": {
+      "sha256": "b6a3b01d056760fdc00e5adc6e81021ca414548ec03f062ff947255c2f1aac04",
+      "size_bytes": 30391
+    },
+    "ple_direct_rows_patch": {
+      "sha256": "27124ca279a5191566dc87a8bc8bd935dee3ce44f5d76c2669ae846d7dd77151",
+      "size_bytes": 7947
+    },
+    "production_v6_directrows_control_summary.json": {
+      "sha256": "d840574a2a7b8c4dd52a26d646566f0e89512fb55072439602f146970f535df6",
+      "size_bytes": 4746
+    },
+    "production_vulkan_exactness_matrix.json": {
+      "sha256": "ed44a977c955c6b3ab6bca1fa3401671d6b407fa9f812d48364b502dc8dd35eb",
+      "size_bytes": 16553
+    },
+    "cpu_packed_ubatch_boundary_summary.json": {
+      "sha256": "75fd5bac364d6167105c0e2b9ac21c757c896d45b0f66c48bd84c7eb38e653d6",
+      "size_bytes": 3272
+    },
+    "batch_invariance_ub8_vs_ub32_negative.json": {
+      "sha256": "5b0292c1571ee87de86af9cdb1246f9422ad1fb9506683904b3a57bc56588bee",
+      "size_bytes": 3561
+    },
+    "execution_cost_vulkan_dense_polarislike_v6_directrows.json": {
+      "sha256": "7b406591db3b64f949ce7619cf3ce6bb708bc702cab8c7c505916c3c1621e5ff",
+      "size_bytes": 6792
+    },
+    "execution_cost_vulkan_dense_polarislike_v6_directrows.load-ledger.json": {
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    "execution_cost_vulkan_dense_polarislike_v6_directrows.server.log.gz": {
+      "sha256": "85c78da5a0637024ec7bc852e40d667e7ff99b664594846cef93871504d47dba",
+      "size_bytes": 1801
+    },
+    "ple_direct_rows_incremental_cost.json": {
+      "sha256": "4a5c676c506c5bf069096ebea378398c43f7c17ee478a8639dba0e9b9d36866e",
+      "size_bytes": 1874
     }
   },
   "fault_injection": {
@@ -542,6 +596,24 @@
     "canonical_pr67_v5_changed_libs": {
       "libllama_vulkan": "1e0e41973e44e9f7d9e26d38f688a20e52684228120bed14f75358b5c5b9e797",
       "libllama_cuda": "b709e4af8b6e2cb016ee0666e57c321eadfdba9f4f8369001a7c11adac820d92"
+    },
+    "worker_v6_final": {
+      "cpu": {
+        "build_rc": 0,
+        "libllama_sha256": "369424508348c1b94b4116fc26f0d4bdebb11bdd22fada0f316fd057164122e2",
+        "libggml_cpu_sha256": "e0d19975aa7c23bf71bd8222ad3bca2b23001e362c720b26d3930e51a4d39366"
+      },
+      "vulkan": {
+        "build_rc": 0,
+        "libllama_sha256": "599dd04b57fa3e65614aa2ea3bda79300117b18871371dbd36133579853eed52",
+        "libggml_vulkan_sha256": "e524fe10896aa87ad7b88b13c8f67d1b6887ded77a7ebe76ec56ac38188b7385"
+      },
+      "cuda": {
+        "build_rc": 0,
+        "libllama_sha256": "6109a182ded4fc4df6fd9f2b31ee6a7f62af6449a69135f1d927cbfd9fc9b50a",
+        "libggml_cuda_sha256": "207b22ae183609513be2893d9a197e0f87a5e99dc3a4476d39b6c7a33d94dfee",
+        "note": "server link requires cu13 lib64/lib in LIBRARY_PATH/LD_LIBRARY_PATH for transitive deps"
+      }
     }
   },
   "execution_cost": {
@@ -558,6 +630,29 @@
       "max_process_gpu_memory_mib": 2858,
       "content_sha256": "70b58f68fcafd04315d2c9cd307c989b29f66012cbf08836ace8bac4ea190cd7",
       "non_target_boundary": "Linux/T4 Vulkan polarislike only, not Windows/RX570; byte counters exactly reproduce previous current-PR65 clean probe"
+    },
+    "production_exact_fallback_vulkan_canonical_v6": {
+      "result": "PASS probe completed; strict speed/bytes FAIL remains unchanged",
+      "artifact": "execution_cost_vulkan_dense_polarislike_v6_directrows.json",
+      "accepted_output_tokens": 256,
+      "ttft_seconds": 26.071595271998376,
+      "decode_seconds_after_ttft": 100.12821459100087,
+      "accepted_output_tokens_per_second_after_ttft": 2.556721909460755,
+      "prefill_storage_attributed_read_bytes": 10140259840,
+      "decode_storage_attributed_read_bytes": 37899525120,
+      "decode_bytes_per_accepted_output_token": 148045020.0,
+      "max_vmrss_bytes": 869507072,
+      "max_rssfile_bytes": 650031104,
+      "max_process_gpu_memory_mib": 2858,
+      "packed_ple_direct_io": {
+        "logical_read_bytes": 64113052,
+        "system_read_request_bytes": 66697216,
+        "read_syscalls": 5071,
+        "alignment_padding_bytes": 2584164,
+        "stage_allocated_peak_bytes": 1049088
+      },
+      "incremental_ple_rows": "ple_direct_rows_incremental_cost.json: about 362 logical B/token versus 8509 system-request B/token after fixed q2-id cancellation",
+      "non_target_boundary": "Linux/T4 Vulkan polarislike only, not Windows/RX570; single-run timing differences are not claimed as a direct-rows speedup"
     }
   },
   "synthesis": {
@@ -599,5 +694,6 @@
       "apply_reverse": "PASS on canonical PR67 tree",
       "ple_patch_sha256": "83fc66587fcc6fee45a8524cab89294139f48dd33153770455f6ffb284b89a53"
     }
-  }
+  },
+  "updated_utc": "2026-12-13T01:17:04Z"
 }

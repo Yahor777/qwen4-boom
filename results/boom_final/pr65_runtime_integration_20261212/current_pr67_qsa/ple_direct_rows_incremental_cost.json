@@ -1,0 +1,38 @@
+{
+  "schema": "qwen4boom.ple-direct-row-incremental-cost.v1",
+  "created_utc": "2026-12-13T01:16:10Z",
+  "method": "same server/prompt/build; full 256 completion tokens minus short 4 completion tokens cancels fixed packed header/q2-id initialization; 16 PLE rows per token",
+  "input_prompt_tokens": 54,
+  "token_delta": 252,
+  "row_delta_expected": 4032,
+  "short_4_token_stats": {
+    "logical_read_bytes": 64022134,
+    "system_read_request_bytes": 64552448,
+    "read_syscalls": 1039,
+    "alignment_padding_bytes": 530314,
+    "stage_allocated_peak_bytes": 1049088,
+    "boundary": "packed PLE direct-I/O file stats include header/q2-id initialization and row reads; process IO counters remain the total-system measurement"
+  },
+  "full_256_token_stats": {
+    "logical_read_bytes": 64113052,
+    "system_read_request_bytes": 66697216,
+    "read_syscalls": 5071,
+    "alignment_padding_bytes": 2584164,
+    "stage_allocated_peak_bytes": 1049088,
+    "boundary": "packed PLE direct-I/O file stats include header/q2-id initialization and row reads; process IO counters remain the total-system measurement"
+  },
+  "incremental_delta": {
+    "logical_read_bytes": 90918,
+    "system_read_request_bytes": 2144768,
+    "read_syscalls": 4032,
+    "alignment_padding_bytes": 2053850
+  },
+  "per_accepted_token": {
+    "logical_read_bytes": 360.7857142857143,
+    "system_read_request_bytes": 8510.984126984127,
+    "read_syscalls": 16.0,
+    "alignment_padding_bytes": 8150.1984126984125,
+    "rows": 16
+  },
+  "interpretation": "Packed PLE row traffic is small relative to the 148 MB/token expert-dominated total, but unbuffered direct rows have large 512-byte alignment amplification: measured increment is about 362 logical B/token versus 8509 system-request B/token. Fixed q2-id initialization is excluded by subtraction and remains a separate one-time memory/read cost."
+}
