@@ -115,7 +115,7 @@ python runtime\boom_final\tools\compare_guarded_ab.py `
   --out E:\qwen4-boom-assistant\paced-v9-pipeline-vs-a800.json
 ```
 
-Use `server_decode_tps_ratio_b_over_a` for decode critical-path comparison and `end_to_end_tps_ratio_b_over_a` separately; `content_sha256_equal` should be true for the fixed greedy short prompt.
+Use `server_decode_tps_ratio_b_over_a` for decode critical-path comparison and `end_to_end_tps_ratio_b_over_a` separately; `content_sha256_equal` and `stream_upload_fnv1a64_equal` should be true for the fixed greedy short prompt. Comparator v2 sha256 `78b0ce39f7bb305d5a355982260e99c8b813a9fc57da47a69bf0554f58226887` also reads `expert_stream_stats.json` (now emitted by `start.ps1` through `LLAMA_BOOM_EXPERT_STREAM_STATS_JSON`), compares stream/pacer ratios, and derives coverage/PDH cross-checks. Coordinator synthetic fixture smoke passed; PowerShell syntax was not locally executable because `pwsh` is absent.
 
 Only after the matched pipeline-off and pipeline-v3 runs exist, run the optional QD2 producer diagnostic at the same safer 800 MB/s rate by changing only the server command:
 

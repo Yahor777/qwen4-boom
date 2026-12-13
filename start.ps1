@@ -208,6 +208,7 @@ if (-not $pythonCmd) { $pythonCmd = Get-Command python -ErrorAction SilentlyCont
 if (-not $pythonCmd) { throw 'python not found in PATH; required for the resource guard. Pass -AllowUnguarded only if you intentionally accept the risk.' }
 New-Item -ItemType Directory -Force $GuardOutputDir | Out-Null
 $env:LLAMA_BOOM_IO_RATE_LEDGER = Join-Path $GuardOutputDir 'io_rate_ledger.json'
+$env:LLAMA_BOOM_EXPERT_STREAM_STATS_JSON = Join-Path $GuardOutputDir 'expert_stream_stats.json'
 $env:GGML_VK_ALLOC_LEDGER = Join-Path $GuardOutputDir 'vk_alloc_ledger.jsonl'
 $env:GGML_VK_MEMORY_LOGGER = '1'
 

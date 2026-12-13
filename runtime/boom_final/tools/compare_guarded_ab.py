@@ -73,6 +73,7 @@ def summarize_run(run_dir):
     guard = load_json(guard_path) if guard_path else None
     probe = load_json(d / 'short_generation.json')
     io = load_json(d / 'io_rate_ledger.json')
+    stream = load_json(d / 'expert_stream_stats.json')
     vk = summarize_vk(d / 'vk_alloc_ledger.jsonl')
     out = {
         'dir': str(d),
@@ -80,6 +81,7 @@ def summarize_run(run_dir):
         'guard': None,
         'probe': None,
         'io_rate_ledger': None,
+        'expert_stream_stats': None,
         'vk_alloc_ledger': vk,
     }
     if guard:
@@ -109,11 +111,23 @@ def summarize_run(run_dir):
         keys = [
             'logical_read_bytes', 'system_read_request_bytes', 'system_read_returned_bytes',
             'read_syscalls', 'direct_read_bytes', 'buffered_read_bytes', 'alignment_padding_bytes',
+            'fallback_events', 'stage_allocations', 'stage_allocated_peak_bytes',
             'gguf_read_request_bytes', 'gguf_read_returned_bytes', 'gguf_read_syscalls',
             'paced_read_bytes', 'paced_read_requests', 'paced_wait_nanoseconds',
             'accounted_read_write_request_bytes', 'configured_rate_bps', 'elapsed_nanoseconds',
         ]
         out['io_rate_ledger'] = {k: io.get(k) for k in keys if k in io}
+    if stream:
+        keys = [
+            'stream_read_requests', 'stream_read_bytes', 'stream_uploaded_bytes',
+            'stream_read_ns', 'stream_upload_submit_ns', 'stream_backend_sync_ns',
+            'stream_event_sync_ns', 'stream_hash_ns', 'stream_upload_fnv1a64',
+            'stream_upload_hash_bytes', 'parallel_read', 'parallel_tasks', 'parallel_bytes',
+            'parallel_helper_wall_ns', 'parallel_helper_cpu_ns', 'pinned_stage',
+            'pipeline', 'stage_buffers', 'stage_buffer_bytes',
+            'ubatch_le_8_hits', 'ubatch_le_8_misses', 'ubatch_gt_8_hits', 'ubatch_gt_8_misses',
+        ]
+        out['expert_stream_stats'] = {k: stream.get(k) for k in keys if k in stream}
     return out
 
 
@@ -144,6 +158,21 @@ def main():
         'content_sha256_equal': (
             (a.get('probe') or {}).get('content_sha256') is not None and
             (a.get('probe') or {}).get('content_sha256') == (b.get('probe') or {}).get('content_sha256')),
+        'stream_upload_fnv1a64_equal': (
+            (a.get('expert_stream_stats') or {}).get('stream_upload_fnv1a64') is not None and
+            (a.get('expert_stream_stats') or {}).get('stream_upload_fnv1a64') == (b.get('expert_stream_stats') or {}).get('stream_upload_fnv1a64')),
+        'stream_read_bytes_ratio_b_over_a': ratio(
+            (b.get('expert_stream_stats') or {}).get('stream_read_bytes'),
+            (a.get('expert_stream_stats') or {}).get('stream_read_bytes')),
+        'paced_read_bytes_ratio_b_over_a': ratio(
+            (b.get('io_rate_ledger') or {}).get('paced_read_bytes'),
+            (a.get('io_rate_ledger') or {}).get('paced_read_bytes')),
+        'paced_wait_ns_ratio_b_over_a': ratio(
+            (b.get('io_rate_ledger') or {}).get('paced_wait_nanoseconds'),
+            (a.get('io_rate_ledger') or {}).get('paced_wait_nanoseconds')),
+        'stream_read_ns_ratio_b_over_a': ratio(
+            (b.get('expert_stream_stats') or {}).get('stream_read_ns'),
+            (a.get('expert_stream_stats') or {}).get('stream_read_ns')),
         'peak_physical_total_bps_ratio_b_over_a': ratio(
             (((b.get('guard') or {}).get('peak') or {}).get('physical_total_bps')),
             (((a.get('guard') or {}).get('peak') or {}).get('physical_total_bps'))),
@@ -154,8 +183,22 @@ def main():
             (((b.get('guard') or {}).get('peak') or {}).get('rss_bytes') or 0) -
             (((a.get('guard') or {}).get('peak') or {}).get('rss_bytes') or 0)),
     }
+    for row in (a, b):
+        io = row.get('io_rate_ledger') or {}
+        stream = row.get('expert_stream_stats') or {}
+        row['derived_checks'] = {
+            'stream_read_bytes_minus_paced_read_bytes': (
+                (stream.get('stream_read_bytes') or 0) - (io.get('paced_read_bytes') or 0)
+                if stream.get('stream_read_bytes') is not None and io.get('paced_read_bytes') is not None else None),
+            'stream_bytes_per_read_request': ratio(stream.get('stream_read_bytes'), stream.get('stream_read_requests')),
+            'paced_wait_fraction_of_elapsed': ratio(io.get('paced_wait_nanoseconds'), io.get('elapsed_nanoseconds')),
+            'physical_disk_integrated_total_minus_accounted_io_bytes': (
+                (((row.get('guard') or {}).get('physical_disk_integrated_bytes_approx') or {}).get('total_bytes') or 0) - (io.get('accounted_read_write_request_bytes') or 0)
+                if isinstance((row.get('guard') or {}).get('physical_disk_integrated_bytes_approx'), dict) and io.get('accounted_read_write_request_bytes') is not None else None),
+        }
+
     out = {
-        'schema': 'qwen4boom.guarded-ab-compare.v1',
+        'schema': 'qwen4boom.guarded-ab-compare.v2',
         'created_epoch': time.time(),
         'status': 'PASS_ARTIFACT_SUMMARY_NOT_ACCEPTANCE_PROOF',
         'a': a,
