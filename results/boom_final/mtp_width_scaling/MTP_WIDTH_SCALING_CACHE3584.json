@@ -1,5 +1,16 @@
 {
   "comparisons": {
+    "cache1024_pmin_direct": {
+      "interpretation": "MTP is exact but not a speed win at cache1024 in this diagnostic; do not use cache1024 MTP positivity as a default expectation",
+      "p05_vs_nospec_bytes_ratio": 1.0626700678184802,
+      "p05_vs_nospec_decode_ratio": 0.988387643522055,
+      "p05_vs_p00_decode_ratio": 1.0147893068956577
+    },
+    "cache2048_pmin05": {
+      "interpretation": "approximately neutral at cache2048; MTP benefit emerges only at larger cache in current evidence",
+      "p05_vs_nospec_bytes_ratio": 1.0571191151006174,
+      "p05_vs_nospec_decode_ratio": 1.0013842744072643
+    },
     "ub2_pmin_direct": {
       "p00_vs_nospec_decode_ratio_same_run": 1.003515575494127,
       "p05_vs_nospec_decode_ratio_same_run": 1.0401426743271307,
@@ -22,8 +33,9 @@
       "nmax2_vs_nospec_decode_ratio": 1.0285697459229004
     }
   },
-  "created_utc": "2026-12-13T23:03:44Z",
+  "created_utc": "2026-12-13T23:12:50Z",
   "decision": {
+    "cache_frontier": "cache1024 pmin0.5 is exact but slightly negative/neutral (0.988x decode, 1.063x bytes); cache2048 is neutral (1.001x decode, 1.057x bytes); use MTP performance evaluation primarily after cache3072/3584 headroom is proven, not as a cache1024 speed assumption",
     "limitations": [
       "one repeat short math/code sample",
       "T4 Linux Vulkan diagnostic only",
@@ -34,6 +46,206 @@
     "width": "fixed nmax1 remains strongest measured MTP width; nmax2/adaptive do not justify structural bytes/verification cost"
   },
   "runs": {
+    "cache1024_ub2_nmax1_pmin_directab": {
+      "environment": {
+        "cpu_reference_compatible": {
+          "GGML_CPU_DISABLE_LLAMAFILE": "1",
+          "GGML_CPU_DISABLE_REPACK": "1",
+          "GGML_CPU_DISABLE_TILED_FA": "1",
+          "GGML_CPU_DISABLE_TILED_MM": "1",
+          "GGML_CPU_DISABLE_TILED_MMID": "1"
+        },
+        "exact_controls": {
+          "GGML_VK_BATCH_INVARIANT_MM": "1",
+          "GGML_VK_FA_FIXED_SPLIT_K": "4",
+          "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1"
+        },
+        "inherited_diagnostic_env": {
+          "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ": "1"
+        },
+        "polarislike": {
+          "GGML_VK_DISABLE_BFLOAT16": "1",
+          "GGML_VK_DISABLE_COOPMAT": "1",
+          "GGML_VK_DISABLE_COOPMAT2": "1",
+          "GGML_VK_DISABLE_F16": "1",
+          "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT": "1"
+        },
+        "streaming": {
+          "LLAMA_BOOM_EXPERT_STREAM_PIPELINE": "1",
+          "LLAMA_BOOM_IO_FAIL_CLOSED": "1",
+          "LLAMA_BOOM_SPEC_DIAG": "1",
+          "LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM": "1",
+          "LLAMA_BOOM_STREAM_EXPERTS": "1",
+          "LLAMA_SERVER_SPEC_ADAPTIVE": "0"
+        }
+      },
+      "exact_tokens_vs_nospec": {
+        "nmax1p00": [
+          true,
+          true
+        ],
+        "nmax1p05": [
+          true,
+          true
+        ]
+      },
+      "metrics": {
+        "nmax1p00": {
+          "accepted_decode_tps": 3.8654974395911332,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 3.7992288040431395,
+              "accepted_draft_tokens": 19.0,
+              "case": "math",
+              "draft_tokens": 27.0,
+              "read_bytes_per_accepted_output": 267553088.0
+            },
+            {
+              "accepted_decode_tps_server": 3.934118916776419,
+              "accepted_draft_tokens": 22.0,
+              "case": "code",
+              "draft_tokens": 25.0,
+              "read_bytes_per_accepted_output": 233228714.66666666
+            }
+          ],
+          "draft_accepted": 41.0,
+          "draft_generated": 52.0,
+          "process_read_MiB_per_accepted_output": 238.79137166341147
+        },
+        "nmax1p05": {
+          "accepted_decode_tps": 3.922665467529626,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 3.5786559120103942,
+              "accepted_draft_tokens": 19.0,
+              "case": "math",
+              "draft_tokens": 25.0,
+              "read_bytes_per_accepted_output": 263100437.33333334
+            },
+            {
+              "accepted_decode_tps_server": 4.339846901050948,
+              "accepted_draft_tokens": 22.0,
+              "case": "code",
+              "draft_tokens": 24.0,
+              "read_bytes_per_accepted_output": 231002389.33333334
+            }
+          ],
+          "draft_accepted": 41.0,
+          "draft_generated": 49.0,
+          "process_read_MiB_per_accepted_output": 235.6065877278646
+        },
+        "nospec": {
+          "accepted_decode_tps": 3.9687520308848288,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 3.8703475499530846,
+              "accepted_draft_tokens": 0.0,
+              "case": "math",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 236920181.33333334
+            },
+            {
+              "accepted_decode_tps_server": 4.072290969940808,
+              "accepted_draft_tokens": 0.0,
+              "case": "code",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 228043349.33333334
+            }
+          ],
+          "draft_accepted": 0.0,
+          "draft_generated": 0.0,
+          "process_read_MiB_per_accepted_output": 221.7118886311849
+        }
+      },
+      "raw_sha256": "9e276e3dce251a12de6d48b1c57ab2dc18337f57730848483fa57da125a284a3"
+    },
+    "cache2048_ub2_nmax1p05_n48_mathcode": {
+      "environment": {
+        "cpu_reference_compatible": {
+          "GGML_CPU_DISABLE_LLAMAFILE": "1",
+          "GGML_CPU_DISABLE_REPACK": "1",
+          "GGML_CPU_DISABLE_TILED_FA": "1",
+          "GGML_CPU_DISABLE_TILED_MM": "1",
+          "GGML_CPU_DISABLE_TILED_MMID": "1"
+        },
+        "exact_controls": {
+          "GGML_VK_BATCH_INVARIANT_MM": "1",
+          "GGML_VK_FA_FIXED_SPLIT_K": "4",
+          "GGML_VK_FORCE_MUL_MAT_VEC_ID": "1"
+        },
+        "inherited_diagnostic_env": {
+          "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ": "1"
+        },
+        "polarislike": {
+          "GGML_VK_DISABLE_BFLOAT16": "1",
+          "GGML_VK_DISABLE_COOPMAT": "1",
+          "GGML_VK_DISABLE_COOPMAT2": "1",
+          "GGML_VK_DISABLE_F16": "1",
+          "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT": "1"
+        },
+        "streaming": {
+          "LLAMA_BOOM_EXPERT_STREAM_PIPELINE": "1",
+          "LLAMA_BOOM_IO_FAIL_CLOSED": "1",
+          "LLAMA_BOOM_SPEC_DIAG": "1",
+          "LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM": "1",
+          "LLAMA_BOOM_STREAM_EXPERTS": "1",
+          "LLAMA_SERVER_SPEC_ADAPTIVE": "0"
+        }
+      },
+      "exact_tokens_vs_nospec": {
+        "nmax1": [
+          true,
+          true
+        ]
+      },
+      "metrics": {
+        "nmax1": {
+          "accepted_decode_tps": 5.045766150183445,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 4.774230137984202,
+              "accepted_draft_tokens": 19.0,
+              "case": "math",
+              "draft_tokens": 25.0,
+              "read_bytes_per_accepted_output": 179458090.66666666
+            },
+            {
+              "accepted_decode_tps_server": 5.350052246603971,
+              "accepted_draft_tokens": 22.0,
+              "case": "code",
+              "draft_tokens": 24.0,
+              "read_bytes_per_accepted_output": 148600170.66666666
+            }
+          ],
+          "draft_accepted": 41.0,
+          "draft_generated": 49.0,
+          "process_read_MiB_per_accepted_output": 156.43036905924478
+        },
+        "nospec": {
+          "accepted_decode_tps": 5.038791080646954,
+          "cases": [
+            {
+              "accepted_decode_tps_server": 4.931262819357055,
+              "accepted_draft_tokens": 0.0,
+              "case": "math",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 166579370.66666666
+            },
+            {
+              "accepted_decode_tps_server": 5.151113273624777,
+              "accepted_draft_tokens": 0.0,
+              "case": "code",
+              "draft_tokens": 0.0,
+              "read_bytes_per_accepted_output": 143752981.33333334
+            }
+          ],
+          "draft_accepted": 0.0,
+          "draft_generated": 0.0,
+          "process_read_MiB_per_accepted_output": 147.97799682617188
+        }
+      },
+      "raw_sha256": "5c93253cd025f34e440430632b3965a26d1da322d9c9ed035aba51c814df5a02"
+    },
     "cache3584_ub2_nmax1_pmin_directab": {
       "environment": {
         "cpu_reference_compatible": {

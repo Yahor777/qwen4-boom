@@ -602,3 +602,9 @@ Findings:
 - Do not use `pmin0.8`: in the high-confidence A/B it reduced generated drafts further (`43` vs `49`) but accepted decode collapsed to `4.010319` vs `7.614362 tok/s` for pmin0.5 because low-confidence positions still pay draft overhead without supplying usable speculation; code was the catastrophic case (`2.68 tok/s` in that one run). This is a boundary result, not an owner instruction.
 
 Decision: owner optional integrated-MTP arm now uses fixed `nmax1/nmin1/pmin0.5`; this remains a T4/Linux diagnostic improvement, not RX570 proof and not strict release evidence. Higher-bit blk40 draft quantization is under cheap offline/external-draft screening before any 19GB rewrite.
+
+### MTP cache frontier correction — owner-shape cache1024/2048
+
+The width/confidence artifact was extended with direct cache1024 and cache2048 probes; updated artifact sha256 `d9e0eabcba26648c0b4a1ccc297fef9f73606b82c4088c912f30c5c1b62f84f0`.
+
+At cache1024, fixed nmax1/pmin0.5 remained exact but was not a speed win: aggregate accepted decode `3.968752 -> 3.922665 tok/s` vs nospec (`0.988388x`) and process read rose `232.481765 -> 247.051413 MiB/output` (`1.062670x`). It improved pmin0 (`3.865497 -> 3.922665`, `1.014789x`) but not enough to overcome MTP byte cost. At cache2048, pmin0.5 was exactly neutral in aggregate (`5.038791 -> 5.045766`, `1.001384x`) with bytes `155.166176 -> 164.029131 MiB/output` (`1.057119x`). Decision: do not present optional MTP as an expected cache1024/cache2048 speed win; use it there only as exactness/diagnostic control. Performance evaluation should start at cache3072/3584 after owner headroom is proven.
