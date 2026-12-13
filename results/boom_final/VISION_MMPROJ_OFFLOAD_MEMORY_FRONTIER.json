@@ -94,7 +94,7 @@
   "boundary": "Linux/T4 diagnostic, one tiny synthetic red image, integrated q2 draft, cache4096, strict t2/b2/ub2, no RX570 inference; q3/q4 mmproj artifacts are requantized diagnostics with fallback quantization and no vision-quality proof",
   "cap_mib": 6144,
   "date": "2026-12-14",
-  "decision": "q8 mmproj with --no-mmproj-offload is the conservative cache4096 vision-capable memory diagnostic; q3-requant mmproj lowers RAM by another ~144MB in the same simple probe but has no vision-quality proof and is not a release artifact",
+  "decision": "q8 mmproj with --no-mmproj-offload is the conservative cache4096 vision-capable memory diagnostic; q3-requant mmproj matched it on a six-case simple synthetic suite and lowers RAM/package, but repeated-use RAM still exceeds strict 2GiB and it is not a release artifact",
   "mmproj_quant_files": {
     "q3_requant": {
       "bytes": 470120800,
@@ -111,5 +111,12 @@
   },
   "ram_cap_bytes": 2147483648,
   "schema": "qwen4boom.vision-mmproj-offload-memory-frontier.v1",
-  "status": "CACHE4096_CPU_MMPROJ_OFFLOAD_VISION_FITS_SHORT_TEXT_VRAM_AND_RAM_GATES_ON_T4__SIMPLE_RED_ONLY__NOT_OWNER_INSTRUCTION"
+  "status": "CACHE4096_CPU_MMPROJ_OFFLOAD_VISION_FITS_SHORT_TEXT_VRAM_AND_RAM_GATES_ON_T4__SIMPLE_RED_ONLY__NOT_OWNER_INSTRUCTION",
+  "synthetic_quality_suite": {
+    "artifact": "results/boom_final/vision_mmproj_quality_suite/VISION_MMPROJ_QUALITY_SUITE.json",
+    "artifact_sha256": "b9bdd3c2e77645b5f86b16771e5d6a5ea2fff8e8710dcfd9cbb9c6af0696df6c",
+    "cases": 6,
+    "memory_caveat": "repeated six-image suite raised VmHWM to 2.574GB q8_cpu and 2.430GB q3_cpu, exceeding the strict 2GiB RAM gate even before long-context/concurrency; single-probe memory was materially lower",
+    "result": "q8_cpu and q3_cpu both passed 6/6 simple color/shape/OCR/spatial prompts with equivalent contents; this is a lower-bound synthetic screen only, not comprehensive vision-quality proof"
+  }
 }
