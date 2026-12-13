@@ -1,0 +1,18 @@
+{
+ "artifact": "PARALLEL_OUTPUT_RESERVE_FIX_V9.json",
+ "patch": "parallel_output_reserve_fix_v9.patch",
+ "patch_sha256": "a81432fd8dbd1855 (first16)",
+ "scope": "minimal exact-runtime fix for server output-limits mismatch blocking --parallel N with small -b/-ub; diagnostic patch, no merge",
+ "mechanism_exact": "outputs are COMPACT rows, one per output token of the batch (output_ids[out_id]=i, out_id is batch token position, buffer sized n_batch). a single decode call can never produce more outputs than tokens, and tokens per call are hard-capped by n_batch. therefore sizing/reserving by n_seq_max is unnecessary when n_seq_max > n_batch; the true simultaneous-output cap is min(n_seq_max, n_batch). fix clamps the reservation raise and the startup check to that cap. upstream sizing by n_seq_max is correct only because typical deployments run n_batch >= n_parallel",
+ "can_b2_decode_10_slots": "YES mechanically correct - the b2 failure was a buffer-sizing artifact NOT a compute constraint. with n_batch=2 each decode call advances at most 2 tokens/slots, so 10 slots decode round-robin across ~5x more decode calls per step: throughput per slot and total throughput both limited by the same ub2 compute shape, latency amplification ~n_seq_max/n_batch but NO correctness issue. verified live: server startup --parallel 10 -c 2048 -b 2 -ub 2 succeeds and 3 concurrent seeded completions return correct identical content",
+ "buffer_byte_accounting": "per output row at vocab 248320: logits 993,280B + probs 993,280B + candidates/sampled ~(1+vocab)x4 ~993,284B = ~2.98MB/row. b2 sizing = 2 rows ~5.96MB; b16 workaround sizing 16 rows ~47.7MB (6 rows wasted per truly-simultaneous cap exceeded); fix preserves b2 sizing exactly, no silent microbatch increase",
+ "validation": {
+  "compile": "zero errors llama+server",
+  "roundtrip": "apply/reverse EXACT",
+  "startup": "--parallel 10 -c 2048 -b 2 -ub 2 PASS (previously GGML_ASSERT abort)",
+  "smoke": "3 concurrent /completion seeded requests PASS identical content"
+ },
+ "exactness": "purely buffer-sizing logic; graph compute unchanged; no numeric effect whatsoever. output content identical by construction",
+ "caveats": "diagnostic patch - upstream-shape fix might prefer documenting n_batch >= n_parallel requirement; embedding output_all path outputs==tokens still bounded by n_batch so no regression; not validated on owner hardware per contract",
+ "limitations": "smoke used synthetic topk2048 fixture CPU decode; denseC/Vulkan production shape not re-verified here (coordinator already confirmed b16 variant passes; this patch is strictly less memory than that)"
+}
