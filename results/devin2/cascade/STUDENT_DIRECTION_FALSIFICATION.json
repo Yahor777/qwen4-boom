@@ -88,5 +88,56 @@
    "conclusions cover TESTED CONFIGURATIONS only, not universal impossibility"
   ],
   "next_decisive_cheap_test": "bank16-fixed retrain on bigdata cache (2.7x train rows, already captured) \u2014 if data scaling now helps meaningfully with live residual, direction viability reassessed; if flat, closure stands strengthened"
+ },
+ "scaling_test_2026_12_13_bigdata2": {
+  "config": "bank16+k4+r16 rollout, fixed residual (live), train-only freqinit, seed 42 \u2014 identical hyperparams to corrected small-data rerun",
+  "data": {
+   "total_rows": 97792,
+   "train_rows": 88576,
+   "val_rows": 4608,
+   "big_docs": [
+    "doc003",
+    "doc021",
+    "doc032",
+    "doc033"
+   ],
+   "integrity": "dedup superseded truncated rows, train-membership assert, cross-layer per-doc alignment assert, fresh teacher cache with rowhash"
+  },
+  "curve_val_chain_relL2sq": {
+   "step0": 1.2192,
+   "step500": 0.3059,
+   "step1000": 0.2545,
+   "step1500": 0.2389,
+   "step2000": 0.2337,
+   "step2500": 0.2309,
+   "step2999": 0.2301
+  },
+  "comparison_best_val": {
+   "bigdata2_fixed": 0.2301,
+   "smalldata_fixed": 0.2787,
+   "smalldata_broken": 0.308
+  },
+  "findings": {
+   "F1_data_scaling_now_works": "with live residual, 5.3x train data improves best val 0.2787 -> 0.2301 AND removes the overfitting wall (small-data run degraded after step500; bigdata2 improves monotonically through step2999, train loss 197 vs 27 = far less memorization). REVERSES earlier 'data scaling null' \u2014 that conclusion was confounded by the dead-residual defect.",
+   "F2_plateau_forming": "step2500->2999 improvement only 0.0008 \u2014 plateau near 0.23 for this data size/architecture; whether more steps or more data move it further is untested (continuation run cheap and queued as option)",
+   "F3_absolute_level": "0.2301 relL2sq = ~48% composite relative error over 3 layers \u2014 still far from gate-usable quality; direction is REHABILITATED AS RESEARCH PATH, not validated as quality path",
+   "F4_architecture_verdict_updated": "bank+routing+live-residual beats byte-and-param-matched dense by 0.08-0.10 at all matched steps AND scales with data \u2014 modular residual architecture is the correct substrate; dense comparator lacks residual by design (owner spec)"
+  },
+  "retracted": [
+   "data scaling null",
+   "modularity null/dense parity",
+   "direction closed"
+  ],
+  "still_valid": [
+   "teacherforced \u2261 rollout null",
+   "oracle routing mimicry dead (compressed-expert-library impossible)",
+   "tested configurations remain far from gates",
+   "no universal impossibility claim \u2014 these are bounded tested configs"
+  ],
+  "next_decisive_cheap": [
+   "continuation training to 6-9k steps from saved weights (~35min) tests step-count vs plateau",
+   "captures for doc030/doc002 already running complete the big-doc pool for a further data scaling point",
+   "downstream KLD measurement of trained student insertion remains missing \u2014 chain relL2 is proxy"
+  ]
  }
 }
