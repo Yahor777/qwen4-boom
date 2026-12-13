@@ -39,6 +39,19 @@ git clone https://github.com/Yahor777/qwen4-boom.git E:\qwen4-boom-pr65
 cd E:\qwen4-boom-pr65
 git fetch origin devin/boom-final-integration-b65086
 git checkout origin/devin/boom-final-integration-b65086
+```
+
+If the coordinator checkpoint says PR65 is still paused at an older pushed SHA, do not build that stale checkout. Copy the coordinator-supplied bundle to `E:\qwen4-boom-assistant\pr65-local.bundle`, then use it because bundle refs preserve exact commit hashes (`git am` of the patchseries is review/fallback only and does not preserve committer timestamps or commit hashes):
+
+```powershell
+git fetch E:\qwen4-boom-assistant\pr65-local.bundle HEAD:refs/heads/pr65-exact-local
+git checkout pr65-exact-local
+git rev-parse HEAD   # must equal the coordinator-announced checkpoint SHA
+```
+
+Then build either the up-to-date origin checkout or the verified local exact checkout:
+
+```powershell
 powershell -ExecutionPolicy Bypass -File .\download.ps1 -VerifyOnly
 powershell -ExecutionPolicy Bypass -File .\build.ps1 `
   -LlamaCppDir E:\qwen4-boom-llama.cpp-paced-v6 `
