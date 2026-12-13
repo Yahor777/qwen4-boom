@@ -59,5 +59,29 @@
   "rollback_characterization": "RESOLVED bitwise-exact within last-ubatch snapshot coverage; cross-ubatch fails closed; MTP speculative rollback supported configuration; see rollback_interface_contract.json",
   "rollback_max_api": "llama_memory_seq_rollback_max implemented; probe-validated in all 8 dense/packed scenarios",
   "rollback_q4km": "rollback bitwise-exact 128/128 in all working scenarios on quantized q4km-normf32 model too; same interface contract"
+ },
+ "post_final_increments": {
+  "indexer_type_untying": {
+   "patch": "llama_indexer_type_untying.patch",
+   "sha256": "3f0ae2f5158c737538c3b49797ad9344e324b3779ae13d0236d99deb7b756b34",
+   "applies_on": "final full patch tree",
+   "validation": "qsa_regression_suite_postuntying.json PASS; ABI note: llama_context_params field addition requires full rebuild of all binaries"
+  },
+  "cold_pager": {
+   "contract": "cold_pager_layout_contract.json",
+   "correction": "cold_pager_real_indexer_correction.json",
+   "measurements": [
+    "cold_pager_measurements.jsonl",
+    "cold_pager_real_indexer_measurements.jsonl"
+   ],
+   "traces": [
+    "pool_access_trace.bin (oracle, obsolete)",
+    "pool_access_trace_real_indexer.bin (real indexer, current)"
+   ],
+   "source": "cold_pager_prototype.cpp"
+  },
+  "ring": "raw_ring_semantics_harness.cpp PASS 12/12 - semantics-level proof, runtime integration not implemented (multi-day surgery)",
+  "backend": "packed_qsa_backend_coverage.json + packed_qsa_transfer_cost.json - CPU-only boundary, transfer cost quantified",
+  "selection_quality": "sparse_top64_selection_eval.json - cosine 0.80 / coverage 31% on diffuse capture (honest negative)"
  }
 }
