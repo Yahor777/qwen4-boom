@@ -60,6 +60,8 @@ Frequency skew is strong but task-dependent:
 
 The same-distribution top-N values are oracle references, not implementable predictors.
 
+Infinite-capacity compulsory-miss floor after warmup+prompt in this bounded trace: combined hit rate `0.8946069`, `2,091` misses, `2,826,362,880 B` total decode miss bytes, or `45.586 MB` per decode forward. Per case: math hit `0.8653` / `58.253 MB` per decode forward; code hit `0.9239` / `32.920 MB`. Thus even perfect capacity/persistence does not reduce expert traffic below about `45.6 MB` per decode forward for these traces; payload reduction is required for a larger byte win.
+
 ## 4. Implementable predictive policy replay
 
 Simple previous-token/persistence evidence:
