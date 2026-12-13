@@ -1,0 +1,133 @@
+{
+  "schema": "qwen4boom.mtp-reconstruction-accepted-token-lane.v1",
+  "status": "PROVENANCE_ASSESSMENT_COMPLETE__EXPERIMENT_NOT_RUN__NO_CANONICAL_INTEGRATION",
+  "pr65_evidence_commit": "26f5e853db79388d8cafc7ad225857c9cc5e92cb",
+  "integrated_d3cc": {
+    "sha256": "d3cc7a681c7bb05d9ea1d1b9c334fd0ec8a9e5d0908e6f919e56bb52200d1acc",
+    "bytes": 19089154560,
+    "recipe": "qwen4boom_fused_q3kexperts_denseq6_attnqkvq3_pleq1.txt",
+    "recipe_sha256": "71f7a8a3c08f6b53da098bdeeea9022cac70ad1b97c89b663b5aa5d090f7805a",
+    "manifest_sha256": "055e441e45a79da5560f3620490db64101dce73e7ed9a965c46cfd7e6729674f",
+    "package": {
+      "model_plus_draft_bytes": 19089154560,
+      "with_mmproj_bytes": 19703349088,
+      "headroom_bytes": 296650912
+    },
+    "mtp_nextn_resident_bytes": 393714688,
+    "reconstruction_verdict": "BIT_EXACT_RECONSTRUCTION_NOT_PRACTICAL_FROM_CURRENT_LOCAL_INPUTS",
+    "missing_inputs": [
+      "original integrated GGUF absent locally",
+      "source fused BF16 GGUF/checkpoint conversion artifact absent locally",
+      "BF16 teacher imatrix absent locally (recorded sha256 11b4fb9c67b2a447f46c08f0b68a07fff084781d8b0d061f8da9646ec60a6723, 221626848 B)",
+      "complete original conversion/quantize command and binary/threading provenance not recorded",
+      "full HF source download would be a duplicate giant download prohibited by the mission constraints; sparse 3.75GB extraction covers MTP sidecar tensors only, not the trunk"
+    ]
+  },
+  "external_sidecar_reconstruction": {
+    "sparse_source_tensor_payload_bytes": 3751486976,
+    "source_shards_bytes": {
+      "31": 1632632832,
+      "32": 2091520000,
+      "33": 27334144
+    },
+    "needed_tensors": 33,
+    "converter": "convert_hf_to_gguf.py --mtp",
+    "quant_recipe": "qwen4boom_mtpdraft_q2k_outiq1_embq2k.txt",
+    "coordinator_status": "coordinator is validating/building deterministic extraction locally; this worker did not duplicate it",
+    "candidate_package_ledgers": {
+      "q3d6_rv32k": {
+        "model_plus_draft_bytes": 19298823840,
+        "with_mmproj_bytes": 19913018368,
+        "headroom_bytes": 86981632
+      },
+      "q3d6_rv64europlus": {
+        "model_plus_draft_bytes": 19312193152,
+        "with_mmproj_bytes": 19926387680,
+        "headroom_bytes": 73612320
+      },
+      "q3d6_rv128ml": {
+        "model_plus_draft_bytes": 19338931840,
+        "with_mmproj_bytes": 19953126368,
+        "headroom_bytes": 46873632
+      },
+      "q3d6_full_vocab_outiq1": {
+        "model_plus_draft_bytes": 19384782432,
+        "with_mmproj_bytes": 19998976960,
+        "headroom_bytes": 1023040
+      },
+      "hybrid_fallback_rv64europlus": {
+        "model_plus_draft_bytes": 19664201144,
+        "with_mmproj_bytes": 20278395672,
+        "headroom_bytes": -278395672
+      },
+      "q3d6_integrated_style_mtp_resident_estimate": {
+        "model_plus_draft_bytes": 19189422784,
+        "with_mmproj_bytes": 19803617312,
+        "headroom_bytes": 196382688
+      },
+      "hybrid_fallback_integrated_style_mtp_resident_estimate": {
+        "model_plus_draft_bytes": 19541430776,
+        "with_mmproj_bytes": 20155625304,
+        "headroom_bytes": -155625304
+      }
+    }
+  },
+  "measured_prior_exactness": {
+    "integrated_exactfull_cpu": "3/3 exact token/content for nmax1 and nmax2 in bounded small-CPU exactfull environment; speed approximately break-even, Russian slower",
+    "external_reduced_exactfull_cpu": "external rv32/rv64/rv64europlus variants also have 3/3 exact token/content in bounded small-CPU exactfull artifacts in PR65",
+    "boundary": "not Vulkan streaming evidence and not RX570 evidence"
+  },
+  "joint_traffic_model": {
+    "nmax2_bytes_per_output": 1353547450,
+    "nmax2_reduction_vs_normal": 0.3875108259492459,
+    "nmax3_bytes_per_output": 1361563626,
+    "nmax3_reduction_vs_normal": 0.3838834532869241,
+    "boundary": "analytical only; even optimistic cache sensitivity remains roughly 19-41 MB/token for cache4/5, above 14 MB/accepted-output provisional strict SSD budget"
+  },
+  "runtime_patch_delta_vs_rollup_v9": {
+    "already_in_v9": "split-head output_hi/output_lo runtime path, MoE streaming/I-O pipeline/QD2, pinned qwen4exp MTP semantics including upstream eh_proj/full-width hnorm behavior and reduced-vocab d2t support",
+    "still_required_for_exact_vulkan_diagnostic": {
+      "patch": "runtime/boom_final/patches/llama-pr65-compat-vulkan-batchinvariance-v11.patch",
+      "sha256": "a662a359a481cf77281957d786d74c43d5fed10128c7a47a1b7ae2a25f7facca",
+      "default": "OFF/diagnostic only",
+      "env": [
+        "GGML_VK_BATCH_INVARIANT_MM=1",
+        "GGML_VK_FORCE_MUL_MAT_VEC_ID=1",
+        "GGML_VK_FA_FIXED_SPLIT_K=4"
+      ]
+    },
+    "not_required_for_external_sidecar_baseline": "no additional model-graph patch beyond v9 for loading external reduced-vocab draft, assuming the coordinator extraction matches prior GGUF format",
+    "missing_for_integrated_surgery": "inverse GGUF surgery tool to append blk.40/NextN tensors and update metadata does not exist; only strip_nextn exists"
+  },
+  "smallest_bounded_experiment": {
+    "script": "run_streaming_external_mtp_probe.py",
+    "target_model": "/home/ubuntu/models/release-20261212-a/Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf",
+    "target_sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
+    "first_draft_recommendation": "rv64europlus q2K/outIQ1/embq2K when coordinator supplies deterministic artifact; prior exactness sha256 c499a3730eda109ecbb5a72bebf6af00dd531cd4921e682ea6e9d950516f22e9, bytes 516485056",
+    "arms": [
+      "nospec",
+      "nmax1",
+      "nmax2",
+      "nmax2 repeat",
+      "nmax1 repeat",
+      "nospec repeat"
+    ],
+    "prompts": [
+      "math",
+      "code",
+      "Russian",
+      "English"
+    ],
+    "measurements": [
+      "exact token-array equality vs nospec",
+      "accepted output tokens/s only",
+      "process read bytes per accepted output",
+      "target decode batches/scans",
+      "draft tokens and accepted draft tokens",
+      "TTFT/end-to-end wall/decode server timings",
+      "memory and GPU samples"
+    ],
+    "streaming_shape": "Vulkan T4 Polaris-like disables, direct-I/O, streamed experts, cache1024 MiB, cpu-share 0.0, batch8/ubatch8, ctx1024, greedy top_k1",
+    "abort_condition": "if exact token arrays mismatch, record failure and make no speed claim"
+  }
+}
