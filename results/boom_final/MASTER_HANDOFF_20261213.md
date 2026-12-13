@@ -14,21 +14,21 @@ Owner evidence `results/boom_final/OWNER_PACER_TARGET_EVIDENCE_V1.json` and copi
 ## Exact source provenance in this checkpoint
 
 - integration branch: `devin/boom-final-integration-b65086`, PR65
-- use `origin/devin/boom-final-integration-b65086` as instructed below when it carries the exact validated patch hashes; the exact commit SHA is reported in the PR/session checkpoint because a handoff file cannot contain its own commit hash. If PR65 is still paused at the older pushed SHA, apply the coordinator-supplied offline patchseries/bundle first and verify the announced checkpoint SHA before building; do not build the stale pushed tree as if it were v6.
+- use `origin/devin/boom-final-integration-b65086` as instructed below when it carries the exact validated patch hashes; the exact commit SHA is reported in the PR/session checkpoint because a handoff file cannot contain its own commit hash. If PR65 is still paused at the older pushed SHA, apply the coordinator-supplied offline patchseries/bundle first and verify the announced checkpoint SHA before building; do not build the stale pushed tree as if it were v7.
 - pinned llama.cpp: `59b716523f1ba73be12a9f0f51eb4c072b7fa523`
 - canonical patch sha256: `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71`
 - canonical tree manifest sha256: `61844c02db89013d455b552a6d588fe095a1fccc835a69fad673821275200cc9`
-- additive runtime rollup patch used by the exact build: `runtime/boom_final/patches/llama-pr65-io-vkalloc-expertpipe-rollup-v6.patch`
-- additive patch sha256: `1794cf278df35ee8aea08970f25e711c5c5c048b83be9ee7dbe3b69a61ea8568`
-- additive final tree manifest: `runtime/boom_final/patches/IO_VKALLOC_EXPERTPIPE_RUNTIME_TREE_MANIFEST_V6.json`
-- additive final tree manifest sha256: `28e7debc4916d6d0fc5cbd15f71ada92193a8b0af6e1447f621cabe728a772eb`
+- additive runtime rollup patch used by the exact build: `runtime/boom_final/patches/llama-pr65-io-vkalloc-expertpipe-qd2-rollup-v7.patch`
+- additive patch sha256: `3cbd310f94fdf4a38ec214593a7779015cbcabe5b835fce38462a63356de5820`
+- additive final tree manifest: `runtime/boom_final/patches/IO_VKALLOC_EXPERTPIPE_QD2_RUNTIME_TREE_MANIFEST_V7.json`
+- additive final tree manifest sha256: `bc97062d1b19fcbdb145278cf6884c0529baa6d5a2aa87707875f8692df05e10`
 - component I/O-only validation artifact: `results/boom_final/PACED_IO_VALIDATION_V4_LINUXCPU.json` sha256 `3a1addb35383dea64240317e0cdd22d5ca1d691028ad6456d6ecf327fb6016bb`
 - component Vulkan allocator validation artifact: `results/boom_final/vk_alloc_ledger_v1/validation.json` sha256 `a931e32f4aa5cef40a505444bc4f25c7f8a714269fca01acf0aedcfad30c014c`
 - component expert-upload pipeline validation artifact: `results/boom_final/expert_upload_pipeline/expert_upload_pipeline_validation_v3.json` sha256 `efe5a475a1de435c27ee6aab8f0cba72f2cfa5e62df279e1ad7d970b8a5ba5fe`
-- combined integration validation artifact: `results/boom_final/IO_VKALLOC_EXPERTPIPE_VALIDATION_V6_LINUXCPU.json` sha256 `bf8e07f7c10462f29e9ab263b5cc0b177af9509cd662a71b74c6c4538a6be496`
+- combined integration validation artifact: `results/boom_final/IO_VKALLOC_EXPERTPIPE_QD2_VALIDATION_V7_LINUXCPU.json` sha256 `d39ecea5782e6d02e87470248df8fa116395ef771d761333477fbcd7f2fba154`
 - target model sha256: `1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1`
 
-v6 is a single additive rollup against the canonical patched tree. It closes the v3 GGUF-metadata accounting gap for file-reader paths: the paced implementation is centralized in `ggml-base`, so GGUF metadata reads and `llama_file` reads share one process-wide no-catchup pacer and ledger counters. The current rollup's paced GGUF parsing uses a bounded 1 MiB cache window per reader and charges actual physical read syscall request lengths. Linux CPU-only compile and a full production-GGUF CPU smoke passed; GGUF parse output was byte-equivalent between v3, v4-unpaced, and v4-paced controls; the shared-library control charged one 1 MiB GGUF fill plus a 512 B direct `llama_file` read to the same pacer. The superseded v4 combined patch was delta-only against v3 and therefore was not a valid single build.ps1 additive input; v6 includes the v3 prerequisite content, omits the dead owner-prototype boom_read_pacer.h duplicate, and adds the default-off expert-upload pipeline, leaving one central paced-I/O implementation. The Vulkan allocator ledger is observability only, default-off, enabled in `start.ps1` through `GGML_VK_ALLOC_LEDGER`; the worker validated Linux Vulkan compile/smoke with 42 valid JSON rows before integration. It still has no Windows/RX570/WDDM claim. mmap/page-fault traffic remains outside the I/O ledger, PDH remains mandatory for physical-device proof, and the combined patch has not yet been target-validated. Treat this as a reproducible diagnostic build, not GO.
+v7 is a single additive rollup against the canonical patched tree. It includes the v6 central paced I/O, GGUF accounting, Vulkan allocator ledger, and default-off expert-upload pipeline, plus the default-off pairwise QD2 parallel-read producer. The paced implementation is centralized in `ggml-base`, so GGUF metadata reads and `llama_file` reads share one process-wide no-catchup pacer and ledger counters. Coordinator-independent validation of the exact concatenated rollup passed forward apply, reverse dry-run, 59/59 exact tree hashes, and Linux CPU compile; worker Linux Vulkan compile passed for the QD2 component. The QD2 producer uses fresh independent direct-I/O handles (Linux `open`, Windows `CreateFileA`) and no extra alignment-probe reads. It remains diagnostic-only: positive unpaced on cloud/T4 but neutral under the cloud 800 MB/s paced control, with no Windows compile or RX570 run. mmap/page-fault traffic remains outside the I/O ledger, PDH remains mandatory for physical-device proof, and the combined patch has not yet been target-validated. Treat this as a reproducible diagnostic build, not GO.
 
 ## Exact pinned Windows build for ChatGPT/KaroX
 
@@ -54,12 +54,12 @@ Then build either the up-to-date origin checkout or the verified local exact che
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\download.ps1 -VerifyOnly
 powershell -ExecutionPolicy Bypass -File .\build.ps1 `
-  -LlamaCppDir E:\qwen4-boom-llama.cpp-paced-v6 `
-  -BuildDir E:\qwen4-boom-build-paced-v6 `
+  -LlamaCppDir E:\qwen4-boom-llama.cpp-paced-v7 `
+  -BuildDir E:\qwen4-boom-build-paced-v7 `
   -Clean -Jobs 4
 ```
 
-Required build output: `E:\qwen4-boom-build-paced-v6\qwen4-boom-build-info.json` must contain the two patch hashes above and `additional_tree_exact_match=true`. `start.ps1` refuses unversioned binaries.
+Required build output: `E:\qwen4-boom-build-paced-v7\qwen4-boom-build-info.json` must contain the two patch hashes above and `additional_tree_exact_match=true`. `start.ps1` refuses unversioned binaries.
 
 ## Matched A/B commands, cache1024 first
 
@@ -68,7 +68,7 @@ Terminal 1, canonical paced build at the measured 800 MB/s rate:
 ```powershell
 cd E:\qwen4-boom-pr65
 powershell -ExecutionPolicy Bypass -File .\start.ps1 `
-  -BuildDir E:\qwen4-boom-build-paced-v6 `
+  -BuildDir E:\qwen4-boom-build-paced-v7 `
   -WeightsRoot E:\qwen4-boom-models `
   -Port 9940 -NoVision -GpuLayers all `
   -MoeCacheMiB 1024 -MoeCacheCpuShare 0.0 `
@@ -77,7 +77,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 `
   -CacheTypeK q8_0 -CacheTypeV f16 `
   -LoadMode dio -IoMaxBps 800000000 `
   -PhysicalDiskMaxBps 1400000000 -PhysicalDiskInstance '2 E:' `
-  -GuardOutputDir E:\qwen4-boom-assistant\paced-v6-a800
+  -GuardOutputDir E:\qwen4-boom-assistant\paced-v7-a800
 ```
 
 Terminal 2 after the server starts loading (same fixed prompt for every A/B run):
@@ -86,7 +86,7 @@ Terminal 2 after the server starts loading (same fixed prompt for every A/B run)
 cd E:\qwen4-boom-pr65
 python runtime\boom_final\tools\short_generation_probe.py `
   --base-url http://127.0.0.1:9940 `
-  --output E:\qwen4-boom-assistant\paced-v6-a800\short_generation.json `
+  --output E:\qwen4-boom-assistant\paced-v7-a800\short_generation.json `
   --wait-health-seconds 1800 --max-tokens 6
 ```
 
@@ -95,27 +95,44 @@ Stop the server with Ctrl+C in terminal 1 only after the probe exits. The probe 
 For the 1.4 GB/s comparison run, repeat terminal 1/2 with only these changes:
 
 ```powershell
--IoMaxBps 1400000000 -GuardOutputDir E:\qwen4-boom-assistant\paced-v6-b1400
+-IoMaxBps 1400000000 -GuardOutputDir E:\qwen4-boom-assistant\paced-v7-b1400
 ```
 
-and output `paced-v6-b1400\short_generation.json`. Expected interpretation: because synchronous expert-size random QD1 reads measured only about 885 MB/s on the owner SSD, the 1.4 GB/s run is primarily a control for whether the 800 MB/s limiter itself is binding; it is not expected to reach 1.4 GB/s expert streaming without deeper queueing/pipelining.
+and output `paced-v7-b1400\short_generation.json`. Expected interpretation: because synchronous expert-size random QD1 reads measured only about 885 MB/s on the owner SSD, the 1.4 GB/s run is primarily a control for whether the 800 MB/s limiter itself is binding; it is not expected to reach 1.4 GB/s expert streaming without deeper queueing/pipelining.
 
 After the pipeline-off cache1024 control exists, run the opt-in pipeline diagnostic at the safer 800 MB/s rate by changing only the server command:
 
 ```powershell
--ExpertStreamPipeline -GuardOutputDir E:\qwen4-boom-assistant\paced-v6-pipeline-r800
+-ExpertStreamPipeline -GuardOutputDir E:\qwen4-boom-assistant\paced-v7-pipeline-r800
 ```
 
-and output `paced-v6-pipeline-r800\short_generation.json`. Compare it only against the matched cache1024 pipeline-off 800 MB/s run. The pipeline is default-off and remains a cloud-validated diagnostic, not target evidence. A bounded artifact comparator is included:
+and output `paced-v7-pipeline-r800\short_generation.json`. Compare it only against the matched cache1024 pipeline-off 800 MB/s run. The pipeline is default-off and remains a cloud-validated diagnostic, not target evidence. A bounded artifact comparator is included:
 
 ```powershell
 python runtime\boom_final\tools\compare_guarded_ab.py `
-  --a E:\qwen4-boom-assistant\paced-v6-a800 `
-  --b E:\qwen4-boom-assistant\paced-v6-pipeline-r800 `
-  --out E:\qwen4-boom-assistant\paced-v6-pipeline-vs-a800.json
+  --a E:\qwen4-boom-assistant\paced-v7-a800 `
+  --b E:\qwen4-boom-assistant\paced-v7-pipeline-r800 `
+  --out E:\qwen4-boom-assistant\paced-v7-pipeline-vs-a800.json
 ```
 
 Use `server_decode_tps_ratio_b_over_a` for decode critical-path comparison and `end_to_end_tps_ratio_b_over_a` separately; `content_sha256_equal` should be true for the fixed greedy short prompt.
+
+Only after the matched pipeline-off and pipeline-v3 runs exist, run the optional QD2 producer diagnostic at the same safer 800 MB/s rate by changing only the server command:
+
+```powershell
+-ExpertStreamPipeline -ExpertStreamParallelRead -GuardOutputDir E:\qwen4-boom-assistant\paced-v7-qd2-r800
+```
+
+and output `paced-v7-qd2-r800\short_generation.json`. Compare it against the pipeline-v3 run, not against pipeline-off:
+
+```powershell
+python runtime\boom_final\tools\compare_guarded_ab.py `
+  --a E:\qwen4-boom-assistant\paced-v7-pipeline-r800 `
+  --b E:\qwen4-boom-assistant\paced-v7-qd2-r800 `
+  --out E:\qwen4-boom-assistant\paced-v7-qd2-vs-pipeline-r800.json
+```
+
+QD2 is default-off, adds about 2.10-2.12 MiB pinned staging plus one mostly I/O-wait helper thread, and is cloud-inconclusive: faster unpaced on T4 but neutral under the cloud 800 MB/s paced control. Its only target value is testing whether owner SSD QD1 latency/throughput is the bottleneck; it is not a strict-gate optimization proof.
 
 Do not run the two servers concurrently. Do not use `-AllowUnguarded`. If `PhysicalDiskInstance '2 E:'` is wrong on the machine, first inspect the guard/PDH instances and pass the correct E: instance; do not disable fail-closed disk telemetry.
 
@@ -132,10 +149,10 @@ The exact command contract is `results/boom_final/direct_io_qd_benchmark/direct_
 After a successful cache1024 telemetry pair, the next memory-placement probe is cache2048 at the safer 800 MB/s rate. Repeat terminal 1/2 with only:
 
 ```powershell
--MoeCacheMiB 2048 -IoMaxBps 800000000 -GuardOutputDir E:\qwen4-boom-assistant\paced-v6-c2048-r800
+-MoeCacheMiB 2048 -IoMaxBps 800000000 -GuardOutputDir E:\qwen4-boom-assistant\paced-v7-c2048-r800
 ```
 
-and output `paced-v6-c2048-r800\short_generation.json`. Do not probe 3072 MiB until cache1024/2048 allocation ledgers show device and resident-memory headroom; cache2048/3072 are diagnostics, not sufficiency claims.
+and output `paced-v7-c2048-r800\short_generation.json`. Do not probe 3072 MiB until cache1024/2048 allocation ledgers show device and resident-memory headroom; cache2048/3072 are diagnostics, not sufficiency claims.
 
 ## Runtime/context validation integrated from worker lane
 
@@ -145,9 +162,11 @@ Streamed-expert upload synchronization contract cherry-picked at local integrati
 
 Threaded-producer audit cherry-picked at local integration commit `9ff32dd`: `results/boom_final/qsa_packed_1797112337/threaded_producer_streaming_audit.json` sha256 `bf4393496e3b8631c533441a02c218ea0e71fc0d8d4de54a7c8bc40f89382c81`. It says a current-layer-only disk-read producer is correct in principle if file-position state is isolated or mutexed, the producer never touches ggml, exceptions join before slot-map publication, and each stage buffer is refilled only after its own GPU-copy completion. A single synchronous producer remains QD1; it overlaps disk with upload but does not prove queue-depth scaling.
 
-Expert-upload pipeline v3 is integrated only as default-off opt-in diagnostic code in rollup v6. The worker patch is `runtime/boom_final/patches/llama-pr65-expert-upload-pipeline-v3.patch` sha256 `5649a7151539bb5d079605c17eadf4dc6a569d9983491da7aa8fe52559cd3760`; coordinator-independent git apply/reverse and Linux CPU compile passed, and the worker Vulkan compile passed. On the non-target Linux/T4 diagnostic, cache1024 repeat means moved from 2.9233 to 3.4700 forward-shaped tokens/s (+18.70%) with exact stdout, exact uploaded expert payload FNV1a64, exact read/upload bytes, and exact hit/miss counts. Corrected attribution is important: pipeline2 n12 read time 4.622s, true submit 0.0386s, event sync 0.137s; the earlier submit-bottleneck claim was diagnostic-hash contamination and is retracted. Thus the pipeline removes unpinned synchronous staging and overlaps reads with transfers, but the dominant remaining expert-streaming term is disk read. It does not reduce compulsory bytes and is not a 100 tok/s route.
+Expert-upload pipeline v3 is integrated only as default-off opt-in diagnostic code in rollup v7. The worker patch is `runtime/boom_final/patches/llama-pr65-expert-upload-pipeline-v3.patch` sha256 `5649a7151539bb5d079605c17eadf4dc6a569d9983491da7aa8fe52559cd3760`; coordinator-independent git apply/reverse and Linux CPU compile passed, and the worker Vulkan compile passed. On the non-target Linux/T4 diagnostic, cache1024 repeat means moved from 2.9233 to 3.4700 forward-shaped tokens/s (+18.70%) with exact stdout, exact uploaded expert payload FNV1a64, exact read/upload bytes, and exact hit/miss counts. Corrected attribution is important: pipeline2 n12 read time 4.622s, true submit 0.0386s, event sync 0.137s; the earlier submit-bottleneck claim was diagnostic-hash contamination and is retracted. Thus the pipeline removes unpinned synchronous staging and overlaps reads with transfers, but the dominant remaining expert-streaming term is disk read. It does not reduce compulsory bytes and is not a 100 tok/s route.
 
 Parallel-read acceptance matrix cherry-picked at local integration commit `d779f21`: `results/boom_final/qsa_packed_1797112337/parallel_read_producer_review_matrix.json` sha256 `1795c574c4558430790df35485744eef33e17fbd099be4ef293f0b23baa02492`. It is the controlling review checklist for any QD2/producer patch: pure I/O parallelism only, no shared positional cursor, blocking reads outside the issuance mutex, per-stage completion before reuse, completion consumption before slot-map publication, exact output/FNV/ledger equality, and thread/stack/handle RAM attribution.
+
+QD2 parallel-read v2 is now integrated only as default-off opt-in diagnostic code in rollup v7. Worker patch `runtime/boom_final/patches/llama-pr65-expert-parallel-read-qd2-v2.patch` sha256 `3785dfbd3925e4847ecf52540568e3f875b96569b4b0b2c0db6bbe92d1cbbb26`; summary `results/boom_final/expert_parallel_read_v2/summary_v2.json` sha256 `cf94334fb0616879b120be31089fc616f6ddd9f61f57529a1249368e1b1a0e26`; coordinator validation `results/boom_final/IO_VKALLOC_EXPERTPIPE_QD2_VALIDATION_V7_LINUXCPU.json` sha256 `d39ecea5782e6d02e87470248df8fa116395ef771d761333477fbcd7f2fba154`. Exactness passed stdout/FNV/bytes/hit-miss equality and greedy math/code/RU/EN plus owner-shaped b2/ub2 stdout parity. Runtime evidence is inconclusive: cloud/T4 n32 means 346.857 ms/token pipeline-off, 289.833 pipeline-v3, 245.446 QD2 unpaced, but 304.950 pipeline-v3 versus 305.599 QD2 at 800 MB/s pacing. It must be tested on target only after pipeline-off and pipeline-v3 cache1024 controls.
 
 Production Vulkan op-profile fragment cherry-picked at local integration commit `a5f50f3`: `results/boom_final/expert_upload_pipeline/VKPERF_DECISION.md` sha256 `bb5eb957b8a1bbeec771ac69a579dd9e04448097a1fc229f6c647370b2c5e198` and parsed rows sha256 `c31a1dd73bf67bdcf84b91a12c6289ab54fa66911547cd611ffdbf1a396dbebc`. It is a synchronized cloud/T4 diagnostic only, but it prevents a disk-only interpretation of the remaining wall: output head alone measured about 8.316 ms per output position in the tiny fragment, with dense non-ID matmul and recurrent/nonmatmul work still material. Therefore queueing/overlap is only the immediate diagnostic lever; even after expert I/O is hidden, dense kernel efficiency and output-head cost remain practical blockers for the 10 ms/output target.
 

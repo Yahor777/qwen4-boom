@@ -1,0 +1,92 @@
+{
+  "schema": "qwen4boom.io-vkalloc-expertpipe-qd2-validation.v7",
+  "created_utc": "2026-12-13T13:58:03Z",
+  "status": "PASS_LINUX_CPU_COMPILE_APPLY_REVERSE_EXACT_TREE_AND_HASH_CONTROLS_PLUS_WORKER_VULKAN_T4_QD2_DIAGNOSTIC_INCONCLUSIVE_NOT_WINDOWS_RX570_TARGET_NOT_GO",
+  "rollup_patch": {
+    "path": "runtime/boom_final/patches/llama-pr65-io-vkalloc-expertpipe-qd2-rollup-v7.patch",
+    "sha256": "3cbd310f94fdf4a38ec214593a7779015cbcabe5b835fce38462a63356de5820",
+    "bytes": 106060
+  },
+  "manifest": {
+    "path": "runtime/boom_final/patches/IO_VKALLOC_EXPERTPIPE_QD2_RUNTIME_TREE_MANIFEST_V7.json",
+    "sha256": "bc97062d1b19fcbdb145278cf6884c0529baa6d5a2aa87707875f8692df05e10",
+    "bytes": 12342,
+    "files": 59
+  },
+  "composition": {
+    "base": "canonical llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523 plus canonical patch sha256 783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
+    "includes": "central paced I/O + GGUF accounting + Vulkan allocator ledger + default-off expert upload pipeline + default-off pairwise QD2 parallel expert read producer",
+    "expert_pipeline_patch": {
+      "path": "runtime/boom_final/patches/llama-pr65-expert-upload-pipeline-v3.patch",
+      "sha256": "5649a7151539bb5d079605c17eadf4dc6a569d9983491da7aa8fe52559cd3760",
+      "bytes": 18162
+    },
+    "parallel_read_patch": {
+      "path": "runtime/boom_final/patches/llama-pr65-expert-parallel-read-qd2-v2.patch",
+      "sha256": "3785dfbd3925e4847ecf52540568e3f875b96569b4b0b2c0db6bbe92d1cbbb26",
+      "bytes": 30080,
+      "summary": "results/boom_final/expert_parallel_read_v2/summary_v2.json",
+      "summary_sha256": "cf94334fb0616879b120be31089fc616f6ddd9f61f57529a1249368e1b1a0e26"
+    }
+  },
+  "coordinator_independent_validation": {
+    "concatenated_rollup_forward_apply_check": "PASS on canonical tree after reverse-to-canonical control",
+    "concatenated_rollup_reverse_dry_run": "PASS on exact postimage tree",
+    "manifest_file_hash_comparison": "PASS 59/59 files exact",
+    "qd2_v2_preimage_hashes": "PASS exact rollup-v6 llama-moe-cache.cpp/llama-mmap.cpp/llama-mmap.h",
+    "qd2_v2_postimage_hashes": "PASS 8834f19c1488dba5c8e55cd6077a046a2aa9091a3d9edf23e5fae83ec8bf8895 / 1f522fbf29ccec33b4e181f2e9d3cd0d5704ce0778f38d49c83c152931dd9aa6 / 30f9cb2180861bd89bccf7ccd137188a3b947c5d6857d39097bf8dab5a6b78a7",
+    "linux_cpu_compile": "PASS cmake --build /tmp/llama-v6test/build-qd2cpu --parallel 4 --target llama-completion rc0; unrelated pre-existing cast-qual warning in llama-quant.cpp only",
+    "local_vulkan_compile": "NOT_RUN missing Vulkan dev headers/glslc on coordinator VM; worker Linux Vulkan compile PASS is diagnostic evidence",
+    "windows_compile": "NOT_RUN no MSVC/mingw on coordinator or worker VM"
+  },
+  "review_matrix_resolution": {
+    "B2": "Windows blocking ReadFile no longer shares a global issuance mutex; central pacer remains mutex/thread-safe and issue-time serialized",
+    "D1": "independent clone uses fresh Linux open() and fresh Windows CreateFileA, not ReOpenFile; worker evidence cites open file description/file object documentation",
+    "QD2_H1": "PASS Linux independent clone performs no additional constructor alignment probe pread; strace pread counts unchanged v3 vs QD2 v2",
+    "QD2_H2": "RESOLVED_BY_CONSTRUCTION for independent file handles; Windows compile/runtime still absent",
+    "G4": "PASS greedy stdout exact across math/code/RU/EN plus owner-shaped b2/ub2 worker matrix",
+    "remaining_limits": "formal cache-slot independence proof and target compile/run absent"
+  },
+  "worker_vulkan_t4_diagnostic": {
+    "status": "INCONCLUSIVE_POSITIVE_UNPACED_NEUTRAL_AT_800MBS_PACING_NOT_TARGET",
+    "unpaced_n32_mean_ms_per_token": {
+      "pipeline_off": 346.8566129032258,
+      "pipeline_v3": 289.83274193548385,
+      "qd2_producer": 245.4458064516129
+    },
+    "paced800m_n32_ms_per_token": {
+      "pipeline_v3": 304.95000000000005,
+      "qd2_producer": 305.5993548387097
+    },
+    "stdout_exact": true,
+    "n12_stats_exact_fields": "20/20",
+    "n12_read_ns": {
+      "pipeline_v3": 4488536054,
+      "qd2_producer": 2816926058
+    },
+    "parallel_helper": {
+      "tasks": 2163,
+      "bytes": 1487955456,
+      "cpu_wall_ratio": 0.06463043760974804
+    },
+    "host_ram_extra_vs_v3": {
+      "linux_alignment512_bytes": 2100224,
+      "windows_alignment4096_estimated_bytes": 2121728,
+      "helper_threads": 1
+    }
+  },
+  "target_use": {
+    "default": "both LLAMA_BOOM_EXPERT_STREAM_PIPELINE and LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ remain OFF unless explicitly enabled",
+    "parallel_requires_pipeline": true,
+    "host_ram_cost": "4 pinned stage buffers total vs 2 for pipeline v3; about +2.10-2.12MiB plus one helper thread stack/OS accounting",
+    "device_cost": "no extra device-side bank memory",
+    "windows_rx570_evidence": "ABSENT before owner/ChatGPT/KaroX target run",
+    "recommended_target_status": "opt-in diagnostic A/B only after cache1024 pipeline-off/v3 controls; not a strict-gate optimization proof"
+  },
+  "limitations": [
+    "Linux/T4/cloud evidence is never RX570/Windows target evidence",
+    "QD2 does not reduce compulsory expert bytes and cannot by itself reach 100 accepted tok/s",
+    "paced cloud control is neutral; owner benefit is plausible only if physical disk latency/QD1 is below pacer rate, and must be measured on target",
+    "mmap/page-fault traffic remains outside central I/O ledger; PDH physical-disk telemetry remains mandatory"
+  ]
+}
