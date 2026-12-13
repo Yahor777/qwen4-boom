@@ -1,0 +1,48 @@
+{
+ "artifact": "expert_q2k_repack_diagnostic.json",
+ "label": "SPEED/KERNEL-PROBE ONLY - requant values are NOT quality evidence; quality worker owns downstream quality",
+ "scope": "one-layer q3_K->q2_K expert repack diagnostic toolchain (coordinator 16:45 lane)",
+ "not_target_hardware_evidence": true,
+ "tool": {
+  "path": "runtime/boom_final/tools/repack_expert_q2k.py",
+  "sha256": "2ec8b76e2a85788598510edb9e6984effe65ab4ba10e3c5cd68e2457c3d091c2",
+  "helper": "q4k_helper.c sha b5093e123222b8e0 (extended: quant_q2k/dequant_q3k exact ggml reference)",
+  "memory": "streaming 16MB chunks; conversion chunked ~2M elems/helper-call; no full-file loads; never overwrites input"
+ },
+ "layer_choice": "layer0 - matches coordinator expert-layout evidence base (901120B/450560B per-expert measurements are layer0); no routing constraint found preferring another layer; routing is per-expert-identical across layers for streaming purposes",
+ "production_byte_math": {
+  "per_expert_q3k": {
+   "gate_up": 901120,
+   "down": 450560,
+   "combined": 1351680
+  },
+  "per_expert_q2k": {
+   "gate_up": 688128,
+   "down": 344064,
+   "combined": 1032192
+  },
+  "ratio": "exactly 84/110 = 0.76364 per weight-stream byte",
+  "saving_per_expert_miss": "319488 bytes (-23.64%) for combined two-read miss",
+  "per_layer_full": {
+   "q3k_bytes": "depends on n_expert; exact scaling linear",
+   "note": "layer total q3k 110/256 per weight -> q2k 84/256"
+  }
+ },
+ "validation": {
+  "structural": "PASS: 69/69 tensors parse, target types switched to q2_K=10, dims preserved, non-target tensors byte-identical sha-verified (0 mismatches incl layer1 experts), alignment clean",
+  "runtime_smoke": "PASS: gate_up-converted fixture probe loads in llama-cli and generates correct greedy prefix (CPU backend exercises real q2_K mul_mat_id vec path)",
+  "fixture_limitation": "fixture down_exps ne0=384 not divisible by 256 - INVALID for row-quantized q2_K/q3_K (gguf reader rejects; root-caused as \"failed to read tensor info\"). production n_embd=2048 IS divisible - not a production blocker. tool now fail-closed with exact message on ne0%256 for q3k sources. fixture validation therefore used gate_up-only mode for load smoke; down path validated structurally (bytes/hashes) but not runtime-loaded on fixture",
+  "vulkan": "NOT exercised - no Vulkan on VM; the probe exists precisely for owner-side RX570 kernel validation"
+ },
+ "owner_probe": {
+  "precondition": "run repack_expert_q2k.py on production GGUF layer0 (both tensors), requires only free disk for output file; input never modified",
+  "command": "existing cache1024/c512 paced decode with the repacked GGUF vs production q3_K baseline",
+  "measure": "(1) tok/s delta at same settings, (2) confirm NO CPU fallback in llama log (expert matmul must stay on Vulkan device - check backend buffer/op messages), (3) RSS/VRAM attribution unchanged class",
+  "interpretation": "tok/s improvement bounds the kernel+bandwidth benefit at -23.64% scan bytes; flat or regression indicates occupancy/ALU-bound iq-style risk does not apply to q2_K but informs iq1 decision; remember values are probe-only quality-wise"
+ },
+ "artifacts": {
+  "fixture_probe_dst_sha256": "0b1b54c84099be81ce569fe07a2ed3a59c2b25d8b94a4482b751bf4c5d6ed623",
+  "fixture_delta_bytes": -1443840
+ },
+ "do_not": "not integrated into canonical rollup; no owner PC run; no quality claims"
+}
