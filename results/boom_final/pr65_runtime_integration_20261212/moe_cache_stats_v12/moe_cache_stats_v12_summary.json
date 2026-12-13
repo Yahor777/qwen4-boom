@@ -1,0 +1,124 @@
+{
+  "schema": "qwen4boom.moe-cache-stats-v12-validation.v1",
+  "created_utc": "2026-12-13T07:13:41Z",
+  "status": "PASS_BOUNDED_DIAGNOSTIC_DEFAULT_OFF",
+  "patch": {
+    "path": "runtime/boom_final/patches/llama-pr67-worker-moe-cache-stats-v12.patch",
+    "sha256": "48302d09027c81a4701aebd5bd5f7a4d239bef62c40fb7405ceed55feefda9a9"
+  },
+  "build": {
+    "llama_server_sha256": "add781e6123c93384a299c202872df347de11ca8d0b228fcda1ae1eebbf57e63",
+    "libllama_sha256": "bd119a1a2e7dcc82150d0bb252355fbd04de39034891349f7c932e805ca6fa01"
+  },
+  "interface": {
+    "env": "LLAMA_MOE_CACHE_STATS_JSON=<path>",
+    "default": "off; no file and no behavior change without env",
+    "write_time": "llama_moe_cache destruction"
+  },
+  "validation": {
+    "forward_patch_dry_run": "PASS",
+    "reverse_patch_dry_run": "PASS",
+    "cmake_build": "PASS",
+    "smoke_json_parse": "PASS",
+    "smoke_max4": {
+      "streamed_logical_read_bytes": 11786649600,
+      "n_slots": 793
+    }
+  },
+  "v11_byte_delta_direct_counter_check": {
+    "control_logical_streamed_bytes": 13680353280,
+    "fixed_logical_streamed_bytes": 13691166720,
+    "logical_streamed_delta_bytes": 10813440,
+    "control_misses": 10121,
+    "fixed_misses": 10129,
+    "miss_delta": 8,
+    "expert_pair_bytes": 1351680,
+    "logical_delta_over_pair_bytes": 8.0,
+    "control_decode_process_read_bytes": 2474222592,
+    "fixed_decode_process_read_bytes": 2485044224,
+    "decode_process_read_delta_bytes": 10821632,
+    "n_slots_control": 793,
+    "n_slots_fixed": 793,
+    "conclusion": "Direct runtime counters show exactly +8 cache misses and +10,813,440 logical streamed bytes for v11 fixed versus control, exactly 8 x 1,351,680 B expert-pair bytes. This confirms the decode byte increase is expert-cache miss divergence, not fixed-kernel read amplification."
+  },
+  "limitations": [
+    "Counters are aggregate prefill plus decode per process; use LLAMA_MOE_CACHE_TRACE or phase-separated runs for phase attribution.",
+    "streamed logical bytes are runtime-requested bytes and are not identical to physical storage bytes.",
+    "Observability diagnostic only; it does not change canonical runtime behavior or close strict speed/resource gates.",
+    "Vulkan/T4 cloud evidence, not RX570."
+  ],
+  "artifacts": {
+    "control.err": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    "control.json": {
+      "sha256": "12a82998c2a5cdd111cebce0691cb573ca7bbb34b415eb566661d614ebdf8695",
+      "size_bytes": 7125
+    },
+    "control.ledger.json": {
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    "control.moe-stats.json": {
+      "sha256": "290e0adafc71114005c1ba3e6bef3ef1534c044511f91ef1508849ce107fbd04",
+      "size_bytes": 538
+    },
+    "control.out": {
+      "sha256": "ec5d837f65b11b0782b0a7426a299bb5b77b48344541934c7d49878ea093167c",
+      "size_bytes": 346
+    },
+    "control.rc": {
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "size_bytes": 2
+    },
+    "control.server.log": {
+      "sha256": "54a6b5273ca9640f9002414b9a63ea2e7f42e0784b13995463f8de557f4a167a",
+      "size_bytes": 3193
+    },
+    "fixed.err": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    "fixed.json": {
+      "sha256": "40bbf745fc73cfa08d317b89203eda943e8b6495c62d2dbd0f85560f7ba2a2f1",
+      "size_bytes": 7117
+    },
+    "fixed.ledger.json": {
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    "fixed.moe-stats.json": {
+      "sha256": "9bd5672b14004b2c30224702163b1da45aad1a2174ec2da78f027295edbcd480",
+      "size_bytes": 538
+    },
+    "fixed.out": {
+      "sha256": "e4eeb340df23c2031d689c00d5b83e1fd5246e23ac2584014f3693a66d564581",
+      "size_bytes": 349
+    },
+    "fixed.rc": {
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "size_bytes": 2
+    },
+    "fixed.server.log": {
+      "sha256": "74f9b8c218c225657ab01bfaf68475f273016962fe2adfb10b44a370c993c5cc",
+      "size_bytes": 3193
+    },
+    "run_moe_stats_compare.sh": {
+      "sha256": "fc7dcece0a01655df0495f553f03524c4da6d1cf36251c5bd9c5ed654d748ac9",
+      "size_bytes": 1294
+    },
+    "smoke_max4.execution.json": {
+      "sha256": "002523e73f23f51b7860febe3f4ccf3299ed3aff081018ab385e3d3365fa4b88",
+      "size_bytes": 7142
+    },
+    "smoke_max4.io-ledger.json": {
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    "smoke_max4.moe-stats.json": {
+      "sha256": "75933a612c015c918796e6221d71e13228fd4627225612ec784c384cf874259c",
+      "size_bytes": 537
+    }
+  }
+}

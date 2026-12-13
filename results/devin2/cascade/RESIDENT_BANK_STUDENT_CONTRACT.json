@@ -1,0 +1,78 @@
+{
+ "schema": "qwen4-boom.resident-bank-student-contract.v1",
+ "date": "2026-12-13",
+ "author": "devin2 quality lane",
+ "status": "PILOT TRAINING IN PROGRESS \u2014 quality numbers pending; byte/layout contract stable",
+ "architecture": {
+  "scope": "replace routed MoE mixture in a layer with resident bank + learned routing + always-on lowrank residual",
+  "bank": {
+   "slots": 16,
+   "full_rank": true,
+   "slot_layout": {
+    "gate": [
+     512,
+     2048
+    ],
+    "up": [
+     512,
+     2048
+    ],
+    "down": [
+     2048,
+     512
+    ],
+    "note": "ggml row-major, same as ffn_*_exps slices; q4_K or iq4nl packed per-slot rows 2048/512 wide \u2014 k-quant applicable unlike PLE"
+   },
+   "init": "top-16 frequency experts from train routing stream (control: random selection)",
+   "bytes_per_layer_q4.5": 28311552,
+   "bytes_per_layer_fp16": 12884901,
+   "bytes_note": "q4.5bpw packed incl scales ~28.3MB/layer; fp16 reference 12.9MB/expert x 16 = 206MB \u2014 packing is the point"
+  },
+  "routing": {
+   "type": "learned input-dependent",
+   "router": "linear 2048->16 + top4 softmax",
+   "bytes": "~16KB fp16 negligible",
+   "init": "trained from scratch; control frozen-random"
+  },
+  "residual": {
+   "type": "always-on lowrank correction on mixture output",
+   "rank": 16,
+   "bytes_fp16": "~131KB/layer negligible"
+  },
+  "comparator": "dense SwiGLU student width2048 fp16 (25MB/layer, byte-matched) no routing"
+ },
+ "rollout_protocol": {
+  "layers": [
+   0,
+   1,
+   2
+  ],
+  "adjacency": "adjacent triple incl most-sensitive layer0",
+  "rollout_mechanics": "student outputs chain: input to layer L+1 MoE = teacher input + accumulated (student-teacher) deltas; attention contribution frozen at teacher \u2014 documented approximation, NOT full-model forward",
+  "loss": "chain-end accumulated delta relL2 + 0.2 per-layer anchor",
+  "train_rows": 16640,
+  "val_rows": 4608,
+  "controls": [
+   "teacherforced same-arch (exposure bias measurement)",
+   "randominit bank",
+   "frozenrouter",
+   "dense byte-matched comparator"
+  ]
+ },
+ "quality_status": "training in progress, results ETA ~1h; verdict gate: chain relL2^2 must be <<1.0 (ablation=1.0) AND beat dense comparator AND beat teacherforced control",
+ "evidence_boundary": "screen measures functional recovery per byte at rollout level; NOT downstream PPL/KLD yet; NOT exact-packed (fp16 compute, byte accounting analytic); full-model downstream validation only if screen passes",
+ "replication": {
+  "script": "work/devin2/rollout_train.py + rollout_lib.py (worker branch)",
+  "inputs": "pilot/layer{0,1,2}_experts.pt sha256 in EXTRACT_MANIFEST.json; capture/doc* teacher captures",
+  "teacher_cache": "pilot/teacher_out_L{0,1,2}.pt precomputed mixture outputs"
+ },
+ "kernel_relevant_facts_for_devin4": {
+  "slot_gemv_shapes": [
+   "up/gate: x[2048] @ W[512,2048].T -> 512",
+   "down: h[512] @ W[2048,512].T -> 2048"
+  ],
+  "active_compute_per_token": "4 slots x 3 GEMV + residual 2 small GEMV + router 1 tiny GEMV",
+  "ssd_traffic": "ZERO if bank resident \u2014 bank16 q4.5 all-40-layers = 1.13GB fits RAM/VRAM envelope; this is the entire point",
+  "zero_ssd_claim_boundary": "excludes attention/dense/PLE traffic \u2014 expert traffic only"
+ }
+}

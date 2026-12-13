@@ -67,17 +67,17 @@
       "gate": "quality",
       "requirement": "near/noninferior BF16 teacher",
       "status": "MEASURED_FAIL_OR_UNPROVEN",
-      "best": "BF16 PPL 5.4098; hybrid fallback PPL 5.8641 KLD 0.217780; q3d6 KLD 0.215371; densemix2 PPL 5.9003 KLD 0.241962 diagnostic",
+      "best": "BF16 PPL 5.4098; hybrid fallback PPL 5.8641 KLD 0.217780; independent same-runtime replication must be split: 4doc active hybrid mean KLD 0.2533 vs UD-Q3 0.0586, full6 active 0.2013 vs UD-Q3 0.0513",
       "evidence": "CANONICAL_TEACHER_EVAL_MANIFEST.json; quant manifests",
-      "gap": "quality gap remains and every tested traffic-reduction mechanism either fails quality or is structurally insufficient. Final trained shared-basis falsification: even independent per-expert SVD r64 has 68% weight error versus about 2.3% for q3_K; quantization/correction/topK/low-rank/sharing cannot currently reach strict active-byte budgets near BF16 quality"
+      "gap": "quality gap remains. UD-Q3 is about 30.87GB and therefore not a same-size control; paired same-runtime/docs numbers show active candidate worse, but absolute harmful-quality magnitude and BF16 noninferiority remain unestablished. Every tested traffic-reduction mechanism either fails quality or is structurally insufficient"
     },
     {
       "gate": "context128k_1m",
       "requirement": "128K-1M measured",
       "status": "UNVERIFIED",
-      "best": "layout-specific arithmetic: q4 KV/indexer + densemix nonrouted weights alone require about 8.37 GiB at 1M single sequence and 10.13 GiB for 10x128K, before overhead",
-      "evidence": "STRICT_STREAMING_FEASIBILITY_ARITHMETIC.json strict_memory_context_arithmetic",
-      "gap": "requires new compressed memory/attention layout or rejection of simultaneous strict 1M/concurrency gates"
+      "best": "production allocation-time logical persistent state: 3023.4 MiB for one 128K context pool before weights/runtime; corrected projections: 3591.2 MiB if 128K total cells shared across 10 slots plus fixed recurrent state, 30234.0 MiB if ten independent populated 128K windows are required, 24313.4 MiB for 1M total cells shared across 10 slots",
+      "evidence": "coordinator_cuda_b65086/REAL_MEMORY_SCALING.json owner_morning_allocation_correction",
+      "gap": "allocation-time tiny-prompt measurements are logical allocated capacity, not populated-resident/GPU-placement proof, but even shared-context logical state exceeds strict RAM before weights/runtime; requires compressed memory/attention layout"
     },
     {
       "gate": "parallel10",
@@ -85,7 +85,7 @@
       "status": "MEASURED_FAIL_OR_UNPROVEN",
       "best": "10/10 short isolation requests completed in prior fallback; new streamed parallel2 measured 48/48 tokens but aggregate only 1.977 tok/s and 218.8 MB read/output token",
       "evidence": "windows_streaming_rx570_20261212/parallel2_results.json",
-      "gap": "no traffic amortization measured at 2 concurrent requests in disk-saturated streaming layout; 10 active concurrent strict-gate workload remains impossible/unproven"
+      "gap": "no traffic amortization measured at 2 concurrent requests in disk-saturated streaming layout; logical state correction: 3591.2 MiB for shared 128K total cells across 10 slots versus 30234.0 MiB for independent 128K windows, both before weights/runtime and with residency/placement unverified"
     },
     {
       "gate": "vision",
@@ -125,7 +125,7 @@
     ]
   },
   "boundary": "This matrix is a coordinated evidence index. PARTIAL means some measurement exists but the simultaneous original acceptance profile is not proven.",
-  "updated_utc": "2026-12-13T05:52:37Z",
+  "updated_utc": "2026-12-13T06:59:01Z",
   "latest_measured_pivots": {
     "external_reduced_vocab_mtp": "exact correctness fixed; speed benefit modest and language-dependent",
     "h7_progressive_width": "local positive at k320/k384 but requires custom kernel",
@@ -210,5 +210,19 @@
     "cost_signal": "T4 TTFT/prefill mean 20.213s to 16.113s (1.254x) with identical bytes/content; no decode traffic reduction or decode claim",
     "integration_decision": "diagnostic optional patches copied; canonical build/start unchanged; original v10 strict-apply mismatch corrected in separate compat patch",
     "strict_gate_effect": "NONE: cloud/T4 only, no RX570 evidence, speed/SSD/memory/context/concurrency unchanged"
+  },
+  "owner_morning_audit": {
+    "updated_utc": "2026-12-13T06:59:01Z",
+    "active_placement_exact": "total logical active 2209912448 B/token; nonrouted Vulkan0 resident dense/output/router/PLE projection 1777373696 B/token; routed experts logical active 432537600 B/token; embedding row 1152 B/token",
+    "conditional_expert_floor": "125.83MB/token at ideal 1bpw is conditional on all-320 full routed expert reads/token, not universal information-theoretic lower bound",
+    "physical_layout": "research-frontier .911MB/token is logical not physical; independent 4KiB-aligned q8 pool-layer records cost 1310720 B/token for top64x10 layers; P0-invalidated cold-pager prototype numbers must not be used; corrected equal-capacity semantic replay is 2218671/620996 B/token for cache640/2560, not physical measurement",
+    "ple_exact": "16 row lookups/token by production runtime formula",
+    "decision": "NO_RELEASE_GO unchanged"
+  },
+  "owner_p0_cold_pager_audit": "COLD_PAGER_P0_AUDIT.json confirms owner audit: prior cache-byte reductions rejected; corrected payload-delivering pager required before any physical traffic claim; NO_RELEASE_GO unchanged.",
+  "owner_morning_research_updates": {
+    "output_head_frontier": "bounded positive captured-state screen only: q3 frequency-tier H16384 validation KLD 0.01216 at 227.17MB vs Q5 349.63MB; no runtime/GGUF mixed-tier implementation/BF16 proof; NO_RELEASE_GO unchanged",
+    "student_rollout": "bank>dense early claim withdrawn/unproven after byte arithmetic correction; dense8192 control parity interim; routing/modularity INCONCLUSIVE",
+    "q45_rowfast": "synthetic Vulkan/T4 proxy positive sustained 399.82 tok/s expert-only upper bound, custom non-GGUF layout, no RX570/full-model/trained-quality claim"
   }
 }

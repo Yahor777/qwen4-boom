@@ -268,5 +268,32 @@
     "10x128k_mib": 30230,
     "1x1m_single_seq_mib_estimated": 23776,
     "note": "1M estimate linearly scales measured 128K full/indexer KV and keeps one recurrent state; recurrent not scaled by context. Parallel rows measure total cells split among sequences, not independent 128K per sequence."
+  },
+  "owner_morning_allocation_correction": {
+    "updated_utc": "2026-12-13T06:54:43Z",
+    "measurement_boundary": "rows are allocation-time measurements on a tiny prompt, not populated-target resident memory measurements; logical allocated capacity, populated resident RAM, file-backed/cache attribution and GPU/host placement are distinct and remain unresolved",
+    "exact_logical_bytes_per_context_cell_from_128k_row": 23682.51953125,
+    "fixed_recurrent_state_bytes_per_sequence": 66154659.84,
+    "logical_projection_server_total_context_128k_shared_across_10_slots": {
+      "bytes": 3765661798.4,
+      "mib": 3591.21494140625,
+      "decimal_gb": 3.7656617984
+    },
+    "logical_projection_10_independent_128k_windows_total_1310720_cells": {
+      "bytes": 31702698598.4,
+      "mib": 30234.0494140625,
+      "decimal_gb": 31.7026985984
+    },
+    "logical_projection_server_total_context_1m_shared_across_10_slots": {
+      "bytes": 25494468198.4,
+      "mib": 24313.41953125,
+      "decimal_gb": 25.4944681984
+    },
+    "logical_projection_1x1m": {
+      "bytes": 24899076259.84,
+      "mib": 23745.60953125,
+      "decimal_gb": 24.89907625984
+    },
+    "interpretation": "3023.4 MiB is the allocated persistent-state total for one 128K context pool before weights/runtime. If a server context pool of 128K cells is shared across 10 slots, logical state is about 3591.2 MiB because recurrent state scales per active sequence but KV/indexer cells do not replicate. If strict acceptance requires ten independently populated 128K windows, logical state is about 30234.0 MiB. Neither number is a measured populated-resident/GPU-placement proof."
   }
 }

@@ -29,9 +29,12 @@
       "candidate_ppl": 5.8641,
       "candidate_teacher_kld": 0.21778,
       "status": "FAIL near/noninferiority measured and independently replicated",
-      "candidate_teacher_kld_independent_replication": 0.2533,
-      "ud_q3_control_same_runtime_kld": 0.0586,
-      "active_over_ud_q3_factor": 4.3
+      "active_over_ud_q3_factor": 4.3,
+      "candidate_teacher_kld_independent_replication_4doc": 0.2533,
+      "ud_q3_control_same_runtime_kld_4doc": 0.0586,
+      "candidate_teacher_kld_full6": 0.2013,
+      "ud_q3_control_same_runtime_kld_full6": 0.0513,
+      "control_caveat": "UD-Q3 is about 30.87GB, not a same-size quality control; replication is paired same-runtime/docs but BF16 noninferiority remains unestablished and active quality FAIL is not a calibrated total harm number"
     },
     "windows_rx570_speed": {
       "streamed_warm_tokens_per_second": "2.22-2.34",
@@ -47,9 +50,10 @@
       "context128k_q4_kv_indexer_gib_per_sequence": 0.879,
       "context1m_q4_kv_indexer_gib_per_sequence": 7.031,
       "real_production_persistent_state_mib_1x128k": 3023.4,
-      "real_production_persistent_state_mib_projected_10x128k": 30230,
-      "real_production_measurement": "REAL_MEMORY_SCALING.json full attention KV 2560MiB + indexer 400.31MiB + recurrent 63.09MiB at 1x131072 before weights/runtime",
-      "q8_k_cache_validated_lever": "q8_0 K-only cache essentially lossless in synthetic per-logit probe, flat to 32K, rollback bitwise-exact; reduces measured ctx bytes 8.4MB to 6.0MB at 4096, fallback support not strict-GO"
+      "real_production_persistent_state_mib_projected_10x128k": "see correction: 3591.2 MiB if 128K total context cells shared across 10 slots; 30234.0 MiB if ten independent populated 128K windows are required",
+      "real_production_measurement": "REAL_MEMORY_SCALING.json is allocation-time tiny-prompt evidence: full attention KV 2560MiB + indexer 400.31MiB + recurrent 63.09MiB at 1x131072 before weights/runtime; logical allocated != populated resident and GPU/host placement unresolved",
+      "q8_k_cache_validated_lever": "q8_0 K-only cache essentially lossless in synthetic per-logit probe, flat to 32K, rollback bitwise-exact; reduces measured ctx bytes 8.4MB to 6.0MB at 4096, fallback support not strict-GO",
+      "owner_morning_logical_projection": "context-cell cost 23682.52 B plus fixed recurrent 63.09MiB/sequence: 3591.2MiB for 128K total cells shared by 10 slots, 30234.0MiB for 10 independent 128K windows, 24313.4MiB for 1M total cells shared by 10 slots"
     },
     "vram": {
       "streamed_lazy_nominal_device_gib": 2.731,
@@ -89,13 +93,6 @@
     },
     "interpretation": "Even a perfect draft that always accepted 64 output tokens per full target scan would still require about 34.5 MB logical active traffic per output token before physical read amplification, PLE, KV, PCIe/cache and dense residency overhead. This is 34.5x the strict SSD budget; measured real MTP is far from perfect and can be net negative.",
     "quality_compression_wall": "topK reduction, ordinary cache tuning, broad width reduction, correction/re-encoding, cross-expert sharing, simple PTQ allocation and low-rank/shared bases have measured or information-theoretic negative evidence in PR55; no validated 100x active-byte reduction route remains",
-    "representation_independent_expert_traffic_floor": {
-      "assumption": "all 320 routed expert reads/token encoded at entropy-perfect 1 bit/weight",
-      "mb_per_token": 125.83,
-      "ratio_vs_1mb_per_output_token": 125.83,
-      "source": "results/devin2/cascade/REPRESENTATION_TRAFFIC_FLOOR.json",
-      "interpretation": "proof-level topology wall for full-expert streaming; dense/state/traffic amplification not included"
-    },
     "compact_student_resource_arithmetic": {
       "artifact": "results/boom_final/COMPACT_STUDENT_RESOURCE_ARITHMETIC.json",
       "current_scan_theory": "current fallback logical active scan 2.209GB/token consumes essentially all theoretical RX570 224GB/s bandwidth at 100tok/s before overhead",
@@ -104,6 +101,14 @@
     "ple_redesign": {
       "artifact": "results/devin2/cascade/PLE_REDESIGN_FEASIBILITY.json",
       "status": "frequency-pruned PLE falsified: train-hot rows cover only 46% validation ngrams and paired damage approximates full ablation for natural language; package floor effectively irreducible without retraining a different memory architecture"
+    },
+    "conditional_full_expert_read_traffic_floor": {
+      "assumption": "all 320 routed expert reads/token encoded at entropy-perfect 1 bit/weight",
+      "mb_per_token": 125.83,
+      "ratio_vs_1mb_per_output_token": 125.83,
+      "source": "results/devin2/cascade/REPRESENTATION_TRAFFIC_FLOOR.json",
+      "interpretation": "conditional topology wall only if all 320 routed expert reads/token must be fetched as separate full expert weights; not a representation-independent information-theoretic lower bound for shared/compressed/cached/retrained expert functions",
+      "conditional_not_information_theoretic": true
     }
   },
   "decision": {
@@ -113,7 +118,7 @@
     "architecture_requirement": "compact resident inference core inside strict memory, with cold teacher/package access rare enough to fit <=1MB/accepted token and compressed long-context state; streaming full MoE plus local corrections is not a credible simultaneous route"
   },
   "boundary": "Measured values are labeled by host/config and are not extrapolated into success. Oracle arithmetic is analytical and deliberately optimistic; it is not a measured speed claim.",
-  "updated_utc": "2026-12-13T05:52:37Z",
+  "updated_utc": "2026-12-13T06:55:07Z",
   "coordinator_update_b65086": {
     "active_integration": "https://github.com/Yahor777/qwen4-boom/pull/65",
     "new_measured_evidence": {
@@ -130,7 +135,7 @@
   "coordinator_update_b65086_overnight": {
     "active_integration": "https://github.com/Yahor777/qwen4-boom/pull/65",
     "new_measured_evidence": {
-      "representation_independent_traffic_floor": "Devin2 proof-grade arithmetic: even entropy-perfect 1bpw coding of all 320 expert reads/token is 125.83 MB/token, 125.83x the <=1MB/accepted-token budget at 100 tok/s, before dense/state bytes; representation efficiency cannot close strict traffic gap.",
+      "representation_independent_traffic_floor": "CORRECTED: 125.83 MB/token is conditional on all-320 full routed expert reads/token even at entropy-perfect 1bpw. It is a topology wall for that full-read design, not a universal representation-independent lower bound.",
       "exact_long_context_state": "Devin3 packed-vs-dense QSA ledger: persistent K/V+indexer state is identical packed/dense, 1344 B/token/layer synthetic; derived 10-sparse-layer projection ~1.762GB at 1x128K, ~17.616GB at 10x128K, ~14.093GB at 1M before weights; exact layout cannot meet RAM gate.",
       "packed_qsa_runtime": "dense-vs-packed same-checkpoint logits agree within max_abs 1.25e-6 tolerance on synthetic F32 control, but packed saves transient compute memory only and exact top-k scoring remains dense-cost; compressed retrieval is approximate on diffuse attention.",
       "production_fallback_package_census": "exact local fallback package 19,761,910,616 B passes package byte gate narrowly: language 19,147,716,088 B + mmproj 614,194,528 B; routed experts 13.841GB, packed PLE 3.232GB, nonexpert/nonple language 2.074GB. This differs from Devin2 UD-Q3_K_XL census and must not be mixed.",
@@ -143,7 +148,7 @@
       "vision": "local mmproj artifact exists separately, but vision runtime quality remains unverified; no claim that vision gate is testable end-to-end.",
       "cloud_hardware": "CUDA/T4 or cloud CPU measurements are diagnostics only, never RX570/Windows target proof."
     },
-    "updated_wall_interpretation": "Strict simultaneous gates now have independent proof-grade walls in at least two dimensions for the full streaming/exact topology: representation-independent expert traffic exceeds SSD budget by >=125x even at impossible-perfect 1bpw, and exact long-context state exceeds memory before weights. Remaining research is therefore limited to architecture-changing compressed recurrent/retrieval state plus a compact resident functional core; no measured candidate currently validates that route.",
+    "updated_wall_interpretation": "Strict simultaneous gates still have independent walls, but the expert-traffic wall must be stated conditionally: full routed expert streaming is impossible even at 1bpw, while alternative shared/compressed/cached/retrained expert functions are not ruled out by that number. Exact long-context state and dense scan remain separate walls.",
     "worker_coordination": "Devin2 quality synthesis/verification, Devin3 PR67 packed QSA evidence/manifest, Devin4 runtime fault/execution-cost ledger were explicitly coordinated from this session without restart."
   },
   "coordinator_update_b65086_final_evidence": {
@@ -558,5 +563,28 @@
     "utc": "2026-12-13T05:52:37Z",
     "artifact": "results/boom_final/pr65_runtime_integration_20261212/BATCH_INVARIANCE_INTEGRATION_AUDIT.json",
     "summary": "diagnostic batch-invariance evidence integrated; bounded bitwise positive on non-target T4/CPU, tiny ub1 negative, TTFT-only T4 signal, canonical runtime unchanged, strict gates unchanged"
-  }
+  },
+  "owner_morning_audit_corrections": {
+    "updated_utc": "2026-12-13T06:55:07Z",
+    "active_weight_placement": "Devin4 exact active/placement ledger: total logical active 2209912448 B/token; Vulkan0-resident nonrouted dense/output/router/PLE projection 1777373696 B/token; routed expert active logical 432537600 B/token; token-embedding row lookup 1152 B/token; packed PLE sparse rows measured separately. Older 207GB/s dense scan was resident-placeholder pessimism including sparse embedding residency.",
+    "bandwidth_reduction_required": "for 70/50% of theoretical RX570 224GB/s, total active scan must fall by 0.642/1.090 GB/token (29.1/49.3%); nonrouted dense alone must fall by 0.209/0.657 GB/token (11.8/37.0%) before any other traffic allowance",
+    "physical_frontier": "RESEARCH_FRONTIER .911MB/token is logical not physical. Independently 4KiB-aligned q8 pool-layer records cost 1310720 B/token for top64x10 layers. P0-invalidated cold-pager prototype numbers must not be used. Corrected equal-capacity semantic replay is 2218671/620996 B/token for cache640/2560, not physical measurement; corrected payload-delivering pager absent.",
+    "ple_exact": "production PLE row lookups are 16/token by runtime formula (3-1)*8; direct-row incremental probe about 8511 system-read-request bytes/token",
+    "memory_scaling": "logical allocated vs populated resident vs GPU/host placement separated in REAL_MEMORY_SCALING owner correction",
+    "strict_decision": "NO_RELEASE_GO unchanged"
+  },
+  "owner_p0_cold_pager_audit": "published cold-pager cache evidence rejected; strict NO_RELEASE_GO unchanged; see results/boom_final/qsa_packed_1797112337/COLD_PAGER_P0_AUDIT.json",
+  "owner_morning_output_head_frontier": {
+    "artifact": "results/boom_final/nonexpert_core_b65086/OUTPUT_HEAD_FRONTIER.json",
+    "status": "bounded positive implementation-accurate captured-state weight screen; not runtime or BF16 noninferiority proof",
+    "q2_uniform_validation_kld": 0.15337693691253662,
+    "q3_uniform_validation_kld": 0.04354413226246834,
+    "q3_freqtier4096_validation_kld": 0.01489854883402586,
+    "q3_randtier4096_validation_kld": 0.03803233802318573,
+    "q3_freqtier16384_validation_kld": 0.01215890608727932,
+    "q4_uniform_validation_kld": 0.007767179049551487,
+    "scan_reduction_h16384_bytes_per_token": 122462208,
+    "strict_effect": "material but insufficient dense-scan lever; NO_RELEASE_GO unchanged"
+  },
+  "devin2_student_rollout_integration": "early bank>dense claim withdrawn/unproven: byte-matching was wrong; dense8192 control already parity in interim update; routing/modularity INCONCLUSIVE pending final controls/bigdata; see results/devin2/cascade/STUDENT_ROLLOUT_INTEGRATION_AUDIT.json"
 }

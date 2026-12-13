@@ -1,0 +1,77 @@
+#version 450
+layout(local_size_x = 64) in;
+
+layout(push_constant) uniform Push {
+    int nin;
+    int nout;
+    int batch;
+    int reps;
+} pc;
+
+layout(set = 0, binding = 0) readonly buffer WBuf { uint w[]; };
+layout(set = 0, binding = 1) readonly buffer XBuf { float x[]; };
+layout(set = 0, binding = 2) writeonly buffer YBuf { float y[]; };
+
+shared float red[256];
+
+void main() {
+    const int GROUP = 32;
+    const int PACK_BYTES = 16;
+    const int tid = int(gl_LocalInvocationID.x);
+    const int groups = pc.nin / GROUP;
+    const int rows_per_block = max(1, 64 / groups);
+    const int local_row = tid / groups;
+    const int lane_in_row = tid - local_row * groups;
+    const int row = int(gl_WorkGroupID.x) * rows_per_block + local_row;
+    const int mat = int(gl_WorkGroupID.y);
+    const int group_bytes = 18;
+    const int row_words = groups * group_bytes / 4;
+    const int mat_words = row_words * pc.nout;
+    const int base_word = mat * mat_words + row * row_words;
+    const int scale_byte0 = groups * PACK_BYTES;
+
+    for (int b = 0; b < 4; ++b) {
+        red[b*64 + tid] = 0.0;
+    }
+    barrier();
+
+    float acc[4];
+    for (int b = 0; b < 4; ++b) acc[b] = 0.0;
+    if (local_row < rows_per_block && row < pc.nout && lane_in_row < groups) {
+        const int g = lane_in_row;
+        const int nib_word0 = base_word + g * 4;
+        const int scale_byte = scale_byte0 + g * 2;
+        const uint packed_scale = w[base_word + scale_byte / 4];
+        const vec2 hs = unpackHalf2x16(packed_scale);
+        const float scale = (scale_byte & 2) == 0 ? hs.x : hs.y;
+        for (int wi = 0; wi < 4; ++wi) {
+            const uint v = w[nib_word0 + wi];
+            for (int j = 0; j < 4; ++j) {
+                const uint bytev = (v >> (8*j)) & 0xffu;
+                const int idx = g*GROUP + wi*8 + j*2;
+                const float w0 = (float(int(bytev & 0x0fu)) - 8.0) * scale;
+                const float w1 = (float(int(bytev >> 4)) - 8.0) * scale;
+                for (int b = 0; b < 4; ++b) {
+                    if (b < pc.batch) {
+                        acc[b] += w0 * x[b*pc.nin + idx] + w1 * x[b*pc.nin + idx + 1];
+                    }
+                }
+            }
+        }
+    }
+    for (int b = 0; b < 4; ++b) {
+        if (b < pc.batch) red[b*64 + tid] = acc[b];
+    }
+    barrier();
+    for (int stride = groups / 2; stride > 0; stride >>= 1) {
+        for (int b = 0; b < 4; ++b) {
+            if (b < pc.batch && lane_in_row < stride && local_row < rows_per_block) red[b*64 + tid] += red[b*64 + tid + stride];
+        }
+        barrier();
+    }
+    if (lane_in_row == 0 && local_row < rows_per_block && row < pc.nout) {
+        for (int b = 0; b < 4; ++b) {
+            if (b < pc.batch) y[(mat*pc.nout + row)*pc.batch + b] = red[b*64 + tid];
+        }
+    }
+}

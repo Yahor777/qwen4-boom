@@ -1,6 +1,6 @@
 {
   "schema": "qwen4-boom.worker-handoff.v1",
-  "created_utc": "2026-12-13T05:45:07Z",
+  "created_utc": "2026-12-13T07:26:56Z",
   "worker_role": "devin4_accelerator_runtime",
   "session_id": "devin-1c076b68861a4585abd183f47bd92d83",
   "branch_or_worktree": "devin/boom-worker-speed-20261212-1407",
@@ -9,7 +9,7 @@
     "type": "same compressed checkpoint for exactness",
     "quality_teacher": "not evaluated in this runtime handoff"
   },
-  "hypothesis": "Canonical PR67 runtime plus worker v6/v9/v10 provides guarded dense-QSA integration evidence, reference-bitwise CPU controls and a bounded GPU-resident Vulkan batch-invariance control; strict speed/resource/target gates remain failed or unverified.",
+  "hypothesis": "Canonical PR67 runtime plus worker v6/v9/v11 provides guarded dense-QSA integration evidence, reference-bitwise CPU controls and a bounded GPU-resident Vulkan batch-invariance control across tiny ub1/ub4, long136 ub8/ub32 and bounded EN/RU/math shapes; strict speed/resource/target gates remain failed or unverified.",
   "status": "FAIL",
   "decision": "KEEP_AS_CONTROL",
   "accelerator_type": "streamed direct-I/O MoE cache runtime correctness/portability controls; no final speed accelerator claimed",
@@ -208,6 +208,15 @@
       "operator_attribution": "long136 residual isolated to flash-attention shape-dependent split-K; fixed split4 preserves fixed-order parallel reduction; Gated DeltaNet exonerated in bounded comparison",
       "tiny_ub1_vs_ub4_incremental_prefill": "FAIL; ub2/ub4/ub8 are bitwise identical, but ub1 diverges even with FA/GDN CPU fallback or qtok-fold disable",
       "non_target": "T4 Vulkan polarislike only; no RX570 evidence"
+    },
+    "canonical_pr67_v11_vulkan_batch_invariance": {
+      "status": "PASS bounded backend-internal bitwise batch invariance on T4 polarislike; non-target",
+      "tiny_ub1_vs_ub4": "PASS zero mismatched full logits; generated IDs [20,271,17,10]",
+      "long136_ub8_vs_ub32": "PASS zero mismatched full logits at all four captured positions; generated IDs prefix [271,760,2790,6355]",
+      "multi_domain_ub8_vs_ub32": "PASS zero mismatched full logits for EN/code len15, RU len18 and math len26",
+      "boundary": "not CPU-reference equality, not sampling distribution proof, not RX570 evidence; v11 performance cost not established",
+      "tiny_ub1_ub2_ub4_ub8_ub16_ub32": "PASS pairwise bitwise vs ub1 with zero mismatched full logits; identical generated IDs [20,271,17,10]",
+      "long136_ub8_vs_ub16_vs_ub32": "PASS pairwise bitwise vs ub8 with zero mismatched full logits at all four captured positions"
     }
   },
   "draft_acceptance": {
@@ -223,7 +232,8 @@
     "cold": "canonical exact production fallback cloud/T4 Vulkan polarislike v6 end-to-end 2.0285 accepted tok/s; after TTFT 2.5567 accepted tok/s; non-target single-run diagnostic",
     "warm": "no separate warm target measurement; strict gates remain unmet",
     "cpu_batchinvariant_exact_mode_cost_control": "single adjacent cloud/Xeon runs: long136 prefill exact 33.8429/33.8068 s vs default 36.0313/36.8068 s; batch1 8 greedy steps exact 2.96003 s vs default 3.17552 s. No material penalty in probe; not a speedup claim or target evidence.",
-    "vulkan_batchinvariant_cost": "four ordered cloud/T4 server probes with 16 accepted tokens each: mean TTFT/prefill 20.213s control vs 16.113s fixed split4 (1.254x); decode mean 2.762 vs 2.863 accepted tok/s but overlapping/no decode claim; decode bytes identical at 1,827,634,176B/run; output content hashes identical; strict 100 tok/s FAIL"
+    "vulkan_batchinvariant_cost": "v10/fixedsplit4 four ordered cloud/T4 server probes with 16 accepted tokens each: mean TTFT/prefill 20.213s control vs 16.113s fixed split4 (1.254x); decode mean 2.762 vs 2.863 accepted tok/s but overlapping/no decode claim; decode bytes identical at 1,827,634,176B/run; output content hashes identical; strict 100 tok/s FAIL. v11 measurement pending separately.",
+    "vulkan_batchinvariant_v11_cost": "four ordered cloud/T4 server probes, 54-token coding prompt and 16 accepted tokens each: mean TTFT/prefill 31.595s control vs 23.226s v11 fixed split4 (1.360x), identical output content hashes. Decode mean 2.278 vs 2.358 accepted tok/s, overlapping/no reliable improvement; fixed storage-attributed decode bytes 2,485,044,224B vs 2,474,222,592B control (+0.437%). strict 100 tok/s FAIL; non-target."
   },
   "analytical_traffic_model": {
     "separate_from_measured": true,
@@ -243,7 +253,7 @@
     },
     "subgroup_warning": "T4 subgroup32 is not Polaris/gfx803 wavefront64"
   },
-  "runtime_patch_sha256_or_diff": "worker v9 fde75502e7066f391840ad9d95376eefa444100376cc6eb453efc049a0ff1334 plus diagnostic v10 d1251311d3abfffd1c194537978694b4676dfd9a9b7c02994b1b72a1dc204511; both default OFF",
+  "runtime_patch_sha256_or_diff": "worker v9 fde75502e7066f391840ad9d95376eefa444100376cc6eb453efc049a0ff1334 plus diagnostic v11 91feebb572011cc6624db1d2b00fd443facabcce473f4174e4ec75991a88ac36; both default OFF",
   "long_context_exactness": {
     "status": "UNVERIFIED",
     "tested_context_server_probe": 2048,
@@ -333,18 +343,18 @@
   "artifacts": [
     {
       "path": "results/boom_final/cloud_resources_worker_20261212.json",
-      "sha256": "1f03f381f471937a36ac0e8b05f7edf4aeafa843e4924479ac6f3c50f43fe81f",
-      "size_bytes": 5840
+      "sha256": "a1b300dee63bd9ec539d03e6752a72630d3737bba8ed65606f69257e0ed2e1c0",
+      "size_bytes": 5916
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/DECISION.md",
-      "sha256": "cff814229fa99811f79dab9c12122127f3e8f5b97a2839ec1c79d9f1f6e41c3a",
-      "size_bytes": 51334
+      "sha256": "7f34b070ebb37d211570541d6ed75eb53adbd1481e7869269660fa0ec4616b59",
+      "size_bytes": 64690
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/RX570_TARGET_RECIPE.md",
-      "sha256": "fa188f829d42c35780296af03a965b0b998265c61f8730db26261ede5cea8fa4",
-      "size_bytes": 18077
+      "sha256": "a6e28186214a870fe227a6eb8921869522db578b49086ac4809235bb3eb3ce4e",
+      "size_bytes": 22095
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/artifacts/build_cpu.log.gz",
@@ -1213,8 +1223,8 @@
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/pr67_canonical_validation.json",
-      "sha256": "3158ee118d6df2777ea0de35cb415cdd2f6b148c3ad95d11797a0be409b83578",
-      "size_bytes": 48289
+      "sha256": "6db4efda8ff5708d329edb0a6e47d3bc2abb6c1c2db53ee047fc280f785f13f6",
+      "size_bytes": 50834
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/pr67_latest_patch_compat.json",
@@ -1703,8 +1713,8 @@
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_crossbatch_selective_controls.json",
-      "sha256": "29bbc13c21aaa4fe3472eadb74fec2fc737f91cd5276dd2a2061b68c6e545a2f",
-      "size_bytes": 40637
+      "sha256": "f5ef6aeedc60c31ed18f0cbdea581df46197b4a971c7f5bb65effb88de6bc3f4",
+      "size_bytes": 44665
     },
     {
       "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_domainbinv_en_code_ub32.raw.xz",
@@ -1975,6 +1985,546 @@
       "path": "runtime/boom_final/tools/rewrite_gguf_u32_metadata.py",
       "sha256": "58cfd8ccbaaca8b8a1c9892112b4b81f325d0757a9266d3a99d475bf465c7856",
       "size_bytes": 2160
+    },
+    {
+      "path": "runtime/boom_final/patches/llama-pr67-worker-vulkan-batchinvariance-v11.patch",
+      "sha256": "91feebb572011cc6624db1d2b00fd443facabcce473f4174e4ec75991a88ac36",
+      "size_bytes": 11762
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_tinybinvnodense_ub1.raw.xz",
+      "sha256": "c57a94c3b285e6e2355a734eeed3f8f95dff8291738cd70550241e4eb989858c",
+      "size_bytes": 1336132
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_tinybinvnodense_ub4.raw.xz",
+      "sha256": "ad75706b93c512bcefbe9811733c73cdcddae796a76b594e09699eeab820cf7a",
+      "size_bytes": 1336128
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_tinybinvgen_ub1.raw.xz",
+      "sha256": "b2241ed908fc60c0320ff9e7cbac611e595ba218fc30baf0ecc8ab4e122321d4",
+      "size_bytes": 1336052
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_tinybinvgen_ub4.raw.xz",
+      "sha256": "9e01d6bcfc784063c5542e3bc05c19ce467de2aae23ad0886020f495aa754f45",
+      "size_bytes": 1336052
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_longbinvgenfixsplit4_ub8.raw.xz",
+      "sha256": "140d625c2573830d214b80522235a4c5a6ae701685df4d0f676c0d25ce464c00",
+      "size_bytes": 5342412
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_longbinvgenfixsplit4_ub32.raw.xz",
+      "sha256": "8e61992cb3b77a753613b2439811b8c223d10ef302c3ab7901ccf2cff216e4bb",
+      "size_bytes": 5342412
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_domv11fixsplit4_en_code_ub8.raw.xz",
+      "sha256": "abac5d885eb416945e20c5357c2b055a1ef9557b43d9c04ffbf41b80690004a0",
+      "size_bytes": 5347528
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_domv11fixsplit4_en_code_ub32.raw.xz",
+      "sha256": "38ced77ecf3e0320931e58d1394b6b3e46cb072a0e5b9401df4f01fc7d6f5711",
+      "size_bytes": 5347528
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_domv11fixsplit4_ru_explain_ub8.raw.xz",
+      "sha256": "7eb0260e6148e44e8d1fb40f9f97d3e3f9fcb3a30e0c39904fe2238b021d2751",
+      "size_bytes": 5325780
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_domv11fixsplit4_ru_explain_ub32.raw.xz",
+      "sha256": "9be9c7d92b09ec9c5a5e32282ba662ee3820f8f4fc5d98d8d593616ad1d52c28",
+      "size_bytes": 5325780
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_domv11fixsplit4_math_ub8.raw.xz",
+      "sha256": "295873495a1740f2bcbdd15115af1864ed9fbc94a2b929bd84234c1a48be5596",
+      "size_bytes": 5345044
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_domv11fixsplit4_math_ub32.raw.xz",
+      "sha256": "8ee277664c3fd4f27b59624eeffcb0c2fd3e7886037fa55ed695ac4ea4b159f2",
+      "size_bytes": 5345044
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_tinybinvgen_ub2.raw.xz",
+      "sha256": "0bf62e0d8d240aa2308a4ef6657ea1c70800aab5989244294873dd55cd3658e0",
+      "size_bytes": 1336052
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_tinybinvgen_ub8.raw.xz",
+      "sha256": "594a75152109615ad8d9dbaedb91eb624bc873307f119a696e035ce15e6e9f86",
+      "size_bytes": 1336052
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_tinybinvgen_ub16.raw.xz",
+      "sha256": "2329dbe6a06edf27cf7bc01d5beaff9d1e1d6f8383a18e3c9488e0838469d3f0",
+      "size_bytes": 1336052
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_tinybinvgen_ub32.raw.xz",
+      "sha256": "4d5cfe8c4f7a1a614aeabe91c6cb85b925a1240a50a11c274e668b1651e38651",
+      "size_bytes": 1336052
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_batchinvariant_v11_servercost_summary.json",
+      "sha256": "c2d8c7b59af3e6cdf7124d3700d583ae48e37ee4eb9c9a377a72db5c10d3442e",
+      "size_bytes": 6424
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11servercost_control1.json",
+      "sha256": "6ee24737f1d7067cd57fbfc8df1a2f0beb6db8261f85692ee631b99d5439b03d",
+      "size_bytes": 7133
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11servercost_control1.ledger.json",
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11servercost_control1.out",
+      "sha256": "448d1032bda9d196eccc85415aebb6511c6b46d1925c44c14c6ccc134abd5d82",
+      "size_bytes": 348
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11servercost_fixed1.json",
+      "sha256": "25e437c047e9c8b6ad8d8bd6415b8ddd5f4f50ed232deec79402598fcf075c9b",
+      "size_bytes": 7155
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11servercost_fixed1.ledger.json",
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11servercost_fixed1.out",
+      "sha256": "40bf3c70d197815750dfbaed3e3b425cd2df00159e7d7b07888d2c553737f81f",
+      "size_bytes": 348
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11servercost_fixed2.json",
+      "sha256": "f6bad4c93c4e13a670911c413806661a45a7fdc6bab0bdc33b7c1156d77f858c",
+      "size_bytes": 7131
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11servercost_fixed2.ledger.json",
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11servercost_fixed2.out",
+      "sha256": "6fc7c144b8808d0c49feda36231c1dbc8a58925c869a9c8859155f731b1c7d92",
+      "size_bytes": 348
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11servercost_control2.json",
+      "sha256": "1380e5f6860240133080d214d3fc947a0c46bdd1e23f95fcfcaa21460ff1b1d4",
+      "size_bytes": 7159
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11servercost_control2.ledger.json",
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11servercost_control2.out",
+      "sha256": "0143c0f3b02f25ce75620d7e518bb2496c0e4539c628931f55eabad8a561b041",
+      "size_bytes": 348
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/vulkan_streamed_longbinvgenfixsplit4_ub16.raw.xz",
+      "sha256": "19e786d2fecd696fd23af2594f1447e8b5a53a5cb3063b8b9887cae9beca8f07",
+      "size_bytes": 5342412
+    },
+    {
+      "path": "results/boom_final/active_placement_ledger/DECISION.md",
+      "sha256": "30648229d90f71c79d8eca9e89035c4a78cb1c3d64d58695e36f5323150411fc",
+      "size_bytes": 2937
+    },
+    {
+      "path": "results/boom_final/active_placement_ledger/q3d6_final_active_placement_ledger.json",
+      "sha256": "68f216712725e3aa59de983bd8e5fd8e5c25d445212c21fa6c61d7d1b4deba95",
+      "size_bytes": 334296
+    },
+    {
+      "path": "results/boom_final/cold_pager_crosscheck/cold_pager_crosscheck_devin4.jsonl",
+      "sha256": "bd1169f8e56a635b01ecca94ba95638e321cd27f2bb88fa2b13b52f7cb6a488d",
+      "size_bytes": 2430
+    },
+    {
+      "path": "results/boom_final/cold_pager_crosscheck/cold_pager_crosscheck_devin4.stderr.log",
+      "sha256": "581a82b44aee2600d0aaffdc3ed1eb2654264cee007e3662a9b3d4c8305a8eba",
+      "size_bytes": 121
+    },
+    {
+      "path": "results/boom_final/cold_pager_crosscheck/cold_pager_crosscheck_summary.json",
+      "sha256": "54ef745d99506ed435b7f42822dae04c0975b4595c7f618ecae731bf352c8a97",
+      "size_bytes": 4042
+    },
+    {
+      "path": "results/boom_final/cold_pager_crosscheck/upstream_cold_pager_layout_contract_pr67.json",
+      "sha256": "1fdabead8b9c81805a2fdbd56a4d34ffa75cc63d68541713009a1ffadd777929",
+      "size_bytes": 3774
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/DECISION.md",
+      "sha256": "33820d5f6599d84c8f60c5bc19ef2f2baa768ac4060325829d4e6c6dc25a4af4",
+      "size_bytes": 9010
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/bench_q45_gemv.cu",
+      "sha256": "593a6bc01bcd3a9c070ecf37c0af16d9375fcb3bf05f1796dcddc25d2c950c3e",
+      "size_bytes": 17684
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/bench_q45_gemv_cpu.cpp",
+      "sha256": "acc991c09f9f05116671cb29d77e354a0c6b4e6a11b5991a9b3fe5ef4ff7d81f",
+      "size_bytes": 4659
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_cpu_naive_results.jsonl",
+      "sha256": "277cf6450140ef4840d462efc0b38f7a8d9cb69f7c6688e13d7fe425ac53f2c1",
+      "size_bytes": 2332
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_cpu_naive_summary.json",
+      "sha256": "4d315e78e9720e187b7e4d7305c7a5bba32347eece54b40a4563a05b07a08913",
+      "size_bytes": 4385
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_cuda_matrix_results.jsonl",
+      "sha256": "102fe2750c98adc7668f9e1dec70ec170709ba5da3da1d0b8b6731b8cc872807",
+      "size_bytes": 17922
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_cuda_matrix_summary.json",
+      "sha256": "758b65bde9f5339e796484e766d0dcb7062bbf6eba6227cf39b4aedbc4180517",
+      "size_bytes": 15191
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_cuda_nvidia_dmon.txt",
+      "sha256": "85f1c07b8efe10cb926d0df70d4fe140e600824fd48642dd11a76e3a2f3eb748",
+      "size_bytes": 2379
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_numerical_closure/cpu_reference_tiny_ub1_raw.json",
+      "sha256": "63b38e385b68f5136c47f62d1f2c13304df26ddd172265748d5406ff597eafcd",
+      "size_bytes": 2970563
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_numerical_closure/test-qsa-rollback-vulkan-env.cpp",
+      "sha256": "0f5246be86ee718e313287c602f84ca3a2785418802bd9c5f949608bb51d45f8",
+      "size_bytes": 6208
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_numerical_closure/vulkan_v11_numerical_closure_summary.json",
+      "sha256": "4de985026c9f4ccd0b8be9235fcadac8da40f4f7687cb6e3f26e0eea6a028c02",
+      "size_bytes": 4097
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_numerical_closure/vulkan_v11_rollback_stderr.log.gz",
+      "sha256": "4f2935625bdf0576c13bc86286846d1af3a22f36e568f44d302f54f76e936b66",
+      "size_bytes": 153333
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_numerical_closure/vulkan_v11_rollback_stdout.txt",
+      "sha256": "d776de5af56195c4058b63bbc165dbea5754d541607b0d2f8a7a834d1f3d6cc4",
+      "size_bytes": 1442
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_numerical_closure/vulkan_v11_sampling_incremental.json",
+      "sha256": "769fbf1ebed240dd5ed11775505e85933866b8a6f984c9546c65e56ff59606b0",
+      "size_bytes": 5010
+    },
+    {
+      "path": "runtime/boom_final/tools/build_active_placement_ledger.py",
+      "sha256": "4b35c21ccc583bfd451560f4926b45ca460e99db552625273286ef245ddf0ccc",
+      "size_bytes": 6953
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/bench_q45_gemv_avx2.cpp",
+      "sha256": "960002c0fd10883c4b9c0a65e0c594005827a9afe62d01b295e6989e32c1f987",
+      "size_bytes": 5083
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/bench_q45_gemv_vulkan.cpp",
+      "sha256": "3f147e038165e0a50364aef387dbb7bc01988976a20e81f6575bd581c8a76c42",
+      "size_bytes": 17006
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/portable_q45_microbench_matrix.jsonl",
+      "sha256": "d2105b3ab27ebd33b236a2cc1f671613957f98c6a1697c11ca1a2625130c90da",
+      "size_bytes": 19957
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/portable_q45_microbench_meta.json",
+      "sha256": "f9705d610db3513cbc284d689d289c9968ec0a2e30a41280ca8daa234028672a",
+      "size_bytes": 1587
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/portable_q45_microbench_summary.json",
+      "sha256": "2ed9f7df2522d89879cfbdd2273516ad7fb1bf3e79bbd88c6e275dfcec96e7b6",
+      "size_bytes": 5457
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv.comp",
+      "sha256": "701ba7e5ad9d27082bb2f4757b6bcd9e851716ca83a77858f8a2fb3c422887c6",
+      "size_bytes": 2798
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_fp32.spv",
+      "sha256": "89af18127e9170ca49a71b8b70a970c8a14563b56d648feec8a5f93e2470b21a",
+      "size_bytes": 9780
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_h2.comp",
+      "sha256": "802d990c698a8f601092e495c67b24a78efa00290d3284e96c342c29acc86847",
+      "size_bytes": 3238
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_h2.spv",
+      "sha256": "de8043db6bc61a4531282475a35f7c93a3bf2a1414d6aaaf837463dddd448f36",
+      "size_bytes": 10292
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_moe_cache_trace_analysis/v11_moe_trace_byte_divergence_summary.json",
+      "sha256": "6f805cbd8ea07b4100216da662233cfd44a41b6867910966e7467f265660ec2a",
+      "size_bytes": 3654
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_moe_cache_trace_analysis/control.mctrace.bin",
+      "sha256": "34521381e6eadebce0844e90d6c09944096881aecc83e4affd34af0938debb8f",
+      "size_bytes": 104312
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_moe_cache_trace_analysis/fixed.mctrace.bin",
+      "sha256": "b9e8ee5c7c7df7a914b76cf5774999b7319f6761c01076cc87ae4ceb10dc1518",
+      "size_bytes": 104312
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_moe_cache_trace_analysis/control_execution_cost.json",
+      "sha256": "034087dee62e4a4f4b2281143c0882b06f3065292a3a07a7f12947eee3217533",
+      "size_bytes": 7130
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_moe_cache_trace_analysis/fixed_execution_cost.json",
+      "sha256": "ef56be510b59e4948de433df02c6c98d89a08dc938eaa59de551a9f6eafd765f",
+      "size_bytes": 7102
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_moe_cache_trace_analysis/cache_sim_slots790.jsonl",
+      "sha256": "25a71a5265e3d6231d53b3992ae011b78594db873c22776396262b5d0f7e820a",
+      "size_bytes": 490
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_moe_cache_trace_analysis/cache_sim_slots793.jsonl",
+      "sha256": "1aca80bc49d34f9a86b1b2a406a0dc835563d2bfb2b2747896e443fa03aaefe8",
+      "size_bytes": 490
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_moe_cache_trace_analysis/parse_mctrace.py",
+      "sha256": "de53c156434f2c79b82e653f7f888c2b70ca82cb75593181a427e5e857b22949",
+      "size_bytes": 2340
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_moe_cache_trace_analysis/run_v11_trace_compare.sh",
+      "sha256": "3724dde95d85bfd2272f738d23c5ab7bba766d0921577bf67d733333143bfcb5",
+      "size_bytes": 1422
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_moe_cache_trace_analysis/v11_moe_trace_cache_sim.cpp",
+      "sha256": "3741c9aaf1d7bd1b32be4f5309ae2d33e89b4c897852d993da4a06c674e340be",
+      "size_bytes": 5901
+    },
+    {
+      "path": "runtime/boom_final/patches/llama-pr67-worker-moe-cache-stats-v12.patch",
+      "sha256": "48302d09027c81a4701aebd5bd5f7a4d239bef62c40fb7405ceed55feefda9a9",
+      "size_bytes": 3482
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/control.err",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/control.json",
+      "sha256": "12a82998c2a5cdd111cebce0691cb573ca7bbb34b415eb566661d614ebdf8695",
+      "size_bytes": 7125
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/control.ledger.json",
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/control.moe-stats.json",
+      "sha256": "290e0adafc71114005c1ba3e6bef3ef1534c044511f91ef1508849ce107fbd04",
+      "size_bytes": 538
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/control.out",
+      "sha256": "ec5d837f65b11b0782b0a7426a299bb5b77b48344541934c7d49878ea093167c",
+      "size_bytes": 346
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/control.rc",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "size_bytes": 2
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/control.server.log",
+      "sha256": "54a6b5273ca9640f9002414b9a63ea2e7f42e0784b13995463f8de557f4a167a",
+      "size_bytes": 3193
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/fixed.err",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/fixed.json",
+      "sha256": "40bbf745fc73cfa08d317b89203eda943e8b6495c62d2dbd0f85560f7ba2a2f1",
+      "size_bytes": 7117
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/fixed.ledger.json",
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/fixed.moe-stats.json",
+      "sha256": "9bd5672b14004b2c30224702163b1da45aad1a2174ec2da78f027295edbcd480",
+      "size_bytes": 538
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/fixed.out",
+      "sha256": "e4eeb340df23c2031d689c00d5b83e1fd5246e23ac2584014f3693a66d564581",
+      "size_bytes": 349
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/fixed.rc",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "size_bytes": 2
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/fixed.server.log",
+      "sha256": "74f9b8c218c225657ab01bfaf68475f273016962fe2adfb10b44a370c993c5cc",
+      "size_bytes": 3193
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/moe_cache_stats_v12_summary.json",
+      "sha256": "dbd28ea6d168847a799b8eebb386558884d93a94e38773e226545c94ad8c3cc5",
+      "size_bytes": 4821
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/run_moe_stats_compare.sh",
+      "sha256": "fc7dcece0a01655df0495f553f03524c4da6d1cf36251c5bd9c5ed654d748ac9",
+      "size_bytes": 1294
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/smoke_max4.execution.json",
+      "sha256": "002523e73f23f51b7860febe3f4ccf3299ed3aff081018ab385e3d3365fa4b88",
+      "size_bytes": 7142
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/smoke_max4.io-ledger.json",
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    {
+      "path": "results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/smoke_max4.moe-stats.json",
+      "sha256": "75933a612c015c918796e6221d71e13228fd4627225612ec784c384cf874259c",
+      "size_bytes": 537
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_rowfast.comp",
+      "sha256": "6a20ec2cc570c70d2bfcb61cf0ac70bd4b8a31aed067b463746acb854be7d605",
+      "size_bytes": 2260
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_rowfast128_b1.spv",
+      "sha256": "51b1ed31bfc6a3d0aed885d11e098568e9638dfe00a6f953ea22458a4bd79176",
+      "size_bytes": 4620
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_rowfast256.spv",
+      "sha256": "44bafe29e3409758edb455472ff3b5f736ce4ab6e1d0b2e69cee394c7d6d227b",
+      "size_bytes": 4620
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_rowfast256_b1.spv",
+      "sha256": "dd7a1c881f3afef0c8bab99cad8d9592fd7dac2198c41dbaf76543df0dfb6d96",
+      "size_bytes": 4620
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_shared.comp",
+      "sha256": "4c80d89077696e4b82acd1c2e5197b43aefd1cace4f8bb299191bccdbd75d0c0",
+      "size_bytes": 3021
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_shared1024.spv",
+      "sha256": "404c17d1e1f708f9b72687937bd86c1798ef221c3875d57ed96f8d784d5a562f",
+      "size_bytes": 6180
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_shared128.spv",
+      "sha256": "1c3066ae4f04829b93999676f0e0d30aa0206076abc2beb80182940873cbe067",
+      "size_bytes": 6180
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_shared256.spv",
+      "sha256": "4e48cb16af697c9a05802f89589f2bfce0b989c8a80f1eb907a52e817ebe652d",
+      "size_bytes": 6180
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_shared512.spv",
+      "sha256": "110c6ef7a0a2acde50366989f1ed2ee4a0c85df3ead733ce4ad6db850e83af5d",
+      "size_bytes": 6180
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_shared_serialred.comp",
+      "sha256": "ad622ad7dca7a3676e85f96ca8d7c8b03cfeba7d8b4ae7ee6f3550e9ba512657",
+      "size_bytes": 2996
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_shared_serialred1024.spv",
+      "sha256": "42811037c7193240d86afd2559cbf9e462095f3686b6d121695ecf48ef9eca9a",
+      "size_bytes": 5876
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_shared_serialred256.spv",
+      "sha256": "b23dc574867c8ec2af96b0d9369d9eab8807cc3797ce0c50f1a44e5da4b97def",
+      "size_bytes": 5876
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_gemv_shared_serialred512.spv",
+      "sha256": "91b1ed0e3a61e713a2d1aa8f9b3268ace6f6da31786750dc28750e49b0b80836",
+      "size_bytes": 5876
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_rowfast_gpu_utilization_samples.jsonl",
+      "sha256": "1a7fa58553ad861275588e9ac72ec0999138ac501faa5e69855840041ef59101",
+      "size_bytes": 3392
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_rowfast_longrun_benchmark.jsonl",
+      "sha256": "ff9a7ffa9bb74757e70636e025ae0a7a7e81926296488614ab37b1bcccb2c527",
+      "size_bytes": 912
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_rowfast_longrun_gpu_utilization_samples.jsonl",
+      "sha256": "a19457aef27a96b6fcbbd9b91fb62c2fb913892f761ca543ca44ff022eddddb7",
+      "size_bytes": 16162
+    },
+    {
+      "path": "results/boom_final/gpu_resident_bank_q45/q45_rowfast_utilbench.log",
+      "sha256": "bc3905c8b34ae1d18d6ceb9815e2aa4955bb9a1e1178c1e05628cd9532546f0c",
+      "size_bytes": 7209
     }
   ],
   "hashes": {
@@ -2053,8 +2603,15 @@
     "worker_vulkan_batchinvariance_v10_patch": "d1251311d3abfffd1c194537978694b4676dfd9a9b7c02994b1b72a1dc204511",
     "vulkan_batchinvariance_selective_controls": "29bbc13c21aaa4fe3472eadb74fec2fc737f91cd5276dd2a2061b68c6e545a2f",
     "decision_md": "cff814229fa99811f79dab9c12122127f3e8f5b97a2839ec1c79d9f1f6e41c3a",
-    "rx570_target_recipe": "fa188f829d42c35780296af03a965b0b998265c61f8730db26261ede5cea8fa4",
-    "vulkan_batchinvariant_count_servercost_summary": "1b550793fe21be15740c2b6569d9d5079129654bd1600dfadbed46bf76c29750"
+    "rx570_target_recipe": "d60ca6dd8ba401a944fad2d20b986e34112bd78c315368d1f9ec832ae4c12406",
+    "vulkan_batchinvariant_count_servercost_summary": "1b550793fe21be15740c2b6569d9d5079129654bd1600dfadbed46bf76c29750",
+    "vulkan_batchinvariance_v11_patch": "91feebb572011cc6624db1d2b00fd443facabcce473f4174e4ec75991a88ac36",
+    "v11_libggml_vulkan": "eb684be3818f2faf8789f674ad2d606f10a6b61063a2d74244d188a919ca0cba",
+    "v11_forced_logits": "47adbefcc4d7f64163d935b9271c8cb2af265a62ef3fb8b9f51f9ba126a5344e",
+    "portable_q45_microbench_summary": "e9d1be0707ce7ced06d796418044430e21f6272c513bd40c458bfbec795624de",
+    "v11_moe_trace_byte_divergence_summary": "6f805cbd8ea07b4100216da662233cfd44a41b6867910966e7467f265660ec2a",
+    "v11_moe_cache_control_trace": "34521381e6eadebce0844e90d6c09944096881aecc83e4affd34af0938debb8f",
+    "v11_moe_cache_fixed_trace": "b9e8ee5c7c7df7a914b76cf5774999b7319f6761c01076cc87ae4ceb10dc1518"
   },
   "train_val_test": {
     "type": "runtime regression/fixed capture only",
@@ -2105,6 +2662,60 @@
         "force_mmid_long136_prefill_slowdown_x": 1.6416077701017686,
         "disable_mm_mmid_long136_prefill_ratio_vs_default": 0.9682375030260719,
         "note": "single/adjacent cloud CPU runs, non-target; no speedup claim"
+      },
+      "post_v11_numerical_closure": {
+        "artifact": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_numerical_closure/vulkan_v11_numerical_closure_summary.json",
+        "sha256": "4de985026c9f4ccd0b8be9235fcadac8da40f4f7687cb6e3f26e0eea6a028c02",
+        "sampler_fixed_seeds": "PASS bounded: seeds 123/456/789 stdout+tokens equal across ub1/4/8 for 8-token control",
+        "incremental_prefill": "PASS bounded exact for ub1/4/8 in tiny greedy prefix control",
+        "rollback": "PASS bounded in-coverage: rollback30 redecode logits bitwise 128/128 dense and packed; out-of-coverage cases fail closed",
+        "cross_backend_reference": "FAIL negative boundary: tiny Vulkan polarislike differs from CPU reference in 248320/248320 captured logits and greedy diverges after second token"
+      },
+      "resident_bank_q45_microkernel": {
+        "artifact": "results/boom_final/gpu_resident_bank_q45/q45_cuda_matrix_summary.json",
+        "sha256": "758b65bde9f5339e796484e766d0dcb7062bbf6eba6227cf39b4aedbc4180517",
+        "decision": "results/boom_final/gpu_resident_bank_q45/DECISION.md",
+        "decision_sha256": "33820d5f6599d84c8f60c5bc19ef2f2baa768ac4060325829d4e6c6dc25a4af4",
+        "cuda_t4_batch1_expert_only_upper_bound": "fp32 activations 53.57 tok/s; dtype-sensitive fp16xfp16 193.82 tok/s; f16 baseline 255.54 tok/s",
+        "interpretation": "q4.5 packed byte reduction alone insufficient; fp32 dequant overhead dominates; fp16 probe is not exactness-preserving and quality is unproven",
+        "cpu_naive_negative": "simple AVX2 CPU proxy only 1.45-1.88 tok/s expert-only batch1; not optimized-kernel proof",
+        "portable_followup": {
+          "artifact": "results/boom_final/gpu_resident_bank_q45/portable_q45_microbench_summary.json",
+          "sha256": "e9d1be0707ce7ced06d796418044430e21f6272c513bd40c458bfbec795624de",
+          "vulkan_fp32_batch1_expert_only_upper_bound": "61.49 tok/s",
+          "vulkan_h2_dtype_sensitive_batch1_expert_only_upper_bound": "190.57 tok/s",
+          "avx2_fp32_2thread_batch1_expert_only_upper_bound": "9.78 tok/s",
+          "boundary": "T4/Xeon cloud proxy; fp32 Vulkan indexing spot-checked, fp16xfp16 dtype-sensitive; no RX570 claim"
+        }
+      },
+      "active_placement_ledger": {
+        "artifact": "results/boom_final/active_placement_ledger/q3d6_final_active_placement_ledger.json",
+        "sha256": "68f216712725e3aa59de983bd8e5fd8e5c25d445212c21fa6c61d7d1b4deba95",
+        "decision_sha256": "30648229d90f71c79d8eca9e89035c4a78cb1c3d64d58695e36f5323150411fc",
+        "batch1_logical_weight_scan_bytes_per_token": 2209912448,
+        "dense_resident_active_bytes_per_token": 1777373696,
+        "routed_expert_active_logical_bytes_per_token": 432537600,
+        "student_bank16_q45_expert_scan_bytes_per_token": 283115520,
+        "interpretation": "dense resident scan dominates; expert bank alone leaves about 1.958 GiB/token total logical scan and cannot reach 1.1-1.6 GiB/token"
+      },
+      "cold_pager_independent_crosscheck": {
+        "artifact": "results/boom_final/cold_pager_crosscheck/cold_pager_crosscheck_summary.json",
+        "sha256": "54ef745d99506ed435b7f42822dae04c0975b4595c7f618ecae731bf352c8a97",
+        "status": "PASS_EXACT_NUMERIC_MATCH_NON_TARGET",
+        "cache64_packed_perlayer_bytes_per_token": 213541,
+        "cache64_naive4k_bytes_per_token": 379628,
+        "negative_tests": "4/4",
+        "limitation": "same published prototype source; validates reproducibility, not implementation independence"
+      },
+      "v11_decode_byte_delta_localization": {
+        "artifact": "results/boom_final/pr65_runtime_integration_20261212/current_pr67_qsa/v11_moe_cache_trace_analysis/v11_moe_trace_byte_divergence_summary.json",
+        "sha256": "6f805cbd8ea07b4100216da662233cfd44a41b6867910966e7467f265660ec2a",
+        "measured_delta_bytes": 10821632,
+        "measured_delta_fraction": 0.004372493835227817,
+        "first_expert_trace_difference": "record118 layer38 idpos55 control62 fixed70",
+        "decode_selections": "499/640 same, 141 different across 22/40 layers",
+        "cache_simulation": "fixed-control +8 expert-pair fills at 790 slots (10,813,440B) and +10 at 793 slots (13,516,800B), bracketing measured delta",
+        "interpretation": "consistent with numerical divergence changing expert routing/cache misses; not evidence of direct fixed-kernel read amplification"
       }
     },
     "analytical": {
@@ -2446,7 +3057,8 @@
     "packed_qsa_validation": "see results/boom_final/pr65_runtime_integration_20261212/current_pr65_qsa/qsa_packed_validation.json raw artifact hashes and direct unit-test sources; dense control uses LLAMA_QSA_PACKED_DISABLE=1, packed uses current PR65 default or LLAMA_QSA_PACKED_ENABLE=1 after default-off patch",
     "execution_cost_v6": "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1 GGML_VK_DISABLE_COOPMAT=1 GGML_VK_DISABLE_COOPMAT2=1 GGML_VK_DISABLE_BFLOAT16=1 GGML_VK_DISABLE_F16=1 LLAMA_QSA_PACKED_DISABLE=1 python3 runtime/boom_final/tools/linux_execution_cost_probe.py --server-exe /tmp/pr67-vulkan-build/bin/llama-server --model /home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf --output /tmp/pr67v6final_execution_cost.json --threads 4 --context 2048 --batch 8 --ubatch 8 --gpu-layers all --moe-cache-mib 1024 --max-tokens 256 --extra-server-arg=--fit --extra-server-arg=off",
     "exactness_matrix": "/tmp/run_pr67_v6_matrix.py using canonical PR67+v6 forced_logits harness; cases/IDs embedded in script and raw artifacts listed in production_vulkan_exactness_matrix.json",
-    "cpu_batchinvariant_exact_mode": "forced_logits eager MODEL 0 cpu UB on INPUT FORCED POSITIONS STEPS with env GGML_CPU_DISABLE_TILED_MMID=1 GGML_CPU_DISABLE_TILED_MM=1 GGML_CPU_DISABLE_LLAMAFILE=1 GGML_CPU_REPACK_BATCH_INVARIANT=1; add GGML_CPU_DISABLE_TILED_FA=1 for rows64/ub64 controls"
+    "cpu_batchinvariant_exact_mode": "forced_logits eager MODEL 0 cpu UB on INPUT FORCED POSITIONS STEPS with env GGML_CPU_DISABLE_TILED_MMID=1 GGML_CPU_DISABLE_TILED_MM=1 GGML_CPU_DISABLE_LLAMAFILE=1 GGML_CPU_REPACK_BATCH_INVARIANT=1; add GGML_CPU_DISABLE_TILED_FA=1 for rows64/ub64 controls",
+    "vulkan_batchinvariant_v11_exactness": "env GGML_VK_BATCH_INVARIANT_MM=1 GGML_VK_FORCE_MUL_MAT_VEC_ID=1 GGML_VK_FA_FIXED_SPLIT_K=4 plus polarislike feature disables and CPU reference-compatible flags; forced_logits streamed MODEL 1024 all UB on INPUT FORCED POSITIONS STEPS; exact cases/hashes in vulkan_streamed_crossbatch_selective_controls.json"
   },
   "limitations": [
     "T4/Linux/Vulkan polarislike is not RX570/Windows target evidence.",
@@ -2467,11 +3079,15 @@
     "CPU exact mode is bounded fixed-input greedy/full-logit evidence, not natural-corpus exhaustive proof and not sampling target-distribution proof.",
     "CPU exact mode is not proven bitwise identical to full reference mode; it is a deterministic fixed-order configuration whose greedy IDs matched in bounded probes.",
     "Reference-compatible CPU batch-invariant mode is CPU-only bounded evidence; prefill/multibatch/memory-file-cache cost, sampling distribution and Vulkan/RX570 behavior remain unproven.",
-    "Vulkan batch-invariance PASS is bounded to streamed ub8/ub32 fixed greedy/full-logit controls on T4 polarislike; tiny ub1-vs-ub4 incremental/prefill remains bitwise FAIL.",
-    "Performance cost of disabling Vulkan FA split-K and fixed per-column matmul dispatch is unmeasured; no speedup claim.",
     "Native RX570/Windows behavior remains unverified and requires coordinator lease.",
     "Strict final gates remain unmet: 148.045 MB/accepted token, about 2.557 accepted tok/s after TTFT in non-target cloud probe, memory/context/concurrency gates FAIL or unverified.",
-    "Fixed split4 improves bounded TTFT/prefill on T4 but does not reduce decode bytes and gives no reliable decode speedup; no RX570/target performance proof."
+    "Fixed split4 improves bounded TTFT/prefill on T4 but does not reduce decode bytes and gives no reliable decode speedup; no RX570/target performance proof.",
+    "Vulkan batch-invariance PASS is bounded backend-internal evidence on T4 polarislike: tiny ub1/ub4, long136 ub8/ub32 and bounded EN/code+RU+math ub8/ub32; it is not CPU-reference equality, sampling distribution proof or RX570 evidence.",
+    "v11 performance evidence is bounded and mixed: T4 prefill/TTFT improved 1.360x in ordered probe, but decode was not reliably improved and storage-attributed decode bytes increased 0.437%, now localized as consistent with routing/cache-miss divergence rather than direct read amplification; no RX570 evidence.",
+    "v11 numerical closure remains backend-internal; CPU-reference bitwise equality and sampling target-distribution proof are absent.",
+    "resident-bank q4.5 kernel measurements are proxy-layout T4 non-target benchmarks, not integrated runtime evidence; Devin2 quality verdict is pending.",
+    "CPU naive q4.5 result is not an optimized-kernel lower bound and must not be used as a blanket impossibility claim.",
+    "cold pager cross-check used the same published prototype/trace, so it validates reproducibility rather than implementation independence."
   ],
   "negative_results": {
     "cpu_moe_cache_relaxation": "segfault at/around first cache-backed MUL_MAT_ID; reverted; not a validated path",
@@ -2484,41 +3100,47 @@
     "cross_shape_batch_invariance": "default same-mode full logits mismatch across batch shapes; root causes now localized and bounded CPU exact mode passes ub1/2/4/8/16/32 plus long136 ub32/64 with default-off controls. Vulkan/RX570 cross-batch proof remains absent.",
     "packed_qsa_ub64": "CPU packed-vs-dense long136 is byte-identical at ub8/ub32 but diverges at ub64; disable tiled-FA control makes dense/packed ub64 byte-identical, localizing mismatch to tiled FA numerical path. Packed remains default OFF",
     "force_mmid_performance": "force tiled MMID restores bounded bitwise ub8/ub32 invariance but measured single-run 2.23x slower batch1 greedy decode and 1.64x slower long136 prefill; rejected as speed candidate, retained only as default-off diagnostic control",
-    "vulkan_cross_shape_batch_invariance": "T4 Vulkan polarislike streamed long136 ub8-vs-ub32: greedy IDs match but all compared full logits differ, max abs up to 1.804; no target-backend exact speculative verification proof"
+    "vulkan_cross_shape_batch_invariance": "historical default/v10 negative: T4 Vulkan polarislike streamed long136 ub8-vs-ub32 mismatched; v11 generalized dense-MM decomposition now passes bounded tiny/long/multi-domain bitwise controls, so this negative is superseded only for those bounded GPU-resident controls, not RX570 or sampling",
+    "vulkan_v11_cross_backend_exact_reference": "FAIL negative boundary: v11 is internally batch-invariant but tiny Vulkan polarislike full logits differ from CPU reference 248320/248320 and greedy IDs diverge after second token",
+    "resident_bank_dense_scan_wall": "exact ledger: current batch1 logical scan 2.108 GiB/token, dense resident 1.777 GiB vs experts 0.433 GiB; expert bank alone insufficient for 1.1-1.6 GiB/token effective scan target",
+    "q45_fp32_activation_kernel": "T4 fp32-activation q4.5 proxy only 53.57 tok/s expert-only upper bound batch1, below 100 before dense/output/state; dtype-sensitive fp16xfp16 is faster but not exactness-preserving",
+    "v11_decode_byte_increase": "localized as consistent with expert routing/cache-miss divergence: output text identical but expert selections diverged during prefill; cache sim brackets measured delta; not direct per-read amplification",
+    "q45_portable_fp32_vulkan": "T4 Vulkan fp32 q4.5 proxy upper bound 61.49 tok/s expert-only, below 100 before dense/output/state; fp16xfp16 faster but dtype-sensitive and quality-unproven"
   },
   "next_independent_work": [
-    "native RX570/Windows validation only under coordinator exclusive lease using RX570_TARGET_RECIPE.md, including fixed split value sensitivity",
-    "localize tiny ub1 single-token incremental/prefill mismatch outside FA/GDN/qtok using intermediate captures",
-    "validate sampling target-distribution preservation beyond fixed-seed bounded controls",
-    "continue strict execution-cost breakthrough; exactness and prefill gains do not reduce ~122-148 MB/token expert traffic",
-    "measure longer-context fixed split performance/quality tradeoff and choose a documented fixed value for target hardware"
+    "wait for Devin2 trained resident-bank quality verdict before integrating packed bank; if PASS, implement exact final-layout kernel correctness tests rather than proxy",
+    "reduce/restructure dense backbone and output-head active scan; exact ledger shows expert-only optimization cannot reach 1.1-1.6 GiB/token",
+    "cross-check final cold-pager layout after Devin3 precision-untying refactor; current independent reproduction matches published O_DIRECT numbers exactly",
+    "expose actual MoE cache slot/miss counters in runtime logs so future byte deltas do not require reconstructed slot counts",
+    "native RX570/Windows validation only under coordinator exclusive lease using RX570_TARGET_RECIPE.md",
+    "continue strict execution-cost breakthrough; v11 exactness/prefill gains do not reduce ~122-148 MB/token physical expert traffic"
   ],
   "cloud_resources": {
-    "timestamp_utc": "2026-12-13T05:45:07Z",
+    "timestamp_utc": "2026-12-13T07:26:55Z",
     "cpu": {
       "count": 32,
       "loadavg": [
-        0.35302734375,
-        0.677734375,
-        0.86376953125
+        0.23486328125,
+        0.21240234375,
+        0.2509765625
       ],
       "model": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz"
     },
     "ram": {
       "total_bytes": 135065149440,
-      "available_bytes": 131093704704,
-      "free_bytes": 83427708928
+      "available_bytes": 130984054784,
+      "free_bytes": 74825273344
     },
     "disk_root": {
       "total_bytes": 532608356352,
-      "free_bytes": 441708249088
+      "free_bytes": 437286154240
     },
     "gpu": {
       "present": true,
       "model": "Tesla T4",
-      "vram_total_mib": 15360,
-      "vram_used_mib": 212,
-      "utilization_percent": 2
+      "vram_total_mib": 15360.0,
+      "vram_used_mib": 212.0,
+      "utilization_percent": 0.0
     },
     "active_jobs_processes": [],
     "billing_quota_mode": "existing free cloud VM; no new sessions/paid resources/quota bypass; exact billing counters unavailable in VM"
@@ -2542,10 +3164,50 @@
     }
   },
   "patch": {
-    "path": "runtime/boom_final/patches/llama-pr67-worker-vulkan-batchinvariance-v10.patch",
-    "sha256": "d1251311d3abfffd1c194537978694b4676dfd9a9b7c02994b1b72a1dc204511",
+    "path": "runtime/boom_final/patches/llama-pr67-worker-vulkan-batchinvariance-v11.patch",
+    "sha256": "91feebb572011cc6624db1d2b00fd443facabcce473f4174e4ec75991a88ac36",
     "apply_reverse": "PASS isolated apply/reverse on constructed canonical prefile",
     "default": "OFF",
-    "note": "v10 diagnostic exactness control; bounded ub8/ub32 validation uses GGML_VK_BATCH_INVARIANT_MM, GGML_VK_FORCE_MUL_MAT_VEC_ID and GGML_VK_FA_FIXED_SPLIT_K=4. v9 remains required for reference-compatible CPU mode."
+    "note": "v11 diagnostic exactness control; supersedes/replaces v10 as a full diff from the same canonical prefile, do not apply both. Bounded validation uses GGML_VK_BATCH_INVARIANT_MM, GGML_VK_FORCE_MUL_MAT_VEC_ID and GGML_VK_FA_FIXED_SPLIT_K=4. v11 generalizes fixed-order one-column dense vector matmul dispatch to batched multi-column shapes missed by v10. v9 remains required for reference-compatible CPU mode."
+  },
+  "measured_results": {
+    "moe_cache_stats_v12": {
+      "status": "PASS_BOUNDED_DIAGNOSTIC_DEFAULT_OFF",
+      "patch_sha256": "48302d09027c81a4701aebd5bd5f7a4d239bef62c40fb7405ceed55feefda9a9",
+      "summary_sha256": "dbd28ea6d168847a799b8eebb386558884d93a94e38773e226545c94ad8c3cc5",
+      "interface": "LLAMA_MOE_CACHE_STATS_JSON=<path>, default off",
+      "n_slots_control": 793,
+      "n_slots_fixed": 793,
+      "miss_delta": 8,
+      "logical_streamed_delta_bytes": 10813440,
+      "expert_pair_bytes": 1351680,
+      "decode_process_read_delta_bytes": 10821632,
+      "conclusion": "direct counters confirm +8 expert-pair cache misses; not fixed-kernel read amplification",
+      "limitations": "aggregate prefill+decode counters; logical stream bytes are not physical bytes; cloud Linux/T4 only"
+    },
+    "rowfast_q45_vulkan_followup": {
+      "status": "BOUNDED_PASS_EXECUTABLE_PROXY_NOT_PRODUCTION",
+      "summary_sha256": "2ed9f7df2522d89879cfbdd2273516ad7fb1bf3e79bbd88c6e275dfcec96e7b6",
+      "matrix_sha256": "d2105b3ab27ebd33b236a2cc1f671613957f98c6a1697c11ca1a2625130c90da",
+      "best_batch1_up_gate_us": 5.433,
+      "best_batch1_down_us": 3.631,
+      "sustained_up_gate_us": 5.392,
+      "sustained_down_us": 4.848,
+      "sustained_expert_only_upper_bound_tok_s": 399.8208802456499,
+      "spot_max_rel_err": 7.6834e-07,
+      "spot_max_abs_err": 1.3836e-06,
+      "gpu_utilization_longrun": {
+        "samples": 436,
+        "gpu_util_mean_pct": 71.87385321100918,
+        "gpu_util_median_pct": 100,
+        "gpu_util_max_pct": 100,
+        "gpu_util_mean_nonzero_pct": 91.09593023255815,
+        "memory_util_mean_pct": 51.75917431192661,
+        "memory_used_mib_max": 809,
+        "power_w_max": 71.4
+      },
+      "layout": "same 18B/group-row budget, row-fast u32 chunk order; fp32 activations; no reduction barriers",
+      "limitations": "synthetic Vulkan/T4 microbenchmark only; not RX570; no trained student quality or full model wall; dense scan remains dominant"
+    }
   }
 }

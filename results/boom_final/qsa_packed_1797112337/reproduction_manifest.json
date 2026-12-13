@@ -1,63 +1,89 @@
 {
- "commands": {
-  "bench": "test-qsa-packed-bench <model> <ctx_tokens> <decode_steps> <threads>",
-  "build": "cmake --build <builddir> -j --target llama-completion test-qsa-compact test-qsa-memory-scaling test-qsa-packed test-qsa-packed-bench test-qsa-shift test-qsa-streaming-topk test-llama-context",
-  "capture": "QWEN_CAPTURE_DIR=<dir> QWEN_CAPTURE_NAMES=qsa_qcur,qsa_kcur,qsa_vcur QWEN_CAPTURE_MAX_RECORDS=100 llama-perplexity -m <model> -f input.txt --ctx-size 2048 --batch-size 2048 --ubatch-size 2048 --chunks 1 -t 16 --threads-batch 16 (requires coordinator-owned capture-hook patch llama-perplexity-capture-injection-hook.patch, NOT in canonical diff)",
-  "capture_screen": "python3 runtime/boom_final/tools/captured_kvq_compressed_screen.py --export --capture-dir <dir> --output-dir <out> --block-size 64; python3 runtime/boom_final/tools/captured_kvq_compressed_screen.py --data <out> --output screen.json --positions 256 512 1024 1536 2046 --top-blocks 4 8 16 --tail-blocks 2 --jobs 16",
-  "concurrent": "test-qsa-concurrent <model> <ctx_tokens> <n_seq> <decode_steps> <threads>",
-  "concurrent_8192": "test-qsa-concurrent <model> 8192 10 12 8",
-  "memory_probe": "test-qsa-memory-scaling --model <model> --ctx-seq <n> --n-seq <s> --n-ubatch 512 (LLAMA_QSA_PACKED_DISABLE=1 for dense control)",
-  "packed_test": "test-qsa-packed <model>",
-  "regression": "python3 runtime/boom_final/tools/qsa_regression_suite.py --llama-build <builddir> --model <model> --output out.json --threads 16"
- },
- "generated_utc": "2026-12-12T22:20:00Z",
- "handoff_validator": "valid=true on qsa_packed_handoff.json",
- "model": {
-  "note": "synthetic random weights; derived from qwen4exp-moe.gguf d1f9ff89e930b01952b7b80b7c80737a6f768472e70c0267f8e1d86dc1c522fb by rewriting only metadata qwen4exp.attention.indexer.top_k to 2048",
-  "path": "/tmp/boom-test-models/qwen4exp-moe-topk2048.gguf",
-  "sha256": "c597524683ee908ba2aed9636d6e85efe87c194ba780cc09e2f3c37edbeb5742",
-  "size_bytes": 19240928
- },
- "patches": {
-  "full": {
-   "apply_check": "PASS on pristine pinned tree",
-   "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
-   "sha256": "783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
-   "size_bytes": 264393
+  "commands": {
+    "bench": "test-qsa-packed-bench <model> <ctx_tokens> <decode_steps> <threads>",
+    "build": "cmake --build <builddir> -j --target llama-completion test-qsa-compact test-qsa-memory-scaling test-qsa-packed test-qsa-packed-bench test-qsa-shift test-qsa-streaming-topk test-llama-context",
+    "capture": "QWEN_CAPTURE_DIR=<dir> QWEN_CAPTURE_NAMES=qsa_qcur,qsa_kcur,qsa_vcur QWEN_CAPTURE_MAX_RECORDS=100 llama-perplexity -m <model> -f input.txt --ctx-size 2048 --batch-size 2048 --ubatch-size 2048 --chunks 1 -t 16 --threads-batch 16 (requires coordinator-owned capture-hook patch llama-perplexity-capture-injection-hook.patch, NOT in canonical diff)",
+    "capture_screen": "python3 runtime/boom_final/tools/captured_kvq_compressed_screen.py --export --capture-dir <dir> --output-dir <out> --block-size 64; python3 runtime/boom_final/tools/captured_kvq_compressed_screen.py --data <out> --output screen.json --positions 256 512 1024 1536 2046 --top-blocks 4 8 16 --tail-blocks 2 --jobs 16",
+    "concurrent": "test-qsa-concurrent <model> <ctx_tokens> <n_seq> <decode_steps> <threads>",
+    "concurrent_8192": "test-qsa-concurrent <model> 8192 10 12 8",
+    "memory_probe": "test-qsa-memory-scaling --model <model> --ctx-seq <n> --n-seq <s> --n-ubatch 512 (LLAMA_QSA_PACKED_DISABLE=1 for dense control)",
+    "packed_test": "test-qsa-packed <model>",
+    "regression": "python3 runtime/boom_final/tools/qsa_regression_suite.py --llama-build <builddir> --model <model> --output out.json --threads 16"
   },
-  "incremental_compact_packed": {
-   "apply_check": "PASS on tree with integration-base full patch applied",
-   "path": "runtime/boom_final/patches/llama-qsa-compact-packed-runtime.patch",
-   "sha256": "61a21c15081c4dfae9325c6cf2093ffca19c36e83bf879b8fa39e3385b6127eb",
-   "size_bytes": 95363
+  "generated_utc": "2026-12-12T22:20:00Z",
+  "handoff_validator": "valid=true on qsa_packed_handoff.json",
+  "model": {
+    "note": "synthetic random weights; derived from qwen4exp-moe.gguf d1f9ff89e930b01952b7b80b7c80737a6f768472e70c0267f8e1d86dc1c522fb by rewriting only metadata qwen4exp.attention.indexer.top_k to 2048",
+    "path": "/tmp/boom-test-models/qwen4exp-moe-topk2048.gguf",
+    "sha256": "c597524683ee908ba2aed9636d6e85efe87c194ba780cc09e2f3c37edbeb5742",
+    "size_bytes": 19240928
+  },
+  "patches": {
+    "full": {
+      "apply_check": "PASS on pristine pinned tree",
+      "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+      "sha256": "783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
+      "size_bytes": 264393
+    },
+    "incremental_compact_packed": {
+      "apply_check": "PASS on tree with integration-base full patch applied",
+      "path": "runtime/boom_final/patches/llama-qsa-compact-packed-runtime.patch",
+      "sha256": "61a21c15081c4dfae9325c6cf2093ffca19c36e83bf879b8fa39e3385b6127eb",
+      "size_bytes": 95363
+    }
+  },
+  "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+  "schema": "qwen4boom.reproduction-manifest.v1",
+  "validation_results": {
+    "concurrent_10x2048": "REAL populated execution (not allocation probe): dense step mean 14.3ms vs packed 20.9ms per 10-token step (8 threads cloud Xeon); packed prefill RSS delta lower (43.7MB vs 50.3MB)",
+    "packed_controls": {
+      "bitwise": "0/128",
+      "copy_max_abs": 1.02445483e-06,
+      "logits_max_abs": 1.25169754e-06,
+      "mixed_max_abs": 2.14576721e-06,
+      "rollback_max_abs": 1.44634396e-06
+    },
+    "packed_crossover_10x8192": "RETRACTED: did not survive repetition; see handoff concurrent_8192x10_repetitions",
+    "pytest": {
+      "captured_kvq_screen": 1,
+      "compressed_retrieval": 4,
+      "status": "5/5 pass"
+    },
+    "quantized_q4km": "naive quantize fails both paths; norm*=F32 recipe runs end-to-end; straight logits 2.2e-8, copy/mixed ~2.8e-5 slightly above F32 tolerance \u2014 fp-ordering noise vs bug unresolved",
+    "regression_final": "12/12 PASS sha256 590c86802b54151e4982de2628d4c03a2f28d22b49b833ab27de7c957b109032",
+    "regression_suite": {
+      "sha256": "90574ffabf0757a8c085df97803dcc9924ed8260353b85f945f5ddbfbe7c7f3c",
+      "status": "PASS_SYNTHETIC_CPU_REGRESSION_NOT_RUNTIME_OR_TARGET_PROOF",
+      "tests": 12
+    },
+    "rollback_characterization": "RESOLVED bitwise-exact within last-ubatch snapshot coverage; cross-ubatch fails closed; MTP speculative rollback supported configuration; see rollback_interface_contract.json",
+    "rollback_max_api": "llama_memory_seq_rollback_max implemented; probe-validated in all 8 dense/packed scenarios",
+    "rollback_q4km": "rollback bitwise-exact 128/128 in all working scenarios on quantized q4km-normf32 model too; same interface contract"
+  },
+  "post_final_increments": {
+    "indexer_type_untying": {
+      "patch": "llama_indexer_type_untying.patch",
+      "sha256": "3f0ae2f5158c737538c3b49797ad9344e324b3779ae13d0236d99deb7b756b34",
+      "applies_on": "final full patch tree",
+      "validation": "qsa_regression_suite_postuntying.json PASS; ABI note: llama_context_params field addition requires full rebuild of all binaries"
+    },
+    "cold_pager": {
+      "contract": "cold_pager_layout_contract.json",
+      "correction": "cold_pager_real_indexer_correction.json",
+      "measurements": [
+        "cold_pager_measurements.jsonl",
+        "cold_pager_real_indexer_measurements.jsonl"
+      ],
+      "traces": [
+        "pool_access_trace.bin (oracle, obsolete)",
+        "pool_access_trace_real_indexer.bin (real indexer, current)"
+      ],
+      "source": "cold_pager_prototype.cpp",
+      "coordinator_p0_correction": "ALL cache-byte results invalid as usable cache evidence; see COLD_PAGER_P0_AUDIT.json. Trace files retained only as audit evidence, not reproducible measurements."
+    },
+    "ring": "raw_ring_semantics_harness.cpp PASS 12/12 is semantic smoke only, NOT semantics-level production proof: same positional keys across sequences, no divergent-tail isolation, tolerance not bitwise, weak capacity checks; runtime integration not implemented.",
+    "backend": "packed_qsa_backend_coverage.json + packed_qsa_transfer_cost.json - CPU-only boundary, transfer cost quantified",
+    "selection_quality": "sparse_top64_selection_eval.json - cosine 0.80 / coverage 31% on diffuse capture (honest negative)",
+    "coordinator_p0_correction": "Owner/coordinator audit supersedes optimistic wording in this manifest: no cold-pager cache reduction claim is reproducible or valid until corrected payload-delivering implementation, exact provenance, fault injection and independent cross-check exist."
   }
- },
- "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
- "schema": "qwen4boom.reproduction-manifest.v1",
- "validation_results": {
-  "concurrent_10x2048": "REAL populated execution (not allocation probe): dense step mean 14.3ms vs packed 20.9ms per 10-token step (8 threads cloud Xeon); packed prefill RSS delta lower (43.7MB vs 50.3MB)",
-  "packed_controls": {
-   "bitwise": "0/128",
-   "copy_max_abs": 1.02445483e-06,
-   "logits_max_abs": 1.25169754e-06,
-   "mixed_max_abs": 2.14576721e-06,
-   "rollback_max_abs": 1.44634396e-06
-  },
-  "packed_crossover_10x8192": "RETRACTED: did not survive repetition; see handoff concurrent_8192x10_repetitions",
-  "pytest": {
-   "captured_kvq_screen": 1,
-   "compressed_retrieval": 4,
-   "status": "5/5 pass"
-  },
-  "quantized_q4km": "naive quantize fails both paths; norm*=F32 recipe runs end-to-end; straight logits 2.2e-8, copy/mixed ~2.8e-5 slightly above F32 tolerance \u2014 fp-ordering noise vs bug unresolved",
-  "regression_final": "12/12 PASS sha256 590c86802b54151e4982de2628d4c03a2f28d22b49b833ab27de7c957b109032",
-  "regression_suite": {
-   "sha256": "90574ffabf0757a8c085df97803dcc9924ed8260353b85f945f5ddbfbe7c7f3c",
-   "status": "PASS_SYNTHETIC_CPU_REGRESSION_NOT_RUNTIME_OR_TARGET_PROOF",
-   "tests": 12
-  },
-  "rollback_characterization": "RESOLVED bitwise-exact within last-ubatch snapshot coverage; cross-ubatch fails closed; MTP speculative rollback supported configuration; see rollback_interface_contract.json",
-  "rollback_max_api": "llama_memory_seq_rollback_max implemented; probe-validated in all 8 dense/packed scenarios",
-  "rollback_q4km": "rollback bitwise-exact 128/128 in all working scenarios on quantized q4km-normf32 model too; same interface contract"
- }
 }

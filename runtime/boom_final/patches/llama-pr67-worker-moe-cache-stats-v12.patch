@@ -1,0 +1,74 @@
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -426,6 +426,7 @@
+     float    cpu_share = 0.0f;
+     uint32_t cpu_share_q = 0; // cpu_share in 1/65536, integer so that a simulator can reproduce the rounding
+     int32_t  n_zero    = 0; // zero slots per group
++    std::string stats_json_path;
+ 
+     // LLAMA_MOE_CACHE_TRACE: the selected experts of each slot lookup, for a simulator of the cache
+     FILE * trace = nullptr;
+@@ -440,6 +441,9 @@
+ 
+     impl(const llama_model & model, bool no_alloc, const std::vector<ggml_backend_t> & backends, const std::vector<ggml_backend_buffer_type_t> & bufts, size_t size, float cpu_share) :
+             model(&model), n_expert_used(model.hparams.n_expert_used_max()), layers(model.layers.size()), cpu_share(std::clamp(cpu_share, 0.0f, 1.0f)) {
++        if (const char * path = getenv("LLAMA_MOE_CACHE_STATS_JSON"); path != nullptr && *path != '\0') {
++            stats_json_path = path;
++        }
+         for (size_t i = 0; i < backends.size(); ++i) {
+             const auto dev_type = ggml_backend_dev_type(ggml_backend_get_device(backends[i]));
+             if (dev_type == GGML_BACKEND_DEVICE_TYPE_GPU || dev_type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+@@ -852,6 +856,7 @@
+     }
+ 
+     ~impl() {
++        write_stats_json();
+         log_stats();
+         if (trace != nullptr) {
+             fclose(trace);
+@@ -1098,6 +1103,45 @@
+         return true;
+     }
+ 
++    void write_stats_json() const {
++        if (stats_json_path.empty()) {
++            return;
++        }
++        FILE * f = fopen(stats_json_path.c_str(), "w");
++        if (f == nullptr) {
++            LLAMA_LOG_WARN("%s: failed to open MoE cache stats JSON %s\n", __func__, stats_json_path.c_str());
++            return;
++        }
++        auto stats_json = [&f](const char * name, const stats & st) {
++            fprintf(f, "\"%s\":{\"hits\":%zu,\"misses\":%zu,\"cpu_misses\":%zu,\"uploaded_or_copied_bytes\":%zu}", name, st.hits, st.misses, st.cpu, st.bytes);
++        };
++        fprintf(f, "{\"schema\":\"qwen4boom.moe-cache-stats.v1\",\"n_expert_used\":%d,\"cpu_share\":%.9g,\"n_zero\":%d,", n_expert_used, cpu_share, n_zero);
++        fprintf(f, "\"streamed_experts\":{\"read_requests\":%llu,\"logical_read_bytes\":%llu},", (unsigned long long) stream_read_requests, (unsigned long long) stream_read_bytes);
++        fprintf(f, "\"stats\":{");
++        stats_json("ubatch_le_8", stats_small);
++        fprintf(f, ",");
++        stats_json("ubatch_gt_8", stats_large);
++        fprintf(f, ",");
++        stats_json("large_batch_copy", stats_copy);
++        fprintf(f, "},\"groups\":[");
++        for (size_t ig = 0; ig < groups.size(); ++ig) {
++            const group & g = groups[ig];
++            if (ig != 0) {
++                fprintf(f, ",");
++            }
++            fprintf(f, "{\"device\":%d,\"n_layers\":%zu,\"n_slots\":%d,\"n_expert\":%d,\"expert_tensor_bytes\":[", g.id, g.layers.size(), g.n_slots, g.ref.empty() ? 0 : (int) g.ref[0]->ne[2]);
++            for (size_t ip = 0; ip < g.ref.size(); ++ip) {
++                if (ip != 0) {
++                    fprintf(f, ",");
++                }
++                fprintf(f, "%llu", (unsigned long long) g.ref[ip]->nb[2]);
++            }
++            fprintf(f, "]}");
++        }
++        fprintf(f, "]}\n");
++        fclose(f);
++    }
++
+     void log_stats() const {
+         auto log = [](const char * name, const stats & st) {
+             const size_t n = st.hits + st.misses;

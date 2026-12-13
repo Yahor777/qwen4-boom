@@ -1,0 +1,68 @@
+{
+ "schema": "qwen4-boom.student-rollout-pilot.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "status": "controls completing; dense8192 pending \u2014 will update",
+ "experiment": {
+  "question": "can a compressed student replacing routed MoE in 3 adjacent layers (0-2) recover composite function when trained end-to-end rollout (not teacher-forced)?",
+  "setup": "layers 0-2 adjacent chain; student MoE outputs chain through blocks, attention frozen at teacher (documented approximation); loss chain-end accumulated delta relL2 + 0.2 per-layer anchor; train 16640 rows / val 4608 rows, document-level split; BF16 teacher reference precomputed from extracted experts with captured routing",
+  "bytes": "analytic packed: bank16 q4.5 = 28.3MB/layer vs BF16 experts 1.6GB/layer (98% reduction); dense comparators byte-matched"
+ },
+ "results": {
+  "bank16_rollout": {
+   "val_chain_relL2sq": 0.31,
+   "best_step": 1000,
+   "train_chain": 0.021,
+   "note": "overfit gap 15x"
+  },
+  "bank16_teacherforced": {
+   "val_chain_relL2sq": 0.31,
+   "note": "IDENTICAL to rollout \u2014 exposure-bias correction gives nothing; binding constraint is capacity/data not training distribution"
+  },
+  "dense2048_rollout_bytematched": {
+   "val_chain_relL2sq": 0.41,
+   "note": "bank+routing BEATS flat dense at equal bytes \u2014 first positive architecture result"
+  },
+  "bank16_randominit": {
+   "val_chain_relL2sq": 0.31,
+   "note": "identical to freqinit \u2014 expert-weight init irrelevant; bank is free modular mixture, NOT compressed expert library"
+  },
+  "router_behavior": {
+   "entropy": "1.33/1.39 near-uniform",
+   "residual_contribution": 0.0,
+   "note": "input-dependent routing collapses toward uniform; always-on residual unused"
+  },
+  "per_row_tails": {
+   "val_median": 0.269,
+   "val_p90": 0.948,
+   "val_p99": 1.391,
+   "train_mean": 0.025,
+   "note": "heavy tail \u2014 worst val rows at ablation level"
+  },
+  "per_doc_tails": {
+   "val_english": 0.68,
+   "val_russian": 0.52,
+   "val_polish": 0.45,
+   "val_python": 0.16,
+   "train_all": "0.012-0.015",
+   "note": "natural language generalizes worst \u2014 reproduces program-wide rare-tail pattern"
+  }
+ },
+ "interpretation": {
+  "positive": "modular routed student architectures beat flat dense at equal bytes \u2014 the first positive result in the compression program; routing structure adds value even near-uniform",
+  "negative": "absolute quality insufficient: ~56% relative composite error per 3-layer window, compounding over 40 layers hopeless at this level; generalization gap is the binding constraint, not optimization; exposure-bias correction (owner priority) measured NULL",
+  "scaling_question": "whether more data (captures are only 16.6K rows/layer) or capacity allocation fixes generalization is THE open question; memorization regime suggests data volume matters"
+ },
+ "evidence_boundary": "rollout is MoE-block-chain approximation with frozen attention, NOT full-model forward; no downstream PPL/KLD; analytic byte accounting not exact-packed; fp16 training compute",
+ "cloud_resources": {
+  "gpu_util_mean_pct": 90,
+  "gpu_mem_peak_mib": 5435,
+  "ram_free_gb": 121,
+  "disk_free_gb": 68
+ },
+ "replication": {
+  "scripts": "work/devin2/rollout_train.py rollout_lib.py rollout_analyze.py",
+  "weights": "work/devin2/rollout_*.weights.pt",
+  "data": "pilot/teacher_out_L{0,1,2}.pt + capture/doc*"
+ }
+}

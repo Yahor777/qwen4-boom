@@ -409,3 +409,86 @@ Addendum 05:44 UTC: the same fixed-mode GPU-resident control is bitwise PASS for
 Addendum 05:42 UTC: fixed split-K is sufficient; fully disabling split-K is not required in the bounded controls. With `GGML_VK_FA_FIXED_SPLIT_K=4`, long136 and EN/code/RU/math ub8-vs-ub32 remain bitwise PASS. This is the preferred diagnostic because it preserves a bounded parallel split reduction with shape-independent fixed order. Tiny ub1-vs-ub4 remains unresolved: ub2/ub4/ub8 are bitwise identical, but ub1 diverges even with FA/GDN CPU fallback or qtok-fold disable, so the residual is outside those tested explanations.
 
 Addendum 05:52 UTC — bounded execution cost of the exact control. In four repeated cloud/T4 server probes (control,fixed,fixed,control; 16 accepted completion tokens each), fixed MM + fixed FA split-K=4 reduced mean TTFT/prefill from `20.213 s` to `16.113 s` (`1.254x`), with identical prefill and decode storage-attributed bytes and byte-identical output content hashes. Decode-after-TTFT changed only from mean `2.762` to `2.863` accepted tok/s and the later control overlaps the fixed range, so no decode speedup is claimed. Decode remains storage-bound (`1,827,634,176 B` for 15 post-TTFT tokens, about `121.8 MB/token`) and strict 100 tok/s remains FAIL. This is non-target evidence only.
+
+Addendum 05:55 UTC — tiny ub1 residual localized further. Forcing dense Vulkan `MUL_MAT` to CPU (`GGML_VK_DISABLE_DENSE_MM=1`) makes tiny ub1-vs-ub4 bitwise PASS. Therefore the current fixed-MM vector decomposition is sufficient for bounded ub2+ long/multi-domain controls but not sufficient for the ub1 incremental/prefill boundary; residual tiny divergence is in dense Vulkan matmul execution, not FA/GDN/qtok. CPU dense-MM fallback is diagnostic only and not a performance/acceptance solution.
+
+Addendum 06:05 UTC — v11 generalized dense-MM decomposition (v11 supersedes/replaces v10; do not apply both). Root cause of the tiny ub1 residual was the scope of v10: per-column vector decomposition handled `ne11>1` only when `ne12*ne13==1`; dense matmul shapes with simultaneous multi-column and batched dimensions still used tiled matmul in ub>1, while ub1 used vector execution. v11 keeps the same default-off diagnostic mode but generalizes one-column fixed-order vector dispatch to those batched shapes. Bounded validation on Vulkan polarislike T4: tiny forced logits bitwise PASS across ubatch 1/2/4/8/16/32 with zero mismatches, long136 ubatch 8/16/32 fixed-split4 regression remains bitwise PASS with zero mismatches, and bounded EN/code len15, RU len18, math len26 ub8-vs-ub32 controls are bitwise PASS. This is backend-internal batch invariance, not CPU-reference equality, not sampling-quality proof, not RX570 proof, and not a performance claim; v11 performance cost is unmeasured and the earlier v10 speedup result must not be carried over. Final v11 patch omits the temporary debug-only print block used to confirm that no dense `MUL_MAT` fell back to tiled execution in the tiny probe.
+
+Addendum 06:10 UTC — v11 bounded performance control. Four ordered Linux/T4 server probes (control,fixed,fixed,control; 54-token coding prompt; 16 accepted tokens each) give mean TTFT/prefill 31.595 s control vs 23.226 s v11 fixed split4, ratio 1.360x, with identical output content hashes. Decode remains far below strict target: 2.278 vs 2.358 accepted tok/s mean, overlapping and not a reliable improvement. Fixed v11 storage-attributed decode bytes are 2,485,044,224 B vs 2,474,222,592 B control (+0.437%), so byte neutrality is not claimed. This is non-target T4 evidence only and does not change strict FAIL.
+
+## Morning continuation closure: numerical controls, active ledger, packed q4.5 feasibility (2026-12-13 06:45 UTC)
+
+### v11 numerical closure
+
+Artifact: `current_pr67_qsa/v11_numerical_closure/vulkan_v11_numerical_closure_summary.json` sha256 `4de985026c9f4ccd0b8be9235fcadac8da40f4f7687cb6e3f26e0eea6a028c02`.
+
+- Fixed-seed bounded sampling control PASS internally: seeds `123/456/789`, temperature `0.8`, top-k `40`, top-p `0.9`, 8 generated tokens, stdout+tokens equal across ubatch `1/4/8`. This is not statistical target-distribution proof.
+- Tiny greedy incremental/prefill control PASS internally for ubatch `1/4/8`: fresh prefix plus first 4 generated token IDs reproduces expected suffix exactly.
+- Vulkan/streamed rollback harness now runs within explicit max_batch32 support boundary after harness generalization (`QSA_ROLLBACK_NGL/DIO/MOE_CACHE_MIB`, batch/ubatch32, `n_rs_seq=30`). In-coverage rollback30 redecode logits are bitwise `128/128` vs straight-through in both dense and packed modes; out-of-coverage rollback requests fail closed. This is bounded rollback evidence, not application-level speculative rollback proof.
+- Cross-backend exact-reference boundary is explicitly negative: CPU reference tiny raw generated IDs `[20,271,40,2688]` vs Vulkan polarislike `[20,271,17,10]`; all `248320/248320` captured logits differ. Therefore v11 remains backend-internal batch invariance only and is not backend-correctness proof.
+
+### Exact tensor-by-tensor active/placement ledger
+
+Artifacts: `results/boom_final/active_placement_ledger/q3d6_final_active_placement_ledger.json` sha256 `68f216712725e3aa59de983bd8e5fd8e5c25d445212c21fa6c61d7d1b4deba95`, generator sha256 `4b35c21ccc583bfd451560f4926b45ca460e99db552625273286ef245ddf0ccc`.
+
+Current production fallback batch1 decode logical weight scan is `2,209,912,448 B/token` (`2.108 GiB/token`):
+
+- Vulkan0 resident dense/output/router/PLE projection: `1,777,373,696 B/token`;
+- routed experts top8 logical compute scan: `432,537,600 B/token`;
+- token embedding sparse row: `1,152 B/token`;
+- packed PLE full table excluded from scan; measured direct rows are `360.786 logical B/token` and `8,510.984 system-request B/token`.
+
+Placement reconciliation matches runtime buffers closely: Vulkan0 resident `1,777,373,696 B`, Vulkan_Host embedding `286,064,640 B`, CPU_Mapped packed PLE `3,232,072,536 B`, external streamed experts `13,841,203,200 B`. Consequence: even replacing current expert scan by Devin2 bank16 q4.5 `283,115,520 B/scan` leaves total about `1.958 GiB/token`; expert banking alone cannot reach realistic `1.1-1.6 GiB/token` effective scan because dense resident scan dominates. This is exact current-layout accounting, not a blanket impossibility claim for trained representations.
+
+### Resident-bank q4.5 packed GEMV feasibility probe
+
+Artifacts: `results/boom_final/gpu_resident_bank_q45/q45_cuda_matrix_summary.json` sha256 `758b65bde9f5339e796484e766d0dcb7062bbf6eba6227cf39b4aedbc4180517`, decision sha256 `dcd3f7a19ebf16d63c586541f071dfb86fbece4bf23dda3c326e1fffa3fddbfa`.
+
+Using the corrected Devin2 contract (`4 slots x 3 GEMV/token`, up/gate `2048->512`, down `512->2048`, active expert bytes `283,115,520 B/scan`):
+
+- CUDA/T4 q4.5 proxy with fp32 activations: median batch1 `41.215 us` up/gate and `34.234 us` down per matrix; expert-only upper bound `53.57 tok/s`, already below 100 before dense/output/state.
+- dtype-sensitive fp16xfp16 probe: `9.885/12.477 us`; expert-only upper bound `193.82 tok/s`, but maxabs error about `0.00633` on synthetic control and no exactness/quality proof.
+- f16 row-major baseline is faster in wall time (`8.115/8.229 us`) despite 3.55x more bytes, showing unpack/dequant overhead dominates the simple q4.5 kernel.
+- Simple CPU AVX2-autovectorized proxy is catastrophic (`1.45-1.88 tok/s` expert-only batch1), but is not an optimized ggml k-quant kernel and must not be used as a blanket CPU impossibility proof.
+
+Decision: keep as feasibility evidence only. Do not integrate before Devin2 quality PASS and final packed layout. Batch>1 measurements are per verification scan only and are not accepted-token throughput claims.
+
+### Row-fast q4.5 Vulkan follow-up
+
+Artifact: `results/boom_final/gpu_resident_bank_q45/portable_q45_microbench_summary.json` updated sha256 `2ed9f7df2522d89879cfbdd2273516ad7fb1bf3e79bbd88c6e275dfcec96e7b6`; matrix sha256 `d2105b3ab27ebd33b236a2cc1f671613957f98c6a1697c11ca1a2625130c90da`.
+
+A new row-fast packed layout keeps exactly the same `18 B/group-row` q4.5 byte budget but transposes each group's four packed bytes into row-fast `uint32` chunks and stores fp16 scales row-fast. The resulting thread-per-output-row Vulkan fp32 kernel uses shared activations, coalesced weight loads and no reduction barriers. On synthetic random matrices on Vulkan/T4, batch1 at workgroup256 measures `5.433 us` up/gate and `3.631 us` down per matrix in the 128-matrix control, versus row-major fp32 `39.58/22.48 us`; expert-only upper bound becomes `431.12 tok/s` rather than `61.49 tok/s`. A longer sustained 1024-matrix x 1000-iteration control measures `5.392/4.848 us`, still `399.82 tok/s` expert-only. Spot correctness against dequantized CPU reference is max relative error `7.68e-7` / max abs `1.38e-6`. Sampled utilization during the sustained control: 436 samples, GPU utilization median 100%, mean nonzero 91.1%, memory-controller utilization mean nonzero 65.6%, max process-visible device memory 809 MiB. Batch2/4 scan controls are recorded separately and are not accepted-token throughput claims.
+
+This is a significant kernel-feasibility positive, but still not production evidence: synthetic weights/activations, Vulkan/T4 only, no RX570 measurement, no trained student quality, no full dense/output/state/accepted-token wall, and Devin2 quality remains INCONCLUSIVE. It also does not solve the dominant dense resident scan (`1,777,373,696 B/token`); it only makes the smaller resident-bank expert scan computationally plausible if quality passes.
+
+### Cold pager independent reproducibility cross-check
+
+Artifact: `results/boom_final/cold_pager_crosscheck/cold_pager_crosscheck_summary.json` sha256 `54ef745d99506ed435b7f42822dae04c0975b4595c7f618ecae731bf352c8a97`.
+
+Using the PR67-published trace now unblocked in git, an independent Devin4 process/run exactly reproduced Devin3's published O_DIRECT measurements: cache64 packed-perlayer `213,541 B/token`, naive4k `379,628 B/token`, whole-pool coalesced `2,016,772 B/token`; cache256 respectively `54,491/96,874/514,641 B/token`; zero verify errors and negative tests `4/4`. Caveat: this validates reproducibility of the same published prototype/trace, not implementation independence; trace is attention-mass-derived shared across layers and is an upper bound on cross-layer reuse. Cloud Linux only, no Windows/RX570 claim.
+
+Correction after owner/Devin3 audit: those v1 numbers are now reclassified as tag-only LRU simulation, not payload-correct pager evidence, because cache hits were not reverified and the published real-indexer prototype source had stale hardcoded scaling. Devin3 reports corrected pager2 payload-verified numbers around `2.2/2.1 MB/token` slice/whole-pool, roughly 9x worse; do not use the v1 numbers as feasibility evidence. Devin4 adaptive-scaling cross-check concern was confirmed by Devin3. Await/cross-check exact pager2 source+hashes when published.
+
+## v11 decode-byte delta localization, 2026-12-13 morning follow-up
+
+Bounded question: why v11 fixed mode increased storage-attributed decode reads by `10,821,632 B` over control (`2,474,222,592` to `2,485,044,224`, +0.437%) in 16-token server-cost controls.
+
+New evidence in `current_pr67_qsa/v11_moe_cache_trace_analysis/`:
+
+- control/fixed output text hash is identical (`05393e38df77f45b1f047c40a06b17158fc6b38f3056cfe3b4075e1f7984fa71`), so the byte delta is not explained by different output length or visible greedy text.
+- expert-selection traces have same record count but diverge during prefill: first difference record 118, layer 38, id position 55, control expert 62 vs fixed expert 70.
+- in decode, 499/640 token-layer selections identical, 141 differ across 22/40 layers.
+- independent C++ reimplementation of the published MoE cache LRU gives fixed-control +8 expert-pair fills at 790 slots (`10,813,440 B`) and +10 fills at 793 slots (`13,516,800 B`). Measured process delta `10,821,632 B` sits in this range and is only 8 KiB above exactly 8 expert pairs.
+- direct-I/O ledger totals and packed-PLE logical reads were identical control/fixed, so this is not evidence of per-read amplification by v11 or changed GGUF/PLE logical layout.
+
+Interpretation: the increase is consistent with numerical divergence changing expert routing and therefore cache-miss ordering/cold expert fills. It is workload-dependent execution-cost divergence, not a demonstrated fixed-kernel read amplification. Exact cost comparisons of numerically different backends must not treat identical storage bytes as guaranteed even when final greedy text matches.
+
+Artifacts: summary json sha256 `6f805cbd8ea07b4100216da662233cfd44a41b6867910966e7467f265660ec2a`; control trace sha256 `34521381e6eadebce0844e90d6c09944096881aecc83e4affd34af0938debb8f`; fixed trace sha256 `b9e8ee5c7c7df7a914b76cf5774999b7319f6761c01076cc87ae4ceb10dc1518`; cache simulator source sha256 `3741c9aaf1d7bd1b32be4f5309ae2d33e89b4c897852d993da4a06c674e340be`. Limitations: one 54-token EN prompt/16 decode tokens, cloud Linux/T4 only, cache slot count reconstructed rather than directly logged.
+
+## v12 direct MoE cache counters, 2026-12-13 morning follow-up
+
+Patch `runtime/boom_final/patches/llama-pr67-worker-moe-cache-stats-v12.patch` sha256 `48302d09027c81a4701aebd5bd5f7a4d239bef62c40fb7405ceed55feefda9a9` adds default-off `LLAMA_MOE_CACHE_STATS_JSON=<path>` machine-readable cache counters at cache destruction. Forward/reverse patch dry-run and Vulkan CMake build pass; production fallback server smoke writes parseable JSON. It is observability-only and is not enabled in canonical launch.
+
+Direct counter validation artifact: `results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/moe_cache_stats_v12_summary.json` sha256 `dbd28ea6d168847a799b8eebb386558884d93a94e38773e226545c94ad8c3cc5`. For the same control/fixed server-cost runs, actual cache geometry was directly logged as `n_slots=793` both sides. Fixed had exactly +8 `ubatch_le_8` misses and +`10,813,440` streamed logical bytes, exactly `8 x 1,351,680` expert-pair bytes; process-attributed decode reads increased by `10,821,632` B. This replaces reconstructed slot-count evidence with direct runtime counters and confirms cache-miss divergence rather than fixed-kernel read amplification.
+
+Limitations: counters are aggregate prefill+decode unless paired with traces or phase-separated runs; streamed logical bytes are requested bytes, not physical storage bytes; one 54-token EN prompt/16-token decode cloud Linux/T4 validation; no RX570 claim and no strict-gate improvement.

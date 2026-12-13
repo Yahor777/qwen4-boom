@@ -1,0 +1,94 @@
+{
+  "schema": "qwen4-boom.v11-moe-trace-byte-divergence.v1",
+  "date": "2026-12-13",
+  "status": "PASS_BOUNDED_LOCALIZATION__NOT_A_KERNEL_READ_AMPLIFICATION_PROOF",
+  "question": "why v11 fixed-order mode had +0.437% storage-attributed decode bytes over control",
+  "process_io": {
+    "control_decode_read_bytes": 2474222592,
+    "fixed_decode_read_bytes": 2485044224,
+    "delta_bytes": 10821632,
+    "delta_fraction": 0.004373750379205979,
+    "control_prefill_read_bytes": 10140259840,
+    "fixed_prefill_read_bytes": 10140263424
+  },
+  "output_control": {
+    "control_content_sha256": "05393e38df77f45b1f047c40a06b17158fc6b38f3056cfe3b4075e1f7984fa71",
+    "fixed_content_sha256": "05393e38df77f45b1f047c40a06b17158fc6b38f3056cfe3b4075e1f7984fa71",
+    "identical_text": true
+  },
+  "expert_trace": {
+    "records_control": 1032,
+    "records_fixed": 1032,
+    "first_difference": {
+      "record": 118,
+      "layer": 38,
+      "id_pos": 55,
+      "control_expert": 62,
+      "fixed_expert": 70
+    },
+    "decode_token_layer_selections": {
+      "same": 499,
+      "different": 141,
+      "total": 640,
+      "layers_with_differences": 22
+    }
+  },
+  "cache_simulation": {
+    "expert_pair_bytes": 1351680,
+    "slots790_fixed_minus_control_fills": 8,
+    "slots790_fixed_minus_control_fill_bytes": 10813440,
+    "slots793_fixed_minus_control_fills": 10,
+    "slots793_fixed_minus_control_fill_bytes": 13516800,
+    "note": "actual slot count is not directly present in captured server log; measured process delta is within this bounded range and only 8192 B above exact 8 expert pairs"
+  },
+  "interpretation": [
+    "v11 fixed/control routing trajectories diverge during prefill even when final greedy text is identical",
+    "the decode byte increase is consistent with a different expert cache-miss path caused by numerical/routing divergence",
+    "this is not evidence that fixed-order Vulkan matmul directly amplifies each read or changes GGUF/PLE logical reads",
+    "bounded direct-I/O ledger totals and packed-PLE logical reads were identical across control/fixed"
+  ],
+  "limitations": [
+    "single 54-token EN prompt and 16 decode tokens",
+    "cache simulation assumes streamed-expert cpu_share=0 and independent reconstruction of LRU slots",
+    "no RX570/target claim",
+    "not a quality or exactness proof"
+  ],
+  "artifacts": {
+    "cache_sim_slots790.jsonl": {
+      "sha256": "25a71a5265e3d6231d53b3992ae011b78594db873c22776396262b5d0f7e820a",
+      "bytes": 490
+    },
+    "cache_sim_slots793.jsonl": {
+      "sha256": "1aca80bc49d34f9a86b1b2a406a0dc835563d2bfb2b2747896e443fa03aaefe8",
+      "bytes": 490
+    },
+    "control.mctrace.bin": {
+      "sha256": "34521381e6eadebce0844e90d6c09944096881aecc83e4affd34af0938debb8f",
+      "bytes": 104312
+    },
+    "control_execution_cost.json": {
+      "sha256": "034087dee62e4a4f4b2281143c0882b06f3065292a3a07a7f12947eee3217533",
+      "bytes": 7130
+    },
+    "fixed.mctrace.bin": {
+      "sha256": "b9e8ee5c7c7df7a914b76cf5774999b7319f6761c01076cc87ae4ceb10dc1518",
+      "bytes": 104312
+    },
+    "fixed_execution_cost.json": {
+      "sha256": "ef56be510b59e4948de433df02c6c98d89a08dc938eaa59de551a9f6eafd765f",
+      "bytes": 7102
+    },
+    "parse_mctrace.py": {
+      "sha256": "de53c156434f2c79b82e653f7f888c2b70ca82cb75593181a427e5e857b22949",
+      "bytes": 2340
+    },
+    "run_v11_trace_compare.sh": {
+      "sha256": "3724dde95d85bfd2272f738d23c5ab7bba766d0921577bf67d733333143bfcb5",
+      "bytes": 1422
+    },
+    "v11_moe_trace_cache_sim.cpp": {
+      "sha256": "3741c9aaf1d7bd1b32be4f5309ae2d33e89b4c897852d993da4a06c674e340be",
+      "bytes": 5901
+    }
+  }
+}

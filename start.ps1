@@ -55,6 +55,20 @@ if (-not $LlamaServer -or -not (Test-Path $LlamaServer)) {
     throw 'llama-server not found; run .\build.ps1 first or pass -LlamaServer'
 }
 
+$buildInfoPath = Join-Path $BuildDir 'qwen4-boom-build-info.json'
+if (-not (Test-Path $buildInfoPath)) {
+    throw "Canonical build-info manifest missing: $buildInfoPath. Run .\build.ps1; existing unversioned binaries are diagnostic-only and are not accepted."
+}
+$buildInfo = Get-Content -Raw -Encoding UTF8 $buildInfoPath | ConvertFrom-Json
+$expectedPatchSha256 = '783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71'
+if ($buildInfo.pinned_sha -ne '59b716523f1ba73be12a9f0f51eb4c072b7fa523') { throw "Build-info pinned_sha mismatch: $($buildInfo.pinned_sha)" }
+$patchShaOk = ($null -ne $buildInfo.patch_sha256) -and ($buildInfo.patch_sha256.ToLowerInvariant() -eq $expectedPatchSha256)
+if (-not $patchShaOk) { throw "Build-info patch sha256 mismatch: $($buildInfo.patch_sha256)" }
+if (-not $buildInfo.tree_exact_match) { throw 'Build-info does not certify exact canonical runtime tree match; refusing to start an unversioned diagnostic binary.' }
+if (-not $buildInfo.llama_server_sha256) { throw 'Build-info missing llama_server_sha256.' }
+Test-FileSha256 -Path $LlamaServer -Expected $buildInfo.llama_server_sha256 -Label 'llama-server binary vs build-info'
+Write-Output "Canonical runtime source/binary provenance PASS (diagnostic only): patch=$expectedPatchSha256 server_sha256=$($buildInfo.llama_server_sha256)"
+
 $target = Join-Path $WeightsRoot ($profile.target_model -replace '/', [System.IO.Path]::DirectorySeparatorChar)
 $mmproj = Join-Path $WeightsRoot ($profile.mmproj -replace '/', [System.IO.Path]::DirectorySeparatorChar)
 if (-not (Test-Path $target)) { throw "Target model missing: $target. Run .\download.ps1 first." }
@@ -141,7 +155,7 @@ if ($CacheTypeK -ne 'f16' -or $CacheTypeV -ne 'f16') {
 }
 Write-Output "mtp_mode=$(if ($EnableMtp) { $mtpMode } else { 'disabled' }) spec_n_max=$SpecDraftNMax adaptive=$(-not $DisableAdaptiveMtp)"
 Write-Output 'Accepted-token speed is the only valid generation speed measure; rejected speculative drafts are not output.'
-Write-Output 'This is a guarded diagnostic fallback, not RELEASE_GO. Press Ctrl+C for graceful shutdown.'
+Write-Output 'This is a guarded diagnostic fallback, not RELEASE_GO. Physical disk guard max is 3,221,225,472 B/s diagnostic headroom, NOT the strict 100,000,000 B/s acceptance gate. Press Ctrl+C for graceful shutdown.'
 
 if ($AllowUnguarded) {
     Write-Output 'WARNING: running llama-server without the resource guard because -AllowUnguarded was explicitly passed.'
