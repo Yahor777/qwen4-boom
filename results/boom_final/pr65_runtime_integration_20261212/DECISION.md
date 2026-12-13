@@ -500,3 +500,19 @@ Patch `runtime/boom_final/patches/llama-pr67-worker-moe-cache-stats-v12.patch` s
 Direct counter validation artifact: `results/boom_final/pr65_runtime_integration_20261212/moe_cache_stats_v12/moe_cache_stats_v12_summary.json` sha256 `dbd28ea6d168847a799b8eebb386558884d93a94e38773e226545c94ad8c3cc5`. For the same control/fixed server-cost runs, actual cache geometry was directly logged as `n_slots=793` both sides. Fixed had exactly +8 `ubatch_le_8` misses and +`10,813,440` streamed logical bytes, exactly `8 x 1,351,680` expert-pair bytes; process-attributed decode reads increased by `10,821,632` B. This replaces reconstructed slot-count evidence with direct runtime counters and confirms cache-miss divergence rather than fixed-kernel read amplification.
 
 Limitations: counters are aggregate prefill+decode unless paired with traces or phase-separated runs; streamed logical bytes are requested bytes, not physical storage bytes; one 54-token EN prompt/16-token decode cloud Linux/T4 validation; no RX570 claim and no strict-gate improvement.
+
+## Production Vulkan per-op timing and streaming bottleneck, 2026-12-13 follow-up
+
+Artifact: `results/boom_final/production_vulkan_perf/production_vulkan_perf_summary.json` sha256 `49573e43ff5c161441c04792b7c4605d0d3e7611548a95890dae4b4670667342`.
+
+Bounded production-fallback measurements on Linux cloud/T4 with conservative Polaris-like feature disables show a sharper runtime bottleneck decomposition:
+
+- Bounded expert streaming keeps memory low (sampled process RSS about `0.55 GiB`, VRAM about `3 GiB`) but reaches only about `2.2 tok/s` in short batch1 decode runs.
+- Hostcache reaches `11.9-13.6 tok/s`, but touches about `14 GiB` file-backed expert RSS and therefore violates the strict `<=2 GiB` attributable-RAM gate.
+- For the same greedy control, hostcache and streaming have identical MoE cache counters: `6495` hits, `4318` misses, `5.836 GiB` copied/uploaded across a 35-token run. The performance difference is therefore the source of misses (host memory vs direct disk), not a different hit rate.
+- Streamed logical expert reads average about `166.8 MiB/token` in this workload. At `100 tok/s` this alone would be `16.7 GiB/s` before dense/PLE traffic, so the strict `100 MiB/s` physical-byte gate cannot be closed by a small I/O optimization; it requires orders-of-magnitude better reuse or a different compact representation.
+- Steady GPU kernel time measured by the Vulkan perf logger is about `65 ms/token` during streaming and `23.8 ms/token` in hostcache. Production q4_K/q5_K/q6_K Vulkan matvec kernels are materially faster than the simple fp32 q4.5 prototype on several large shapes; the earlier synthetic microkernel wall is therefore not a literal production-kernel forecast, though dense compute remains too slow for `100 tok/s` even before memory effects.
+- An experimental default-off staged-ring upload prototype was negative: about `65.5 ms/token` steady GPU time and `2.00 tok/s` versus `65.0 ms` and `2.21 tok/s` baseline in the paired perf run. Expert fetch remains on the autoregressive critical path; the ring does not solve the dependency structure and is not recommended.
+- A temp1 code-prompt routing trace shows same-layer consecutive top8 overlap mean `0.4489`, exact same top8 in only `0.1665%` of consecutive decode pairs, and mean `54.35` unique experts/layer over the short run. This is weak evidence for exact previous-token prefetching and does not reduce physical bytes by itself.
+
+Instrumentation caveats: perf timestamps required a diagnostic relaxation of an existing Vulkan perf-logger assert in the temporary research tree; no canonical launch flag or default numerics changed. Short cloud/T4 runs are not RX570/Windows evidence, and stdout equality (`sha256 6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d`) is only a fixed greedy text control, not a logits exactness matrix. Strict final gates remain unmet.

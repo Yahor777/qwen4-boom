@@ -1,0 +1,40 @@
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ struct llama_moe_cache::impl {
+     std::vector<uint8_t> stream_stage;
+     size_t stream_stage_size = 0;
++    size_t stream_stage_offset = 0;
++    bool stream_stage_ring = false;
+@@
+             stream_stage.resize(stream_stage_size);
++            stream_stage_ring = getenv("LLAMA_BOOM_STREAM_STAGE_RING") != nullptr;
+@@
+-                        try {
+-                            read_streamed_experts(w, fills[i].expert + (int32_t) done, n_chunk, stream_stage.data());
+-                        } catch (const std::exception & err) {
+-                            throw std::runtime_error(format("streamed expert read failed: %s", err.what()));
+-                        }
+-                        ggml_backend_tensor_set_async(backend, bank, stream_stage.data(), (fills[i].slot + (int32_t) done)*expert_size, n_chunk*expert_size);
+-                        ggml_backend_synchronize(backend);
++                        const size_t chunk_bytes = n_chunk*expert_size;
++                        uint8_t * stage = stream_stage.data();
++                        if (stream_stage_ring) {
++                            const size_t align = 4096;
++                            const size_t aligned_bytes = (chunk_bytes + align - 1)/align*align;
++                            if (stream_stage_offset + aligned_bytes > stream_stage_size) {
++                                ggml_backend_synchronize(backend);
++                                stream_stage_offset = 0;
++                            }
++                            stage += stream_stage_offset;
++                            stream_stage_offset += aligned_bytes;
++                        }
++                        try {
++                            read_streamed_experts(w, fills[i].expert + (int32_t) done, n_chunk, stage);
++                        } catch (const std::exception & err) {
++                            throw std::runtime_error(format("streamed expert read failed: %s", err.what()));
++                        }
++                        ggml_backend_tensor_set_async(backend, bank, stage, (fills[i].slot + (int32_t) done)*expert_size, chunk_bytes);
++                        if (!stream_stage_ring) {
++                            ggml_backend_synchronize(backend);
++                        }
+                         done += n_chunk;
