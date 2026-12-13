@@ -1,0 +1,48 @@
+{
+  "schema": "qwen4boom.cache3072-memory-attribution.v1",
+  "scope": "startup/initialized nospec server, c1024,b8,ub8,parallel1,one sequence,T4 Vulkan diagnostic",
+  "command": "llama-server -m Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf -c 1024 -b 8 -ub 8 -ngl all -t 4 --lazy-mode on --load-mode dio -cmoe --moe-cache-mib 3072 --moe-cache-cpu-share 0.0 --fit off --parallel 1 --cont-batching --no-webui --metrics -v",
+  "measured_process_vram_mib": 4865.0,
+  "components_mib": {
+    "vulkan0_model_buffer_mib": 1695.04,
+    "vulkan0_kv_buffer_first_mib": 20.0,
+    "vulkan0_kv_buffer_second_mib": 3.13,
+    "vulkan0_rs_buffer_mib": 63.09,
+    "vulkan0_moe_cache_mib": 3071.84,
+    "vulkan0_compute_buffer_mib": 5.7083
+  },
+  "component_sum_mib": 4858.808300000001,
+  "unattributed_driver_misc_mib": 6.1916999999994005,
+  "host_memory_buffers_not_vram": {
+    "vulkan_host_model_buffer_mib": 272.81,
+    "cpu_mapped_model_buffer_mib": 2746.64,
+    "vulkan_host_compute_buffer_mib": 0.3345
+  },
+  "strict_vram_contract_mib": 6144,
+  "headroom_using_measured_process_mib": 1279.0,
+  "headroom_using_component_sum_mib": 1285.1916999999994,
+  "measured_startup_process_ram": {
+    "VmHWM_bytes": 766320640,
+    "VmRSS_bytes": 520732672,
+    "RssAnon_bytes": 122265600,
+    "RssFile_bytes": 398467072
+  },
+  "post_request_ram_from_cache3072_probe": {
+    "VmHWM_bytes": 1487409152
+  },
+  "runtime_scaling_evidence": {
+    "kv_plus_rs_plus_compute_mib_at_c1024_one_seq": 91.9283,
+    "kv_linear_scaling_note": "KV measured 23.13 MiB for c1024 one sequence. Linear extrapolation would be about 231.3 MiB for ten c1024 sequences and about 2891 MiB for one 128K-token sequence before any long-context compression/offload mechanism; this artifact does not validate such mechanisms.",
+    "rs_scaling_note": "RS is measured for one sequence and may scale with active sequence count; exact multi-seq allocation was not measured here."
+  },
+  "cache_placement_analysis": {
+    "current_implementation": "MoE cache tensors are allocated with the device backend buffer type; --moe-cache-cpu-share controls CPU computation of misses, not cache placement. There is no existing host/device split placement knob.",
+    "byte_effect": "Moving cache capacity to host memory would not reduce logical expert bytes; host-cache hits still require PCIe transfer to GPU or CPU-side compute. It trades memory placement and latency/bandwidth, not payload bytes.",
+    "ram_constraint": "A full 3072 MiB host cache would exceed the strict 2 GiB attributable RAM contract before model/runtime host memory; partial host caching needs exact implementation and measurement."
+  },
+  "limitations": [
+    "T4 Vulkan diagnostic only; RX570 driver allocator behavior is not measured or inferred.",
+    "No long-context or ten-concurrent-request runtime validation in this artifact.",
+    "Exact process VRAM was sampled with nvidia-smi per-process accounting after startup and matches the sweep maximum."
+  ]
+}
