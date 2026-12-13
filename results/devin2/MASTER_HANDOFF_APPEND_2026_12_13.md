@@ -68,3 +68,8 @@ Exact prompt: audit/test PCA progressive input-order mechanism — methodologica
 
 Results: CLOSED. PCA direction confirmed but magnitude lower under strict train/test (0.73/0.76/0.78 vs coordinator 0.834/0.883/0.918 — flagged possible overfitting). TRUE TRUNCATION catastrophic: hidden relL2sq 0.303/0.235/0.188 at p256/384/512. Rotation does not hurt quantization (positive incidental). Permutation nearly matches PCA at zero cost — moot. Mechanism closed via either truncation-failure or inherited sparsity closure. Artifact INPUT_SUBSPACE_PROGRESSIVE_AUDIT.json sha256 1f68488fe7ede740b396da79176ed900804e5d83d46ad251f6489ac4c987611d.
 
+
+## 2026-12-13 router semantics audit + distillation prep (coordinator prompt 20:50 UTC+1)
+
+Audit: all offline artifacts used UNWEIGHTED expert inputs with mixture weights at output — matching pinned llama.cpp semantics; closures stand, no rerun. Distillation prep: expert-granular row surgery expressible with zero runtime changes (gate_up 1024 rows/expert, down 2048); true bottlenecked factorization blocked on gguf/kernel shapes (runtime dependency); weight-level SVD surrogate available. Minimum battery proposed. Artifact ROUTER_SEMANTICS_AUDIT_DISTILL_PREP.json sha256 359b308ba2caf0b03d3e0afdc2b762c217df476d7e7818bd0a17b5bab12fdb3f.
+
