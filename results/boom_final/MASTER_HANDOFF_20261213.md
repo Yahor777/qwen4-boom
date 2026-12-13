@@ -68,7 +68,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 `
 Required build output: `E:\qwen4-boom-build-paced-v9\qwen4-boom-build-info.json` must contain the two patch hashes above and `additional_tree_exact_match=true`. `start.ps1` refuses unversioned binaries.
 
 
-Publication note: exact pushed PR65 HEAD for this checkpoint is `64bc030701bcf2379637943ee0ac69a96e11cba2`. The probe health wait is bounded at 600 seconds by owner release priority; if it times out, record the guard/server logs as failure evidence rather than silently extending the run.
+Publication note: this handoff is not self-pinning because a committed file cannot contain its own future commit hash. Use the exact current PR/session checkpoint SHA announced by the coordinator (currently the PR65 head in the immediate handoff message), not any older SHA quoted in historical notes. The probe health wait is bounded at 600 seconds by owner release priority; if it times out, record the guard/server logs as failure evidence rather than silently extending the run.
 
 ## Matched A/B commands, cache1024 first
 
