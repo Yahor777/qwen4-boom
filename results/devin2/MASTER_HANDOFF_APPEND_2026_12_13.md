@@ -116,3 +116,9 @@ Inspected committed NONEXTN_SHORT_GENERATION_SUITE.json: all facts correct (Rayl
 Exact prompt: oracle-first bounded lane on shared-input/activation-aware expert reconstruction, target 15-20% real miss-weighted traffic with KLD delta <=0.005, decisive small-scale oracle plus exact arithmetic.
 
 Results: FAIL-CLOSED as a class, two-horn. Oracle optimal per-expert lowrank (Mahalanobis SVD, validated rank512=0): byte crossover arithmetic binding — quality-passing ranks save <7% traffic, traffic-saving ranks fail quality 2-3x over reference; production q3 3.44bit/weight leaves zero room for factorization overhead. Shared basis large traffic (~84%) but measured catastrophic quality (coordinator screens 0.48-0.59). Expert payload wall closed across ALL measured mechanism classes. Artifact DISTILLATION_ORACLE_CLOSURE.json sha256 973e83fa7c2b78299151387cda2342bc1f7e50547065de5759f7db5f750ca663.
+
+## 2026-12-13 Quality recovery oracle (coordinator prompt 22:28 UTC+1)
+
+Exact prompt: assess whether small residual/adapter correction can reduce production q3d6 gap to BF16 within headroom (~238-491MB), oracle-first, measured accept/fail arithmetic, whether anything worth real training run.
+
+Results: FAIL-CLOSED. Surprising positive: quant residual is shared low-rank (60% capture at shared r20). Fatal: end-to-end mixture error reduction only 6.7-8.4% — diffuse error budget (death by thousand cuts across 3 matrices x 40 layers x attention x head). Full correction ~470MB over headroom for speculative gain. Structural conclusion: BF16-noninferiority unreachable in production q3d6 lineage — would require different base quantization at creation time. noNextn diagnostic at production-equivalent quality is ceiling of this lineage. Artifact QUALITY_RECOVERY_ORACLE.json sha256 411e8563d545757911154c0edff4552bbb70651f86fb9c39a8a0f629c0971222.
