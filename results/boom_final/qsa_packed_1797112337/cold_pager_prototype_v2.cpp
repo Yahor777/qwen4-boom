@@ -200,23 +200,32 @@ static result run_negative(const char * path, const layout & L) {
     ssize_t n2 = pread(fd, buf, 4096, 0);
     total++; if (n1 == 4096 && n2 == 4096 && !memcmp(a.data(), buf, 4096)) pass++;
     // 4. real storage fault injection: corrupt the file on disk, re-read, detect, restore
+    // uses aligned buffers (O_DIRECT requirement) and checks every return value
     {
         int fw = open(path, O_WRONLY);
-        uint8_t orig[512], zero[512] = {};
-        ssize_t got = pread(fd, orig, 512, 0);
-        if (pwrite(fw, zero, 512, 0) != 512) { perror("fault-inject-write"); }
+        uint8_t * orig = (uint8_t *) aligned_alloc(4096, 4096);
+        uint8_t * zero = (uint8_t *) aligned_alloc(4096, 4096);
+        memset(zero, 0, 4096);
+        ssize_t got = pread(fd, orig, 4096, 0);
+        bool inject_ok = pwrite(fw, zero, 4096, 0) == 4096;
         fsync(fw);
-        posix_fadvise(fd, 0, 4096, POSIX_FADV_DONTNEED);
         uint8_t * chk = (uint8_t *) aligned_alloc(4096, 4096);
         ssize_t rn = pread(fd, chk, 4096, 0);
-        bool detected = (rn == 4096) && memcmp(chk, orig, 512) != 0;
-        // verify pager-style detection: deterministic expectation mismatch
+        bool detected = false;
+        if (rn == 4096) {
+            std::vector<uint8_t> expect(4352);
+            fill_pool_layer(expect.data(), 0, 0, 4352);
+            detected = memcmp(chk, expect.data(), 512) != 0;
+        }
+        bool restore_ok = pwrite(fw, orig, 4096, 0) == 4096;
+        fsync(fw);
+        // post-restore integrity: file bytes must match deterministic expectation again
+        ssize_t rn2 = pread(fd, chk, 4096, 0);
         std::vector<uint8_t> expect(4352);
         fill_pool_layer(expect.data(), 0, 0, 4352);
-        detected = detected || memcmp(chk, expect.data(), 512) != 0;
-        if (pwrite(fw, orig, 512, 0) != 512) perror("fault-restore-write");
-        fsync(fw); close(fw); free(chk);
-        total++; if (detected && got == 512) pass++;
+        bool restored = rn2 == 4096 && memcmp(chk, expect.data(), 512) == 0;
+        close(fw); free(chk); free(orig); free(zero);
+        total++; if (detected && inject_ok && restore_ok && restored && got == 4096) pass++;
     }
     close(fd); free(buf);
     r.hits = pass; r.misses = total;

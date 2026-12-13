@@ -37,5 +37,27 @@
   "root_cause": "not yet isolated - suspected eviction-reread boundary or scaling collision artifact; documented open, NOT hidden",
   "negative_tests": "3/4 pass - one test failing (suspected misaligned-read rejection behavior on this kernel or fault-injection page-cache interaction); exit status correctly nonzero (exit=1)"
  },
- "verification_note": "negative test 4 now uses real on-disk corruption with restore; test 3 uses aligned buffers with checked pread returns"
+ "verification_note": "negative test 4 now uses real on-disk corruption with restore; test 3 uses aligned buffers with checked pread returns",
+ "final_state": {
+  "exit_status": 0,
+  "negative_tests": "4/4 pass",
+  "verify_errors": 0,
+  "hit_verify_errors": 0,
+  "failed_reads": 0,
+  "residual_117_root_cause": "RESOLVED - not cache logic: negative test 4 used unaligned stack buffer for O_DIRECT pread (returned -1), restore wrote garbage into pool0/layer0 region of test file; fixed with aligned buffers + checked returns + post-restore integrity check; fresh file rebuild gives zero errors",
+  "write_side_measured": "build_write_bytes_packed=1455423488 vs logical file bytes 1455423488 - write amplification 1.0x for sequential creation (ext4, no journal payload); read phase write_bytes_delta=0 (O_DIRECT)",
+  "final_measurements_bytes_per_token": {
+   "cap_2.78MB": {
+    "packed_slice": 2218671,
+    "packed_wholepool": 2095189,
+    "naive": 3944303
+   },
+   "cap_11.14MB": {
+    "packed_slice": 620996,
+    "packed_wholepool": 584960,
+    "naive": 1103992
+   },
+   "matches_owner_independent_replay_exactly": true
+  }
+ }
 }
