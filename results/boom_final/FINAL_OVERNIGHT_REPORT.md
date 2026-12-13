@@ -1,7 +1,7 @@
 # Qwen4-Boom — финальный overnight отчёт
 
 Сформировано координатором `devin-b65086b29bd3431281d9f0fe5306f031`, интеграция: [PR #65](https://github.com/Yahor777/qwen4-boom/pull/65).  
-Время последнего обновления этого файла: черновик финальной сборки ночи 2026-12-13, UTC.
+Время последнего обновления этого файла: 2026-12-13 04:05 UTC.
 
 ## Итоговое решение
 
@@ -31,7 +31,7 @@ Windows/RX570 guarded fallback:
 .\start.ps1
 ```
 
-`start.ps1` теперь по умолчанию использует `-ctk q8_0 -ctv f16`: это validated best-partial memory lever, а не strict pass. Binaries на owner machine должны быть пересобраны через `build.ps1`; старые binaries считаются stale относительно final patch.
+`start.ps1` теперь по умолчанию использует `-ctk q8_0 -ctv f16`: это conservative memory/quality tradeoff с measured memory reduction и rollback-safe synthetic probes, но **не production-lossless** и не strict pass. Binaries на owner machine должны быть пересобраны через `build.ps1`; старые binaries считаются stale относительно final patch.
 
 ## Acceptance gates
 
@@ -153,7 +153,7 @@ LRU64 oracle для width256/q4 compressed experts, projection на 40 layers:
 Даже в этой optimistic комбинации traffic subtotal около `0.910 MB/accepted token` (`0.943` если хвостовые позиции тоже cold) против strict `1.0`, а ideal memory около `4.05 GiB` перед runtime/OS. Дополнительная sensitivity scenario: q4 K/V top128 costs примерно столько же logical bytes, сколько q8 top64 (`0.965 MB/token` subtotal в той же гипотетике), но сохраняет больше attention mass; q4 top64 опускает logical subtotal до `0.596 MB/token`. Это уточняет quality/traffic frontier, однако q4 cache не имеет broad quality proof, а top128 всё ещё KLD-lossy. Это выглядит близко только до четырёх decisive caveats:
 
 1. quality top1/width128 уже measured negative;
-2. cold-KV/pool-aligned pager не реализован, а naive/random 4KiB read amplification может съесть остаток SSD budget; точнее, q8 pool-of-4 уже `4352 B` per layer и не помещается в один 4KiB block, q4 pool `2304 B`, поэтому нужен unimplemented cross-pool/direct-I/O layout;
+2. cold-KV/pool-aligned pager не реализован, а naive/random 4KiB read amplification может съесть остаток SSD budget; точнее, q8 pool-of-4 уже `4352 B` per layer и не помещается в один 4KiB block, q4 pool `2304 B`, поэтому нужен unimplemented cross-pool/direct-I/O layout. Дополнительно strict memory считает attributable OS/file-backed cache: обычное buffered paging холодных KV/experts само по себе загрязняет RAM budget, поэтому требуется direct-I/O или explicit eviction. Новые KV writes тоже amplify: q8 new-KV только `10,880 B/token` logical across 10 layers, но naive per-layer 4KiB writes уже `40,960 B/token`;
 3. dense/nonexpert scan около `207 GB/s` при 100 tok/s, примерно `4x` выше optimistic `50 GB/s` DDR4 bandwidth Ryzen 5600 даже если SSD traffic стал нулём;
 4. 1M context, concurrency и vision остаются FAIL/UNVERIFIED.
 

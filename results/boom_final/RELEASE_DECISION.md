@@ -46,6 +46,8 @@
 
 Текущие defaults уже указывают на release `boom-final-20261212-c` и manifest SHA256 выше. Рекомендуемая рабочая директория на проверенной машине: `E:\qwen4-boom-final`; веса: `E:\qwen4-boom-models`; AVX2 build: `E:\qwen4-boom-llama.cpp-build-avx2`. `start.ps1` теперь по умолчанию запускает guarded direct-I/O streamed-expert diagnostic (`parallel=1`, `ctx=512`, `batch/ubatch=32`, `moe-cache=1024MiB`) и не использует unsafe stock mmap. `smoke.ps1`/`run.ps1` legacy paths fail closed by default, чтобы случайно не запустить unguarded mmap/speculative full model. Это безопасный diagnostic fallback, не strict acceptance.
 
+Overnight cache addendum: `start.ps1` также использует `-ctk q8_0 -ctv f16`. Это conservative memory/quality tradeoff: synthetic rollback probes и measured populated-memory reduction positive, но deterministic production full-trunk control показывает nonzero distribution change против f16 уже на ctx2048 (mean KLD порядка `0.033`). Не называть q8 cache production-lossless и не использовать как strict quality evidence; fallback остаётся diagnostic.
+
 Важная поправка runtime: первоначальный Windows CMake build был ошибочно собран с `GGML_AVX=OFF` и `GGML_AVX2=OFF`. Отдельный build был собран с `GGML_NATIVE=OFF`, `GGML_AVX2=ON`, `GGML_BMI2=ON`. В сгенерированном MSVC project проверены compile definitions `GGML_AVX2`, `GGML_FMA`, `GGML_F16C`, `GGML_BMI2`. Все финальные controlled speed numbers ниже относятся именно к этому AVX2 runtime, если не указано обратное.
 
 `build.ps1` в репозитории теперь передаёт `-DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_BMI2=ON`, чтобы не воспроизводить scalar build.

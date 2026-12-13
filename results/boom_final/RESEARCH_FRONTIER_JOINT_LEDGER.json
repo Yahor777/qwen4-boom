@@ -59,7 +59,9 @@
     "top64 quality already degrades mixed-domain KLD and gate-context sparsity is 8-16x more extreme than tested",
     "flat exact indexer scan fails 1M and constrains 10x128K bandwidth",
     "dense core is still too large for RX570 bandwidth; no quality-preserving compact student exists",
-    "10x concurrency shares SSD bandwidth and memory; vision/runtime/OS attribution unmeasured"
+    "10x concurrency shares SSD bandwidth and memory; vision/runtime/OS attribution unmeasured",
+    "cold attention/expert direct-I/O or post-read eviction required; otherwise attributable OS cache/file-backed resident pages violate the strict memory gate even when persistent tensors are logically cold",
+    "new-KV direct-I/O write amplification requires cross-layer/cross-pool journaled layout; naive per-layer 4KiB writes amplify q8 new-KV traffic about 4x"
   ],
   "conclusion": "The arithmetic frontier is narrower but not absurd: q4/top128 or q8/top64 sparse attention plus radically retrained top1 experts can approach the logical byte/memory scale at 128K. It is still not a candidate because quality, physical cold-page layout, runtime implementation, dense-core bandwidth, 1M context and concurrency all remain independently unresolved.",
   "physical_io_alignment": {
@@ -108,5 +110,8 @@
       }
     ],
     "interpretation": "q4 K/V shifts the quality/traffic operating point: top128 q4 costs about the same logical bytes as top64 q8 while retaining more attention mass, but still does not solve quality, physical-read amplification, dense bandwidth or concurrency."
-  }
+  },
+  "cold_storage_ram_cache_boundary": "The memory ledger assumes cold attention/expert data can be read with direct I/O or explicitly evicted so pages do not remain attributable OS cache. Ordinary buffered file-backed paging would populate RAM/cache and violate the strict attributable-memory gate even if logical working set appears small. This is an unimplemented systems requirement, not evidence of feasibility.",
+  "cold_storage_write_alignment_boundary": "New K/V writes are only 10,880 B/token across 10 full-attention layers at q8 (7,040 B at q5, 5,760 B at q4). Naive per-layer 4KiB-aligned direct-I/O writes amplify to about 40,960 B/token before attention reads. A cross-layer/cross-pool journaled layout is required; it is not implemented.",
+  "updated_utc": "2026-12-13T03:48:12Z"
 }
