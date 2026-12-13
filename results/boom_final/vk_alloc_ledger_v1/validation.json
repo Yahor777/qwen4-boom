@@ -1,0 +1,77 @@
+{
+  "schema": "qwen4boom.vk-alloc-ledger-validation.v1",
+  "created_utc": "2026-12-13T11:40:08Z",
+  "status": "PASS_CLOUD_VULKAN_COMPILE_AND_SMOKE_DIAGNOSTIC_NOT_RX570_EVIDENCE",
+  "base": "additive Vulkan-only patch intended on top of coordinator llama-pr65-paced-read-v2; v2 touches only src/llama-mmap.cpp and src/boom_read_pacer.h, so no file overlap",
+  "patch": {
+    "path": "runtime/boom_final/patches/llama-pr65-vk-alloc-ledger-v1.patch",
+    "sha256": "02d6d90a26d4e361ffb34cf2f4a249fb9b014d92708981df379c26bf03639d34",
+    "bytes": 32381
+  },
+  "apply_check": {
+    "method": "copy six post-state files to scratch, reverse-apply patch, forward dry-run, forward apply, compare sha256",
+    "forward_dry_run": "PASS",
+    "forward_apply": "PASS",
+    "all_file_hashes_match": true
+  },
+  "compile_validation": {
+    "platform": "Linux cloud VM, NVIDIA T4 diagnostic only",
+    "command": "cmake --build /home/ubuntu/llama-pr65-check/build-vulkan -j4 --target llama-completion",
+    "result": "PASS"
+  },
+  "smoke_validation": {
+    "command": "GGML_VK_ALLOC_LEDGER=/tmp/vkalloc_final.jsonl LLAMA_BOOM_STREAM_EXPERTS=1 llama-completion -m <fallback q3d6 GGUF> -c 128 -b 8 -ub 8 -ngl all -t 4 --lazy-mode on --load-mode dio -cmoe --moe-cache-mib 256 --moe-cache-cpu-share 0.0 --fit off -p 2+2= -n 2 --temp 0 --seed 123 --no-warmup -no-cnv --simple-io",
+    "exit_code": 0,
+    "stdout_sha256": "351b1cea3c4ffc79749ce1a44aa1e67eb9b55523243d6694b6a13d8aebdc4ea5",
+    "stderr_sha256": "851cb17f41534b1e2fa6b4b223be4dcca64a7cc697206244509a09fbce0c342e",
+    "ledger_sha256": "0efd42be88de3b3db41b1f8b87eb5c46b5e5108eddae358c8a583810c57628af",
+    "json_parse": "PASS",
+    "summary": {
+      "rows": 42,
+      "events": {
+        "allocate_success": 22,
+        "deallocate": 20
+      },
+      "purposes": [
+        "backend_buffer:Vulkan0",
+        "constant_iq_grid",
+        "pinned_host_pool",
+        "prealloc_add_rms_partials",
+        "prealloc_split_k",
+        "prealloc_x",
+        "prealloc_y",
+        "sync_staging"
+      ],
+      "unique_success_ids": 22,
+      "matching_dealloc_ids": 20,
+      "max_allocation_size_bytes": 1073028352,
+      "max_heap_delta_bytes": 1073086464
+    }
+  },
+  "ledger_fields": [
+    "event",
+    "device",
+    "purpose",
+    "requested_size_bytes",
+    "allocation_size_bytes",
+    "memory_type_index",
+    "memory_heap_index",
+    "memory_property_flags",
+    "allocation_id",
+    "imported_host_memory",
+    "time_ms",
+    "monotonic_ms",
+    "lifetime_ms",
+    "error",
+    "before/after heap size,budget,usage",
+    "before/after process RSS/commit"
+  ],
+  "limitations": [
+    "cloud T4/Vulkan diagnostic only; no RX570 or Windows/WDDM performance claim",
+    "allocate_failure JSON path is compiled but not exercised in this smoke run because no allocation failed",
+    "Linux process_commit_bytes is VmSize diagnostic, not Windows private commit; on Windows the implementation uses PROCESS_MEMORY_COUNTERS_EX PrivateUsage and must not be interpreted as physical RAM",
+    "deallocation before field is intentionally empty because the event is emitted after memory destruction; after field is post-free state",
+    "backend buffer purpose is backend_buffer:<backend-name>; more granular tensor naming requires higher-level tensor placement instrumentation",
+    "GGUF metadata coverage is explicitly out of scope and owned by coordinator v4"
+  ]
+}
