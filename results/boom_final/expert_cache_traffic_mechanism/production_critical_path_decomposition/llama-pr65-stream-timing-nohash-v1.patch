@@ -1,0 +1,77 @@
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -409,6 +409,8 @@
+     uint64_t stream_read_bytes = 0;
+     uint64_t stream_uploaded_bytes = 0;
+     uint64_t stream_read_ns = 0;
++    uint64_t stream_primary_read_ns = 0;
++    uint64_t stream_parallel_wait_ns = 0;
+     uint64_t stream_upload_submit_ns = 0;
+     uint64_t stream_hash_ns = 0;
+     uint64_t stream_backend_sync_ns = 0;
+@@ -416,6 +418,7 @@
+     uint64_t stream_upload_fnv1a64 = 14695981039346656037ull;
+     uint64_t stream_upload_hash_bytes = 0;
+     bool stream_stats_enabled = false;
++    bool stream_hash_enabled = false;
+ 
+     // a GPU with its own budget and banks, it caches the layers assigned to it
+     struct device {
+@@ -507,6 +510,7 @@
+             model(&model), n_expert_used(model.hparams.n_expert_used_max()), layers(model.layers.size()), cpu_share(std::clamp(cpu_share, 0.0f, 1.0f)) {
+         const char * stats_env = getenv("LLAMA_BOOM_EXPERT_STREAM_STATS_JSON");
+         stream_stats_enabled = stats_env != nullptr && *stats_env != 0;
++        stream_hash_enabled = stream_stats_enabled && !llama_moe_cache_env_flag("LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH");
+         stream_parallel_read = llama_moe_cache_stream_parallel_read();
+         for (size_t i = 0; i < backends.size(); ++i) {
+             const auto dev_type = ggml_backend_dev_type(ggml_backend_get_device(backends[i]));
+@@ -1324,6 +1328,7 @@
+             const uint64_t t_read1 = stream_stats_enabled ? stream_clock_ns() : 0;
+             if (stream_stats_enabled) {
+                 stream_read_ns += t_read1 - t_read0;
++                stream_primary_read_ns += t_read1 - t_read0;
+             }
+             uint8_t * first_stage = nullptr;
+             if (read_error.empty()) {
+@@ -1335,7 +1340,9 @@
+                 const uint64_t t_wait0 = stream_stats_enabled ? stream_clock_ns() : 0;
+                 wait_parallel_read();
+                 if (stream_stats_enabled) {
+-                    stream_read_ns += stream_clock_ns() - t_wait0;
++                    const uint64_t wait_ns = stream_clock_ns() - t_wait0;
++                    stream_read_ns += wait_ns;
++                    stream_parallel_wait_ns += wait_ns;
+                 }
+             }
+             if (!read_error.empty()) {
+@@ -1353,7 +1360,7 @@
+     }
+ 
+     void hash_stream_upload(const uint8_t * data, size_t bytes) {
+-        if (!stream_stats_enabled) {
++        if (!stream_stats_enabled || !stream_hash_enabled) {
+             return;
+         }
+         uint64_t h = stream_upload_fnv1a64;
+@@ -1396,10 +1403,13 @@
+         fprintf(out, "  \"stream_read_bytes\": %llu,\n", (unsigned long long) stream_read_bytes);
+         fprintf(out, "  \"stream_uploaded_bytes\": %llu,\n", (unsigned long long) stream_uploaded_bytes);
+         fprintf(out, "  \"stream_read_ns\": %llu,\n", (unsigned long long) stream_read_ns);
++        fprintf(out, "  \"stream_primary_read_ns\": %llu,\n", (unsigned long long) stream_primary_read_ns);
++        fprintf(out, "  \"stream_parallel_wait_ns\": %llu,\n", (unsigned long long) stream_parallel_wait_ns);
+         fprintf(out, "  \"stream_upload_submit_ns\": %llu,\n", (unsigned long long) stream_upload_submit_ns);
+         fprintf(out, "  \"stream_hash_ns\": %llu,\n", (unsigned long long) stream_hash_ns);
+         fprintf(out, "  \"stream_backend_sync_ns\": %llu,\n", (unsigned long long) stream_backend_sync_ns);
+         fprintf(out, "  \"stream_event_sync_ns\": %llu,\n", (unsigned long long) stream_event_sync_ns);
++        fprintf(out, "  \"stream_hash_enabled\": %s,\n", stream_hash_enabled ? "true" : "false");
+         fprintf(out, "  \"stream_upload_fnv1a64\": \"%016llx\",\n", (unsigned long long) stream_upload_fnv1a64);
+         fprintf(out, "  \"stream_upload_hash_bytes\": %llu,\n", (unsigned long long) stream_upload_hash_bytes);
+         fprintf(out, "  \"parallel_read\": %s,\n", stream_parallel_read ? "true" : "false");
+@@ -1606,6 +1616,7 @@
+                         const uint64_t t_submit0 = stream_stats_enabled ? stream_clock_ns() : 0;
+                         if (stream_stats_enabled) {
+                             stream_read_ns += t_submit0 - t_read0;
++                            stream_primary_read_ns += t_submit0 - t_read0;
+                         }
+                         hash_stream_upload(stage, chunk_bytes);
+                         const uint64_t t_hash1 = stream_stats_enabled ? stream_clock_ns() : 0;
