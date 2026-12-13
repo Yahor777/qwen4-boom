@@ -59,7 +59,7 @@ Windows/RX570 guarded fallback:
 2. Packed QSA exact в пределах top-k coverage, но persistent memory не уменьшает. CPU speed packed не является positive.
 3. q8_0 K-only cache:
    - synthetic probe: near-lossless, flat scaling, rollback bitwise-exact;
-   - measured populated 32K RSS delta: `48.4 MB f16/f16 -> 35.8 MB q8 K-only` (`-26%`);
+   - measured populated 32K RSS delta в small-scale synthetic probe: `48.4 MB f16/f16 -> 35.8 MB q8 K-only` (`-26%`);
    - production full-trunk deterministic control показал, что synthetic near-lossless нельзя переносить на production: same-binary f16 rerun bitwise/distribution control имеет KLD ровно `0`. Первый ctx2048 chunk давал q8K/f16V mean KLD `0.03254`, q8K+q8V `0.03553`, q4K+q4V `0.04243`; более сильный paired 3-chunk followup (`CACHE3C_RANKING_SCREEN.json`) даёт q8K/f16V overall mean KLD `0.02788` (chunk means `0.03290/0.04018/0.01056`) и q8KV `0.02836`. Cache quantization — не production-lossless и потому memory/uncertain-quality-risk tradeoff, не validated quality-neutral improvement;
    - PPL smoke на том же corpus не различает эффект из-за noise/stderr: f16 `3.9651`, q8K/f16V `3.9513`, q8K+q8V `4.0130`, q4K+q4V `3.9560`; поэтому PPL не используется как quality ranking;
    - q4 cache дополнительно имеет approximate pooled-indexer recall только `0.906` против `0.995` у q8, то есть q4 sparse-attention frontier теряет качество сразу в двух местах;
@@ -198,6 +198,7 @@ LRU64 oracle для width256/q4 compressed experts, projection на 40 layers:
 - dynamic expert oracle/arithmetic: `results/boom_final/moe_dense_distill_b65086/corrected/DYNAMIC_TOP1_SMALL_MOE_ARITHMETIC.json`
 - dynamic top1 route screen: `results/boom_final/moe_dense_distill_b65086/corrected/TOP1_DYNAMIC_ROUTE_SCREEN.json`
 - q8 production validation: `results/boom_final/cache_q8_production_validation/PRODUCTION_Q8K_VALIDATION.json`
+- q8 populated-memory measurement: `results/boom_final/qsa_packed_1797112337/q8mem_populated_32k_summary.json`
 - cache 3-chunk paired screen: `results/boom_final/indexer_topk_ablation_b65086/CACHE3C_RANKING_SCREEN.json`
 - fresh-clone runtime reproducibility: `results/boom_final/patch_reproducibility_b65086/PATCH_REPRODUCIBILITY_VERIFY.json`
 - release/download/guard reproducibility: `results/boom_final/patch_reproducibility_b65086/RELEASE_DOWNLOAD_VERIFY.json`
