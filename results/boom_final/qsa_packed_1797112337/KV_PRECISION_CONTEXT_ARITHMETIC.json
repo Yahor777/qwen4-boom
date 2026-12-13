@@ -1,79 +1,53 @@
 {
  "artifact": "KV_PRECISION_CONTEXT_ARITHMETIC.json",
- "scope": "arithmetic-only KV audit, no measurements; evidence-bound to verified production geometry",
+ "revision": "REVISED with production compressed-QSA layout per coordinator correction: recurrent_layers 3xTrue+False pattern = 30 recurrent fixed-state + 10 attention; compress_ratios = 4 exactly on those 10 attention layers, 0 elsewhere. prior totals were non-production full-density upper bounds",
+ "compression_semantics": "compress_ratio 4 = sequence-dimension compression: one compressed KV row stored per 4 tokens at same row width (dsv4 compressed-KV storage in llama-kv-cache-dsv4.cpp; kv-source/mirror cross-layer sharing may dedupe further across layers but not assumed here). effective per-token KV = full row / 4. indexer keys (indexer_head_size rows, small) and pooled state are additional per-token/one-time costs NOT fully enumerated statically - marked as additive correction, small relative share",
  "verified_geometry": {
-  "source": "vkperf flash shapes k/v(256,256,2,1) + program artifact attention_layers count",
   "head_dim": 256,
   "kv_heads": 2,
-  "full_attention_layers": 10,
-  "recurrent_layers": 30,
-  "note": "recurrent GDN layers carry FIXED state independent of context length - zero per-token KV cost; indexer/pooled compressed caches additional but smaller, formula noted"
+  "attention_layers": 10,
+  "compress_ratio": 4,
+  "recurrent_layers": 30
  },
- "bytes_tables": {
+ "bytes_tables_revised": {
   "f16/f16": {
-   "per_token_per_layer_B": 2048,
-   "per_token_all_attn_layers_B": 20480,
+   "per_token_compressed_attn_B": 5120,
    "totals_GB": {
-    "512": 10.49,
-    "1024": 20.97,
-    "32768": 671.09,
-    "131072": 2.684,
-    "1000000": 20.48
+    "512": 0.003,
+    "1024": 0.005,
+    "32768": 0.168,
+    "131072": 0.671,
+    "1000000": 5.12
    },
-   "x10_concurrent_GB": {
-    "32768": 6.711,
-    "131072": 26.844
-   }
+   "x10_128K_GB": 6.71,
+   "x10_1M_GB": 51.2
   },
   "q8_0/f16": {
-   "per_token_per_layer_B": 1568,
-   "per_token_all_attn_layers_B": 15680,
+   "per_token_compressed_attn_B": 3920,
    "totals_GB": {
-    "512": 8.03,
-    "1024": 16.06,
-    "32768": 513.8,
-    "131072": 2.055,
-    "1000000": 15.68
+    "512": 0.002,
+    "1024": 0.004,
+    "32768": 0.128,
+    "131072": 0.514,
+    "1000000": 3.92
    },
-   "x10_concurrent_GB": {
-    "32768": 5.138,
-    "131072": 20.552
-   }
+   "x10_128K_GB": 5.14,
+   "x10_1M_GB": 39.2
   },
   "q8_0/q8_0": {
-   "per_token_per_layer_B": 1088,
-   "per_token_all_attn_layers_B": 10880,
+   "per_token_compressed_attn_B": 2720,
    "totals_GB": {
-    "512": 5.57,
-    "1024": 11.14,
-    "32768": 356.52,
-    "131072": 1.426,
-    "1000000": 10.88
+    "512": 0.001,
+    "1024": 0.003,
+    "32768": 0.089,
+    "131072": 0.357,
+    "1000000": 2.72
    },
-   "x10_concurrent_GB": {
-    "32768": 3.565,
-    "131072": 14.261
-   }
-  },
-  "q4_K-ish/q4_K-ish": {
-   "per_token_per_layer_B": 576,
-   "per_token_all_attn_layers_B": 5760,
-   "totals_GB": {
-    "512": 2.95,
-    "1024": 5.9,
-    "32768": 188.74,
-    "131072": 754.97,
-    "1000000": 5.76
-   },
-   "x10_concurrent_GB": {
-    "32768": 1.887,
-    "131072": 7.55
-   }
+   "x10_128K_GB": 3.57,
+   "x10_1M_GB": 27.2
   }
  },
- "q8_production_lossless": "NO - established in cache_quantization_feasibility_ledger: q8_0/q8_0 checksum deviation ~1e-3 vs reference; quantized V requires flash; K uses Hadamard rotation. q8 KV is a LOSSY approximation - permissible only behind explicit quality gate, never silent. strict gate must assume f16/f16 floor",
- "placement": "KV cache rows live on the attention-layer device = VRAM in owner shape (-ngl all); host only if layer not offloaded or unified-memory fallback - in production shape effectively ALL VRAM, competing with dense core ~2.5-3GiB and cache banks",
- "lossless_floor": "f16/f16 = 20,480B/token across 10 attention layers + indexer/compressed-sidecar caches + fixed recurrent state. minimum lossless KV floor at 128K single request = 2.62GB attention KV ALONE - already exceeding free VRAM after dense core+banks within the 6GiB cap; at 1M = 20.97GB - impossible by ~10x even with empty everything",
- "strict_gate_verdict": "LONG-CONTEXT STRICT GATE IS ARITHMETICALLY IMPOSSIBLE from full-density KV alone at the memory caps: 128K single-request barely fits nothing else; x10 concurrent or 1M are off by one-to-two orders of magnitude. the ONLY arithmetic escape is the compressed/pooled indexer path (compress ratio r divides effective stored tokens) - e.g. even at idealized ratio-4 q8/q8, 1M ~2.8GB still exceeds realistic headroom, and compression is quality-gated not lossless. contract context targets 128K-1M x10 concurrent CANNOT be met losslessly; they require validated compressed-context quality evidence or contract revision",
- "caveats": "compress_ratios per-layer structure means some attention-layer KV may already be stored compressed in production - exact per-layer ratios not statically available on this VM; numbers here are the FULL-DENSITY upper bound per layer type. indexer pooled state small-share. recurrent fixed state adds constant ~tens of MB independent of context"
+ "strict_gate_verdict_revised": "MATERIALLY CHANGED: 128K single-request lossless f16 compressed KV = 0.66GB - arithmetically FEASIBLE within VRAM caps alongside dense core+banks (tight but real). x10 concurrent 128K f16 = 6.6GB exceeds VRAM alone before anything else - impossible at f16; at q8/q8 = 3.3GB quality-gated borderline. 1M single f16 = 5.1GB near-total VRAM - effectively impossible lossless; q8 1M single 2.56GB quality-gated-borderline, x10 impossible regardless. NET: strict lossless gate survives ONLY for single/few-concurrent requests at <=128K; x10-at-128K and 1M-class targets remain arithmetically impossible losslessly and REQUIRE validated compressed+quantized cache quality evidence. cross-layer kv-source sharing (dsv4.1) if present in production layout reduces further - not counted here, conservative",
+ "q8_lossless": "unchanged verdict: q8 is lossy, quality-gated only",
+ "limitations": "compressed row width assumed equal to uncompressed width - if production uses narrowed compressed dims the numbers improve further; indexer/pool sidecar unquantified statically; measured startup ledger is the authoritative cross-check and SHOULD be diffed against these figures"
 }
