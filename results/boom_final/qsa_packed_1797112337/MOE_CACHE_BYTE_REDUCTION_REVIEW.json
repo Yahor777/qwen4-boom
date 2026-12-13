@@ -1,0 +1,36 @@
+{
+ "artifact": "MOE_CACHE_BYTE_REDUCTION_REVIEW.json",
+ "scope": "code-level mechanism review of llama-moe-cache for byte-reduction opportunities (not overlap/latency); no duplicate cache-size matrix",
+ "q1_slot_accounting_and_floors": {
+  "mechanism": "slots are shared across ALL layers of a group on one device with unified CRF/LRU (key = il*n_expert + e). slot cost = full expert payload per bank tensor: production q3d6-class gate_up ~901120B + down ~450560B ~= 1.35MB per expert slot (plus small per-slot scale rows when quantized scales present, plus n_zero+1 padding slots). cache1024MiB therefore holds roughly ~795 expert slots across 40 layers; per-token demand is up to 320 distinct (layer, expert) activations (40 layers x 8) minus cross-layer overlap of indices which does NOT dedup because keys differ per layer - every layer needs its own bytes",
+  "floor_analysis": "the cache holds only ~2.5 tokens worth of single-occupancy working set at cache1024; steady-state bytes/token floor at a given cache size is set by cross-token expert re-use (frequency skew), measured elsewhere at ~136-184MB/token cache1GiB replay, ~38-51 cache4GiB. there is NO slot-accounting waste: slots are exactly expert-sized, eviction is global frequency-aware. byte floor is intrinsic to policy+workload, not to accounting overhead",
+  "accounting_note": "n_zero zero-slots cost memory but zero bytes (never read); cpu_share misses still READ FULL BYTES from disk into host memory - cpu_share changes placement not bytes"
+ },
+ "q2_read_write_amplification": {
+  "verdict": "payload-sized, no material amplification",
+  "evidence": "read_streamed_experts reads exactly n_experts*expert_size contiguous bytes per coalesced range (llama-moe-cache.cpp:1151-1176); fills sorted by expert index so consecutive experts often merge into one read+one upload; only amplification is direct-io alignment padding (<= alignment-1 per read, ~4KB class = <0.5% of a 1.35MB expert) and exactness FNV hashing is compute-only not bytes. uploads device-side are payload-sized. CONCLUSION: bytes are dominated by miss count x payload, not amplification - any byte reduction must reduce MISS COUNT or PAYLOAD, not transfer efficiency"
+ },
+ "q3_eviction_policy_analysis": {
+  "strengths": "union-dedup within ubatch exact (uniq/seen); selected experts protected from eviction during plan; CRF frequency decay (half-life 128 tokens) with classed LRU victim selection is sound for skewed expert popularity; victims prefer low-frequency+old",
+  "REAL GAP - no cross-layer lookahead within token": "layers are planned strictly in compute order 0..39; when layer L fills misses, victim() may evict an expert of layer M>L that the SAME token will select at layer M - the selection is unknowable at layer L time because the router for layer M has not run. the evicted expert is then re-read in full 25+ layers later: pure eviction-churn bytes within a single token. frequency decay mitigates but cannot eliminate because same-token reuse has zero age - ironically highest-value slots can be evicted by churn pressure when many distinct misses cascade",
+  "secondary note": "victim can also evict experts of the NEXT few tokens (no sequence lookahead) - intrinsic to any online policy, frequency is the only defense",
+  "byte-reduction design - router-ahead token plan": "the router (ffn_gate_inp) is a tiny dense matmul independent per layer. a diagnostic mechanism could precompute expert selections for ALL layers of the current ubatch before layer-0 FFN (hidden states dependency makes exact precompute impossible - router input is the layer output residual, NOT independent across layers! CRITICAL CORRECTION: exact router-ahead is architecturally impossible because layer M router input depends on layer M-1 output. therefore cross-layer same-token lookahead CANNOT be exact; only speculative approximations (previous-token selection as predictor) are possible - this kills the clean version of the idea and should be recorded as a negative design result",
+  "salvageable variant": "previous-token expert selections as eviction-protection hints (pin experts selected at layer M in token t-1 while filling token t layer L) - approximate, needs validation against measured reuse distance; cheap to prototype behind env flag because plan() already has full keyspace access"
+ },
+ "q4_latency_only_mechanisms": "pipeline/pinned/parallel-read affect overlap and latency ONLY - confirmed by construction: same bytes read, same payload, same misses. they cannot reduce bytes and should not be credited in byte accounting; consistent with owner probe results (pipeline/QD2 neutral at paced rates)",
+ "q5_instrumentation_for_selective_topk": {
+  "existing": "LLAMA_MOE_CACHE_TRACE per-lookup selection capture; stream stats (read/upload bytes, hit/miss, fnv); io ledger cumulative counters; these suffice for BYTE measurement of any top-k experiment",
+  "needed_hooks": "(1) router top-k override: build_moe_ffn selects top n_expert_used(il) per token in-graph; a diagnostic env LLAMA_BOOM_MOE_TOPK_OVERRIDE=k (or per-layer list) clamping k before the mask/softmax would change bytes proportionally to k/8 of miss traffic - patch surface small (one graph function), but quality impact belongs to quality lane and must be jointly gated. (2) layer-selective streaming: make first/last N layers resident instead of streamed (mirror of the blk40 mechanism already proven) - useful because layer miss frequency is nonuniform; instrumentation already captures per-layer nothing - ADD per-layer hit/miss counters to stream stats (small struct extension, write per-layer arrays in write_stream_stats) - this is the highest-value instrumentation gap: current stats are aggregate, so WHICH layers dominate misses is invisible",
+  "recommended_patch_order": [
+   "P1 per-layer hit/miss/bytes counters in expert stream stats (pure instrumentation, zero behavior change, default-on harmless)",
+   "P2 optional LLAMA_BOOM_MOE_TOPK_OVERRIDE diagnostic clamp (default-off, quality-gated)",
+   "P3 eviction protection hint experiment (previous-token pinning, default-off, measure hit delta on replay before any runtime commitment)"
+  ]
+ },
+ "negative_results_recorded": [
+  "exact router-ahead cross-layer lookahead impossible - router inputs are depth-cascaded",
+  "cpu_share/zero-slots cannot reduce bytes, only placement",
+  "pipeline/parallel/pinned cannot reduce bytes"
+ ],
+ "limitations": "static review; no replay measurement duplicated; cache-size matrix owned by speed worker"
+}
