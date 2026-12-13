@@ -2,7 +2,7 @@
  "schema": "qwen4-boom.dense-nonexpert-sensitivity.v1",
  "date": "2026-12-13",
  "worker": "devin2",
- "status": "IN_PROGRESS_interim_3_of_8_arms",
+ "status": "COMPLETE_8_of_8_arms",
  "method": {
   "diagnostic": "per-group F16-effective substitution: production tensor dequantized (gguf.quants implementation-accurate), requantized target type via ggml quant_roundtrip_tool, roundtrip values stored as F16 in rewritten GGUF; measures exact effective requantized weights downstream",
   "protocol": "paired teacher-forced KLD vs pinned BF16 logits, 6 val domains, patched runtime CPU -ngl 0 -t 8, identical to output-head program",
@@ -49,10 +49,82 @@
     "russian": -0.0174
    },
    "reading": "polish +0.022 cost signal, near-zero mean"
+  },
+  "hc_up_q6_to_q4K": {
+   "byte_saving_per_token": 43300000,
+   "mean_delta": 0.06403,
+   "per_domain": {
+    "english": 0.088,
+    "json_tool": 0.0178,
+    "math": 0.0173,
+    "polish": 0.0574,
+    "python_code": 0.1444,
+    "russian": 0.0593
+   },
+   "reading": "FAIL \u2014 costly uniformly, worst python +0.144; q6->q4 inadmissible for hc_up"
+  },
+  "attn_output_q6_to_q4K": {
+   "byte_saving_per_token": 21600000,
+   "mean_delta": 0.00841,
+   "per_domain": {
+    "english": 0.0147,
+    "json_tool": 0.0008,
+    "math": 0.0018,
+    "polish": 0.0232,
+    "python_code": -0.0134,
+    "russian": 0.0233
+   },
+   "reading": "real moderate cost, positive 5/6 domains"
+  },
+  "shared_expert_q5_to_q4K": {
+   "byte_saving_per_token": 15700000,
+   "mean_delta": -0.00599,
+   "per_domain": {
+    "english": -0.0041,
+    "json_tool": -0.0004,
+    "math": 0.0013,
+    "polish": -0.0155,
+    "python_code": -0.0131,
+    "russian": -0.0042
+   },
+   "reading": "no material cost"
+  },
+  "attn_qkv_gate_q4_to_q3K": {
+   "byte_saving_per_token": 100300000,
+   "mean_delta": 0.00901,
+   "per_domain": {
+    "english": 0.0011,
+    "json_tool": -0.0003,
+    "math": 0.008,
+    "polish": 0.0307,
+    "python_code": 0.0114,
+    "russian": 0.0032
+   },
+   "reading": "moderate real cost concentrated polish/math/code; largest single saving"
+  },
+  "router_f32_to_q8_0": {
+   "byte_saving_per_token": 61600000,
+   "mean_delta": -0.00452,
+   "per_domain": {
+    "english": 0.0002,
+    "json_tool": -0.0011,
+    "math": -0.0006,
+    "polish": 0.0101,
+    "python_code": -0.0167,
+    "russian": -0.0189
+   },
+   "reading": "no material cost at q8 \u2014 but CAVEAT: ctx256 teacher-forced KLD includes flip compounding only within window; discrete top8 flip rate not separately measured; q4 step untested"
   }
  },
  "diagnostic_gguf_sha256": {
-  "hcdown": "757447e3e7772a37cafa00139d00ca2c5c21eff04d9375ba6b27a9f2469aa1bf"
+  "hcdown": "757447e3e7772a37cafa00139d00ca2c5c21eff04d9375ba6b27a9f2469aa1bf",
+  "ssmout": "161fc7d7eeed043b750784cf82d5cf3ab59733b25c91618525050338bef0cdd0",
+  "attnq": "470387523b5bddce24898ab0185b6cb54ae114e05d1f80f93bc93c09ef592f44",
+  "hcup": "ca1d8aabe5ffa9e774b549a7182d51350e44e97e32b97cecf7d3be101f5bcbf5",
+  "attnout": "e22f6d1e09dc93e305141b6d7c8ca89dcc0239fbd819b760c5c75dc106059865",
+  "shexp": "4b77857e7206f6f4722b78fb1687cd8a9c827b434ac134ee6c2908e2a4247570",
+  "qkvgate": "e77e72adf54f98b3d47d8c357cbb442f7a230b1aa7b3fb938e2fd4e91b5a2cb4",
+  "router": "ee41cbde9d63617684d9300a439c3537b7b369ab98eb93b2d0122a5a1aafdaf8"
  },
  "remaining_arms": [
   "hc_up q6->q4 (running)",
@@ -60,5 +132,24 @@
   "shared_expert q5->q4",
   "attn_qkv_gate q4->q3",
   "router f32->q8 (high-risk last)"
- ]
+ ],
+ "frontier_summary": {
+  "free_or_nearfree": [
+   "hc_down_inject q8->q4 (85.2MB, mean -0.004)",
+   "router f32->q8 (61.6MB, mean -0.005, flip caveat)",
+   "shared_expert q5->q4 (15.7MB, mean -0.006)",
+   "attn_q q6->q4 (43.3MB, mean +0.0006 but polish +0.022)"
+  ],
+  "moderate_cost": [
+   "attn_output q6->q4 (+0.0084)",
+   "ssm_out q6->q4 (+0.005, polish +0.029)",
+   "attn_qkv_gate q4->q3 (+0.009, polish +0.031)"
+  ],
+  "fails": [
+   "hc_up q6->q4 (+0.064 \u2014 inadmissible)"
+  ],
+  "combined_free_savings_potential": "~205MB/token if hc_down+router+shared+attn_q taken together \u2014 attribution-only, combination untested per protocol",
+  "total_scan_context": "dense nonexpert scan 1693.45MB/token per coordinator ledger; even all-free savings ~12% \u2014 quality-preserving dense compression is real but small vs the 60%+ reduction strict gates need"
+ },
+ "artifacts_note": "diagnostic ggufs deleted post-measurement per disk floor, bit-reproducible via group_pipeline.py + arm_runner.sh + rewrite_multi.py (scripts in results/devin2/scripts/)"
 }
