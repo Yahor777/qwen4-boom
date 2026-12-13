@@ -1,6 +1,6 @@
 # DECISION: parallel streamed-expert read overlap
 
-Статус: **PASS как bounded exact diagnostic speedup; INCONCLUSIVE для production/canonical enablement**. Это не RX570 proof, не owner PC result, не canonical integration и не изменение checkpoint/weights.
+Статус: **PASS как validated bounded exact diagnostic speedup; INCONCLUSIVE для production/canonical enablement**. Это не RX570 proof, не owner PC result, не canonical integration и не изменение checkpoint/weights.
 
 ## Hypothesis
 
@@ -8,58 +8,98 @@
 
 ## Exact setup
 
-Same production q3d6 artifact, exact v9+v11 nospec streaming harness, fixed math/code/RU/EN prompts, `n_predict=48`, exact Vulkan controls. Compared arms:
+Same production q3d6 artifact, exact v9+v11 nospec streaming harness, fixed math/code/RU/EN prompts, exact Vulkan controls. Compared arms:
 
 - default: `LLAMA_BOOM_EXPERT_STREAM_PIPELINE=1`;
 - parallel: same plus inherited `LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ=1`.
 
-Command shape:
+Base command shape:
 
 ```sh
 LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ=1 \
 python3 results/boom_final/mtp_reconstruction_accepted_token_lane/run_streaming_external_mtp_probe.py \
-  --baseline-only --outdir <outdir> --moe-cache-mib <cache> --n-predict 48
+  --baseline-only --outdir <outdir> --moe-cache-mib <cache> --n-predict <n>
 ```
 
-## Results
+Additional owner-like shape used `--threads 2 --batch 2 --ubatch 2`; the strict sensitivity control additionally pinned harness+server inheritance with `taskset -c 0,1`.
 
-| cache | accepted decode tok/s default | parallel | ratio | bytes/output ratio | process read wall MB/s default | parallel |
-|---:|---:|---:|---:|---:|---:|---:|
-| 1024 MiB | 3.329 | 4.084 | **1.227x** | 1.000x | 539.6 | 677.4 |
-| 3072 MiB | 6.064 | 6.906 | **1.139x** | 1.000x | 454.3 | 537.6 |
+## Repeat variance, cache1024/cache3072
 
-Per-case ratios are consistent:
+| cache | run | default accepted decode tok/s | parallel | ratio | token arrays exact | bytes identical |
+|---:|---|---:|---:|---:|---|---|
+| 1024 MiB | first | 3.3287 | 4.0844 | **1.2270x** | yes | yes |
+| 1024 MiB | repeat | 3.3565 | 4.0188 | **1.1973x** | yes | yes |
+| 3072 MiB | first | 6.0639 | 6.9056 | **1.1388x** | yes | yes |
+| 3072 MiB | repeat | 6.0446 | 6.9293 | **1.1464x** | yes | yes |
 
-- cache1024: math `1.200x`, code `1.224x`, RU `1.219x`, EN `1.263x`;
-- cache3072: math `1.128x`, code `1.145x`, RU `1.116x`, EN `1.166x`.
+Run-to-run variance is small and does not change the sign:
 
-Exactness/bytes controls:
+- cache1024 default repeat ratio `1.00834x`, parallel repeat ratio `0.98393x`;
+- cache3072 default repeat ratio `0.99681x`, parallel repeat ratio `1.00343x`.
 
-- token arrays are exactly identical for every case at both cache sizes, not only hashes;
-- token sha256 and content sha256 identical;
-- process read bytes identical per request;
-- disk read bytes identical per request and equal to process bytes;
-- parallel process VRAM max unchanged (`2817 MiB` cache1024, `4865 MiB` cache3072 within sampler resolution);
-- RAM VmHWM changed only slightly (`1.4895 GB` parallel vs `1.4874/1.4875 GB` default), not a full accounting of helper-thread cost.
+Thus the overlap win remains positive in all four independent arm comparisons, with cache1024 benefit about `1.20-1.23x` and cache3072 about `1.14-1.15x` in this diagnostic.
 
-Raw artifacts are in `../cache1024_parallelread/` and `../cache3072_parallelread/`; aggregate exact values are in `parallel_read_io_overlap_summary.json`.
+## Helper-thread CPU and strict two-core sensitivity
+
+`process_cpu_utilization_wall` is total process CPU seconds divided by wall time; `1.0` means one fully busy core on average.
+
+| shape | default CPU cores avg | parallel CPU cores avg | delta | thread count delta | decode ratio |
+|---|---:|---:|---:|---:|---:|
+| cache1024, `t4/b8/ub8`, four domains | 0.3071 | 0.4076 | +0.1005 | +1 | **1.1973x** |
+| cache3072, `t4/b8/ub8`, four domains | 0.4565 | 0.5636 | +0.1071 | +1 | **1.1464x** |
+| cache1024, owner-like `t2/b2/ub2`, math+code | 0.2192 | 0.2952 | +0.0761 | +1 | **1.2207x** |
+| same plus `taskset -c 0,1` | 0.2277 | 0.2825 | +0.0548 | +1 | **1.1257x** |
+
+Owner-like unpinned per-case decode ratios: math `1.2080x`, code `1.2331x`. Strict affinity per-case ratios: math `1.1348x`, code `1.1168x`.
+
+The helper thread therefore costs roughly `0.05-0.11` average core in these disk/streaming-bound diagnostics, not a full extra core. The strict two-CPU affinity control remains exact and positive, although absolute parallel throughput is lower than the unpinned owner-like run (`3.920` vs `4.130` accepted decode tok/s). This is sensitivity evidence only, not owner-hardware proof.
+
+## Memory/VRAM ledger
+
+At nvidia-smi sampler resolution, process VRAM is unchanged in every compared pair:
+
+- cache1024: `2817 MiB` default and parallel;
+- cache3072: `4865 MiB` default and parallel;
+- owner-like `t2/b2/ub2`: `2814 MiB` default and parallel, both unpinned and strict-affinity.
+
+Host VmHWM increases by only a few MiB:
+
+- cache1024 repeat: `+1,974,272 B` (`1.88 MiB`);
+- cache3072 repeat: `+4,050,944 B` (`3.86 MiB`);
+- owner-like unpinned: `+2,183,168 B` (`2.08 MiB`);
+- owner-like strict affinity: `+2,109,440 B` (`2.01 MiB`).
+
+The expected direct cost is two additional 1 MiB pinned stage buffers. The cache3072 `3.86 MiB` delta includes allocator/residency noise beyond that direct expectation, so the honest bounded conclusion is: no VRAM regression observed, and host RAM regression is small single-digit MiB in these diagnostics, not zero.
+
+## Exactness and bytes controls
+
+For every compared pair:
+
+- token arrays are exactly identical, not only hashes;
+- owner-like `t2/b2/ub2` outputs are exact prefixes of the corresponding `t4/b8/ub8` controls for math/code in both default and parallel arms;
+- process read bytes are identical per request;
+- disk read bytes are identical per request and equal to process bytes;
+- logical bytes/output remain unchanged: cache1024 `213.445 MB/output`, cache3072 `104.341 MB/output`, owner-like short-run cache1024 `241.521 MB/output` because fixed prompt cost is amortized over only 32 output tokens.
+
+Parallel overlap is therefore a latency/overlap optimization, not a byte-reduction mechanism.
 
 ## Interpretation
 
-This is a real latency/overlap optimization, not a byte-reduction mechanism. It raises measured process read wall throughput and decode speed while preserving bytes exactly. The larger benefit at cache1024 (`1.227x`) than cache3072 (`1.139x`) is consistent with more miss traffic making serialization cost worse, but even at cache3072 the benefit remains material.
+This is the best currently validated immediate speed lever in the streamed-expert path. It raises measured process read wall throughput while preserving exact output and bytes. The benefit is larger when miss traffic is larger, but remains material at cache3072.
 
-The result does **not** close the SSD byte budget. Cache1024 remains `213.4 MB/output`; cache3072 remains `104.3 MB/output`. Parallel overlap only hides read latency better.
+It does **not** close the SSD byte budget. Even with the win, cache3072 remains about `104.3 MB/output`, far above the strict owner budget when interpreted per accepted output token. It also does not prove any RX570 speed.
 
 ## Limitations
 
-- One wall-clock run pair per cache size; repeat variance not quantified, though all four cases move in the same direction.
-- Parallel read uses an additional helper thread. CPU utilization/attribution and impact under the strict owner 2-physical-core gate are not measured.
-- T4/Vulkan diagnostic only; no RX570 inference.
-- Fixed short prompts and `n_predict=48`; no long-context, multi-seed, batch-size matrix, or ten-concurrent-request validation.
-- No canonical default change. Enabling by default requires broader exactness and resource validation.
+- T4/Linux/Vulkan diagnostic only; no RX570 inference.
+- Short fixed prompts; no long-context, multi-seed, ten-concurrent-request, or owner Windows validation.
+- CPU utilization is process-average wall utilization, not a full kernel-level cgroup attribution or owner Ryzen measurement.
+- Strict affinity used two cloud logical CPUs, not physical Ryzen cores; it is a sensitivity control only.
+- RAM ledger uses VmHWM and sampler-resolution process VRAM, not a complete driver/device allocation attribution.
+- No canonical default change. The implementation remains opt-in through `LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ=1` plus pipeline.
 
 ## Decision
 
-**PASS (bounded diagnostic)**: existing parallel streamed-expert read overlap is a concrete exact speedup candidate: `1.227x` at cache1024 and `1.139x` at cache3072 with identical token arrays and bytes.
+**PASS (validated bounded diagnostic)**: parallel streamed-expert read overlap remains exact and positive across repeat variance, cache1024/cache3072, owner-like `t2/b2/ub2`, and a strict two-CPU affinity sensitivity control. Measured decode speedups are `1.197-1.227x` at cache1024, `1.139-1.146x` at cache3072, and `1.126x` under the strict affinity owner-like control.
 
-**INCONCLUSIVE (production)**: CPU-thread cost, repeat variance, RX570 behavior and broader shape coverage remain unproven; it must not yet be enabled canonically.
+**INCONCLUSIVE (production)**: this is sufficient for runtime/coordinator to consider an opt-in owner diagnostic flag, but not silent canonical enablement and not any RX570/target-gate claim.

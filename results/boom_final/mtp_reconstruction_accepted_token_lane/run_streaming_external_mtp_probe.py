@@ -70,6 +70,19 @@ def read_status(pid):
         pass
     return out
 
+
+def read_cpu_stat(pid):
+    try:
+        text = open(f"/proc/{pid}/stat").read()
+        rest = text[text.rfind(")") + 2:].split()
+        hz = os.sysconf(os.sysconf_names["SC_CLK_TCK"])
+        return {
+            "cpu_seconds": (int(rest[11]) + int(rest[12])) / hz,
+            "num_threads": int(rest[17]),
+        }
+    except Exception:
+        return {}
+
 def read_diskstats(device):
     try:
         for line in open("/proc/diskstats"):
@@ -192,6 +205,7 @@ def run_arm(args, arm, port):
                 if args.quick and not ((case == "math" and pi == 0) or rep == 0):
                     pass
                 before = read_io(proc.pid)
+                cpu_before = read_cpu_stat(proc.pid)
                 disk_before = read_diskstats(args.disk_device)
                 m0 = metrics(port)
                 t0 = time.perf_counter()
@@ -201,6 +215,7 @@ def run_arm(args, arm, port):
                 }, args.request_timeout)
                 wall = time.perf_counter() - t0
                 after = read_io(proc.pid)
+                cpu_after = read_cpu_stat(proc.pid)
                 disk_after = read_diskstats(args.disk_device)
                 m1 = metrics(port)
                 mdiff = {k: m1.get(k, 0) - m0.get(k, 0) for k in set(m0) | set(m1)}
@@ -211,6 +226,8 @@ def run_arm(args, arm, port):
                     "content_sha256": hashlib.sha256((body.get("content") or "").encode()).hexdigest(),
                     "timings": body.get("timings"), "metrics_delta": mdiff,
                     "process_read_bytes_delta": after.get("read_bytes", 0) - before.get("read_bytes", 0),
+                    "process_cpu_seconds_delta": cpu_after.get("cpu_seconds", 0) - cpu_before.get("cpu_seconds", 0),
+                    "process_num_threads_after": cpu_after.get("num_threads"),
                     "process_rchar_delta": after.get("rchar", 0) - before.get("rchar", 0),
                     "disk_read_bytes_delta": disk_after.get("read_bytes", 0) - disk_before.get("read_bytes", 0),
                     "disk_write_bytes_delta": disk_after.get("written_bytes", 0) - disk_before.get("written_bytes", 0),

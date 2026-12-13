@@ -12,7 +12,7 @@ def gpu_stats(rows):
     return {'samples':len(rows),'max_gpu_util_pct':max(vals) if vals else None,'mean_gpu_util_pct':sum(vals)/len(vals) if vals else None,'max_memory_mib':max(mem) if mem else None,'max_power_w':max(power) if power else None}
 
 def aggregate(rows):
-    out={'accepted_output_tokens':0,'wall_seconds':0.0,'server_predicted_ms':0.0,'process_read_bytes':0,'disk_read_bytes':0,'target_decode_batches':0.0,'draft_tokens':0.0,'accepted_draft_tokens':0.0,'cases':len(rows)}
+    out={'accepted_output_tokens':0,'wall_seconds':0.0,'server_predicted_ms':0.0,'process_read_bytes':0,'disk_read_bytes':0,'process_cpu_seconds':0.0,'target_decode_batches':0.0,'draft_tokens':0.0,'accepted_draft_tokens':0.0,'cases':len(rows)}
     for r in rows:
         t=r.get('timings') or {}
         n=t.get('predicted_n') or len(r.get('tokens') or [])
@@ -20,6 +20,7 @@ def aggregate(rows):
         out['wall_seconds']+=r['wall_seconds']
         out['server_predicted_ms']+=t.get('predicted_ms') or 0
         out['process_read_bytes']+=r.get('process_read_bytes_delta') or 0
+        out['process_cpu_seconds']+=r.get('process_cpu_seconds_delta') or 0
         out['disk_read_bytes']+=r.get('disk_read_bytes_delta') or 0
         out['target_decode_batches']+=r['metrics_delta'].get('llamacpp:n_decode_total',0)
         out['draft_tokens']+=r['metrics_delta'].get('llamacpp:spec_decode_num_draft_tokens_total',0)
@@ -29,6 +30,8 @@ def aggregate(rows):
     out['accepted_end_to_end_tps']=n/out['wall_seconds'] if out['wall_seconds'] else None
     out['process_read_bytes_per_output']=out['process_read_bytes']/n if n else None
     out['process_read_bytes_per_wall_second']=out['process_read_bytes']/out['wall_seconds'] if out['wall_seconds'] else None
+    out['process_cpu_seconds_per_output']=out['process_cpu_seconds']/n if n else None
+    out['process_cpu_utilization_wall']=out['process_cpu_seconds']/out['wall_seconds'] if out['wall_seconds'] else None
     out['disk_read_bytes_per_output']=out['disk_read_bytes']/n if n else None
     out['outputs_per_target_decode_batch']=n/out['target_decode_batches'] if out['target_decode_batches'] else None
     out['draft_acceptance_ratio']=out['accepted_draft_tokens']/out['draft_tokens'] if out['draft_tokens'] else None
