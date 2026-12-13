@@ -1,0 +1,25 @@
+{
+ "schema": "qwen4-boom.retrieval-traffic-audit.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "inputs": {
+  "coordinator_cold_read_q8": 655360,
+  "coordinator_writes": 10240,
+  "budget_per_token": 1000000,
+  "temporal_stability": {
+   "jaccard_lag1": 0.657,
+   "new_pools_per_step_mean": 107,
+   "pools_per_token": 512,
+   "n_pool_at_8k": 2048
+  }
+ },
+ "arithmetic": {
+  "cold_kv_alone_pct_of_budget": "65.5% q8 / 131% f16 \u2014 before indexer reads, dense weights, expert reads, PLE, KV writes",
+  "indexer_scan_cost": "indexer scoring itself must read indexer keys for ALL positions each step unless indexer keys are resident: at 128K, indexer key bytes per position x 131072 positions \u2014 even small per-position keys (64-128B compressed) mean 8-16MB/token indexer scan \u2014 CATASTROPHIC unless indexer keys are cheap/resident or hierarchically pruned. This is the dominant hidden cost, larger than the retrieved KV itself.",
+  "hit_rate_tail": "jaccard lag1 0.66 means 34% of selected pools are NEW each step (measured 107/512 new pools/step at 8k). For top64 selection: expect ~22 of 64 pools new per step \u2014 these are cold random reads UNLESS prefetch prediction is accurate. Tail risk: position-dependent bursts; p90 new pools 148/512 = 29%",
+  "concurrency_10x128K": "10 concurrent sequences at 128K: (a) state memory 30GB already fatal (measured), (b) traffic shares the same 100MB/s SSD \u2014 10 concurrent streams DIVIDE the bandwidth: per-request budget at full parallelism 0.1MB/token if all active simultaneously \u2014 cold-read traffic alone is 6.5-13x over even the single-request budget",
+  "prefetch_mitigation_bounds": "temporal locality (jaccard 0.66) means ~66% of reads could be resident if cache covers recent selections; cache capacity for hot union at 128K x 10 layers x per-pool bytes must fit RAM/VRAM envelope \u2014 union grows near-linearly per coordinator, so residency fails at scale"
+ },
+ "verdict": "top64 cold-KV retrieval arithmetic fails the strict budget before quality questions even at single-request: q8 cold reads 65% of total budget with indexer-scan/dense/experts/PLE/writes unfunded, indexer scan itself potentially dominant (8-16MB/token at 128K unless hierarchical), and 10x concurrency divides bandwidth 10x further. Independent confirmation of coordinator ledger direction; indexer key scan scaling is the additional dominant term not in the original multiplication",
+ "recommendation": "only resident-indexer + compressed-KV-resident designs survive arithmetic; cold random reads of any magnitude are unaffordable at gate constraints"
+}
