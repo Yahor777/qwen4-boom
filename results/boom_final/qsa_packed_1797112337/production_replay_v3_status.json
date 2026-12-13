@@ -1,0 +1,16 @@
+{
+ "schema": "qwen4boom.production-replay-v3.v1",
+ "created_utc": "2026-12-13T09:45:00Z",
+ "status": "replay tooling VALIDATED end-to-end on schema-conformant synthetic input: malformed detection works (640/640 malformed before parser fix, 0 after), zero verify/failed reads, exact byte accounting, latency percentiles",
+ "accepts": "jsonl lines {seq,layer,pos,pools[],tail[]} - production capture schema agreed with coordinator; per-(seq,pool,layer) keyed payload cache, byte-capacity LRU, verify-on-every-demand",
+ "measured_controls": {
+  "p50_us": 1.8,
+  "p95_us": 2.1,
+  "p99_us": 139.4,
+  "positions_per_sec": 161.7,
+  "note": "synthetic small-scale validation input, cloud NVMe only; matches order of owner reference 153.5 positions/s"
+ },
+ "schema_note": "tail positions derivable externally (pos,kpool) if capture lacks them; indexer_top_k capture gives unordered pool ids per layer per position",
+ "awaits": "coordinator production capture (reference-selection mode, single-seq runs, context>topk); replay ready to consume on arrival",
+ "source": "production_replay_v3.cpp"
+}
