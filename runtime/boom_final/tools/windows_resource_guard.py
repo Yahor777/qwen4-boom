@@ -12,6 +12,7 @@ import argparse
 import csv
 import ctypes
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -25,7 +26,10 @@ try:
 except Exception as exc:
     raise SystemExit(f"psutil required: {exc}")
 
-from windows_file_backed_attribution import implementation_contract as windows_file_backed_contract
+if __package__:
+    from .windows_file_backed_attribution import implementation_contract as windows_file_backed_contract
+else:
+    from windows_file_backed_attribution import implementation_contract as windows_file_backed_contract
 
 
 def now_iso() -> str:
@@ -362,7 +366,9 @@ class WinPdhDisk:
                 if status != 0:
                     raise OSError(f"PdhAddEnglishCounterW {path} status 0x{status:08x}")
                 self.counters[key] = counter
-            self.pdh.PdhCollectQueryData(self.query)
+            status = self.pdh.PdhCollectQueryData(self.query)
+            if status:
+                raise OSError(f"PDH initial collection failed: {status}")
         except Exception as exc:
             self.error = str(exc)
             self.close()
@@ -371,13 +377,18 @@ class WinPdhDisk:
     def sample(self) -> dict:
         if not self.supported or not self.query:
             return {"read_bps": 0.0, "write_bps": 0.0, "total_bps": 0.0}
-        self.pdh.PdhCollectQueryData(self.query)
+        status = self.pdh.PdhCollectQueryData(self.query)
+        if status:
+            raise OSError(f"PDH collection failed: {status}")
         out = {}
         for key, counter in self.counters.items():
             value = self._value_type()
             ctype = ctypes.c_ulong()
             status = self.pdh.PdhGetFormattedCounterValue(counter, self.PDH_FMT_LARGE, ctypes.byref(ctype), ctypes.byref(value))
-            out[key + "_bps"] = float(value.value.largeValue) if status == 0 and value.CStatus == 0 else 0.0
+            # VALID_DATA (0) and NEW_DATA (1) are both usable.
+            if status or value.CStatus not in (0, 1) or value.value.largeValue < 0:
+                raise OSError(f"invalid PDH {key}: status={status}, CStatus={value.CStatus}")
+            out[key + "_bps"] = float(value.value.largeValue)
         out["total_bps"] = out.get("read_bps", 0.0) + out.get("write_bps", 0.0)
         return out
 
@@ -412,6 +423,25 @@ def main() -> int:
     ap.add_argument("--keep-created-files", action="store_true")
     ap.add_argument("command", nargs=argparse.REMAINDER, help="command after --")
     args = ap.parse_args()
+    for key in ("max_read_bps", "max_physical_disk_bps", "wall_limit_s"):
+        value = getattr(args, key)
+        if not math.isfinite(value) or value < 0:
+            ap.error(f"{key} must be finite and nonnegative")
+    if args.sample_ms <= 0:
+        ap.error("sample-ms must be positive")
+    cpus = []
+    if args.affinity.strip():
+        try:
+            cpus = [int(x) for x in args.affinity.split(",")]
+        except ValueError:
+            ap.error("affinity must be comma-separated logical CPU IDs")
+        if min(cpus) < 0:
+            ap.error("logical CPU IDs must be nonnegative")
+    for key in ("estimated_rss_bytes", "estimated_disk_write_bytes", "max_rss_bytes",
+                "max_private_bytes", "min_system_available_bytes", "min_disk_free_bytes",
+                "windows_job_memory_bytes"):
+        if getattr(args, key) < 0:
+            ap.error(f"{key} must be nonnegative")
     if not args.command or args.command[0] != "--":
         raise SystemExit("pass the child command after --")
     cmd = args.command[1:]
@@ -488,6 +518,12 @@ def main() -> int:
     job_memory_limit = args.windows_job_memory_bytes or args.max_private_bytes or args.max_rss_bytes
     physdisk = WinPdhDisk(args.physical_disk_instance)
     result["physical_disk"] = {"instance": args.physical_disk_instance, "status": "active_english_pdh" if physdisk.supported else f"unavailable: {physdisk.error or 'not requested'}", "attribution": "system-wide physical disk, not per-process"}
+    if args.max_physical_disk_bps and not physdisk.supported:
+        result["status"] = "BLOCKED_PHYSICAL_DISK_UNAVAILABLE"
+        (outdir / f"{args.label}_guard.json").write_text(json.dumps(result, indent=2) + "\n")
+        created_dir.rmdir()
+        print(result["status"], file=sys.stderr)
+        return 2
     job = WinJob(job_memory_limit) if args.use_windows_job else None
     result["guard_enforcement"]["windows_job_memory_limit_bytes"] = job_memory_limit
     if job is not None:
@@ -512,13 +548,28 @@ def main() -> int:
                 result["guard_enforcement"]["suspended_before_job_assignment"] = "disabled_or_non_windows_launch_race_not_closed"
     result["pid"] = child.pid
     proc = psutil.Process(child.pid)
-    if args.affinity.strip():
-        cpus = [int(x) for x in args.affinity.split(",") if x.strip()]
+    if cpus:
         try:
             proc.cpu_affinity(cpus)
-            result["affinity_logical_processors"] = cpus
+            actual = proc.cpu_affinity()
+            if set(actual) != set(cpus):
+                raise RuntimeError(f"requested {cpus}, observed {actual}")
+            result["affinity_logical_processors"] = actual
         except Exception as exc:
             result["affinity_error"] = str(exc)
+            if use_suspended:
+                child.terminate()
+            else:
+                terminate_tree(child.pid)
+            child.wait()
+            if hasattr(child, "close_handles"):
+                child.close_handles()
+            physdisk.close()
+            result["status"] = "FAIL_CPU_AFFINITY"
+            (outdir / f"{args.label}_guard.json").write_text(json.dumps(result, indent=2) + "\n")
+            if not args.keep_created_files:
+                shutil.rmtree(created_dir)
+            return 3
     if job is not None and job.handle:
         assigned = job.assign_handle(child._process_handle) if hasattr(child, "_process_handle") else job.assign(child.pid)
         result["guard_enforcement"]["windows_job_process_memory"] = "assigned" if assigned else f"assignment_failed: {job.error}"
@@ -559,7 +610,14 @@ def main() -> int:
         peak["rss_bytes"] = max(peak["rss_bytes"], rss)
         peak["private_bytes"] = max(peak["private_bytes"], private)
         peak["read_bps"] = max(peak["read_bps"], read_bps)
-        phys = physdisk.sample()
+        try:
+            phys = physdisk.sample()
+        except OSError as exc:
+            result["physical_disk"].update(status="invalid_sample", error=str(exc))
+            physdisk.close()
+            if args.max_physical_disk_bps:
+                stop_reason = "physical_disk_counter_failed"
+            phys = dict(read_bps=0.0, write_bps=0.0, total_bps=0.0)
         dt = max(0.0, now - last_t)
         physical_integrated["read_bytes"] += phys["read_bps"] * dt
         physical_integrated["write_bytes"] += phys["write_bps"] * dt
@@ -617,9 +675,13 @@ def main() -> int:
         "child_cwd_created_by_guard": str(created_dir),
         "physical_disk_integrated_bytes_approx": {k: int(v) for k, v in physical_integrated.items()},
     })
+    if result["physical_disk"]["status"] != "active_english_pdh":
+        result["physical_disk_integrated_bytes_approx"] = None
     if stop_reason:
         result["status"] = "STOPPED_BY_GUARD"
         result["stop_reason"] = stop_reason
+    elif not rows and args.max_physical_disk_bps:
+        result["status"] = "FAIL_NO_PHYSICAL_DISK_SAMPLES"
     elif rc == 0:
         result["status"] = "PASS_PROCESS_EXITED"
     else:

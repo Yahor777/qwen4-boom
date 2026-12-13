@@ -34,19 +34,36 @@ def proc_state(proc):
 
 def physical_disk_read_bytes(model_path):
     try:
-        counters=psutil.disk_io_counters(perdisk=True)
-        drive=Path(model_path).drive.rstrip('\\:')
+        counters=psutil.disk_io_counters(perdisk=True, nowrap=False)
+        drive=Path(model_path).resolve().drive.rstrip('\\:')
         disk_no=None
         if drive:
             cmd=['powershell.exe','-NoProfile','-Command',f"(Get-Partition -DriveLetter {drive} | Get-Disk).Number"]
             out=subprocess.check_output(cmd,stderr=subprocess.DEVNULL,timeout=5).decode('utf-8','replace').strip()
             disk_no=int(out)
         key=f'PhysicalDrive{disk_no}' if disk_no is not None else None
-        if key in counters:
-            return {'key':key,'read_bytes':int(counters[key].read_bytes)}
-        return {'key':'all_physical_drives','read_bytes':sum(int(x.read_bytes) for x in counters.values())}
-    except Exception:
-        return {'key':'unavailable','read_bytes':0}
+        if not counters:
+            raise RuntimeError("missing disk counters")
+        if key is not None and key not in counters:
+            raise RuntimeError(f"missing disk counter {key}")
+        devices = [counters[key]] if key else list(counters.values())
+        if any(min(device.read_bytes, device.write_bytes) < 0 for device in devices):
+            raise RuntimeError("negative disk counter")
+        return {'key':key or 'all_physical_drives:' + ','.join(sorted(counters)),
+                'read_bytes':sum(int(x.read_bytes) for x in devices),
+                'write_bytes':sum(int(x.write_bytes) for x in devices)}
+    except Exception as exc:
+        raise RuntimeError("physical disk telemetry unavailable") from exc
+
+
+def disk_delta(before, after):
+    if before['key'] != after['key']:
+        raise ValueError("disk counter identity changed")
+    reads = after['read_bytes'] - before['read_bytes']
+    writes = after['write_bytes'] - before['write_bytes']
+    if min(reads, writes) < 0:
+        raise ValueError("disk counters decreased")
+    return reads, writes
 
 
 def wait_health(base,proc,timeout):
@@ -77,9 +94,13 @@ def stream_completion(base,prompt,max_tokens,timeout):
             if not line.startswith('data:'): continue
             data=line[5:].strip()
             if data=='[DONE]': break
-            try: obj=json.loads(data)
-            except json.JSONDecodeError: continue
-            if obj.get('usage'): usage=obj['usage']
+            obj=json.loads(data)
+            if obj.get("error") or usage:
+                raise ValueError("error or extra event after final usage")
+            if obj.get("usage") is not None:
+                usage = obj["usage"]
+                if not isinstance(usage, dict) or "completion_tokens" not in usage:
+                    raise ValueError("missing completion_tokens")
             if obj.get('timings'): timings=obj['timings']
             for ch in obj.get('choices') or []:
                 piece=(ch.get('delta') or {}).get('content')
@@ -87,14 +108,26 @@ def stream_completion(base,prompt,max_tokens,timeout):
                     if ttft is None: ttft=time.perf_counter()-t0
                     pieces.append(piece)
                 if ch.get('finish_reason'): finish=ch['finish_reason']
+        else:
+            raise ValueError("stream closed before [DONE]")
     wall=time.perf_counter()-t0
-    completion=int(usage.get('completion_tokens') or 0)
+    completion=usage.get('completion_tokens')
+    if type(completion) is not int or not 0 <= completion <= max_tokens:
+        raise ValueError("invalid completion_tokens")
+    prompt_tokens = usage.get("prompt_tokens", 0)
+    if type(prompt_tokens) is not int or prompt_tokens < 0:
+        raise ValueError("invalid prompt_tokens")
+    if "predicted_n" in timings:
+        predicted = timings["predicted_n"]
+        if type(predicted) is not int or predicted != completion:
+            raise ValueError("completion count disagrees with server timings")
     import hashlib
     return {
         'wall_seconds':wall,'ttft_seconds':ttft,'completion_tokens':completion,
-        'prompt_tokens':int(usage.get('prompt_tokens') or 0),
+        'prompt_tokens':prompt_tokens,
         'accepted_output_tokens_per_second':completion/wall if wall and completion else None,
-        'accepted_output_tokens_per_second_after_ttft':completion/(wall-ttft) if ttft and wall>ttft and completion else None,
+        # The first visible SSE chunk may contain multiple tokens. Usage covers the entire stream.
+        'accepted_output_tokens_per_second_after_ttft':None,
         'finish_reason':finish,'server_timings':timings,
         'content_sha256':hashlib.sha256(''.join(pieces).encode()).hexdigest(),
         'content_chars':len(''.join(pieces)),
@@ -128,6 +161,8 @@ def main():
     ap.add_argument('--request-timeout',type=float,default=1800)
     ap.add_argument('--extra-server-arg',action='append',default=[])
     args=ap.parse_args()
+    if args.repeats <= 0 or args.max_tokens <= 0:
+        ap.error("repeats and max-tokens must be positive")
 
     tasks=[
         {'name':'code_python','prompt':'Write a complete Python program that parses a small arithmetic expression language, evaluates it, and includes concise comments explaining the parser. Continue until the implementation is complete.'},
@@ -145,12 +180,14 @@ def main():
     log_path=Path(args.output+'.server.log')
     with log_path.open('wb') as log:
         proc=subprocess.Popen(cmd,stdout=log,stderr=subprocess.STDOUT)
-    psproc=psutil.Process(proc.pid)
-    if args.affinity.strip():
-        try: psproc.cpu_affinity([int(x) for x in args.affinity.split(',') if x.strip()])
-        except Exception: pass
     base=f'http://127.0.0.1:{args.port}'
     try:
+        psproc=psutil.Process(proc.pid)
+        if args.affinity.strip():
+            cpus = [int(x) for x in args.affinity.split(',')]
+            psproc.cpu_affinity(cpus)
+            if set(psproc.cpu_affinity()) != set(cpus):
+                raise RuntimeError("CPU affinity mismatch")
         startup=wait_health(base,proc,args.startup_timeout)
         initial=proc_state(psproc)
         disk_initial=physical_disk_read_bytes(args.model)
@@ -163,18 +200,23 @@ def main():
                 r=stream_completion(base,task['prompt'],args.max_tokens,args.request_timeout)
                 after=proc_state(psproc)
                 disk_after=physical_disk_read_bytes(args.model)
+                disk_read, disk_write = disk_delta(disk_before, disk_after)
                 for k in peak:
                     peak[k]=max(peak[k],after.get(k,0))
                 r.update({'task':task['name'],'repeat':rep,
                           'process_io_read_bytes_delta':after.get('io_read_bytes',0)-before.get('io_read_bytes',0),
-                          'physical_disk_read_bytes_delta':disk_after['read_bytes']-disk_before['read_bytes'],
+                          'physical_disk_read_bytes_delta':disk_read,
+                          'physical_disk_write_bytes_delta':disk_write,
+                          'physical_disk_combined_bytes_delta':disk_read + disk_write,
                           'physical_disk_counter':disk_after['key'],
                           'process_rss_after_bytes':after.get('rss_bytes',0),
                           'process_gpu_dedicated_after_bytes':after.get('gpu_dedicated_bytes',0)})
                 measurements.append(r)
         final=proc_state(psproc)
         disk_final=physical_disk_read_bytes(args.model)
-        valid=[m for m in measurements if m['completion_tokens']>=args.max_tokens]
+        total_read, total_write = disk_delta(disk_initial, disk_final)
+        valid=[m for m in measurements if m['completion_tokens']==args.max_tokens
+               and m['finish_reason'] in ('length','stop') and m['content_chars'] > 0]
         reads=[m['process_io_read_bytes_delta'] for m in valid]
         disk_reads=[m['physical_disk_read_bytes_delta'] for m in valid]
         out={
@@ -186,7 +228,7 @@ def main():
             'process_initial':initial,'process_final':final,'process_peak_observed':peak,
             'physical_disk_initial':disk_initial,'physical_disk_final':disk_final,
             'summary':{
-                'requests':len(measurements),'valid_256plus':len(valid),
+                'requests':len(measurements),'valid_256plus':sum(m['completion_tokens'] >= 256 for m in valid),
                 'end_to_end_tps_mean':mean(m['accepted_output_tokens_per_second'] for m in valid),
                 'end_to_end_tps_min':min((m['accepted_output_tokens_per_second'] for m in valid),default=None),
                 'decode_after_ttft_tps_mean':mean(m['accepted_output_tokens_per_second_after_ttft'] for m in valid),
@@ -197,10 +239,12 @@ def main():
                 'process_io_read_bytes_max_per_request':max(reads) if reads else None,
                 'physical_disk_read_bytes_mean_per_request':mean(disk_reads),
                 'physical_disk_read_bytes_max_per_request':max(disk_reads) if disk_reads else None,
-                'physical_disk_read_bytes_total_delta':disk_final['read_bytes']-disk_initial['read_bytes'],
+                'physical_disk_read_bytes_total_delta':total_read,
+                'physical_disk_write_bytes_total_delta':total_write,
+                'physical_disk_combined_bytes_total_delta':total_read + total_write,
             },
             'measurements':measurements,
-            'boundary':'Windows RX570 target evidence when run on the target. Process IO is process-attributed and misses mmap/page-cache traffic. Physical-disk counters measure whole-device reads on the model disk, including unrelated background traffic, so they are an upper-bound workload signal rather than exact process attribution. Accepted output tokens count final completion tokens only.'
+            'boundary':'PASS covers completion accounting only. Process IO misses mmap/page-cache traffic. Physical counters cover whole-device reads and writes, including background activity and sampling overhead. GPU snapshots can miss peaks and return zero for unavailable counters.'
         }
         Path(args.output).write_text(json.dumps(out,indent=2,ensure_ascii=False)+'\n')
         print(json.dumps(out['summary'],indent=2))

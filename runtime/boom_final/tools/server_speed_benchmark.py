@@ -66,9 +66,13 @@ def stream_completion(base,prompt,max_tokens,timeout):
             data=line[5:].strip()
             if data=='[DONE]':
                 break
-            try: obj=json.loads(data)
-            except json.JSONDecodeError: continue
-            if obj.get('usage'): usage=obj['usage']
+            obj=json.loads(data)
+            if obj.get("error") or usage:
+                raise ValueError("error or extra event after final usage")
+            if obj.get("usage") is not None:
+                usage = obj["usage"]
+                if not isinstance(usage, dict) or "completion_tokens" not in usage:
+                    raise ValueError("missing completion_tokens")
             if obj.get('timings'): timings=obj['timings']
             for ch in obj.get('choices') or []:
                 delta=ch.get('delta') or {}
@@ -77,14 +81,25 @@ def stream_completion(base,prompt,max_tokens,timeout):
                     if ttft is None: ttft=time.perf_counter()-t0
                     content.append(piece)
                 if ch.get('finish_reason'): finish=ch['finish_reason']
+        else:
+            raise ValueError("stream closed before [DONE]")
     wall=time.perf_counter()-t0
-    completion=int(usage.get('completion_tokens') or 0)
-    prompt_tokens=int(usage.get('prompt_tokens') or 0)
+    completion=usage.get('completion_tokens')
+    if type(completion) is not int or not 0 <= completion <= max_tokens:
+        raise ValueError("invalid completion_tokens")
+    prompt_tokens = usage.get("prompt_tokens", 0)
+    if type(prompt_tokens) is not int or prompt_tokens < 0:
+        raise ValueError("invalid prompt_tokens")
+    if "predicted_n" in timings:
+        predicted = timings["predicted_n"]
+        if type(predicted) is not int or predicted != completion:
+            raise ValueError("completion count disagrees with server timings")
     return {
       'wall_seconds':wall,'ttft_seconds':ttft,'completion_tokens':completion,'prompt_tokens':prompt_tokens,
       'accepted_output_tokens_per_second':completion/wall if wall and completion else None,
       'decode_seconds_after_ttft':(wall-ttft) if ttft is not None else None,
-      'accepted_output_tokens_per_second_after_ttft':completion/(wall-ttft) if ttft and wall>ttft and completion else None,
+      # The first visible SSE chunk may contain multiple tokens. Usage covers the entire stream.
+      'accepted_output_tokens_per_second_after_ttft':None,
       'finish_reason':finish,'server_timings':timings,'content_sha256':__import__('hashlib').sha256(''.join(content).encode()).hexdigest(),
       'content_chars':len(''.join(content)),
     }
@@ -108,6 +123,8 @@ def main():
     ap.add_argument('--extra-server-arg',action='append',default=[])
     ap.add_argument('--no-drop-model-cache',action='store_true')
     args=ap.parse_args()
+    if args.repeats <= 0 or args.max_tokens <= 0:
+        ap.error("repeats and max-tokens must be positive")
 
     tasks=[
       {'name':'code_python','prompt':'Write a complete Python program that parses a small arithmetic expression language, evaluates it, and includes concise comments explaining the parser. Continue until the implementation is complete.'},
@@ -141,7 +158,8 @@ def main():
                           'process_rchar_delta':after.get('rchar',0)-before.get('rchar',0)})
                 measurements.append(r)
         st1=read_pid_status(proc.pid); io1=read_pid_io(proc.pid)
-        valid=[m for m in measurements if m['completion_tokens']>=args.max_tokens]
+        valid=[m for m in measurements if m['completion_tokens']==args.max_tokens
+               and m['finish_reason'] in ('length','stop') and m['content_chars'] > 0]
         speeds=[m['accepted_output_tokens_per_second'] for m in valid]
         dec=[m['accepted_output_tokens_per_second_after_ttft'] for m in valid if m['accepted_output_tokens_per_second_after_ttft']]
         pp=[m['server_timings'].get('prompt_per_second') for m in valid if m.get('server_timings',{}).get('prompt_per_second')]
@@ -157,7 +175,7 @@ def main():
           'server_cmd':cmd,'cache_drops':cache_drops,'memory_status_initial':st0,'memory_status_final':st1,
           'process_io_initial':io0,'process_io_final':io1,
           'summary':{
-            'requests':len(measurements),'valid_256plus':len(valid),
+            'requests':len(measurements),'valid_256plus':sum(m['completion_tokens'] >= 256 for m in valid),
             'end_to_end_tps_mean':sum(speeds)/len(speeds) if speeds else None,
             'end_to_end_tps_min':min(speeds) if speeds else None,
             'decode_after_ttft_tps_mean':sum(dec)/len(dec) if dec else None,
