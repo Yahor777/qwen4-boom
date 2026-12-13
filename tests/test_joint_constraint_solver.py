@@ -78,3 +78,10 @@ def test_owner_witness_fails_vram_with_lower_compute_buffer_estimate():
     row = solver.witness_row()
     overhead = 300 * 1024**2
     assert row["scenarios"]["10x128Ki"]["gpu_resident_bytes"] + overhead > solver.VRAM_CAP_BYTES
+
+
+def test_measured_current_graph_compute_buffer_eliminates_solver_survivors_if_applicable():
+    rows = solver.evaluate_grid()
+    summary = solver.summarize(rows)
+    counts = solver.survivor_count_with_vram_overhead(summary, int(545.5521 * 1024**2))
+    assert counts == {"70pct_2ms_other": 0, "60pct_2ms_other": 0}

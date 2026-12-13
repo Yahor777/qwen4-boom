@@ -253,22 +253,26 @@ def mixed_memory(row, classes):
     }
 
 
+def survivor_count_with_vram_overhead(rows, overhead_bytes):
+    counts = {}
+    for pname in ("70pct_2ms_other", "60pct_2ms_other"):
+        good = 0
+        for row in rows["survivors"][pname]:
+            if all(
+                row["scenarios"][name]["gpu_resident_bytes"] + overhead_bytes <= VRAM_CAP_BYTES
+                and row["scenarios"][name]["host_resident_bytes"] <= RAM_CAP_BYTES
+                for name in PRIMARY_SCENARIOS
+            ):
+                good += 1
+        counts[pname] = good
+    return counts
+
+
 def compute_buffer_sensitivity(rows):
     out = {}
     for mib in (0, 300, 800):
         overhead = mib * 1024**2
-        counts = {}
-        for pname in ("70pct_2ms_other", "60pct_2ms_other"):
-            good = 0
-            for row in rows["survivors"][pname]:
-                if all(
-                    row["scenarios"][name]["gpu_resident_bytes"] + overhead <= VRAM_CAP_BYTES
-                    and row["scenarios"][name]["host_resident_bytes"] <= RAM_CAP_BYTES
-                    for name in PRIMARY_SCENARIOS
-                ):
-                    good += 1
-            counts[pname] = good
-        out[f"{mib}MiB"] = counts
+        out[f"{mib}MiB"] = survivor_count_with_vram_overhead(rows, overhead)
     return out
 
 
@@ -315,6 +319,7 @@ def extended_summary(rows, summary):
     mixed_classes = [[4, 131072], [2, 1048576]]
     census = load_json_if_exists("results/boom_final/active_placement_ledger/dense_active_scan_breakdown.json")
     roofline = load_json_if_exists("results/boom_final/production_vulkan_perf/dense_runtime_roofline.json")
+    compute_probe = load_json_if_exists("results/boom_final/compute_buffer_probe_b65086/COMPUTE_BUFFER_PROBE.json")
     roofline_anchor = None
     if roofline:
         roofline_anchor = {
@@ -328,6 +333,8 @@ def extended_summary(rows, summary):
         "schema": "qwen4boom.joint-constraint-solver-extended.v0",
         "status": "SENSITIVITY_AND_EVIDENCE_HOOKS_ONLY__NOT_ACCEPTANCE_MODEL",
         "compute_buffer_sensitivity_survivor_counts": compute_buffer_sensitivity(summary),
+        "measured_current_graph_compute_buffer_anchor": compute_probe,
+        "survivor_counts_if_545p5521MiB_compute_buffer": survivor_count_with_vram_overhead(summary, int(545.5521 * 1024**2)),
         "accepted_yield_sensitivity": {
             "meaning": "minimum accepted-token yield required even under ideal serial scan timing, before omitted compute/PCIe/SSD terms",
             "70pct_2ms_other": {"min": min(required70), "max": max(required70), "mean": sum(required70) / len(required70)},

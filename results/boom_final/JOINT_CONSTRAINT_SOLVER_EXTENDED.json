@@ -15,6 +15,55 @@
       "60pct_2ms_other": 0
     }
   },
+  "measured_current_graph_compute_buffer_anchor": {
+    "schema": "qwen4boom.compute-buffer-probe.v1",
+    "created_utc": "2026-12-13T10:06:07Z",
+    "status": "PASS_MEASURED_CLOUD_CPU_DIAGNOSTIC__NOT_RX570",
+    "model": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "binary": "/home/ubuntu/build-llama-qwen4-cpu/bin/llama-completion canonical coordinator CPU build",
+    "command_shape": "llama-completion -f prompt.txt -n 1 --seed 1 -c {ctx} -t 4 -st -v under /usr/bin/time -v",
+    "measurements": [
+      {
+        "context": 4096,
+        "compute_buffer_mib": 526.3138,
+        "attention_kv_buffer_mib": 80.0,
+        "indexer_kv_buffer_mib": 12.81,
+        "recurrent_rs_buffer_mib": 63.09,
+        "maximum_rss_kib": 19467116,
+        "stderr_file": "c4096.stderr",
+        "stderr_sha256": "4bb9a9af4cf8d3ab97947e250c515d23cfc406e866d2a3552f90e8001a6df5ac",
+        "rc": 0
+      },
+      {
+        "context": 32768,
+        "compute_buffer_mib": 518.2708,
+        "attention_kv_buffer_mib": 640.0,
+        "indexer_kv_buffer_mib": 100.31,
+        "recurrent_rs_buffer_mib": 63.09,
+        "maximum_rss_kib": 20134308,
+        "stderr_file": "c32768.stderr",
+        "stderr_sha256": "719515fc227c91c83b3412502c39e1073bfc27af09f706f43b248482a5fa2036",
+        "rc": 0
+      },
+      {
+        "context": 131072,
+        "compute_buffer_mib": 545.5521,
+        "attention_kv_buffer_mib": 2560.0,
+        "indexer_kv_buffer_mib": 400.31,
+        "recurrent_rs_buffer_mib": 63.09,
+        "maximum_rss_kib": 22406540,
+        "stderr_file": "c131072.stderr",
+        "stderr_sha256": "3375e59d9360f3572371865bbef5f90c66336d5723eaaced2337eec1026ae8fb",
+        "rc": 0
+      }
+    ],
+    "interpretation": "compute buffer is large even at ctx4096 (526.31MiB), slightly lower at32768 (518.27MiB), and 545.55MiB at131072. This is measured for the current production graph on CPU Linux. It is evidence that the 300-800MiB solver sensitivity range is realistic for same-shape graph families, but it is not a universal lower bound for redesigned compact architectures.",
+    "boundary": "single short prompt, batch/ubatch defaults as shown in stderr, cloud CPU diagnostic; not target hardware, not peak VRAM, not acceptance evidence"
+  },
+  "survivor_counts_if_545p5521MiB_compute_buffer": {
+    "70pct_2ms_other": 0,
+    "60pct_2ms_other": 0
+  },
   "accepted_yield_sensitivity": {
     "meaning": "minimum accepted-token yield required even under ideal serial scan timing, before omitted compute/PCIe/SSD terms",
     "70pct_2ms_other": {
