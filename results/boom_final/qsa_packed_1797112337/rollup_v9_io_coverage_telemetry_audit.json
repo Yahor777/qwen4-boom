@@ -1,0 +1,87 @@
+{
+ "artifact": "rollup_v9_io_coverage_telemetry_audit.json",
+ "scope": "bounded audit of rollup v9 IO coverage + owner telemetry interpretation (no implementation)",
+ "tree": "/tmp/v9build exact v9 (61/61 verified earlier)",
+ "q1_read_paths": [
+  {
+   "path": "gguf initial-load file reader (gguf.cpp ~990-1015)",
+   "mechanism": "cache_capacity chunked reads on model open: metadata, non-streamed tensor loads",
+   "charged": "YES centrally - ggml_boom_pace_read_request before every chunk + ggml_boom_account_gguf_read"
+  },
+  {
+   "path": "llama_file posix fd reads (llama-mmap.cpp read_raw_unsafe fd branch ~860-895)",
+   "mechanism": "direct-io aligned expert/weight streaming at runtime",
+   "charged": "YES centrally - paced per chunk, syscall accounted with direct=true"
+  },
+  {
+   "path": "llama_file stdio fallback reads (same file fread branch)",
+   "mechanism": "buffered fallback when direct-io unavailable/failed",
+   "charged": "YES centrally - paced per chunk"
+  },
+  {
+   "path": "llama_file win32 ReadFile paths (lines ~533-677)",
+   "mechanism": "owner production path: direct + buffered variants incl aligned staging",
+   "charged": "YES centrally - llama_boom_read_file wrapper paces before every ReadFile syscall"
+  },
+  {
+   "path": "streamed expert fills (llama-moe-cache.cpp read_streamed_experts / pinned / parallel producer)",
+   "mechanism": "all funnel through sf.file->read_raw/read_raw_unsafe -> the same paced llama_file paths above",
+   "charged": "YES transitively - no bypass; parallel producer threads also converge on same paced file object"
+  },
+  {
+   "path": "mmap non-expert weights (llama-mmap.cpp:1175)",
+   "mechanism": "dense/non-streamed weights resident via mmap, read on page fault",
+   "charged": "NO - bypasses via kernel page faults; INTENTIONALLY uncharged per boundary string line 311; one-time load-cost class not steady-state decode traffic"
+  },
+  {
+   "path": "PLE per_layer_token_embd lazy reads",
+   "mechanism": "lazy_read through llama_file",
+   "charged": "YES transitively (same llama_file)"
+  },
+  {
+   "path": "KV cache / compute buffers",
+   "mechanism": "memory only",
+   "charged": "N/A no disk IO"
+  }
+ ],
+ "q2_central_charging_verdict": "all RUNTIME decode read traffic (expert streaming, PLE, lazy) is centrally paced+accounted through the single shared ggml_boom_read_pacer (static instance, mutex-serialized) and llama_file stats atomics. the only intentional exclusion is mmap page-fault traffic of resident non-expert weights, explicitly documented in the boundary field and correct for steady-state arithmetic since those bytes are one-time cold-load not per-token. no bypassing read path found.",
+ "q3_owner_telemetry": {
+  "physical_device_proof_requires_PDH": "YES - confirmed by in-tree boundary string: \"system request bytes are not a kernel proof of physical device sectors\". application-level read bytes measure REQUESTS not device sectors; page-cache hits, readahead, and alignment padding all decouple the two. PDH PhysicalDisk bytes/sec (or equivalent perfmon counters) on the exact NVMe device is the only owner-side physical proof.",
+  "capture_fields": {
+   "stdout_json": "stream_read_requests, stream_read_bytes, stream_uploaded_bytes, stream_read_ns, stream_upload_submit_ns, stream_backend_sync_ns, stream_event_sync_ns, stream_upload_fnv1a64, stream_upload_hash_bytes, parallel_read, parallel_tasks, parallel_bytes, parallel_helper_wall_ns/helper_cpu_ns, pinned_stage, pipeline, stage_buffers, stage_buffer_bytes",
+   "io_stats_snapshot": "gguf_read_request_bytes, gguf_read_returned_bytes, gguf_read_syscalls, paced_read_bytes, paced_read_requests, paced_wait_nanoseconds",
+   "derived_checks": "paced_read_bytes vs stream_read_bytes consistency (central coverage cross-check); fnv1a64 reproducibility across A/B runs (exactness proof); PDH device bytes / wall time <= 1.4e9 B/s gate; paced_wait_nanoseconds share of wall (pacer actually engaged proof)",
+   "ab_protocol": "cache1024 A/B must use identical prompt seeds+lengths so fnv1a64 of uploaded bytes is comparable; cache2048 same; capture PDH counter deltas per run not cumulative system lifetime"
+  }
+ },
+ "q4_correctness_risks": [
+  {
+   "area": "no-catchup pacing",
+   "finding": "SAFE by construction: next = now+delay computed AFTER the wait loop, so a reader that falls behind schedule restarts from now - no burst catch-up, no debt accumulation. reverse risk (over-throttling after long stalls) is intentional-conservative.",
+   "risk": "none"
+  },
+  {
+   "area": "alignment padding",
+   "finding": "alignment_padding_bytes accounted separately in stats; padded reads charge MORE than logical bytes to the pacer - conservative direction, cannot undercount physical traffic. padding is read but discarded before use - no correctness exposure.",
+   "risk": "none"
+  },
+  {
+   "area": "EOF/retry",
+   "finding": "posix: EINTR retried, short reads throw except exact-end-of-file direct-io boundary handled explicitly; win32: ERROR_HANDLE_EOF at exact size boundary accepted, otherwise throw. fail-closed correct. one noted asymmetry: stdio fread path treats any short read as fatal even at exact EOF boundary - conservative, no corruption risk.",
+   "risk": "none"
+  },
+  {
+   "area": "cross-thread shared state",
+   "finding": "pacer mutex correct: serialization is REQUIRED for central rate semantics (parallel producer threads converging on one pacer is exactly what makes QD2 still centrally charged - reviewed against producer matrix B2 and satisfied). stats counters are atomic. stream_parallel_error string written by helper before join, read after join - joined-thread visibility correct.",
+   "risk": "none"
+  },
+  {
+   "area": "paced chunk alignment arithmetic",
+   "finding": "paced_max = PACED_CHUNK_MAX/alignment*alignment integer floor - correct; win32 MAXDWORD mask consistent. invalid alignment throws - fail-closed.",
+   "risk": "none"
+  }
+ ],
+ "q5_verdict": "AUDIT CLEAN - no concrete bug found; no fail-closed recommendation needed. central charging coverage is complete for steady-state decode IO; telemetry interpretation guidance stands on PDH being the only physical-device proof.",
+ "companion_correction": "repack_expert_q2k.py updated to full 36-type table this lane (commit b9e9ce5, tool sha e226dad69973efb5, fixture output byte-identical regression); coordinator local equivalent sha 2d34923e - same class fix independently regenerated",
+ "limitations": "static review of v9 tree; dynamic pacing behavior not exercised on this VM beyond prior lanes"
+}
