@@ -1,0 +1,21 @@
+{
+ "schema": "qwen4boom.ring-surgery-scope.v1",
+ "created_utc": "2026-12-13T10:10:00Z",
+ "supersedes": "ring_slice_boundary.json interface section",
+ "context_update": "cold pager decisively negative at production scale -> RAM-resident exact indexer state is the surviving design axis, making raw-ring memory reduction (327MB->160KB/seq at 128K, W=64) the highest-value runtime surgery available",
+ "coupling_map_verified": {
+  "cell_mirroring_protocol": "restore path deliberately adopts attention layout for indexer (state_read_sinfo, llama-memory-hybrid-idx.cpp:335) - \"two find_slot calls agree only while both caches see the same occupancy, which a restore cannot promise\"; the 1:1 invariant exists chiefly for serialization symmetry, NOT for forward-pass correctness",
+  "write_path": "indexer k_idxs are built by the indexer cache itself (build_input_k_idxs, qwen4exp.cpp:839) - writes already go through indexer-internal cell allocation; forward decode does not need attention cell ids",
+  "pool_reads": "gather_key_gate member cells come from sq.cells - the indexer layout own (pos,cell) map (llama-memory-hybrid-idx.cpp:501-560); also indexer-internal",
+  "assert_coupling": "qwen4exp.cpp:510 cell-for-cell assert and n_kv equality checks in input sizing (line 868) are the enforcement points, not fundamental dependencies"
+ },
+ "surgery_plan_bounded": {
+  "step1": "relax invariant: replace assert with conditional - when LLAMA_QSA_RING_WINDOW set, indexer n_kv independent; audit all get_n_kv uses for sizing assumptions (inp sizing line 868 area)",
+  "step2": "ring allocation inside indexer cache: use SWA-type circular cells with window W - llama_kv_cache SWA already implements circular reuse; compact kpool scratch layout (pool_rows/sq.cells) must treat evicted positions as absent",
+  "step3": "re-pool coverage preflight (ALREADY IMPLEMENTED in ring slice patch): rollback coverage check before mutation; deep rollback fail-closed",
+  "step4": "serialization: ring mode cannot restore/save exactly - fail-closed rejection at state_read/state_write entry",
+  "step5": "regression: synthetic suite append-only PASS expected; rollback in-coverage exact; deep rollback refused cleanly",
+  "risk": "the pool layout machinery (sq.cells/pool_rows/pool regroup logic ~700 lines in set_input_kpool) is the dense concentration of risk; regroup-after-eviction correctness needs careful audit; estimate 4-8h focused work + validation, NOT multi-day, because forward paths already use indexer-internal cell ids"
+ },
+ "recommended_decision": "surgery is tractable bounded work now that cold pager is dead; highest memory-leverage runtime item available (2000x indexer raw reduction). Requires owner/coordinator go-ahead as it touches memory core"
+}
