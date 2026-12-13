@@ -80,7 +80,7 @@
       "status": "optional owner A/B arm only; changes utilization, not compulsory expert bytes or strict feasibility"
     },
     "integrated_mtp_splithead_joint": {
-      "status": "RUNTIME_CORRECTNESS_PASS__STREAMING_SPEED_AND_QUALITY_COMBINATION_UNMEASURED",
+      "status": "QUALITY_GATE_PASS_AND_RUNTIME_CORRECTNESS_PASS__STREAMING_SPEED_AND_REAL_DENSEC_ARTIFACT_PENDING",
       "rationale": "integrated full-vocab MTP already measured real target-scan amortization (about 1.83/2.37/2.56 outputs per target scan at nmax1/2/3 in small CPU diagnostics) and exactness under exactfull CPU controls, but was speed-neutral because draft cost repeatedly scans the full-vocab output head and cloud CPU is not disk-bound. Split-head q4low directly reduces that draft cost, batch-invariant Vulkan MM addresses part of the exactness blocker, and owner RX570 is disk/streaming-bound, so the joint sign can differ from prior CPU-only evidence.",
       "existing_integrated_gguf_sha256": "d3cc7a681c7bb05d9ea1d1b9c334fd0ec8a9e5d0908e6f919e56bb52200d1acc",
       "existing_integrated_package_with_mmproj_bytes": 19703349088,
@@ -90,9 +90,9 @@
       },
       "key_blockers": [
         "direct-io/Vulkan streaming accepted-output economics unmeasured",
-        "denseC+splithead combined downstream quality proof pending",
-        "no Windows/RX570 speed, RAM, SSD, concurrency or long-context evidence",
-        "artifact uses q2_K nextn draft tensors; acceptance impact measured only in small CPU smoke"
+        "real denseC production-derived artifact rewrite not yet produced/verified",
+        "owner-shape ub2 speculative batch invariant unresolved",
+        "no Windows/RX570 speed, RAM, SSD, concurrency or long-context evidence"
       ],
       "decision": "use as primary joint diagnostic artifact for direct-io/Vulkan accepted-token probe; do not canonically integrate yet",
       "analytical_joint_traffic_model": "results/boom_final/MTP_SPLITHEAD_JOINT_TRAFFIC_MODEL.json",
@@ -176,6 +176,22 @@
         },
         "boundary": "correctness evidence only; CPU hot-cache speed neutral/slightly negative, no direct-io/Vulkan/RX570 claim",
         "summary_sha256": "f76f2988a5feacf9902c73a6180a9215db0b3389971bbcfaa32c879d559d8fc0"
+      },
+      "quality_gate": {
+        "denseC_splithead_combined": "QUALITY_NEUTRAL_MEASURED_PASS",
+        "artifact": "results/devin2/cascade/DENSEC_SPLITHEAD_COMBINED.json",
+        "artifact_sha256": "22d22aacf64698b6f41740716ab6d759049f8cd51f51a23f88ee22f0f88c39fb",
+        "mean_kld_delta_vs_production": -0.00396,
+        "boundary": "dense packed real execution, output-head f16-effective diagnostic substitution; exact real denseC artifact production still pending"
+      },
+      "runtime_audit": {
+        "artifact_sha256": "9363a0ca3382e13c1348f5ef9d5395a4bfe112f22ed701c94ff61bd45b3261a5",
+        "verdict": "runtime-compatible within diagnostic boundary",
+        "required_caveats": [
+          "nextn tensors are quantized draft quality, not BF16-quality nextn",
+          "owner-shape ub2 blocked until equal-ubatch relaxation",
+          "external sidecar tri-state not needed for integrated mode"
+        ]
       }
     },
     "external_mtp_sidecar_lane": {

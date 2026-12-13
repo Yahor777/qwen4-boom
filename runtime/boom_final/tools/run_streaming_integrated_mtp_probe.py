@@ -114,6 +114,7 @@ def run_arm(args, arm, port):
     env.update(POLARISLIKE_ENV)
     if args.exact_controls:
         env.update(EXACT_ENV)
+    env["LLAMA_BOOM_STREAM_EXPERTS"] = "1"
     env["LLAMA_BOOM_IO_RATE_LEDGER"] = str(Path(args.outdir) / f"{arm['label']}.io_rate_ledger.json")
     env["LLAMA_BOOM_EXPERT_STREAM_STATS_JSON"] = str(Path(args.outdir) / f"{arm['label']}.expert_stream_stats.json")
     if args.io_max_bps:
@@ -225,6 +226,7 @@ def main():
     ap.add_argument("--startup-timeout", type=float, default=600)
     ap.add_argument("--request-timeout", type=float, default=900)
     ap.add_argument("--quick", action="store_true", help="math-only smoke")
+    ap.add_argument("--arms", default="nospec,nmax1,nmax2,nmax2_repeat,nmax1_repeat,nospec_repeat", help="comma-separated arm labels from the built-in matrix")
     ap.add_argument("--no-exact-controls", dest="exact_controls", action="store_false")
     ap.add_argument("--extra-server-arg", action="append")
     args = ap.parse_args()
@@ -241,6 +243,10 @@ def main():
         {"label": "nospec_repeat", "nmax": None, "pmin": 0.0},
     ]
     started = time.perf_counter()
+    wanted = set((args.arms or "").split(","))
+    arms = [a for a in arms if a["label"] in wanted]
+    if not arms:
+        raise SystemExit("no valid arms selected")
     results = []
     for i, arm in enumerate(arms):
         arm_result = run_arm(args, arm, 18150 + i)
