@@ -80,3 +80,10 @@ Exact prompt: correct small GPTQ-like activation-aware quantizer for layer0 top 
 
 Results: FAIL-CLOSED. GPTQ improves RTN only 5-8% (3bit combined 0.167-0.216 vs 0.179-0.221); best case 1.8x above near-neutral reference 0.093 before 40-layer compounding. 2bit dead both methods. Bonus arithmetic: 3bit groupwise only 12% below production q3 payload — even pass offered little. Artifact GPTQ_ACTIVATION_AWARE_SCREEN.json sha256 c450ab5ac5e7d88d6226377d016b3dbc10e0c9912cce3d02c060c036bec1b210.
 
+
+## 2026-12-13 Sparse activation-aware screen (coordinator prompt 21:11 UTC+1)
+
+Exact prompt: SparseGPT/OBS-style pruning screen layer0 top experts, magnitude vs OBS-compensated, 50%/75%/2:4, gu/down/combined, direct output error + byte arithmetic, fail-close if no quality-safe config at >=3x byte reduction.
+
+Results: FAIL-CLOSED. obs50 quality-plausible (0.045-0.063 below 0.093 reference) but only 2x max and index arithmetic eats it (net loss vs dense q3); obs75 (needed for ~3x) error 0.207-0.264 exceeds unpromising threshold. Closure is multiplication-arithmetic — q3 dense already too compressed for sparsity to stack 3x. OBS compensation genuinely effective (2x error reduction). Artifact SPARSE_ACTIVATION_AWARE_SCREEN.json sha256 0208f831c48aebce1306b3d9e9e5b36519165feed597e3f7f7b00260f37126d8.
+
