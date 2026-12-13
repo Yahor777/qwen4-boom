@@ -35,5 +35,125 @@
   "A5_statistical_rigor": "periodic eval on 2040/4608 val rows, unequal steps, no seeds, no uncertainty quantification: 0.308 vs 0.325 CANNOT demonstrate modularity equivalence; single data-scaling comparison does not disprove scaling. E1/E3 downgraded from 'null' to 'unsupported in tested configurations'",
   "A6_chain_metric": "chain denominator is sum of individual teacher energies not squared norm of summed output; frozen-attention approximation; no downstream KLD \u2014 metric is a proxy screen, not downstream evidence"
  },
- "conclusion_amended": "tested compressed-student configurations at ~28MB/layer perform poorly (best val chain relL2sq ~0.30 = ~55% composite error) and no tested lever (modularity, rollout training, 2.7x data) improved them materially; this is evidence about TESTED CONFIGURATIONS, not proof of universal impossibility or fundamental capacity ceiling. Residual-path defect repair, train-only statistics and seeded controlled reruns in progress; even optimistic outcomes would leave absolute quality far from gate needs, but the strong-form closure claims E1/E3 are retracted"
+ "conclusion_amended": "tested compressed-student configurations at ~28MB/layer perform poorly (best val chain relL2sq ~0.30 = ~55% composite error) and no tested lever (modularity, rollout training, 2.7x data) improved them materially; this is evidence about TESTED CONFIGURATIONS, not proof of universal impossibility or fundamental capacity ceiling. Residual-path defect repair, train-only statistics and seeded controlled reruns in progress; even optimistic outcomes would leave absolute quality far from gate needs, but the strong-form closure claims E1/E3 are retracted",
+ "correction_2026_12_13_v2_owner_p0_reruns": {
+  "fixes_applied": {
+   "residual_init": "RA zeros + RB seeded nonzero (H^-0.5, seed 1234) \u2014 gradient verified flowing (RA grad norm 478 at init step); original had BOTH factors exactly zero = structurally dead gradients forever, 'residual unused' was implementation defect not evidence",
+   "freqinit_train_only": "bank init now restricted to train rows only (tr_mask), val leakage removed",
+   "seeds": "torch.manual_seed(42) all runs",
+   "eval": "full 4608-row val for periodic eval"
+  },
+  "corrected_results_val_chain_relL2sq": {
+   "bank16_fixed": {
+    "step500": 0.2787,
+    "step1000": 0.2905,
+    "step1500": 0.3019,
+    "step2000": 0.315,
+    "step2500": 0.3271,
+    "step2999": 0.337,
+    "best": 0.2787
+   },
+   "dense8192_fixed": {
+    "step500": 0.3561,
+    "step1000": 0.3849,
+    "step1500": 0.4,
+    "step2000": 0.4098,
+    "best_so_far": 0.3561
+   }
+  },
+  "matched_step_comparison": {
+   "delta_bank_minus_dense": {
+    "step500": -0.077,
+    "step1000": -0.094,
+    "step1500": -0.098,
+    "step2000": -0.095
+   },
+   "verdict": "REVERSED vs broken runs: bank16+routing+live-residual robustly beats byte-and-param-matched dense8192 by 0.08-0.10 relL2sq at EVERY matched step (consistent direction across 4 independent evals). Original parity conclusion was an artifact of the dead-residual defect.",
+   "caveats": [
+    "single seed per config \u2014 no rerun variance estimate",
+    "DenseStudent lacks the always-on residual: comparison is owner-spec 'bank+routing+residual vs plain dense at same bytes', residual is part of the bank design not a free lunch (131K extra params, negligible bytes)",
+    "both configs overfit after step500 \u2014 data still binding",
+    "absolute level still far from any usable quality: best 0.279 means ~53% composite relative error over 3 layers"
+   ]
+  },
+  "retracted_statements": [
+   "modularity null / dense parity \u2014 was artifact",
+   "residual unused as evidence \u2014 was implementation defect"
+  ],
+  "still_valid": [
+   "teacherforced \u2261 rollout null",
+   "oracle routing mimicry dead",
+   "memorization regime",
+   "absolute quality insufficient for gates in tested configurations",
+   "conclusions cover TESTED CONFIGURATIONS only, not universal impossibility"
+  ],
+  "next_decisive_cheap_test": "bank16-fixed retrain on bigdata cache (2.7x train rows, already captured) \u2014 if data scaling now helps meaningfully with live residual, direction viability reassessed; if flat, closure stands strengthened"
+ },
+ "scaling_test_2026_12_13_bigdata2": {
+  "config": "bank16+k4+r16 rollout, fixed residual (live), train-only freqinit, seed 42 \u2014 identical hyperparams to corrected small-data rerun",
+  "data": {
+   "total_rows": 97792,
+   "train_rows": 88576,
+   "val_rows": 4608,
+   "big_docs": [
+    "doc003",
+    "doc021",
+    "doc032",
+    "doc033"
+   ],
+   "integrity": "dedup superseded truncated rows, train-membership assert, cross-layer per-doc alignment assert, fresh teacher cache with rowhash"
+  },
+  "curve_val_chain_relL2sq": {
+   "step0": 1.2192,
+   "step500": 0.3059,
+   "step1000": 0.2545,
+   "step1500": 0.2389,
+   "step2000": 0.2337,
+   "step2500": 0.2309,
+   "step2999": 0.2301
+  },
+  "comparison_best_val": {
+   "bigdata2_fixed": 0.2301,
+   "smalldata_fixed": 0.2787,
+   "smalldata_broken": 0.308
+  },
+  "findings": {
+   "F1_data_scaling_now_works": "with live residual, 5.3x train data improves best val 0.2787 -> 0.2301 AND removes the overfitting wall (small-data run degraded after step500; bigdata2 improves monotonically through step2999, train loss 197 vs 27 = far less memorization). REVERSES earlier 'data scaling null' \u2014 that conclusion was confounded by the dead-residual defect.",
+   "F2_plateau_forming": "step2500->2999 improvement only 0.0008 \u2014 plateau near 0.23 for this data size/architecture; whether more steps or more data move it further is untested (continuation run cheap and queued as option)",
+   "F3_absolute_level": "0.2301 relL2sq = ~48% composite relative error over 3 layers \u2014 still far from gate-usable quality; direction is REHABILITATED AS RESEARCH PATH, not validated as quality path",
+   "F4_architecture_verdict_updated": "bank+routing+live-residual beats byte-and-param-matched dense by 0.08-0.10 at all matched steps AND scales with data \u2014 modular residual architecture is the correct substrate; dense comparator lacks residual by design (owner spec)"
+  },
+  "retracted": [
+   "data scaling null",
+   "modularity null/dense parity",
+   "direction closed"
+  ],
+  "still_valid": [
+   "teacherforced \u2261 rollout null",
+   "oracle routing mimicry dead (compressed-expert-library impossible)",
+   "tested configurations remain far from gates",
+   "no universal impossibility claim \u2014 these are bounded tested configs"
+  ],
+  "next_decisive_cheap": [
+   "continuation training to 6-9k steps from saved weights (~35min) tests step-count vs plateau",
+   "captures for doc030/doc002 already running complete the big-doc pool for a further data scaling point",
+   "downstream KLD measurement of trained student insertion remains missing \u2014 chain relL2 is proxy"
+  ]
+ },
+ "final_scaling_curve_2026_12_13": {
+  "points_best_val_chain_relL2sq": {
+   "16.6K_train_3000steps": 0.2787,
+   "88.5K_train_4bigdocs_3000steps": 0.2301,
+   "110K_train_6bigdocs_3000steps_fresh": 0.228,
+   "110K_train_6000steps_continuation": 0.2168
+  },
+  "interpretation": {
+   "data_scaling": "16.6K->88.5K rows: -0.049 (large); 88.5K->110K: -0.002 (marginal) \u2014 data returns strongly diminishing",
+   "step_scaling": "3000->6000 steps at 110K rows: -0.011 \u2014 compute returns diminishing",
+   "asymptote_estimate": "~0.20-0.21 for this architecture/bytes with realistic budget extensions; train chain 0.134 at end means capacity AND data jointly binding \u2014 no single lever left",
+   "downstream_extrapolation": "best 0.217 composite over 3 layers ~ per-layer 0.10-0.12 relL2sq compounding over 40 layers \u2014 fatal for downstream quality; student direction at 28MB/layer definitively mapped and CLOSED as gate-quality path, validated as negative-result research map with correct architecture identification",
+   "perdoc_tails": "english val mean 0.484 p90 0.912 (worst), russian 0.253, python_code 0.230, polish 0.222, json 0.145, math 0.101 \u2014 tails on natural language fatal even at best mean"
+  },
+  "status": "FINAL \u2014 direction mapped definitively within tested budget; not a universal impossibility claim"
+ }
 }

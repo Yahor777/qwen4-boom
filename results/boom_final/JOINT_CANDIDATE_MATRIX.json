@@ -1,0 +1,93 @@
+{
+ "schema": "qwen4boom.joint-candidate-quality-resource-matrix.v1",
+ "created_utc": "2026-12-13T09:50:15Z",
+ "status": "BOUNDED_NO_GO_FOR_QUALITY_BACKED_STRICT_CANDIDATE",
+ "solver": {
+  "path": "runtime/boom_final/tools/joint_constraint_solver.py",
+  "sha256": "a6fbf33c3bf69dd4997da0fbc9456f34db6c39ca4854faef04a78b38c774aa30",
+  "manifest": "results/boom_final/JOINT_CONSTRAINT_SOLVER_MANIFEST.json",
+  "manifest_sha256": "fb54620a8119d3a462786f16950c81cf4a6a8baef2fb1c67c52881423e32dcb0",
+  "owner_grid_reproduction": "exact: 155520 total; 2986 memory-primary; 2557 ideal scan; 155 at 70%/2ms; 15 at 60%/2ms; 0 at 70%/8ms; 0 for 10x1Mi even ideal"
+ },
+ "decisive_result": {
+  "arithmetic_survivors_exist": true,
+  "quality_backed_survivors_exist": false,
+  "reason": "all 155 scan survivors require one shared KV owner, q4-class KV, ringed indexer, and SSM on GPU; 82/155 also use proposed q2 expert blocks. Ring exactness is independently failing, cheap CLA adaptation is independently closed, and the compact bank/core families have no downstream quality-backed construction at these operating points.",
+  "not_a_universal_impossibility_proof": "this is a bounded NO-GO for current tested representations and the owner grid, not a proof that no future retrained architecture can pass"
+ },
+ "candidate_classes": [
+  {
+   "id": "current-production-fallback",
+   "quality_status": "closest existing BF16-derived fallback; broad quality still not final-gate verified",
+   "resource_status": "fails strict joint gates: cold weight streaming and long-context KV arithmetic independently fatal",
+   "evidence": [
+    "production_vulkan_perf/dense_runtime_roofline.json",
+    "qsa_packed_1797112337/mathfirst_gate_validation.json"
+   ]
+  },
+  {
+   "id": "owner-witness-arithmetic-only",
+   "config": "core50/bank16/width128/top1/q4_0 experts/one q4 KV owner/q4 indexer/ring128/SSM GPU",
+   "package_bytes": 5323001688,
+   "memory": "10x128Ki GPU 3102509604 host 1243698072; 1x1Mi GPU 2307177066",
+   "time_ns_70pct_2ms": {
+    "10x128Ki": 8901015,
+    "1x1Mi": 9954272
+   },
+   "quality_status": "NO MODEL EXISTS; arithmetic witness only. top1 routing, one-owner KV, ring eviction, q4 cache/expert representation and 50% core are all unproven or contradicted in related tested families",
+   "integration_decision": "do not train or advertise as candidate merely because arithmetic passes"
+  },
+  {
+   "id": "fastest-60pct-arithmetic-family",
+   "config": "core40, banks4-32, width128 mostly, top1/top2, q2/q4 experts, one q4 KV owner, q4 indexer, ring, SSM GPU",
+   "count": 15,
+   "tightest_margin": "best example has only 115617ns margin at 1x1Mi before unmodeled PCIe, launch, accepted-yield, SSD and quality costs",
+   "quality_status": "speculative representation; no construction or downstream quality evidence"
+  }
+ ],
+ "independent_negative_evidence": {
+  "weight_streaming": {
+   "artifact": "results/boom_final/qsa_packed_1797112337/mathfirst_gate_validation.json",
+   "sha256": "ad4f519fb0fa83de69dc7405647436574c0c25d9c2c3103a392ce31672483f36",
+   "result": "fatal independent wall: about1.69GB/step cold q4 active weights vs1MB/token disk budget; 1688x batch1 or169x even perfect 10-sequence amortization; 5GiB total memory holds only about26% of 19GB q4 weights"
+  },
+  "ring_exactness": {
+   "artifact": "results/boom_final/qsa_packed_1797112337/ring_eviction_rootcause.json",
+   "result": "architectural data loss: expansion consumes indexer cell IDs destroyed by eviction; major position-based redesign required even before quality evaluation"
+  },
+  "crosslayer_kv_frozen_adaptation": {
+   "artifact": "results/devin2/cascade/CROSSLAYER_KV_STAGE0_ANALYSIS.json",
+   "sha256": "d3b867988bf88c23ff606074c69c4e5ff53a102d100ea14675acbd856fe0b90a",
+   "result": "1M-param MLP train loss 0 but heldout-position relL2sq 0.85-0.95; zero-shot 1.9-2.3 worse than ablation. Frozen/cheap CLA conversion closed; end-to-end retrained CLA not falsified but outside cheap decisive proxy/budget"
+  },
+  "bank_student_scaling": {
+   "artifact": "results/devin2/cascade/STUDENT_DIRECTION_FALSIFICATION.json",
+   "result": "bank16/routing/live-residual beats byte-matched dense but absolute heldout error remains high and English tails fatal; direction closed as gate-quality path"
+  },
+  "output_head": {
+   "artifact": "results/devin2/cascade/OUTPUT_HEAD_DOWNSTREAM_VERIFICATION.json",
+   "result": "q3 downstream fail; q4 is marginal frontier point with English tail exceed, not a clean quality pass"
+  }
+ },
+ "minimum_changes_needed": [
+  "weight residency/activation: make per-decode active weight bytes resident within the combined memory envelope or reshape routing so a small resident expert subset is actually reused; for the current 19GB q4-class footprint this requires architecture/training change, not paging. Devin3 bound: roughly <=6-8B q4 dense-active derivation or equivalent routed residency is the scale required before context memory.",
+  "context state: replace linearly retained KV/indexer state with a quality-preserving output-independent or sublinear/hierarchical memory. Ring must first be redesigned for position-based exact expansion; CLA sharing requires end-to-end retraining because cheap conversion is closed.",
+  "execution proof: replace ideal scan-only timing with measured operator times, accepted-token yield, overlap/PCIe/launch latency, SSD miss alignment/write amplification, per-device peak attribution, and vision/PLE execution in one configuration.",
+  "quality proof: any arithmetic survivor needs a real constructed model plus downstream BF16-paired multilingual/math/code/reasoning/vision evaluation. No such model exists today."
+ ],
+ "bounded_mechanics_checkpoint": {
+  "artifact": "results/boom_final/nonexpert_core_b65086/CLA_MECHANICS_CHECKPOINT.json",
+  "sha256": "595852202614f668ac1f6341daca38716601eaa648ce73cd35c628f801eb4910",
+  "result": "coordinator-corrected CLA diagnostic reduces attention KV allocation log 640->64MiB at32768 cells; allocation mechanics only, no quality or integration claim"
+ },
+ "unmodeled_or_unverified": [
+  "vision execution",
+  "CPU core enforcement",
+  "PCIe/compute/launch latency",
+  "accepted draft yield",
+  "SSD misses/alignment/writes",
+  "driver/runtime peak attribution",
+  "quality of every arithmetic survivor",
+  "10x1Mi mixed-context scheduling"
+ ]
+}

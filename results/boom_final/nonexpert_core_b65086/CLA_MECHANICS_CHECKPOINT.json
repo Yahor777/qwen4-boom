@@ -1,0 +1,40 @@
+{
+ "schema": "qwen4boom.cla-mechanics-checkpoint.v1",
+ "created_utc": "2026-12-13T09:48:59Z",
+ "status": "BOUNDED_MECHANICS_ONLY__NOT_QUALITY__NOT_INTEGRATION",
+ "scope": "owner math-first instruction: finish only useful bounded CLA mechanics checkpoint; no shared-architecture-ready claim",
+ "worker_patch_audit": {
+  "source": "Devin3 PR67 llama_cla_share_diagnostic.patch sha256 ece1c44573eb86cc0f2ae6469fe7432290b5f83c6431cfaf0f224bb9bdeb7141",
+  "coordinator_findings": [
+   "copied source initially missed ring_window_env in llama-memory-hybrid-idx.cpp; local compile helper required",
+   "more importantly, upstream llama_kv_cache layer_reuse_cb remaps reused layer IDs only after allocating every layer; therefore original diagnostic wiring logged reuse but still allocated 640 MiB attention KV at 32768 cells",
+   "coordinator local correction skips tensor allocation when reuse(il)>=0 before the allocation loop, then lets the existing second pass remap IDs"
+  ]
+ },
+ "measurement": {
+  "model": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+  "binary": "/tmp/llama-cla-build/bin/llama-completion local diagnostic build; CPU Linux cloud, not RX570",
+  "command_shape": "llama-completion -f prompt.txt -n 4 --seed 1 -c 32768 -t 4 -st -v",
+  "baseline": {
+   "attention_kv_log": "640.00 MiB (32768 cells, 10 layers, 1/1 seqs), K f16 320.00 MiB, V f16 320.00 MiB",
+   "indexer_kv_log": "100.31 MiB (32768 cells, 10 layers, 1/1 seqs), K f16 100.31 MiB, V 0",
+   "maximum_rss_kib": 20131836,
+   "rc": 0
+  },
+  "cla_fixed": {
+   "env": "LLAMA_CLA_ATTN_SHARE=1",
+   "attention_kv_log": "64.00 MiB (32768 cells, 1 layers, 1/1 seqs), K f16 32.00 MiB, V f16 32.00 MiB",
+   "indexer_kv_log": "100.31 MiB (32768 cells, 10 layers, 1/1 seqs), K f16 100.31 MiB, V 0",
+   "maximum_rss_kib": 19537108,
+   "rc": 0
+  },
+  "delta": {
+   "attention_kv_allocation_mib": -576.0,
+   "max_rss_kib": -594728,
+   "max_rss_mib_approx": -580.8,
+   "interpretation": "allocation reduction matches expected 9/10 attention KV reduction within process-level RSS noise; indexer cache is unchanged and remains separate"
+  }
+ },
+ "quality_boundary": "outputs with unconverted weights are quality-meaningless; independent stage0 analysis closes zero-shot and frozen position-independent adaptation, while end-to-end trained CLA remains untested and outside current cheap-conversion evidence",
+ "integration_boundary": "default-off diagnostic only; serialization fail-closed; no production integration, no memory acceptance claim, no RX570 evidence"
+}

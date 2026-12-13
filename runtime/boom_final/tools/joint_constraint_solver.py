@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+"""Versioned joint constraint solver for owner math-first gate 2026-12-13.
+
+This is arithmetic exploration only: no quality, hardware, implementation or release claim.
+All byte counts are exact integers; rates are decimal B/s as specified by the owner.
+"""
+
+import argparse
+import json
+import math
+import time
+from itertools import product
+
+CORE_ACTIVE_BYTES = 1_777_373_696
+INACTIVE_BYTES = 297_066_656
+PLE_BYTES = 3_232_072_536
+VISION_BYTES = 614_194_528
+PLE_INDEX_BYTES = 64_001_432
+SSM_BYTES_PER_SEQ = 66_165_146
+RESERVE_BYTES = 256 * 1024**2
+RAM_CAP_BYTES = 2 * 1024**3
+VRAM_CAP_BYTES = 3 * 1024**3
+PACKAGE_CAP_BYTES = 20_000_000_000
+TIME_GATE_NS = 10_000_000
+
+CORE_PCTS = [40, 45, 50, 55, 60, 70, 80, 100]
+BANKS = [4, 8, 16, 32]
+WIDTHS = [128, 256, 512]
+TOPKS = [1, 2, 4, 8]
+EXPERT_BLOCK_BYTES = [10, 18, 34]
+KV_OWNERS = [1, 2, 5, 10]
+CACHE_BLOCK_BYTES = [18, 34, 64]
+PROFILES = {
+    "ideal_scan_only": (224_000_000_000, 50_000_000_000, 0),
+    "70pct_2ms_other": (156_800_000_000, 40_000_000_000, 2_000_000),
+    "60pct_2ms_other": (134_400_000_000, 40_000_000_000, 2_000_000),
+    "70pct_8ms_other": (156_800_000_000, 40_000_000_000, 8_000_000),
+}
+SCENARIOS = {
+    "10x128Ki": {"n_seq": 10, "context": 131_072},
+    "1x1Mi": {"n_seq": 1, "context": 1_048_576},
+    "10x1Mi": {"n_seq": 10, "context": 1_048_576},
+}
+PRIMARY_SCENARIOS = ("10x128Ki", "1x1Mi")
+
+
+def ceil_div(a, b):
+    return (int(a) + int(b) - 1) // int(b)
+
+
+def ceil_pct(x, pct):
+    return (int(x) * int(pct) + 99) // 100
+
+
+def ceil_ns(bytes_, bytes_per_second):
+    return ceil_div(int(bytes_) * 1_000_000_000, int(bytes_per_second))
+
+
+def expert_geometry(bank, width, block_bytes):
+    one = 3 * 2048 * width // 32 * block_bytes
+    return {
+        "one_expert_bytes": one,
+        "bank_bytes": 40 * bank * one,
+        "active_expert_scan_bytes": 40 * one,  # caller multiplies by top_k when needed
+    }
+
+
+def evaluate_config(core_pct, bank, width, top_k, expert_block, owners, kv_block, idx_block, ring, ssm_gpu):
+    one = 3 * 2048 * width // 32 * expert_block
+    bank_bytes = 40 * bank * one
+    active_expert_bytes = 40 * top_k * one
+    aux_bytes = 80 * (2049 * bank + 65_536)
+    core_bytes = ceil_pct(CORE_ACTIVE_BYTES, core_pct)
+    package_bytes = core_bytes + bank_bytes + aux_bytes + INACTIVE_BYTES + PLE_BYTES + VISION_BYTES
+
+    cfg = {
+        "core_pct": core_pct,
+        "bank": bank,
+        "width": width,
+        "top_k": top_k,
+        "expert_block32_bytes": expert_block,
+        "kv_owners": owners,
+        "kv_block32_bytes": kv_block,
+        "index_block32_bytes": idx_block,
+        "ring": ring,
+        "ssm_gpu": ssm_gpu,
+        "core_bytes": core_bytes,
+        "bank_bytes": bank_bytes,
+        "active_expert_scan_bytes": active_expert_bytes,
+        "aux_bytes": aux_bytes,
+        "package_bytes": package_bytes,
+        "package_pass": package_bytes <= PACKAGE_CAP_BYTES,
+    }
+
+    kv_row = owners * 32 * kv_block
+    idx_row = 40 * idx_block
+    scenarios = {}
+    for name, sc in SCENARIOS.items():
+        n = sc["n_seq"]
+        L = sc["context"]
+        rawrows = min(L, 128) if ring else L
+        kv_bytes = kv_row * n * L
+        index_bytes = n * (rawrows + ceil_div(L, 4) + 129) * idx_row
+        ssm_total = SSM_BYTES_PER_SEQ * n
+        gpu_resident = core_bytes + bank_bytes + aux_bytes + RESERVE_BYTES + kv_bytes + index_bytes + (ssm_total if ssm_gpu else 0)
+        host_resident = INACTIVE_BYTES + VISION_BYTES + PLE_INDEX_BYTES + RESERVE_BYTES + (0 if ssm_gpu else ssm_total)
+        gpu_scan = (
+            core_bytes + active_expert_bytes + aux_bytes
+            + min(L, 2051) * 320 * kv_block
+            + kv_row
+            + (ceil_div(L, 4) + 129 + 2) * idx_row
+            + (2 * SSM_BYTES_PER_SEQ if ssm_gpu else 0)
+        )
+        host_scan = 0 if ssm_gpu else 2 * SSM_BYTES_PER_SEQ
+        scenarios[name] = {
+            "n_seq": n,
+            "context": L,
+            "raw_index_rows": rawrows,
+            "kv_bytes": kv_bytes,
+            "index_bytes": index_bytes,
+            "ssm_bytes": ssm_total,
+            "gpu_resident_bytes": gpu_resident,
+            "host_resident_bytes": host_resident,
+            "memory_pass": gpu_resident <= VRAM_CAP_BYTES and host_resident <= RAM_CAP_BYTES,
+            "gpu_scan_bytes_per_output": gpu_scan,
+            "host_scan_bytes_per_output": host_scan,
+        }
+    cfg["scenarios"] = scenarios
+    return cfg
+
+
+def serial_time_ns(gpu_scan, host_scan, profile):
+    gpu_bps, host_bps, other_ns = profile
+    return ceil_ns(gpu_scan, gpu_bps) + ceil_ns(host_scan, host_bps) + other_ns
+
+
+def evaluate_grid():
+    rows = []
+    for core_pct, width, expert_block, bank in product(CORE_PCTS, WIDTHS, EXPERT_BLOCK_BYTES, BANKS):
+        for top_k in TOPKS:
+            if top_k > bank:
+                continue
+            for owners, kv_block, idx_block, ring, ssm_gpu in product(KV_OWNERS, CACHE_BLOCK_BYTES, CACHE_BLOCK_BYTES, [False, True], [False, True]):
+                rows.append(evaluate_config(core_pct, bank, width, top_k, expert_block, owners, kv_block, idx_block, ring, ssm_gpu))
+    return rows
+
+
+def summarize(rows):
+    memory_primary = []
+    for row in rows:
+        if not row["package_pass"]:
+            continue
+        if all(row["scenarios"][name]["memory_pass"] for name in PRIMARY_SCENARIOS):
+            memory_primary.append(row)
+
+    profile_counts = {}
+    survivors = {}
+    for pname, profile in PROFILES.items():
+        good = []
+        for row in memory_primary:
+            times = {}
+            ok = True
+            for sname in PRIMARY_SCENARIOS:
+                sc = row["scenarios"][sname]
+                t = serial_time_ns(sc["gpu_scan_bytes_per_output"], sc["host_scan_bytes_per_output"], profile)
+                times[sname] = t
+                ok = ok and t <= TIME_GATE_NS
+            if ok:
+                r = dict(row)
+                r["times_ns"] = times
+                good.append(r)
+        profile_counts[pname] = len(good)
+        survivors[pname] = good
+
+    ten_x_1mi_memory = [row for row in rows if row["package_pass"] and row["scenarios"]["10x1Mi"]["memory_pass"]]
+    ideal = PROFILES["ideal_scan_only"]
+    ten_x_1mi_ideal_scan = [
+        row for row in ten_x_1mi_memory
+        if serial_time_ns(row["scenarios"]["10x1Mi"]["gpu_scan_bytes_per_output"], row["scenarios"]["10x1Mi"]["host_scan_bytes_per_output"], ideal) <= TIME_GATE_NS
+    ]
+    return {
+        "total_configurations": len(rows),
+        "memory_primary_pass_count": len(memory_primary),
+        "scan_pass_counts_conditioned_on_memory_primary": profile_counts,
+        "ten_x_1mi_memory_pass_count": len(ten_x_1mi_memory),
+        "ten_x_1mi_ideal_scan_pass_count": len(ten_x_1mi_ideal_scan),
+        "survivors": survivors,
+        "memory_primary": memory_primary,
+    }
+
+
+def compact_config(row):
+    return {
+        "core_pct": row["core_pct"],
+        "bank": row["bank"],
+        "width": row["width"],
+        "top_k": row["top_k"],
+        "expert_block32_bytes": row["expert_block32_bytes"],
+        "kv_owners": row["kv_owners"],
+        "kv_block32_bytes": row["kv_block32_bytes"],
+        "index_block32_bytes": row["index_block32_bytes"],
+        "ring": row["ring"],
+        "ssm_gpu": row["ssm_gpu"],
+        "package_bytes": row["package_bytes"],
+        "memory_10x128Ki": {
+            "gpu": row["scenarios"]["10x128Ki"]["gpu_resident_bytes"],
+            "host": row["scenarios"]["10x128Ki"]["host_resident_bytes"],
+        },
+        "memory_1x1Mi": {
+            "gpu": row["scenarios"]["1x1Mi"]["gpu_resident_bytes"],
+            "host": row["scenarios"]["1x1Mi"]["host_resident_bytes"],
+        },
+        "times_ns": row.get("times_ns", {}),
+    }
+
+
+def witness_row():
+    row = evaluate_config(50, 16, 128, 1, 18, 1, 18, 18, True, True)
+    row["witness_only"] = True
+    row["times_ns"] = {
+        name: serial_time_ns(row["scenarios"][name]["gpu_scan_bytes_per_output"], row["scenarios"][name]["host_scan_bytes_per_output"], PROFILES["70pct_2ms_other"])
+        for name in PRIMARY_SCENARIOS
+    }
+    return row
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="results/boom_final/JOINT_CONSTRAINT_SOLVER_MANIFEST.json")
+    ap.add_argument("--full-rows", action="store_true", help="include all rows; default includes survivors only")
+    args = ap.parse_args()
+    rows = evaluate_grid()
+    summary = summarize(rows)
+    witness = witness_row()
+    result = {
+        "schema": "qwen4boom.joint-constraint-solver.v1",
+        "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "status": "OWNER_GRID_REPRODUCED_ARITHMETIC_ONLY__NO_QUALITY_OR_HARDWARE_PROOF",
+        "constants": {
+            "core_active_bytes": CORE_ACTIVE_BYTES,
+            "inactive_bytes": INACTIVE_BYTES,
+            "ple_bytes": PLE_BYTES,
+            "vision_bytes": VISION_BYTES,
+            "ple_index_bytes": PLE_INDEX_BYTES,
+            "ssm_bytes_per_seq_conservative": SSM_BYTES_PER_SEQ,
+            "reserve_bytes_per_device": RESERVE_BYTES,
+            "ram_cap_bytes": RAM_CAP_BYTES,
+            "vram_cap_bytes": VRAM_CAP_BYTES,
+            "package_cap_bytes": PACKAGE_CAP_BYTES,
+            "time_gate_ns": TIME_GATE_NS,
+        },
+        "grid": {
+            "core_pct": CORE_PCTS,
+            "banks": BANKS,
+            "widths": WIDTHS,
+            "topks_rule": "[1,2,4,8] <= bank",
+            "expert_block32_bytes": EXPERT_BLOCK_BYTES,
+            "kv_owners": KV_OWNERS,
+            "cache_block32_bytes": CACHE_BLOCK_BYTES,
+            "ring": [False, True],
+            "ssm_gpu": [False, True],
+            "profiles": PROFILES,
+        },
+        "expected_owner_counts": {
+            "total_configurations": 155520,
+            "memory_primary_pass_count": 2986,
+            "scan_pass_counts_conditioned_on_memory_primary": {
+                "ideal_scan_only": 2557,
+                "70pct_2ms_other": 155,
+                "60pct_2ms_other": 15,
+                "70pct_8ms_other": 0,
+            },
+            "ten_x_1mi_ideal_scan_pass_count": 0,
+        },
+        "observed_counts": {
+            "total_configurations": summary["total_configurations"],
+            "memory_primary_pass_count": summary["memory_primary_pass_count"],
+            "scan_pass_counts_conditioned_on_memory_primary": summary["scan_pass_counts_conditioned_on_memory_primary"],
+            "ten_x_1mi_memory_pass_count": summary["ten_x_1mi_memory_pass_count"],
+            "ten_x_1mi_ideal_scan_pass_count": summary["ten_x_1mi_ideal_scan_pass_count"],
+        },
+        "witness_only": witness,
+        "survivor_configs": {
+            "70pct_2ms_other": [compact_config(r) for r in summary["survivors"]["70pct_2ms_other"]],
+            "60pct_2ms_other": [compact_config(r) for r in summary["survivors"]["60pct_2ms_other"]],
+        },
+        "boundary": "solver witness arithmetic only. Ring exactness is independently known failing; CLA frozen/cheap adaptation is independently negative. Passing arithmetic is not quality evidence, not model construction evidence, and not permission to train.",
+    }
+    if args.full_rows:
+        result["all_rows"] = rows
+    with open(args.out, "w") as f:
+        json.dump(result, f, indent=2)
+        f.write("\n")
+    print(json.dumps(result["observed_counts"], indent=2))
+    print("witness", json.dumps({
+        "package_bytes": witness["package_bytes"],
+        "10x128Ki": {
+            "gpu": witness["scenarios"]["10x128Ki"]["gpu_resident_bytes"],
+            "host": witness["scenarios"]["10x128Ki"]["host_resident_bytes"],
+            "scan": witness["scenarios"]["10x128Ki"]["gpu_scan_bytes_per_output"],
+            "time_ns": witness["times_ns"]["10x128Ki"],
+        },
+        "1x1Mi": {
+            "gpu": witness["scenarios"]["1x1Mi"]["gpu_resident_bytes"],
+            "host": witness["scenarios"]["1x1Mi"]["host_resident_bytes"],
+            "scan": witness["scenarios"]["1x1Mi"]["gpu_scan_bytes_per_output"],
+            "time_ns": witness["times_ns"]["1x1Mi"],
+        },
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
