@@ -1,0 +1,43 @@
+{
+ "artifact": "MTP_V9_RUNTIME_COMPAT_AUDIT.json",
+ "scope": "static audit of integrated MTP compatibility with exact rollup-v9 tree (PR65 commit 0d7ec1d build inputs); no implementation",
+ "verdict": "COMPATIBLE-PASSIVE: upstream MTP semantic fixes already subsumed in v9 tree; zero additional graph-runtime patch surface required for diagnostic integrated-MTP+v9 experiment",
+ "q1_upstream_fixes_apply_or_subsumed": {
+  "verdict": "SUBSUMED - nothing to apply, no conflict",
+  "evidence": "llama-qwen4exp-mtp-upstream-fixes.patch (sha 4093c4bf) is a NOTES file, not a git diff. compared upstream commits a105b1924 and 0a069810e (objects present in pinned clone) against exact v9 tree: (a) eh_proj post-fix form present verbatim at qwen4exp.cpp:709-711 single matmul over reshape_2d(eh_in, 2*n_embd, hc*n_tokens) with comment matching upstream; (b) hnorm post-fix form present verbatim: tensor created as { hc_dim } without TENSOR_ALLOW_RESHAPE (line 387) and build_norm applied to full-width h BEFORE reshape_3d (lines 699-700), matching upstream post-fix exactly. the pre-fix forms (per-stream RMS, 2D hnorm, concat-fed eh_proj without reshape) are ABSENT.",
+  "conclusion": "v9 tree already contains exact upstream-fixed MTP semantics; reconstructing an applicable diagnostic patch is a NO-OP - diff would be empty. no canonical integration needed"
+ },
+ "q2_split_head_in_draft_mtp": {
+  "verdict": "YES - draft MTP output call site already split-aware",
+  "evidence": "qwen4exp.cpp MTP graph output (line ~739): cur = model.output_hi ? ggml_concat(ctx0, build_lora_mm(model.output_hi, cur), build_lora_mm(model.output_lo, cur), 0) : build_lora_mm(model.output, cur) - identical ternary to main graph; build_lora_mm per half preserves scale/precision policy (split-head v3 semantics); concat dim0 preserves exact vocab row order hi-then-lo contiguous prefix, same as main path",
+  "note": "draft vocab mapping (model.d2t) applies AFTER output projection, unchanged by split-head"
+ },
+ "q3_speculative_vs_paced_expert_streaming": {
+  "verdict": "COMPATIBLE - no bypass or duplicate accounting found statically",
+  "evidence": [
+   "nextn layer experts are created and registered for streaming by the same load_block lambda (qwen4exp.cpp:380-382 calls load_block(il, mtp_flags) which unconditionally executes register_streamed_expert for all four expert tensors when stream_experts is active); n_expert is a scalar hparam (llama-hparams.h:80), so the MTP layer is MoE in production",
+   "expert reads in draft decode therefore flow through the same llama-moe-cache instance (moe cache covers all model layers: layers(model.layers.size()) includes nextn) and the same central ggml_boom_read_pacer + IO ledger as trunk decode - charged, paced, counted",
+   "rejected draft tokens consume real expert IO by construction; this is inherent speculative cost correctly charged to the ledger, not accounting duplication - owner telemetry must therefore separate accepted-token rates from forward-shaped rates (already protocol practice)",
+   "MTP memory wiring present in v9 tree: llama-model.cpp:3470-3476 filters hybrid cache to attention+indexer of layers >= n_layer for LLAMA_CONTEXT_TYPE_MTP; graph type routing llama-context.cpp:116 LLAMA_CONTEXT_TYPE_MTP -> LLM_GRAPH_TYPE_DECODER_MTP; expert cache itself is weight-side and content-agnostic - KV rollback/speculative rejection never corrupts or invalidates expert cache slots",
+   "server-side speculative wiring exists in tree (common/arg.cpp COMMON_SPECULATIVE_TYPE_DRAFT_MTP)"
+  ],
+  "residual_risks": [
+   "whether batch-invariant Vulkan MM divergence affects draft-target logit agreement is diagnostic-only per existing boundary",
+   "draft acceptance rate under paced IO is unmeasured - each draft step adds full nextn-layer expert stream cost; if acceptance is low the speculative experiment may be net-negative on strict SSD budget; this is a measurement question, not a correctness blocker"
+  ]
+ },
+ "q4_minimum_patch_surface": {
+  "verdict": "ZERO graph-runtime patch surface",
+  "required_surface": [
+   "no model-graph patch: semantics already fixed upstream-equivalent and split-head integrated",
+   "no moe-cache patch: draft expert traffic already centrally charged",
+   "experiment enablement is server launch configuration (speculative draft mtp type) plus telemetry capture per existing A/B protocol"
+  ],
+  "blocking_items_for_experiment": [
+   "production noNextn model artifact lacks nextn tensors - experiment requires a model WITH MTP block; verify target GGUF actually contains nextn.* tensors before planning (production primary is noNextn per standing context)",
+   "Vulkan/Windows compile of MTP-specific graph paths was not separately exercised in compile validation beyond full-tree build (compiled, not executed)"
+  ]
+ },
+ "fail_closed_blockers": [],
+ "limitations": "static audit of v9 tree; no execution; production GGUF tensor inventory not re-verified in this lane"
+}
