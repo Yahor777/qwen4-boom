@@ -285,6 +285,21 @@ Key machine-readable files:
 - `cpu_eager_digest.json` — CPU exact-final eager capture digest.
 - `build_artifact_manifest.json` — artifact hash manifest regenerated for final state.
 
+## Canonical PR67+v4 production fallback validation
+
+Artifacts: `current_pr67_qsa/pr67_canonical_validation.json`, `current_pr67_qsa/production_*`, `current_pr67_qsa/execution_cost_vulkan_dense_polarislike.json`.
+
+Measured canonical results on exact production fallback `sha256 1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1`:
+
+- CPU dense-vs-packed forced-logits capture is byte-identical: `b7b72e07421efe9a0aca5199534c16e5eea89f5bbb22f55bc238acdd5366ee8b`, generated IDs `[20,271,40,2688]`. This validates the bounded CPU one-chunk/ubatch<=8 flash-order path on real production weights; packed still remains default OFF because target-backend exactness/performance is not proven.
+- Vulkan polarislike dense hostcache-vs-streamed same-backend capture is bitwise equal for full logits/case data, generated IDs `[20,271,17,10]`. This is T4 portability evidence only, not RX570.
+- Vulkan injected streamed-read fault after 770 initial reads fails closed exactly: first decode rc `-4`, repeated decode rc `-4`.
+- q3_K `MUL_MAT_ID` backend controls pass 16/16 on canonical CPU and 16/16 on canonical Vulkan polarislike/T4.
+- canonical joint execution-cost probe reproduces the previous byte ledger exactly: decode storage-attributed reads `37,897,355,264 B` for 256 accepted tokens = `148.037 MB/token`; decode throughput `2.453 accepted tok/s` after TTFT. At 100 tok/s this implies about `14.80 GB/s` versus the `0.10 GB/s` strict SSD budget, about 148x over budget. Strict speed/bytes remain FAIL.
+- canonical memory probe `10x2048` passes with logical `n_batch=16`, physical `n_ubatch=8`; `n_batch=8,n_seq=10` reproducibly aborts in `output_reserve`. RX570 concurrency recipe therefore uses `-b 16 -ub 8` for ten slots.
+- canonical allocation/memory probe `10x131072` gives RSS context delta `31,917,285,376 B` (~29.73 GiB): attention K/V buffers `26,843,545,600 B` (25.00 GiB), QSA indexer buffers `4,194,355,200 B` (~3.91 GiB), recurrent state `661,585,920 B`, plus compute allocation `868,848,640 B`. Persistent 128K x10 context state alone therefore exceeds the <=2 GiB total attributable RAM budget by roughly 15x before model/runtime memory; strict memory gate FAIL for current layout.
+- latest observed integration canonical patch hash is `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71`; it differs from the runtime-validated fbab-era patch `5ee8b77628f612210f6cf1d0b09dec49765e30dda8573b557542cab5efaba8a8` only in cachetype/rollback test additions. Worker v4 applies to both and produces identical `src`/`ggml` runtime trees. A fresh final integration build is still required before release claims.
+
 ## Not done / explicit limitations
 
 - No Windows or owner PC run; coordinator lease не использовался.
