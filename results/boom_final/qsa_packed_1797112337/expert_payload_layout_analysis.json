@@ -1,0 +1,44 @@
+{
+ "artifact": "expert_payload_layout_analysis.json",
+ "created_utc": "2026-12-13T14:41:52Z",
+ "lane": "lossless expert-payload layout/interleaving static feasibility (analysis only)",
+ "layout_facts_confirmed": "production GGUF: gate_up FUSED per layer tensor {n_embd, n_ff*2, n_expert} = 901,120B/expert + down {n_ff, n_embd, n_expert} = 450,560B/expert -> exactly TWO reads/miss, combined 1,351,680B. gguf rows contiguous per tensor; expert slices at expert*expert_size strides within each tensor payload region. (coordinator correction incorporated - separates-tensor 3-read model inapplicable)",
+ "coordinator_probe_math": {
+  "separate_estimated": "901120B/1074.729MB/s + 450560B/771.121MB/s = 1.4228ms => ~950.0MB/s effective",
+  "contiguous_combined": "1351680B/998.431MB/s = 1.3538ms",
+  "ideal_upside": "~5.1% per-miss latency on cloud QD1 probe - SMALL",
+  "deprioritization_instruction": "evaluate feasibility but deprioritize unless Windows owner measurements show much worse separated-read behavior or format cost is low"
+ },
+ "design_A_external_sidecar": {
+  "description": "new interleaved expert sidecar file (per-expert contiguous gate_up+down blocks), original GGUF truncated or custom-built without expert payloads",
+  "package_bytes": "NEUTRAL (same payload bytes, plus minor padding)",
+  "costs": "custom packaging tooling + new file format semantics + manifest/hash chain extension; loader must support 2-file models; offline reproducibility requires pinned deterministic repack tool with byte-exact verification",
+  "compatibility": "PLE/MoE streaming unaffected architecturally (expert_sources abstraction already path+offset based - actually accommodates sidecar with ZERO loader redesign); direct-io alignment needs block padding per expert record",
+  "verdict": "technically feasible with MODERATE tooling cost; the expert_sources indirection makes this the cheapest correct design"
+ },
+ "design_B_custom_region_inside_file": {
+  "description": "append interleaved duplicate or relocated expert region inside same GGUF",
+  "package_bytes": "neutral only if original payloads REMOVED (relocated); duplicate = +100% expert bytes unacceptable",
+  "costs": "GGUF spec deviation - offsets/table rewrite identical complexity to A but worse: nonstandard tensor table; no benefit over A since single-file is not a requirement (model already multi-file capable via expert_sources)",
+  "verdict": "strictly dominated by A"
+ },
+ "design_C_vectored_io_no_repack": {
+  "description": "preadv/ReadFileScatter issuing both reads (gate_up slice + down slice) in one syscall/io batch per expert without any repack",
+  "analysis": "Linux: preadv2/RWF_NOWAIT or io_uring linked SQEs can batch the 2 reads - eliminates per-request syscall overhead but NOT device-level latency structure; the two regions are far apart in file so physical access pattern unchanged. Windows: ReadFileScatter requires overlapped+scatter buffers - complex, and its benefit vs two ReadFile calls at QD1 is small since serialization dominated by device latency not syscall count (~1-3us syscall vs ~1.4ms total).",
+  "verdict": "near-zero expected gain at QD1 for 2-read misses; the real queue-depth lever is QD2+ across INDEPENDENT misses (speed worker lane), not vectoring 2 halves of the same miss. REJECT as separate work item"
+ },
+ "design_D_reject": {
+  "analysis": "given 5.1% cloud-probe upside ceiling, format+tooling cost of A is currently unjustified UNLESS owner Windows measurements show separated-read behavior much worse than cloud (e.g. driver/pathological small-read penalties on NTFS+direct-io). Decision input needed: owner RX570/Windows measurement of per-miss latency distribution comparing 450560B vs 901120B vs 1351680B reads under same conditions"
+ },
+ "exactness_controls_if_pursued": [
+  "byte-exact payload verification: interleaved region deinterleaves to bit-identical tensor bytes (sha256 per tensor pre/post)",
+  "end-to-end bitwise generation equality pre/post repack, seed-pinned",
+  "manifest chain: repack tool version + input file sha + output file sha pinned",
+  "direct-io alignment: each per-expert record padded to device alignment (512/4096), padding zero-filled and EXCLUDED from hash of logical payload",
+  "rollback: original file retained until verification passes"
+ ],
+ "windows_direct_io_note": "per-expert records 1351680B = 330 x 4096 exactly - naturally 4K-aligned IF base offset aligned; 450560/901120 also exact multiples of 4096 (110/220 pages) - alignment-friendly sizes confirmed, padding cost zero at 4K granularity",
+ "recommendation": "DEPRIORITIZED per coordinator: hold design A as documented contingency; gate on owner Windows separated-read measurements. Do not build repack tooling now. Estimated ceiling 5.1% does not clear the effort/risk bar against other open walls (expert miss floor 49MB/token at 3-5GiB cache is the dominant term)",
+ "evidence_labels": "static layout inspection + coordinator probe arithmetic; no measurements by this lane",
+ "status": "COMPLETE"
+}
