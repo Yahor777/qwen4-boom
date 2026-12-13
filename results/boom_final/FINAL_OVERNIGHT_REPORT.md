@@ -31,7 +31,7 @@ Windows/RX570 guarded fallback:
 .\start.ps1
 ```
 
-`start.ps1` теперь по умолчанию использует `-ctk q8_0 -ctv f16`: это conservative memory/quality tradeoff с measured memory reduction и rollback-safe synthetic probes, но **не production-lossless** и не strict pass. Binaries на owner machine должны быть пересобраны через `build.ps1`; старые binaries считаются stale относительно final patch.
+`start.ps1` теперь по умолчанию использует `-ctk q8_0 -ctv f16`: это conservative memory/uncertain-quality-risk tradeoff с measured memory reduction и rollback-safe synthetic probes, но **не production-lossless** и не strict pass. Binaries на owner machine должны быть пересобраны через `build.ps1`; старые binaries считаются stale относительно final patch.
 
 ## Acceptance gates
 
