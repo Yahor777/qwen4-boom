@@ -92,6 +92,10 @@ Do not run the two servers concurrently. Do not use `-AllowUnguarded`. If `Physi
 
 PR67 artifact set cherry-picked into PR65 at `73ba2c2`: synthetic Linux CPU correctness-only validation passed 10-slot independence (70/70 exact), deterministic repeat, and exact fail-closed context budget accounting (69,838,724 B tiny fixture). Decode-time partial rollback is architecturally unavailable in hybrid memory (`seq_rollback_max=0`); rollback-dependent speculative flows must not assume it. These are not target performance or production-quality results.
 
+## Measured I/O ceiling interpretation
+
+The cache1024 diagnostic is expected to be disk-bound before any 100 tok/s claim is possible. The corrected owner fallback trace gives logical expert misses of about 181.56/147.06 MB per token for run1/run2 at 1 GiB cache. Even if every byte were perfectly physical-device efficient and perfectly overlapped, 800 MB/s would bound cache1024 to roughly 4.4-5.4 forward-shaped tokens/s and 1.4 GB/s to roughly 7.7-9.5 tokens/s; the actual 2.03147 tok/s includes additional latency, compute, synchronization and imperfect overlap. At the 3-5 GiB cache miss floor around 49 MB/token, 1.4 GB/s still bounds the path near 28.6 forward-shaped tokens/s before amplification and quality/accepted-yield losses. Therefore cache sizing or rate pacing alone cannot reach 100 accepted tok/s; the decisive optimization must reduce expert bytes at the source, make hot bytes truly resident within the memory gates, or increase accepted output per expert-scan byte without counting rejected drafts.
+
 ## Decision rules
 
 1. cache1024 is the first reproducible diagnostic because it is the owner-measured working configuration.
