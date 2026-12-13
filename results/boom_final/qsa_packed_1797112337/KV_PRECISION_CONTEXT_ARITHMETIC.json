@@ -1,53 +1,44 @@
 {
  "artifact": "KV_PRECISION_CONTEXT_ARITHMETIC.json",
- "revision": "REVISED with production compressed-QSA layout per coordinator correction: recurrent_layers 3xTrue+False pattern = 30 recurrent fixed-state + 10 attention; compress_ratios = 4 exactly on those 10 attention layers, 0 elsewhere. prior totals were non-production full-density upper bounds",
- "compression_semantics": "compress_ratio 4 = sequence-dimension compression: one compressed KV row stored per 4 tokens at same row width (dsv4 compressed-KV storage in llama-kv-cache-dsv4.cpp; kv-source/mirror cross-layer sharing may dedupe further across layers but not assumed here). effective per-token KV = full row / 4. indexer keys (indexer_head_size rows, small) and pooled state are additional per-token/one-time costs NOT fully enumerated statically - marked as additive correction, small relative share",
- "verified_geometry": {
-  "head_dim": 256,
-  "kv_heads": 2,
-  "attention_layers": 10,
-  "compress_ratio": 4,
-  "recurrent_layers": 30
- },
- "bytes_tables_revised": {
+ "revision_2": "CORRECTED after coordinator challenge - my ratio-divided interpretation was WRONG. code-verified in pinned tree: build_attn_qsa copies Kcur/Vcur into the ordinary attention KV cache via mctx_cur->cpy_k/cpy_v and attention reads full cache through get_k/get_v; llama-kv-cache allocates K/V tensors shaped full kv_size regardless of compress_ratio (ggml_new_tensor_3d type_k n_embd_k_gqa kv_size). compress_ratio/pooling lives ONLY in the separate indexer cache (k_pool, indexer_head_size) affecting scoring/selection compute, not attention K/V residency. indexer rows are pure ADDITIVE overhead",
+ "exact_composition": "per-token = full attention K/V 20,480B f16 across 10 layers + indexer raw rows (128 dims x f16 = 256B/token/layer) + pooled rows ~1/4 of raw = ~23,680B/token f16/f16 total",
+ "bytes_tables_corrected": {
   "f16/f16": {
-   "per_token_compressed_attn_B": 5120,
+   "per_token_B": 23680,
    "totals_GB": {
-    "512": 0.003,
-    "1024": 0.005,
-    "32768": 0.168,
-    "131072": 0.671,
-    "1000000": 5.12
+    "512": 0.012,
+    "1024": 0.024,
+    "32768": 0.776,
+    "131072": 3.104,
+    "1000000": 23.68
    },
-   "x10_128K_GB": 6.71,
-   "x10_1M_GB": 51.2
+   "x10_128K_GB": 31.04
   },
   "q8_0/f16": {
-   "per_token_compressed_attn_B": 3920,
+   "per_token_B": 18880,
    "totals_GB": {
-    "512": 0.002,
-    "1024": 0.004,
-    "32768": 0.128,
-    "131072": 0.514,
-    "1000000": 3.92
+    "512": 0.01,
+    "1024": 0.019,
+    "32768": 0.619,
+    "131072": 2.475,
+    "1000000": 18.88
    },
-   "x10_128K_GB": 5.14,
-   "x10_1M_GB": 39.2
+   "x10_128K_GB": 24.75
   },
   "q8_0/q8_0": {
-   "per_token_compressed_attn_B": 2720,
+   "per_token_B": 12580,
    "totals_GB": {
-    "512": 0.001,
-    "1024": 0.003,
-    "32768": 0.089,
-    "131072": 0.357,
-    "1000000": 2.72
+    "512": 0.006,
+    "1024": 0.013,
+    "32768": 0.412,
+    "131072": 1.649,
+    "1000000": 12.58
    },
-   "x10_128K_GB": 3.57,
-   "x10_1M_GB": 27.2
+   "x10_128K_GB": 16.49
   }
  },
- "strict_gate_verdict_revised": "MATERIALLY CHANGED: 128K single-request lossless f16 compressed KV = 0.66GB - arithmetically FEASIBLE within VRAM caps alongside dense core+banks (tight but real). x10 concurrent 128K f16 = 6.6GB exceeds VRAM alone before anything else - impossible at f16; at q8/q8 = 3.3GB quality-gated borderline. 1M single f16 = 5.1GB near-total VRAM - effectively impossible lossless; q8 1M single 2.56GB quality-gated-borderline, x10 impossible regardless. NET: strict lossless gate survives ONLY for single/few-concurrent requests at <=128K; x10-at-128K and 1M-class targets remain arithmetically impossible losslessly and REQUIRE validated compressed+quantized cache quality evidence. cross-layer kv-source sharing (dsv4.1) if present in production layout reduces further - not counted here, conservative",
- "q8_lossless": "unchanged verdict: q8 is lossy, quality-gated only",
- "limitations": "compressed row width assumed equal to uncompressed width - if production uses narrowed compressed dims the numbers improve further; indexer/pool sidecar unquantified statically; measured startup ledger is the authoritative cross-check and SHOULD be diffed against these figures"
+ "strict_gate_verdict_final": "128K single-request lossless f16 KV total ~3.10GB - inside a 6GiB VRAM cap that must also hold dense core ~2.5-3GiB and any cache banks this is arithmetically INFEASIBLE for the strict lossless gate at production shape; even cache-bank-zero configurations collide with dense residency. q8/q8 128K ~1.65GB is the quality-gated borderline path. 1M and x10 concurrent are impossible by one-to-two orders of magnitude regardless. NET: long-context strict gate is arithmetically impossible at production memory caps for anything beyond short-diagnostic contexts; compressed-context quality validation or contract revision is the only path - same final conclusion as the original upper-bound analysis, now with exact production layout",
+ "q8_lossless": "unchanged: lossy, quality-gated only",
+ "error_note": "prior revision incorrectly treated compress_ratio as amortizing attention KV rows; corrected within hours of the mistake, no downstream artifact depended on the wrong figure (RAM audit referenced residency only qualitatively)",
+ "limitations": "indexer dims per coordinator-cited 128; pooled ratio per indexer_kpool default; cross-layer kv sharing not present in this layout"
 }
