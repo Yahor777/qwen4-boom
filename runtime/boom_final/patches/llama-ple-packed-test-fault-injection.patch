@@ -1,0 +1,49 @@
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -4,8 +4,11 @@
+ #include "llama-memory-recurrent.h"
+ 
+ #include <algorithm>
++#include <atomic>
++#include <cerrno>
+ #include <cinttypes>
+ #include <cmath>
++#include <cstdlib>
+ #include <cstring>
+ 
+ // bad metadata must be catchable: GGML_ASSERT aborts the whole process
+@@ -1447,7 +1450,34 @@
+     }
+ }
+ 
++static uint64_t qwen4exp_ple_test_fail_after_rows() {
++    static const uint64_t value = []() {
++        const char * env = std::getenv("LLAMA_BOOM_PLE_TEST_FAIL_AFTER_ROWS");
++        if (env == nullptr || *env == 0) {
++            return uint64_t(0);
++        }
++        char * end = nullptr;
++        errno = 0;
++        const unsigned long long parsed = std::strtoull(env, &end, 10);
++        if (errno != 0 || end == env || *end != 0 || parsed == 0) {
++            throw std::runtime_error(format("invalid LLAMA_BOOM_PLE_TEST_FAIL_AFTER_ROWS='%s'", env));
++        }
++        return uint64_t(parsed);
++    }();
++    return value;
++}
++
++static std::atomic<uint64_t> qwen4exp_ple_test_rows{0};
++
+ static inline void qwen4exp_read_packed_row(const llama_model & model, uint32_t row, float * dst) {
++    const uint64_t fail_after = qwen4exp_ple_test_fail_after_rows();
++    if (fail_after != 0) {
++        const uint64_t count = qwen4exp_ple_test_rows.fetch_add(1) + 1;
++        if (count > fail_after) {
++            throw std::runtime_error(format("injected PLE packed row read failure at row read %" PRIu64, count));
++        }
++    }
++
+     ggml_tensor * packed = model.per_layer_tok_embd_packed;
+     const auto & ids = model.per_layer_tok_embd_packed_q2_ids;
+     const auto it = std::lower_bound(ids.begin(), ids.end(), row);

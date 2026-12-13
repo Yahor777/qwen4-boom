@@ -9,8 +9,8 @@
 - GPU headroom >= 512 MiB;
 - не более 2 physical CPU cores. Пример `--affinity 0,1,2,3 --threads 4` предполагает SMT-pairs `(0,1)` и `(2,3)`; если topology другая, скорректировать logical IDs;
 - никаких параллельных inference/browser-heavy/coordinator jobs;
-- `LLAMA_BOOM_IO_TEST_FAIL_AFTER_READS` не должен быть установлен;
-- packed QSA в текущем PR65 изначально default ON, но всё ещё НЕ является acceptance path. Pre-fix CPU packed-vs-dense full logits семантически расходились (`current_pr65_qsa/qsa_packed_validation.json`); последующий `llama-qsa-packed-attention-flash-order.patch` доказал CPU exactness только для bounded one-chunk/ubatch<=8 path (`current_pr65_qsa/qsa_flashorder_validation.json`), но target-backend/Vulkan exactness и performance не доказаны. Перед target build обязательно применить canonical PR67 full patch (`llama_cpp_full_local_diff_59b7165.patch`, sha256 `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71`) поверх pristine llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523`, затем worker patch v4 (`llama-pr67-worker-runtime-deltas-v4.patch`, sha256 `ab539dde49657d6a02e059258de14b5d74fc892846fc6c185723460a43b1dd0d`; включает CPU_REPACK/fail-closed/QSA fixes, default-off и explicit-enable test harness fixes). Проверенная worker compatibility: v4 apply PASS и на fbab-era `5ee8b77628f612210f6cf1d0b09dec49765e30dda8573b557542cab5efaba8a8`, и на latest observed `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71`; delta latest-vs-fbab test-only, `src`/`ggml` runtime tree identical после v4. Если patch ещё не интегрирован, явно установить `LLAMA_QSA_PACKED_DISABLE=1` и записать это как temporary guard. Не устанавливать `LLAMA_QSA_PACKED_ENABLE`; experimental packed mode допустим только после отдельного target-backend exactness PASS;
+- `LLAMA_BOOM_IO_TEST_FAIL_AFTER_READS` и `LLAMA_BOOM_PLE_TEST_FAIL_AFTER_ROWS` не должны быть установлены;
+- packed QSA в текущем PR65 изначально default ON, но всё ещё НЕ является acceptance path. Pre-fix CPU packed-vs-dense full logits семантически расходились (`current_pr65_qsa/qsa_packed_validation.json`); последующий `llama-qsa-packed-attention-flash-order.patch` доказал CPU exactness только для bounded one-chunk/ubatch<=8 path (`current_pr65_qsa/qsa_flashorder_validation.json`), но target-backend/Vulkan exactness и performance не доказаны. Перед target build обязательно применить canonical PR67 full patch (`llama_cpp_full_local_diff_59b7165.patch`, sha256 `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71`) поверх pristine llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523`, затем worker patch v5 (`llama-pr67-worker-runtime-deltas-v5.patch`, sha256 `5c62dcd8d0318ed030b825b24ddb08f4e3a939e794da143c4c4e6585bf7d4f08`; включает CPU_REPACK/fail-closed/QSA fixes, default-off, explicit-enable test harness fixes и default-off packed-PLE logical fault-injection hook). Проверенная worker compatibility: v5 apply/reverse PASS on canonical tree; underlying v4 apply PASS и на fbab-era `5ee8b77628f612210f6cf1d0b09dec49765e30dda8573b557542cab5efaba8a8`, и на latest observed `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71`; delta latest-vs-fbab test-only, `src`/`ggml` runtime tree identical после v4. Если patch ещё не интегрирован, явно установить `LLAMA_QSA_PACKED_DISABLE=1` и записать это как temporary guard. Не устанавливать `LLAMA_QSA_PACKED_ENABLE`; experimental packed mode допустим только после отдельного target-backend exactness PASS;
 - не копировать T4-only polarislike env (`GGML_VK_DISABLE_*`) в native RX570 run без необходимости: настоящий RX570 сам определяет available Vulkan features; все feature bits должны быть записаны из `vulkaninfo`/server log.
 
 Canonical production fallback:
@@ -21,7 +21,7 @@ Canonical production fallback:
 
 ## Windows build/runtime artifact layout
 
-Собрать отдельный Windows Vulkan build из того же source state: pristine llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` + canonical PR67 full patch sha256 `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71` + worker runtime deltas v4 sha256 `ab539dde49657d6a02e059258de14b5d74fc892846fc6c185723460a43b1dd0d`. Не смешивать DLL от старых builds; после rollback/interface ABI changes обязателен полный rebuild всех executables/tests. Рекомендуемая компоновка каталога `E:\boom-runtime\`:
+Собрать отдельный Windows Vulkan build из того же source state: pristine llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` + canonical PR67 full patch sha256 `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71` + worker runtime deltas v5 sha256 `5c62dcd8d0318ed030b825b24ddb08f4e3a939e794da143c4c4e6585bf7d4f08`. Не смешивать DLL от старых builds; после rollback/interface ABI changes обязателен полный rebuild всех executables/tests. Рекомендуемая компоновка каталога `E:\boom-runtime\`:
 
 - executables: `llama-server.exe`, `llama-completion.exe`;
 - project shared libraries по фактической Windows dependency closure: ожидаемые аналоги Linux artifacts — `llama.dll`, `llama-common.dll`, `llama-server-impl.dll`, `llama-completion-impl.dll`, `mtmd.dll`, `ggml.dll`, `ggml-base.dll`, `ggml-cpu.dll`, `ggml-vulkan.dll`;
@@ -56,6 +56,19 @@ E:\boom-runtime\llama-completion.exe `
 ```
 
 PASS smoke только если completion реально заканчивается без exception/assert; записать binary hashes, server/client output IDs, RSS/private bytes, GPU dedicated bytes и ledger. Это correctness smoke, не speed acceptance.
+
+Fault-control harnesses должны быть собраны из `runtime/boom_final/tools/forced_logits.cpp` и `runtime/boom_final/tools/test_decode_failclosed.cpp` в том же build. Два отдельных negative control/probe запуска:
+
+```powershell
+# streamed-expert direct-I/O logical read fault после initial model reads; ожидание: first_decode_rc=-4, second_decode_rc=-4
+$env:LLAMA_BOOM_IO_TEST_FAIL_AFTER_READS="770"
+
+# packed-PLE logical row-read fault; ожидание: first_decode_rc=-4, second_decode_rc=-4
+# только для изолированного fault test, никогда не для acceptance runs
+$env:LLAMA_BOOM_PLE_TEST_FAIL_AFTER_ROWS="1"
+```
+
+Ограничение: PLE hook в v5 искусственно выбрасывает ошибку перед logical row read и доказывает exception propagation/poisoning, но не доказывает recovery от реального mmap SIGBUS/page-in failure. Поэтому mmap lazy fault остаётся explicit limitation, а не PASS.
 
 ## Single-request server benchmark
 
@@ -128,7 +141,7 @@ python runtime\boom_final\tools\windows_server_concurrent_benchmark.py `
   --startup-timeout 900 --request-timeout 1800
 ```
 
-Canonical PR67+v4 constraint: при `--parallel 10` нельзя использовать logical `-b 8`; small-batch probe воспроизводимо aborts в `output_reserve` (`n_outputs_max <= cparams.n_outputs_max`) при `n_batch=8,n_seq=10`, а `n_batch=16,n_ubatch=8` проходит. Поэтому concurrency recipe использует logical batch 16, но physical microbatch остаётся `-ub 8` для streamed-expert/QSA path. Single-request recipe с одним slot может оставаться `-b 8`.
+Canonical PR67+v5 constraint: при `--parallel 10` нельзя использовать logical `-b 8`; small-batch probe воспроизводимо aborts в `output_reserve` (`n_outputs_max <= cparams.n_outputs_max`) при `n_batch=8,n_seq=10`, а `n_batch=16,n_ubatch=8` проходит. Поэтому concurrency recipe использует logical batch 16, но physical microbatch остаётся `-ub 8` для streamed-expert/QSA path. Single-request recipe с одним slot может оставаться `-b 8`.
 
 Minimum concurrency evidence: `overlap.max_observed_overlap == 10`, nonzero `full_parallel_overlap_seconds`, all 10 completions valid, plus aggregate and per-request accepted output tok/s. Это не заменяет stricter quality/latency criteria.
 

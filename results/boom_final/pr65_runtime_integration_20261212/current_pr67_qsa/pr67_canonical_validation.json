@@ -1,6 +1,6 @@
 {
   "schema": "qwen4boom.pr67-canonical-qsa-validation.v1",
-  "created_utc": "2026-12-13T00:24:59.823877Z",
+  "created_utc": "2026-12-13T00:33:02.345849Z",
   "integration_branch_observed_head": "1c7b622",
   "source_state": "pristine llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523 + canonical PR67 full patch + worker v4",
   "patch_layering": {
@@ -110,6 +110,17 @@
       "streamed_wall_seconds": 12.993310689926147,
       "wall_note": "single correctness capture on shared cloud VM, diagnostic only and not target performance evidence",
       "backend_control": "CUDA T4 portability control only; never RX570 evidence"
+    },
+    "production_exact_fallback_vulkan_v5_default_control": {
+      "result": "PASS default v5 streamed capture byte-identical to canonical v4 streamed capture",
+      "sha256": "949a2d5f36ba40d36b8e9a291b1ba57c02e357aa498984efc4b65a16b1058ee3",
+      "generated_ids": [
+        20,
+        271,
+        17,
+        10
+      ],
+      "interpretation": "PLE injection hook is test-only/default-off; v4 exactness evidence carries over only for paths whose binaries/behavior are unchanged with env unset"
     }
   },
   "performance_cloud_cpu_nontarget": {
@@ -424,6 +435,46 @@
     "production_vulkan_wave10_probe.stdout": {
       "sha256": "4ac03adf9dde132ad7ebfa975da12974a545231a7f838202ac9f8663fccec73f",
       "size_bytes": 345
+    },
+    "production_vulkan_ple_fault.stdout.json": {
+      "sha256": "7b0f45050c4b23b875c4cc6a467f10d39ec312ecaf61fdd3ae9665b84a51c29e",
+      "size_bytes": 63
+    },
+    "production_vulkan_ple_fault.stderr.log.gz": {
+      "sha256": "7d6fdb63a211ac5d85a8a4e1cadf6d7c8a42ba1e052b76eb6975460306722a93",
+      "size_bytes": 12574
+    },
+    "production_vulkan_ple_fault_ledger.json": {
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    "production_vulkan_ple_control.stdout.json": {
+      "sha256": "ffd7f6281df03ca23ea658ff57d98b546473685e617bc47d6c4d200629d593d8",
+      "size_bytes": 63
+    },
+    "production_vulkan_ple_control.stderr.log.gz": {
+      "sha256": "6c9adeb321d0c89c1a98e496b1be3de34912879d8f3afac05cd05b5e818f3f07",
+      "size_bytes": 12735
+    },
+    "production_cuda_ple_fault.stdout.json": {
+      "sha256": "7b0f45050c4b23b875c4cc6a467f10d39ec312ecaf61fdd3ae9665b84a51c29e",
+      "size_bytes": 63
+    },
+    "production_cuda_ple_fault.stderr.log.gz": {
+      "sha256": "95500c48c946dae0a20a6e0c9dbafc0bce02f39d63e3639d8f770bb7ab3513d0",
+      "size_bytes": 12547
+    },
+    "production_cuda_ple_fault_ledger.json": {
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
+    },
+    "production_vulkan_v5_streamed_control_raw.json.xz": {
+      "sha256": "ecadba3c8165792666edfbae729f2ffebda32a28b6743285fefaf8f985a0b8b9",
+      "size_bytes": 5816264
+    },
+    "production_vulkan_v5_streamed_control_ledger.json": {
+      "sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "size_bytes": 1394
     }
   },
   "fault_injection": {
@@ -442,6 +493,16 @@
       "injection_after_reads": 770,
       "initial_streamed_reads_before_injection": 770,
       "harness_stdout_sha256": "7b0f45050c4b23b875c4cc6a467f10d39ec312ecaf61fdd3ae9665b84a51c29e"
+    },
+    "production_exact_fallback_packed_ple_logical_row_v5": {
+      "result": "PASS logical packed-PLE row-read injection fails closed on canonical Vulkan and CUDA builds",
+      "vulkan_first_decode_rc": -4,
+      "vulkan_second_decode_rc": -4,
+      "cuda_first_decode_rc": -4,
+      "cuda_second_decode_rc": -4,
+      "injected_after_rows": 1,
+      "first_failing_row_read": 2,
+      "limitation": "test-only logical row-read fault before the mmap-backed row access; it validates exception propagation/poisoning but does not prove recovery from an actual mmap SIGBUS/page-in I/O failure, which remains uncontrolled"
     }
   },
   "io_ledgers": {
@@ -477,6 +538,10 @@
       "forced_logits": "f6b96feefda6b268fe5a8dbf2b064cace12231363ac0460edae44dbd165b3b34",
       "test_decode_failclosed": "5cc672857f83d2efac136f714e6782bbad62d6e4152c6a4fe7648ea9db65c66c",
       "link_note": "final build required LIBRARY_PATH/LD_LIBRARY_PATH for cu13 lib64 transitive libcudart/libcublas; initial link without those vars failed"
+    },
+    "canonical_pr67_v5_changed_libs": {
+      "libllama_vulkan": "1e0e41973e44e9f7d9e26d38f688a20e52684228120bed14f75358b5c5b9e797",
+      "libllama_cuda": "b709e4af8b6e2cb016ee0666e57c321eadfdba9f4f8369001a7c11adac820d92"
     }
   },
   "execution_cost": {
@@ -524,6 +589,15 @@
       "sampled_process_vram_mib": 3474,
       "vram_sample_note": "single nvidia-smi sample during active wave; not continuous peak and not RX570",
       "important_limitation": "HTTP overlap/assigned slots do not prove strict ten active long-context requests at target performance; this tiny smoke already exceeds RAM/VRAM/SSD budgets"
+    }
+  },
+  "patch_sets": {
+    "worker_v5": {
+      "patch": "runtime/boom_final/patches/llama-pr67-worker-runtime-deltas-v5.patch",
+      "sha256": "5c62dcd8d0318ed030b825b24ddb08f4e3a939e794da143c4c4e6585bf7d4f08",
+      "delta": "v4 plus test-only LLAMA_BOOM_PLE_TEST_FAIL_AFTER_ROWS injection hook in packed PLE row reads; default behavior unchanged when env unset",
+      "apply_reverse": "PASS on canonical PR67 tree",
+      "ple_patch_sha256": "83fc66587fcc6fee45a8524cab89294139f48dd33153770455f6ffb284b89a53"
     }
   }
 }
