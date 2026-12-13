@@ -1,0 +1,91 @@
+{
+  "schema": "qwen4-boom.worker-handoff.v1",
+  "created_utc": "2026-12-13T11:42:16Z",
+  "worker_role": "devin4_accelerator_runtime",
+  "session_id": "devin-1c076b68861a4585abd183f47bd92d83",
+  "branch_or_worktree": "devin/boom-worker-speed-20261212-1407",
+  "base_model": "Qwen4-35B-A3B derivative production fallback; no different base model",
+  "owner_prompt_exact": "OWNER TODAY SPEED \u2014 continue existing speed lane, no restart. Coordinator has your canonical additive rate-control patch plan. Real owner RX570 baseline now works with separate physical/commit limits: https://github.com/Yahor777/qwen4-boom/pull/65#issuecomment-7671091583; owner prototype source #issuecomment-7670919485. First finish validated canonical patch LLAMA_BOOM_IO_MAX_BPS + LLAMA_BOOM_IO_RATE_LEDGER, including actual issued-call pacing and GGUF metadata bypass audit, fail closed, exact additive tree manifest; no duplicate implementation. Then profile real production graph per-op and per-token (not microbench only), prioritize expert load/transfer overlap, fused exact kernels, command submission/sync and prefill; measure full accepted-token yield and end-to-end latency with same checkpoint/token settings, batch1 decode first. Use actual trace units; 49MB/forward corrected miss floor at cache3\u20135GiB, 14MB/accepted output budget; cache1024 known runnable, don't assume 3077 fits. Provide 1\u20132 concrete exact changes with reproducible A/B tests and clear numerical/greedy parity; deliver pinned Windows Vulkan patch for ChatGPT/KaroX bounded RX570 testing. No claims of RX570 performance from T4, no rejected draft tokens counted. Contract unchanged: 20e9 incl vision, 6GiB VRAM, 2GiB attributable physical RAM, 2 physical cores, <=1.4e9 B/s physical SSD, 100 accepted single-request tok/s, 128K\u20131M, 10 concurrent, BF16 quality, offline. No paid resources/new sessions/owner PC runs. Send actual source/manifest/SHA/results to coordinator, append exact prompt and results to master handoff. Preserve working fallback.",
+  "coordinator_scope": "allocator/placement ledger only; coordinator owns aggregate IO_RATE v2 and GGUF metadata coverage v4",
+  "hypothesis": "Vulkan/WDDM allocation placement is the next observable blocker after paced reads; allocation ledger must expose memory type/heap/budget/usage/commit/RSS before and after allocations before changing placement policy.",
+  "status": "PASS_CLOUD_DIAGNOSTIC_NOT_TARGET_GO",
+  "decision": "NEEDS_WINDOWS_RX570_DIAGNOSTIC",
+  "accelerator_type": "observability only; no speed accelerator and no numerics change",
+  "artifacts": {
+    "patch": {
+      "path": "runtime/boom_final/patches/llama-pr65-vk-alloc-ledger-v1.patch",
+      "sha256": "02d6d90a26d4e361ffb34cf2f4a249fb9b014d92708981df379c26bf03639d34",
+      "bytes": 32381
+    },
+    "validation_json": {
+      "path": "results/boom_final/vk_alloc_ledger_v1/validation.json",
+      "sha256": "a931e32f4aa5cef40a505444bc4f25c7f8a714269fca01acf0aedcfad30c014c",
+      "bytes": 3404
+    },
+    "decision_md": {
+      "path": "results/boom_final/vk_alloc_ledger_v1/DECISION.md",
+      "sha256": "38aaa0e2ed463b41e4cf051ab3948d934cdfb07499262316731f85c97eddc953",
+      "bytes": 2578
+    },
+    "smoke_jsonl": {
+      "path": "results/boom_final/vk_alloc_ledger_v1/vkalloc_smoke.jsonl",
+      "sha256": "0efd42be88de3b3db41b1f8b87eb5c46b5e5108eddae358c8a583810c57628af",
+      "bytes": 37155
+    },
+    "modified_files_manifest": {
+      "path": "results/boom_final/vk_alloc_ledger_v1/modified_files.json",
+      "sha256": "b6d0342c61cf3fc22772071aa49cf501b8e51f482c58577fe333d52c894dbb90",
+      "bytes": 1178
+    }
+  },
+  "validation_summary": {
+    "rows": 42,
+    "events": {
+      "allocate_success": 22,
+      "deallocate": 20
+    },
+    "purposes": [
+      "backend_buffer:Vulkan0",
+      "constant_iq_grid",
+      "pinned_host_pool",
+      "prealloc_add_rms_partials",
+      "prealloc_split_k",
+      "prealloc_x",
+      "prealloc_y",
+      "sync_staging"
+    ],
+    "unique_success_ids": 22,
+    "matching_dealloc_ids": 20,
+    "max_allocation_size_bytes": 1073028352,
+    "max_heap_delta_bytes": 1073086464
+  },
+  "apply_check": {
+    "method": "copy six post-state files to scratch, reverse-apply patch, forward dry-run, forward apply, compare sha256",
+    "forward_dry_run": "PASS",
+    "forward_apply": "PASS",
+    "all_file_hashes_match": true
+  },
+  "compile_validation": {
+    "platform": "Linux cloud VM, NVIDIA T4 diagnostic only",
+    "command": "cmake --build /home/ubuntu/llama-pr65-check/build-vulkan -j4 --target llama-completion",
+    "result": "PASS"
+  },
+  "target_interpretation": "No RX570/WDDM performance claim. Windows PrivateUsage is commit, not physical RAM. Use this only for bounded diagnostic runs on owner RX570 after coordinator integration.",
+  "limitations": [
+    "cloud T4/Vulkan diagnostic only; no RX570 or Windows/WDDM performance claim",
+    "allocate_failure JSON path is compiled but not exercised in this smoke run because no allocation failed",
+    "Linux process_commit_bytes is VmSize diagnostic, not Windows private commit; on Windows the implementation uses PROCESS_MEMORY_COUNTERS_EX PrivateUsage and must not be interpreted as physical RAM",
+    "deallocation before field is intentionally empty because the event is emitted after memory destruction; after field is post-free state",
+    "backend buffer purpose is backend_buffer:<backend-name>; more granular tensor naming requires higher-level tensor placement instrumentation",
+    "GGUF metadata coverage is explicitly out of scope and owned by coordinator v4"
+  ],
+  "strict_gates": {
+    "single_request_100_accepted_tok_s": "UNVERIFIED",
+    "ram_2gib": "UNVERIFIED",
+    "vram_6gib": "UNVERIFIED",
+    "ssd_1p4gbs": "UNVERIFIED",
+    "quality": "UNVERIFIED",
+    "long_context": "UNVERIFIED",
+    "concurrent10": "UNVERIFIED"
+  }
+}
