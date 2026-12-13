@@ -17,12 +17,12 @@ Owner evidence `results/boom_final/OWNER_PACER_TARGET_EVIDENCE_V1.json` and copi
 - pinned llama.cpp: `59b716523f1ba73be12a9f0f51eb4c072b7fa523`
 - canonical patch sha256: `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71`
 - canonical tree manifest sha256: `61844c02db89013d455b552a6d588fe095a1fccc835a69fad673821275200cc9`
-- additive paced-read patch: `runtime/boom_final/patches/llama-pr65-paced-read-v1.patch`
-- additive patch sha256: `8fa1770c42aefdb2114696d5fbc887c16e7bcd1df342b90b541aa742ec3d88e4`
-- additive final tree manifest sha256: `25b3f0dd0eec4c4d6644719ea197bd872d779b2a819484be0fdf00244996b940`
+- additive paced-read patch: `runtime/boom_final/patches/llama-pr65-paced-read-v2.patch`
+- additive patch sha256: `99936687a3ab97c4dc72c61f2dc6df6087296c22713b54afa71b3292c565c6a7`
+- additive final tree manifest sha256: `fc92bcf72455dea51f48458420f4a9face8ff7039319a795824dc816dcf97f44`
 - target model sha256: `1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1`
 
-Known v1 gap: the pacer covers `llama_file` buffered/direct Windows reads, including streamed expert reads that go through `llama_file`; it does not yet prove coverage of every GGUF metadata read path, and `LLAMA_BOOM_IO_RATE_LEDGER` is wired in scripts but still needs runtime implementation/validation. Treat v1 as a reproducible baseline, not final paced-I/O closure.
+Known v2 gap: the pacer covers `llama_file` buffered/direct Windows reads, including streamed expert reads that go through `llama_file`, and v2 adds a periodic/atexit aggregate `LLAMA_BOOM_IO_RATE_LEDGER`; Linux syntax validation passes. It still does not prove coverage of GGUF metadata parsing or mmap/page-fault traffic, and the ledger has not yet been validated in a Windows target run. Treat v2 as a reproducible diagnostic baseline, not final paced-I/O closure.
 
 ## Exact pinned Windows build for ChatGPT/KaroX
 
