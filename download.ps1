@@ -2,6 +2,7 @@ param(
     [string]$WeightsRoot = 'E:\qwen4-boom-models',
     [string]$ReleaseTag = 'boom-final-20261212-c',
     [string]$ManifestSha256 = '62f99d00682bdc89ab34dac8c4332d2d86bc1704e975778941b2e0ae7d0a309a',
+    [string]$ManifestAssetName = 'manifest.json',
     [string]$Repo = 'Yahor777/qwen4-boom',
     [switch]$VerifyOnly,
     [switch]$SkipHashCheck
@@ -48,17 +49,17 @@ function Get-ReleaseBytes {
 }
 
 New-Item -ItemType Directory -Force $WeightsRoot | Out-Null
-$manifestPath = Join-Path $WeightsRoot 'qwen4-boom-release-manifest.json'
+$manifestPath = Join-Path $WeightsRoot $ManifestAssetName
 if ($VerifyOnly -and (Test-Path $manifestPath)) {
     Write-Output "Using existing manifest: $manifestPath"
 } else {
-    Write-Output "Downloading release manifest for $ReleaseTag"
-    Save-ReleaseAsset -Name 'manifest.json' -Destination $manifestPath
+    Write-Output "Downloading release manifest $ManifestAssetName for $ReleaseTag"
+    Save-ReleaseAsset -Name $ManifestAssetName -Destination $manifestPath
 }
 if ($ManifestSha256 -and -not $SkipHashCheck) {
     $actualManifestHash = Get-Sha256 $manifestPath
     if ($actualManifestHash -ne $ManifestSha256.ToLowerInvariant()) {
-        throw "manifest.json sha256 mismatch: expected $ManifestSha256, got $actualManifestHash"
+        throw "$ManifestAssetName sha256 mismatch: expected $ManifestSha256, got $actualManifestHash"
     }
 }
 $manifest = Get-Content -Raw -Encoding UTF8 $manifestPath | ConvertFrom-Json

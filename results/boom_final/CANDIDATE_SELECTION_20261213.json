@@ -4,30 +4,35 @@
   "status": "BEST_USABLE_DIAGNOSTIC_SELECTED__NO_STRICT_RELEASE_GO",
   "selection_rule": "fixed measured quality plus exact byte/runtime evidence only; no blind stacking of independent gains; cloud T4/Linux measurements are diagnostic only and never RX570 target proof",
   "best_usable_diagnostic": {
-    "candidate": "production q3d6 hybrid PLE-optimized GGUF plus exact rollup-v9 runtime",
-    "model_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
-    "model_bytes": 19147716088,
-    "complete_package_bytes_including_vision": 19761910616,
+    "candidate": "denseC-splithead-noNextn GGUF plus exact rollup-v9/v10 runtime",
+    "status": "BEST_USABLE_DIAGNOSTIC_CANDIDATE__OWNER_RX570_AB_STILL_REQUIRED",
+    "model_sha256": "2ca8a3056541c30efaf3bc8089b895c48b25a59f90cd842f761c71e8ce9d01ed",
+    "model_bytes": 18895140416,
+    "complete_package_bytes_including_vision": 19509334944,
+    "package_headroom_under_20e9_bytes": 490665056,
     "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
     "canonical_llama_cpp": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
     "canonical_patch_sha256": "783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
-    "rollup_v9_patch_sha256": "8b4d48459ff9a0c8e1f9636e7ec4daaefd4f3fcf1c1abf058d6e3db798e6e4a2",
-    "owner_rx570_anchor": {
-      "config": "cache1024MiB,c512,b2,ub2,q8_0K/f16V,no vision,800MB/s pacer",
-      "accepted_output_tokens": 6,
-      "predicted_per_second": 2.03147,
-      "rss_bytes": 744017920,
-      "private_commit_bytes": 4300607488,
-      "gpu_delta_bytes": 2969415680,
-      "physical_ssd_peak_bytes_per_s": 648376479,
-      "quality_smoke": "correct short answer containing Paris",
-      "boundary": "real target diagnostic only; not memory-gate proof because private commit is not resident RAM and cache quantization is not production-lossless"
+    "additive_v10_patch_sha256": "2c6f0610bc68e81c67653bee5538de1cd47ce540271b1290bb81dad4eac0362f",
+    "quality_position": "same denseC trunk as paired downstream diagnostic; indistinguishable from production q3d6 within measured noise (mean KLD delta about -0.004 vs production), but NOT BF16-noninferiority proof because production itself has mean KLD about 0.201 vs BF16 teacher",
+    "verification": {
+      "artifact": "results/boom_final/DENSEC_NONEXTN_STRIP_VERIFICATION.json",
+      "artifact_sha256": "8e4f16f75a6f58f3409b1aad33bf18e0e19c4f8e6db195c0664099c4b06a165b",
+      "payloads": "843/843 trunk tensor payloads byte-identical to integrated artifact; exactly 29 blk.40 tensors removed",
+      "exact_smoke": "deterministic first six tokens exactly match integrated nospec: [271,760,6511,314,9338,369]",
+      "runtime_memory_boundary": "zero runtime memory saving vs integrated in nospec because blk40 was already skipped; saving is 305,734,496 package bytes only"
     },
     "usable_evidence": [
-      "owner/RX570 older high-RSS mmap smoke produced coherent text, Python, Russian, Polish and vision-color smoke outputs",
-      "exact v9 Linux Vulkan compile passed",
-      "v9 IO coverage audit found all runtime GGUF/PLE/MoE reads centrally paced/accounted except intentional mmap cold-load traffic",
-      "complete GGUF and vision are downloadable with deterministic sha256 verification"
+      "loads and generates correct short output in exact-vulkan local diagnostic",
+      "package including vision is below 20e9 cap with 490,665,056 bytes headroom",
+      "denseC kernel analysis finds real but bounded dense-kernel upside; transformation-level decode speedup is not expected",
+      "deterministic reconstruction from verified integrated release parts plus committed strip tool is possible"
+    ],
+    "blocking_gaps": [
+      "no owner/RX570 matched A/B yet",
+      "no strict RAM/VRAM/SSD/context/concurrency evidence",
+      "no BF16-noninferiority evidence",
+      "vision quality not validated"
     ]
   },
   "strict_release_candidate": {
@@ -49,7 +54,7 @@
       ]
     },
     "dense_mixed_precision_combinations": {
-      "status": "VALIDATED_QUALITY_NEUTRAL_DIAGNOSTIC__NOT_YET_INTEGRATED_OR_SPEED_MEASURED",
+      "status": "INTEGRATED_IN_DENSEC_NONEXTN_BEST_USABLE_DIAGNOSTIC_CANDIDATE__SPEED_PENDING",
       "artifact": "results/devin2/cascade/DENSE_MIXED_COMBINED_DOWNSTREAM.json",
       "artifact_sha256": "15d4c8477fd6cb91ec76ce92beff228e32f7cedaf71ae239e847532d14aa1af8",
       "best_arm": "C: hc_down_inject q8->q4 + shared_expert q5->q4 + router f32->q8 + attn_q q6->q4",
@@ -61,9 +66,9 @@
       "quality_verdict": "quality-neutral in paired BF16-teacher downstream harness; marginal polish tail +0.00255, RU/EN/code negative deltas",
       "router_caveat": "q8 router flips at least one top8 expert in 4.668% rows with 99.416% mean overlap, but downstream unchanged; q4 router untested/high-risk",
       "remaining_gates": [
-        "runtime/kernel realized speed and memory measurement",
-        "fresh original-BF16 teacher quantization for any release artifact",
-        "interaction with split-head/MTP must not be assumed; combined artifact must be rebuilt and re-measured"
+        "matched owner/RX570 speed and memory A/B",
+        "strict resource/context/concurrency evidence",
+        "fresh original-BF16 teacher confirmation only if promoted beyond diagnostic"
       ]
     },
     "expert_tensorwise_lowbit": {
@@ -80,7 +85,7 @@
       "status": "optional owner A/B arm only; changes utilization, not compulsory expert bytes or strict feasibility"
     },
     "integrated_mtp_splithead_joint": {
-      "status": "QUALITY_GATE_PASS_AND_RUNTIME_CORRECTNESS_PASS__STREAMING_SPEED_AND_REAL_DENSEC_ARTIFACT_PENDING",
+      "status": "SUPERSEDED_FOR_PRACTICAL_NOSPEC_BY_NONEXTN_STRIPPED_PACKAGE__MTP_SPEED_NEGATIVE_IN_STREAMING",
       "rationale": "integrated full-vocab MTP already measured real target-scan amortization (about 1.83/2.37/2.56 outputs per target scan at nmax1/2/3 in small CPU diagnostics) and exactness under exactfull CPU controls, but was speed-neutral because draft cost repeatedly scans the full-vocab output head and cloud CPU is not disk-bound. Split-head q4low directly reduces that draft cost, batch-invariant Vulkan MM addresses part of the exactness blocker, and owner RX570 is disk/streaming-bound, so the joint sign can differ from prior CPU-only evidence.",
       "existing_integrated_gguf_sha256": "d3cc7a681c7bb05d9ea1d1b9c334fd0ec8a9e5d0908e6f919e56bb52200d1acc",
       "existing_integrated_package_with_mmproj_bytes": 19703349088,
@@ -94,7 +99,7 @@
         "owner-shape ub2 speculative batch invariant unresolved",
         "no Windows/RX570 speed, RAM, SSD, concurrency or long-context evidence"
       ],
-      "decision": "use as primary joint diagnostic artifact for direct-io/Vulkan accepted-token probe; do not canonically integrate yet",
+      "decision": "do not use MTP for first owner A/B; stripped noNextn is preferred because nospec never loaded blk40 anyway and removing it closes package-cap overflow",
       "analytical_joint_traffic_model": "results/boom_final/MTP_SPLITHEAD_JOINT_TRAFFIC_MODEL.json",
       "analytical_joint_traffic_model_sha256": "b3330d94dee609b5316c8132691e9af901cb76f47bcf4bb6d053b277028eeb32",
       "analytical_best_rows": {
@@ -335,5 +340,24 @@
     "status": "EXACTNESS_PASS__ACCEPTED_TOKEN_ECONOMICS_FAIL_DIAGNOSTIC",
     "reason": "cache1024 multi-position verification increases streamed-expert bytes/output despite fewer target scans",
     "canonical_integration": "rejected_currently"
+  },
+  "updated_utc": "2026-12-13T20:48:09Z",
+  "immutable_operational_fallback": {
+    "candidate": "production q3d6 hybrid PLE-optimized GGUF plus exact rollup-v9 runtime",
+    "model_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "model_bytes": 19147716088,
+    "complete_package_bytes_including_vision": 19761910616,
+    "owner_rx570_anchor": {
+      "config": "cache1024MiB,c512,b2,ub2,q8_0K/f16V,no vision,800MB/s pacer",
+      "accepted_output_tokens": 6,
+      "predicted_per_second": 2.03147,
+      "rss_bytes": 744017920,
+      "private_commit_bytes": 4300607488,
+      "gpu_delta_bytes": 2969415680,
+      "physical_ssd_peak_bytes_per_s": 648376479,
+      "quality_smoke": "correct short answer containing Paris",
+      "boundary": "real target diagnostic only; q8K/f16V cache is not production-lossless and private commit is not resident-RAM proof"
+    },
+    "preservation_rule": "immutable; do not overwrite weights, release assets or E:\\Qwen4-Boom-Today.cmd"
   }
 }
