@@ -1,0 +1,61 @@
+{
+ "artifact": "runtime_longcontext_validation_decision.json",
+ "created_utc": "2026-12-13T11:24:27Z",
+ "lane": "owner runtime/long-context implementable lossless changes (PR67)",
+ "contract": {
+  "ram_gib": 2,
+  "vram_gib": 6,
+  "cores": 2,
+  "ssd_bps": 1400000000.0,
+  "ssd_bytes_per_accepted_token": 14680064.0,
+  "package_bytes": 20000000000.0,
+  "target_toks": 100,
+  "note": "14MiB/token per owner correction exact units"
+ },
+ "inputs": {
+  "harness_sha256": "de30cff345b898e68382c819cb7acfca326c54a2a71386ed8c5a66ba8c05e9a7",
+  "results_sha256": "962baee2754150a5a406be7ee4ab712b764cdb5d579f6c2f6f6c630ffccc9347",
+  "patch_sha256": "dcd406009d41bbff6a50ef84c05c894ef8a300b7eed9d7b10037cf86ca44f76a",
+  "model": "synthetic qwen4exp-topk2048.gguf sha256 2b06f43351db5984 (tiny fixture, NOT production evidence)",
+  "evidence_class": "linux cloud CPU synthetic - non-target, correctness semantics only"
+ },
+ "findings": {
+  "slot_independence": {
+   "status": "PASS",
+   "comparisons": 70,
+   "mismatches": 0,
+   "slots": 10,
+   "note": "10 independent seqs in one shared memory, teacher-forced reproduction exact, no cross-request state leak evidence"
+  },
+  "rollback": {
+   "status": "BOUNDED-FINDING",
+   "decode_time_partial_rollback": "UNAVAILABLE by architecture: seq_rollback_max=0 at token granularity; tail rollback attempts fail closed (refused, no mutation)",
+   "exactness_test": "not executable at decode granularity because rollback correctly refused; in-coverage exactness previously validated 12/12 in ring semantics harness",
+   "leading_range_removal": "seq_rm of leading positions succeeds per documented range-removal contract (not a rollback); no corruption evidence in surviving positions",
+   "fail_closed": "verified for out-of-coverage tail rollback"
+  },
+  "determinism": {
+   "status": "PASS",
+   "note": "two identical seeded runs bitwise identical: 52326412171f1f357b6f2714542d7a66192b"
+  },
+  "budget_accounting": {
+   "status": "IMPLEMENTED+PASS",
+   "measured_total_bytes": 69838724,
+   "fail_closed_negative_control": "tiny budget 1000000 -> init fails with budget-exceeded error, exact total printed",
+   "env": "LLAMA_BOOM_CTX_BUDGET_BYTES default-off, no canonical behavior change"
+  },
+  "alloc_ledger_synthetic": {
+   "rss_ctx_init_bytes": 39784448,
+   "rss_after_isolated_cycles_bytes": 41795584,
+   "rss_with_10seq_bytes": 41807872,
+   "n_ctx": 2048
+  }
+ },
+ "bounded_statements": [
+  "all evidence synthetic-fixture CPU linux; NOT target hardware, NOT production model, NOT performance evidence",
+  "does not equate allocated context with populated real context",
+  "no shared-KV approximation reopened",
+  "long-context populations deferred per owner: only after allocations/quality/cold io verified safe"
+ ],
+ "status": "COMPLETE-lossless-runtime-checkpoint"
+}
