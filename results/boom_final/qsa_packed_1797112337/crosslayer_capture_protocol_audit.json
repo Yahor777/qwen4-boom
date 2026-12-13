@@ -1,0 +1,45 @@
+{
+ "artifact": "audit of cross-layer quality capture protocol (Kcur/Vcur/qsa_qcur) before Devin2 stage0 attention-KL consumption - no implementation",
+ "sources": "pinned tree src/models/qwen4exp.cpp lines 1060-1206, tools/completion/completion.cpp qcap hook lines 36-200,351-367",
+ "tensor_identity": {
+  "Kcur-* (cb site line 1194)": "post-RMSnorm + post-RoPE, reshaped 3d [n_embd_head=256, n_head_kv=2, n_tokens] f32; PRE-hadamard-rotation (self_k_rot applied later inside build_attn_qsa only if quantized-cache rot configured)",
+  "Vcur-* (cb site line 1195)": "reshaped 3d [256, 2, n_tokens] f32, NO norm, NO rope; PRE-hadamard v-rot",
+  "qsa_qcur-* (format_name inside build_attn_qsa)": "the ACTUAL attention Q tensor object - post-q-RMSnorm, post-RoPE, AND post-hadamard when self_k_rot present; 3d [n_embd_head=256, n_head=16, n_tokens] f32; yes truly the same tensor passed to the attention computation",
+  "Qcur-* (cb site line 1192)": "post-RoPE but PRE-hadamard; in f16-cache configs (no rot) it is the SAME OBJECT later renamed qsa_qcur by ggml_format_name - which is why Qcur-* produced no qcap records in QSA runs: eval-time capture keys on final tensor names and format_name overwrites cb-assigned names at graph build time"
+ },
+ "naming_overwrite_hazard": {
+  "severity": "high",
+  "detail": "capture hook matches names at eval time; ggml_format_name mutates tensor names at build time. In the QSA path all three of q/k/v are renamed to qsa_qcur/qsa_kcur/qsa_vcur when they are the same object as the cb-named tensors (f16 cache, no hadamard rot). Observed asymmetry (Kcur/Vcur files exist but Qcur missing) implies the K/V capture run had self_k_rot/self_v_rot present (quantized KV cache -> hadamard creates NEW tensors, originals keep cb names) OR ran a path/config where selection was absent. These two configurations are NOT interchangeable for cross-layer KL: with rot present, Kcur-* is PRE-rot while qsa_qcur-* is POST-rot - Q and K are in DIFFERENT spaces and raw Q.K scores are meaningless",
+  "correction": "record exact cache type + rope/rot config with the capture; for stage0 KL either (a) capture qsa_kcur-*/qsa_vcur-*/qsa_qcur-* uniformly (all post-rot, consistent space) or (b) capture all pre-rot cb names. Mixed capture silently corrupts attention-KL"
+ },
+ "payload_layout": {
+  "detail": "payload fp32 dense-packed in canonical index order i0 + i1*n0 + i2*n0*n1 + i3*n0*n1*n2 regardless of source strides (nb recorded in header informational only). For 3d Kcur/Vcur/qsa_qcur: ne[0]=head_dim(256), ne[1]=heads(2 kv or 16 q), ne[2]=n_tokens. Non-contiguous views are compacted - consumer must not reapply header strides",
+  "orientation": "token dimension is LAST (ne[2]); per-token vector for head h at token t = payload[(t*n1 + h)*n0 ... +256]"
+ },
+ "record_indexing_validity": [
+  {
+   "severity": "medium",
+   "detail": "state.records is a SINGLE GLOBAL counter across all captured tensor names - max_records truncates whichever tensors happen to evaluate late in the step, so different tensors can end with different record counts; consumer must align records per-tensor by count and not assume equal lengths"
+  },
+  {
+   "severity": "medium",
+   "detail": "records append per graph eval; prefill chunking makes n_tokens vary per record (chunk-sized in prefill, 1 in decode). Consumer must concatenate token dims within each tensor file and cannot assume uniform records-per-token"
+  },
+  {
+   "severity": "low",
+   "detail": "hook fires on ANY eval including backend warmup/self-test evals if they run through the same graph - first records may be warmup garbage; validity depends on whether llama-completion warmup path builds the same named graph. Recommend consumer verify first-record token counts against expected prefill chunk size"
+  },
+  {
+   "severity": "low",
+   "detail": "qcap_filename sanitizes names - no collision risk for these names; append mode means rerunning without cleaning the dir silently concatenates stale+new records - consumer must check record count consistency"
+  }
+ ],
+ "stage0_attention_kl_corrections": [
+  "GQA expansion required: q heads 16 vs kv heads 2 - group 8 q heads per kv head (head_dim 256 both)",
+  "apply kq_scale = 1/sqrt(256) (or hparams.f_attention_scale) - not stored in capture",
+  "Q and K are post-RoPE already - do NOT re-apply rope; positions not needed for score computation but ARE needed for causal masking - derive position alignment from record token counts, not assumptions",
+  "rot-consistency per naming_overwrite_hazard is the blocking correction: confirm one consistent capture stage before any KL numbers are trusted",
+  "cross-layer comparison (layer3 vs 7 vs 11) is valid for K/V redundancy measurement per-layer since layout identical across layers, but KL of attention OUTPUTS additionally needs V and the gate (sigmoid gate applied post-attention in qwen4exp - attention output is gated; decide whether KL is on pre-gate or post-gate attention)"
+ ],
+ "verdict": "protocol usable for stage0 ONLY after rot-consistency correction and per-tensor record alignment; the Qcur->qsa_qcur rename failure is explained exactly by eval-time name keying + build-time renaming and the retry name choice is correct"
+}
