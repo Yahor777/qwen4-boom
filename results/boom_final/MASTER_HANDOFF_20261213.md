@@ -88,6 +88,14 @@ and output `paced-v5-b1400\short_generation.json`.
 
 Do not run the two servers concurrently. Do not use `-AllowUnguarded`. If `PhysicalDiskInstance '2 E:'` is wrong on the machine, first inspect the guard/PDH instances and pass the correct E: instance; do not disable fail-closed disk telemetry.
 
+After a successful cache1024 telemetry pair, the next memory-placement probe is cache2048 at the safer 800 MB/s rate. Repeat terminal 1/2 with only:
+
+```powershell
+-MoeCacheMiB 2048 -IoMaxBps 800000000 -GuardOutputDir E:\qwen4-boom-assistant\paced-v5-c2048-r800
+```
+
+and output `paced-v5-c2048-r800\short_generation.json`. Do not probe 3072 MiB until cache1024/2048 allocation ledgers show device and resident-memory headroom; cache2048/3072 are diagnostics, not sufficiency claims.
+
 ## Runtime/context validation integrated from worker lane
 
 PR67 artifact set cherry-picked into PR65 at `73ba2c2`: synthetic Linux CPU correctness-only validation passed 10-slot independence (70/70 exact), deterministic repeat, and exact fail-closed context budget accounting (69,838,724 B tiny fixture). Decode-time partial rollback is architecturally unavailable in hybrid memory (`seq_rollback_max=0`); rollback-dependent speculative flows must not assume it. These are not target performance or production-quality results.
@@ -97,6 +105,8 @@ Streamed-expert upload synchronization contract cherry-picked at local integrati
 ## Measured I/O ceiling interpretation
 
 The cache1024 diagnostic is expected to be disk-bound before any 100 tok/s claim is possible. The corrected owner fallback trace gives logical expert misses of about 181.56/147.06 MB per token for run1/run2 at 1 GiB cache. Even if every byte were perfectly physical-device efficient and perfectly overlapped, 800 MB/s would bound cache1024 to roughly 4.4-5.4 forward-shaped tokens/s and 1.4 GB/s to roughly 7.7-9.5 tokens/s; the actual 2.03147 tok/s includes additional latency, compute, synchronization and imperfect overlap. The owner SSD microbenchmark makes the high-rate comparison stricter: expert-size random QD1 reads measured only 884.931 MB/s before queue-depth scaling, so synchronous QD1 expert streaming cannot actually reach the provisional 1.4 GB/s budget even if the limiter allows it. At the 3-5 GiB cache miss floor around 49 MB/token, 1.4 GB/s still bounds the path near 28.6 forward-shaped tokens/s before amplification and quality/accepted-yield losses. Therefore cache sizing or rate pacing alone cannot reach 100 accepted tok/s; the decisive optimization must reduce expert bytes at the source, make hot bytes truly resident within the memory gates, or increase accepted output per expert-scan byte without counting rejected drafts. Near-term pipelining can attack the latency/overlap loss, but not the compulsory-byte wall.
+
+Non-target cloud/T4 production diagnostics already localize the same critical path and must not be quoted as RX570 proof: streamed greedy decode was 444.8 ms/token while measured GPU kernel time was about 65 ms/token; hostcache had the same 6495/4318 hit/miss sequence but 73.5-84.2 ms/token and about 23.9 ms/token GPU kernel time. Streamed logical expert reads averaged about 166.8 MiB/token, with roughly 267 read requests/token because nearly every missed expert requires separate gate/up and down tensor reads. This means the immediate wall is serialized expert-miss servicing plus synchronization, not dense GPU kernels alone; however, even perfect removal of all non-compute stall at the streamed 65 ms/token kernel cost would cap near 15 tok/s before disk bytes, and hostcache-like 23.9 ms/token kernels would cap near 42 tok/s before the memory-gate violation is addressed. Thus pipelining is a practical diagnostic optimization, not a route to 100 tok/s by itself.
 
 ## Decision rules
 
