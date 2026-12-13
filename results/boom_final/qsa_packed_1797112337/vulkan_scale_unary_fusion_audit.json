@@ -1,0 +1,62 @@
+{
+ "artifact": "audit of Devin4 vulkan hc scale/unary fusion candidate patch (PR65 runtime/boom_final/patches/llama-vulkan-hc-scale-unary-fusion.patch) - no rewrite",
+ "auditor": "worker session independent",
+ "verdict": "patch is essentially CORRECT by construction - key safety properties are enforced by the generic ggml_can_fuse machinery it correctly reuses; findings are medium/low hardening items not blockers",
+ "findings": [
+  {
+   "id": "F1",
+   "severity": "info",
+   "topic": "unary input identity / use count",
+   "detail": "SAFE - patch routes through ggml_vk_can_fuse -> ggml_can_fuse generic (ggml-impl.h:784-827) which enforces: unary src linkage to the scale node, single-use of intermediate, no views/outputs on intermediate, same shape. ggml_vk_can_fuse_scale_unary adds type/param2/contiguity constraints. The intermediate scale output correctly never materializes and is provably dead"
+  },
+  {
+   "id": "F2",
+   "severity": "info",
+   "topic": "param3 ABI/shader compatibility",
+   "detail": "SAFE - vk_op_unary_push_constants already has param3/param4 fields (push-constants.h:336+, <=128B static assert); zero-initialized p{} in init means unfused scale path has param3=0.0f exactly, both new shader branches skipped - backward compatible bitwise; float equality comparisons against exactly-assigned 1.0f/2.0f are exact"
+  },
+  {
+   "id": "F3",
+   "severity": "info",
+   "topic": "tensor lifetime/overwrite",
+   "detail": "SAFE - fused kernel writes only the unary output; reading is elementwise from scale src0 upstream; no aliasing hazard even if unary were inplace (the aliased intermediate is dead)"
+  },
+  {
+   "id": "F4",
+   "severity": "low",
+   "topic": "numerical/bitwise",
+   "detail": "shader expression value*param1+param2 is IDENTICAL text to original scale.comp - same contraction behavior; sigmoid/silu formulas correct; fp32 intermediate rounding unchanged because unfused path also round-trips fp32. CPU-vs-GPU exp() divergence pre-exists for unfused sigmoid and is not worsened; batch-invariance within backend unaffected since fusion eligibility is shape-generic, not size-dependent"
+  },
+  {
+   "id": "F5",
+   "severity": "low",
+   "topic": "op_srcs_fused_elementwise[1]=true",
+   "detail": "semantically odd for a pair with no meaningful src1 consumer pattern but consistent with neighboring fusion branches; harmless because indexing math is elementwise-uniform"
+  },
+  {
+   "id": "F6",
+   "severity": "low",
+   "topic": "fusion dispatch condition",
+   "detail": "runtime dispatch keys on num_additional_fused_ops==1 && nodes[node_idx+1]->op==UNARY without rechecking linkage at compute time; sound because the eligibility scan and compute walk the same graph in one pass, but fragile to future restructuring of the scan/compute interleaving - acceptable for candidate stage"
+  },
+  {
+   "id": "F7",
+   "severity": "medium",
+   "topic": "qwen4exp split-scale enablement change",
+   "detail": "LLAMA_Q4EXP_SPLIT_HC_SCALE split is numerically bitwise-identical in exact fp32 (same single multiply per element either way) and env-gated off by default - BUT when enabled on non-vulkan/CPU fallback it doubles scale kernel count without any fusion benefit (small perf regression, no correctness issue); also changes graph shape so any test comparing graph structure across env settings will differ - document as perf-probe-only"
+  },
+  {
+   "id": "F8",
+   "severity": "low",
+   "topic": "eligibility gaps",
+   "detail": "ggml_vk_can_fuse_scale_unary does not check scale output contiguity or src0 contiguity explicitly, relying on the shader stride math which handles non-contiguous correctly; param2==0 requirement is conservative and appropriate"
+  },
+  {
+   "id": "F9",
+   "severity": "low",
+   "topic": "edge cases",
+   "detail": "elementwise fusion has no batch/context sensitivity; n_tokens=1 vs large batch identical behavior; multi-sequence streams irrelevant at this op granularity"
+  }
+ ],
+ "recommendation": "safe to advance as candidate behind measurement: correctness architecture is sound; before integration require (a) paired bitwise or tolerance-bounded GPU-vs-unfused-GPU comparison on production-shaped graphs, (b) measured speedup on target-representative backend, (c) decision on whether CPU fallback perf regression of the split-scale variant matters"
+}
