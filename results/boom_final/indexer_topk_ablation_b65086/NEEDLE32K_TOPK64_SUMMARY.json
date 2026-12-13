@@ -1,0 +1,29 @@
+{
+  "schema": "qwen4boom.needle32k-topk64-screen.v1",
+  "created_utc": "2026-12-13T02:34:36Z",
+  "status": "MEASURED_CTX32K_RETRIEVAL_SCREEN",
+  "input": "runtime/boom_final/eval/needle_copy_hard32k_b65086.txt",
+  "ctx": 32768,
+  "answers": 20,
+  "digit_positions": 120,
+  "baseline": {
+    "ppl": 1.0394,
+    "runtime_minutes": 22.82,
+    "mean_answer_digit_nll": 0.0007008589804172516
+  },
+  "top64": {
+    "ppl": 1.0422,
+    "runtime_minutes": 17.87,
+    "mean_answer_digit_nll": 0.00042691603302955625
+  },
+  "second_half_distribution_compare": {
+    "mean_kld": 0.005082562565803528,
+    "median_kld": 1.056368819263298e-05,
+    "p90_kld": 0.0004577588988468051,
+    "p99_kld": 0.1199122741818428,
+    "top1_agreement": 0.9958493709564209,
+    "total_variation_mean": 0.004153479356318712
+  },
+  "interpretation": "At ctx32K the hard needle screen is saturated for both configurations: top64 does not show retrieval degradation and even has slightly lower mean answer-digit NLL, while aggregate PPL is only 0.0028 worse. Distribution divergence on this repetitive needle corpus is small on average but has a heavy tail. This strengthens the sparse-attention retrieval lead, but it is not broad quality evidence and contradicts nothing about the larger mixed-domain KLD degradation.",
+  "boundary": "teacher-forced quantized-logit screen on a synthetic repetitive needle corpus, not generative retrieval validation, not BF16 noninferiority, not gate-context 128K/1M evidence"
+}

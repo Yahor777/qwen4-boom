@@ -56,5 +56,11 @@
     "negative": "This scan is still per-output-token dense work. At 1M it is about 671 MiB/token f16 (67 GB/s at 100 tok/s), before attention KV retrieval, expert/dense/PLE traffic and concurrency. Exact flat scanning is not a strict 1M solution. At 10x128K memory and bandwidth scale linearly unless requests share prefixes.",
     "uncertain": "q8 pooled indexer keys are already exercised by cache-type plumbing in synthetic probes, but production-quality routing sensitivity and long-context concurrency are unvalidated."
   },
-  "boundary": "resource arithmetic only; no implementation of raw-ring eviction, cold-KV paging, hierarchical indexing, or quality proof"
+  "boundary": "resource arithmetic only; no implementation of raw-ring eviction, cold-KV paging, hierarchical indexing, or quality proof",
+  "q8_scale_precision_correction": {
+    "q8_bytes_per_pool_row_per_layer": 136,
+    "explanation": "128 int8 values plus 4 q8_0 blocks x 2-byte scales; earlier q8 numbers used exactly 128 B/row and therefore underestimate by 6.25%.",
+    "ctx131072_corrected_scan_bytes_per_token": 44564480,
+    "ctx1048576_corrected_scan_bytes_per_token": 356515840
+  }
 }

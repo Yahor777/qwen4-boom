@@ -46,5 +46,11 @@
     "hard_needle_ctx8192_ppl_top16": 3.1037,
     "hard_needle_ctx8192_ppl_top4": 9.4743
   },
-  "boundary": "analytical byte ledger with measured metadata-ablation screens; not a runnable sparse-KV implementation or final quality proof"
+  "boundary": "analytical byte ledger with measured metadata-ablation screens; not a runnable sparse-KV implementation or final quality proof",
+  "traffic_precision_correction": {
+    "q8_block_scale_overhead": "q8_0 stores a 2-byte scale per 32 values. Production per-position per-layer K+V q8 bytes are 1088 rather than 1024, a 6.25% overhead.",
+    "pool_only_top64_cold_bytes_per_token": 696320,
+    "top64_plus_tail67_positions_cold_bytes_per_token": 728960,
+    "interpretation": "The earlier 655360 B/token ledger omitted q8 scales and tail positions. The correction does not change the verdict: selected attention cold traffic remains within single-request 1 MB/token scale, but leaves less headroom before alignment/amplification."
+  }
 }

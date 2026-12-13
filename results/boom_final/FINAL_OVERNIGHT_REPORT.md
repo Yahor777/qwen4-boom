@@ -61,6 +61,7 @@ Windows/RX570 guarded fallback:
    - synthetic probe: near-lossless, flat scaling, rollback bitwise-exact;
    - measured populated 32K RSS delta: `48.4 MB f16/f16 -> 35.8 MB q8 K-only` (`-26%`);
    - production full-trunk short heldout validation: PPL `4.2801` против f16 baseline `4.2432`, paired mean NLL delta `+0.00866 ± 0.00886` — различие мало и не доказывает broad quality, но runtime path реально работает;
+   - дополнительный short smoke q8 K+q8 V на mixed heldout ctx2048: PPL `3.9752` против f16 `3.9831` — aggregate degradation не видна, но это только short-context smoke, не broad quality proof;
    - recurrent SSM state остаётся F32 и не контролируется cache type.
 4. Minimal fallback CLI addition: `-ctk q8_0`; V остаётся `f16`. Для qwen4exp asymmetric K/V restriction не применяется, production key/value length `256` divisible by q8 block `32`.
 
@@ -104,7 +105,7 @@ LRU64 oracle для width256/q4 compressed experts, projection на 40 layers:
 
 Вывод: dynamic expert locality — законное направление будущего research, но не overnight candidate и не основание для READY.
 
-Дополнительный capacity control: даже при полном `256/256` expert coverage width128 layer30 student не улучшается обучением на validation: initial relL2 `0.701`, train падает до `0.459`, validation монотонно растёт до `0.765`; best остаётся step0. Это закрывает width128/full-coverage variant как operator-quality route. Width256/full-coverage control остаётся отдельным экспериментом и не считается доказанным.
+Дополнительный capacity control: даже при полном `256/256` expert coverage width128 layer30 student не улучшается обучением на validation: initial relL2 `0.701`, train падает до `0.459`, validation монотонно растёт до `0.765`; best остаётся step0. Width256/full-coverage завершён как bounded screen: initial validation relL2 `0.539`, после 100 steps train `0.485`, но validation ухудшается до `0.645`; run остановлен как уже decisive negative. Это закрывает width128 и width256 reduced-width/full-coverage variants как operator-quality routes; остаётся только принципиально другое end-to-end retraining/distillation, не overnight patch.
 
 ### Новый attention/sparse-context screen
 
@@ -115,14 +116,43 @@ LRU64 oracle для width256/q4 compressed experts, projection на 40 layers:
    - ctx2048 heldout PPL `4.2970` против `4.2432` baseline;
    - ctx8192 calibration PPL `3.6020` против `3.5016`;
    - hard needle/copy ctx8192: `20/20` answers, mean digit NLL `0.000668` против `0.000573`;
-   - hard needle/copy ctx16384: `20/20` answers, mean digit NLL `0.002126` против `0.001244`.
+   - hard needle/copy ctx16384: `20/20` answers, mean digit NLL `0.002126` против `0.001244`;
+   - hard needle/copy ctx32768: `20/20` answers, mean digit NLL `0.000427` против `0.000701`; aggregate PPL `1.0422` против `1.0394`. Это saturated positive retrieval signal, но не broad quality;
+   - тот же top64 с q8 K+q8 V cache сохраняет needle: mean digit NLL `0.000628` против `0.000668` для f16 cache, PPL `2.5228` против `2.5443` при ctx8192; это short/moderate smoke, не broad proof.
 3. Negative control `top_k=4` catastrophic: hard needle NLL `4.332`, PPL `9.474` против baseline `2.506`; значит needle test действительно зависит от indexer path, а не только от recurrent copy path.
-4. Но paired mixed-domain distribution comparison уже показывает material degradation для top64: mean KLD `0.1263`, median `0.0199`, same-top-probability `89.25%`, RMS Δp `11.77%`. Это далеко от quality-preserving/BF16-noninferior.
+4. Но paired mixed-domain distribution comparison уже показывает material degradation для top64: mean KLD `0.1263`, median `0.0199`, same-top-probability `89.25%`, RMS Δp `11.77%`. Это далеко от quality-preserving/BF16-noninferior. Dose-response тоже неблагоприятный: top128 mean KLD `0.0796`, top256 `0.0536`, top512 `0.0385`; даже top512 не сводится к нулю, а его worst-case cold q8 K/V traffic уже около `5.60 MB/token` против `0.73` у top64.
 5. Context scaling против extrapolation: top64 это `0.781%` attention positions при ctx8192 и `0.391%` при ctx16384, но только `0.0488%` при 128K и `0.0061%` при 1M. Положительный moderate-context retrieval screen нельзя переносить на gate context.
-6. Runtime resource wall не закрыт: даже exact pooled-only indexer scan при `1x128K` читает около `83.9 MiB f16` или `41.9 MiB q8` на output token across 10 full-attention layers (`8.39/4.19 GB/s` при 100 tok/s) и около `33.6 GFLOP/s`; при 1M это `671/335 MiB` на token (`67/33.5 GB/s`) и около `268 GFLOP/s`. Это до attention KV retrieval, expert/dense/PLE traffic и concurrency.
+6. Runtime resource wall не закрыт: даже exact pooled-only indexer scan при `1x128K` читает около `83.9 MiB f16` или `44.6 MiB q8 incl scales` на output token across 10 full-attention layers (`8.39/4.46 GB/s` при 100 tok/s) и около `33.6 GFLOP/s`; при 1M это `671/356.5 MiB incl scales` на token (`67/35.7 GB/s`) и около `268 GFLOP/s`. Это до attention KV retrieval, expert/dense/PLE traffic и concurrency.
 7. Devin3 audit нашёл exact-memory opportunity: completed-pool raw indexer rows не нужны append-only forward; ring/pooled-only design может сократить indexer persistent state примерно `335 -> 87 MiB` при 128K. Но это moderate multi-day refactor с degraded/fail-closed edit/session-restore paths, не реализованный runtime и не решение dominant attention KV/expert walls.
+8. Дополнительный hard-negative dose point: `top_k=16` уже даёт hard needle digit NLL `0.192` против `0.000573` baseline (примерно `335x` хуже), несмотря на частичное сохранение отдельных answers. Значит снижение cold attention traffic ниже top64 имеет резкое measured quality cost; top64 — не доказанный safe point, но уже близко к минимальному масштабу, ниже которого retrieval начинает заметно ломаться.
+9. Настоящий indexer не oracle: offline alignment на captured production tensors показывает, что exact flat indexer top16 pools+tail захватывает только `50.7%` exact attention softmax mass против `71.9%` у oracle top64 positions; output cosine `0.945` против `0.987`, relL2 `0.382` против `0.191` по 320 head cases. Поэтому даже perfect runtime implementation текущего indexer не quality-preserving; нужен retraining/architecture change, а не только systems optimization.
+10. Compressed/hierarchical indexer operator screens:
+   - q8 indexer keys почти retrieval-lossless: recall exact flat top16 `0.995`, score-mass recall `0.996`; это поддерживает q8 scan fidelity, но не downstream quality;
+   - one-level IVF/kmeans положителен как approximate-scan lead: clusters64/select8 recall `0.961` при scan ratio `0.178`, clusters128/select16 recall `0.981` при `0.215`, clusters64/select16 recall `0.994` при `0.307`;
+   - two-level hierarchy не даёт бесплатного улучшения: лучший low-scan результат recall `0.948` при scan ratio `0.190`, хуже comparable one-level points из-за cascade routing errors;
+   - medoid/farthest-first multi-representative clusters не улучшают centroid frontier (например recall `0.909–0.917` при scan `0.162–0.206` против `0.961` у centroid one-level);
+   - PQ compression сам по себе теряет слишком много retrieval fidelity: direct recall `0.702` при 16 B/row и `0.834` при 32 B/row; PCA32+q8 direct recall только `0.650`, но top64 candidate содержит `95.0%` exact top16 truth. Поэтому compressed scan возможен только как two-stage candidate-generation + exact/q8 rescore после отдельной validation, не как готовый lossless index.
 
-Вывод: sparse/cold-KV attention — реальный measured research lead, но **не improvement для final fallback** и не доказанный путь к strict gates. Он должен оцениваться только вместе с compressed/hierarchical indexer, cold-KV paging, quality retraining и joint traffic/memory ledger.
+Вывод: sparse/cold-KV attention — реальный measured research lead, но **не improvement для final fallback** и не доказанный путь к strict gates. Hierarchical/compressed indexer может уменьшить scan cost, однако сам exact indexer уже теряет substantial attention mass; это закрывает надежду на pure systems implementation без quality retraining. Направление должно оцениваться только вместе с cold-KV paging, quality retraining и joint traffic/memory ledger.
+
+### Hypothetical research frontier ledger
+
+`RESEARCH_FRONTIER_JOINT_LEDGER.json` — первая joint arithmetic одной гипотетической future architecture, а не candidate. В ней optimistic объединены:
+
+- cold q8 attention KV только для top64 selected pools;
+- pooled-only q8 indexer state;
+- radically retrained top1 width128/q2 expert path с LRU oracle locality;
+- resident compressed nonexpert core;
+- 10x128K context accounting.
+
+Даже в этой optimistic комбинации traffic subtotal около `0.910 MB/accepted token` (`0.943` если хвостовые позиции тоже cold) против strict `1.0`, а ideal memory около `4.05 GiB` перед runtime/OS. Это выглядит близко только до четырёх decisive caveats:
+
+1. quality top1/width128 уже measured negative;
+2. cold-KV/pool-aligned pager не реализован, а naive random 4KiB read amplification может съесть остаток SSD budget;
+3. dense/nonexpert scan около `207 GB/s` при 100 tok/s, примерно `4x` выше optimistic `50 GB/s` DDR4 bandwidth Ryzen 5600 даже если SSD traffic стал нулём;
+4. 1M context, concurrency и vision остаются FAIL/UNVERIFIED.
+
+Следовательно, ledger полезен как quantitative target frontier для будущей архитектуры, но не как evidence of feasibility и не как READY.
 
 ## Почему strict simultaneous GO сейчас невозможен
 

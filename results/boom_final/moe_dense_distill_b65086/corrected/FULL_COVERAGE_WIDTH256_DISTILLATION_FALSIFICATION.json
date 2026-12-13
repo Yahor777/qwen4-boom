@@ -1,0 +1,26 @@
+{
+  "schema": "qwen4boom.fullcoverage-width256-distillation-falsification.v1",
+  "created_utc": "2026-12-13T02:11:38Z",
+  "status": "CAPACITY_AND_GENERALIZATION_NEGATIVE_SCREEN",
+  "layer": 30,
+  "nexp": 256,
+  "topk": 8,
+  "width": 256,
+  "coverage": "full256",
+  "router": "frozen exact copied teacher router",
+  "train_capture": "capture_l30_full55k_ctx2048",
+  "validation_capture": "capture_l30_heldout_ctx2048 document-disjoint",
+  "step1": {
+    "train_rel_l2": 0.5644721388816833,
+    "validation_rel_l2": 0.5391734838485718,
+    "validation_cosine_flat": 0.8436706066131592
+  },
+  "step100": {
+    "train_rel_l2": 0.4846576750278473,
+    "validation_rel_l2": 0.6446173191070557,
+    "validation_cosine_flat": 0.7646039724349976
+  },
+  "stopping": "stopped after step100 because the decisive validation direction was already negative; no step300 claim",
+  "interpretation": "Even with complete expert coverage, copied exact teacher router, and initialization from original teacher expert weights truncated to width256, validation relative L2 is 0.539 before adaptation. Training reduces train error to 0.485 but worsens validation to 0.645. Thus width256 reduced experts are not close to a quality-preserving operator replacement on teacher-forced single-layer inputs; the failure is capacity/generalization, not merely missing experts. This does not prove downstream equivalence either way, but error magnitude is far above any plausible strict-quality threshold.",
+  "boundary": "Teacher-forced single-layer operator screen only; no end-to-end multi-layer exposure-bias control and no downstream patch quality proof. It closes this family as an overnight strict-gate candidate, not all possible distillation architectures."
+}

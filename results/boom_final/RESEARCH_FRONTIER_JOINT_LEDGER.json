@@ -11,13 +11,16 @@
     "ple": "packed PLE remains cold/file-backed; measured logical active bytes per token only"
   },
   "bytes_per_output_token_at100tps": {
-    "cold_attention_q8_reads_worst": 655360,
+    "cold_attention_q8_reads_worst": 696320,
     "new_kv_q8_writes": 10240,
     "expert_cold_misses_width128q2_top1_lru64_scaled": 203520,
     "ple_logical_active": 316.8,
-    "subtotal_before_dense_and_overhead": 869436.8,
+    "subtotal_before_dense_and_overhead": 910396.8,
     "strict_budget": 1000000,
-    "remaining_before_dense_physical_amplification_runtime_vision": 130563.19999999995
+    "remaining_before_dense_physical_amplification_runtime_vision": 89603.19999999995,
+    "cold_attention_q8_reads_if_tail_cold_max": 728960,
+    "subtotal_if_tail_cold_max": 943036.8,
+    "remaining_if_tail_cold_max": 56963.19999999995
   },
   "memory_bytes": {
     "hypothetical_expert_cache_width128q2_cap64_40layers": 503316480,
@@ -27,14 +30,19 @@
     "hypothetical_context_state_10x128k": 1132411290,
     "existing_compressed_nonexpert_nonple_language_placeholder": 2074440352,
     "mmproj": 614194528,
-    "ideal_weight_context_sum_before_runtime_hotple_os": 4324362650
+    "ideal_weight_context_sum_before_runtime_hotple_os": 4324362650,
+    "pooled_indexer_q8_1x128k_including_scales": 44564480,
+    "hypothetical_context_state_1x128k_corrected": 115862569,
+    "hypothetical_context_state_10x128k_corrected": 1158625690,
+    "ideal_weight_context_sum_before_runtime_hotple_os_corrected": 4350577050
   },
   "derived_memory_gib": {
     "expert_cache": 0.46875,
     "context_10x128k": 1.0546401981264353,
     "nonexpert_placeholder": 1.9319731295108795,
     "mmproj": 0.5720132291316986,
-    "ideal_sum": 4.027376556769013
+    "ideal_sum": 4.027376556769013,
+    "ideal_sum_corrected": 4.051790619269013
   },
   "bandwidth_compute": {
     "indexer_scan_1x128k_q8_gb_s_at100tps": 4.194304,
@@ -57,5 +65,18 @@
     "status": "critical unresolved implementation detail",
     "risk": "Naive separate K/V tensor paging reads about 512 B q8 per position per tensor. At 4 KiB SSD/block granularity this can amplify logical cold attention traffic by roughly 4-8x and immediately destroys the budget.",
     "possible_layout": "Because QSA selects pools of 4 contiguous positions, a custom cold layout can store q8 K+V for one 4-token pool in one aligned approximately 4 KiB block per layer. Then 16 selected pools x10 layers are about 640 KiB logical+physical per token before metadata/scales. This layout is not implemented and does not solve quality/concurrency."
-  }
+  },
+  "ple_physical_io_note": {
+    "metadata_facts": "PLE heads_per_ngram=8, ngram_size=3, layers=1; logical active bytes/token about 316.8 in existing packed format.",
+    "worst_case_random_page_reads": "If every one of 8 row lookups misses and touches a distinct 4 KiB page, physical read amplification is about 32768 B/token (3.28 MB/s at 100 tok/s), small compared with the 1 MB/token budget but not zero. Actual row sizes are tens of bytes and cache behavior is workload-dependent.",
+    "boundary": "This does not resurrect frequency-pruned PLE; rare rows still matter for quality. It only means cold full-table random access is not the dominant traffic wall."
+  },
+  "memory_bandwidth_wall": {
+    "assumption": "optimistic dual-channel DDR4 effective bandwidth on Ryzen 5 5600 approximately 40-50 GB/s; exact owner DIMM speed unverified",
+    "dense_nonexpert_scan_at_100toks_gb_s": 207.0,
+    "ratio_vs_optimistic_50gb_s": 4.14,
+    "implication": "Even if all nonexpert core weights were resident and SSD traffic were zero, scanning the current compressed nonexpert core once per token at 100 tok/s would exceed host memory bandwidth by about 4x before attention/expert/PLE compute. A strict-speed architecture therefore needs either <=0.4-0.5 GB/token total weight scan or exact multi-token amortization/batching with high accepted-token yield."
+  },
+  "traffic_precision_correction": "attention component should use 696320 B/token for pool-only q8 top64 including scales, or 728960 B/token if the <=3 tail positions are also cold; the original 655360 B/token omitted q8 scales. This adds at most 73600 B/token and does not change the qualitative frontier.",
+  "memory_precision_correction": "pooled q8 indexer rows are 136 B each including scales, not 128 B; this adds 2.62 MiB per 128K sequence across 10 layers and does not change conclusions."
 }

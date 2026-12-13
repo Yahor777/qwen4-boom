@@ -113,7 +113,7 @@
     "architecture_requirement": "compact resident inference core inside strict memory, with cold teacher/package access rare enough to fit <=1MB/accepted token and compressed long-context state; streaming full MoE plus local corrections is not a credible simultaneous route"
   },
   "boundary": "Measured values are labeled by host/config and are not extrapolated into success. Oracle arithmetic is analytical and deliberately optimistic; it is not a measured speed claim.",
-  "updated_utc": "2026-12-13T01:01:45Z",
+  "updated_utc": "2026-12-13T02:37:29Z",
   "coordinator_update_b65086": {
     "active_integration": "https://github.com/Yahor777/qwen4-boom/pull/65",
     "new_measured_evidence": {
@@ -172,5 +172,276 @@
       "best_direct_layer30_distillation_rel_l2": "1.003-1.012 versus zero-output scale 1.0",
       "conclusion": "not a candidate; only a long-term architectural research lead"
     }
+  },
+  "coordinator_update_b65086_sparse_attention": {
+    "created_utc": "2026-12-13T02:37:29Z",
+    "status": "RESEARCH_LEAD_NOT_CANDIDATE",
+    "attention_retrieval_positive": "metadata-only indexer_top_k64 preserves hard needle retrieval at ctx8K/16K/32K; ctx32K mean answer digit NLL 0.000427 vs baseline 0.000701, PPL 1.0422 vs 1.0394. top_k4 catastrophic control validates sensitivity.",
+    "attention_quality_negative": "mixed-domain paired KLD at ctx2048 remains material: mean 0.1263 top64, 0.0796 top128, 0.0536 top256, 0.0385 top512; even top512 is not zero while worst-case cold q8 attention traffic grows to 5.603 MB/token.",
+    "q8kv_component_smoke": "q8 K+V cache short/moderate-context smoke does not measurably degrade PPL/needle: baseline mixed ctx2048 PPL 3.9752 vs f16 3.9831; top64 needle ctx8192 digit NLL 0.000628 vs f16-cache top64 0.000668.",
+    "width256_capacity_control": "full-coverage width256 layer30 frozen-router distillation starts validation relL2 0.539 and worsens to 0.645 at step100 while train improves to 0.485; stopped as decisive capacity/generalization negative.",
+    "frontier_ledger": "RESEARCH_FRONTIER_JOINT_LEDGER.json: hypothetical 128K frontier traffic subtotal 0.910MB/token (0.943MB max cold tail) before amplification/dense overhead, ideal memory 4.03GiB; not feasible because quality negative, systems unimplemented, dense scan ~207GB/s exceeds host memory bandwidth, 1M/concurrency unresolved.",
+    "decision_effect": "does not change NO_RELEASE_GO; it narrows future research toward hierarchical/compressed indexer plus cold aligned KV and end-to-end retraining rather than reduced-width expert patching."
+  },
+  "coordinator_update_b65086_indexer_compression": {
+    "updated_utc": "2026-12-13T02:54:16Z",
+    "status": "RETRIEVAL_OPERATOR_RESEARCH_POSITIVE_BUT_QUALITY_AND_SYSTEMS_NOT_CLOSED",
+    "top16_hard_needle_control": {
+      "mean_answer_digit_nll": 0.19200346873452265,
+      "baseline": 0.0005730984111626942,
+      "interpretation": "sharp degradation between top16 and top64; reducing cold attention traffic below top64 has a steep measured quality cost"
+    },
+    "exact_flat_indexer_alignment": {
+      "cases": 320,
+      "indexer_cosine_mean": 0.9451157983501771,
+      "indexer_mass_mean": 0.5065381763767395,
+      "indexer_mass_p10": 0.18127698313690652,
+      "indexer_rel_l2_mean": 0.38209418263907036,
+      "oracle64_cosine_mean": 0.9866520782824459,
+      "oracle64_mass_mean": 0.7185095406518063,
+      "oracle64_rel_l2_mean": 0.19072240340068145
+    },
+    "one_level_ivf_examples": [
+      {
+        "cases": 40,
+        "clusters": 64,
+        "method": "contiguous",
+        "oracle_cluster_recall16_upper_mean": 0.984375,
+        "recall16_mean": 0.865625,
+        "recall16_min": 0.4375,
+        "rows_scanned_mean": 268.0,
+        "scan_ratio_vs_flat_mean": 0.1671875,
+        "selected_clusters": 8
+      },
+      {
+        "cases": 40,
+        "clusters": 64,
+        "method": "contiguous",
+        "oracle_cluster_recall16_upper_mean": 1.0,
+        "recall16_mean": 0.946875,
+        "recall16_min": 0.6875,
+        "rows_scanned_mean": 472.0,
+        "scan_ratio_vs_flat_mean": 0.2921875,
+        "selected_clusters": 16
+      },
+      {
+        "cases": 40,
+        "clusters": 128,
+        "method": "contiguous",
+        "oracle_cluster_recall16_upper_mean": 1.0,
+        "recall16_mean": 0.9296875,
+        "recall16_min": 0.5625,
+        "rows_scanned_mean": 332.0,
+        "scan_ratio_vs_flat_mean": 0.209375,
+        "selected_clusters": 16
+      },
+      {
+        "cases": 40,
+        "clusters": 64,
+        "method": "kmeans",
+        "oracle_cluster_recall16_upper_mean": 0.9984375,
+        "recall16_mean": 0.9609375,
+        "recall16_min": 0.8125,
+        "rows_scanned_mean": 292.825,
+        "scan_ratio_vs_flat_mean": 0.1775764973958333,
+        "selected_clusters": 8
+      },
+      {
+        "cases": 40,
+        "clusters": 64,
+        "method": "kmeans",
+        "oracle_cluster_recall16_upper_mean": 1.0,
+        "recall16_mean": 0.99375,
+        "recall16_min": 0.9375,
+        "rows_scanned_mean": 503.025,
+        "scan_ratio_vs_flat_mean": 0.30653564453125,
+        "selected_clusters": 16
+      },
+      {
+        "cases": 40,
+        "clusters": 128,
+        "method": "kmeans",
+        "oracle_cluster_recall16_upper_mean": 1.0,
+        "recall16_mean": 0.98125,
+        "recall16_min": 0.875,
+        "rows_scanned_mean": 335.8,
+        "scan_ratio_vs_flat_mean": 0.21461995442708334,
+        "selected_clusters": 16
+      }
+    ],
+    "two_level_best_low_scan": [
+      {
+        "cases": 40,
+        "coarse_clusters": 16,
+        "fine_centroids_scanned_mean": 21.2,
+        "fine_clusters": 128,
+        "member_rows_rescanned_mean": 78.85,
+        "oracle_fine_recall16_upper_mean": 0.9,
+        "recall16_mean": 0.81875,
+        "recall16_min": 0.3125,
+        "rows_scanned_mean": 116.05,
+        "scan_ratio_vs_flat_mean": 0.071044921875,
+        "selected_coarse": 4,
+        "selected_fine": 4
+      },
+      {
+        "cases": 40,
+        "coarse_clusters": 32,
+        "fine_centroids_scanned_mean": 55.95,
+        "fine_clusters": 256,
+        "member_rows_rescanned_mean": 44.9,
+        "oracle_fine_recall16_upper_mean": 0.9453125,
+        "recall16_mean": 0.8484375,
+        "recall16_min": 0.5,
+        "rows_scanned_mean": 132.85,
+        "scan_ratio_vs_flat_mean": 0.08740804036458334,
+        "selected_coarse": 8,
+        "selected_fine": 8
+      },
+      {
+        "cases": 40,
+        "coarse_clusters": 16,
+        "fine_centroids_scanned_mean": 21.2,
+        "fine_clusters": 128,
+        "member_rows_rescanned_mean": 141.725,
+        "oracle_fine_recall16_upper_mean": 0.9921875,
+        "recall16_mean": 0.91875,
+        "recall16_min": 0.5625,
+        "rows_scanned_mean": 178.925,
+        "scan_ratio_vs_flat_mean": 0.10882242838541667,
+        "selected_coarse": 4,
+        "selected_fine": 8
+      }
+    ],
+    "representative_negative_control": [
+      {
+        "cases": 40,
+        "clusters": 64,
+        "member_rows_rescanned_mean": 192.675,
+        "recall16_mean": 0.909375,
+        "recall16_min": 0.5,
+        "representative_rows_scanned_mean": 64.0,
+        "representatives_per_cluster": 1,
+        "rows_scanned_mean": 256.675,
+        "scan_ratio_vs_flat_mean": 0.16243896484375,
+        "selected_clusters": 8
+      },
+      {
+        "cases": 40,
+        "clusters": 64,
+        "member_rows_rescanned_mean": 196.975,
+        "recall16_mean": 0.9171875,
+        "recall16_min": 0.375,
+        "representative_rows_scanned_mean": 127.95,
+        "representatives_per_cluster": 2,
+        "rows_scanned_mean": 324.925,
+        "scan_ratio_vs_flat_mean": 0.20585611979166663,
+        "selected_clusters": 8
+      },
+      {
+        "cases": 40,
+        "clusters": 128,
+        "member_rows_rescanned_mean": 126.925,
+        "recall16_mean": 0.85625,
+        "recall16_min": 0.125,
+        "representative_rows_scanned_mean": 128.0,
+        "representatives_per_cluster": 1,
+        "rows_scanned_mean": 254.925,
+        "scan_ratio_vs_flat_mean": 0.16157633463541668,
+        "selected_clusters": 8
+      }
+    ],
+    "q8_indexer_key_retrieval": [
+      {
+        "bytes_per_pool_row": 136,
+        "cases": 40,
+        "exact_top16_score_mass_recall_mean": 0.995561124086333,
+        "method": "q8_0_per32block",
+        "recall16_mean": 0.9953125,
+        "recall16_min": 0.9375,
+        "score_pearson_mean": 0.9999634725414385,
+        "top64_overlap_mean": 0.99375
+      }
+    ],
+    "pq_indexer_key_retrieval": [
+      {
+        "bytes_per_pool_row": 16,
+        "cases": 40,
+        "exact_top16_score_mass_recall_mean": 0.7118838458150388,
+        "method": "pq256_nsub16",
+        "recall16_mean": 0.7015625,
+        "recall16_min": 0.4375,
+        "score_pearson_mean": 0.9194084241521182,
+        "top64_overlap_mean": 0.78671875
+      },
+      {
+        "bytes_per_pool_row": 32,
+        "cases": 40,
+        "exact_top16_score_mass_recall_mean": 0.842425631762174,
+        "method": "pq256_nsub32",
+        "recall16_mean": 0.834375,
+        "recall16_min": 0.625,
+        "score_pearson_mean": 0.9711920210147966,
+        "top64_overlap_mean": 0.863671875
+      },
+      {
+        "bytes_per_pool_row": 8,
+        "cases": 40,
+        "exact_top16_score_mass_recall_mean": 0.6255609353971712,
+        "method": "pq256_nsub8",
+        "recall16_mean": 0.615625,
+        "recall16_min": 0.25,
+        "score_pearson_mean": 0.8742384790280031,
+        "top64_overlap_mean": 0.730078125
+      }
+    ],
+    "pca_q8_candidate_retrieval": [
+      {
+        "basis_bytes_per_layer_fp16": 4096,
+        "bytes_per_pool_row": 18,
+        "cases": 40,
+        "explained_variance_mean": 0.559967239946127,
+        "method": "pca16_q8",
+        "recall16_direct_mean": 0.3796875,
+        "recall16_direct_min": 0.125,
+        "score_pearson_mean": 0.7420069897972578,
+        "top16_truth_in_pqtop128_recall_mean": 0.921875,
+        "top16_truth_in_pqtop32_recall_mean": 0.60625,
+        "top16_truth_in_pqtop64_recall_mean": 0.7984375
+      },
+      {
+        "basis_bytes_per_layer_fp16": 8192,
+        "bytes_per_pool_row": 34,
+        "cases": 40,
+        "explained_variance_mean": 0.736418004333973,
+        "method": "pca32_q8",
+        "recall16_direct_mean": 0.65,
+        "recall16_direct_min": 0.25,
+        "score_pearson_mean": 0.8369719405039685,
+        "top16_truth_in_pqtop128_recall_mean": 0.978125,
+        "top16_truth_in_pqtop32_recall_mean": 0.8734375,
+        "top16_truth_in_pqtop64_recall_mean": 0.95
+      },
+      {
+        "basis_bytes_per_layer_fp16": 16384,
+        "bytes_per_pool_row": 68,
+        "cases": 40,
+        "explained_variance_mean": 0.9001760005950927,
+        "method": "pca64_q8",
+        "recall16_direct_mean": 0.7578125,
+        "recall16_direct_min": 0.25,
+        "score_pearson_mean": 0.9199434991892694,
+        "top16_truth_in_pqtop128_recall_mean": 0.9921875,
+        "top16_truth_in_pqtop32_recall_mean": 0.9296875,
+        "top16_truth_in_pqtop64_recall_mean": 0.9796875
+      }
+    ],
+    "interpretation": [
+      "q8 indexer-key quantization is retrieval-lossless in this offline operator screen (recall 0.995), but this does not make sparse attention quality-preserving.",
+      "one-level IVF clustering is a real approximate-scan lead (up to 0.961 recall at 0.178 scan in this capture), while simple two-level and multi-representative variants do not improve the recall/scan frontier.",
+      "PQ/PCA compression alone loses too much direct retrieval fidelity; PCA32 can put 95% of exact top16 pools into a top64 candidate set, so it is only a candidate-generation upper bound requiring exact/q8 rescore and downstream validation.",
+      "The exact flat indexer itself captures only about 50.7% of exact attention softmax mass versus 71.9% for oracle top64 positions in the aligned captures, so even a perfect compressed indexer cannot close the quality wall without retraining/architecture change."
+    ],
+    "boundary": "offline moderate-context operator screens on captured tensors; recall is against exact flat indexer top16 pools, not downstream quality. No long-context scaling, runtime implementation, index-update cost, target hardware, vision, concurrency or BF16 noninferiority evidence."
   }
 }
