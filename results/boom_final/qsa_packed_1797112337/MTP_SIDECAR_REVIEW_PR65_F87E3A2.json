@@ -1,0 +1,52 @@
+{
+ "artifact": "MTP_SIDECAR_REVIEW_PR65_F87E3A2.json",
+ "scope": "bounded review of PR65 HEAD f87e3a2 MTP sparse reconstruction tools, runtime smoke, and sidecar IO attribution gap; no implementation",
+ "q1_tools_audit": {
+  "extract_qwen4_mtp_sparse.py": {
+   "verdict": "SOUND with minor holes",
+   "strengths": "pinned revision in resolve URLs (immutable), exact byte-count verification per tensor range read (written != expected raises), atomic tmp+replace, per-tensor sha256 manifest, single-file output shard self-consistent (offsets assigned and written in same sorted order)",
+   "holes": [
+    "H1 minor: no HTTP 206 status validation on range responses - if Range ignored, exact-length check catches payload reads and json parse failure catches header reads, so fail-closed in practice but by accident not design",
+    "H2 minor: small files (tokenizer/config) fetched without integrity cross-check; sha recorded post-hoc only",
+    "H3 note: payload writes assume wanted-tensor sorted order == offset assignment order - internally consistent, verified"
+   ]
+  },
+  "convert_qwen4_mtp_sidecar.py": {
+   "verdict": "PROVENANCE HOLE (medium)",
+   "holes": [
+    "H4 MEDIUM: converter source is unpinned mutable path LLAMA_CPP_SRC default /home/ubuntu/repos/llama.cpp with no revision verification - reproduction depends on ambient checkout state; commit sha of convert_hf_to_gguf.py tree is not recorded in manifest. minimal fix: record git rev of LLAMA_CPP_SRC and convert script sha256 in the extraction/conversion manifest",
+    "H5 note: monkeypatch resolve_trust_remote_code=True is a global trust-boundary expansion - acceptable for pinned Qwen repo diagnostic but should not become pattern for unpinned repos",
+    "fused conversion requirement SATISFIED (--fuse-gate-up-exps, --mtp, bf16); tokenizer compat shim reasonable"
+   ]
+  },
+  "cross_check_vs_summary": "summary sha verified exact (2ce6fb68...); summary honestly documents imatrix surrogate caveat and non-bit-identical status; artifact status PASS_DETERMINISTIC_RECONSTRUCTION_WITH_PROVENANCE_CAVEAT is accurate - H4 is part of that caveat but under-specified"
+ },
+ "q2_smoke_review": {
+  "verdict": "supports MECHANICS-COMPATIBLE for greedy short English single prompt ONLY; missing controls before broader citation",
+  "supports": "spec and nospec token sequences identical (16/16) at temp0/topk1/seed123; draft loaded, d2t/reduced-vocab mechanics exercised, acceptance nonzero (draft_n 12, accepted 6 = 50% on sample)",
+  "missing_controls": [
+   "single prompt, English math domain only - no Russian/multilingual control despite rv64europlus draft being language-motivated",
+   "n=1 prompt means token equality is weak evidence; no multi-prompt aggregate divergence rate",
+   "CRITICAL: ub4 used because older build asserts n_ubatch > n_keep_tail; owner-shape ub2 could not run AT ALL - the smoke does not demonstrate compatibility at owner batch shape, and v9 does not implement the equal-ubatch relaxation (analysis-only lane). owner-shape speculative draft-mtp may hard-assert - this must be resolved before any owner-shape sidecar diagnostic",
+   "hot-cache CPU: no IO/pacing interaction tested - but that is exactly what the strict diagnostic needs"
+  ]
+ },
+ "q3_sidecar_io_attribution_design": {
+  "verdict": "PARTIALLY possible with existing flags; one REAL blocker found requiring minimal patch",
+  "existing_flags": "--load-mode dio is global (common/arg.cpp:2678) and inherited by the draft model because common_base_params_to_speculative copies params and does not override load_mode. In dio mode use_mmap=false: ALL draft weight bytes are read eagerly through llama_file at load - centrally paced and charged to the IO ledger. zero patch needed for the attribution mechanism itself",
+  "REAL_BLOCKER": "LLAMA_BOOM_STREAM_EXPERTS is process-wide env read in every llama_model_loader construction (llama-model-loader.cpp:654-657). With the strict streamed-target launch env set, the DRAFT load also gets stream_experts=true, registering draft expert tensors as expert_sources; llama-context.cpp:607 then throws \"streamed MoE experts require a nonzero MoE cache size\" because common_base_params_to_speculative hard-zeroes moe_cache_size for the draft. Combined sidecar + strict streamed target in one process is therefore IMPOSSIBLE with existing flags - fail-closed blocker for the strict sidecar diagnostic (the published smoke passed only because streaming env was not set)",
+  "minimal_patch_surface": {
+   "design": "make stream_experts a first-class llama_model_params field with tri-state default (unset=env fallback, explicit off/on), and have the speculative draft params force it OFF; draft remains fully resident direct-io",
+   "files": "include/llama.h (one enum/int field in llama_model_params, default -1), src/llama-model-loader.cpp (constructor: param override wins over env when >= 0), src/llama-cparams.cpp or common/common.cpp (map params), common/speculative.cpp (~3 lines: result stream_experts off in common_base_params_to_speculative)",
+   "size_estimate": "~30-50 lines total, default-off semantics preserved, no behavior change for existing single-model launches (env fallback unchanged)",
+   "alternative_zero_patch": "none found - env is process-wide and read at loader construction; load order cannot be exploited because both models load inside one server process with the same env"
+  },
+  "attribution_caveat_even_after_fix": "draft initial load IS charged, but strict per-token accounting must subtract the one-time draft load bytes when interpreting steady-state per-token ledger rates; ledger is cumulative not per-phase - recommend recording ledger counters before/after load phase boundary in telemetry review"
+ },
+ "q4_injection_dryrun": "no runtime-safety impact identified; integrated artifact absent means no risk to fallback; not prioritized per instructions",
+ "fail_closed_blockers": [
+  "B1: process-wide LLAMA_BOOM_STREAM_EXPERTS poisons draft load in strict streamed configuration - combined sidecar strict diagnostic impossible until minimal tri-state patch lands",
+  "B2: owner-shape ub2 speculative asserts on builds without equal-ubatch relaxation - owner-shape sidecar diagnostic blocked independent of B1"
+ ],
+ "limitations": "static review; smoke artifact/logs read as committed; no execution"
+}
