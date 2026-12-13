@@ -134,3 +134,9 @@ Results: no compression-specific failure in any domain (math/json near-identical
 Exact prompt: measure quality cost of KV-cache quantization f16/f16 vs q8_0K/f16V vs q8_0/q8_0 on downstream KLD, memory arithmetic per token, explicit whether q8K/f16V quality-neutral.
 
 Results: POSITIVE. Control f16/f16 bit-exact baseline (validation chain). q8K/f16V mean -0.0039 quality-neutral; q8K/q8V mean -0.0012 neutral with minor polish tail +0.020. Memory: 41KB/token f16 -> 21.7KB q8both (-47%); 32K ctx q8Kq8V 0.70GB fits RAM budget where f16 fails; 128K still over budget even at q8. Caveat: 256-ctx measurement, long-context retrieval accumulation unmeasured. Artifact KV_CACHE_QUANTIZATION_QUALITY.json sha256 8945d19457a73e24d86dcfdcf3f36cb26b70d547e238d94ccf78d09415faec3e.
+
+## 2026-12-13 blk40 draft expert upgrade arithmetic (coordinator prompt 23:58 UTC+1)
+
+Exact prompt: exact byte/package/RAM deltas for blk40 draft expert upgrades (gu q3/dn q4, both q3, both q4, hc_head), whether acceptance measurable cheaply with external draft before 19GB rewrite.
+
+Results: both_q3 +90.2MB fits (headroom 94.7MB after), gu_q3+dn_q4 +126.7MB fits (58.2MB after), both_q4 exceeds cap by 14.9MB. Acceptance measurable cheaply: external draft exact-transferable (acceptance depends only on p_draft vs p_target), plus zero-runtime offline screen first. devin2 asymmetry finding (down more sensitive) supports weighting upgrade toward down. Artifact BLK40_DRAFT_UPGRADE_ARITHMETIC.json sha256 d81b03bcb644feee0f9b564902f11b11d2f54dac04ac36fe1276a0f0ea74647d.
