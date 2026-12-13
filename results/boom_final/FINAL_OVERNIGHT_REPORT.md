@@ -62,6 +62,7 @@ Windows/RX570 guarded fallback:
    - measured populated 32K RSS delta: `48.4 MB f16/f16 -> 35.8 MB q8 K-only` (`-26%`);
    - production full-trunk short heldout validation: PPL `4.2801` против f16 baseline `4.2432`, paired mean NLL delta `+0.00866 ± 0.00886` — различие мало и не доказывает broad quality, но runtime path реально работает;
    - дополнительный short smoke q8 K+q8 V на mixed heldout ctx2048: PPL `3.9752` против f16 `3.9831` — aggregate degradation не видна, но это только short-context smoke, не broad quality proof;
+   - q4 cache smoke на same mixed heldout ctx2048: q4 K+V PPL `3.9560`, q4K/q8V `3.9193`, q8K/q4V `4.0207` против f16 `3.9831` и q8K+V `3.9752`. Из-за большого PPL stderr это не quality ranking; зарегистрировано только отсутствие catastrophic aggregate failure. Парное KLD/logit comparison и q4 indexer recall анализируются отдельно;
    - recurrent SSM state остаётся F32 и не контролируется cache type.
 4. Minimal fallback CLI addition: `-ctk q8_0`; V остаётся `f16`. Для qwen4exp asymmetric K/V restriction не применяется, production key/value length `256` divisible by q8 block `32`.
 
@@ -127,11 +128,13 @@ LRU64 oracle для width256/q4 compressed experts, projection на 40 layers:
 8. Дополнительный hard-negative dose point: `top_k=16` уже даёт hard needle digit NLL `0.192` против `0.000573` baseline (примерно `335x` хуже), несмотря на частичное сохранение отдельных answers. Значит снижение cold attention traffic ниже top64 имеет резкое measured quality cost; top64 — не доказанный safe point, но уже близко к минимальному масштабу, ниже которого retrieval начинает заметно ломаться.
 9. Настоящий indexer не oracle, но главный gap структурный: offline alignment на captured production tensors показывает exact flat indexer top16 pools+tail `50.7%` exact attention softmax mass, cosine `0.945`, relL2 `0.382`. Per-head oracle top64 positions даёт `71.9%`/`0.987`/`0.191`, однако он недостижим для deployable shared index. Корректный deployable shared-pool oracle64 даёт только `54.5%`/`0.9545`/`0.356`. То есть exact indexer уже близок к shared-selection ceiling, а даже perfect scoring не может сделать top64 quality-preserving: нужна архитектура с большим числом positions, head-dependent retrieval или retraining под shared sparse attention.
 10. Compressed/hierarchical indexer operator screens:
-   - q8 indexer keys почти retrieval-lossless: recall exact flat top16 `0.995`, score-mass recall `0.996`; это поддерживает q8 scan fidelity, но не downstream quality;
+   - q8 indexer keys почти retrieval-lossless: recall exact flat top16 `0.995`, score-mass recall `0.996`; это поддерживает q8 scan fidelity, но не downstream quality. Approximate q4/q5 simulation уже заметно хуже: recall `0.906/0.952` — поэтому q4 KV frontier получает дополнительный retrieval degradation через quantized pooled indexer, а не только attention-value error;
    - one-level IVF/kmeans положителен как approximate-scan lead: clusters64/select8 recall `0.961` при scan ratio `0.178`, clusters128/select16 recall `0.981` при `0.215`, clusters64/select16 recall `0.994` при `0.307`;
    - two-level hierarchy не даёт бесплатного улучшения: лучший low-scan результат recall `0.948` при scan ratio `0.190`, хуже comparable one-level points из-за cascade routing errors;
    - medoid/farthest-first multi-representative clusters не улучшают centroid frontier (например recall `0.909–0.917` при scan `0.162–0.206` против `0.961` у centroid one-level);
    - PQ compression сам по себе теряет слишком много retrieval fidelity: direct recall `0.702` при 16 B/row и `0.834` при 32 B/row; PCA32+q8 direct recall только `0.650`, но top64 candidate содержит `95.0%` exact top16 truth. Поэтому compressed scan возможен только как two-stage candidate-generation + exact/q8 rescore после отдельной validation, не как готовый lossless index.
+11. Local-window hybrid control: последние `64/128` positions действительно несут `19.6/38.7%` mean attention mass. Но union indexer top64+local64 достигает только `55.5%` mass/cosine `0.9617` при ~110 positions, а retrieval-only indexer top128 при ~128 positions даёт `61.6%`/cosine `0.9693`; top128 также не хуже top64+local128 при меньшем числе positions. Значит naive local window не является efficient repair: производное attention требует именно long-range retrieval, а не только локального контекста.
+12. Low-rank post-RoPE attention K/V compression closed как quality-preserving route: PCA basis trained only on early positions и tested on late positions даёт при rank128 (уже только 2x fp16 byte reduction) output relL2 `0.410`, attention distribution KL `0.457`, cosine `0.901`; rank64/32 ещё хуже. Даже `88%` key variance недостаточно из-за чувствительности softmax. Следовательно, cold-KV compression должна быть quantization/custom codebook или retrained architecture, не simple linear low-rank projection.
 
 Вывод: sparse/cold-KV attention — реальный measured research lead, но **не improvement для final fallback** и не доказанный путь к strict gates. Hierarchical/compressed indexer может уменьшить scan cost, однако даже ideal shared-pool oracle64 остаётся качественно lossy; это закрывает надежду на pure systems implementation без architecture/quality retraining. Направление должно оцениваться только вместе с cold-KV paging, quality retraining и joint traffic/memory ledger.
 
@@ -145,10 +148,10 @@ LRU64 oracle для width256/q4 compressed experts, projection на 40 layers:
 - resident compressed nonexpert core;
 - 10x128K context accounting.
 
-Даже в этой optimistic комбинации traffic subtotal около `0.910 MB/accepted token` (`0.943` если хвостовые позиции тоже cold) против strict `1.0`, а ideal memory около `4.05 GiB` перед runtime/OS. Это выглядит близко только до четырёх decisive caveats:
+Даже в этой optimistic комбинации traffic subtotal около `0.910 MB/accepted token` (`0.943` если хвостовые позиции тоже cold) против strict `1.0`, а ideal memory около `4.05 GiB` перед runtime/OS. Дополнительная sensitivity scenario: q4 K/V top128 costs примерно столько же logical bytes, сколько q8 top64 (`0.965 MB/token` subtotal в той же гипотетике), но сохраняет больше attention mass; q4 top64 опускает logical subtotal до `0.596 MB/token`. Это уточняет quality/traffic frontier, однако q4 cache не имеет broad quality proof, а top128 всё ещё KLD-lossy. Это выглядит близко только до четырёх decisive caveats:
 
 1. quality top1/width128 уже measured negative;
-2. cold-KV/pool-aligned pager не реализован, а naive random 4KiB read amplification может съесть остаток SSD budget;
+2. cold-KV/pool-aligned pager не реализован, а naive/random 4KiB read amplification может съесть остаток SSD budget; точнее, q8 pool-of-4 уже `4352 B` per layer и не помещается в один 4KiB block, q4 pool `2304 B`, поэтому нужен unimplemented cross-pool/direct-I/O layout;
 3. dense/nonexpert scan около `207 GB/s` при 100 tok/s, примерно `4x` выше optimistic `50 GB/s` DDR4 bandwidth Ryzen 5600 даже если SSD traffic стал нулём;
 4. 1M context, concurrency и vision остаются FAIL/UNVERIFIED.
 

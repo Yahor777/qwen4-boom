@@ -467,5 +467,48 @@
       "test_gain_mean": 0.0029152095317840575,
       "interpretation": "nonuniform positive indexer head weights give negligible/inconsistent gain; simple head reweighting cannot close the shared-selection gap"
     }
+  },
+  "coordinator_update_b65086_cache_compression_controls": {
+    "updated_utc": "2026-12-13T03:24:30Z",
+    "status": "SHORT_CTX_OPERATOR_SMOKE_WITH_HIGH_NONDETERMINISM_CONTROL",
+    "f16_rerun_control": {
+      "mean_kld": 0.033086881041526794,
+      "p50": 0.003395811887457967,
+      "p90": 0.08753959089517593,
+      "top1_agreement": 0.9452590346336365
+    },
+    "q8kv_vs_f16rerun": {
+      "mean_kld": 0.035528719425201416,
+      "p50": 0.0045745172537863255,
+      "p90": 0.09111932665109634,
+      "top1_agreement": 0.9472140669822693
+    },
+    "q4kv_vs_f16rerun": {
+      "mean_kld": 0.042433276772499084,
+      "p50": 0.005981456954032183,
+      "p90": 0.11494847387075424,
+      "top1_agreement": 0.9472140669822693
+    },
+    "ppl_smoke": {
+      "f16rerun": 3.9651,
+      "q8kv": 4.013,
+      "q4kv": 3.956,
+      "q8k_f16v": 3.9513,
+      "note": "large stderr/noise; no ranking claim"
+    },
+    "q4_indexer_retrieval_approx": {
+      "q4_recall16_mean": 0.90625,
+      "q5_recall16_mean": 0.9515625,
+      "q8_recall16_mean": 0.9953125
+    },
+    "lowrank_attention_kv": {
+      "rank128": {
+        "output_rel_l2_mean": 0.41,
+        "prob_kl_mean": 0.4565,
+        "fp16_bytes_per_position_layer": 1024
+      },
+      "interpretation": "simple PCA/post-RoPE low-rank KV compression is not quality-preserving even at only 2x fp16 byte reduction"
+    },
+    "boundary": "same mixed-heldout ctx2048 probes on quantized production artifact; f16-vs-f16 rerun noise is almost as large as q8 divergence, so these are noise-floor-controlled smoke results, not BF16 quality proof or deterministic measurements."
   }
 }

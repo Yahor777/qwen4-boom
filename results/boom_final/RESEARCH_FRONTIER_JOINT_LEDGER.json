@@ -45,10 +45,11 @@
     "ideal_sum_corrected": 4.051790619269013
   },
   "bandwidth_compute": {
-    "indexer_scan_1x128k_q8_gb_s_at100tps": 4.194304,
+    "indexer_scan_1x128k_q8_gb_s_at100tps": 4.456448,
     "expert_memory_scan_width128q2_top1_gb_s_at100tps": 0.786432,
     "dense_placeholder_scan_gb_s_at100tps_if_fully_active": 207.4440352,
-    "implication": "Even if SSD traffic and memory can be made arithmetically close, dense/core scan around 207 GB/s consumes nearly all theoretical RX570 bandwidth before overhead. A strict design needs a much smaller effective core scan or high-acceptance exact multi-token amortization."
+    "implication": "Even if SSD traffic and memory can be made arithmetically close, dense/core scan around 207 GB/s consumes nearly all theoretical RX570 bandwidth before overhead. A strict design needs a much smaller effective core scan or high-acceptance exact multi-token amortization.",
+    "indexer_scan_1x128k_q8_gb_s_at100tps_including_scales": 4.456448
   },
   "blocking_gaps": [
     "top1 width128/q2 expert quality is not plausible: direct distillation/current ablations are negative",
@@ -60,11 +61,12 @@
     "dense core is still too large for RX570 bandwidth; no quality-preserving compact student exists",
     "10x concurrency shares SSD bandwidth and memory; vision/runtime/OS attribution unmeasured"
   ],
-  "conclusion": "The arithmetic frontier is narrower but not absurd: a radically retrained sparse/hierarchical architecture could approach the byte/memory scale at 128K. It is still not a candidate because quality, runtime implementation, dense-core bandwidth, 1M context and concurrency all remain independently unresolved.",
+  "conclusion": "The arithmetic frontier is narrower but not absurd: q4/top128 or q8/top64 sparse attention plus radically retrained top1 experts can approach the logical byte/memory scale at 128K. It is still not a candidate because quality, physical cold-page layout, runtime implementation, dense-core bandwidth, 1M context and concurrency all remain independently unresolved.",
   "physical_io_alignment": {
     "status": "critical unresolved implementation detail",
     "risk": "Naive separate K/V tensor paging reads about 512 B q8 per position per tensor. At 4 KiB SSD/block granularity this can amplify logical cold attention traffic by roughly 4-8x and immediately destroys the budget.",
-    "possible_layout": "Because QSA selects pools of 4 contiguous positions, a custom cold layout can store q8 K+V for one 4-token pool in one aligned approximately 4 KiB block per layer. Then 16 selected pools x10 layers are about 640 KiB logical+physical per token before metadata/scales. This layout is not implemented and does not solve quality/concurrency."
+    "possible_layout": "Because QSA selects pools of 4 contiguous positions, a custom cold layout can store q8 K+V for one 4-token pool in one aligned approximately 4 KiB block per layer. Then 16 selected pools x10 layers are about 640 KiB logical+physical per token before metadata/scales. This layout is not implemented and does not solve quality/concurrency.",
+    "precision_correction": "A q8 4-token pool is 4352 B per layer (1088 B/position x4), slightly above one 4KiB page, not safely below it; a q4 pool is 2304 B. Any practical layout needs cross-pool/cross-layer packing or direct-I/O aligned blocks, otherwise amplification can erase the apparent logical-byte frontier."
   },
   "ple_physical_io_note": {
     "metadata_facts": "PLE heads_per_ngram=8, ngram_size=3, layers=1; logical active bytes/token about 316.8 in existing packed format.",
@@ -78,5 +80,33 @@
     "implication": "Even if all nonexpert core weights were resident and SSD traffic were zero, scanning the current compressed nonexpert core once per token at 100 tok/s would exceed host memory bandwidth by about 4x before attention/expert/PLE compute. A strict-speed architecture therefore needs either <=0.4-0.5 GB/token total weight scan or exact multi-token amortization/batching with high accepted-token yield."
   },
   "traffic_precision_correction": "attention component should use 696320 B/token for pool-only q8 top64 including scales, or 728960 B/token if the <=3 tail positions are also cold; the original 655360 B/token omitted q8 scales. This adds at most 73600 B/token and does not change the qualitative frontier.",
-  "memory_precision_correction": "pooled q8 indexer rows are 136 B each including scales, not 128 B; this adds 2.62 MiB per 128K sequence across 10 layers and does not change conclusions."
+  "memory_precision_correction": "pooled q8 indexer rows are 136 B each including scales, not 128 B; this adds 2.62 MiB per 128K sequence across 10 layers and does not change conclusions.",
+  "alternative_frontier_scenarios": {
+    "updated_utc": "2026-12-13T03:06:58Z",
+    "attention_q4_bytes_per_position_layer": 576,
+    "attention_q8_bytes_per_position_layer": 1088,
+    "scenarios": [
+      {
+        "name": "top128_q4kv_plus_top1_width128q2_experts",
+        "cold_attention_q4_reads_worst_including_tail": 754560,
+        "new_kv_q4_writes": 5760,
+        "expert_cold_misses": 203520,
+        "ple_logical_active": 316.8,
+        "subtotal_before_dense_and_physical_amplification": 964156.8,
+        "strict_budget": 1000000,
+        "quality_boundary": "top128 shared sparse attention still has measured mixed-domain mean KLD 0.0796 and is not BF16-noninferior; q4 K+V has probe logit error up to 1.3e-4 and no broad quality proof. This is a frontier sensitivity case, not a candidate."
+      },
+      {
+        "name": "top64_q4kv_plus_top1_width128q2_experts",
+        "cold_attention_q4_reads_worst_including_tail": 385920,
+        "new_kv_q4_writes": 5760,
+        "expert_cold_misses": 203520,
+        "ple_logical_active": 316.8,
+        "subtotal_before_dense_and_physical_amplification": 595516.8,
+        "strict_budget": 1000000,
+        "quality_boundary": "top64 quality degradation is worse than top128 on mixed-domain KLD; q4 cache unvalidated broadly."
+      }
+    ],
+    "interpretation": "q4 K/V shifts the quality/traffic operating point: top128 q4 costs about the same logical bytes as top64 q8 while retaining more attention mass, but still does not solve quality, physical-read amplification, dense bandwidth or concurrency."
+  }
 }
