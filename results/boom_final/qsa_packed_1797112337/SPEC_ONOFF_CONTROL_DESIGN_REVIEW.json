@@ -1,0 +1,16 @@
+{
+ "artifact": "SPEC_ONOFF_CONTROL_DESIGN_REVIEW.json",
+ "scope": "dynamic speculation disable/re-enable at fixed nmax1 - feasibility, exact machinery, patch shape; no implementation",
+ "machinery_found": {
+  "adaptive_width_exists": "server-context.cpp update_spec_n_max: per-slot f_accept controller already adjusts spec_n_max_cur - BUT floored at 1 (spec_n_max_cur > 1 guard); width never reaches 0 so speculation never fully disables",
+  "per_slot_independence": "CONFIRMED - spec_draft/spec_i_batch/spec_ckpt/spec_n_max_cur are all per-slot members; slots without speculation coexist in the same batch normally; enabling/disabling per slot has zero cross-slot semantics",
+  "pmin_confidence": "common/speculative.cpp gates draft generation per position on nextn confidence (p_min) - this truncates low-confidence drafts but still pays the draft step itself; orthogonal to on/off control",
+  "exactness": "speculation is numerics-neutral by construction (greedy verification/rejection sampling); on/off toggling cannot affect output distribution - exactness argument trivial"
+ },
+ "key_design_problem": "when speculation is OFF no acceptance statistics are generated - you cannot measure the acceptance of drafts you do not draft. naive threshold re-enable is impossible without one of: (a) periodic probing - speculate one step every K decode steps to sample acceptance, (b) cheap proxy signal correlated with acceptance (e.g. trunk entropy/top1-prob of the target model itself - measurable without drafting)",
+ "minimal_patch_shape": "server-context.cpp only, ~80-150 lines, zero ggml/llama/speculative.cpp changes: (1) allow spec_n_max_cur floor 0 via the adaptive controller with hysteresis band (disable below f_accept_low sustained over W draft steps, re-enable above f_accept_high where high>low); (2) probe scheduler: when disabled, force exactly one width-1 speculative step every K tokens (K~16-32) to sample acceptance at ~3-6% bandwidth cost; (3) minimum dwell time in each mode against oscillation; (4) stats export of mode switches per slot. all thresholds env-configurable diagnostic-first",
+ "oscillation_measurement": "mixed-difficulty traffic run (math + prose alternating) measuring: mode-switch count per 1k tokens, net tok/s vs static-pmin0/static-pmin0.5/nospec three control arms, probe overhead bytes. acceptance EWMA window and hysteresis band sized so that switch rate < ~1 per few hundred tokens in steady mixed traffic",
+ "concurrency_verdict": "safe - per-slot controllers are independent by existing design; probing adds at most width-1 draft steps interleaved, batch-shape impact bounded by existing nmax1 shape",
+ "owner_shape_relevance": "directly attacks the measured economics: pmin0.5 +3.65% decode shows marginal net win; dynamic off in low-acceptance regions should capture most of the upside without the low-confidence-region overhead that killed pmin0.8 - BUT honest expectation is small single-digit percent; this is polish not a structural lever",
+ "recommendation": "implementable as bounded diagnostic patch after width-scaling measurement completes; priority below draft-acceptance quality work since ceiling is small"
+}
