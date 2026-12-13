@@ -1,5 +1,5 @@
 import sys, json, os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../../../runtime/boom_final/tools'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../runtime/boom_final/tools'))
 from gguf_random_access import GGUFRandomAccess
 g=GGUFRandomAccess(sys.argv[1])
 out={k:v for k,v in g.metadata.items() if '.ple.' in k}
