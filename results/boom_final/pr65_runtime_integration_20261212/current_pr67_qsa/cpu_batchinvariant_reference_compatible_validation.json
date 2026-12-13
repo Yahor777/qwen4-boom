@@ -1,0 +1,219 @@
+{
+  "artifact": "cpu_batchinvariant_reference_compatible_validation",
+  "status": "PASS_BOUNDED_REFERENCE_BITWISE_BATCH_INVARIANCE_CPU_AVX512_AND_INTERNAL_AVX2",
+  "created_utc": "2026-12-13T04:10:00Z",
+  "non_target_cloud_cpu_evidence": true,
+  "model": {
+    "path": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "bytes": 19147716088
+  },
+  "reference_compatible_env": {
+    "GGML_CPU_DISABLE_REPACK": "1",
+    "GGML_CPU_DISABLE_TILED_MMID": "1",
+    "GGML_CPU_DISABLE_TILED_MM": "1",
+    "GGML_CPU_DISABLE_LLAMAFILE": "1"
+  },
+  "additional_env_for_rows64_or_long_ub64": {
+    "GGML_CPU_DISABLE_TILED_FA": "1"
+  },
+  "not_required_in_this_mode": [
+    "GGML_CPU_USE_REF",
+    "GGML_CPU_REPACK_BATCH_INVARIANT"
+  ],
+  "new_patch": {
+    "path": "runtime/boom_final/patches/llama-pr67-worker-disable-repack-v9.patch",
+    "sha256": "fde75502e7066f391840ad9d95376eefa444100376cc6eb453efc049a0ff1334",
+    "default": "OFF",
+    "apply_reverse_validation": "PASS isolated apply/reverse"
+  },
+  "mechanism": "CPU_REPACK buffer types are omitted only when the diagnostic env is set, so quantized weights use direct fixed-order SIMD vector kernels; tiled MM/MMID and llamafile shape-dependent GEMM paths remain disabled. This is not scalar reference everywhere.",
+  "reference_probe": {
+    "case": "fixed 40-token EN/code input; forced positions 39-42 plus four greedy steps",
+    "use_ref_alone": "FAIL on CPU_REPACK build: ub1/ub32 generated IDs matched but full logits differed; USE_REF does not reach CPU_REPACK extra-buffer kernels",
+    "use_ref_plus_disable_repack": {
+      "ub1_ub32_normalized_equal": true,
+      "normalized_no_ubatch_sha256": "dfbf282b74b6de3dada93725cd42bc075f267030cb35ba1f00eae6bcaa9b4e70",
+      "raw_sha256": {
+        "ub1": "d6e98abe6f223fce0bd8da23b3ac104db0eedcf5f3466c33e3315aada02d0a97",
+        "ub32": "832d4992d860afe3e08ca7410eb69c2150e6c89127007ba0a6add1dc6767c5e4"
+      },
+      "mismatched_logits_per_position": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "reference_compatible_mode_equals_use_ref_plus_disable_repack": true,
+    "selective_ub32_controls": {
+      "norepack_only_equals_reference": false,
+      "norepack_disable_llamafile_only_equals_reference": false,
+      "norepack_disable_tiled_only_equals_reference": false,
+      "norepack_disable_llamafile_and_tiled_equals_reference_raw_ub32": true
+    }
+  },
+  "fixed_len40_avx512": {
+    "ubatches": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32
+    ],
+    "all_objects_equal_after_removing_ubatch": true,
+    "normalized_no_ubatch_sha256": "dfbf282b74b6de3dada93725cd42bc075f267030cb35ba1f00eae6bcaa9b4e70",
+    "raw_sha256_by_ubatch": {
+      "1": "d6e98abe6f223fce0bd8da23b3ac104db0eedcf5f3466c33e3315aada02d0a97",
+      "2": "12f5ceeddf8e60467d094f30fd1ce56c5686bb66678deeda5fcc42e7ec970425",
+      "4": "cb13c470870c69ca89ff1e87a3cabb13cc82fa2b21c18b086034462c6953ba5e",
+      "8": "7f98c7c4099b7ffde6e40acfa382d37825dfba97d1719024f3e5032e87273148",
+      "16": "27da76d376075f9ebd2d754c9f30378c670fa1a14c9837859d7fd9c95288caa6",
+      "32": "832d4992d860afe3e08ca7410eb69c2150e6c89127007ba0a6add1dc6767c5e4"
+    },
+    "generated_ids": [
+      1103,
+      1973,
+      1608,
+      12760
+    ],
+    "mismatched_logits_ub1_vs_ub32": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "multicase_len40_avx512": {
+    "en_code": {
+      "ub1_raw_sha256": "d6e98abe6f223fce0bd8da23b3ac104db0eedcf5f3466c33e3315aada02d0a97",
+      "ub32_raw_sha256": "832d4992d860afe3e08ca7410eb69c2150e6c89127007ba0a6add1dc6767c5e4",
+      "object_equal_after_removing_ubatch": true,
+      "normalized_no_ubatch_sha256": "dfbf282b74b6de3dada93725cd42bc075f267030cb35ba1f00eae6bcaa9b4e70",
+      "generated_ids": [
+        1103,
+        1973,
+        1608,
+        12760
+      ],
+      "mismatched_logits_per_position": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "ru_explain": {
+      "ub1_raw_sha256": "1092cfc9ee2c4ce1af6652f6b3027f6fb7c57f9a4a8d6383e15b5b3820385c45",
+      "ub32_raw_sha256": "53c85ff41625b16f3e2b1ce770054c46c160cc4ca2f615d131978f0212d640cc",
+      "object_equal_after_removing_ubatch": true,
+      "normalized_no_ubatch_sha256": "5a2220822c66609c684753757bfd3ff60957e8933f4571a05c9a5c9a4b859448",
+      "generated_ids": [
+        157066,
+        45527,
+        11,
+        173961
+      ],
+      "mismatched_logits_per_position": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "math": {
+      "ub1_raw_sha256": "411b3f915c077d0e3a22f270c405fc657700a583e96068953d0f021a040623b2",
+      "ub32_raw_sha256": "416ae6522eaa8e28205752b5cb68212d33b6025b0484dc1f52ce055c8f6bcb46",
+      "object_equal_after_removing_ubatch": true,
+      "normalized_no_ubatch_sha256": "514a6f038dbfe67423d0af6d2cdae82fa33ff9520408e99e835ec15215ab810d",
+      "generated_ids": [
+        478,
+        220,
+        21,
+        283
+      ],
+      "mismatched_logits_per_position": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "long136_avx512": {
+    "additional_env": {
+      "GGML_CPU_DISABLE_TILED_FA": "1"
+    },
+    "ubatches": [
+      32,
+      64
+    ],
+    "object_equal_after_removing_ubatch": true,
+    "normalized_no_ubatch_sha256": "d5b3d77dca09480e819ae0d5b4d32de0a998e6f4998de613256700af80550035",
+    "raw_sha256": {
+      "ub32": "4441602fb484208b0dbd2a1a8983ce98578fe63c81ca3468855f5664ac1f74e2",
+      "ub64": "f12b00556bf5764d2ef800f7ca98cd471266274409550be473b1764261debbdf"
+    },
+    "generated_ids": [
+      271
+    ],
+    "mismatched_logits_position135": [
+      0
+    ]
+  },
+  "avx2_portability": {
+    "build": "GGML_NATIVE=OFF AVX2=ON AVX512 family OFF; CUDA/Vulkan OFF",
+    "ubatches": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32
+    ],
+    "all_objects_equal_after_removing_ubatch": true,
+    "normalized_no_ubatch_sha256": "ded02470a85144d2ddec93dc3da610d587818bd8b948392e33b8e485540f1786",
+    "raw_sha256_by_ubatch": {
+      "1": "349e4b1e4a1880cf45b73790a0d19533602ce59db4d8ffc60c069622ec8ed9e1",
+      "2": "4207562cf50db92bfcc5a248c9fc1c1e707ec94bfb1e7a8cc2b51b8af1e77596",
+      "4": "238208e630cc700a07c5d90963ce0323f5ab0213faef849e32568610008d8edd",
+      "8": "f602b0ebf7f814c2031faf6ad1a6b7d041da0ef286a831d3f7ddf2de144d2c54",
+      "16": "8e517236e7361dcf677f5d5286b81cc24fb516a9f2933464b1379cf2e6948874",
+      "32": "8d22177526a60acfcc8df117c71966a1474b1bbd5cb61db051857a3402c8639f"
+    },
+    "generated_ids": [
+      1103,
+      1973,
+      1608,
+      12760
+    ],
+    "bitwise_equal_to_avx512": false,
+    "interpretation": "AVX2 is internally batch invariant; cross-ISA bitwise equality is not expected because direct SIMD reduction lanes differ."
+  },
+  "performance_decode8_avx512_single_run": {
+    "default_greedy_steps_s": "3.2216",
+    "repack_exact_mode_greedy_steps_s": "3.26027",
+    "reference_compatible_greedy_steps_s": "3.305",
+    "reference_compatible_vs_default_ratio": 1.0258877576359573,
+    "generated_ids_equal": true,
+    "note": "single uncontended cloud/Xeon run; not a speedup claim and not RX570 evidence"
+  },
+  "raw_artifacts": {
+    "reference_len40": "cpu_batchinvariant_trueref_len40_raw.tar.xz",
+    "reference_compatible_len40": "cpu_batchinvariant_trueref_len40_raw.tar.xz (ub1/ub32 raw outputs are byte-identical to the reference-compatible mode for the fixed EN/code case; intermediate-shape raw hashes are recorded in this artifact)",
+    "reference_compatible_long136": "cpu_batchinvariant_reference_compatible_long136_raw.tar.xz",
+    "avx2_reference_compatible_ub1": "cpu_batchinvariant_reference_compatible_avx2_ub1_len40_raw.json.xz",
+    "decode8_performance": "cpu_batchinvariant_reference_compatible_decode8_performance.json"
+  },
+  "limitations": [
+    "bounded fixed prompts and greedy/forced logits only; not exhaustive natural-corpus proof",
+    "reference-bitwise equality is directly demonstrated for fixed len40 EN/code; long136 and RU/math are batch-invariant in the same mode but not independently compared to USE_REF bitwise output",
+    "sampling target-distribution preservation remains unproven; bitwise logits plus unchanged sampler are necessary evidence but not a distributional proof",
+    "disabling CPU_REPACK may increase host memory/file-cache attribution and multibatch/prefill cost; decode penalty was small in one cloud batch1 run but target impact is unmeasured",
+    "AVX2 is internally consistent but not bitwise equal to AVX512",
+    "CPU cloud evidence only; no Windows/RX570 validation",
+    "Vulkan streamed full-logit crossbatch remains FAIL",
+    "strict speed/bytes/memory/concurrency gates remain FAIL"
+  ]
+}

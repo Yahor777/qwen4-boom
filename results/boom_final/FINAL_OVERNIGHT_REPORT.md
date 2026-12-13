@@ -1,7 +1,7 @@
 # Qwen4-Boom — финальный overnight отчёт
 
 Сформировано координатором `devin-b65086b29bd3431281d9f0fe5306f031`, интеграция: [PR #65](https://github.com/Yahor777/qwen4-boom/pull/65).  
-Время последнего обновления этого файла: 2026-12-13 05:05 UTC.
+Время последнего обновления этого файла: 2026-12-13 05:55 UTC.
 
 ## Итоговое решение
 
@@ -68,6 +68,7 @@ Windows/RX570 guarded fallback:
 5. Devin3 подтвердил implementation boundary: attention K и indexer raw/pool keys в pinned runtime жёстко используют один `type_k`; отдельного `type_k` для indexer нет. Значит любой q4/q5 attention-K saving в sparse mode неизбежно квантует indexer state и добавляет retrieval misranking. Разделение типов — bounded localized refactor, но не overnight fallback.
 6. Minimal fallback CLI addition остаётся консервативным: `-ctk q8_0`; V остаётся `f16`. Для qwen4exp asymmetric K/V restriction не применяется, production key/value length `256` divisible by q8 block `32`. Это memory/uncertain-quality-risk tradeoff, не lossless improvement.
 7. Fresh-clone reproducibility canonical patch проверена (`patch_reproducibility_b65086/PATCH_REPRODUCIBILITY_VERIFY.json`): pinned commit + exact patch `783f5c1c…` применяется чисто, production tools/QSA tests компилируются CPU/AVX2, production artifact делает 8-token smoke. Release manifest hash совпадает с `download.ps1`, все 14 asset URLs отвечают HTTP 200, local model/mmproj hashes совпадают с manifest, guard/attribution unit suite `30 passed` (`RELEASE_DOWNLOAD_VERIFY.json`). Важно: shared dirty `repos/llama.cpp` не является canonical source; source of truth — pinned commit + patch. Это не Windows/RX570/quality proof. `.gitattributes` теперь фиксирует LF для `*.patch`, чтобы exact patch hash не зависел от Windows autocrlf.
+8. Devin4 final runtime/speed handoff интегрирован как diagnostic evidence (`pr65_runtime_integration_20261212/accelerator_runtime_handoff.json`): CPU reference-compatible batch-invariance bounded PASS; Vulkan fixed-MM + fixed FA split-K=4 даёт bitwise ub8-vs-ub32 PASS для bounded long136 и EN/code/RU/math на non-target T4; tiny ub1-vs-ub4 incremental/prefill остаётся FAIL. Ordered T4 server probes показывают TTFT/prefill mean `20.213s -> 16.113s` (`1.254x`) при identical bytes/content, но decode bytes не уменьшаются и decode claim нет. Это не RX570 evidence и не strict improvement. Worker v10 original patch не применялся к PR65 canonical tree из-за одного whitespace-only context mismatch; создан compat patch `llama-pr65-compat-vulkan-batchinvariance-v10.patch` sha256 `5b8ed9e30ad9d4f5cdee520cecbab0828b9d80c0c33f780b01b82491b44fba23`, apply/reverse roundtrip PASS, CPU compile/smoke PASS. v9/v10 остаются optional numerical diagnostics и **не входят** в canonical `build.ps1/start.ps1` или normal acceptance benchmark (`BATCH_INVARIANCE_INTEGRATION_AUDIT.json`).
 
 ### Quality/package falsifications
 
@@ -202,6 +203,8 @@ LRU64 oracle для width256/q4 compressed experts, projection на 40 layers:
 - cache 3-chunk paired screen: `results/boom_final/indexer_topk_ablation_b65086/CACHE3C_RANKING_SCREEN.json`
 - fresh-clone runtime reproducibility: `results/boom_final/patch_reproducibility_b65086/PATCH_REPRODUCIBILITY_VERIFY.json`
 - release/download/guard reproducibility: `results/boom_final/patch_reproducibility_b65086/RELEASE_DOWNLOAD_VERIFY.json`
+- Devin4 runtime/batch-invariance handoff: `results/boom_final/pr65_runtime_integration_20261212/accelerator_runtime_handoff.json`
+- batch-invariance integration audit: `results/boom_final/pr65_runtime_integration_20261212/BATCH_INVARIANCE_INTEGRATION_AUDIT.json`
 
 ## Explicit non-claims
 
@@ -210,4 +213,5 @@ LRU64 oracle для width256/q4 compressed experts, projection на 40 layers:
 - Нет claim, что q8 cache, packed QSA или rollback делают модель strict-compatible.
 - Нет claim, что synthetic vision smoke является broad vision quality.
 - Нет claim, что dynamic top1 oracle является качественной моделью или runnable artifact.
+- Нет claim, что T4 Vulkan batch-invariance/TTFT diagnostic является RX570 speed evidence или acceptance improvement.
 - Нет merge в main, force-push, удаления fallback или перезаписи worker branches.

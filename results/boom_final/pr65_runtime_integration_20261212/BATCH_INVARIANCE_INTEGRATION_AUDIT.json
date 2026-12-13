@@ -1,0 +1,54 @@
+{
+  "schema": "qwen4boom.devin4-batchinvariance-integration-audit.v1",
+  "created_utc": "2026-12-13T05:51:59Z",
+  "worker_session": "devin-1c076b68861a4585abd183f47bd92d83",
+  "worker_branch": "devin/boom-worker-speed-20261212-1407",
+  "worker_commit": "6971b21",
+  "worker_handoff_artifact": "results/boom_final/pr65_runtime_integration_20261212/accelerator_runtime_handoff.json",
+  "copied_evidence": {
+    "accelerator_runtime_handoff_sha256": "d06d0fcaf74c20e060f06297bc1aa1ad6fb35be8b158589cf572b8b84ec27b5b",
+    "rx570_target_recipe_sha256": "fa188f829d42c35780296af03a965b0b998265c61f8730db26261ede5cea8fa4",
+    "vulkan_crossbatch_controls_sha256": "29bbc13c21aaa4fe3472eadb74fec2fc737f91cd5276dd2a2061b68c6e545a2f",
+    "vulkan_count_servercost_summary_sha256": "1b550793fe21be15740c2b6569d9d5079129654bd1600dfadbed46bf76c29750"
+  },
+  "patch_compatibility": {
+    "v9_original": {
+      "file": "runtime/boom_final/patches/llama-pr67-worker-disable-repack-v9.patch",
+      "sha256": "fde75502e7066f391840ad9d95376eefa444100376cc6eb453efc049a0ff1334",
+      "fresh_canonical_apply": "PASS",
+      "fresh_canonical_reverse_roundtrip": "PASS_BITEXACT"
+    },
+    "v10_worker_original": {
+      "file": "runtime/boom_final/patches/llama-pr67-worker-vulkan-batchinvariance-v10.patch",
+      "sha256": "d1251311d3abfffd1c194537978694b4676dfd9a9b7c02994b1b72a1dc204511",
+      "fresh_canonical_apply": "FAIL_ONE_WHITESPACE_CONTEXT_MISMATCH at ggml_vk_mul_mat hunk; other hunks apply with offsets",
+      "interpretation": "the worker branch preserves the exact validated patch, but this exact patch file is not directly applicable to the PR65 canonical fresh tree with strict git apply"
+    },
+    "v10_pr65_compat": {
+      "file": "runtime/boom_final/patches/llama-pr65-compat-vulkan-batchinvariance-v10.patch",
+      "sha256": "5b8ed9e30ad9d4f5cdee520cecbab0828b9d80c0c33f780b01b82491b44fba23",
+      "construction": "same semantic hunks as worker v10 after applying the single rejected ggml_vk_mul_mat insertion manually; only patch context/application compatibility changed",
+      "fresh_canonical_apply": "PASS",
+      "fresh_canonical_reverse_roundtrip": "PASS_BITEXACT"
+    }
+  },
+  "coordinator_compile_validation": {
+    "source_tree": "/tmp/llama-patch-verify canonical pinned+patch plus v9 plus PR65-compat v10",
+    "cpu_avx2_targets": "PASS llama-completion llama-server llama-perplexity incremental compile",
+    "production_smoke": "PASS_PROCESS_COMPLETION_ONLY 8 tokens with diagnostic env flags unset; stochastic/non-greedy smoke text is not a bitwise control",
+    "vulkan_compile": "NOT_RUN_ON_COORDINATOR_VM: Vulkan headers/glslc absent; worker handoff contains the Vulkan compile/measurement evidence",
+    "boundary": "compile/smoke validates integration mechanically, not RX570/Vulkan performance or quality"
+  },
+  "integration_decision": {
+    "canonical_default_patch": "UNCHANGED: v9/v10 are diagnostic optional patches and are not folded into canonical build.ps1 or start.ps1",
+    "reason": "worker recipe itself says v10 is not required acceptance build and must not be included in normal benchmark; no RX570/native validation; strict gates unchanged",
+    "normal_benchmark": "do not set batch-invariant env flags unless running explicitly labeled numerical diagnostics",
+    "strict_gate_effect": "NONE"
+  },
+  "key_worker_evidence_summary": {
+    "vulkan_fixed_split4_ub8_ub32": "bitwise PASS for bounded long136 and EN/code/RU/math forced-logit controls entirely on GPU backend on non-target T4 polarislike",
+    "tiny_ub1_ub4": "FAIL unresolved even with FA/GDN fallback controls",
+    "ttft_cost_probe": "control mean 20.213s vs fixed split4 mean 16.113s (1.254x) for counting prompt/16 accepted tokens; decode bytes identical and no decode claim",
+    "target_boundary": "cloud/T4 only; no RX570 evidence; strict 100 tok/s and SSD/memory/context/concurrency gates remain FAIL/UNVERIFIED"
+  }
+}
