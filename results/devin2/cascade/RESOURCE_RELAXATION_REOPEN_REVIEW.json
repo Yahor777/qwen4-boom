@@ -1,0 +1,85 @@
+{
+ "schema": "qwen4-boom.resource-relaxation-reopen-review.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "contract": "VRAM6GiB, SSD1.4GB/s=14MB/accepted-token, RAM2GiB unchanged, package<=20GB unchanged, RX570 224GB/s theoretical unchanged, quality-noninferiority unchanged",
+ "method": "review of prior resource-only rejections: does the relaxation lift the binding constraint, and does existing quality evidence support the candidate? No training/captures.",
+ "candidates_reviewed": [
+  {
+   "candidate": "independent per-layer q4_0 KV at 128Kx10seq",
+   "prior_rejection": "memory: q4 independent KV 10x128Ki = 7.03GiB > combined 5GiB before weights (owner math)",
+   "relaxation_effect": "REOPENED memory-wise: combined RAM+VRAM now 8GiB; 7.03GiB KV fits with ~1GiB slack before weights \u2014 tight but arithmetic passes for state alone",
+   "quality_evidence": "cache quant audit: q5/q8 material nonzero cost at ctx2048 (0.028-0.042 KLD), compounding with position \u2014 worse at 128K; q4 worse empirically (monotonicity, not theorem); type ordering unproven below noise floor",
+   "still_unproven": [
+    "q4 KV downstream cost at production scale/positions",
+    "independent per-layer selection attention cost \u2014 KV resident but attention scan of selected positions is memory bandwidth not SSD",
+    "SSM recurrent state 66MB/seq x10 = 660MB additional"
+   ],
+   "verdict": "memory arithmetic reopens but this is a COMPONENT not a candidate \u2014 does not address weight scan bandwidth or weight quality walls; cannot promote alone"
+  },
+  {
+   "candidate": "UDQ3-class quality reference (~30.87GB, measured best downstream 0.051 mean KLD)",
+   "prior_rejection": "package 30.87GB > 20GB gate \u2014 pure resource rejection, quality best-measured",
+   "relaxation_effect": "NONE: package gate unchanged at 20GB; VRAM/SSD irrelevant to package size",
+   "quality_evidence": "0.0513 mean KLD 6 docs \u2014 still not zero, marginal vs strict noninferiority",
+   "verdict": "STILL CLOSED \u2014 the binding constraint is the unchanged package gate, and even if waived, streaming 31GB-class active scan (~1.1GB/token q3) needs 110GB/s vs 1.4GB/s SSD = 78x short"
+  },
+  {
+   "candidate": "streaming/higher-precision expert tiering (q4+ experts cold)",
+   "prior_rejection": "SSD bandwidth: active expert scan 432MB/token vs 0.1-1MB/token budget",
+   "relaxation_effect": "partial: 14MB/token budget \u2014 still 30x short of 432MB/token active scan; miss-rate evidence (retrieval traffic audit: even ideal needs <=0.23% miss) unchanged",
+   "quality_evidence": "expert compression quality tradeoff measured everywhere \u2014 quality-preserving requires MORE scan not less",
+   "verdict": "STILL CLOSED \u2014 relaxation insufficient by 30x even before quality"
+  },
+  {
+   "candidate": "dense core resident-hot + cold-encoding split",
+   "prior_rejection": "host memory bandwidth + GPU scan bandwidth",
+   "relaxation_effect": "none on bandwidth: VRAM6GiB allows dense core 1.78GB fully resident in VRAM, but scan 178GB/s at 100tok/s still consumes 79% of RX570 theoretical bandwidth before anything else \u2014 bandwidth wall unchanged by capacity",
+   "quality_evidence": "current compressed core ALREADY quality-fails at full size; no evidence any smaller hot core preserves quality",
+   "verdict": "STILL CLOSED \u2014 binding constraint is bandwidth\u00d7quality, not capacity"
+  },
+  {
+   "candidate": "PLE fully resident (3.23GB packed)",
+   "prior_rejection": "memory pressure: cold/file-backed with random-page amplification up to 65KB/token worst-case",
+   "relaxation_effect": "REOPENED memory-wise: VRAM6GiB can host PLE table removing random-access IO entirely",
+   "quality_evidence": "PLE is quality-positive (part of current candidate); residency is pure systems improvement, no quality risk",
+   "still_unproven": [
+    "PLE residency competes with KV state for the same 6GiB \u2014 joint placement arithmetic tight",
+    "does not address any core wall"
+   ],
+   "verdict": "component-level improvement enabled, but insufficient to promote any full candidate"
+  },
+  {
+   "candidate": "vision mmproj resident (614MB)",
+   "prior_rejection": "memory pressure",
+   "relaxation_effect": "reopened trivially \u2014 but vision execution quality unmeasured in all candidates",
+   "verdict": "component-level, not decisive"
+  }
+ ],
+ "joint_assessment": {
+  "binding_constraints_classification": {
+   "lifted_by_relaxation": [
+    "KV state memory at 128Kx10 (q4)",
+    "PLE residency",
+    "vision residency"
+   ],
+   "unchanged_bandwidth": [
+    "dense nonrouted scan 178GB/s at 100tok/s vs 224 theoretical \u2014 memory bandwidth not capacity",
+    "GPU compute"
+   ],
+   "unchanged_quality": [
+    "current compressed candidate KLD 0.2-0.43 vs noninferiority target",
+    "every compression lever trades quality for bytes at measured rates"
+   ],
+   "unchanged_package": [
+    "20GB package gate \u2014 quality-noninferior needs ~31GB measured"
+   ],
+   "unchanged_ssd_wall": [
+    "expert cold scan needs 30x more than relaxed 14MB/token"
+   ]
+  },
+  "core_logic": "the relaxations lift MEMORY-STATE walls but the binding constraints for every full candidate were the INTERSECTION of quality failure and bandwidth \u2014 neither is resource-lifted. No prior rejection was purely-resource for a quality-backed FULL candidate: quality-backed entities (UDQ3) fail package unchanged; resource-passing entities fail quality measured."
+ },
+ "verdict": "NO_QUALITY_BACKED_REOPEN",
+ "qualification": "component-level reopenings (q4 KV memory, PLE/vision residency) are real but serve no quality-backed full candidate; tested-family closures stand; not a universal impossibility claim"
+}
