@@ -1,5 +1,5 @@
 diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
-index a7e9584..ca7dd4b 100644
+index a7e9584..68fd14e 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
 @@ -14,6 +14,7 @@
@@ -31,7 +31,7 @@ index a7e9584..ca7dd4b 100644
  struct llama_moe_cache::impl {
      struct stream_file {
          std::unique_ptr<llama_file> file;
-@@ -349,8 +364,24 @@ struct llama_moe_cache::impl {
+@@ -349,8 +364,25 @@ struct llama_moe_cache::impl {
      std::unordered_map<std::string, std::unique_ptr<stream_file>> stream_files;
      std::vector<uint8_t> stream_stage;
      size_t stream_stage_size = 0;
@@ -48,6 +48,7 @@ index a7e9584..ca7dd4b 100644
 +    uint64_t stream_uploaded_bytes = 0;
 +    uint64_t stream_read_ns = 0;
 +    uint64_t stream_upload_submit_ns = 0;
++    uint64_t stream_hash_ns = 0;
 +    uint64_t stream_backend_sync_ns = 0;
 +    uint64_t stream_event_sync_ns = 0;
 +    uint64_t stream_upload_fnv1a64 = 14695981039346656037ull;
@@ -56,7 +57,7 @@ index a7e9584..ca7dd4b 100644
  
      // a GPU with its own budget and banks, it caches the layers assigned to it
      struct device {
-@@ -440,6 +471,8 @@ struct llama_moe_cache::impl {
+@@ -440,6 +472,8 @@ struct llama_moe_cache::impl {
  
      impl(const llama_model & model, bool no_alloc, const std::vector<ggml_backend_t> & backends, const std::vector<ggml_backend_buffer_type_t> & bufts, size_t size, float cpu_share) :
              model(&model), n_expert_used(model.hparams.n_expert_used_max()), layers(model.layers.size()), cpu_share(std::clamp(cpu_share, 0.0f, 1.0f)) {
@@ -65,7 +66,7 @@ index a7e9584..ca7dd4b 100644
          for (size_t i = 0; i < backends.size(); ++i) {
              const auto dev_type = ggml_backend_dev_type(ggml_backend_get_device(backends[i]));
              if (dev_type == GGML_BACKEND_DEVICE_TYPE_GPU || dev_type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
-@@ -491,7 +524,55 @@ struct llama_moe_cache::impl {
+@@ -491,7 +525,55 @@ struct llama_moe_cache::impl {
              if (max_expert_bytes > stream_stage_size) {
                  throw std::runtime_error(format("expert stream stage %zu bytes is smaller than one expert (%zu bytes)", stream_stage_size, max_expert_bytes));
              }
@@ -122,7 +123,7 @@ index a7e9584..ca7dd4b 100644
          }
  
          auto is_streamed_weight = [&](const ggml_tensor * t) {
-@@ -852,6 +933,8 @@ struct llama_moe_cache::impl {
+@@ -852,6 +934,8 @@ struct llama_moe_cache::impl {
      }
  
      ~impl() {
@@ -131,7 +132,7 @@ index a7e9584..ca7dd4b 100644
          log_stats();
          if (trace != nullptr) {
              fclose(trace);
-@@ -937,6 +1020,118 @@ struct llama_moe_cache::impl {
+@@ -937,6 +1021,119 @@ struct llama_moe_cache::impl {
          stream_read_bytes += bytes;
      }
  
@@ -235,6 +236,7 @@ index a7e9584..ca7dd4b 100644
 +        fprintf(out, "  \"stream_uploaded_bytes\": %llu,\n", (unsigned long long) stream_uploaded_bytes);
 +        fprintf(out, "  \"stream_read_ns\": %llu,\n", (unsigned long long) stream_read_ns);
 +        fprintf(out, "  \"stream_upload_submit_ns\": %llu,\n", (unsigned long long) stream_upload_submit_ns);
++        fprintf(out, "  \"stream_hash_ns\": %llu,\n", (unsigned long long) stream_hash_ns);
 +        fprintf(out, "  \"stream_backend_sync_ns\": %llu,\n", (unsigned long long) stream_backend_sync_ns);
 +        fprintf(out, "  \"stream_event_sync_ns\": %llu,\n", (unsigned long long) stream_event_sync_ns);
 +        fprintf(out, "  \"stream_upload_fnv1a64\": \"%016llx\",\n", (unsigned long long) stream_upload_fnv1a64);
@@ -250,7 +252,7 @@ index a7e9584..ca7dd4b 100644
      int64_t copy_experts(ggml_backend_t backend, const ggml_tensor * w, ggml_tensor * dst, int64_t e, int64_t last) {
          const auto it = bindings.find(w);
          if (it == bindings.end()) {
-@@ -1061,13 +1256,50 @@ struct llama_moe_cache::impl {
+@@ -1061,13 +1258,55 @@ struct llama_moe_cache::impl {
                          if (n_chunk == 0) {
                              throw std::runtime_error(format("expert size %zu exceeds the stream stage of %zu bytes", expert_size, stream_stage_size));
                          }
@@ -285,10 +287,15 @@ index a7e9584..ca7dd4b 100644
 +                            stream_read_ns += t_submit0 - t_read0;
 +                        }
 +                        hash_stream_upload(stage, chunk_bytes);
++                        const uint64_t t_hash1 = stream_stats_enabled ? stream_clock_ns() : 0;
++                        if (stream_stats_enabled) {
++                            stream_hash_ns += t_hash1 - t_submit0;
++                        }
++                        const uint64_t t_submit_start = stream_stats_enabled ? t_hash1 : 0;
 +                        ggml_backend_tensor_set_async(backend, bank, stage, (fills[i].slot + (int32_t) done)*expert_size, chunk_bytes);
 +                        const uint64_t t_submit1 = stream_stats_enabled ? stream_clock_ns() : 0;
 +                        if (stream_stats_enabled) {
-+                            stream_upload_submit_ns += t_submit1 - t_submit0;
++                            stream_upload_submit_ns += t_submit1 - t_submit_start;
 +                            stream_uploaded_bytes += chunk_bytes;
 +                        }
 +                        if (stream_stage_pipeline) {
@@ -304,7 +311,7 @@ index a7e9584..ca7dd4b 100644
                          done += n_chunk;
                      }
                  } else {
-@@ -1092,6 +1324,10 @@ struct llama_moe_cache::impl {
+@@ -1092,6 +1331,10 @@ struct llama_moe_cache::impl {
          st.cpu    += cpu.size();
          st.bytes  += bytes;
  
