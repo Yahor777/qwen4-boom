@@ -1,0 +1,104 @@
+diff --git a/src/llama-arch.cpp b/src/llama-arch.cpp
+index 7ce297e..541da3f 100644
+--- a/src/llama-arch.cpp
++++ b/src/llama-arch.cpp
+@@ -551,6 +551,8 @@ static const std::map<llm_tensor, const char *> LLM_TENSOR_NAMES = {
+     { LLM_TENSOR_OUTPUT_NORM,                            "output_norm" },
+     { LLM_TENSOR_OUTPUT_NORM_LFM2,                       "token_embd_norm" }, // fix for wrong tensor name
+     { LLM_TENSOR_OUTPUT,                                 "output" },
++    { LLM_TENSOR_OUTPUT_HI,                              "output_hi" },
++    { LLM_TENSOR_OUTPUT_LO,                              "output_lo" },
+     { LLM_TENSOR_OUTPUT_RES_QUERY,                       "output_res_query" },
+     { LLM_TENSOR_ROPE_FREQS,                             "rope_freqs" },
+     { LLM_TENSOR_HRM_Z_L_INIT,                           "hrm.z_l_init" },
+@@ -991,6 +993,8 @@ static const std::map<llm_tensor, llm_tensor_info> LLM_TENSOR_INFOS = {
+     {LLM_TENSOR_TOKEN_EMBD_NORM,            {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL}},  // do the norms on the first layer (not the input layer)
+     {LLM_TENSOR_TOKEN_EMBD_PROJ,            {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_OUTPUT,                     {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
++    {LLM_TENSOR_OUTPUT_HI,                  {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
++    {LLM_TENSOR_OUTPUT_LO,                  {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_CLS,                        {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_CLS_OUT,                    {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_CLS_NORM,                   {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL}},
+diff --git a/src/llama-arch.h b/src/llama-arch.h
+index 9e7eb99..fc6110a 100644
+--- a/src/llama-arch.h
++++ b/src/llama-arch.h
+@@ -558,6 +558,8 @@ enum llm_tensor {
+     LLM_TENSOR_DENSE_2_OUT,
+     LLM_TENSOR_DENSE_3_OUT,
+     LLM_TENSOR_OUTPUT,
++    LLM_TENSOR_OUTPUT_HI,
++    LLM_TENSOR_OUTPUT_LO,
+     LLM_TENSOR_OUTPUT_NORM,
+     LLM_TENSOR_OUTPUT_NORM_LFM2, // fix for wrong tensor name
+     LLM_TENSOR_OUTPUT_RES_QUERY,
+diff --git a/src/llama-model.h b/src/llama-model.h
+index d199736..ef8d8dd 100644
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -860,6 +860,8 @@ struct llama_model {
+     struct ggml_tensor * output_res_query = nullptr; // inkling2: query of the final attention-residual mix
+     struct ggml_tensor * output_norm_b   = nullptr;
+     struct ggml_tensor * output          = nullptr;
++    struct ggml_tensor * output_hi       = nullptr;
++    struct ggml_tensor * output_lo       = nullptr;
+     struct ggml_tensor * output_b        = nullptr;
+     struct ggml_tensor * output_norm_enc = nullptr;
+ 
+diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
+index 78ce603..cf125f9 100644
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -200,11 +200,32 @@ void llama_model_qwen4exp::load_arch_tensors(llama_model_loader & ml) {
+         d2t = create_tensor(tn(LLM_TENSOR_D2T), { n_vocab_out }, 0);
+     }
+ 
++    const bool has_split_head = ml.get_tensor_meta("output_hi.weight") != nullptr;
+     output = create_tensor(tn(LLM_TENSOR_OUTPUT, "weight"), { n_embd, n_vocab_out }, TENSOR_NOT_REQUIRED);
+-    if (output == NULL) {
++    if (output == NULL && !has_split_head) {
+         output = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD, "weight"), { n_embd, n_vocab }, TENSOR_DUPLICATED);
+     }
+ 
++    // split-head diagnostic: output_hi/output_lo replace output.weight when present
++    if (const auto * hi_meta = ml.get_tensor_meta("output_hi.weight")) {
++        const auto * lo_meta = ml.get_tensor_meta("output_lo.weight");
++        if (lo_meta == nullptr) {
++            throw std::runtime_error("split-head: output_hi.weight present without output_lo.weight");
++        }
++        if (hi_meta->ne[0] != n_embd || lo_meta->ne[0] != n_embd) {
++            throw std::runtime_error("split-head: n_embd mismatch in output_hi/output_lo");
++        }
++        if (hi_meta->ne[1] + lo_meta->ne[1] != n_vocab_out) {
++            throw std::runtime_error("split-head: output_hi+output_lo rows do not sum to n_vocab");
++        }
++        if (output != NULL && ml.get_tensor_meta("output.weight") != nullptr) {
++            throw std::runtime_error("split-head: output.weight must be absent when output_hi/output_lo are present");
++        }
++        output_hi = create_tensor(tn(LLM_TENSOR_OUTPUT_HI, "weight"), { hi_meta->ne[0], hi_meta->ne[1] }, 0);
++        output_lo = create_tensor(tn(LLM_TENSOR_OUTPUT_LO, "weight"), { lo_meta->ne[0], lo_meta->ne[1] }, 0);
++        output = NULL;
++    }
++
+     // flat [ple_head_dim, n_rows] gather target, or a row-hybrid packed byte blob
+     if (hparams.ple_n_heads > 0) {
+         const std::string packed_name = tn(LLM_TENSOR_PER_LAYER_TOKEN_EMBD, "packed").str();
+@@ -624,7 +645,7 @@ llama_model_qwen4exp::graph::graph(const llm_graph_params & params) :
+     cb(cur, "result_norm", -1);
+     res->t_embd = cur;
+ 
+-    cur = build_lora_mm(model.output, cur);
++    cur = model.output_hi ? ggml_concat(ctx0, ggml_mul_mat(ctx0, model.output_hi, cur), ggml_mul_mat(ctx0, model.output_lo, cur), 0) : build_lora_mm(model.output, cur);
+     cb(cur, "result_output", -1);
+     res->t_logits = cur;
+ }
+@@ -719,7 +740,7 @@ llama_model_qwen4exp::graph_mtp::graph_mtp(const llm_graph_params & params) :
+     cb(cur, "result_norm", -1);
+     res->t_embd = cur;
+ 
+-    cur = build_lora_mm(model.output, cur);
++    cur = model.output_hi ? ggml_concat(ctx0, ggml_mul_mat(ctx0, model.output_hi, cur), ggml_mul_mat(ctx0, model.output_lo, cur), 0) : build_lora_mm(model.output, cur);
+     if (model.d2t) {
+         const int64_t n_draft_vocab = cur->ne[0];
+         const int64_t n_outputs     = cur->ne[1];
