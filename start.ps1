@@ -31,7 +31,7 @@ param(
     [switch]$ExpertStreamParallelRead,
     [switch]$AllowUnguarded,
     [string]$GuardOutputDir = 'E:\qwen4-boom-assistant\start_guard',
-    [string]$ExpectedAdditionalPatchSha256 = 'd91c26a772b75c1c22a08e84b43ae304ba01cd46752ff81c29ad342e52c9374c',
+    [string]$ExpectedAdditionalPatchSha256 = '8b4d48459ff9a0c8e1f9636e7ec4daaefd4f3fcf1c1abf058d6e3db798e6e4a2',
     [string]$PhysicalDiskInstance = '2 E:'
 )
 

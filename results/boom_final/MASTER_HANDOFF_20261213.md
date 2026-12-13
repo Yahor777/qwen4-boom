@@ -14,21 +14,21 @@ Owner evidence `results/boom_final/OWNER_PACER_TARGET_EVIDENCE_V1.json` and copi
 ## Exact source provenance in this checkpoint
 
 - integration branch: `devin/boom-final-integration-b65086`, PR65
-- use `origin/devin/boom-final-integration-b65086` as instructed below when it carries the exact validated patch hashes; the exact commit SHA is reported in the PR/session checkpoint because a handoff file cannot contain its own commit hash. If PR65 is still paused at the older pushed SHA, apply the coordinator-supplied offline patchseries/bundle first and verify the announced checkpoint SHA before building; do not build the stale pushed tree as if it were v8.
+- use `origin/devin/boom-final-integration-b65086` as instructed below when it carries the exact validated patch hashes; the exact commit SHA is reported in the PR/session checkpoint because a handoff file cannot contain its own commit hash. If PR65 is still paused at the older pushed SHA, apply the coordinator-supplied offline patchseries/bundle first and verify the announced checkpoint SHA before building; do not build the stale pushed tree as if it were v9.
 - pinned llama.cpp: `59b716523f1ba73be12a9f0f51eb4c072b7fa523`
 - canonical patch sha256: `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71`
 - canonical tree manifest sha256: `61844c02db89013d455b552a6d588fe095a1fccc835a69fad673821275200cc9`
-- additive runtime rollup patch used by the exact build: `runtime/boom_final/patches/llama-pr65-io-vkalloc-expertpipe-qd2-splithead-rollup-v8.patch`
-- additive patch sha256: `d91c26a772b75c1c22a08e84b43ae304ba01cd46752ff81c29ad342e52c9374c`
-- additive final tree manifest: `runtime/boom_final/patches/IO_VKALLOC_EXPERTPIPE_QD2_SPLITHEAD_RUNTIME_TREE_MANIFEST_V8.json`
-- additive final tree manifest sha256: `86d62824a4786f842ed26a0314c3f9d4c6fe7c37b4a29a267b59affeb65e65db`
+- additive runtime rollup patch used by the exact build: `runtime/boom_final/patches/llama-pr65-io-vkalloc-expertpipe-qd2-splithead-rollup-v9.patch`
+- additive patch sha256: `8b4d48459ff9a0c8e1f9636e7ec4daaefd4f3fcf1c1abf058d6e3db798e6e4a2`
+- additive final tree manifest: `runtime/boom_final/patches/IO_VKALLOC_EXPERTPIPE_QD2_SPLITHEAD_RUNTIME_TREE_MANIFEST_V9.json`
+- additive final tree manifest sha256: `d0d22948328e5fee784318f0d950a918710105f21a53c82ba1da7a2264738879`
 - component I/O-only validation artifact: `results/boom_final/PACED_IO_VALIDATION_V4_LINUXCPU.json` sha256 `3a1addb35383dea64240317e0cdd22d5ca1d691028ad6456d6ecf327fb6016bb`
 - component Vulkan allocator validation artifact: `results/boom_final/vk_alloc_ledger_v1/validation.json` sha256 `a931e32f4aa5cef40a505444bc4f25c7f8a714269fca01acf0aedcfad30c014c`
 - component expert-upload pipeline validation artifact: `results/boom_final/expert_upload_pipeline/expert_upload_pipeline_validation_v3.json` sha256 `efe5a475a1de435c27ee6aab8f0cba72f2cfa5e62df279e1ad7d970b8a5ba5fe`
-- combined integration validation artifact: `results/boom_final/IO_VKALLOC_EXPERTPIPE_QD2_SPLITHEAD_VALIDATION_V8_LINUXCPU.json` sha256 `662e2c9b35fe135bd74f62e26d442dc37e12e8e5b087c544affc23c697140165`
+- combined integration validation artifact: `results/boom_final/IO_VKALLOC_EXPERTPIPE_QD2_SPLITHEAD_VALIDATION_V9_LINUXCPU.json` sha256 `b209a613c234557fc857e8e9fe29f2998afaf8ee571726bcdf09e3d8478c7e13`
 - target model sha256: `1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1`
 
-v8 is a single additive rollup against the canonical patched tree. It includes all rollup-v7 components (central paced I/O, GGUF accounting, Vulkan allocator ledger, default-off expert-upload pipeline, default-off pairwise QD2 parallel-read producer) plus passive backward-compatible split-head support (`output_hi`/`output_lo` contiguous concat). Ordinary `output.weight` models use the unchanged standard path, so owner cache1024 baseline evidence remains valid as a control. The paced implementation is centralized in `ggml-base`, so GGUF metadata reads and `llama_file` reads share one process-wide no-catchup pacer and ledger counters. Coordinator-independent validation of exact v8 passed forward apply, reverse dry-run, 61/61 exact tree hashes, full Linux CPU compile, production-shape split-GGUF structural validation, exact preservation of all 841 non-output tensors/KV, and a one-token CPU smoke with byte-identical stdout versus the standard production model. Worker Linux Vulkan compile passed only for the earlier QD2 component; exact v8 has no Vulkan/Windows compile or RX570 run. mmap/page-fault traffic remains outside the I/O ledger, PDH remains mandatory for physical-device proof, and split-head target speed is unmeasured. Treat this as a reproducible diagnostic build, not GO.
+v9 is a single additive rollup against the canonical patched tree. It includes all rollup-v7 components (central paced I/O, GGUF accounting, Vulkan allocator ledger, default-off expert-upload pipeline, default-off pairwise QD2 parallel-read producer) plus passive backward-compatible split-head support (`output_hi`/`output_lo` contiguous concat). Ordinary `output.weight` models use the unchanged standard path, so owner cache1024 baseline evidence remains valid as a control. The paced implementation is centralized in `ggml-base`, so GGUF metadata reads and `llama_file` reads share one process-wide no-catchup pacer and ledger counters. Coordinator-independent validation of exact v9 passed forward apply, reverse dry-run, 61/61 exact tree hashes, full Linux CPU compile, and a standard-production-model one-token CPU smoke byte-identical to the prior baseline. Production-shape split-GGUF structural validation and exact preservation of all 841 non-output tensors/KV were proven on the v2 split artifact; v3 changes only scale/precision-policy handling, has worker fixture equality, and has not yet been re-run through a fresh production-shape split regeneration. Split-head v3 uses `build_lora_mm` per half, correcting the v2 scale/precision-policy gap; output-targeting LoRA already fails closed because `output.weight` is absent in split models. Worker Linux Vulkan compile passed only for the earlier QD2 component; exact v9 has no Vulkan/Windows compile or RX570 run. mmap/page-fault traffic remains outside the I/O ledger, PDH remains mandatory for physical-device proof, and split-head target speed is unmeasured. Treat this as a reproducible diagnostic build, not GO.
 
 ## Exact pinned Windows build for ChatGPT/KaroX
 
@@ -54,12 +54,12 @@ Then build either the up-to-date origin checkout or the verified local exact che
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\download.ps1 -VerifyOnly
 powershell -ExecutionPolicy Bypass -File .\build.ps1 `
-  -LlamaCppDir E:\qwen4-boom-llama.cpp-paced-v8 `
-  -BuildDir E:\qwen4-boom-build-paced-v8 `
+  -LlamaCppDir E:\qwen4-boom-llama.cpp-paced-v9 `
+  -BuildDir E:\qwen4-boom-build-paced-v9 `
   -Clean -Jobs 4
 ```
 
-Required build output: `E:\qwen4-boom-build-paced-v8\qwen4-boom-build-info.json` must contain the two patch hashes above and `additional_tree_exact_match=true`. `start.ps1` refuses unversioned binaries.
+Required build output: `E:\qwen4-boom-build-paced-v9\qwen4-boom-build-info.json` must contain the two patch hashes above and `additional_tree_exact_match=true`. `start.ps1` refuses unversioned binaries.
 
 ## Matched A/B commands, cache1024 first
 
@@ -68,7 +68,7 @@ Terminal 1, canonical paced build at the measured 800 MB/s rate:
 ```powershell
 cd E:\qwen4-boom-pr65
 powershell -ExecutionPolicy Bypass -File .\start.ps1 `
-  -BuildDir E:\qwen4-boom-build-paced-v8 `
+  -BuildDir E:\qwen4-boom-build-paced-v9 `
   -WeightsRoot E:\qwen4-boom-models `
   -Port 9940 -NoVision -GpuLayers all `
   -MoeCacheMiB 1024 -MoeCacheCpuShare 0.0 `
@@ -77,7 +77,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1 `
   -CacheTypeK q8_0 -CacheTypeV f16 `
   -LoadMode dio -IoMaxBps 800000000 `
   -PhysicalDiskMaxBps 1400000000 -PhysicalDiskInstance '2 E:' `
-  -GuardOutputDir E:\qwen4-boom-assistant\paced-v8-a800
+  -GuardOutputDir E:\qwen4-boom-assistant\paced-v9-a800
 ```
 
 Terminal 2 after the server starts loading (same fixed prompt for every A/B run):
@@ -86,7 +86,7 @@ Terminal 2 after the server starts loading (same fixed prompt for every A/B run)
 cd E:\qwen4-boom-pr65
 python runtime\boom_final\tools\short_generation_probe.py `
   --base-url http://127.0.0.1:9940 `
-  --output E:\qwen4-boom-assistant\paced-v8-a800\short_generation.json `
+  --output E:\qwen4-boom-assistant\paced-v9-a800\short_generation.json `
   --wait-health-seconds 1800 --max-tokens 6
 ```
 
@@ -95,24 +95,24 @@ Stop the server with Ctrl+C in terminal 1 only after the probe exits. The probe 
 For the 1.4 GB/s comparison run, repeat terminal 1/2 with only these changes:
 
 ```powershell
--IoMaxBps 1400000000 -GuardOutputDir E:\qwen4-boom-assistant\paced-v8-b1400
+-IoMaxBps 1400000000 -GuardOutputDir E:\qwen4-boom-assistant\paced-v9-b1400
 ```
 
-and output `paced-v8-b1400\short_generation.json`. Expected interpretation: because synchronous expert-size random QD1 reads measured only about 885 MB/s on the owner SSD, the 1.4 GB/s run is primarily a control for whether the 800 MB/s limiter itself is binding; it is not expected to reach 1.4 GB/s expert streaming without deeper queueing/pipelining.
+and output `paced-v9-b1400\short_generation.json`. Expected interpretation: because synchronous expert-size random QD1 reads measured only about 885 MB/s on the owner SSD, the 1.4 GB/s run is primarily a control for whether the 800 MB/s limiter itself is binding; it is not expected to reach 1.4 GB/s expert streaming without deeper queueing/pipelining.
 
 After the pipeline-off cache1024 control exists, run the opt-in pipeline diagnostic at the safer 800 MB/s rate by changing only the server command:
 
 ```powershell
--ExpertStreamPipeline -GuardOutputDir E:\qwen4-boom-assistant\paced-v8-pipeline-r800
+-ExpertStreamPipeline -GuardOutputDir E:\qwen4-boom-assistant\paced-v9-pipeline-r800
 ```
 
-and output `paced-v8-pipeline-r800\short_generation.json`. Compare it only against the matched cache1024 pipeline-off 800 MB/s run. The pipeline is default-off and remains a cloud-validated diagnostic, not target evidence. A bounded artifact comparator is included:
+and output `paced-v9-pipeline-r800\short_generation.json`. Compare it only against the matched cache1024 pipeline-off 800 MB/s run. The pipeline is default-off and remains a cloud-validated diagnostic, not target evidence. A bounded artifact comparator is included:
 
 ```powershell
 python runtime\boom_final\tools\compare_guarded_ab.py `
-  --a E:\qwen4-boom-assistant\paced-v8-a800 `
-  --b E:\qwen4-boom-assistant\paced-v8-pipeline-r800 `
-  --out E:\qwen4-boom-assistant\paced-v8-pipeline-vs-a800.json
+  --a E:\qwen4-boom-assistant\paced-v9-a800 `
+  --b E:\qwen4-boom-assistant\paced-v9-pipeline-r800 `
+  --out E:\qwen4-boom-assistant\paced-v9-pipeline-vs-a800.json
 ```
 
 Use `server_decode_tps_ratio_b_over_a` for decode critical-path comparison and `end_to_end_tps_ratio_b_over_a` separately; `content_sha256_equal` should be true for the fixed greedy short prompt.
@@ -120,16 +120,16 @@ Use `server_decode_tps_ratio_b_over_a` for decode critical-path comparison and `
 Only after the matched pipeline-off and pipeline-v3 runs exist, run the optional QD2 producer diagnostic at the same safer 800 MB/s rate by changing only the server command:
 
 ```powershell
--ExpertStreamPipeline -ExpertStreamParallelRead -GuardOutputDir E:\qwen4-boom-assistant\paced-v8-qd2-r800
+-ExpertStreamPipeline -ExpertStreamParallelRead -GuardOutputDir E:\qwen4-boom-assistant\paced-v9-qd2-r800
 ```
 
-and output `paced-v8-qd2-r800\short_generation.json`. Compare it against the pipeline-v3 run, not against pipeline-off:
+and output `paced-v9-qd2-r800\short_generation.json`. Compare it against the pipeline-v3 run, not against pipeline-off:
 
 ```powershell
 python runtime\boom_final\tools\compare_guarded_ab.py `
-  --a E:\qwen4-boom-assistant\paced-v8-pipeline-r800 `
-  --b E:\qwen4-boom-assistant\paced-v8-qd2-r800 `
-  --out E:\qwen4-boom-assistant\paced-v8-qd2-vs-pipeline-r800.json
+  --a E:\qwen4-boom-assistant\paced-v9-pipeline-r800 `
+  --b E:\qwen4-boom-assistant\paced-v9-qd2-r800 `
+  --out E:\qwen4-boom-assistant\paced-v9-qd2-vs-pipeline-r800.json
 ```
 
 QD2 is default-off, adds about 2.10-2.12 MiB pinned staging plus one mostly I/O-wait helper thread, and is cloud-inconclusive: faster unpaced on T4 but neutral under the cloud 800 MB/s paced control. Its only target value is testing whether owner SSD QD1 latency/throughput is the bottleneck; it is not a strict-gate optimization proof.
@@ -149,10 +149,10 @@ The exact command contract is `results/boom_final/direct_io_qd_benchmark/direct_
 After a successful cache1024 telemetry pair, the next memory-placement probe is cache2048 at the safer 800 MB/s rate. Repeat terminal 1/2 with only:
 
 ```powershell
--MoeCacheMiB 2048 -IoMaxBps 800000000 -GuardOutputDir E:\qwen4-boom-assistant\paced-v8-c2048-r800
+-MoeCacheMiB 2048 -IoMaxBps 800000000 -GuardOutputDir E:\qwen4-boom-assistant\paced-v9-c2048-r800
 ```
 
-and output `paced-v8-c2048-r800\short_generation.json`. Do not probe 3072 MiB until cache1024/2048 allocation ledgers show device and resident-memory headroom. New segmented replay makes cache scaling a first-order practical probe rather than a negligible policy tweak, but cache2048/3072 remain diagnostics, not sufficiency claims.
+and output `paced-v9-c2048-r800\short_generation.json`. Do not probe 3072 MiB until cache1024/2048 allocation ledgers show device and resident-memory headroom. New segmented replay makes cache scaling a first-order practical probe rather than a negligible policy tweak, but cache2048/3072 remain diagnostics, not sufficiency claims.
 
 ## Runtime/context validation integrated from worker lane
 
@@ -162,11 +162,11 @@ Streamed-expert upload synchronization contract cherry-picked at local integrati
 
 Threaded-producer audit cherry-picked at local integration commit `9ff32dd`: `results/boom_final/qsa_packed_1797112337/threaded_producer_streaming_audit.json` sha256 `bf4393496e3b8631c533441a02c218ea0e71fc0d8d4de54a7c8bc40f89382c81`. It says a current-layer-only disk-read producer is correct in principle if file-position state is isolated or mutexed, the producer never touches ggml, exceptions join before slot-map publication, and each stage buffer is refilled only after its own GPU-copy completion. A single synchronous producer remains QD1; it overlaps disk with upload but does not prove queue-depth scaling.
 
-Expert-upload pipeline v3 is integrated as a v7 component retained in rollup v8, default-off opt-in diagnostic only. The worker patch is `runtime/boom_final/patches/llama-pr65-expert-upload-pipeline-v3.patch` sha256 `5649a7151539bb5d079605c17eadf4dc6a569d9983491da7aa8fe52559cd3760`; coordinator-independent git apply/reverse and Linux CPU compile passed, and the worker Vulkan compile passed. On the non-target Linux/T4 diagnostic, cache1024 repeat means moved from 2.9233 to 3.4700 forward-shaped tokens/s (+18.70%) with exact stdout, exact uploaded expert payload FNV1a64, exact read/upload bytes, and exact hit/miss counts. Corrected attribution is important: pipeline2 n12 read time 4.622s, true submit 0.0386s, event sync 0.137s; the earlier submit-bottleneck claim was diagnostic-hash contamination and is retracted. Thus the pipeline removes unpinned synchronous staging and overlaps reads with transfers, but the dominant remaining expert-streaming term is disk read. It does not reduce compulsory bytes and is not a 100 tok/s route.
+Expert-upload pipeline v3 is integrated as a v7 component retained in rollup v9, default-off opt-in diagnostic only. The worker patch is `runtime/boom_final/patches/llama-pr65-expert-upload-pipeline-v3.patch` sha256 `5649a7151539bb5d079605c17eadf4dc6a569d9983491da7aa8fe52559cd3760`; coordinator-independent git apply/reverse and Linux CPU compile passed, and the worker Vulkan compile passed. On the non-target Linux/T4 diagnostic, cache1024 repeat means moved from 2.9233 to 3.4700 forward-shaped tokens/s (+18.70%) with exact stdout, exact uploaded expert payload FNV1a64, exact read/upload bytes, and exact hit/miss counts. Corrected attribution is important: pipeline2 n12 read time 4.622s, true submit 0.0386s, event sync 0.137s; the earlier submit-bottleneck claim was diagnostic-hash contamination and is retracted. Thus the pipeline removes unpinned synchronous staging and overlaps reads with transfers, but the dominant remaining expert-streaming term is disk read. It does not reduce compulsory bytes and is not a 100 tok/s route.
 
 Parallel-read acceptance matrix cherry-picked at local integration commit `d779f21`: `results/boom_final/qsa_packed_1797112337/parallel_read_producer_review_matrix.json` sha256 `1795c574c4558430790df35485744eef33e17fbd099be4ef293f0b23baa02492`. It is the controlling review checklist for any QD2/producer patch: pure I/O parallelism only, no shared positional cursor, blocking reads outside the issuance mutex, per-stage completion before reuse, completion consumption before slot-map publication, exact output/FNV/ledger equality, and thread/stack/handle RAM attribution.
 
-QD2 parallel-read v2 is now integrated as a v7 component retained in rollup v8, default-off opt-in diagnostic only. Worker patch `runtime/boom_final/patches/llama-pr65-expert-parallel-read-qd2-v2.patch` sha256 `3785dfbd3925e4847ecf52540568e3f875b96569b4b0b2c0db6bbe92d1cbbb26`; summary `results/boom_final/expert_parallel_read_v2/summary_v2.json` sha256 `cf94334fb0616879b120be31089fc616f6ddd9f61f57529a1249368e1b1a0e26`; coordinator validation `results/boom_final/IO_VKALLOC_EXPERTPIPE_QD2_VALIDATION_V7_LINUXCPU.json` sha256 `d39ecea5782e6d02e87470248df8fa116395ef771d761333477fbcd7f2fba154`. Exactness passed stdout/FNV/bytes/hit-miss equality and greedy math/code/RU/EN plus owner-shaped b2/ub2 stdout parity. Runtime evidence is inconclusive: cloud/T4 n32 means 346.857 ms/token pipeline-off, 289.833 pipeline-v3, 245.446 QD2 unpaced, but 304.950 pipeline-v3 versus 305.599 QD2 at 800 MB/s pacing. It must be tested on target only after pipeline-off and pipeline-v3 cache1024 controls.
+QD2 parallel-read v2 is now integrated as a v7 component retained in rollup v9, default-off opt-in diagnostic only. Worker patch `runtime/boom_final/patches/llama-pr65-expert-parallel-read-qd2-v2.patch` sha256 `3785dfbd3925e4847ecf52540568e3f875b96569b4b0b2c0db6bbe92d1cbbb26`; summary `results/boom_final/expert_parallel_read_v2/summary_v2.json` sha256 `cf94334fb0616879b120be31089fc616f6ddd9f61f57529a1249368e1b1a0e26`; coordinator validation `results/boom_final/IO_VKALLOC_EXPERTPIPE_QD2_VALIDATION_V7_LINUXCPU.json` sha256 `d39ecea5782e6d02e87470248df8fa116395ef771d761333477fbcd7f2fba154`. Exactness passed stdout/FNV/bytes/hit-miss equality and greedy math/code/RU/EN plus owner-shaped b2/ub2 stdout parity. Runtime evidence is inconclusive: cloud/T4 n32 means 346.857 ms/token pipeline-off, 289.833 pipeline-v3, 245.446 QD2 unpaced, but 304.950 pipeline-v3 versus 305.599 QD2 at 800 MB/s pacing. It must be tested on target only after pipeline-off and pipeline-v3 cache1024 controls.
 
 Production Vulkan op-profile fragment cherry-picked at local integration commit `a5f50f3`: `results/boom_final/expert_upload_pipeline/VKPERF_DECISION.md` sha256 `bb5eb957b8a1bbeec771ac69a579dd9e04448097a1fc229f6c647370b2c5e198` and parsed rows sha256 `c31a1dd73bf67bdcf84b91a12c6289ab54fa66911547cd611ffdbf1a396dbebc`. It is a synchronized cloud/T4 diagnostic only, but it prevents a disk-only interpretation of the remaining wall: output head alone measured about 8.316 ms per output position in the tiny fragment, with dense non-ID matmul and recurrent/nonmatmul work still material. Therefore queueing/overlap is only the immediate diagnostic lever; even after expert I/O is hidden, dense kernel efficiency and output-head cost remain practical blockers for the 10 ms/output target.
 
@@ -182,7 +182,9 @@ Coordinator cache-policy replay is now committed as `results/boom_final/MOE_CACH
 
 ## Dense-scan quantization research checkpoint
 
-Static coordinator ledger `results/boom_final/DENSE_SCAN_QUANT_FRONTIER_STATIC.json` sha256 `536e9e9fa508fea951fbac01a09f4ba9f3c1a4effcf3cf21fe616696edebc5b9` lists 1693.45MB/token dense/output/router/shared-expert scan, excluding routed experts, token-embedding row lookup, MTP and sparse PLE traffic. Largest byte opportunities are not the output head alone: attn_qkv_gate q4->q3 could save 100.3MB/token, ssm_out q6->q4 64.9, hc_inject q8->q4 85.2, attn_q q6->q4 43.3, hc_attn_up+hc_ffn_up q6->q4 together 43.3, attn_output q6->q4 21.6, shared experts q5->q4 15.7, router f32->q8/q4 61.6/72.1. These are static byte counterfactuals only; quality and kernel support are unproven. Quality worker is measuring groupwise downstream sensitivity before any surgery. Router quantization is high-risk because small logit changes can flip discrete expert selection.
+Static coordinator ledger `results/boom_final/DENSE_SCAN_QUANT_FRONTIER_STATIC.json` sha256 `536e9e9fa508fea951fbac01a09f4ba9f3c1a4effcf3cf21fe616696edebc5b9` lists 1693.45MB/token dense/output/router/shared-expert scan, excluding routed experts, token-embedding row lookup, MTP and sparse PLE traffic. Quality worker groupwise downstream screen is now complete: `results/devin2/cascade/DENSE_NONEXPERT_SENSITIVITY.json` sha256 `a5c7a766cb5bc10f273fd035af5edb4c70fbe3397477e2259b0b719b352ede15`, with bit-deterministic eval jitter exactly zero. Free/near-free single-group candidates are hc_down_inject q8->q4 (`85.2MB`, delta `-0.004`), router f32->q8 (`61.6MB`, `-0.005` but flip-rate caveat), shared_expert q5->q4 (`15.7MB`, `-0.006`), and attn_q q6->q4 (`43.3MB`, `+0.0006` mean but Polish `+0.022`). Moderate-cost groups are attn_output `+0.0084`, attn_qkv_gate q4->q3 `+0.009` mean/Polish `+0.031`, and ssm_out `+0.005`/Polish `+0.029`. hc_up q6->q4 fails decisively (`+0.064` mean, Python `+0.144`). Combined free-savings potential is only about `205MB/token` (`12%` of dense scan), attribution-only with combinations untested; negative deltas are systematic interactions, not improvements. This is useful component evidence but far below the 60%+ dense-scan reduction required.
+
+Routed-expert low-bit compression is now the central byte frontier rather than dense-only tuning. Production expert payloads are uniformly q3_K at `1,351,680B` per expert read. Coordinator static artifact `results/boom_final/EXPERT_LOWBIT_BYTE_FRONTIER.json` sha256 `32e4bcf675ef7ef7867fdc3f9b8b2e0b47b0f5cf1983c71399fc7773affe3171` gives exact type scaling: q2_K `1,032,192B` (`-23.6%`), IQ2_XXS `811,008B` (`-40.0%`), IQ1_M `688,128B` (`-49.1%`), IQ1_S `614,400B` (`-54.5%`). Even with cache5GiB high-end `39MB/token` and ideal batch3 unique-ratio accounting, q2/IQ2 do not robustly reach `14MB/accepted token`; IQ1-range is the first arithmetic that approaches it, but required mean accepted positions in batch3 are about `2.93/2.61` for IQ1_M/IQ1_S before all other traffic and overhead. Runtime worker audit `results/boom_final/qsa_packed_1797112337/expert_lowbit_vulkan_rx570_audit.json` sha256 `48bd0f71856d5c6dcf001e9def50569b53e317b9d1216016603bdb7e32a1f1aa` says all four low-bit types have complete Vulkan mmv/mmq/mul_mat_id pipeline coverage, batch-1 decode does not require Polaris-missing integer dot product, and there is no quality-independent runtime rejection; residual risk is register pressure/occupancy on GCN4 and T4 cannot predict RX570 path selection. Quality worker is now measuring tensorwise routed-expert low-bit sensitivity. This is the highest-value active representation lane, but homogeneous IQ1/IQ2 quality is already known negative and no surgery is justified yet.
 
 ## Output-head and accepted-token research checkpoint
 
@@ -192,7 +194,7 @@ Final output-head downstream artifact cherry-picked through `ee4e19b`: `results/
 
 Production-shape split-head validation is now integrated at `results/boom_final/split_head_production/SPLIT_HEAD_PRODUCTION_VALIDATION.json` sha256 `1a2a69d8e4a0932a66847c2e10544a219b471c692955e13016aecf884288e827`. The diagnostic GGUF had sha256 `21eabc85b52542422000d471395aaec402cf3beb73f8112fd77a6c5cdb377ce3`, 19,100,923,448 B versus source 19,147,716,088 B (-46,792,640 B), split row 65536, hi sha256 `7120b69773cb63543e2e456571242602f71e9bd2970549c2ac47b46523f09336`, q4_K lo sha256 `e9c7329af193fbcbf4bd11b05280b72b94bf614e3463ea5ccb3bb9519ce79de1`. Independent verification compared all 841 non-output tensor payloads (18,787,079,512 B) plus KV byte equality: PASS. A one-token CPU smoke on production-shape files produced byte-identical stdout `2+2=5` for baseline and split models. The 19GB diagnostic GGUF was deleted after validation for disk floor and is regenerable with `runtime/boom_final/tools/split_head_surgery.py` sha256 `2f36f4f19a2b81af8f0f711f8e8243fbf1793855c1879d283d630729def37d4d` plus `q4k_helper`; runtime verification helper `runtime/boom_final/tools/verify_split_head_gguf.py` sha256 `ed73b1efecfd738d6ede76bc8749baa734ff6ae19163ef8ddefa71925dde54eb`. This is structural/execution evidence only: no fresh BF16-teacher quality proof, no Vulkan compile, no target speed measurement, and multi-GPU tensor-split behavior remains unreviewed.
 
-Accepted-token amortization is now the central long-horizon speed lever. Using measured full-width unique routed ratios 1.627/2.063 for batch2/3 and dense scan 1.777 GB, ideal scan per output falls from 2.199 GB to about 1.232 GB at two fully accepted positions and 0.882 GB at three. Those are upper bounds assuming 100% acceptance and ignoring checkpoint/replay/compute/SSD overhead, but they explain why exact multi-token acceptance matters more than small kernel substitutions. Ngram rollback review cherry-picked at `a6617b3`: `results/boom_final/qsa_packed_1797112337/ngram_rs_rollback_review_matrix.json` sha256 `99f4cc2944def650899d7bc17ddc5abadb3af4e2235ec105f81726894a1fd9da`. It says adding NGRAM coverage is architecturally possible only with actual max ngram depth, but rs_replay bitwise equality under changed ubatch composition must be proven before any accepted-token accounting. This is performance/economics research, not a correctness fix. Coordinator proxy `results/boom_final/nonexpert_core_b65086/NGRAM_ACCEPTANCE_PROXY.json` sha256 `e07a37bf719a05dcd1bf5d7ccd81b04351b30cb57a24cdb4bb7b222fd382237f` gives only 1.089 outputs/verification for owner-compatible n1/m1 on heldout natural text versus 1.232 on repetitive train, before rollback/checkpoint/expert costs; it is not a veto because real model output may be more repetitive, but it rules out assuming a large ngram win without measured real-generation acceptance. Final v1 diagnostic artifact is now integrated under `results/boom_final/ngram_rs_replay_diagnostic/`: patch sha256 `c2e21a8b269940817667a0185531b4c74ad1629472f8a9c4821cd16a9aea96b7`, aggregate sha256 `a926adedbd0fb4088df9d9667f453f3f226e861da6dd096b3cc33349d7351f7e`. Coordinator independently verified exact v7 preimages, apply/reverse, and postimage hashes. It is default-off and exact in the tested controls, but natural generated code/math/RU acceptance is only 2/27 and speed is neutral or worse; best-case repetitive output is the only positive arm. Verdict: exact diagnostic, not canonical optimization, not integrated into rollup v8.
+Accepted-token amortization is now the central long-horizon speed lever. Using measured full-width unique routed ratios 1.627/2.063 for batch2/3 and dense scan 1.777 GB, ideal scan per output falls from 2.199 GB to about 1.232 GB at two fully accepted positions and 0.882 GB at three. Those are upper bounds assuming 100% acceptance and ignoring checkpoint/replay/compute/SSD overhead, but they explain why exact multi-token acceptance matters more than small kernel substitutions. Ngram rollback review cherry-picked at `a6617b3`: `results/boom_final/qsa_packed_1797112337/ngram_rs_rollback_review_matrix.json` sha256 `99f4cc2944def650899d7bc17ddc5abadb3af4e2235ec105f81726894a1fd9da`. It says adding NGRAM coverage is architecturally possible only with actual max ngram depth, but rs_replay bitwise equality under changed ubatch composition must be proven before any accepted-token accounting. This is performance/economics research, not a correctness fix. Coordinator proxy `results/boom_final/nonexpert_core_b65086/NGRAM_ACCEPTANCE_PROXY.json` sha256 `e07a37bf719a05dcd1bf5d7ccd81b04351b30cb57a24cdb4bb7b222fd382237f` gives only 1.089 outputs/verification for owner-compatible n1/m1 on heldout natural text versus 1.232 on repetitive train, before rollback/checkpoint/expert costs; it is not a veto because real model output may be more repetitive, but it rules out assuming a large ngram win without measured real-generation acceptance. Final v1 diagnostic artifact is now integrated under `results/boom_final/ngram_rs_replay_diagnostic/`: patch sha256 `c2e21a8b269940817667a0185531b4c74ad1629472f8a9c4821cd16a9aea96b7`, aggregate sha256 `a926adedbd0fb4088df9d9667f453f3f226e861da6dd096b3cc33349d7351f7e`. Coordinator independently verified exact v7 preimages, apply/reverse, and postimage hashes. It is default-off and exact in the tested controls, but natural generated code/math/RU acceptance is only 2/27 and speed is neutral or worse; best-case repetitive output is the only positive arm. Verdict: exact diagnostic, not canonical optimization, not integrated into rollup v9.
 
 ## Decision rules
 

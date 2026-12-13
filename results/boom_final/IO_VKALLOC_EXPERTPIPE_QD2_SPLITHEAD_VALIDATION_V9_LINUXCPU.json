@@ -1,0 +1,119 @@
+{
+  "schema": "qwen4boom.io-vkalloc-expertpipe-qd2-splithead-validation.v9",
+  "created_utc": "2026-12-13T15:39:49Z",
+  "status": "PASS_LINUX_CPU_COMPILE_APPLY_REVERSE_EXACT_TREE_AND_STANDARD_MODEL_SMOKE_PLUS_PRIOR_PRODUCTION_SHAPE_STRUCTURAL_EVIDENCE_NOT_WINDOWS_RX570_TARGET_NOT_GO",
+  "rollup_patch": {
+    "path": "runtime/boom_final/patches/llama-pr65-io-vkalloc-expertpipe-qd2-splithead-rollup-v9.patch",
+    "sha256": "8b4d48459ff9a0c8e1f9636e7ec4daaefd4f3fcf1c1abf058d6e3db798e6e4a2",
+    "bytes": 111862
+  },
+  "manifest": {
+    "path": "runtime/boom_final/patches/IO_VKALLOC_EXPERTPIPE_QD2_SPLITHEAD_RUNTIME_TREE_MANIFEST_V9.json",
+    "sha256": "d0d22948328e5fee784318f0d950a918710105f21a53c82ba1da7a2264738879",
+    "files": 61
+  },
+  "composition": {
+    "base": "canonical llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523 plus canonical patch sha256 783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
+    "v7_included": {
+      "sha256": "3cbd310f94fdf4a38ec214593a7779015cbcabe5b835fce38462a63356de5820"
+    },
+    "split_head_v3_included": {
+      "sha256": "b6e6cb50ce95144debcda70f29c68c97908cb90bf8fb5b862752df645e90b06b",
+      "status": "passive backward-compatible split-head loader/graph support using build_lora_mm per half; ordinary output.weight models unchanged"
+    }
+  },
+  "coordinator_independent_validation": {
+    "concatenated_rollup_forward_apply_check": "PASS on canonical tree after canonical patch",
+    "concatenated_rollup_reverse_dry_run": "PASS on exact postimage tree",
+    "manifest_file_hash_comparison": "PASS 61/61 files exact against independent compile tree /tmp/verifyv9",
+    "linux_cpu_compile": "PASS cmake --build /tmp/verifyv9/build-cpu-v9 -j16 rc0 including llama-server/llama-cli/llama-completion",
+    "standard_production_model_cpu_smoke": {
+      "stdout": "2+2=5\n",
+      "stdout_sha256": "d4beee670668918f99b49d519e1031244967634232baf8701c4cba04f01b85b0",
+      "matches_prior_v2_baseline_stdout": true
+    },
+    "local_vulkan_compile": "NOT_RUN missing Vulkan dev headers/glslc on coordinator VM",
+    "windows_compile": "NOT_RUN no MSVC/mingw on coordinator VM"
+  },
+  "split_head_evidence": {
+    "v3_worker_validation": {
+      "artifact": "split_head_runtime_v3_validation.json",
+      "scope": "split-head runtime v3: build_lora_mm per half + adapter-guard verification (coordinator 16:28 lane)",
+      "not_target_hardware_evidence": true,
+      "patch": {
+        "file": "split_head_runtime_v3.patch",
+        "sha256": "b6e6cb50ce95144debcda70f29c68c97908cb90bf8fb5b862752df645e90b06b",
+        "preimage": "pinned clone HEAD 3a8cc8ecb",
+        "cla_hunks": 0,
+        "lines": 104
+      },
+      "changes": {
+        "build_lora_mm_per_half": "both call sites (main graph + MTP graph) now use build_lora_mm(model.output_hi, cur) and build_lora_mm(model.output_lo, cur) restoring weight/input scales (ggml_mul_mat_ext), prec_policy, and correct null-safe scale lookup; scales are looked up by tensor identity so output_hi/lo.scale tensors would be honored if present; absent scales pass nullptr as before",
+        "adapter_guard": "NO NEW CODE NEEDED - correction of audit F3: output-targeting LoRA already fails closed at adapter init. evidence: llama-adapter.cpp init loop `model.get_tensor(name)` returns nullptr for output.weight in split model (llama-model.cpp get_tensor scans tensors_by_name, output.weight absent when split) -> throw runtime_error \"does not exist in base model\". adapters unrelated to output bind normally since their target tensors exist. loading split model without adapter unaffected. apply-time binding additionally pointer/name-keyed so no silent half-binding possible.",
+        "audit_correction": "prior audit statement \"silently dropped\" was overstated for the init path; the realistic residual was weight-scale loss only, now fixed by build_lora_mm per half"
+      },
+      "validation": {
+        "apply_reverse": "PASS forward+reverse git apply --check on pristine HEAD copies",
+        "linux_compile": "PASS rc=0 clean worktree full build incl llama-cli",
+        "functional": "split model greedy 8 tokens 757672465751d66 IDENTICAL baseline; baseline standard model unchanged PASS (v3-built binary)",
+        "vulkan_msvc": "unchanged honest gap - no real compile executed"
+      },
+      "limitations": [
+        "lora-output negative test not executed as fixture (constructing output-targeting adapter artifact is disproportionate; mechanism verified by direct code-path evidence)",
+        "no production-shape run"
+      ]
+    },
+    "prior_v2_production_shape_validation": {
+      "schema": "qwen4boom.split-head-production-validation.v1",
+      "status": "PRODUCTION_SHAPE_STRUCTURAL_AND_CPU_SMOKE_PASS_NOT_QUALITY_OR_TARGET_SPEED_PROOF",
+      "created_epoch": 1797175099.7716546,
+      "source_gguf_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+      "split_gguf_sha256": "21eabc85b52542422000d471395aaec402cf3beb73f8112fd77a6c5cdb377ce3",
+      "source_bytes": 19147716088,
+      "split_bytes": 19100923448,
+      "delta_bytes": -46792640,
+      "split_row": 65536,
+      "hi_sha256": "7120b69773cb63543e2e456571242602f71e9bd2970549c2ac47b46523f09336",
+      "lo_q4k_sha256": "e9c7329af193fbcbf4bd11b05280b72b94bf614e3463ea5ccb3bb9519ce79de1",
+      "surgery_tool_current_sha256": "2f36f4f19a2b81af8f0f711f8e8243fbf1793855c1879d283d630729def37d4d",
+      "surgery_tool_actual_run_note": "production run used the interim streaming type-trait fix sha256 5e12c3bacae2cdbbbb3c53faa74b6d7870b85087fbfeb8fa223d792f89f91029; final current tool differs only by additional unused ggml type traits, independently API-audited by runtime worker",
+      "runtime_patch_sha256": "1c2715f218e414cd1aba23a8bf66bd4ba0fecbc6fccc287d3c3513aa344e5a73",
+      "coordinator_runtime_review": "exact v7 apply/reverse PASS; zero CLA hunks; independent Linux CPU full compile PASS rc0 in /tmp/verifyngram/build-splitcpu; Vulkan/Windows not validated",
+      "nonoutput_byte_verification": {
+        "status": "PASS",
+        "bad": [],
+        "ncompared": 841,
+        "bytes_compared": 18787079512,
+        "kv_equal": true
+      },
+      "cpu_smoke": {
+        "command_shape": "llama-completion -no-cnv -m <model> -p 2+2= -n 1 -c 64 -b 8 -ub 8 -t 8 --temp 0 --seed 123 --no-warmup --single-turn",
+        "baseline_stdout_sha256": "d4beee670668918f99b49d519e1031244967634232baf8701c4cba04f01b85b0",
+        "split_stdout_sha256": "d4beee670668918f99b49d519e1031244967634232baf8701c4cba04f01b85b0",
+        "stdout_equal": true,
+        "stdout_text": "2+2=5\n\n",
+        "note": "one-token CPU smoke validates production-shape split path execution and standard-model regression, not quality or speed"
+      },
+      "artifact_hashes": {
+        "surgery_report_sha256": "5f349294c505757be184f059db67bd525f4072c14c78b477b5f77aedf254bff4",
+        "nonoutput_byte_verification_sha256": "3ecc5f1eb4a66e3d810fc7fe53102039213db5ab508ff2ebf27e4b2ed8dd3e76",
+        "split_head_runtime_v2_patch_sha256": "1c2715f218e414cd1aba23a8bf66bd4ba0fecbc6fccc287d3c3513aa344e5a73"
+      },
+      "limitations": [
+        "diagnostic GGUF deleted after validation for disk floor; regenerate with streaming surgery tool",
+        "quality evidence is prior downstream requant diagnostic, not a fresh full BF16 noninferiority proof",
+        "no Vulkan compile or RX570 run",
+        "multi-GPU tensor-split behavior not yet reviewed",
+        "one-token smoke only"
+      ]
+    },
+    "semantic_delta_v2_to_v3": "build_lora_mm per half restores scale/precision-policy handling; for validated production-shape artifact no external output_hi/output_lo scales exist, so fixture equality remains applicable but no fresh production-shape split regeneration was run for v3",
+    "adapter_guard": "worker audit correction accepted: output-targeting LoRA already fails closed at adapter init because output.weight is absent in split model; unrelated adapters unaffected"
+  },
+  "target_use": {
+    "default": "split-head support is passive; existing production output.weight model should load through unchanged standard output path",
+    "diagnostic_model": "prefix65536 q5/q4low split GGUF is regenerable with split_head_surgery.py; diagnostic file deleted after validation for disk floor",
+    "owner_recommendation": "cache1024 baseline remains first; do not replace owner evidence directory or canonical artifact without explicit matched A/B plan",
+    "windows_rx570_evidence": "ABSENT"
+  }
+}
