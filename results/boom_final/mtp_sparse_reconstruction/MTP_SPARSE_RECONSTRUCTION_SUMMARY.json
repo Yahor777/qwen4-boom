@@ -1,0 +1,99 @@
+{
+  "schema": "qwen4boom.mtp-sparse-reconstruction.v1",
+  "status": "PASS_DETERMINISTIC_RECONSTRUCTION_WITH_PROVENANCE_CAVEAT",
+  "created": "2026-12-13",
+  "bottom_line": "External MTP sidecar artifacts now exist locally with deterministic source extraction, fused conversion, quantized output/reduced-vocab variants, exact conversion audit, structural validation, and a matched CPU token-equality smoke. They are not bit-identical to deleted historical drafts because the original BF16 teacher imatrix/converter provenance is unavailable; a documented production-derived surrogate imatrix was used.",
+  "source": {
+    "repo": "Qwen/Qwen4-35B-A3B",
+    "revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+    "tensor_count": 33,
+    "payload_bytes": 3751486976,
+    "sparse_safetensors_sha256": "c5293abf626717d339c4fb8b507f1737485cc29edca571b91a0a874c4405ae9b",
+    "sparse_safetensors_bytes": 3751490939,
+    "extract_manifest_sha256": "53e8175e0cf95879ab284a5872efd092b7b22272498ee17ab037066d10a5a04c"
+  },
+  "conversion": {
+    "bf16_gguf": "/home/ubuntu/models/qwen4-mtp-converted/mtp-Qwen4-Mtp-Sparse-Hf-BF16.gguf",
+    "bytes": 3763551776,
+    "sha256": "f6bcffb7dc98c9989bb0fd9c5616a16e9dead2f1ac676e4a4a8e9daa8bfa79b5",
+    "tensor_count": 31,
+    "fused_gate_up_experts": true,
+    "exact_audit": {
+      "status": "PASS_SAMPLED_TRANSFORMED_PLUS_EXACT_DOMINANT_TENSORS",
+      "exact_large_direct": "9/9",
+      "exact_small_transformed": "9/9",
+      "exact_dominant_bytes": 1688207360,
+      "sha256": "933ce1097492cf7cab5781a282cf4e1fd6897adf20c451beaccc8ffa898d00af"
+    }
+  },
+  "imatrix": {
+    "path": "/home/ubuntu/models/qwen4prod_output.imatrix.gguf",
+    "bytes": 221626848,
+    "sha256": "28ee85f523b22d0f5691bafe12b96289ee4f73cf36b19af1dad5c9a2eb719182",
+    "method": "llama-imatrix -m production-q3d6-hybrid -f runtime/boom_final/eval/mixed_activation_calib.txt --process-output --no-ppl -c 2048 -b 2048 -t 16",
+    "caveat": "surrogate imatrix from quantized production model, not original BF16 teacher imatrix; required only because output.weight override IQ1_S asserts without imatrix; blk.40 warnings are expected because production noNextn has no blk40 activations"
+  },
+  "artifacts": {
+    "full_vocab_draft": {
+      "path": "/home/ubuntu/models/qwen4-mtp-full-q2k-outiq1-embq2k.gguf",
+      "bytes": 582872832,
+      "sha256": "0aeda0320fd21fbb78d370bb890ab52403ba0df430dd36270ef812f2e9865eb0"
+    },
+    "rv64_europlus_draft": {
+      "path": "/home/ubuntu/models/qwen4-mtp-rv64europlus-q2k-outiq1-embq2k-draft.gguf",
+      "bytes": 510283552,
+      "sha256": "83845ca1760d14ee8e32fa7e12fabc40d99d6168b5281351c595b255382137d1",
+      "token_json": "runtime/boom_final/eval/mtp_reduced_vocab_65536_euro.json"
+    }
+  },
+  "tools": {
+    "extract_qwen4_mtp_sparse.py": "f86773addd4bc06f603b1fe8b5a424acae7544c3bf246dffaf708b02db65dbab",
+    "convert_qwen4_mtp_sidecar.py": "8a6e5eecff47ad2611a793753c94901d02fd32e0ad8b56b3dce92bd15a153b49",
+    "qwen4boom_mtpdraft_q2k_outiq1_embq2k.txt": "f3ec5007716af43f5d0e90eed8b25b78c7b968b61b3173ea38ee38d158101887",
+    "make_reduced_vocab_mtp_gguf.py": "9cc53b789776d9bd97e0906ca57b756aff5b12ce2c50f0e922b31cabb8160655"
+  },
+  "reproduction_commands": [
+    "python3 runtime/boom_final/tools/extract_qwen4_mtp_sparse.py /home/ubuntu/models/qwen4-mtp-sparse-hf",
+    "LLAMA_CPP_SRC=/home/ubuntu/repos/llama.cpp python3 runtime/boom_final/tools/convert_qwen4_mtp_sidecar.py /home/ubuntu/models/qwen4-mtp-sparse-hf /home/ubuntu/models/qwen4-mtp-converted",
+    "/home/ubuntu/build-llama-qwen4-cpu/bin/llama-imatrix -m /home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf -f runtime/boom_final/eval/mixed_activation_calib.txt -o /home/ubuntu/models/qwen4prod_output.imatrix.gguf --process-output --no-ppl -c 2048 -b 2048 -t 16",
+    "/home/ubuntu/build-llama-qwen4-cpu/bin/llama-quantize --imatrix /home/ubuntu/models/qwen4prod_output.imatrix.gguf --tensor-type-file runtime/boom_final/quant_recipes/qwen4boom_mtpdraft_q2k_outiq1_embq2k.txt /home/ubuntu/models/qwen4-mtp-converted/mtp-Qwen4-Mtp-Sparse-Hf-BF16.gguf /home/ubuntu/models/qwen4-mtp-full-q2k-outiq1-embq2k.gguf q2_K 16",
+    "python3 runtime/boom_final/tools/make_reduced_vocab_mtp_gguf.py /home/ubuntu/models/qwen4-mtp-full-q2k-outiq1-embq2k.gguf /home/ubuntu/models/qwen4-mtp-rv64europlus-q2k-outiq1-embq2k-draft.gguf runtime/boom_final/eval/mtp_reduced_vocab_65536_euro.json"
+  ],
+  "runtime_smoke": {
+    "artifact": "runtime_smoke_cpu.json",
+    "sha256": "7a934800d4c96ee5302f8f0068036393c21960ade0776dd963dfe17ce8880465",
+    "status": "PASS_COMPATIBILITY_DIAGNOSTIC_ONLY",
+    "exact_tokens_equal": true,
+    "drafted": 12,
+    "accepted": 6,
+    "spec_predicted_per_second": 10.01119251322979,
+    "nospec_predicted_per_second": 6.538953636639064,
+    "boundary": "Linux CPU hot-cache one-prompt diagnostic only; no target RX570/Windows speed/RAM/SSD claim"
+  },
+  "package_arithmetic_bytes": {
+    "vision_mmproj": 614194528,
+    "production_hybrid_plus_rv64_mmproj": 20272194168,
+    "production_hybrid_plus_rv64_mmproj_over_20e9": 272194168,
+    "q3d6_finalcandidate_plus_rv64_mmproj": 19920186176,
+    "q3d6_finalcandidate_plus_rv64_mmproj_headroom": 79813824,
+    "densemixedC_hybrid_diag_plus_rv64_mmproj": 20066411128,
+    "densemixedC_hybrid_diag_plus_rv64_mmproj_over_20e9": 66411128,
+    "densemixedC_plus_splithead_pure_arithmetic_plus_rv64_mmproj": 20019618488,
+    "densemixedC_plus_splithead_pure_arithmetic_plus_rv64_mmproj_over_20e9": 19618488,
+    "caveat": "pure arithmetic combinations are not validated candidates; dense-mixed C has paired downstream evidence on hybrid production shape, split-head has separate structural evidence, and no combined model exists yet"
+  },
+  "remaining_blockers": [
+    "T4/Vulkan streamed-expert accepted-token probe is assigned to speed worker and not yet run on these reconstructed artifacts",
+    "strict direct-io/full-read attribution and RAM residency unmeasured",
+    "Russian/multilingual acceptance of rv64-europlus requires broader fixed prompts; one English math smoke is insufficient",
+    "artifact is not bit-identical to deleted historical drafts",
+    "no RX570/Windows evidence"
+  ],
+  "integrated_injection_real_input_dryrun": {
+    "artifact": "integrated_injection_real_input_dryrun.json",
+    "status": "PASS_DRYRUN_ONLY",
+    "estimated_output_size": 19453450592,
+    "total_tensors": 871,
+    "boundary": "no real artifact written; no runtime/numerical/speed claim"
+  }
+}

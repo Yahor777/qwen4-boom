@@ -1,0 +1,103 @@
+{
+  "schema": "qwen4boom.mtp-sidecar-runtime-smoke-cpu.v1",
+  "status": "PASS_COMPATIBILITY_DIAGNOSTIC_ONLY",
+  "boundary": "Linux CPU hot-cache smoke only; validates reduced-vocab draft loading, speculative mechanics and deterministic token equality for one short English math prompt. Not RX570/Windows speed, RAM, SSD, vision, long-context, concurrency, or release-quality evidence.",
+  "server_binary": "/home/ubuntu/build-llama-qwen4-cpu/bin/llama-server",
+  "target_model": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+  "target_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+  "draft_model": "/home/ubuntu/models/qwen4-mtp-rv64europlus-q2k-outiq1-embq2k-draft.gguf",
+  "draft_bytes": 510283552,
+  "draft_sha256": "83845ca1760d14ee8e32fa7e12fabc40d99d6168b5281351c595b255382137d1",
+  "spec_args": "-c 512 -b 8 -ub 4 -t 8 -ngl 0 --spec-type draft-mtp --spec-draft-n-max 2 --spec-draft-n-min 1",
+  "nospec_args": "-c 512 -b 8 -ub 4 -t 8 -ngl 0",
+  "ub2_note": "owner-style ub2 was not used because this older CPU diagnostic build asserts n_ubatch > n_keep_tail; ub4 smoke is compatibility-only.",
+  "prompt": "What is 17 times 23? Answer with only the final number.",
+  "sampling": {
+    "n_predict": 16,
+    "temperature": 0,
+    "top_k": 1,
+    "seed": 123,
+    "cache_prompt": false,
+    "return_tokens": true
+  },
+  "spec": {
+    "content": "\n\n391. To calculate 17 times 23, you",
+    "tokens": [
+      271,
+      18,
+      24,
+      16,
+      13,
+      1946,
+      10724,
+      220,
+      16,
+      22,
+      2942,
+      220,
+      17,
+      18,
+      11,
+      488
+    ],
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 17,
+      "prompt_ms": 978.041,
+      "prompt_per_token_ms": 57.53182352941177,
+      "prompt_per_second": 17.38168440791337,
+      "predicted_n": 16,
+      "predicted_ms": 1498.323,
+      "predicted_per_token_ms": 99.88820000000001,
+      "predicted_per_second": 10.01119251322979,
+      "draft_n": 12,
+      "draft_n_accepted": 6
+    }
+  },
+  "nospec": {
+    "content": "\n\n391. To calculate 17 times 23, you",
+    "tokens": [
+      271,
+      18,
+      24,
+      16,
+      13,
+      1946,
+      10724,
+      220,
+      16,
+      22,
+      2942,
+      220,
+      17,
+      18,
+      11,
+      488
+    ],
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 17,
+      "prompt_ms": 1178.174,
+      "prompt_per_token_ms": 69.30435294117648,
+      "prompt_per_second": 14.429108094390132,
+      "predicted_n": 16,
+      "predicted_ms": 2293.945,
+      "predicted_per_token_ms": 152.9296666666667,
+      "predicted_per_second": 6.538953636639064
+    }
+  },
+  "exact_tokens_equal": true,
+  "exact_content_equal": true,
+  "spec_metrics_observed": {
+    "draft_n": 12,
+    "draft_n_accepted": 6,
+    "drafts": 8,
+    "accepted_pos0": 4,
+    "accepted_pos1": 2
+  },
+  "spec_vs_nospec_predicted_tps_ratio": 1.531008333984061,
+  "server_log_sha256": {
+    "spec": "07ed637fd3dabc559f8a0738d3dd7e13318d5994f2e9425631b9b1ca23d326f1",
+    "nospec": "5c9ca69932d76c79c310d81fe22b18e08e74611d11a93f1ffb30b59cba498505"
+  }
+}

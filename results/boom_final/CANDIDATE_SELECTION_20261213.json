@@ -1,6 +1,6 @@
 {
   "schema": "qwen4boom.candidate-selection.v1",
-  "created_utc": "2026-12-13T16:55:00Z",
+  "created_utc": "2026-12-13T17:45:00Z",
   "status": "BEST_USABLE_DIAGNOSTIC_SELECTED__NO_STRICT_RELEASE_GO",
   "selection_rule": "fixed measured quality plus exact byte/runtime evidence only; no blind stacking of independent gains; cloud T4/Linux measurements are diagnostic only and never RX570 target proof",
   "best_usable_diagnostic": {
@@ -49,9 +49,22 @@
       ]
     },
     "dense_mixed_precision_combinations": {
-      "status": "quality-worker active; not selected",
-      "single_group_potential_bytes_per_token": 205000000,
-      "boundary": "single-group attribution only; combinations must be measured before any stacking"
+      "status": "VALIDATED_QUALITY_NEUTRAL_DIAGNOSTIC__NOT_YET_INTEGRATED_OR_SPEED_MEASURED",
+      "artifact": "results/devin2/cascade/DENSE_MIXED_COMBINED_DOWNSTREAM.json",
+      "artifact_sha256": "15d4c8477fd6cb91ec76ce92beff228e32f7cedaf71ae239e847532d14aa1af8",
+      "best_arm": "C: hc_down_inject q8->q4 + shared_expert q5->q4 + router f32->q8 + attn_q q6->q4",
+      "scan_saving_bytes_per_token": 205800000,
+      "scan_saving_exact_file_delta_bytes": 205783040,
+      "diag_gguf_bytes": 18941933048,
+      "diag_gguf_sha256": "d94a057942c1efa99a4a4b5d47432b443911e2374bd55a392683aceb52134276",
+      "mean_downstream_kld_delta": -0.00425,
+      "quality_verdict": "quality-neutral in paired BF16-teacher downstream harness; marginal polish tail +0.00255, RU/EN/code negative deltas",
+      "router_caveat": "q8 router flips at least one top8 expert in 4.668% rows with 99.416% mean overlap, but downstream unchanged; q4 router untested/high-risk",
+      "remaining_gates": [
+        "runtime/kernel realized speed and memory measurement",
+        "fresh original-BF16 teacher quantization for any release artifact",
+        "interaction with split-head/MTP must not be assumed; combined artifact must be rebuilt and re-measured"
+      ]
     },
     "expert_tensorwise_lowbit": {
       "status": "CLOSED_NEGATIVE",
@@ -100,7 +113,7 @@
       "cache_interaction_warning": "naive first-order cache sensitivity still leaves about 18-41MB/token depending cache/nmax assumptions, above the 14MB/accepted-token strict SSD budget; measurement required"
     },
     "external_mtp_sidecar_lane": {
-      "status": "measured_positive_diagnostic_reopened_as_high_priority_unmeasured_under_v9_target",
+      "status": "RECONSTRUCTED_DETERMINISTIC_ARTIFACTS_READY_FOR_STREAMING_PROBE__NOT_SELECTED",
       "why": "aggressive draft quantization is principled because target verification protects final output; unlike integrated MTP, prior sidecar q2K/outIQ1 experiments reduced draft cost enough to show positive speed on CPU hot-cache probes",
       "measured_evidence": {
         "sidecar_probe": "results/boom_final/own_quant_matrix/mtp_sidecar_probe.json",
@@ -146,11 +159,41 @@
       "owner_shape_ceiling": "with current owner ub2 verification width, draft depth is capped at 1; ideal IO-bound forward-shaped ceiling is about 1.875-1.91x at 87.5-91% acceptance, before draft compute/verification overhead and without any RX570 proof",
       "ram_constraint": "589-959MB sidecar residency is a dominant strict RAM2 constraint and must be measured with the exact owner cache1024 runtime, not assumed",
       "next_measurements": [
+        "speed worker T4/Vulkan streamed-expert accepted-output-only probe with reconstructed rv64/full drafts",
         "direct-io/full-read sidecar attribution check",
         "accepted-token no-spec vs sidecar draft depth1 under exact v9 cache1024 b2 ub2",
-        "optional ub4 sensitivity only after RAM/VRAM headroom proof",
-        "q3d4+sidecar package fit versus q3d6 quality retention decision"
-      ]
+        "multilingual RU/PL/EN/code/math acceptance",
+        "package decision: q3d6-finalcandidate fit vs hybrid quality; densemixed/splithead combinations require rebuilt paired evidence",
+        "RAM/VRAM/SSD owner measurement only after cloud diagnostic justifies it"
+      ],
+      "reconstruction": {
+        "artifact": "results/boom_final/mtp_sparse_reconstruction/MTP_SPARSE_RECONSTRUCTION_SUMMARY.json",
+        "artifact_sha256": "2ce6fb6800df74eb5c5c7fc64246a65902964d7cc3eb15ff3a1086d191f92234",
+        "runtime_smoke_sha256": "7a934800d4c96ee5302f8f0068036393c21960ade0776dd963dfe17ce8880465",
+        "full_vocab_draft": {
+          "bytes": 582872832,
+          "sha256": "0aeda0320fd21fbb78d370bb890ab52403ba0df430dd36270ef812f2e9865eb0"
+        },
+        "rv64_europlus_draft": {
+          "bytes": 510283552,
+          "sha256": "83845ca1760d14ee8e32fa7e12fabc40d99d6168b5281351c595b255382137d1"
+        },
+        "source_revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+        "conversion_exact_audit": "PASS 9/9 dominant direct + 9/9 transformed + eh_proj against pinned HF",
+        "provenance_caveat": "uses documented production-derived surrogate imatrix sha256 28ee85f523b22d0f5691bafe12b96289ee4f73cf36b19af1dad5c9a2eb719182; not bit-identical to deleted historical drafts",
+        "compatibility_smoke": "production q3d6 target + rv64 draft loaded; one English math prompt exact token equality with no-spec, 12 drafted/6 accepted; Linux CPU diagnostic only"
+      },
+      "package_arithmetic_updated": {
+        "production_hybrid_plus_rv64_mmproj_bytes": 20272194168,
+        "production_hybrid_plus_rv64_mmproj_over_20e9_bytes": 272194168,
+        "q3d6_finalcandidate_plus_rv64_mmproj_bytes": 19920186176,
+        "q3d6_finalcandidate_plus_rv64_mmproj_headroom_bytes": 79813824,
+        "densemixedC_hybrid_diag_plus_rv64_mmproj_bytes": 20066411128,
+        "densemixedC_hybrid_diag_plus_rv64_mmproj_over_20e9_bytes": 66411128,
+        "densemixedC_plus_splithead_pure_arithmetic_plus_rv64_mmproj_bytes": 20019618488,
+        "densemixedC_plus_splithead_pure_arithmetic_plus_rv64_mmproj_over_20e9_bytes": 19618488,
+        "caveat": "pure arithmetic combinations are not candidates; no combined GGUF exists and no joint quality/runtime measurement exists"
+      }
     },
     "q6k_rowparallel_exact_kernel": {
       "status": "PASS_NARROW_KERNEL__DIAGNOSTIC_ONLY__END_TO_END_NEUTRAL_UNDER_HOSTCACHE",
@@ -161,6 +204,14 @@
       "patch_sha256": "abed96b08072481bb75370271737d6d13de2f7a31d094ef795f22ccfbe027052",
       "measured": "hc_up q6_K m8192 k256 T4 Vulkan median 22.912 -> 16.096 us per invocation (1.423x, -29.75%), estimated dense kernel saving 0.545ms/token; greedy stdout exact 4/4 math/code/RU/EN",
       "boundary": "Linux T4 diagnostic only; end-to-end neutral/noisy because expert CPU/I-O dominates; no RX570/Windows claim; requires broader bitwise/logits, subgroup support, tail-shape, multicontext and critical-path validation before integration"
+    },
+    "integrated_mtp_injection_tool": {
+      "status": "TOOL_PASS_SYNTHETIC_AND_METADATA_DRYRUN__NO_REAL_MODEL_OR_RUNTIME_CLAIM",
+      "artifact": "results/boom_final/mtp_integrated_injection/DECISION.md",
+      "tool": "runtime/boom_final/tools/inject_nextn_gguf.py",
+      "tool_sha256": "8b085016cfb3dfc350d70f997857b7b4cbe109cb4a1530f5c406d40d02d9d154",
+      "facts": "injects 29 blk.40 tensors byte-exact in synthetic test; production metadata transform dry-run PASS; fused gate_up draft required; no real 19GB artifact written yet",
+      "real_input_dryrun": "PASS with production target + reconstructed fused full-vocab draft: 842+29=871 tensors, metadata +5B, estimated output 19,453,450,592B; no artifact written/runtime claim"
     }
   },
   "negative_boundaries": [
