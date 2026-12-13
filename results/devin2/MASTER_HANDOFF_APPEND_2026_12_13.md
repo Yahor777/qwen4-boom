@@ -94,3 +94,9 @@ Exact prompt: cold-expert q2 tiering (25/50/75% by routing frequency) vs product
 
 Results: FAIL-CLOSED. Quality plausible for cold25/50 (delta over q3 floor +0.0014/+0.0132) but miss-weighted traffic saving only 1.4-7.5% (LRU trace simulation at honest 2GiB-budget cache sizes) — misses spread across all experts in small-cache regime. Package saving 886-1772MB real but cannot reach payload wall. Artifact FREQTIER_MIXED_PRECISION_SCREEN.json sha256 9483ada4304a7a8b718669ca3051db81cc3b094be0bd5e7eba086afb2c4a9f03.
 
+
+## 2026-12-13 Cumulative MoE ablation screen (coordinator prompt 21:30 UTC+1)
+
+Exact prompt: validate moe_ablate_env patch, measure cumulative ablation quality (layer5 control; 5+10; 5+10+20+30+39) with paired BF16-teacher harness, report KLD deltas and byte/traffic implications. Coordinator distillation direct screens negative (shared p512/r128 0.586/0.503, narrow m256 ~0.48-0.54, lowrank r256 0.28) — row-surgery not justified.
+
+Results: FAIL-CLOSED. Patch validated dose-responsive. layer5 +0.020 (not free, cost in non-English), 5+10 +0.041, 5 layers +0.387 catastrophic superadditive. 5 layers = only 9% package — quality dies before bytes matter. Single-layer PPL scan misleading vs paired KLD. Artifact CUMULATIVE_MOE_ABLATION_SCREEN.json sha256 c64628616e5d314e88351e9833f1f6b2c8dd01fff3a8c74ab1dda15c103f8686.
