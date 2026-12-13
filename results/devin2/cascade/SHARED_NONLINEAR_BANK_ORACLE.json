@@ -1,0 +1,72 @@
+{
+ "schema": "qwen4-boom.shared-nonlinear-bank-oracle.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "assignment": "coordinator/owner math continuation: small CPU local-reconstruction oracle F_e(x)=D[c_e\u2299SiLU(Ux)\u2299Vx], no GPU/training-lane restart",
+ "data": "existing aligned captures layer0 train/val split rows; per-expert exact outputs computed from extracted BF16 weights (sha in EXTRACT_MANIFEST); 8 top-frequency experts, 1200 train rows/150 per expert, 512 heldout rows/64 per expert \u2014 rows disjoint by split, frequency counts train-only",
+ "structural_diagnostics": {
+  "cross_expert_hidden_cosine_same_input": {
+   "mean": 0.0008,
+   "p90_abs": 0.0705,
+   "note": "hidden activations of different experts at identical input essentially orthogonal"
+  },
+  "cp_form_direct_test": {
+   "perdim_abs_magnitude_correlation": {
+    "dim0": 0.0285,
+    "dim100": 0.0521,
+    "dim300": 0.0263
+   },
+   "note": "CP form REQUIRES h_a(x)=(c_a/c_b)\u2299h_b(x) elementwise proportionality \u2014 measured correlation ~0.03-0.05 vs required ~1.0. Direct structural falsification of the model class on real expert functions, independent of fitting"
+  },
+  "eckart_young_tails_hidden512": {
+   "r8": 0.8453,
+   "r16": 0.7734,
+   "r32": 0.6722,
+   "r64": 0.535,
+   "r128": 0.3585,
+   "r256": 0.16
+  },
+  "eckart_young_tails_output2048": {
+   "r8": 0.831,
+   "r16": 0.7633,
+   "r32": 0.6709,
+   "r64": 0.5538,
+   "r128": 0.4139,
+   "r256": 0.2628
+  },
+  "ey_note": "slow spectral decay: linear shared subspace needs rank >256/512 for even 16% error in hidden space \u2014 no low-rank linear shared structure"
+ },
+ "fit_results_rank64": {
+  "cp_form": {
+   "train_relL2sq_final": 0.4197,
+   "heldout_mean_relL2sq": 1.4134,
+   "per_expert_heldout": {
+    "35": 1.751,
+    "100": 1.24,
+    "251": 0.787,
+    "93": 1.523,
+    "179": 1.104,
+    "43": 1.913,
+    "146": 0.795,
+    "101": 2.195
+   }
+  },
+  "linear_same_rank_control": {
+   "heldout_mean_relL2sq": 1.3473
+  },
+  "trivial_mean_baseline": {
+   "heldout_mean_relL2sq": 0.93
+  },
+  "reading": [
+   "train error 0.42 at rank64 \u2014 the CP form UNDERFITS even in-sample: structural capacity mismatch, not optimization difficulty (Adam converged, loss flat after step 300)",
+   "heldout WORSE than trivial per-expert-mean predictor \u2014 negative effective generalization",
+   "nonlinear SiLU-gated form \u2248 linear control (1.41 vs 1.35) \u2014 the input-dependent nonlinearity contributes nothing, consistent with measured input-independence of expert structure"
+  ]
+ },
+ "verdict": {
+  "oracle_closure": "shared nonlinear bank with fixed per-expert coefficients cannot reconstruct existing expert outputs even with privileged coefficient fitting \u2014 worse than trivial baseline. Combined with structural diagnostics (orthogonal hidden activations, zero CP correlation, slow spectral decay): expert functions share no exploitable cross-expert structure at activation level.",
+  "scope": "TESTED-FAMILY local-reconstruction oracle closure at layer0, top-frequency experts, rank64, ~1200 rows \u2014 does not prove a retrained-from-scratch shared-basis architecture impossible, but establishes the model class is structurally mismatched to the target function: it cannot represent what it would need to approximate. Burden of evidence for any revival: show structural support first.",
+  "downstream_hook": "not run \u2014 oracle negative at reconstruction level makes downstream measurement moot (nothing viable to measure)"
+ },
+ "bounded_compliance": "CPU-only, no new captures, no GPU, no training-lane restart; walltime ~30min total"
+}
