@@ -254,5 +254,84 @@
     "interpretation": "even perfect attention-KV/indexer compression cannot remove about 62.8 MiB F32 recurrent state per sequence (~628.6 MiB at 10 concurrent sequences), before weights/runtime/vision; cache compression is therefore necessary but not sufficient and further quality investment requires a joint memory ceiling check."
   },
   "audit_correction": "Devin2 methodology audit: q8/q5/iq4 mean-KLD differences are smaller than chunk-level noise; do not rank cache types from this screen. K-quant positional compounding is a risk signal, not long-context proof. Indexer type is inseparably tied to attention type_k in current runtime.",
-  "ctx4096_probe_boundary": "mixed_activation_heldout_x2 was used only to satisfy llama-perplexity minimum token count; evaluated first ctx4096 chunk lies in the original first copy. Rows are positions 2048-4095, so means are not directly comparable to ctx2048 rows 1024-2047 as a controlled same-position scaling measurement. They are descriptive late-position evidence only."
+  "ctx4096_probe_boundary": "mixed_activation_heldout_x2 was used only to satisfy llama-perplexity minimum token count; evaluated first ctx4096 chunk lies in the original first copy. Rows are positions 2048-4095, so means are not directly comparable to ctx2048 rows 1024-2047 as a controlled same-position scaling measurement. They are descriptive late-position evidence only.",
+  "derived_resident_attention_cache_if_not_spilled": {
+    "q8k_f16v": {
+      "bytes_per_position_layer_pair": 1568,
+      "resident_attention_cache_gib_1x128k": 1.9140625,
+      "resident_attention_cache_gib_10x128k": 19.140625
+    },
+    "q8kv": {
+      "bytes_per_position_layer_pair": 1088,
+      "resident_attention_cache_gib_1x128k": 1.328125,
+      "resident_attention_cache_gib_10x128k": 13.28125
+    },
+    "f16k_q8v": {
+      "bytes_per_position_layer_pair": 1568,
+      "resident_attention_cache_gib_1x128k": 1.9140625,
+      "resident_attention_cache_gib_10x128k": 19.140625
+    },
+    "f16k_q4v": {
+      "bytes_per_position_layer_pair": 1312,
+      "resident_attention_cache_gib_1x128k": 1.6015625,
+      "resident_attention_cache_gib_10x128k": 16.015625
+    },
+    "q8k_q4v": {
+      "bytes_per_position_layer_pair": 832,
+      "resident_attention_cache_gib_1x128k": 1.015625,
+      "resident_attention_cache_gib_10x128k": 10.15625
+    },
+    "q4k_f16v": {
+      "bytes_per_position_layer_pair": 1312,
+      "resident_attention_cache_gib_1x128k": 1.6015625,
+      "resident_attention_cache_gib_10x128k": 16.015625
+    },
+    "q4k_q8v": {
+      "bytes_per_position_layer_pair": 832,
+      "resident_attention_cache_gib_1x128k": 1.015625,
+      "resident_attention_cache_gib_10x128k": 10.15625
+    },
+    "q4kv": {
+      "bytes_per_position_layer_pair": 576,
+      "resident_attention_cache_gib_1x128k": 0.703125,
+      "resident_attention_cache_gib_10x128k": 7.03125
+    },
+    "q41kv": {
+      "bytes_per_position_layer_pair": 640,
+      "resident_attention_cache_gib_1x128k": 0.78125,
+      "resident_attention_cache_gib_10x128k": 7.8125
+    },
+    "iq4nlkv": {
+      "bytes_per_position_layer_pair": 576,
+      "resident_attention_cache_gib_1x128k": 0.703125,
+      "resident_attention_cache_gib_10x128k": 7.03125
+    },
+    "q5kv": {
+      "bytes_per_position_layer_pair": 704,
+      "resident_attention_cache_gib_1x128k": 0.859375,
+      "resident_attention_cache_gib_10x128k": 8.59375
+    },
+    "q5k_q4v": {
+      "bytes_per_position_layer_pair": 640,
+      "resident_attention_cache_gib_1x128k": 0.78125,
+      "resident_attention_cache_gib_10x128k": 7.8125
+    },
+    "q5k_iq4v": {
+      "bytes_per_position_layer_pair": 640,
+      "resident_attention_cache_gib_1x128k": 0.78125,
+      "resident_attention_cache_gib_10x128k": 7.8125
+    }
+  },
+  "resident_cache_interpretation": "Even q4/iq4 attention K+V remains about 0.70 GiB per 128K sequence before recurrent/indexer/weights/runtime and about 7.0 GiB for 10 sequences. Therefore cache quantization alone cannot satisfy strict memory; cold/spilled layout with direct-I/O/eviction or architectural sparsity is required independent of quality.",
+  "three_chunk_followup": {
+    "artifact": "results/boom_final/indexer_topk_ablation_b65086/CACHE3C_RANKING_SCREEN.json",
+    "summary": "Three-chunk paired ctx2048 followup: q8K/f16V overall mean KLD 0.02788, q8KV 0.02836, q5KV 0.03276; all nonzero in every corpus chunk. q5 has lower aggregate PPL (4.2607 vs 4.2801/4.2859) but higher overall mean KLD and is not a validated improvement. q8KV versus q8K/f16V remains statistically/qualitatively unresolved.",
+    "bytes_per_position_layer_pair": {
+      "q5kv": 704,
+      "q8kv": 1088,
+      "q8k_f16v": 1568
+    },
+    "boundary": "three chunks are still a small corpus sample; ctx2048 does not validate long-context compounding or broad downstream quality"
+  },
+  "robust_final_cache_interpretation": "The strongest robust claim is absolute, not ranking: quantized production cache causes material nonzero distribution change at ctx2048. Three-chunk followup strengthens that absolute conclusion. q5 is not a validated fallback improvement despite smaller bytes; q8K/f16V remains only a conservative memory-oriented diagnostic tradeoff chosen for runtime compatibility, not proven quality-optimal."
 }

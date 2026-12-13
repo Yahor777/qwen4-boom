@@ -2,7 +2,7 @@
 
 Немедленный executable next step для владельца:
 
-1. На Windows/RX570 пересобрать runtime через `.\build.ps1`, затем запустить fallback через `.\start.ps1`. Скрипт теперь использует `-ctk q8_0 -ctv f16` по умолчанию. Это лучший проверенный fallback diagnostic, **не RELEASE_GO**.
+1. На Windows/RX570 пересобрать runtime через `.\build.ps1`, затем запустить fallback через `.\start.ps1`. Скрипт использует `-ctk q8_0 -ctv f16` по умолчанию как memory-oriented diagnostic. Если важнее качество на short/moderate context, чем экономия cache memory, запускайте `.\start.ps1 -CacheTypeK f16 -CacheTypeV f16`. Оба режима **не RELEASE_GO**.
 2. Если нужна только практическая локальная модель, использовать release `boom-final-20261212-c` и не ждать strict-gate PASS: measured quality/speed/SSD/context gaps подтверждены.
 3. Если продолжать research после overnight, не повторять закрытые lanes: representation-only expert compression, static frequency-pruned experts/PLE, zero-training depth truncation, posthoc lowrank/affine stitching, packed-QSA-as-memory-solution, simple dense replacement MoE.
 4. Исследовательский frontier теперь точнее: сочетание dynamic temporal expert locality + radically retrained top1/small-expert architecture и sparse/pooled/cold-KV attention. См. `RESEARCH_FRONTIER_JOINT_LEDGER.json`: optimistic byte/memory scale для 128K может приблизиться к strict envelope, но только при несуществующих пока качественном top1 student, custom pool-aligned cold-KV pager, raw-indexer ring и compressed/hierarchical indexer. Это не candidate.

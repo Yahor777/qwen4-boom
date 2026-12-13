@@ -1,0 +1,96 @@
+{
+  "schema": "qwen4boom.cache3c-ranking-screen.v1",
+  "created_utc": "2026-12-13T03:58:51Z",
+  "config": "mixed_activation_heldout ctx2048 chunks3 patched CPU same binary production q3d6 hybrid artifact",
+  "baseline_f16kv_ppl": 4.2432,
+  "rows_per_chunk": 1023,
+  "variants": {
+    "q8k_f16v": {
+      "artifact": "CACHE3C_Q8K_F16V_CHUNK_KLD.json",
+      "ppl": 4.2801,
+      "bytes_per_position_layer_pair": 1568,
+      "overall_mean_kld": 0.02788119576871395,
+      "overall_p90_kld": 0.07023780792951584,
+      "overall_top1_agreement": 0.9433040022850037,
+      "chunk_mean_kld": [
+        0.03289651870727539,
+        0.040182534605264664,
+        0.010564543306827545
+      ],
+      "chunk_p90_kld": [
+        0.0879511758685112,
+        0.09222334623336792,
+        0.028980137780308723
+      ],
+      "chunk_top1_agreement": [
+        0.9501466155052185,
+        0.9139785170555115,
+        0.965786874294281
+      ]
+    },
+    "q8kv": {
+      "artifact": "CACHE3C_Q8KV_CHUNK_KLD.json",
+      "ppl": 4.2859,
+      "bytes_per_position_layer_pair": 1088,
+      "overall_mean_kld": 0.028356239199638367,
+      "overall_p90_kld": 0.07202620804309845,
+      "overall_top1_agreement": 0.9449331760406494,
+      "chunk_mean_kld": [
+        0.03593717887997627,
+        0.03833658620715141,
+        0.01079495158046484
+      ],
+      "chunk_p90_kld": [
+        0.09163328260183334,
+        0.09841980040073395,
+        0.02794705703854561
+      ],
+      "chunk_top1_agreement": [
+        0.9472140669822693,
+        0.9178885817527771,
+        0.9696969985961914
+      ]
+    },
+    "q5kv": {
+      "artifact": "CACHE3C_Q5KV_CHUNK_KLD.json",
+      "ppl": 4.2607,
+      "bytes_per_position_layer_pair": 704,
+      "overall_mean_kld": 0.03276434540748596,
+      "overall_p90_kld": 0.08117721229791641,
+      "overall_top1_agreement": 0.9380905628204346,
+      "chunk_mean_kld": [
+        0.03502306342124939,
+        0.051046617329120636,
+        0.01222335733473301
+      ],
+      "chunk_p90_kld": [
+        0.09874207526445389,
+        0.112860769033432,
+        0.028909871354699135
+      ],
+      "chunk_top1_agreement": [
+        0.9413489699363708,
+        0.9120234847068787,
+        0.960899293422699
+      ]
+    }
+  },
+  "interpretation": "Absolute q8/q5 cache KLD is nonzero in every chunk and overall mean is about 0.028-0.033, so cache quantization is a real quality/memory tradeoff. q5 has better aggregate PPL than q8 variants but higher overall mean KLD; versus q8K/f16V it is worse in all three chunks, while versus q8KV one chunk is slightly better. Therefore q5 is not a validated improvement. q8KV versus q8K/f16V differences are tiny and inconsistent across chunks; ranking remains unproven. Three chunks reduce but do not eliminate corpus noise, and ctx2048 does not validate long-context compounding.",
+  "paired_chunk_differences": {
+    "q5kv_minus_q8kv_chunk_mean_kld": [
+      -0.0009141154587268829,
+      0.012710031121969223,
+      0.0014284057542681694
+    ],
+    "q5kv_minus_q8k_f16v_chunk_mean_kld": [
+      0.002126544713973999,
+      0.010864082723855972,
+      0.0016588140279054642
+    ],
+    "q8kv_minus_q8k_f16v_chunk_mean_kld": [
+      0.003040660172700882,
+      -0.0018459483981132507,
+      0.00023040827363729477
+    ]
+  }
+}

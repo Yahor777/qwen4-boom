@@ -136,6 +136,9 @@ if ($streamExperts) {
 Write-Output "STARTING_QWEN4_BOOM_FINAL_CANDIDATE profile=$($profile.profile_id) status=$($profile.status)"
 Write-Output "parallel=$Parallel context_per_slot=$ContextPerSlot total_context=$totalContext gpu_layers=$GpuLayers port=$Port threads=$Threads batch=$Batch ubatch=$MicroBatch"
 Write-Output "load_mode=$LoadMode stream_experts=$streamExperts moe_cache_mib=$MoeCacheMiB cache_k=$CacheTypeK cache_v=$CacheTypeV guarded=$(-not $AllowUnguarded)"
+if ($CacheTypeK -ne 'f16' -or $CacheTypeV -ne 'f16') {
+    Write-Output 'cache quantization is a measured memory/quality tradeoff, not production-lossless or RELEASE_GO evidence'
+}
 Write-Output "mtp_mode=$(if ($EnableMtp) { $mtpMode } else { 'disabled' }) spec_n_max=$SpecDraftNMax adaptive=$(-not $DisableAdaptiveMtp)"
 Write-Output 'Accepted-token speed is the only valid generation speed measure; rejected speculative drafts are not output.'
 Write-Output 'This is a guarded diagnostic fallback, not RELEASE_GO. Press Ctrl+C for graceful shutdown.'
