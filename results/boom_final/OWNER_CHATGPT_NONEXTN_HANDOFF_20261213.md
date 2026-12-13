@@ -115,4 +115,4 @@ Do not interpret the diagnostic as release evidence:
 - cloud/T4/Linux measurements are not RX570/Windows proof;
 - q8_0 K / f16 V is a short owner diagnostic setting, not production-lossless quality evidence;
 - no strict 100 tok/s, <=2GiB RAM, <=6GiB VRAM, long-context, concurrency, vision-quality or BF16-noninferiority claim exists;
-- lossless full-density KV arithmetic makes strict 128K/1M context impossible at the current memory caps; any escape requires validated compressed-context evidence or contract revision.
+- full-density KV arithmetic is only an upper bound because production uses 30 recurrent fixed-state layers plus 10 compress_ratio4 QSA attention layers; exact compressed-cache arithmetic is still being revised, so no strict long-context claim or impossibility proof is currently valid.
