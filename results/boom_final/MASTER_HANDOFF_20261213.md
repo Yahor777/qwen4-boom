@@ -61,6 +61,9 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 `
 
 Required build output: `E:\qwen4-boom-build-paced-v9\qwen4-boom-build-info.json` must contain the two patch hashes above and `additional_tree_exact_match=true`. `start.ps1` refuses unversioned binaries.
 
+
+Publication note: exact pushed PR65 HEAD for this checkpoint is `64bc030701bcf2379637943ee0ac69a96e11cba2`. The probe health wait is bounded at 600 seconds by owner release priority; if it times out, record the guard/server logs as failure evidence rather than silently extending the run.
+
 ## Matched A/B commands, cache1024 first
 
 Terminal 1, canonical paced build at the measured 800 MB/s rate:
@@ -87,7 +90,7 @@ cd E:\qwen4-boom-pr65
 python runtime\boom_final\tools\short_generation_probe.py `
   --base-url http://127.0.0.1:9940 `
   --output E:\qwen4-boom-assistant\paced-v9-a800\short_generation.json `
-  --wait-health-seconds 1800 --max-tokens 6
+  --wait-health-seconds 600 --max-tokens 6
 ```
 
 Stop the server with Ctrl+C in terminal 1 only after the probe exits. The probe records both `accepted_output_tokens_per_second_end_to_end` (includes prompt processing/transport wait) and `accepted_output_tokens_per_second_server_decode` (matches the owner `predicted_per_second` diagnostic anchor); do not mix them in A/B comparisons. Then compare the owner working fallback `E:\Qwen4-Boom-Today.cmd` using the same conceptual short request, without editing or overwriting it.
