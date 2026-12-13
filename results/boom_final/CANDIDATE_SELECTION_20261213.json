@@ -1,0 +1,77 @@
+{
+  "schema": "qwen4boom.candidate-selection.v1",
+  "created_utc": "2026-12-13T16:55:00Z",
+  "status": "BEST_USABLE_DIAGNOSTIC_SELECTED__NO_STRICT_RELEASE_GO",
+  "selection_rule": "fixed measured quality plus exact byte/runtime evidence only; no blind stacking of independent gains; cloud T4/Linux measurements are diagnostic only and never RX570 target proof",
+  "best_usable_diagnostic": {
+    "candidate": "production q3d6 hybrid PLE-optimized GGUF plus exact rollup-v9 runtime",
+    "model_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "model_bytes": 19147716088,
+    "complete_package_bytes_including_vision": 19761910616,
+    "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+    "canonical_llama_cpp": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+    "canonical_patch_sha256": "783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
+    "rollup_v9_patch_sha256": "8b4d48459ff9a0c8e1f9636e7ec4daaefd4f3fcf1c1abf058d6e3db798e6e4a2",
+    "owner_rx570_anchor": {
+      "config": "cache1024MiB,c512,b2,ub2,q8_0K/f16V,no vision,800MB/s pacer",
+      "accepted_output_tokens": 6,
+      "predicted_per_second": 2.03147,
+      "rss_bytes": 744017920,
+      "private_commit_bytes": 4300607488,
+      "gpu_delta_bytes": 2969415680,
+      "physical_ssd_peak_bytes_per_s": 648376479,
+      "quality_smoke": "correct short answer containing Paris",
+      "boundary": "real target diagnostic only; not memory-gate proof because private commit is not resident RAM and cache quantization is not production-lossless"
+    },
+    "usable_evidence": [
+      "owner/RX570 older high-RSS mmap smoke produced coherent text, Python, Russian, Polish and vision-color smoke outputs",
+      "exact v9 Linux Vulkan compile passed",
+      "v9 IO coverage audit found all runtime GGUF/PLE/MoE reads centrally paced/accounted except intentional mmap cold-load traffic",
+      "complete GGUF and vision are downloadable with deterministic sha256 verification"
+    ]
+  },
+  "strict_release_candidate": {
+    "candidate": null,
+    "reason": "no measured candidate satisfies simultaneous accepted-token speed, attributable RAM, VRAM, CPU, SSD, context/concurrency and BF16-like quality gates; do not claim release GO"
+  },
+  "component_candidates": {
+    "split_head_prefix65536_q4low": {
+      "status": "strongest validated component optimization; diagnostic not canonical fallback yet",
+      "downstream_mean_kld_delta": 0.00026,
+      "scan_saving_bytes_per_token": 46792640,
+      "production_shape_split_gguf_sha256": "21eabc85b52542422000d471395aaec402cf3beb73f8112fd77a6c5cdb377ce3",
+      "production_shape_split_gguf_bytes": 19100923448,
+      "structural_verification": "841 non-output payloads byte-identical, KV equal, one-token CPU stdout equal",
+      "remaining_gates": [
+        "matched owner/RX570 speed and memory A/B",
+        "Windows compile/runtime execution",
+        "fresh original-BF16 teacher quality confirmation if promoted beyond requant diagnostic"
+      ]
+    },
+    "dense_mixed_precision_combinations": {
+      "status": "quality-worker active; not selected",
+      "single_group_potential_bytes_per_token": 205000000,
+      "boundary": "single-group attribution only; combinations must be measured before any stacking"
+    },
+    "expert_tensorwise_lowbit": {
+      "status": "CLOSED_NEGATIVE",
+      "evidence_sha256": "49a6725151292abadfb8e8198bb5c7a6c7de4e1f7f992e5b31d6a6ab093dd411",
+      "all_q2_mean_kld_delta": 0.27538,
+      "guq2_dnq3_mean_kld_delta": 0.16834,
+      "decision": "catastrophic downstream quality; do not integrate q2/iq1/iq2 static expert requantization"
+    },
+    "ngram_equal_ubatch": {
+      "status": "diagnostic only; exact under batch-invariant MM but small workload-dependent upside; not canonical"
+    },
+    "expert_stream_pipeline_qd2": {
+      "status": "optional owner A/B arm only; changes utilization, not compulsory expert bytes or strict feasibility"
+    }
+  },
+  "negative_boundaries": [
+    "routed-expert tensorwise lowbit is closed downstream",
+    "cross-expert sharing/low-rank compression is measured dead",
+    "tested compact student scale is closed as gate-quality path",
+    "cache scaling is a practical lever but not strict proof",
+    "opaque Devin Review/Octopus infrastructure is not validation evidence"
+  ]
+}

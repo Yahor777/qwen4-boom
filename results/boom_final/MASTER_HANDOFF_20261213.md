@@ -2,6 +2,8 @@
 
 Status: diagnostic short generation is real on owner RX570, but there is no GO. The measured result is 6 accepted output tokens at 2.03147 tok/s in a short single request, about 49.23x below the 100 tok/s gate. RAM/context/quality/concurrency remain unproven. Preserve the working owner runtime and model files; do not overwrite them.
 
+Candidate selection matrix: `results/boom_final/CANDIDATE_SELECTION_20261213.json` sha256 `a9781ee41fdf8415a1ccbb9b6e9256afd0b2be63271e7507b105641a99e5ac5d`. It selects the production q3d6 model plus exact v9 runtime as the best usable diagnostic, selects no strict release candidate, and records component statuses without blind stacking.
+
 ## Actual measured anchor
 
 Owner evidence `results/boom_final/OWNER_PACER_TARGET_EVIDENCE_V1.json` and copied PR comments under `results/boom_final/owner_target_handoff_20261213/`:
