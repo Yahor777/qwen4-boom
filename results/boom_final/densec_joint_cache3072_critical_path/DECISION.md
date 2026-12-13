@@ -1,6 +1,6 @@
 # DECISION: denseC-splithead joint vs production fallback, cache3072 nospec critical path
 
-Статус: **DIAGNOSTIC ONLY / FAIL как speed lever в nospec critical path**. Это не RX570 proof и не quality proof.
+Статус: **BASELINE-MISMATCHED / NON-OWNER-CONTROL**. Этот результат valid only as denseC-vs-`release-20261212-a` finalcandidate, **not** denseC-vs-immutable-owner-fallback. Owner fallback corrected by coordinator is `boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf` sha256 `1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1`; corrected measurement is reported separately. Ниже сохранён diagnostic-only результат denseC-vs-finalcandidate, не RX570 proof и не quality proof.
 
 ## Гипотеза и вопрос
 

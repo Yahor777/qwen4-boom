@@ -358,7 +358,7 @@ def main():
             "cpu_reference_compatible": CPU_REFERENCE_COMPATIBLE_ENV,
             "exact_controls": EXACT_ENV if args.exact_controls else {},
             "inherited_diagnostic_env": {k: os.environ.get(k) for k in (
-                "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ", "LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH",
+                "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ", "LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH", "LLAMA_BOOM_MOE_HOST_TIER_MIB",
                 "GGML_VK_PERF_LOGGER", "GGML_VK_PERF_LOGGER_CONCURRENT", "GGML_VK_PERF_LOGGER_FREQUENCY",
             ) if os.environ.get(k) is not None},
         },
