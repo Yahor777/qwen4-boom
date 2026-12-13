@@ -1,0 +1,30 @@
+{
+ "artifact": "TIERED_HOST_DEVICE_CACHE_DESIGN.json",
+ "scope": "correctness-exact two-tier host+device expert cache design review; bounded, no implementation",
+ "core_verdict": "YES - this is a REAL SSD-byte reduction mechanism, not merely a latency trade: a host-tier hit serves identical payload bytes from RAM instead of re-reading SSD, and the SSD budget counts only physical device reads. PCIe traffic is NOT part of the SSD contract. effectively enlarges cache capacity beyond the 6GiB VRAM ceiling using the separate RAM budget",
+ "exactness": "trivially exact - payload bytes are byte-identical copies; placement is orthogonal to content. no quality interaction whatsoever. cache key semantics unchanged",
+ "byte_accounting_exact": {
+  "ssd_bytes_avoided": "exactly the bytes of hits served from host tier that would otherwise have been device-cache misses requiring SSD reads. measurable per-token as host_hit_count x payload - directly comparable against the 14MB/token budget",
+  "pcie_bytes_added": "equal volume to host-hit bytes (plus zero additional - same upload path as SSD-sourced data through the same staging). PCIe gen3 x16 ~12GB/s real vs NVMe random reads - host-hit latency is comparable or BETTER than the SSD read it replaces, so this is not even a latency trade in the typical case; it is latency-neutral-to-positive AND byte-reducing. the true cost is RAM capacity only",
+  "ram_attribution": "host tier memory is fully attributable resident anonymous memory (pinned or pageable); counts strictly inside the <=2GiB total RAM contract alongside context/compute/dense-host residuals - it does not get a separate allowance"
+ },
+ "owner_gate_arithmetic": {
+  "slot_math": "expert payload ~1.35MiB/slot. each 100MiB of RAM headroom = ~74 additional slots. meaningful capacity shift needs hundreds of slots: 512MiB host tier ~379 slots vs device cache1024 ~795 slots - a ~48% capacity increase IF half a GiB of RAM headroom actually exists",
+  "headroom_reality": "the <=2GiB contract is total and already carries runtime allocations, context, compute buffers and any host-placed dense residuals. realistic headroom after those is likely a few hundred MiB at most and must be measured on owner shape not assumed - the entire mechanism value scales linearly with that measurement. if headroom <200MiB the slot gain (~150 slots, <20%) is marginal against eviction-churn statistics",
+  "hit_rate_dependency": "byte reduction = marginal hit-rate gain x miss traffic; with CRF frequency eviction the marginal value of added capacity depends on the reuse-tail shape - exactly what speed worker sweep hit-rate curves measure. design can be evaluated arithmetically from existing sweep data once hit-rate-vs-capacity slope is known: slope x added slots = expected hit gain"
+ },
+ "tier_policy": "natural design: device eviction victim DEMOTED to host tier instead of dropped; host victim dropped. demotion itself costs nothing (device->host copy is PCIe-down, or better: keep the original staged read in host memory before upload - zero-copy population if the stream stage buffer slice is retained, avoiding a second transfer entirely). promotion on host hit: serve directly through staging without reinsertion, or reinsert device - policy detail, correctness-neutral",
+ "interactions": {
+  "parallel_read": "orthogonal - parallel read accelerates SSD miss path; host hits bypass file reads entirely. no conflict",
+  "pacer_ledger": "host-hit path issues NO read syscalls - correctly absent from SSD accounting automatically. no pacing interaction; ledger attribution stays exact without modification. stats need one added counter pair (host_hits/host_bytes) for attribution honesty",
+  "pinned_memory": "pinned host tier adds driver-pinning cost and reduces pageable flexibility; pageable tiers risk eviction pressure - recommend pageable first for diagnostic, pinned only if transfer overhead measurable"
+ },
+ "patch_estimate": "moderate, single-file dominant: llama-moe-cache.cpp host slot map + demote-on-evict + host-hit serve path + stats ~250-400 lines; zero changes in kernels/graph/loader; env-gated LLAMA_BOOM_EXPERT_CACHE_HOST_MIB default 0. compile-safe incremental validation identical to prior patches",
+ "honest_limits": [
+  "mechanism converts RAM headroom into SSD-byte reduction at fixed conversion rate; it does not create capacity",
+  "if quality-lane factorization lands, payload per slot shrinks and the same RAM buys proportionally more slots - mechanisms multiply favorably",
+  "does nothing for the compulsory first-touch floor; only eviction-churn misses are reducible"
+ ],
+ "recommendation": "implementable in one bounded lane when prioritized; before implementation, extract hit-rate-vs-capacity slope from speed worker cache1024/2048/3072 sweep to predict gain per GiB - if slope is shallow, mechanism is not worth the RAM",
+ "limitations": "static design review; no measurement duplication; RAM headroom on owner shape unknown"
+}
