@@ -1,0 +1,54 @@
+{
+ "schema": "qwen4-boom.output-head-methodology-audit.v1",
+ "date": "2026-12-13",
+ "auditor": "devin2 quality lane",
+ "target": "OUTPUT_HEAD_FRONTIER.json + eval/train scripts @ PR65 539b057",
+ "verdict_summary": "methodology fundamentally sound within bounded-screen scope; frequency-tier effect is real in-screen (properly isolated by random control); but headline KLD improvement is substantially a composition artifact of hot-target positions, missing the segment decomposition that determines downstream value; runtime implementability of mixed-tier is a structural blocker not yet costed",
+ "strengths": [
+  "implementation-accurate ggml dequant via libggml \u2014 real quantization, not proxy",
+  "random-tier equal-byte control present and correctly isolates frequency allocation effect",
+  "exact control tautology explicitly acknowledged",
+  "qlog alignment bug detected and fixed before measurement (clipped uint16 mismatch)",
+  "honest ledger framing: output head reduction is only 7-10% of dense scan, fraction-of-needed 0.6-0.87 even at zero cost"
+ ],
+ "concerns_ordered": [
+  {
+   "id": "OH1-composition-artifact",
+   "severity": "high",
+   "detail": "freqtier KLD improvement is concentrated by construction in positions whose target falls in hot rows (exact-Q5 \u2192 near-zero divergence there); cold-target positions get uniform-q3 divergence unchanged. p50 0.0017 vs mean 0.0149 vs p90 0.048 confirms extreme skew. Aggregate mean KLD 0.015 vs uniform 0.044 OVERSTATES the functional improvement for generation quality: cold-token positions (rare words, non-English morphology \u2014 the program's documented weak tail) see zero improvement. REQUIRED: per-segment KLD/PPL decomposition hot-target vs cold-target positions before any value claim; prediction: hot-segment ~0.001-0.005, cold-segment \u2248 uniform 0.04+"
+  },
+  {
+   "id": "OH2-runtime-implementability",
+   "severity": "high",
+   "detail": "mixed q3/q5 tiered head cannot be a single ggml tensor (uniform type per tensor required). Runtime implementation needs two tensors + gather logic \u2014 nontrivial surgery in llama.cpp output path, with real compute cost of row-indexed gather at every token. Byte ledger omits index/permutation metadata (~248K rows x 2-4B = 0.5-1MB) \u2014 small but nonzero; more importantly the gather/dequant mixed-kernel cost is unmeasured. Until implemented, tier benefits are paper-only; uniform q3/q4 numbers ARE implementable today"
+  },
+  {
+   "id": "OH3-top1-stagnation",
+   "severity": "medium",
+   "detail": "top1 target agreement barely moves (uniform 0.618 vs tier 0.625 vs exact 0.632 implied) while KLD improves 3x \u2014 most KLD gain comes from sharpening hot-row logits, not correcting argmax errors. Generation-relevant quality (argmax/sampling behavior) improves far less than distribution-fidelity metrics suggest"
+  },
+  {
+   "id": "OH4-uncertainty-reporting",
+   "severity": "medium",
+   "detail": "kld_se/nll_se computed in evaluate_matrix but absent from pareto_rows; rows within documents correlated \u2014 naive SE understates true uncertainty; effect sizes large enough that significance survives, but document-clustered SE should be reported for rigor"
+  },
+  {
+   "id": "OH5-frequency-generalization",
+   "severity": "medium",
+   "detail": "validation target mass in top4096 = 0.64 means 36% of validation targets are cold \u2014 and val/train are same-corpus-family. Cross-domain frequency transfer untested: math/code/tool frequency profiles differ; tier optimized on mixed corpus may mistune per-domain. Rare-tail pattern of program predicts polish/russian cold-row mass higher than english"
+  },
+  {
+   "id": "OH6-baseline-frame",
+   "severity": "low",
+   "detail": "teacher is Q5-dequantized production head \u2014 degradation measured relative to already-lossy baseline, compounding invisible; acceptable for internal screen correctly labeled, but any downstream comparison must use same Q5 teacher for consistency"
+  }
+ ],
+ "downstream_verification_protocol": {
+  "design": "in-place GGUF tensor surgery on copy (proven technique from PLE ablation), patched integration runtime, paired teacher-KLD harness identical to active-candidate replication protocol",
+  "implementable_now_arm": "uniform q3_K and q4_K output head replacement \u2014 measure downstream KLD/PPL delta vs unmodified candidate on 6-domain val docs (doc001/007/011/017/023/029), same runtime, same teacher logits already cached where possible",
+  "tiered_arm_blocker": "H2048/H4096/H16384 tiered variants CANNOT be downstream-tested until runtime supports split output tensors; DO NOT attempt fake validation via uniform-type approximation \u2014 instead: (a) implement split-tensor output path first, costed; or (b) QAT-distill tier behavior INTO a uniform-quantized head and test that (tests distillability not tiering)",
+  "controls": "equal-byte random-tier and uniform controls mandatory in same harness; per-domain tails reported; document-level split preserved; no test-set touch",
+  "decision_rule": "output-head quantization only worth integration if downstream KLD delta < 0.01 mean added (10% of total quality budget) AND implementable bytes actually materialize in packed package; given output head is only 7-10% of dense scan, this lever cannot close gates regardless \u2014 value is incremental not decisive"
+ },
+ "bottom_line": "sound bounded screen, real but compositionally-inflated frequency effect; uniform q3/q4 implementable today with honest small quality cost; tiered variants blocked on runtime surgery; even perfect output-head compression is a minor lever (7-10% dense scan) \u2014 correctly framed in artifact, should not be over-prioritized"
+}
