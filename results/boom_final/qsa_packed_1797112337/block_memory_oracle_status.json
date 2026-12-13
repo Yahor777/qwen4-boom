@@ -1,0 +1,19 @@
+{
+ "artifact": "block-memory attention oracle evaluation lane - status report",
+ "status": "BLOCKED_CAPTURES_UNAVAILABLE_LOCALLY",
+ "blocking_facts": {
+  "local_vm": "NO aligned actual Q/K/V captures exist on this VM: pre-restart captures lived in /tmp (wiped by VM restart); results tree contains only derived screening statistics computed on SYNTHETIC random data (captured_kvq_screen_2048.json checkpoint_label synthetic-qwen4exp-random-topk2048-f32) - not actual model captures, unusable for this lane",
+  "coordinator_vm": "the only candidate actual captures (K/V layers 3/7/11 at ctx2048, qsa_qcur retry at ctx512) reside on coordinator VM and are MISALIGNED per crosslayer_capture_protocol_audit.json: different context lengths, different runs, and unresolved pre/post-hadamard rot inconsistency between Kcur (pre-rot) and qsa_qcur (post-rot) capture stages",
+  "lane_constraints_honored": "no downloads performed, no repeated capture performed, no implementation written beyond the analysis evaluator template"
+ },
+ "evaluator_template": {
+  "path": "results/boom_final/qsa_packed_1797112337/block_memory_oracle_eval.py",
+  "sha256": "895636787f20ba9225406487d81caae89cfddbc204950ee3171f2fb18855f659",
+  "note": "analysis-only template implementing exactly the owner-specified oracle math (128-token blocks, mu/rho upper logit bound, U/(Z_ret+U) omitted mass, 2 max||v|| error bound); ready for in-place execution on any VM holding aligned captures"
+ },
+ "unblock_condition": "coordinator (or any holder of aligned same-run same-ctx rot-consistent Kcur/Vcur/qsa_qcur captures) runs the evaluator in place, or transfers a small aligned capture subset (a few MB per layer at ctx2048 covers 16 blocks - sufficient for tightness measurement)",
+ "unit_correction": {
+  "previous": "166.8MiB x 100 tok/s logical rate",
+  "corrected": "166.8 x 2^20 x 100 = 17,490,227,200 B/s = 17.4902 GB/s logical (not 16.7GB/s) - correction propagated"
+ }
+}

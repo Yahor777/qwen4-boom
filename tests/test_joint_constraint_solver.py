@@ -92,3 +92,9 @@ def test_calibrated_current_nonmatmul_floor_leaves_no_solver_survivors_after_val
     counts = solver.survivor_counts_replacing_fixed_other(summary, 7_485_968)
     assert counts == {"70pct_2ms_other": 0, "60pct_2ms_other": 0, "70pct_8ms_other": 0}
 
+def test_overlap_corrected_nonmatmul_floor_still_leaves_no_solver_survivors():
+    rows = solver.evaluate_grid()
+    summary = solver.summarize(rows)
+    counts = solver.survivor_counts_replacing_fixed_other(summary, 5_927_440)
+    assert counts == {"70pct_2ms_other": 0, "60pct_2ms_other": 0, "70pct_8ms_other": 0}
+

@@ -1,0 +1,23 @@
+{
+ "artifact": "block-memory oracle decision",
+ "decision": "MEASURED NEGATIVE for oracle-as-certificate; MIXED for oracle-as-heuristic",
+ "key_findings": [
+  "owner-specified mu/rho upper bound is VALID (100% bound_valid all layers/keeps, synthetic regression PASS, negatives reject malformed/out-of-range) but VACUOUS on real production captures: mass_bound ~= 1.0 everywhere, tightness ratio 500-29000x too loose - no useful pruning certificate exists at block128 on this data",
+  "exact (uncertified) omitted mass IS moderately small for top-8-of-16 selection: mean 2.5-3.5%, p90 7-8.5% across layers 3/19/39; top-12 mean 0.7-1.1% - block-level attention concentration exists but cannot be certified by the bound",
+  "actual value error tracks exact mass: keep8 mean err 0.077-0.19 growing with depth (layer39 worst), keep4 0.24-0.83 - quality relevance uncertain without downstream evaluation, and error bound (25-42) is vacuous vs actual (~0.1)",
+  "cost model positive: block summaries cost 0.79% of full key scan bytes per layer at ctx2048 - selection is cheap; the failure is certification tightness not cost",
+  "full-vs-sparse distinction: these are single-layer operator measurements on prefill record1, not model-level end-to-end attention; compounding across 10 full-attention layers unmeasured"
+ ],
+ "p0_audit_compliance": {
+  "query_positions": "nonempty causal 64 positions (4 late per block x 16 blocks) inclusive current token",
+  "vmax": "max row L2 norm",
+  "gqa": "h//8 mapping 16q->2kv heads",
+  "validation": "fail-closed shape/dtype/range/finite checks",
+  "regression": "synthetic ctx2048 PASS nonempty + malformed/out-of-range negatives PASS"
+ },
+ "hashes": {
+  "eval_source_sha256": "3f331f11e291e3dd533293115f26930e6d1dbdfd875e8417bcc8a47844606c3e",
+  "results_sha256": "3487ac69a782e4bca28b75054d6e2990699bc524e3337fd496cc7adec2891bf4"
+ },
+ "implications": "no exactness certificate path for block-memory attention at block128 without fundamentally tighter bounds (e.g. per-block max-logit exact or multi-centroid blocks); heuristic top-block selection has nonzero but uncertified quality risk; does not change bounded NO-GO"
+}

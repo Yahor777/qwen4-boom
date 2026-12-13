@@ -1,0 +1,127 @@
+{
+ "schema": "qwen4boom.phrase-block-memory-research-lane.v1",
+ "created_utc": "2026-12-13T10:31:24Z",
+ "status": "EXPLORATORY_OWNER_ARITHMETIC_PLUS_ORACLE_SCREEN__NO_MODEL_CLAIM_NO_PRODUCTION_GO",
+ "source": "owner math continuation 2026-12-13 plus coordinator independent arithmetic checks; raw synthetic prototype/traces not independently re-executed here",
+ "literal_phrase_address_memory": {
+  "owner_reported_prototype": {
+   "record_format": "uint64 bigram records from 18-bit token IDs and 20-bit positions; sealed runs16384 pairs",
+   "persistent_array_bytes_ten_synthetic_1Mi_histories": 124518400,
+   "tests": "192/192 against brute force including boundary append/isolation; worst-case1048575 candidates",
+   "limitations": [
+    "CPU prototype not target performance",
+    "append currently copies",
+    "semantic retrieval not demonstrated"
+   ]
+  },
+  "interpretation": "exact literal retrieval evidence only; no semantic/generalization evidence"
+ },
+ "block_memory_representation": {
+  "independently_reproduced_arithmetic": {
+   "bytes_per_128_token_block": 1220,
+   "latent_bytes_10x1Mi": 99942400,
+   "original_ids_plus_bigram_index_bytes_10x1Mi_owner_reported": 125829040,
+   "original_ids_plus_bigram_index_average_bytes_per_token": 11.999992370605469,
+   "independent_q4_kv_last4096_each_sequence_10_attention_layers_bytes": 235929600,
+   "package_bytes": 5122789720,
+   "host_bytes": 1369527192,
+   "gpu_bytes_with_545p5521MiB_buffer": 2884576619,
+   "gpu_bytes_with_675p6114MiB_decode_buffer": 3020953679,
+   "gpu_gib_with_675p6114MiB_decode_buffer": 2.813482358461618,
+   "gpu_bytes_with_2011p3333MiB_prefill_buffer": 4421559606,
+   "gpu_gib_with_2011p3333MiB_prefill_buffer": 4.117898276430369,
+   "scan_bytes_per_output_owner_reported": 1197346228,
+   "scan_ms_excluding_other_at_70pct_156p8GBs": 7.636136658163265,
+   "scan_ms_excluding_other_at_60pct_134p4GBs": 8.908826101190476,
+   "scan_plus_2ms_ms": {
+    "70pct": 9.636136658163265,
+    "60pct": 10.908826101190476
+   }
+  },
+  "package_composition_independently_verified": "800000000 core +147456000 bank +32000000 reader +297066656 inactive +3232072536 PLE +614194528 vision =5122789720",
+  "host_composition_independently_verified": "inactive+vision+PLE index+256MiB reserve+owner-reported125829040 IDs/bigram =1369527112; the 80-byte difference from exactly12B/token is metadata/rounding not independently reconstructed",
+  "gpu_composition_independently_verified": "core+bank+reader+256MiB reserve+64MiB scratch+latents+independent q4 KV last4096+SSM states+compute buffer; 545.5521MiB buffer reproduces owner GPU within integer rounding",
+  "unverified_or_unspecified": [
+   "scan byte decomposition is owner-reported and not fully reconstructable from the terse representation",
+   "reader compute/quality",
+   "latent semantic quality",
+   "2ms other",
+   "core800MB quality",
+   "prefill cost/TTFT",
+   "CPU core enforcement",
+   "PCIe/launch/SSD behavior"
+  ],
+  "flop_warning": "replaying512 tokens through even50M active reader is51.2GFLOPs or10.04ms nominal RX570, so latent precomputation/no full replay is mandatory"
+ },
+ "routing_locality_evidence": {
+  "owner_reported_mct1_traces": "3 held traces at 1abe64a7,111 complete rounds each; balanced group map trained only on code with3000 swaps/layer seeds42/73/111",
+  "active_groups": {
+   "8_groups": {
+    "random_mean": [
+     5.305,
+     5.307,
+     5.271
+    ],
+    "optimized": [
+     2.43,
+     4.822,
+     5.194
+    ],
+    "worst_heldout": 8
+   },
+   "4_groups": {
+    "random_mean": [
+     3.61,
+     3.621,
+     3.612
+    ],
+    "optimized": [
+     1.65,
+     3.367,
+     3.55
+    ],
+    "worst_heldout": 4
+   }
+  },
+  "coordinator_interpretation": "training locality gain cannot be counted; worst-case heldout remains full group width, so strict memory/time worst-case design cannot claim the optimized mean as a reduction"
+ },
+ "grouped_shared_bank_grid_owner_reported": {
+  "grid": "432 configs/core600/800/1000MB, groups1/2/4/8/16/32, width256..4096, local window1024/2048/4096, 545.55MiB extra buffer",
+  "conditional_counts": {
+   "70pct_2ms": 65,
+   "60pct_2ms": 28,
+   "70pct_4ms": 9,
+   "70pct_8ms": 0
+  },
+  "core800_window4096": "only7 at70%/2ms,max total basis width1024,zero60%/2ms",
+  "actual_1Mi_buffer_sensitivity_counts": {
+   "70pct_2ms": 64,
+   "60pct_2ms": 28,
+   "70pct_4ms": 9,
+   "70pct_8ms": 0
+  },
+  "status": "arithmetic-only counts; quality family subsequently oracle-screened below"
+ },
+ "oracle_screen_results": {
+  "shared_nonlinear_bank": {
+   "artifact": "results/devin2/cascade/SHARED_NONLINEAR_BANK_ORACLE.json",
+   "sha256": "bbce8201137cd9b08618843b453539bbdeffe5f66fcff535415885191680ead5",
+   "verdict": "oracle-level tested-family closure: CP rank64 train relL2sq0.4197, heldout1.4134 vs trivial baseline0.93; nonlinear approximately linear control1.3473; structural CP correlation0.03-0.05 instead of required ~1",
+   "scope": "layer0/top-frequency/rank64 local reconstruction; does not prove retrained architecture impossible, but removes quality support for the arithmetic shared-bank witness"
+  },
+  "block_memory_certificate": {
+   "artifact": "results/boom_final/qsa_packed_1797112337/block_memory_oracle_results.json",
+   "sha256": "3487ac69a782e4bca28b75054d6e2990699bc524e3337fd496cc7adec2891bf4",
+   "verdict": "bound mathematically valid but vacuous on production captures: mass bound approximately1, tightness hundreds-to-tens-of-thousands too loose; no exactness certificate at block128",
+   "heuristic_signal": "top8/16 exact omitted mass mean about2.5-3.5%, p90 about7-8.5%; top12 mean about1%; actual value error0.077-0.19 at keep8 growing with depth; summaries0.79% of full scan bytes",
+   "scope": "single-layer operator pilot on layers3/19/39 at ctx2048, no compounding/downstream measurement"
+  }
+ },
+ "coordinator_decision": "keep as separate negative/ heuristic research ledger only. No shared-bank or block-memory production candidate is promoted. Any revival requires structural support first and exact downstream evidence; no training restart justified.",
+ "corrections_applied": {
+  "expert_stream_unit": "166.8MiB*100=17.4902GB/s logical, not16.7GB/s",
+  "q4_q8_wording": "q4 worse than q8 is empirical in tested measurements, not a theorem",
+  "ring_wording": "exact position-aware ring is not necessarily information loss if dependencies are reconstructable; current implementation is not proven exact",
+  "nonmatmul_overlap": "raw addition of measured nonmatmul and scan bytes can double-count recurrent/attention traffic; solver now reports an upper-overlap correction subtracting those categories and still finds zero arithmetic survivors"
+ }
+}

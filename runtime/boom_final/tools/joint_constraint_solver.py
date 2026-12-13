@@ -371,6 +371,17 @@ def extended_summary(rows, summary):
             "survivor_counts_if_after_validated_direct_fusion_estimate": survivor_counts_replacing_fixed_other(summary, 7_485_968),
             "witness_times_ns_if_current_measured": witness_times_replacing_fixed_other(witness, 7_993_776),
             "witness_times_ns_if_after_validated_direct_fusion_estimate": witness_times_replacing_fixed_other(witness, 7_485_968),
+            "maximal_overlap_correction": {
+                "subtracted_category_floor_ns": {
+                    "recurrent_state": 986_720,
+                    "attention_or_sparse_index": 571_808,
+                    "validated_direct_fusion_estimate": 507_808,
+                },
+                "additional_nonmatmul_ns_after_subtraction": 5_927_440,
+                "meaning": "upper overlap correction: remove the whole measured recurrent-state and attention/sparse-index categories before adding scan bytes because those scan bytes are already represented in the owner scan formula; still leaves zero solver survivors",
+                "survivor_counts": survivor_counts_replacing_fixed_other(summary, 5_927_440),
+                "witness_times_ns": witness_times_replacing_fixed_other(witness, 5_927_440),
+            },
         },
         "accepted_yield_sensitivity": {
             "meaning": "minimum accepted-token yield required even under ideal serial scan timing, before omitted compute/PCIe/SSD terms",

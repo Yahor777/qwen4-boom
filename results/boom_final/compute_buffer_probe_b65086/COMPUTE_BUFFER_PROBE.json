@@ -83,9 +83,45 @@
    "stderr_file": "c1048576_b1.stderr",
    "stderr_sha256": "5c8a273ddad60347e22b7994ef25dfaa1d01a877585260ea6f3450bd3526d9e5",
    "rc": 0
+  },
+  {
+   "context": 4096,
+   "batch": 1,
+   "ubatch": 1,
+   "compute_buffer_mib": 2.75,
+   "attention_kv_buffer_mib": 80.0,
+   "indexer_kv_buffer_mib": 12.5,
+   "recurrent_rs_buffer_mib": 63.09,
+   "maximum_rss_kib": 19449184,
+   "stderr_file": "c4096_b1.stderr",
+   "stderr_sha256": "859bf01e254c3c94885800bb20fbf3bd89ccf03b9853ab36410a6745f733e8c0",
+   "rc": 0
+  },
+  {
+   "context": 131072,
+   "batch": 1,
+   "ubatch": 1,
+   "compute_buffer_mib": 84.5489,
+   "attention_kv_buffer_mib": 2560.0,
+   "indexer_kv_buffer_mib": 400.0,
+   "recurrent_rs_buffer_mib": 63.09,
+   "maximum_rss_kib": 22389128,
+   "stderr_file": "c131072_b1.stderr",
+   "stderr_sha256": "e82b93485b305df264a2d0c2904d5f90d0e2cc8f1200ce5b1b265b6e8e30dd14",
+   "rc": 0
   }
  ],
  "interpretation": "compute buffer depends strongly on batch/ubatch and context. With default batch2048/ubatch512 it is 518-546MiB at 32-128Ki and 2011.33MiB at 1Mi. With batch/ubatch1 decode-shape reservation it is only 21.22MiB at32Ki but still675.61MiB at1Mi, showing context-dependent sparse-attention/indexer scratch scaling separate from output-logit/prefill batch memory. Measured for current production graph on CPU Linux; not a universal lower bound for redesigned compact architectures.",
  "boundary": "single short prompt, cloud CPU diagnostic; batch/ubatch1 rows isolate decode-shape scratch but do not represent fast prefill/TTFT; not target hardware, not peak VRAM, not acceptance evidence",
- "updated_utc": "2026-12-13T10:13:33Z"
+ "updated_utc": "2026-12-13T10:32:01Z",
+ "batch1_decode_shape_linear_fit": {
+  "points_mib": {
+   "4096": 2.75,
+   "32768": 21.2207,
+   "131072": 84.5489,
+   "1048576": 675.6114
+  },
+  "approximate_slope_mib_per_context_token": 0.000644,
+  "interpretation": "near-linear context-dependent scratch after removing prefill batch/output-logit memory; descriptive over four current-graph points, not asymptotic proof"
+ }
 }
