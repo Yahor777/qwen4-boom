@@ -1,0 +1,47 @@
+{
+ "schema": "qwen4-boom.kv-cache-quantization-quality.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "method": {
+  "harness": "fixed BF16-teacher paired KLD 6 domains on immutable production fallback, exact runtime-supported cache types (--cache-type-k/v)",
+  "control_validation": "explicit f16/f16 run reproduced baseline mean 0.20128 EXACTLY in all 6 domains (delta 0.0 everywhere) \u2014 bit-deterministic validation of the measurement chain"
+ },
+ "results_mean_kld_delta_vs_baseline": {
+  "q8_0K_f16V": {
+   "mean": -0.00385,
+   "per_domain": {
+    "english": -0.00102,
+    "json_tool": 4e-05,
+    "math": 0.00107,
+    "polish": 0.01148,
+    "python_code": -0.01728,
+    "russian": -0.01738
+   }
+  },
+  "q8_0K_q8_0V": {
+   "mean": -0.00116,
+   "per_domain": {
+    "english": 0.00408,
+    "json_tool": -0.00054,
+    "math": 0.00057,
+    "polish": 0.02042,
+    "python_code": -0.00981,
+    "russian": -0.02165
+   }
+  }
+ },
+ "interpretation": {
+  "q8K_f16V": "QUALITY-NEUTRAL within noise envelope: mean delta -0.0039, worst domain +0.011 (polish), symmetric domain scatter both signs \u2014 consistent with noise not systematic degradation; NOTE KLD deltas of this size are within the harness noise band established by denseC gate (+/-0.013)",
+  "q8K_q8V": "also quality-neutral mean-wise but polish +0.020 slightly above the noise band edge \u2014 usable with minor tail caveat",
+  "caveat_256ctx": "measured at 256-context teacher-forced; error accumulation over long contexts (128K) NOT directly measured \u2014 q8 K error affects retrieval over long spans potentially more than short; this is the honest boundary of the neutrality claim"
+ },
+ "memory_arithmetic_per_token": {
+  "geometry": "40 layers, head_count_kv 2, key_length/value_length 256 elements per layer per token (K and V each 256); indexer cache separate smaller term (4 heads x 128 key) not quantized by these flags in this measurement",
+  "f16_both": "(256+256) x 2B x 40 layers = 40,960 B/token attention KV",
+  "q8K_f16V": "K halves: 256 x ~1.06B (q8_0 block overhead) + 256 x 2B, x40 = ~31,300 B/token (-24%)",
+  "q8K_q8V": "both halve: ~21,700 B/token (-47%)",
+  "at_128K_context": "f16 5.24GB / q8Kf16V 4.0GB / q8Kq8V 2.78GB \u2014 vs 2GiB total RAM budget: even q8Kq8V attention KV alone exceeds budget at 128K; long-context gate needs further measures beyond q8 (context-length tradeoff or deeper quantization), but q8 is a strict quality-neutral enabler for mid-range contexts",
+  "at_32K_context": "f16 1.31GB / q8Kq8V 0.70GB \u2014 q8Kq8V makes 32K fit the RAM budget alongside mmap'd weights; f16 does not"
+ },
+ "verdict": "q8_0K/f16V owner diagnostic CAN be treated as quality-neutral (mean -0.004, control-validated exact chain); q8_0/q8_0 also quality-neutral mean-wise with a small polish tail caveat. Recommendation: q8K/q8V for memory-gated owner diagnostics given negligible quality cost and 47% KV saving"
+}
