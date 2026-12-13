@@ -2,6 +2,7 @@ param(
     [string]$LlamaCppDir = "E:\qwen4-boom-llama.cpp-stream-worktree",
     [string]$BuildDir = "E:\qwen4-boom-llama.cpp-build-stream-avx2",
     [string]$PatchPath = "$PSScriptRoot/runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+    [string]$ExpectedPatchSha256 = '783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71',
     [int]$Jobs = 4,
     [switch]$CpuOnly,
     [switch]$StockRuntime,
@@ -21,6 +22,9 @@ $PinnedSha = '59b716523f1ba73be12a9f0f51eb4c072b7fa523'
 $patchSha256 = $null
 if (Test-Path $PatchPath) {
     $patchSha256 = (Get-FileHash -Algorithm SHA256 $PatchPath).Hash.ToLowerInvariant()
+    if (-not $StockRuntime -and $patchSha256 -ne $ExpectedPatchSha256.ToLowerInvariant()) {
+        throw "Runtime patch sha256 mismatch: expected $ExpectedPatchSha256, got $patchSha256. Refusing to build an unverified runtime patch."
+    }
 }
 
 function Invoke-Checked {

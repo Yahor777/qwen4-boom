@@ -67,7 +67,7 @@ Windows/RX570 guarded fallback:
 4. Broader cache-type screen (`CACHE_COMPRESSION_SCREEN.json`) измерил q4_0/q4_1/iq4_nl/q5_0/q8_0 и asymmetric K/V combinations. Robust вывод — absolute cost, а не ranking: quantized cache даёт material nonzero distribution change уже при ctx2048. В paired 3-chunk followup q5KV имеет лучший aggregate PPL (`4.2607` против `4.2801/4.2859` у q8 variants), но худший overall mean KLD `0.03276`; против q8K/f16V q5 хуже во всех трёх chunks, а против q8KV один chunk чуть лучше. Поэтому q5_0 (`704 B` против `1088 B` q8 или `1568 B` q8K/f16V per position-layer-pair) не является validated improvement и не основание менять `start.ps1`; q8KV против q8K/f16V тоже остаётся unresolved.
 5. Devin3 подтвердил implementation boundary: attention K и indexer raw/pool keys в pinned runtime жёстко используют один `type_k`; отдельного `type_k` для indexer нет. Значит любой q4/q5 attention-K saving в sparse mode неизбежно квантует indexer state и добавляет retrieval misranking. Разделение типов — bounded localized refactor, но не overnight fallback.
 6. Minimal fallback CLI addition остаётся консервативным: `-ctk q8_0`; V остаётся `f16`. Для qwen4exp asymmetric K/V restriction не применяется, production key/value length `256` divisible by q8 block `32`. Это memory/quality tradeoff, не lossless improvement.
-7. Fresh-clone reproducibility canonical patch проверена (`patch_reproducibility_b65086/PATCH_REPRODUCIBILITY_VERIFY.json`): pinned commit + exact patch `783f5c1c…` применяется чисто, production tools/QSA tests компилируются CPU/AVX2, production artifact делает 8-token smoke. Важно: shared dirty `repos/llama.cpp` не является canonical source; source of truth — pinned commit + patch. Это не Windows/RX570/quality proof.
+7. Fresh-clone reproducibility canonical patch проверена (`patch_reproducibility_b65086/PATCH_REPRODUCIBILITY_VERIFY.json`): pinned commit + exact patch `783f5c1c…` применяется чисто, production tools/QSA tests компилируются CPU/AVX2, production artifact делает 8-token smoke. Release manifest hash совпадает с `download.ps1`, все 14 asset URLs отвечают HTTP 200, local model/mmproj hashes совпадают с manifest, guard/attribution unit suite `30 passed` (`RELEASE_DOWNLOAD_VERIFY.json`). Важно: shared dirty `repos/llama.cpp` не является canonical source; source of truth — pinned commit + patch. Это не Windows/RX570/quality proof.
 
 ### Quality/package falsifications
 
@@ -200,6 +200,7 @@ LRU64 oracle для width256/q4 compressed experts, projection на 40 layers:
 - q8 production validation: `results/boom_final/cache_q8_production_validation/PRODUCTION_Q8K_VALIDATION.json`
 - cache 3-chunk paired screen: `results/boom_final/indexer_topk_ablation_b65086/CACHE3C_RANKING_SCREEN.json`
 - fresh-clone runtime reproducibility: `results/boom_final/patch_reproducibility_b65086/PATCH_REPRODUCIBILITY_VERIFY.json`
+- release/download/guard reproducibility: `results/boom_final/patch_reproducibility_b65086/RELEASE_DOWNLOAD_VERIFY.json`
 
 ## Explicit non-claims
 
