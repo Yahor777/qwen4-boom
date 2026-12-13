@@ -31,6 +31,7 @@
 - Downstream sensitivity control: layer10 почти insensitive — полная ablation routed MoE меняет calibration PPL только 3.9487→4.1123, поэтому layer10 нельзя использовать как downstream validation fidelity. Более sensitive layers: 0/30/39/20.
 - Cross-layer expert weights почти orthogonal (nearest cosine mean ~0.013 между слоями 10/20/30); zero-training universal shared expert bank не поддержан весовой структурой.
 - Координаторский layer30 subset-MoE decisive screen: даже oracle exact-width256 subset с исходными expert weights имеет validation relL2 **0.771**; validation slot coverage train-frequency top64 всего **53.7%**; top64 overlap между distant training quarters падает до **28-43/64**. Student patches downstream хуже norm-matched teacher-direction scaling controls, поэтому static width256/top8 subset-MoE закрыт как quality-preserving route, а не просто недообучен.
+- Dynamic expert locality — первый strict-scale traffic signal, но не решение: LRU64 width256/q4 top1 oracle projection даёт **0.777-0.814 MB/token** expert traffic, однако metadata-only top1 текущей модели catastrophic (PPL 2248 против 4.243), direct layer30 distilled top1 width256 остаётся на zero-output scale relL2 **1.003-1.012**, а cap64 cache занимает 2.013GB до nonexpert/context/vision и не решает 10 concurrent.
 
 ## Единственное правдоподобное направление
 

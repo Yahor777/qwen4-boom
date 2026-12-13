@@ -1,11 +1,11 @@
-# Next executable step — b65086
+# Next executable step — final overnight state
 
-Immediate executable step, ordered:
+Немедленный executable next step для владельца:
 
-1. Finish CUDA-capable local llama.cpp build without changing the installed NVIDIA driver; run bounded production-fallback diagnostics on T4 with exact byte/time/memory telemetry. Label all results `T4 cloud diagnostic`, never target proof.
-2. At the next safe worker checkpoint, notify Devin2/3/4 exactly once that active integration is PR #65 / `devin/boom-final-integration-b65086` and coordinator is `devin-b65086b29bd3431281d9f0fe5306f031`. Do not restart or duplicate H20/runtime/speed work.
-3. Request/reuse compact aligned teacher/student capture artifacts rather than downloading another copy of BF16 teacher. Required schema: document-disjoint train/validation/heldout manifests, token ids, compressed logits, `result_norm`, PLE tensors where available, exact model/input hashes.
-4. Use the validated capture/injection harness for downstream A/B evaluation of real adapters. Zero-control is already bit-exact; random-control mutates logits. No vector-only quality claims.
-5. Start a budget-first compact-resident-core distillation feasibility probe: quantify per-domain teacher agreement/KLD/PPL and how much cold teacher traffic would remain, before investing in full conversion/training.
+1. На Windows/RX570 пересобрать runtime через `.\build.ps1`, затем запустить fallback через `.\start.ps1`. Скрипт теперь использует `-ctk q8_0 -ctv f16` по умолчанию. Это лучший проверенный fallback diagnostic, **не RELEASE_GO**.
+2. Если нужна только практическая локальная модель, использовать release `boom-final-20261212-c` и не ждать strict-gate PASS: measured quality/speed/SSD/context gaps подтверждены.
+3. Если продолжать research после overnight, не повторять закрытые lanes: representation-only expert compression, static frequency-pruned experts/PLE, zero-training depth truncation, posthoc lowrank/affine stitching, packed-QSA-as-memory-solution, simple dense replacement MoE.
+4. Единственный новый research lead с measured positive signal: dynamic temporal expert locality + radically retrained top1/small-expert architecture. Следующий honest experiment — end-to-end teacher-logit distillation small multi-layer student с student-state inputs, а не teacher-forced single-layer operator fit; до этого нужен compressed long-context state design, иначе memory wall остаётся даже при идеальных experts.
+5. Любой следующий кандидат обязан начинаться с joint ledger на одной конфигурации: accepted tokens only, physical SSD counters, attributable RAM/VRAM incl file-backed/cache/driver, prefill/decode separately, 1x128K and 10x128K state, vision bytes.
 
-Current blocker: no local BF16 teacher capture/model on this VM; worker-owned captures must be reused first to avoid duplicated huge downloads.
+Не тратьте время на масштабирование static width256/top8 subset-MoE: layer30 oracle/downstream screen закрывает эту family как quality-preserving route.

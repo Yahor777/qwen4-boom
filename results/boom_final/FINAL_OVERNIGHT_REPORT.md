@@ -1,0 +1,153 @@
+# Qwen4-Boom — финальный overnight отчёт
+
+Сформировано координатором `devin-b65086b29bd3431281d9f0fe5306f031`, интеграция: [PR #65](https://github.com/Yahor777/qwen4-boom/pull/65).  
+Время последнего обновления этого файла: черновик финальной сборки ночи 2026-12-13, UTC.
+
+## Итоговое решение
+
+**NO_RELEASE_GO.**
+
+Полный strict-профиль одновременно не пройден. Ниже нет сборки PASS из разных конфигураций: для каждого gate указано, что измерено на одном и том же fallback artifact либо что доказано независимым ресурсным/quality ограничением. Рабочий fallback существует и сохранён, но это **не final acceptance**.
+
+## Канонический runnable fallback
+
+Release `boom-final-20261212-c`:
+
+- language GGUF: `Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf`
+  - bytes: `19,147,716,088`
+  - sha256: `1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1`
+- vision mmproj: `mmproj-Qwen4-35B-A3B-Q8_0.gguf`
+  - bytes: `614,194,528`
+  - sha256: `c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21`
+- complete package: `19,761,910,616 B`, headroom до 20 GB gate: `238,089,384 B`
+- patched runtime full patch sha256: `783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71`
+- incremental packed-runtime patch sha256: `61a21c15081c4dfae9325c6cf2093ffca19c36e83bf879b8fa39e3385b6127eb`
+
+Windows/RX570 guarded fallback:
+
+```powershell
+.\download.ps1
+.\build.ps1
+.\start.ps1
+```
+
+`start.ps1` теперь по умолчанию использует `-ctk q8_0 -ctv f16`: это validated best-partial memory lever, а не strict pass. Binaries на owner machine должны быть пересобраны через `build.ps1`; старые binaries считаются stale относительно final patch.
+
+## Acceptance gates
+
+| Gate | Итог | Точное measured/proof состояние |
+|---|---|---|
+| model identity | **PASS для fallback** | Artifact является производной Qwen4-35B-A3B; это не компенсирует остальные FAIL |
+| package bytes | **PASS только по байтам** | `19,761,910,616 / 20,000,000,000 B` |
+| offline | **PASS/частично** | Release assets и hashes проверены; offline model package существует. Runtime provisioning воспроизводим через patch/build, но не является независимым binary release |
+| speed, single request | **FAIL measured** | RX570 streamed warm: `2.22–2.34 accepted tok/s`; старый unsafe/hybrid smoke около `4.3 tok/s`; требуется `100 tok/s` single request. Даже best cloud T4 diagnostic `44.3 tok/s` был вне target/resource legal |
+| physical SSD | **FAIL measured/proof-level** | measured RX570 streamed request читал `6.844 GB` за 32 tokens; representation-independent floor для всех 320 routed expert reads/token даже при ideal `1 bit/weight`: `125.83 MB/token`, т.е. `125.83x` strict `1 MB/accepted token` при 100 tok/s. Текущий fallback logical active weights: `2.209 GB/token` |
+| RAM | **FAIL для strict context/concurrency** | exact real persistent state `1x128K`: `3,175,083,049 B = 3023.4 MiB` до весов/runtime; `10x128K` projection `31.75 GB`; `1x1M` projection `24.94 GB`. Short 32-token streamed diagnostic был 726.8 MB resident, но это не final workload |
+| VRAM | **UNVERIFIED/likely FAIL** | short streamed nominal device ledger `2.9326 GB` уже почти у лимита 3 GiB до complete driver/context/concurrency attribution; long context/concurrency закрываются memory arithmetic |
+| CPU physical cores | **PARTIAL/UNVERIFIED** | topology подтверждена: logical 0–3 = два physical cores с SMT; strict enforcement на final artifact не является полным acceptance proof |
+| 128K–1M context | **FAIL** | exact persistent state несовместим с RAM/VRAM; packed QSA уменьшает transient compute memory, но persistent KV/indexer/SSM не уменьшает. Compressed retrieval measured approximate on diffuse attention, не BF16-equivalent |
+| 10 active concurrent | **FAIL** | previous parallel10 short sentinel: aggregate `2.74875 accepted tok/s`, peak RSS `12.503 GB` всего при ctx2048/slot; exact state при `10x128K` projection около `30 GiB` только state |
+| quality vs BF16 | **FAIL measured + independently replicated** | original paired hybrid teacher KLD `0.21778`; independent replication active hybrid mean KLD `0.2533` vs UD-Q3 control `0.0586` на same runtime/docs (`4.3x` лучше у control). Это не near/noninferior BF16 |
+| vision | **SMOKE PASS, quality UNVERIFIED** | controlled synthetic smoke `6/6` PASS; широкого vision benchmark и BF16-teacher comparison нет; strict-resource vision run нет |
+| MTP/rollback interface | **PARTIAL POSITIVE, not speed proof** | within-last-ubatch rollback/redecode bitwise exact dense/packed/F32/Q4/q8-cache probes; cross-ubatch fail-closed. MTP требует `n_ubatch >= draft_len+1`; acceptance/speed benefit на target не доказан |
+
+## Что доказано за overnight интеграцию
+
+### Runtime/state
+
+1. Текущий qwen4exp integration runtime исполняет trunk layers 0–39 с indexer/QSA/hyperconnections/PLE/SSM/experts. Старый reduced-forward caveat относится к version-pinned measurement runtime; absent/unexecuted в fallback остаётся только blk.40/MTP.
+2. Packed QSA exact в пределах top-k coverage, но persistent memory не уменьшает. CPU speed packed не является positive.
+3. q8_0 K-only cache:
+   - synthetic probe: near-lossless, flat scaling, rollback bitwise-exact;
+   - measured populated 32K RSS delta: `48.4 MB f16/f16 -> 35.8 MB q8 K-only` (`-26%`);
+   - production full-trunk short heldout validation: PPL `4.2801` против f16 baseline `4.2432`, paired mean NLL delta `+0.00866 ± 0.00886` — различие мало и не доказывает broad quality, но runtime path реально работает;
+   - recurrent SSM state остаётся F32 и не контролируется cache type.
+4. Minimal fallback CLI addition: `-ctk q8_0`; V остаётся `f16`. Для qwen4exp asymmetric K/V restriction не применяется, production key/value length `256` divisible by q8 block `32`.
+
+### Quality/package falsifications
+
+1. Frequency-pruned PLE закрыт: train-hot rows покрывают только `46%` validation ngrams; damage на natural language близок к полной ablation. Нельзя просто выбросить 99.97% PLE rows.
+2. Zero-training depth truncation закрыт: `prefix32` PPL около `11973` против full fallback `3.9487`; `prefix8` около `105908`.
+3. Affine/lowrank posthoc stitching overfits и не обобщается.
+4. Cross-layer expert weights почти orthogonal; universal zero-training shared expert bank не поддержан весовой структурой.
+5. Static width256/top8 subset-MoE закрыт decisive layer30 screen:
+   - correct target reconstruction validated: relL2 `0.00478`;
+   - oracle exact width256 subset с исходными expert weights уже имеет validation relL2 `0.771`;
+   - validation slot coverage train-frequency top64 только `53.7%`;
+   - distant train-quarter top64 overlap падает до `28–43/64`;
+   - trained student overfits, downstream patches хуже norm-matched teacher-direction alpha controls.
+   Это не просто недообучение: static expert subset не generalizes across documents.
+
+### Новая dynamic-expert граница
+
+Самый важный новый positive research signal ночи — temporal locality expert routing:
+
+- same-512-token-record oracle coverage top64: `92.99%` layer10, `90.70%` layer30;
+- previous-record coverage: `82.38%` layer10, `81.89%` layer30;
+- global static train-frequency coverage: только `64.27–66.42%`;
+- adjacent top64 bank overlap: около `47/64`.
+
+LRU64 oracle для width256/q4 compressed experts, projection на 40 layers:
+
+| routing | expert traffic/token | при 100 tok/s |
+|---|---:|---:|
+| top8 | `16.6–26.0 MB/token` | `1.66–2.60 GB/s` |
+| top1 | `0.777–0.814 MB/token` | `77.7–81.4 MB/s` |
+
+Это первый measured механизм, который хотя бы попадает в масштаб strict expert-traffic budget. Но он **не является решением**:
+
+1. Он требует radically retrained top1 architecture, а не текущий Qwen4 top8 MoE.
+2. Metadata-only top1 ablation текущего artifact catastrophic: heldout PPL `2248.0082` против `4.2432` baseline.
+3. Direct layer30 top1 width256 distillation не operator-plausible: validation relL2 около `1.003–1.012`, т.е. масштаб zero-output error; train/validation gap и instability есть.
+4. cap64 expert cache width256/q4 занимает `2.013 GB` на 40 layers до dense/router/vision/context/runtime.
+5. PLE, compressed long-context state, physical read amplification и full quality composition остаются отдельными нерешёнными gates.
+
+Вывод: dynamic expert locality — законное направление будущего research, но не overnight candidate и не основание для READY.
+
+## Почему strict simultaneous GO сейчас невозможен
+
+Несколько независимых walls активны одновременно:
+
+1. **Traffic wall:** текущий full-MoE читает слишком много параметров на token; representation-only compression не закрывает даже `125.83 MB/token` expert floor.
+2. **Memory wall:** exact long-context state сам по себе больше RAM gate.
+3. **Quality wall:** активный fallback уже measurable хуже BF16 teacher; traffic/memory reductions ухудшают quality ещё сильнее.
+4. **Bandwidth/compute wall:** текущий active scan `2.209 GB/token` почти исчерпывает теоретическую RX570 bandwidth при 100 tok/s даже без overhead.
+5. **Concurrency wall:** 10 активных запросов линейно масштабируют state и не amortize SSD traffic в measured streamed layout.
+
+Эти walls нельзя закрыть одним patch, потому что они относятся к разным ресурсам и одновременно делят один quality budget.
+
+## Единственный оставшийся класс research direction
+
+Не posthoc patch к 35B, а архитектурно новая производная:
+
+1. compact resident core примерно `<=2–3 GiB` effective scan;
+2. rare/amortized cold teacher/memory access заметно ниже `1 MB/accepted token`;
+3. exact multi-token verification/amortization с accepted-token accounting;
+4. compressed recurrent/retrieval context state с measured quality against BF16;
+5. small vision pathway в том же ledger;
+6. возможно dynamic/top1-style expert selection, но только если end-to-end distillation докажет quality — текущие direct screens negative.
+
+Это не validated design. Это единственный класс, который не закрыт текущими proof-level negative results.
+
+## Воспроизводимые entry points
+
+- интеграция: [PR #65](https://github.com/Yahor777/qwen4-boom/pull/65)
+- machine-readable joint ledger: `results/boom_final/JOINT_CANDIDATE_LEDGER.json`
+- final acceptance matrix: `results/boom_final/FINAL_ACCEPTANCE_MATRIX.json`
+- critical path: `results/boom_final/CRITICAL_PATH.md`
+- QSA/packed runtime reproduction: `results/boom_final/qsa_packed_1797112337/reproduction_manifest.json`
+- independent replication: `results/devin2/cascade/ACTIVE_CANDIDATE_REPLICATION.json`
+- PLE falsification: `results/devin2/cascade/PLE_REDESIGN_FEASIBILITY.json`
+- layer30 subset-MoE decisive screen: `results/boom_final/moe_dense_distill_b65086/corrected/LAYER30_SMALL_MOE_DOWNSTREAM_SCREEN.json`
+- dynamic expert oracle/arithmetic: `results/boom_final/moe_dense_distill_b65086/corrected/DYNAMIC_TOP1_SMALL_MOE_ARITHMETIC.json`
+- dynamic top1 route screen: `results/boom_final/moe_dense_distill_b65086/corrected/TOP1_DYNAMIC_ROUTE_SCREEN.json`
+- q8 production validation: `results/boom_final/cache_q8_production_validation/PRODUCTION_Q8K_VALIDATION.json`
+
+## Explicit non-claims
+
+- Нет claim, что cloud T4/CPU VM measurement является RX570/Windows result.
+- Нет claim, что package-size PASS является strict GO.
+- Нет claim, что q8 cache, packed QSA или rollback делают модель strict-compatible.
+- Нет claim, что synthetic vision smoke является broad vision quality.
+- Нет claim, что dynamic top1 oracle является качественной моделью или runnable artifact.
+- Нет merge в main, force-push, удаления fallback или перезаписи worker branches.
