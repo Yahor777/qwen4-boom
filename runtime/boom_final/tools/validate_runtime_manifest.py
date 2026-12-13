@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import argparse,json,re,sys
+import argparse,json,math,re,sys
 
 HEX64=re.compile(r'^[0-9a-f]{64}$')
 SCHEMA='qwen4-boom.runtime-manifest.v1'
@@ -12,14 +12,28 @@ def get(doc,path):
         cur=cur[part]
     return cur
 
+def check_finite(value, path, errors):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            check_finite(item, f"{path}.{key}", errors)
+    elif isinstance(value, list):
+        for i, item in enumerate(value):
+            check_finite(item, f"{path}[{i}]", errors)
+    elif isinstance(value, float) and not math.isfinite(value):
+        errors.append({"path": path, "message": "non-finite number"})
+
 def validate(doc):
     errors=[];warnings=[]
+    if not isinstance(doc, dict):
+        errors.append({"path": "$", "message": "expected object"})
+        doc = {}
+    check_finite(doc, "$", errors)
     if doc.get('schema')!=SCHEMA:errors.append({'path':'schema','message':f'expected {SCHEMA}'})
     for path in REQUIRED:
         if get(doc,path) is None:errors.append({'path':path,'message':'missing required field'})
     for path in ['binary.sha256','local_patch_sha256']:
         v=get(doc,path)
-        if v is not None and (not isinstance(v,str) or not HEX64.match(v)):
+        if v is not None and (not isinstance(v,str) or not HEX64.fullmatch(v)):
             errors.append({'path':path,'message':'not lowercase sha256 hex'})
     for key in ['measured','analytical','environment','guard','telemetry']:
         v=doc.get(key)
