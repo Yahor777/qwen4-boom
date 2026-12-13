@@ -1,0 +1,20 @@
+{
+ "artifact": "PARALLEL_READ_ORDER_FIX_V9.json",
+ "patch": "parallel_read_order_fix_v9.patch",
+ "patch_sha256": "bd0c10fcfa3bf500 (first 16 of full sha; full in patch file commit)",
+ "scope": "opt-in correctness hardening of parallel expert read worker state machine; default-off behavior preserved",
+ "fix": "try/catch guard around finish_pinned_read_plan + upload_stream_copy_job of the first job: on any throw, wait_parallel_read() is drained (errors swallowed, decode is already unwinding) before rethrow, so the worker state machine returns to idle instead of sticking at state 2. previously a throw here left the worker permanently busy and all later submits failed with misleading busy errors",
+ "why_non_throw_behavior_unchanged": "the guard adds no instructions to the normal path semantics: same calls in the same order (primary read -> finish -> upload1 -> wait -> finish2 -> upload2); crucially the wait is NOT moved earlier, preserving the overlap of first upload with the helper-thread read tail that the pipeline was designed for. catch handlers only execute on exception, where decode already fails closed",
+ "validation": {
+  "round_trip": "git apply/reverse EXACT against pre-image",
+  "compile": "cmake --build target llama zero errors",
+  "control": "baseline llama-cli fixture generation byte-identical md5 2284c29ea3e86e3ed33deea88dafc0dd (default env, parallel off)"
+ },
+ "pinned_stage_ram_accounting": {
+  "formula": "stream_stage_buffer_size = LLAMA_BOOM_EXPERT_STREAM_STAGE_BYTES (default 1MiB, max 64MiB) + 3*read_alignment per buffer; n_buffers: pipeline-only = 2, pipeline+parallel = 4, non-pipeline pinned = 1",
+  "parallel_delta": "enabling parallel read costs +2 pinned host buffers vs pipeline-only: ~2x(stage+3*align) = ~2.1MiB host RAM at defaults; total parallel configuration ~4.2MiB host pinned. VRAM unaffected (host buffers). owner diagnostic: check stage bytes env if enlarged; cost scales linearly",
+  "note": "stage size must cover largest single coalesced expert read or init fails closed - do not reduce below expert payload needs"
+ },
+ "canonicalization": "remains opt-in env-gated; do not default-on",
+ "limitations": "throw-path not exercised in a live failure injection (compile + control only per lane scope)"
+}
