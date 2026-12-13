@@ -1,0 +1,32 @@
+{
+ "artifact": "pr65_owner_ab_harness_review.json",
+ "scope": "review of published owner build/start/A-B harness at PR65 commit 0d7ec1d60e08e4c256a15edfa0728536de4e85c8 (no implementation)",
+ "verdict": "AUDIT CLEAN - no concrete harness bug found; no corrective patch needed",
+ "reviewed": {
+  "start_ps1_stream_stats_line": {
+   "verdict": "CORRECT",
+   "evidence": "env LLAMA_BOOM_EXPERT_STREAM_STATS_JSON is consumed by runtime exactly as wired: llama-moe-cache.cpp:508 gates stream_stats_enabled on non-empty env; write_stream_stats (line 1380+) fopen()s the path at graceful impl destruction. start.ps1 sets it before server launch inside the guarded branch, pointed into per-run GuardOutputDir. handoff A/B protocol uses distinct dirs per run (paced-v9-a800/b1400/pipeline-r800/qd2-r800/c2048-r800) so no cross-run overwrite. parallel terminals get separate env because powershell env is process-scoped."
+  },
+  "provenance_validation": {
+   "verdict": "STRONG fail-closed chain",
+   "evidence": "build.ps1 verifies patch sha256 + tree manifest sha + per-file sha/bytes/worktree status before build and emits build-info; start.ps1 re-verifies pinned_sha, canonical patch sha, additional patch sha (default v9 8b4d4845), tree exact match flags, and llama-server binary sha256 against build-info before launch. ordering correct: refuse unversioned binaries. edge: empty -ExpectedAdditionalPatchSha256 with additive build correctly throws."
+  },
+  "comparator_v2": {
+   "verdict": "CORRECT as diagnostic with documented interpretation boundaries",
+   "notes": "ratios null-safe; content_sha256_equal and stream_upload_fnv1a64_equal are presence-gated; schema honestly labeled PASS_ARTIFACT_SUMMARY_NOT_ACCEPTANCE_PROOF with explicit boundary string (server_decode vs end-to-end distinct, PDH system-wide, commit not resident RAM)"
+  },
+  "powershell_hazards": "none concrete: integer interpolation culture-safe for positive integers; env vars process-scoped; per-run dirs in protocol prevent ledger overwrite; ErrorActionPreference Stop consistent"
+ },
+ "interpretation_guidance_for_owner_review": [
+  "expert_stream_stats.json is written ONLY at graceful server shutdown (impl destructor). hard-kill by resource guard, crash, or power loss means file absent - comparator correctly reports missing rather than zero; never interpret absence as zero stream traffic. Ctrl+C graceful path does write it.",
+  "stream_read_bytes_minus_paced_read_bytes derived check is POSITIVE by design (pacer counts initial GGUF load + PLE + expert stream); it is a non-stream-bytes indicator, not a coverage error. negative value would be a real anomaly worth reporting.",
+  "fnv1a64/content equality comparisons are only meaningful because A/B use the identical fixed greedy short prompt per protocol; do not reuse the comparator across unmatched prompts.",
+  "physical_disk_integrated fields are SYSTEM-WIDE PDH approximations including OS/other-process traffic; per-instance filtering depends on --physical-disk-instance correctness for the owner machine (2 E: default may differ on actual hardware - verify once with Get-Counter before first run).",
+  "--affinity 0,1,2,3 assumes standard hyperthread pairing (0/1=core0, 2/3=core1); verify once on target or the 2-physical-core constraint is unproven (standing advisory B5)."
+ ],
+ "minor_advisories": [
+  "PowerShell syntax not executable on Linux review VM - review was static; coordinator noted same",
+  "no automated enforcement that probe output lands in the matching run dir; protocol-dependent"
+ ],
+ "limitations": "static review of commit 0d7ec1d tree; runtime behavior verified against v9 tree lines cited; not executed on Windows"
+}
