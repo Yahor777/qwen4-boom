@@ -1,0 +1,84 @@
+{
+ "artifact": "BOTTLENECK_FACTORIZATION_BYTE_LEDGER.json",
+ "scope": "exact byte arithmetic for implementable bottlenecked-expert configs vs strict SSD budget; design/arithmetic only, no implementation, no quality claims",
+ "requirement": "payload reduction >= 1,351,680/(14MB/45.586MB scaled) -> per-expert payload <= ~414,600B for 3.26x; SAFE margin target 3.3x = <=409,660B. floor scales linearly with payload under perfect caching",
+ "key_finding": "p256 + r256 bottleneck achieves 3.43x with EXISTING k-quant formats only - NO new quant type required. per-expert 394,240B; scaled infinite-cache floor 13.29MB/decode <= 14MB budget with only 5% margin. this is the ONLY zero-format-change config that meets budget",
+ "ledger_exact": {
+  "p512_origdown": {
+   "B_bytes": 225280,
+   "down": {
+    "bytes": 450560,
+    "desc": "original 512->2048 q3_K"
+   },
+   "total_per_expert": 675840,
+   "reduction": 2.0,
+   "infinite_cache_floor_MB_per_decode": 22.793,
+   "passes_14MB": false
+  },
+  "p768_origdown": {
+   "B_bytes": 337920,
+   "down": {
+    "bytes": 450560,
+    "desc": "original 512->2048 q3_K"
+   },
+   "total_per_expert": 788480,
+   "reduction": 1.714,
+   "infinite_cache_floor_MB_per_decode": 26.592,
+   "passes_14MB": false
+  },
+  "p512_r256": {
+   "B_bytes": 225280,
+   "down": {
+    "bytes": 281600,
+    "desc": "D 512->256 q3 + C 256->2048 q3 (k-quant minimum r)",
+    "D": 56320,
+    "C": 225280
+   },
+   "total_per_expert": 506880,
+   "reduction": 2.667,
+   "infinite_cache_floor_MB_per_decode": 17.095,
+   "passes_14MB": false
+  },
+  "p256_origdown": {
+   "B_bytes": 112640,
+   "down": {
+    "bytes": 450560,
+    "desc": "original 512->2048 q3_K"
+   },
+   "total_per_expert": 563200,
+   "reduction": 2.4,
+   "infinite_cache_floor_MB_per_decode": 18.994,
+   "passes_14MB": false
+  },
+  "p256_r256": {
+   "B_bytes": 112640,
+   "down": {
+    "bytes": 281600,
+    "desc": "D 512->256 q3 + C 256->2048 q3 (k-quant minimum r)",
+    "D": 56320,
+    "C": 225280
+   },
+   "total_per_expert": 394240,
+   "reduction": 3.429,
+   "infinite_cache_floor_MB_per_decode": 13.296,
+   "passes_14MB": true
+  }
+ },
+ "shared_A_residency": {
+  "p256": "2048x256 x40 layers bf16 = 40MiB resident (q8 ~20MiB)",
+  "p512": "80MiB bf16",
+  "note": "charged to VRAM/RAM placement not stream bytes; compute once per token per layer negligible"
+ },
+ "r128_analysis": {
+  "why_blocked": "C input dim r=128 < 256 violates k-quant superblock alignment on ne0; padding to 256 wastes exactly the saving; transposed storage incompatible with mul_mat input-contiguous layout",
+  "q8_fallback": "D q3 28,160 + C q8_0 r128 ~278,528 = down 306,688B WORSE than r256 k-quant 281,600B despite half the weights - dead end",
+  "small_superblock_variant": "hypothetical q3_K128 (half superblock) est +9% bytes/weight: r128 down ~151,368B; p512 total 376,648B = 3.59x; p256 total ~264,008B = 5.12x - but requires NEW quant type: cpu dequant kernel + Vulkan shader + conversion support est 400-800 lines across ggml, the largest single component of this program; finer scale granularity is not a quality sacrifice per se but must be validated"
+ },
+ "margin_honesty": "3.43x config floor 13.29MB assumes PERFECT caching (compulsory only). real cache1024/3072 hit rates add eviction-churn misses multiplicatively - budget compliance requires either further payload cut (small-superblock path to 5x) or hit rates far above current. arithmetic does not close the contract by itself",
+ "recommendation_order": [
+  "1. p256+r256 zero-format-change diagnostic artifact if quality lane can validate narrow bottleneck",
+  "2. small-superblock q3 variant as the only format investment with real headroom (3.6-5.1x)",
+  "3. abandon r128-in-existing-formats and q8-fallback paths as dead ends"
+ ],
+ "limitations": "pure arithmetic at nominal quant rates; no quality assessment; padding/scale metadata <1% excluded"
+}
