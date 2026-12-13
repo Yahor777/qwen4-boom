@@ -1,0 +1,181 @@
+{
+  "references": "references.json",
+  "findings": [
+    {
+      "severity": "P1",
+      "commit": "239037aea9c054d35b8c7430f6ec86eac6139cd6",
+      "location": "results/boom_final/qsa_packed_1797112337/concurrency_memory_ledger.json:14-21 and patched src/models/qwen4exp.cpp:1399-1411,1450-1468",
+      "reproduction": "ple_check.py on the SHA-verified hybrid, see ple.json. First crossing Q1 row starts at file offset 15979646974.",
+      "expected": "Account for copied Q2 IDs, page straddles and possible padding outside vocabulary coverage.",
+      "observed": "16 lookups confirmed. Header stores 160003584 rows including padding versus 160003086 spanned. Sorted 16000358-element ID vector consumes 64001432 bytes. 562513 Q1 and 125002 Q2 payload rows span two 4096-byte pages.",
+      "status": "open upstream. Record the ID allocation separately. Up to 32 distinct pages can cover 16 row intervals before any filesystem amplification. Measure actual locality and device traffic.",
+      "prior_claim_affected": "64 KiB is not a guaranteed physical upper bound. The mean tensor bytes per stored row includes index overhead. The fallback file size remains exact."
+    },
+    {
+      "severity": "P0",
+      "commit": "539b057a05d744a68f875de39d92ad92e35ed1e2",
+      "location": "runtime/boom_final/tools/windows_resource_guard.py:371-380,414,489,562,624",
+      "reproduction": "tests/test_astra_evidence.py -k \"disk or pdh or limit\"",
+      "expected": "Block launch without requested counters. Stop on invalid samples. Reject NaN/negative thresholds.",
+      "observed": "100000000 B/s with no instance produced PASS_PROCESS_EXITED on Linux. PDH errors became zeros. NaN comparisons bypassed threshold.",
+      "status": "fixed here, Windows PDH injection mocked on Linux",
+      "prior_claim_affected": "Any disk pass relying on absent or invalid PDH. No change to independent measured device logs."
+    },
+    {
+      "severity": "P0",
+      "commit": "539b057a05d744a68f875de39d92ad92e35ed1e2",
+      "location": "runtime/boom_final/tools/validate_runtime_manifest.py:15-22",
+      "reproduction": "test_manifest_rejects_nonfinite_and_hash_suffix",
+      "expected": "Finite numeric evidence and exact lowercase hex",
+      "observed": "Nested NaN and 64 hex digits followed by newline admitted.",
+      "status": "fixed here",
+      "prior_claim_affected": "Manifest shape success alone cannot certify measured limits."
+    },
+    {
+      "severity": "P0",
+      "commit": "539b057a05d744a68f875de39d92ad92e35ed1e2",
+      "location": "runtime/boom_final/tools/server_speed_benchmark.py:81",
+      "reproduction": "test_stream_accounting and test_corrupt_stream. Both parsers also tested on live CPU SSE, see sse.json.",
+      "expected": "Use final integer usage within request, complete stream and visible completion.",
+      "observed": "int coercion, >= cap, malformed chunks ignored. All tokens divided by post-first-chunk time overstates decode.",
+      "status": "fixed here. Post-TTFT rate null. Correct final usage still depends on server.",
+      "prior_claim_affected": "Discard rates calculated from all usage divided by post-TTFT time. Retain verified full-wall rows only."
+    },
+    {
+      "severity": "P0",
+      "commit": "539b057a05d744a68f875de39d92ad92e35ed1e2",
+      "location": "runtime/boom_final/tools/windows_server_benchmark.py:91",
+      "reproduction": "test_stream_accounting and test_corrupt_stream. Both parsers also tested on live CPU SSE, see sse.json.",
+      "expected": "Use final integer usage within request, complete stream and visible completion.",
+      "observed": "int coercion, >= cap, malformed chunks ignored. All tokens divided by post-first-chunk time overstates decode.",
+      "status": "fixed here. Post-TTFT rate null. Correct final usage still depends on server.",
+      "prior_claim_affected": "Discard rates calculated from all usage divided by post-TTFT time. Retain verified full-wall rows only."
+    },
+    {
+      "severity": "P0",
+      "commit": "b784a72bc2dfa3449f3f7d3f96fb2b03e70763c6",
+      "location": "results/boom_final/qsa_packed_1797112337/production_pager_replay_verdict.json:19,24,29",
+      "reproduction": "trace_audit.py on trace SHA in trace93.json. 930 records / 10 layers.",
+      "expected": "Divide measured totals by 93. No-hit bound 512*10*4608=23592960 per position under this layout.",
+      "observed": "2194145280/16 and 163547136/16 match published numbers exactly. Correct per-position values 23592960 and 1758571.35. A divisor of 16 is inferred, not established from unavailable v3 source.",
+      "status": "independent correction here. Request raw replay source, caps, counters, denominator from context lane",
+      "prior_claim_affected": "137134080 and 10221696 B/position inconsistent under stated layout. Both corrected cold cases still exceed budget."
+    },
+    {
+      "severity": "P1",
+      "commit": "d73c500ccac2a4832eda817e165628c2811f3496",
+      "location": "runtime/boom_final/tools/extract_indexer_decode_capture.py:62-64",
+      "reproduction": "trace_audit.py validate tail vs llama-memory-hybrid-idx.cpp:1043-1055",
+      "expected": "Distinguish membership from order and padding",
+      "observed": "460 records have multi-element tails in ascending order. Live slots newest first with sentinel padding. Top 2048 tokens = 512 completed pools.",
+      "status": "open. Keep chronological membership for I/O, reverse and pad for exact cell comparisons.",
+      "prior_claim_affected": "No byte-exact packed selection claim. Replay holds tail live."
+    },
+    {
+      "severity": "P0",
+      "commit": "b784a72bc2dfa3449f3f7d3f96fb2b03e70763c6",
+      "location": "results/boom_final/qsa_packed_1797112337/cold_pager_prototype.cpp:93-96",
+      "reproduction": "Compare first pool in two layers, force EOF. See cold_pager_prototype_v2.cpp:87-107 and trace93 fault controls.",
+      "expected": "Verify payload per namespace and publish only after valid read.",
+      "observed": "Legacy tag-only hit. v2 checks bytes and rejects short reads.",
+      "status": "historical fix in v2. Add epoch, sequence and fresh append accounting for live use.",
+      "prior_claim_affected": "Discard legacy 54-244 KB. v2 510 synthetic positions do not represent production locality."
+    },
+    {
+      "severity": "P0",
+      "commit": "b784a72bc2dfa3449f3f7d3f96fb2b03e70763c6",
+      "location": "results/boom_final/qsa_packed_1797112337/ring_eviction_rootcause.json:3-16",
+      "reproduction": "Inspect member expansion after eviction vs no eviction",
+      "expected": "Resolve attention cell for each selected member",
+      "observed": "Worker reports deterministic divergence. Evicted indexer member cells become sentinels despite pooled row preservation.",
+      "status": "open. Require position to attention-cell remap including sequence, epoch and M-RoPE ties, and eviction, rollback, serialization tests.",
+      "prior_claim_affected": "43/43 harness cannot certify integrated ring."
+    },
+    {
+      "severity": "P0",
+      "commit": "8e13ccd48016cd371ca3851ba7ffc7e460b21414",
+      "location": "results/devin2/scripts/rollout_lib.py:81-82,96",
+      "reproduction": "controls.py. Compare checked-in digest 48231cb7d6725cd24f04ab50b18ae41ba2cacac67cdc3dcb8a745308ef17ccaa and STUDENT_ROLLOUT_PROVENANCE.json to corrected_reruns logs.",
+      "expected": "One nonzero factor and exact rerun source binding",
+      "observed": "Committed RA and RB both zero. Corrected report says RB seeded, but rollout_bigdata2.py:4 imports absolute external module. Checked-in version cannot reproduce claimed repair.",
+      "status": "open. Publish corrected module and hashes, assert initial RA gradient.",
+      "prior_claim_affected": "Old residual and equivalence conclusions invalid. Worker fixed bank/dense step 500 0.2787/0.3561, step 2999 0.3370/0.4204, expanded 88576 rows 0.23014 are reported proxies only."
+    },
+    {
+      "severity": "P0",
+      "commit": "8e13ccd48016cd371ca3851ba7ffc7e460b21414",
+      "location": "results/devin2/scripts/rollout_bigdata2.py:73-103",
+      "reproduction": "controls.py changes X and 16385th row of 8 int64 IDs. Also permute positions in one document.",
+      "expected": "Complete teacher, activation, route and ordered token-position keys",
+      "observed": "First MiB of IDs plus row count collide. Per-doc counts miss swaps. Missing base split defaults to train.",
+      "status": "open. Hash all inputs and teacher revision, fail unknown splits, compare full ordered keys, atomic cache write.",
+      "prior_claim_affected": "Cannot establish freshness or alignment. No claim of actual contamination in fixed logs."
+    },
+    {
+      "severity": "P1",
+      "commit": "8e13ccd48016cd371ca3851ba7ffc7e460b21414",
+      "location": "results/devin2/scripts/rollout_train.py:31-36,85 and pilot_build_errors.py:22-35",
+      "reproduction": "Skip a directory before first document, shorten logits by one row. Inspect bigdata2:24-31,141-147,160-174.",
+      "expected": "Train-only counts, exact names/lengths, full validation and consistent units",
+      "observed": "Legacy enumeration, min truncation, all-data counts, 2048-row slice. New script filters training, checks lengths and uses full validation. Its auxiliary ratio uses sum over channels vs element mean, 2048x energy-ratio convention. Chain denominator sums layer energies under frozen attention.",
+      "status": "partial. Explicitly normalize objective and re-tune auxiliary weight before comparing.",
+      "prior_claim_affected": "Data-scaling, universal capacity and true composite-error interpretations unsupported."
+    },
+    {
+      "severity": "P1",
+      "commit": "d73c500ccac2a4832eda817e165628c2811f3496",
+      "location": "runtime/boom_final/tools/train_output_head_tiered_qat.py:73-84 and eval_output_head_ggml_quant.py:70-109",
+      "reproduction": "controls.py swap and inspect optional quant manifest. Rank [1,0,0] with stable sort at H=2.",
+      "expected": "Exact model/token/position keys, blob shape, type and trusted digest, tie control",
+      "observed": "First 255 rows of each >=256 block, total only. Length now checked before ctypes. Type/hash conditional on manifest entry. Stable train frequency pads unused rows by ID.",
+      "status": "partial. Require converter manifest bound to model and qlog/qcap identity, stratified tie permutations and document bootstrap.",
+      "prior_claim_affected": "H4096 0.0149, H16384 0.01216 are local Q5 screens. Q3 re-encoded Q5 +0.035 four-doc proxy is not an executable mixed head. QKV energy-tier 0.0545 is local; require equal packed budget and downstream test."
+    },
+    {
+      "severity": "P1",
+      "commit": "c88e77ac655340ca4226b8ee7d215554fe7482f4",
+      "location": "results/boom_final/production_vulkan_perf/llama-moe-cache-v13-timing-research.cpp:1035,1089-1111",
+      "reproduction": "Inspect moe_cache_timing_v13_summary.json streamed_greedy and conditional synchronize calls",
+      "expected": "Wall-time completion, read/write attribution, complete binary provenance",
+      "observed": "Worker reports 2.47 decode t/s, read 10439 ms and upload submit 2387 ms within lookup 12962 ms. Nested times. Sync branch exists, no per-chunk causal proof.",
+      "status": "diagnostic. Compare same-token, same-cache-storage overlap with device events.",
+      "prior_claim_affected": "Expert-only extrapolations, server decode counters and hostcache speeds cannot certify full wall throughput."
+    },
+    {
+      "severity": "P1",
+      "commit": "539b057a05d744a68f875de39d92ad92e35ed1e2",
+      "location": "start.ps1:58-70,181-188",
+      "reproduction": "Compare optional PDH threshold and job limits with contract",
+      "expected": "Exact build and strict limits",
+      "observed": "Pinned revision, patch, tree flag and executable digest checked. Dynamic library hashes also needed. Diagnostic 3221225472 B/s, 8 GiB job.",
+      "status": "keep diagnostic label. Verify DLL set and physical topology, monitor all caches and VRAM independently.",
+      "prior_claim_affected": "No joint acceptance from launcher success."
+    },
+    {
+      "severity": "P0",
+      "commit": "539b057a05d744a68f875de39d92ad92e35ed1e2",
+      "location": "runtime/boom_final/tools/windows_resource_guard.py:515-521 and windows_server_benchmark.py:49,150",
+      "reproduction": "test_affinity_mismatch_stops_child and test_disk_counter_identity_and_writes",
+      "expected": "Verify applied CPU set and comparable read/write counters",
+      "observed": "Affinity failure was ignored, missing disk counters could look like zero reads, writes omitted.",
+      "status": "fixed here for initial logical mask and disk deltas. A separate observer must verify process tree and physical topology.",
+      "prior_claim_affected": "A requested mask alone and read-only volume cannot certify compliance."
+    }
+  ],
+  "coverage": {
+    "reviewed": [
+      "PR64 mrope regression head and related changes",
+      "PR65 integration reports FINAL_OVERNIGHT_REPORT, FINAL_ACCEPTANCE_MATRIX, RESEARCH_FRONTIER_JOINT_LEDGER, NEXT_EXECUTABLE_STEP, PRODUCTION_FALLBACK_PACKAGE_CENSUS, ready_profile and sampled tools/tests",
+      "PR67 trace, pager v1/v2, ring status, root cause artifact",
+      "quality cascade, corrected logs, training and data loaders",
+      "speed timing source and summary, build/start checks",
+      "pinned llama.cpp Qwen4Exp graph, hybrid indexer, placement, server usage, all 49 canonical file digests",
+      "External scope in EXTERNAL_MODEL_MATRIX.json"
+    ],
+    "unread": [
+      "Not exhaustive across hundreds of commits, generated artifacts, vendored kernels, branches and unselected derivatives. PR55 retired.",
+      "Original worker VM binaries, local corrected training imports, v3 raw replay and private captures unavailable in inspected snapshots. No Windows lease.",
+      "Full original teacher evaluation, QAD optimizer/training set, long-context generation and live ring parity absent. No replication of unrelated heavy jobs."
+    ]
+  }
+}

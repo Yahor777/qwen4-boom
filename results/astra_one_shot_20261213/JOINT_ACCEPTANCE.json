@@ -1,0 +1,172 @@
+{
+  "verdict": "NO_RELEASE_GO",
+  "hardware": "Linux Xeon Platinum 8259CL VM, T4 14911 MiB, driver 580.196.07",
+  "scope": "One unmodified TableFree Q3 server process. FAIL means observed violation on tested system. Only package transfers directly. No RX570 pass inferred from any cloud result.",
+  "manifest_sha256": "6c38a23ec294bbab27949c635b0653fd0a5c948957278f89bf68d645e20c52f4",
+  "bench_sha256": "96a8fee4bb78144d1c4adb122531564da377deefd904ac461943966dd8e168f9",
+  "results": "gpu_tf_joint_t2_ngl3.json",
+  "results_sha256": "786c2ce185e5d7516429a90bbaa557f156d65d6b00c065dd9fd86c4ffb7d3ba3",
+  "log_sha256": "470c4878c90218e9c30a0a6816a17daf23d6afd2af92e4fd5b17cfe426d94b05",
+  "cmd": [
+    "llama/gpu/bin/llama-server",
+    "-m",
+    "wolle-one-checkpoint-Q3_K_XL.gguf",
+    "--mmproj",
+    "mmproj-BF16.gguf",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "19056",
+    "-t",
+    "2",
+    "-tb",
+    "2",
+    "-ngl",
+    "3",
+    "-c",
+    "1310720",
+    "-np",
+    "10",
+    "--no-warmup",
+    "--offline",
+    "-b",
+    "128",
+    "-ub",
+    "128",
+    "-lv",
+    "4"
+  ],
+  "affinity": [
+    2,
+    3
+  ],
+  "peak_sampled": {
+    "rss": 50687770624,
+    "rss_file": 15685419008,
+    "global_cache": 93601959936,
+    "proc_read": 0,
+    "proc_write": 339968,
+    "cpu_seconds": 347.42,
+    "gpu_pid_mib": 6232
+  },
+  "wall_s": 209.30163966300006,
+  "single_tps": [
+    3.3249876513881063,
+    3.34029626544992,
+    3.345499556109733
+  ],
+  "concurrent_tps": [
+    0.22330236344369217,
+    0.23754281675681893,
+    0.22741331540536622,
+    0.22742124884129267,
+    0.22741993825975648,
+    0.2375162675155103,
+    0.22332297947591545,
+    0.23746251766916104,
+    0.22742187389080518,
+    0.22329857827342048
+  ],
+  "gates": {
+    "package_bytes_le_20000000000": {
+      "status": "PASS",
+      "evidence": "verified artifact",
+      "reason": "16424781632 including vision and unused MTP. No auxiliary inference data."
+    },
+    "offline": {
+      "status": "PASS",
+      "evidence": "cloud functionality",
+      "reason": "Local two-file launch, loopback and --offline. No network isolation audit."
+    },
+    "lineage": {
+      "status": "UNVERIFIED",
+      "evidence": "publisher",
+      "reason": "Qwen4 origin reported by Apache-2.0 cards. No independently verifiable training chain."
+    },
+    "accepted_single_tps_ge_100": {
+      "status": "FAIL",
+      "evidence": "cloud",
+      "reason": "Median 3.34030, n=3 x 32 returned final token IDs / full HTTP wall, deterministic warm-cache diagnostic."
+    },
+    "attributable_RAM_le_2147483648": {
+      "status": "FAIL",
+      "evidence": "cloud",
+      "reason": "RSS alone exceeds limit. 27268 MiB host context allocation. No addition of overlapping file cache."
+    },
+    "attributable_VRAM_le_3221225472": {
+      "status": "FAIL",
+      "evidence": "cloud",
+      "reason": "Sampled PID 6232 MiB and 4991 MiB backend buffers individually exceed limit. Driver attribution incomplete."
+    },
+    "physical_cores_le_2": {
+      "status": "UNVERIFIED",
+      "evidence": "cloud",
+      "reason": "Inherited taskset logical CPUs 2,3. Two model and batch threads. Physical host and target SMT attribution unavailable."
+    },
+    "SSD_read_plus_write_Bps_le_100000000": {
+      "status": "UNVERIFIED",
+      "evidence": "cloud",
+      "reason": "Warm Linux process counters only. No synchronized sector traces, device peak or cold test."
+    },
+    "context_131072_to_1048576": {
+      "status": "FAIL",
+      "evidence": "cloud",
+      "reason": "131072 allocated per slot, short inputs. This configuration cannot serve a 1M sequence. Separate capacity checks excluded from gate."
+    },
+    "ten_independent": {
+      "status": "UNVERIFIED",
+      "evidence": "cloud",
+      "reason": "One barrier, ten correct prefixes, no foreign markers. 2.2321 aggregate final t/s. No long mixed-user isolation validation."
+    },
+    "vision_functional": {
+      "status": "PASS",
+      "evidence": "cloud functionality",
+      "reason": "3/3 synthetic color images. No real image suite."
+    },
+    "BF16_noninferiority_EN": {
+      "status": "UNVERIFIED",
+      "evidence": "cloud",
+      "reason": "No paired BF16 distribution or task set for this configuration."
+    },
+    "BF16_noninferiority_RU": {
+      "status": "UNVERIFIED",
+      "evidence": "cloud",
+      "reason": "No paired BF16 distribution or task set for this configuration."
+    },
+    "BF16_noninferiority_PL": {
+      "status": "UNVERIFIED",
+      "evidence": "cloud",
+      "reason": "No paired BF16 distribution or task set for this configuration."
+    },
+    "BF16_noninferiority_reasoning": {
+      "status": "UNVERIFIED",
+      "evidence": "cloud",
+      "reason": "No paired BF16 distribution or task set for this configuration."
+    },
+    "BF16_noninferiority_math": {
+      "status": "UNVERIFIED",
+      "evidence": "cloud",
+      "reason": "No paired BF16 distribution or task set for this configuration."
+    },
+    "BF16_noninferiority_code": {
+      "status": "UNVERIFIED",
+      "evidence": "cloud",
+      "reason": "No paired BF16 distribution or task set for this configuration."
+    },
+    "BF16_noninferiority_knowledge": {
+      "status": "UNVERIFIED",
+      "evidence": "cloud",
+      "reason": "No paired BF16 distribution or task set for this configuration."
+    },
+    "BF16_noninferiority_vision": {
+      "status": "UNVERIFIED",
+      "evidence": "cloud",
+      "reason": "No paired BF16 distribution or task set for this configuration."
+    },
+    "Windows_Ryzen5600_RX570_NM620": {
+      "status": "UNVERIFIED",
+      "evidence": "target",
+      "reason": "No authorized target run. All target performance, quality and resource measurements absent."
+    }
+  }
+}
