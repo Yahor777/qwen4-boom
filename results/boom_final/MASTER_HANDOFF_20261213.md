@@ -467,3 +467,17 @@ Current selection is updated in `CANDIDATE_SELECTION_20261213.json` sha256 `d0f3
 
 
 Linux smaps attribution for the noNextn short diagnostic (`LINUX_SMAP_ATTRIBUTION_NONEXTN.json` sha256 `8198b2a9dcc212bdb879e39f23564cfebca19f8fb00024bcb04324f95d0791dd`) corrects an important RAM misreading: `RssFile` about14GB is dominated by `/dev/nvidiactl` device/control mappings, not model page cache; the GGUF file-backed mapping is only about305MB. Therefore device mappings must not be double-counted as host RAM and VRAM. Strict RAM remains plausible at short diagnostic shape, but Windows/driver attribution and long-context steady state are still unmeasured.
+
+## 2026-12-13 21:20 UTC — denseC measured speed correction, vision/concurrency diagnostics
+
+Decision: immutable production q3d6 fallback remains the best measured operational diagnostic. denseC-splithead-noNextn is demoted to an alternate VRAM/package-headroom arm, not a speed-selected candidate. This reverses the earlier pre-measurement candidate framing; exact evidence takes precedence.
+
+New exact evidence:
+- Speed worker denseC cache3072 nospec comparison integrated from worker commit `94aa352`: denseC accepted decode `6.598361` vs fallback `6.850956 tok/s` (`0.963130x`); end-to-end `4.749334` vs `4.893769` (`0.970486x`); process read `115.247280` vs `111.090549 MiB/output` (`1.037418x`); process VRAM improves `4862 -> 4621 MiB` (`-241 MiB`); VmHWM worsens by `155,729,920B`. Artifact `results/boom_final/densec_joint_cache3072_critical_path/densec_cache3072_comparison_summary.json` sha256 `deb39d828452645fa38c6f5fc0ea10c63d2ca37ff5b09fa8f45b5855d8ba51b6`; DECISION sha256 `26751e6999a4ef1af7c1d0f4692ee9692a1525790594a38df2b43ea7e19c7154`. Boundary: Linux/T4, perturbed Vulkan profiles, n32 cold-start-sensitive; not RX570 proof.
+- Because noNextn strip is numerically inert in nospec and the trunk is identical, this speed result carries from integrated denseC trunk to stripped denseC-noNextn. It does not invalidate byte/VRAM headroom, but it removes any speedup claim.
+- Vision smoke artifact `results/boom_final/NONEXTN_VISION_SMOKE.json` sha256 `99812519bb18ff67e9c3a6762ee0a611513c5762ebfa6c4b514716bf68af40c9`: mmproj loads and simple synthetic solid-color image prompts answer `Red`/`Blue` correctly on Linux/T4. This is not a vision-quality benchmark.
+- Concurrency artifact `results/boom_final/NONEXTN_CONCURRENCY_PROBE.json` sha256 `b2263e4025ac217cc8b5f03d375b725ad613a17eb37f67bed8ab3a37d911b12f`: 10 simultaneous independent short requests all completed, 160 total completion tokens in 17.647s (`9.0665` aggregate tok/s), Linux/T4 only. Important blocker: strict owner-shape `parallel10/b2/ub2` fails server startup with `output_reserve` because total outputs are capped at batch size; probe required logical batch `b16` while keeping `ub2`.
+- Candidate selection artifact updated to schema v2 sha256 `7d589c735f1e842345f288d0bd2f9f8c4a0cf9ced6a236e9bcc86f4b4fe0a3f1`; fallback remains immutable operational diagnostic, denseC-noNextn remains published alternate arm.
+- Owner handoff corrected sha256 `0fb1f77ef11a9824d044e3d9cac48eba964128d168ce6093e35f8a483cd44ee6` to state denseC is not expected to be faster before owner measurement.
+
+Open worker decision: use exact speed/runtime evidence to choose next work. No blind stacking of denseC, MTP, cache, host-tier, or compression claims.

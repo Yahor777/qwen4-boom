@@ -1,6 +1,6 @@
 # Owner/ChatGPT denseC-noNextn diagnostic handoff — 2026-12-13
 
-Status: **best usable diagnostic candidate, not RELEASE_GO and not an owner-hardware result**. Preserve the immutable fallback release `boom-final-20261212-c` and `E:\Qwen4-Boom-Today.cmd` unchanged. Do not overwrite existing model/runtime files.
+Status: **alternate VRAM/package-headroom diagnostic arm, not RELEASE_GO and not an owner-hardware result**. After the matched Linux/T4 cache3072 comparison, the immutable production fallback remains the best measured operational diagnostic because denseC was slightly slower; this noNextn artifact is still worth one matched owner A/B only if RX570 behavior differs or VRAM headroom matters. Preserve the immutable fallback release `boom-final-20261212-c` and `E:\Qwen4-Boom-Today.cmd` unchanged. Do not overwrite existing model/runtime files.
 
 ## Exact artifact
 
@@ -108,11 +108,11 @@ Only after both cache1024/800 MB/s runs finish within guard limits, repeat the s
 
 ## Decision rule and hard boundaries
 
-Report exact status, accepted output tokens/s end-to-end and server decode, RSS/private bytes, GPU dedicated bytes, process and physical disk bytes per request, startup seconds, content hashes, and server command. Candidate is useful only if generation is sane and speed/memory are not worse than fallback at matched settings.
+Report exact status, accepted output tokens/s end-to-end and server decode, RSS/private bytes, GPU dedicated bytes, process and physical disk bytes per request, startup seconds, content hashes, and server command. Candidate is useful only if generation is sane and speed/memory are not worse than fallback at matched settings. Linux/T4 evidence is cautionary: denseC accepted decode was 0.963130x fallback, process read/output 1.037418x, process VRAM -241MiB, VmHWM +155,729,920B; do not expect a speedup before owner measurement.
 
 Do not interpret the diagnostic as release evidence:
 
 - cloud/T4/Linux measurements are not RX570/Windows proof;
 - q8_0 K / f16 V is a short owner diagnostic setting, not production-lossless quality evidence;
-- no strict 100 tok/s, <=2GiB RAM, <=6GiB VRAM, long-context, concurrency, vision-quality or BF16-noninferiority claim exists;
+- no strict 100 tok/s, <=2GiB RAM, <=6GiB VRAM, long-context, production-shape concurrency, vision-quality or BF16-noninferiority claim exists; Linux/T4 simple red/blue vision smoke and a b16 10-request concurrency smoke passed, but b2/parallel10 fails server startup in this runtime and these are not owner-target gates;
 - production still stores full attention K/V rows; compress_ratio4 affects indexer scoring/selection rather than eliminating those rows. Lossless KV+indexer memory is about 2.89GiB at 128K for one request and far beyond cap at 1M or 10x concurrency, so no strict long-context claim exists; exact startup/owner measurements are still required.
