@@ -1,0 +1,30 @@
+{
+ "artifact": "threaded_producer_streaming_audit.json",
+ "created_utc": "2026-12-13T12:18:28Z",
+ "lane": "threaded-producer hypothesis audit (correctness/thread-safety/memory-ordering only; no implementation; no duplication of speed worker pinned-stage pipeline)",
+ "hypothesis": "one bounded disk-read thread consumes only already-known miss jobs of current layer into N stage buffers; main thread uploads completed buffers in order; no cross-layer speculative prefetch; all jobs joined before slot_map/return",
+ "evidence_basis": "pinned tree: llama-mmap.h/llama-mmap.cpp llama_file (fseeko/fread, atomic stats), llama-moe-cache.cpp read_streamed_experts mutex lines 933-938, prior sync contract artifact",
+ "verdict": "CORRECT-in-principle with enumerated required conditions; no fundamental thread-safety blocker",
+ "findings": {
+  "F1_file_thread_safety": "llama_file seek/read_raw are NOT internally atomic (shared FILE* position via fseeko/fread). Existing sf.mutex in read_streamed_experts serializes correctly. Threaded-producer is safe IFF the mutex (or per-thread FILE*) discipline is preserved. NOTE: with a single producer thread and main thread never touching stream files, mutex becomes uncontended but must remain for layered/compositional safety. Cleaner: open one dedicated FILE* per producer thread - then positional state races impossible by construction; pread() would eliminate the shared-position problem entirely but direct-IO alignment constraints apply.",
+  "F2_io_ledger": "stats use atomics (direct_read_bytes etc atomic uint64) - paced-io ledger accounting remains exact cross-thread. No ledger corruption risk. Any pacing/throttling logic keyed on wall time remains valid since reads still flow through llama_file.",
+  "F3_backend_thread_separation": "ggml backend objects used only from main thread while producer does pure file I/O - no ggml object is thread-shared in this design. SAFE as long as producer never calls ggml_backend_tensor_set_async itself. Cross-thread ggml backend use would need separate audit; hypothesis avoids it correctly.",
+  "F4_stage_reuse_memory_ordering": "producer writes stage[i], main thread uploads stage[i] then producer may refill. Required ordering: (a) producer-write -> main-read visibility: standard mutex/cv or atomic-release/acquire handshake - trivial; (b) stage[i] refill by producer must wait for GPU-copy completion of the upload that consumed stage[i] (contract C1) - this is the load-bearing constraint: main thread must record per-buffer completion (sync or event) before returning buffer to producer pool. With unpinned Vulkan fallback the upload is internally synchronous so buffer free-on-return is trivially satisfied; with pinned path, completion is only guaranteed after ggml_backend_synchronize or equivalent event - main thread must NOT hand buffer back at submit time.",
+  "F5_fail_close_read_exception": "read_streamed_experts throws inside producer thread -> must be captured and propagated to main thread BEFORE slot_map publication; main must treat as fatal-fill-error (current behavior GGML_ABORT acceptable). Non-negotiable: slot_map entries for incomplete jobs never published (contract E1/E4 preserved). Join-before-slot_map in hypothesis satisfies this if exception state is joined too.",
+  "F6_two_core_constraint": "owner gate: <=2 physical cores total. Analysis: producer blocking-read waits consume no CPU during disk wait; memcpy portions (fread into stage, or direct-io stage copy) DO consume CPU. Serial baseline performs the same memcpy work on main thread - total CPU work unchanged, only overlapped. Net: does NOT violate the 2-core constraint in principle (at most 2 threads active, and one is mostly IO-blocked). Caveat: if compute phase already saturates both cores, overlap gain reduces to hiding disk latency only - which is precisely the design goal. Thread count must stay exactly 1 producer + main; thread pools violating core budget are non-compliant.",
+  "F7_qd_analysis": "CORRECT: single producer with synchronous fread/fseeko keeps device queue depth QD1 - one outstanding syscall at a time. The design overlaps disk-read with upload/compute of PREVIOUS buffers but does not itself increase disk queue depth. Gains come purely from overlap, not from NCQ parallelism. On NVMe with meaningful queue-depth scaling (typical 2-4x from QD1->QD4 on random 4k, less for large sequential-ish 1.35MiB expert reads), QD1 may leave the SSD latency floor exposed per miss batch.",
+  "F8_minimal_qd_experiment": "to test true QD2/QD4 scaling separately from pipeline complexity: standalone microbench - read the same expert payload set (e.g. 64 x 1351680B pseudo-random offsets in production GGUF) with (a) 1 sequential pread loop, (b) 2 concurrent pread threads, (c) 4 concurrent pread threads, (d) optionally io_uring/O_DIRECT single-threaded async. Measure wall time + bytes/sec, same file, page-cache-cold (drop or direct-io). 3 repetitions. ~30 lines of C, no llama.cpp integration, no GPU. This isolates disk queue-depth scaling from all pipeline effects and can run on owner NVMe or cloud NVMe as comparative-only evidence."
+ },
+ "non_goals": [
+  "no implementation",
+  "no owner PC execution",
+  "speed worker pinned-stage pipeline untouched",
+  "no cross-layer prefetch evaluation - hypothesis explicitly excludes it"
+ ],
+ "residual_risks": [
+  "R1: per-buffer completion tracking adds sync complexity; naive implementation collapses to per-chunk synchronize and loses overlap - the design only wins if completion granularity is per-buffer not per-upload-batch",
+  "R2: exception propagation across thread boundary is easy to get subtly wrong (publish-before-join); join ordering must be audited in review when implemented",
+  "R3: QD1 disk latency floor may dominate small miss batches regardless of overlap - quantified only by F8 experiment"
+ ],
+ "status": "COMPLETE"
+}
