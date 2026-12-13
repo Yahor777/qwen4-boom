@@ -92,8 +92,10 @@ static void copy_to_device(App&a,const void*src,size_t size,Buf&dst){
 }
 
 int main(int argc,char**argv){
-    if(argc<7){fprintf(stderr,"usage: %s nin nout batch reps iters shader.spv [f32|h2]\n",argv[0]);return 2;}
+    if(argc<7){fprintf(stderr,"usage: %s nin nout batch reps iters shader.spv [f32|h2] [workgroup_size]\n",argv[0]);return 2;}
     const bool h2mode=argc>7&&!strcmp(argv[7],"h2");
+    const int shader_workgroup=argc>8?atoi(argv[8]):64;
+    const bool rowfast=argc>9&&!strcmp(argv[9],"rowfast");
     int nin=atoi(argv[1]),nout=atoi(argv[2]),batch=atoi(argv[3]),reps=atoi(argv[4]),iters=atoi(argv[5]);
     if(batch<1||batch>4||nin%32)return 2;
     App a;
@@ -156,6 +158,18 @@ int main(int argc,char**argv){
             }
         }
     }
+    std::vector<unsigned char> wrefpack=w;
+    if(rowfast){
+        std::vector<unsigned char> wrm=wrefpack;
+        const size_t rf_group_bytes=(size_t)18*nout;
+        for(int m=0;m<reps;m++)for(int r=0;r<nout;r++)for(int g=0;g<groups;g++){
+            const unsigned char*srcrow=wrm.data()+(size_t)m*qmat+(size_t)r*rb;
+            unsigned char*dstg=w.data()+(size_t)m*qmat+(size_t)g*rf_group_bytes;
+            for(int c=0;c<4;c++)for(int k=0;k<4;k++) dstg[c*(size_t)nout*4+(size_t)r*4+k]=srcrow[g*PACK_BYTES+c*4+k];
+            dstg[16*(size_t)nout+(size_t)r*2]=srcrow[groups*PACK_BYTES+g*2];
+            dstg[16*(size_t)nout+(size_t)r*2+1]=srcrow[groups*PACK_BYTES+g*2+1];
+        }
+    }
     Buf dw=makebuf(a,qtotal,VK_BUFFER_USAGE_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_TRANSFER_DST_BIT,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
     const size_t xbytes=h2mode?xn/2*sizeof(uint32_t):xn*sizeof(float);
     Buf dx=makebuf(a,xbytes,VK_BUFFER_USAGE_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_TRANSFER_DST_BIT,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
@@ -180,7 +194,7 @@ int main(int argc,char**argv){
         vkCmdPushConstants(c,a.pl,VK_SHADER_STAGE_COMPUTE_BIT,0,sizeof(pc),&pc);
         for(int it=0;it<iters;it++){
             const int groups_local=nin/32;
-            const int rows_per_block=std::max(1,64/groups_local);
+            const int rows_per_block=std::max(1,shader_workgroup/groups_local);
             vkCmdDispatch(c,(nout+rows_per_block-1)/rows_per_block,reps,1);
             VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};mb.srcAccessMask=VK_ACCESS_SHADER_WRITE_BIT;mb.dstAccessMask=VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_SHADER_WRITE_BIT;
             vkCmdPipelineBarrier(c,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,0,1,&mb,0,nullptr,0,nullptr);
@@ -210,7 +224,7 @@ int main(int argc,char**argv){
     // CPU dequant reference row zero batch zero
     double ref=0;
     {
-        unsigned char*rowp=w.data();unsigned char*nibs=rowp,*scales=rowp+(size_t)groups*PACK_BYTES;
+        unsigned char*rowp=wrefpack.data();unsigned char*nibs=rowp,*scales=rowp+(size_t)groups*PACK_BYTES;
         for(int g=0;g<groups;g++){
             uint16_t hs;memcpy(&hs,scales+g*2,2);float sc=f16_to_f32(hs);
             for(int i=0;i<GROUP/2;i++){unsigned char bytev=nibs[g*PACK_BYTES+i];int idx=g*GROUP+2*i;ref+=((int)(bytev&15)-8)*sc*xh[idx]+((int)(bytev>>4)-8)*sc*xh[idx+1];}
@@ -218,7 +232,7 @@ int main(int argc,char**argv){
     }
     double maxabs=std::fabs(ref-yh[0]),maxrel=maxabs/(std::fabs(ref)+1e-6);
     auto rowref=[&](int rr,int bb){
-        double out=0;unsigned char*rowp=w.data()+(size_t)rr*rb;unsigned char*nibs=rowp,*scales=rowp+(size_t)groups*PACK_BYTES;
+        double out=0;unsigned char*rowp=wrefpack.data()+(size_t)rr*rb;unsigned char*nibs=rowp,*scales=rowp+(size_t)groups*PACK_BYTES;
         for(int g=0;g<groups;g++){uint16_t hs;memcpy(&hs,scales+g*2,2);float sc=f16_to_f32(hs);for(int i=0;i<GROUP/2;i++){unsigned char bytev=nibs[g*PACK_BYTES+i];int idx=g*GROUP+2*i;out+=((int)(bytev&15)-8)*sc*xh[(size_t)bb*nin+idx]+((int)(bytev>>4)-8)*sc*xh[(size_t)bb*nin+idx+1];}}
         return out;
     };
@@ -228,7 +242,7 @@ int main(int argc,char**argv){
     }
     double sec=best;double bytes=(double)qtotal*iters;double flops=2.0*nin*nout*(double)batch*reps*iters;
     printf("{\"kernel\":\"%s\",\"device\":\"%s\",\"input\":%d,\"output\":%d,\"batch\":%d,\"reps\":%d,\"iters\":%d,\"rounds\":%d,\"seconds_best\":%.9f,\"seconds_mean\":%.9f,\"us_per_matrix\":%.3f,\"effective_packed_gbps\":%.3f,\"gflops\":%.3f,\"row0_abs_err\":%.6g,\"row0_rel_err\":%.6g,\"spot_rows\":%d,\"spot_max_rel_err\":%.6g,\"spot_max_abs_err\":%.6g,\"weight_bytes_per_matrix\":%zu,\"total_scan_bytes\":%.0f}\n",
-        h2mode?"q45_group32_vulkan_h2":"q45_group32_vulkan_fp32",props.deviceName,nin,nout,batch,reps,iters,rounds,sec,total/rounds,sec*1e6/(reps*iters),bytes/sec/1e9,flops/sec/1e9,maxabs,maxrel,spot_count,spot_max_rel,spot_max_abs,qmat,bytes);
+        h2mode?"q45_group32_vulkan_h2":(rowfast?"q45_group32_vulkan_rowfast_fp32":"q45_group32_vulkan_fp32"),props.deviceName,nin,nout,batch,reps,iters,rounds,sec,total/rounds,sec*1e6/(reps*iters),bytes/sec/1e9,flops/sec/1e9,maxabs,maxrel,spot_count,spot_max_rel,spot_max_abs,qmat,bytes);
     vkDestroyFence(a.dev,fence,nullptr);freebuf(a,dw);freebuf(a,dx);freebuf(a,dy);
     vkDestroyShaderModule(a.dev,sm,nullptr);vkDestroyPipeline(a.dev,a.pipe,nullptr);vkDestroyPipelineLayout(a.dev,a.pl,nullptr);vkDestroyDescriptorPool(a.dev,a.dp,nullptr);vkDestroyDescriptorSetLayout(a.dev,a.dsl,nullptr);vkDestroyCommandPool(a.dev,a.pool,nullptr);vkDestroyDevice(a.dev,nullptr);vkDestroyInstance(a.inst,nullptr);
     return std::isfinite(maxabs)?0:1;

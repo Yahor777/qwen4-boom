@@ -175,9 +175,10 @@ Cloud/Linux/T4 canonical smoke уже выполнен только как non-t
 
 Artifacts в worker branch:
 
-- `results/boom_final/gpu_resident_bank_q45/bench_q45_gemv_vulkan.cpp` sha256 `5b91773852d8879ce42f071bb682e9d06e794364d5b6786e68945e0741c3eef9`
+- `results/boom_final/gpu_resident_bank_q45/bench_q45_gemv_vulkan.cpp` sha256 `3f147e038165e0a50364aef387dbb7bc01988976a20e81f6575bd581c8a76c42`
 - `q45_gemv.comp` sha256 `701ba7e5ad9d27082bb2f4757b6bcd9e851716ca83a77858f8a2fb3c422887c6`
 - `q45_gemv_h2.comp` sha256 `802d990c698a8f601092e495c67b24a78efa00290d3284e96c342c29acc86847`
+- `q45_gemv_rowfast.comp` sha256 `6a20ec2cc570c70d2bfcb61cf0ac70bd4b8a31aed067b463746acb854be7d605`
 - reference SPIR-V binaries также сохранены, но для native validation лучше пересобрать shader локально через `glslc` и записать exact tool/driver hashes.
 
 Interface requirements:
@@ -191,7 +192,15 @@ bench_q45_vulkan.exe 2048 512 1 128 30 q45_gemv_fp32.spv
 bench_q45_vulkan.exe 512 2048 1 128 30 q45_gemv_fp32.spv
 ```
 
-PASS bounded correctness требует `spot_max_abs_err` порядка `<=2e-7` на synthetic control и nonzero effective bandwidth. Затем fp16xfp16 probe только если `shaderFloat16` поддерживается:
+PASS bounded correctness требует `spot_max_abs_err` порядка `<=2e-7` на synthetic row-major control и nonzero effective bandwidth. Затем обязательный row-fast fp32 layout probe (preferred current candidate):
+
+```powershell
+glslc -O -DLOCAL_SIZE=256 -DMAX_XS=2048 q45_gemv_rowfast.comp -o q45_gemv_rowfast256_b1.spv
+bench_q45_vulkan.exe 2048 512 1 128 30 q45_gemv_rowfast256_b1.spv f32 256 rowfast
+bench_q45_vulkan.exe 512 2048 1 128 30 q45_gemv_rowfast256_b1.spv f32 256 rowfast
+```
+
+Bounded row-fast correctness на T4 была `spot_max_abs_err <=1.39e-6` и `spot_max_rel_err <=7.69e-7`; использовать эти пороги как initial diagnostic, не как production tolerance. fp16xfp16 probe только если `shaderFloat16` поддерживается:
 
 ```powershell
 bench_q45_vulkan.exe 2048 512 1 128 30 q45_gemv_h2.spv h2
@@ -200,7 +209,7 @@ bench_q45_vulkan.exe 512 2048 1 128 30 q45_gemv_h2.spv h2
 
 Derived expert-only upper bound formula: `1e6 / (40*4*(2*up_us + down_us))`. Это только routed-expert slot GEMV scan (`283,115,520 B/token` for bank16 q4.5), без dense backbone/output head/state/router/sampling и без acceptance. Не считать batch>1 accepted tokens; batch rows означают shared verification scan cost only.
 
-Cloud/T4 reference non-target values для сравнения: fp32 up/down `39.58/22.48 us` -> `61.49 tok/s` expert-only; fp16xfp16 `12.39/8.02 us` -> `190.57 tok/s` expert-only. RX570 может отличаться по shaderFloat16 support, memory bandwidth, subgroup behavior и driver scheduling; не экстраполировать без native run.
+Cloud/T4 reference non-target values для сравнения: row-major fp32 up/down `39.58/22.48 us` -> `61.49 tok/s` expert-only; row-fast fp32 `5.433/3.631 us` -> `431.12 tok/s` expert-only in 128-matrix control and `5.392/4.848 us` -> `399.82 tok/s` in sustained 1024-matrix x1000 control; fp16xfp16 row-major `12.39/8.02 us` -> `190.57 tok/s` expert-only. RX570 может отличаться по shaderFloat16 support, memory bandwidth, workgroup/shared-memory limits, subgroup behavior и driver scheduling; не экстраполировать без native run.
 
 ## Интерпретация
 

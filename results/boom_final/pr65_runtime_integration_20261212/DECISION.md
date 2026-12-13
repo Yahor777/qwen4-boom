@@ -453,11 +453,21 @@ Using the corrected Devin2 contract (`4 slots x 3 GEMV/token`, up/gate `2048->51
 
 Decision: keep as feasibility evidence only. Do not integrate before Devin2 quality PASS and final packed layout. Batch>1 measurements are per verification scan only and are not accepted-token throughput claims.
 
+### Row-fast q4.5 Vulkan follow-up
+
+Artifact: `results/boom_final/gpu_resident_bank_q45/portable_q45_microbench_summary.json` updated sha256 `2ed9f7df2522d89879cfbdd2273516ad7fb1bf3e79bbd88c6e275dfcec96e7b6`; matrix sha256 `d2105b3ab27ebd33b236a2cc1f671613957f98c6a1697c11ca1a2625130c90da`.
+
+A new row-fast packed layout keeps exactly the same `18 B/group-row` q4.5 byte budget but transposes each group's four packed bytes into row-fast `uint32` chunks and stores fp16 scales row-fast. The resulting thread-per-output-row Vulkan fp32 kernel uses shared activations, coalesced weight loads and no reduction barriers. On synthetic random matrices on Vulkan/T4, batch1 at workgroup256 measures `5.433 us` up/gate and `3.631 us` down per matrix in the 128-matrix control, versus row-major fp32 `39.58/22.48 us`; expert-only upper bound becomes `431.12 tok/s` rather than `61.49 tok/s`. A longer sustained 1024-matrix x 1000-iteration control measures `5.392/4.848 us`, still `399.82 tok/s` expert-only. Spot correctness against dequantized CPU reference is max relative error `7.68e-7` / max abs `1.38e-6`. Sampled utilization during the sustained control: 436 samples, GPU utilization median 100%, mean nonzero 91.1%, memory-controller utilization mean nonzero 65.6%, max process-visible device memory 809 MiB. Batch2/4 scan controls are recorded separately and are not accepted-token throughput claims.
+
+This is a significant kernel-feasibility positive, but still not production evidence: synthetic weights/activations, Vulkan/T4 only, no RX570 measurement, no trained student quality, no full dense/output/state/accepted-token wall, and Devin2 quality remains INCONCLUSIVE. It also does not solve the dominant dense resident scan (`1,777,373,696 B/token`); it only makes the smaller resident-bank expert scan computationally plausible if quality passes.
+
 ### Cold pager independent reproducibility cross-check
 
 Artifact: `results/boom_final/cold_pager_crosscheck/cold_pager_crosscheck_summary.json` sha256 `54ef745d99506ed435b7f42822dae04c0975b4595c7f618ecae731bf352c8a97`.
 
 Using the PR67-published trace now unblocked in git, an independent Devin4 process/run exactly reproduced Devin3's published O_DIRECT measurements: cache64 packed-perlayer `213,541 B/token`, naive4k `379,628 B/token`, whole-pool coalesced `2,016,772 B/token`; cache256 respectively `54,491/96,874/514,641 B/token`; zero verify errors and negative tests `4/4`. Caveat: this validates reproducibility of the same published prototype/trace, not implementation independence; trace is attention-mass-derived shared across layers and is an upper bound on cross-layer reuse. Cloud Linux only, no Windows/RX570 claim.
+
+Correction after owner/Devin3 audit: those v1 numbers are now reclassified as tag-only LRU simulation, not payload-correct pager evidence, because cache hits were not reverified and the published real-indexer prototype source had stale hardcoded scaling. Devin3 reports corrected pager2 payload-verified numbers around `2.2/2.1 MB/token` slice/whole-pool, roughly 9x worse; do not use the v1 numbers as feasibility evidence. Devin4 adaptive-scaling cross-check concern was confirmed by Devin3. Await/cross-check exact pager2 source+hashes when published.
 
 ## v11 decode-byte delta localization, 2026-12-13 morning follow-up
 

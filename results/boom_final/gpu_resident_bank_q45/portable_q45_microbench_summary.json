@@ -57,5 +57,59 @@
     "build_vulkan": "g++ -O3 -std=c++17 bench_q45_gemv_vulkan.cpp -o bench_q45_vulkan -lvulkan; glslc -fshader-stage=comp q45_gemv.comp -o q45_gemv_fp32.spv; glslc -fshader-stage=comp q45_gemv_h2.comp -o q45_gemv_h2.spv",
     "build_avx2": "g++ -O3 -mavx2 -mfma -mf16c -fopenmp -std=c++17 bench_q45_gemv_avx2.cpp -o bench_q45_avx2",
     "example": "./bench_q45_vulkan 2048 512 1 128 30 q45_gemv_h2.spv h2"
+  },
+  "updated_utc": "2026-12-13T07:25:41Z",
+  "rowfast_followup": {
+    "status": "BOUNDED_PASS_EXECUTABLE_PROXY_NOT_PRODUCTION",
+    "layout": "group32 row-fast chunk4 u32 weight order plus fp16 scales, exact same 18 bytes per group-row as row-major q4.5 proxy",
+    "shader_source_sha256": "6a20ec2cc570c70d2bfcb61cf0ac70bd4b8a31aed067b463746acb854be7d605",
+    "bench_source_sha256": "3f147e038165e0a50364aef387dbb7bc01988976a20e81f6575bd581c8a76c42",
+    "best_batch1": {
+      "workgroup": 256,
+      "up_gate_us_per_matrix": 5.433,
+      "down_us_per_matrix": 3.631,
+      "expert_only_ms_per_token": 2.31952,
+      "expert_only_upper_bound_tok_s": 431.1236807615369,
+      "spot_max_rel_err": 7.6834e-07
+    },
+    "comparison_previous_fp32_rowmajor": {
+      "up_gate_us_per_matrix": 39.58,
+      "down_us_per_matrix": 22.48,
+      "expert_only_upper_bound_tok_s": 61.489
+    },
+    "batch_scan_controls": {
+      "batch2_ms_per_scan": 4.24416,
+      "batch4_ms_per_scan": 4.71072,
+      "warning": "batch rows are per verification scan cost only, not accepted-token throughput"
+    },
+    "why": "row-fast transposed weight order gives coalesced u32 weight loads for thread-per-output-row execution and shared activations, eliminating reduction barriers; quality integration still blocked on Devin2 INCONCLUSIVE",
+    "limitations": [
+      "synthetic uniform random matrices, not trained bank weights or full model accepted-token wall",
+      "Vulkan/T4 cloud only, no RX570 measurement",
+      "dense backbone/output/state not included",
+      "q4.5 layout is proxy and final student quality/layout remain undecided",
+      "fp32 activation path; not bitwise production proof"
+    ],
+    "longrun_1024matrices_1000iters": {
+      "up_gate_us_per_matrix": 5.392,
+      "down_us_per_matrix": 4.848,
+      "expert_only_ms_per_token": 2.5011200000000002,
+      "expert_only_upper_bound_tok_s": 399.8208802456499,
+      "total_weight_scan_bytes_per_benchmark": 603979776000
+    },
+    "gpu_utilization_longrun": {
+      "samples": 436,
+      "gpu_util_mean_pct": 71.87385321100918,
+      "gpu_util_median_pct": 100,
+      "gpu_util_max_pct": 100,
+      "gpu_util_mean_nonzero_pct": 91.09593023255815,
+      "memory_util_mean_pct": 51.75917431192661,
+      "memory_used_mib_max": 809,
+      "power_w_max": 71.4
+    },
+    "gpu_utilization_artifacts": {
+      "samples": "q45_rowfast_longrun_gpu_utilization_samples.jsonl",
+      "benchmark": "q45_rowfast_longrun_benchmark.jsonl"
+    }
   }
 }
