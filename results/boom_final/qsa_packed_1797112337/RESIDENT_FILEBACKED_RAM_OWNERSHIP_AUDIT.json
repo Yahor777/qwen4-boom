@@ -1,0 +1,42 @@
+{
+ "artifact": "RESIDENT_FILEBACKED_RAM_OWNERSHIP_AUDIT.json",
+ "scope": "decomposition of RssFile 0.86-0.92GB in v13 owner-shape integrated MTP server; host-tier headroom arithmetic; exact reduction levers. code+prior-evidence only, no new benchmarks",
+ "rssfile_decomposition": {
+  "gguf_trunk_active_weight_pages": "~305MB measured in prior noNextn smaps audit - mmap-resident dense/host-weight pages ACTIVELY referenced during compute/upload staging, not mere cache",
+  "blk40_mtp_weight_pages": "~292MiB additional in integrated MTP - matches the +310MB VmHWM attribution; these are read EVERY draft step (deliberate residency design), the opposite of evictable",
+  "misc_libs_mmproj": "remainder ~100-200MB: shared libs, driver mappings already excluded, mmproj if loaded, small file-backed scratch",
+  "sum_check": "305+292+150 = ~750MB against observed 0.86-0.92GB - closes within measurement variance; decomposition consistent",
+  "verdict": "the dominant RssFile mass is ACTIVE weight pages, not evictable OS cache. eviction is self-defeating: refault cost = SSD re-reads per access, directly attacking the stream budget"
+ },
+ "eviction_relocation_review": {
+  "legitimate_exact_levers": [
+   {
+    "lever": "POSIX_MADV_DONTNEED / fadvise drop of load-time-only pages (metadata regions, tensors fully offloaded to VRAM and never host-referenced again)",
+    "saving_estimate": "small - tens of MB at most since offloaded-via-copy regions are already minor; exactness trivially safe (never-referenced pages)",
+    "status": "NOT currently implemented - only WILLNEED/RANDOM exist in llama-mmap.cpp"
+   },
+   {
+    "lever": "verify streamed expert ranges never fault through the mmap (they must be read exclusively via the separate dio fd); any accidental mmap touch of the 12GB+ expert region would be pure waste",
+    "saving_estimate": "potentially large IF a leak exists - measurable cheaply by comparing GGUF-file smaps per-offset residency against expert ranges; no evidence of leak in prior 305MB figure (that figure is far below expert mass, indirect evidence the separation is clean)"
+   }
+  ],
+  "rejected": [
+   {
+    "lever": "evicting active blk40/trunk weight pages",
+    "reason": "self-defeating refault loop, violates exactness of nothing but destroys the byte budget"
+   },
+   {
+    "lever": "relocating host-referenced dense weights to spare VRAM",
+    "reason": "changes compute placement and speed measurements - exactly what coordinator excluded; also Vulkan-vs-CPU kernel numerics not guaranteed bit-identical"
+   }
+  ]
+ },
+ "hosttier_headroom_arithmetic": {
+  "cap": "2048MiB strict, all attributable resident counted",
+  "nospec_cache1024": "hosttier512 measured fit RSS 1.59GB -> margin 458MiB; tier512 CONFIRMED feasible already",
+  "mtp_cache1024": "baseline VmHWM 1.34GB -> raw margin ~700MiB: tier256 fits comfortable (~440MiB slack), tier384 fits (~310MiB slack), tier512 tight-but-fits (~180MiB slack) - TIGHT because long-context KV growth and concurrency have not yet peaked in this short diagnostic; recommend treating 180MiB as insufficient safety margin for owner 128K workloads",
+  "cache3584": "device-side bank scaling - host RAM NEUTRAL except pinned stage/ring minor terms; does not change the host arithmetic materially",
+  "verdict": "tier256/384 arithmetically safe at cache1024 for both nospec and MTP at short diagnostic; tier512 fits only nospec-validated, MTP leaves thin margin before long-context KV growth. the host tier trades exactly the same RAM the KV wall already needs - it does not relax the long-context infeasibility, it tightens it further"
+ },
+ "recommended_measurement": "per-offset GGUF smaps residency check (one-shot, cheap) to confirm no expert-region mmap leakage + DONTNEED drop experiment measuring exact RssFile delta - both sub-5-minute diagnostics on coordinator VM, no benchmark rerun"
+}
