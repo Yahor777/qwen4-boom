@@ -12,15 +12,16 @@
   },
   "bytes_per_output_token_at100tps": {
     "cold_attention_q8_reads_worst": 696320,
-    "new_kv_q8_writes": 10240,
+    "new_kv_q8_writes": 10880,
     "expert_cold_misses_width128q2_top1_lru64_scaled": 203520,
     "ple_logical_active": 316.8,
-    "subtotal_before_dense_and_overhead": 910396.8,
+    "subtotal_before_dense_and_overhead": 911036.8,
     "strict_budget": 1000000,
-    "remaining_before_dense_physical_amplification_runtime_vision": 89603.19999999995,
+    "remaining_before_dense_physical_amplification_runtime_vision": 88963.19999999995,
     "cold_attention_q8_reads_if_tail_cold_max": 728960,
-    "subtotal_if_tail_cold_max": 943036.8,
-    "remaining_if_tail_cold_max": 56963.19999999995
+    "subtotal_if_tail_cold_max": 943676.8,
+    "remaining_if_tail_cold_max": 56323.19999999995,
+    "new_kv_q8_writes_including_scales_correction": "corrected from 10240 payload-only bytes to 10880 including q8 scales: 1088 B/token-position-layer-pair across 10 full-attention layers"
   },
   "memory_bytes": {
     "hypothetical_expert_cache_width128q2_cap64_40layers": 503316480,
@@ -112,6 +113,6 @@
     "interpretation": "q4 K/V shifts the quality/traffic operating point: top128 q4 costs about the same logical bytes as top64 q8 while retaining more attention mass, but still does not solve quality, physical-read amplification, dense bandwidth or concurrency."
   },
   "cold_storage_ram_cache_boundary": "The memory ledger assumes cold attention/expert data can be read with direct I/O or explicitly evicted so pages do not remain attributable OS cache. Ordinary buffered file-backed paging would populate RAM/cache and violate the strict attributable-memory gate even if logical working set appears small. This is an unimplemented systems requirement, not evidence of feasibility.",
-  "cold_storage_write_alignment_boundary": "New K/V writes are only 10,880 B/token across 10 full-attention layers at q8 (7,040 B at q5, 5,760 B at q4). Naive per-layer 4KiB-aligned direct-I/O writes amplify to about 40,960 B/token before attention reads. A cross-layer/cross-pool journaled layout is required; it is not implemented.",
+  "cold_storage_write_alignment_boundary": "New K/V writes are only 10,880 B/token across 10 full-attention layers at q8 (7,040 B at q5, 5,760 B at q4). Naive per-layer 4KiB-aligned direct-I/O writes amplify to at least about 40,960 B/token before attention reads if K/V are coalesced per layer, and about 81,920 B/token if K and V are separate per-layer pages. A cross-layer/cross-pool journaled layout is required; it is not implemented.",
   "updated_utc": "2026-12-13T03:48:12Z"
 }

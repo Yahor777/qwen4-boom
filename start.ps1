@@ -137,7 +137,7 @@ Write-Output "STARTING_QWEN4_BOOM_FINAL_CANDIDATE profile=$($profile.profile_id)
 Write-Output "parallel=$Parallel context_per_slot=$ContextPerSlot total_context=$totalContext gpu_layers=$GpuLayers port=$Port threads=$Threads batch=$Batch ubatch=$MicroBatch"
 Write-Output "load_mode=$LoadMode stream_experts=$streamExperts moe_cache_mib=$MoeCacheMiB cache_k=$CacheTypeK cache_v=$CacheTypeV guarded=$(-not $AllowUnguarded)"
 if ($CacheTypeK -ne 'f16' -or $CacheTypeV -ne 'f16') {
-    Write-Output 'cache quantization is a measured memory/quality tradeoff, not production-lossless or RELEASE_GO evidence'
+    Write-Output 'cache quantization reduces memory but has nonzero production distribution change and unproven quality ranking; it is not production-lossless or RELEASE_GO evidence'
 }
 Write-Output "mtp_mode=$(if ($EnableMtp) { $mtpMode } else { 'disabled' }) spec_n_max=$SpecDraftNMax adaptive=$(-not $DisableAdaptiveMtp)"
 Write-Output 'Accepted-token speed is the only valid generation speed measure; rejected speculative drafts are not output.'

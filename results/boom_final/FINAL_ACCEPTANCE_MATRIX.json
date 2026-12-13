@@ -125,7 +125,7 @@
     ]
   },
   "boundary": "This matrix is a coordinated evidence index. PARTIAL means some measurement exists but the simultaneous original acceptance profile is not proven.",
-  "updated_utc": "2026-12-13T03:46:40Z",
+  "updated_utc": "2026-12-13T04:32:08Z",
   "latest_measured_pivots": {
     "external_reduced_vocab_mtp": "exact correctness fixed; speed benefit modest and language-dependent",
     "h7_progressive_width": "local positive at k320/k384 but requires custom kernel",
@@ -178,5 +178,26 @@
       "q8kv_ppl": 4.2859,
       "conclusion": "Absolute cache quantization cost remains nonzero in every chunk; q5 is not a validated improvement despite smaller bytes; q8KV versus q8K/f16V unresolved. No fallback quality claim changes."
     }
+  },
+  "integration_validation_b65086": {
+    "created_utc": "2026-12-13T04:12:21Z",
+    "runtime_patch_reproducibility": "PASS fresh pinned clone apply/check, CPU AVX2 compile of production tools and QSA tests, production model 8-token smoke; not Windows/RX570 proof",
+    "release_download_path": "PASS manifest hash matches download.ps1, all 14 asset URLs HTTP 200, local model/mmproj hashes match manifest; asset byte identity enforced after download by script",
+    "guard_tests": "PASS 30/30 pytest bounded-runtime/file-attribution/resident-streaming tests on Linux including non-Windows fail-closed controls",
+    "artifacts": [
+      "results/boom_final/patch_reproducibility_b65086/PATCH_REPRODUCIBILITY_VERIFY.json",
+      "results/boom_final/patch_reproducibility_b65086/RELEASE_DOWNLOAD_VERIFY.json"
+    ],
+    "strict_gate_effect": "NONE: these validations reduce packaging/reproducibility risk but do not change any strict gate status"
+  },
+  "canonical_cache_runtime_validation_b65086": {
+    "created_utc": "2026-12-13T04:32:08Z",
+    "artifact": "results/boom_final/indexer_topk_ablation_b65086/CANONICAL_CACHE_RUNTIME_VALIDATION.json",
+    "same_binary_zero_control": "bitwise-identical saved logits; mean KLD 0.0",
+    "canonical_q8k_f16v_mean_kld": 0.026504049077630043,
+    "canonical_q8kv_mean_kld": 0.025489522144198418,
+    "legacy_vs_canonical_f16_mean_kld": 0.029123470187187195,
+    "conclusion": "cache quantization is not production-lossless and carries unquantified quality risk; absolute KLD is not calibrated harmful-quality evidence and type rankings remain unresolved. start.ps1 conservative q8K/f16V default unchanged.",
+    "strict_gate_effect": "NONE"
   }
 }

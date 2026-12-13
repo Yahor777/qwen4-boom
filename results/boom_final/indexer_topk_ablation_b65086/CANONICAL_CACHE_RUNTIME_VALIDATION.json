@@ -1,0 +1,71 @@
+{
+  "schema": "qwen4boom.canonical-cache-runtime-validation.v1",
+  "created_utc": "2026-12-13T04:31:12Z",
+  "runtime": {
+    "build_dir": "/tmp/llama-patch-verify-build",
+    "source_of_truth": "pinned llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523 plus canonical patch sha256 783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
+    "binary_sha256": {
+      "llama-perplexity": "2da03107a30f3e0bfa41a9d0d3392ef1952441e5e85942e1c2a05722923650b1",
+      "llama-completion": "556529ea3ef125d78a103ad04fa7c489316507e607b296b7bc6139339efd8543",
+      "llama-server": "f9859a2c4190f30c8f71ee9a6cd7b2b8a3f261716c610bb30d0dd21d26915c6e"
+    }
+  },
+  "dataset": "runtime/boom_final/eval/mixed_activation_heldout.txt, ctx2048, 3 chunks, production q3d6 hybrid artifact, CPU AVX2, threads4",
+  "canonical_ppl": {
+    "f16kv": 4.2533,
+    "q8k_f16v": 4.2506,
+    "q8kv": 4.2373,
+    "boundary": "aggregate PPL differences are far below stderr/noise and are not a quality ranking"
+  },
+  "same_binary_zero_control": {
+    "artifact": "FRESHCANONICAL3C_F16ZERO_CHUNK_KLD.json",
+    "mean_kld": 0.0,
+    "top1_agreement": 1.0,
+    "raw_logprob_file_sha256_both": "1b268d75034d685ee2d038648c9751d22d4f8be08cd57fb573a81f9eac37c7aa",
+    "result": "bitwise-identical saved logprob files across independent same-binary f16 reruns"
+  },
+  "canonical_cache_comparisons": {
+    "q8k_f16v_vs_f16": {
+      "artifact": "FRESHCANONICAL3C_Q8K_F16V_CHUNK_KLD.json",
+      "overall_mean_kld": 0.026504049077630043,
+      "chunk_mean_kld": [
+        0.0359412282705307,
+        0.03408030420541763,
+        0.009490610100328922
+      ],
+      "overall_p90_kld": 0.07001666724681854,
+      "top1_agreement": 0.9426523447036743
+    },
+    "q8kv_vs_f16": {
+      "artifact": "FRESHCANONICAL3C_Q8KV_CHUNK_KLD.json",
+      "overall_mean_kld": 0.025489522144198418,
+      "chunk_mean_kld": [
+        0.03196015954017639,
+        0.034863442182540894,
+        0.009644950740039349
+      ],
+      "overall_p90_kld": 0.0686538964509964,
+      "top1_agreement": 0.9478657245635986,
+      "confound": "quantized V requires/activates a flash-attention path in this runtime, so this comparison is not a pure V-quantization isolation"
+    }
+  },
+  "cross_runtime_f16_control": {
+    "artifact": "CROSSRUNTIME_F16_CHUNK_KLD.json",
+    "overall_mean_kld": 0.029123470187187195,
+    "chunk_mean_kld": [
+      0.034520089626312256,
+      0.04133344814181328,
+      0.011516870930790901
+    ],
+    "top1_agreement": 0.9400455951690674,
+    "interpretation": "legacy measurement binary versus fresh canonical f16 implementations differ by the same order of KLD as the cache-quantization deltas; this is implementation/build numerical variation, not random same-binary noise"
+  },
+  "interpretation": [
+    "Fresh canonical runtime is deterministic for fixed config: independent f16 reruns are bitwise-identical.",
+    "Cache quantization causes real nonzero same-binary distribution change; synthetic rollback/near-lossless evidence does not transfer to production full trunk.",
+    "Absolute KLD magnitude cannot be interpreted as a calibrated harmful-quality amount because semantically equivalent f16 implementation/build variation has the same order of KLD. The correct conservative claim is: cache quantization is not production-lossless and carries unquantified quality risk; measured memory reduction remains real.",
+    "q8K/f16V versus q8KV differences are noise-scale/confounded and do not justify changing the conservative start.ps1 default. q5/q4/iq4 type rankings remain unproven.",
+    "ctx2048 short-context results do not validate long-context compounding, broad downstream quality, target speed, or strict gates."
+  ],
+  "strict_gate_effect": "NONE"
+}
