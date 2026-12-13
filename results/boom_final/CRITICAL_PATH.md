@@ -30,6 +30,7 @@
 - Координаторский small-MoE audit: pre-correction subset checkpoints недействительны из-за wrong shared-expert SwiGLU subtraction; correct reconstruction relL2 0.00665. Даже после correction operator distillation остаётся weak/overfit на layer10 (best validation relL2 около 0.62), поэтому это не quality-preserving route.
 - Downstream sensitivity control: layer10 почти insensitive — полная ablation routed MoE меняет calibration PPL только 3.9487→4.1123, поэтому layer10 нельзя использовать как downstream validation fidelity. Более sensitive layers: 0/30/39/20.
 - Cross-layer expert weights почти orthogonal (nearest cosine mean ~0.013 между слоями 10/20/30); zero-training universal shared expert bank не поддержан весовой структурой.
+- Координаторский layer30 subset-MoE decisive screen: даже oracle exact-width256 subset с исходными expert weights имеет validation relL2 **0.771**; validation slot coverage train-frequency top64 всего **53.7%**; top64 overlap между distant training quarters падает до **28-43/64**. Student patches downstream хуже norm-matched teacher-direction scaling controls, поэтому static width256/top8 subset-MoE закрыт как quality-preserving route, а не просто недообучен.
 
 ## Единственное правдоподобное направление
 

@@ -39,5 +39,35 @@
     "packed QSA as persistent-memory reduction",
     "zero-training depth truncation and affine/lowrank stitching",
     "simple dense SwiGLU replacement of conditional routed MoE at current screen quality"
-  ]
+  ],
+  "small_moe_subset_arithmetic": {
+    "n64_width256_q4": {
+      "expert_params_per_layer": 100663296,
+      "expert_q4_bytes_per_layer": 50331648,
+      "router_fp16_bytes_per_layer": 262144,
+      "package_bytes_40_layers_experts_plus_router": 2024407040,
+      "active_expert_bytes_per_token_40_layers_top8": 251658240,
+      "active_router_bytes_per_token_40_layers_approx": 10485760,
+      "dense512_residual_q4_bytes_per_token_40_layers_if_used": 62914560,
+      "active_total_with_dense512_bytes_per_token_approx": 325058560,
+      "scan_rate_at_100_tokens_per_second_bytes_per_second": 32505856000,
+      "interpretation": "If the bank is resident, SSD steady-state is not the binding term; memory bandwidth/compute are theoretically plausible but package plus embeddings/PLE/context still violate strict memory/package gates. If any original fallback experts are read for uncovered routing mass, those bytes must be added frequency-weighted."
+    },
+    "topk4_variant": "active expert scan halves to 125829120 B/token before dense/router; quality under test, no positive evidence yet"
+  },
+  "small_moe_operator_status": {
+    "corrected_layer10_best_validation_rel_l2": 0.6194763779640198,
+    "independent_methodology_threshold_warning": "Devin2 audit: quality-preserving replacement plausibly requires rel_l2 below about 0.05-0.1 before compounding/exposure bias; 0.619 is closer to ablation than a viable gate-path.",
+    "interpretation": "width256 subset family is currently capability research/falsified as quality-preserving deployable replacement, not a strict-gate path",
+    "layer30_oracle_exact_width512_subset_validation_rel_l2": 0.6608296036720276,
+    "layer30_oracle_importance_width256_subset_validation_rel_l2": 0.7713238000869751,
+    "layer30_zero_step_initial_student_validation_rel_l2": 0.8107804656028748,
+    "layer30_trained400_final_validation_rel_l2": 0.8705730438232422,
+    "layer30_validation_slot_coverage64": 0.5373738606770834,
+    "layer30_train_frequency_mass64": 0.6642049153645834,
+    "layer30_distant_train_quarter_top64_overlap": "28-43 of 64",
+    "layer30_downstream_heldout_summary": "student patches are worse than norm-matched teacher-direction alpha controls; initial retains 75.6% of full-ablation mean damage, final400 38.9%, while norm-matched alpha controls retain only about 7.4-7.5%",
+    "layer30_conclusion": "measured single-layer teacher-forced screen falsifies width256/top8 static subset-MoE as a quality-preserving deployable replacement; do not scale this family without a fundamentally different routing/coverage mechanism"
+  },
+  "updated_utc": "2026-12-13T00:37:52Z"
 }

@@ -86,11 +86,11 @@ def main():
     layer=args.layer;nexp=args.nexp;topk=args.topk;width=args.width
     model='/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf'
     print('loading captures',flush=True)
-    xtr=load_capture(args.traindir,'ffn_moe_in');ytr_full=load_capture(args.traindir,'ffn_out')
-    xv=load_capture(args.valdir,'ffn_moe_in');yv_full=load_capture(args.valdir,'ffn_out')
+    xtr=load_capture(args.traindir,'ffn_moe_in',layer);ytr_full=load_capture(args.traindir,'ffn_out',layer)
+    xv=load_capture(args.valdir,'ffn_moe_in',layer);yv_full=load_capture(args.valdir,'ffn_out',layer)
     xt=yt_full=None
     if args.testdir:
-        xt=load_capture(args.testdir,'ffn_moe_in');yt_full=load_capture(args.testdir,'ffn_out')
+        xt=load_capture(args.testdir,'ffn_moe_in',layer);yt_full=load_capture(args.testdir,'ffn_out',layer)
     print('captures train/val/test',xtr.shape,xv.shape,None if xt is None else xt.shape,flush=True)
     names=[f'blk.{layer}.ffn_gate_up_exps.weight',f'blk.{layer}.ffn_down_exps.weight',f'blk.{layer}.ffn_gate_inp.weight',f'blk.{layer}.ffn_up_shexp.weight',f'blk.{layer}.ffn_down_shexp.weight',f'blk.{layer}.ffn_gate_shexp.weight',f'blk.{layer}.ffn_gate_inp_shexp.weight']
     t=load_tensor_data(model,names)

@@ -1,0 +1,7 @@
+/tmp/analyze_moe_checkpoint.py:7: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  z=torch.load(ckpt,map_location='cpu');meta=z['meta'];sel=z['selected_experts'];print('meta',meta)
+meta {'layer': 10, 'nexp': 64, 'topk': 8, 'variant': 'learned', 'best': {'validation_rel_l2': 0.5672081112861633, 'step': 300}}
+Traceback (most recent call last):
+  File "/tmp/analyze_moe_checkpoint.py", line 8, in <module>
+    nexp=meta['nexp'];width=meta['width'];topk=meta['topk'];m=SmallMoE(nexp,topk,width=width);m.load_state_dict({k:v.float() for k,v in z['state_fp16'].items()});m.cuda().eval()
+KeyError: 'width'

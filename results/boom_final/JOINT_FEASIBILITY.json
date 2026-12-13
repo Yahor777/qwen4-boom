@@ -113,7 +113,7 @@
     "architecture_requirement": "compact resident inference core inside strict memory, with cold teacher/package access rare enough to fit <=1MB/accepted token and compressed long-context state; streaming full MoE plus local corrections is not a credible simultaneous route"
   },
   "boundary": "Measured values are labeled by host/config and are not extrapolated into success. Oracle arithmetic is analytical and deliberately optimistic; it is not a measured speed claim.",
-  "updated_utc": "2026-12-13T00:03:04Z",
+  "updated_utc": "2026-12-13T00:37:52Z",
   "coordinator_update_b65086": {
     "active_integration": "https://github.com/Yahor777/qwen4-boom/pull/65",
     "new_measured_evidence": {
@@ -154,6 +154,14 @@
     "ple_redesign_negative": "Frequency-pruned/hash-reduced PLE without full retraining is falsified by paired KLD; compact-student path cannot assume hot-row PLE deletion.",
     "coordinator_research_in_progress": "Small-MoE subset distillation is being rerun after a critical shared-expert target correction. Pre-correction subset/operator checkpoints are invalid as teacher-distillation evidence; layer10 downstream PPL is insensitive even to full MoE ablation, so downstream validation is pivoting to sensitivity-selected layers. No positive quality claim yet.",
     "shared_target_correction": "Wrong shared-expert subtraction relL2 0.696 vs correct 0.00665 on heldout; see SHARED_TARGET_ORIENTATION_CORRECTION.json. Dense full-FFN screen target is only partially affected, subset-MoE target is invalidated.",
-    "layer_downstream_sensitivity": "Single-layer MoE ablation PPL ctx512 calibration: baseline 3.9487; layer0 4.8672, layer5 3.9156, layer10 4.1123, layer20 4.3230, layer30 4.4746, layer39 4.3785. Layer10 is a weak downstream validation layer."
+    "layer_downstream_sensitivity": "Single-layer MoE ablation PPL ctx512 calibration: baseline 3.9487; layer0 4.8672, layer5 3.9156, layer10 4.1123, layer20 4.3230, layer30 4.4746, layer39 4.3785. Layer10 is a weak downstream validation layer.",
+    "layer30_small_moe_subset_falsification": {
+      "artifact": "results/boom_final/moe_dense_distill_b65086/corrected/LAYER30_SMALL_MOE_DOWNSTREAM_SCREEN.json",
+      "oracle_importance_width256_subset_rel_l2": 0.7713238000869751,
+      "validation_slot_coverage64": 0.5373738606770834,
+      "student_vs_norm_matched_control": "initial student significantly worse than alpha0771 teacher-direction control (paired mean nll delta +0.0296, se 0.0121); final400 not better than alpha0685 within noise and still worse than baseline trend",
+      "frequency_stability": "top64 expert overlap across distant training quarters only 28-43/64",
+      "conclusion": "static width256/top8 subset-MoE family closed as quality-preserving route; traffic arithmetic was already impossible even before this quality result"
+    }
   }
 }

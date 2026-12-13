@@ -1,0 +1,54 @@
+{
+ "schema": "qwen4-boom.moe-distill-methodology-audit.v1",
+ "date": "2026-12-13",
+ "auditor": "devin2 quality lane",
+ "scope": "design audit only, no duplicate measurements; artifacts of commit 9af64f9",
+ "strengths": [
+  "orientation bug caught and invalidation boundary correctly narrowed (dense screen target uncontaminated \u2014 verified consistent with artifact logic)",
+  "layer10 insensitivity negative control correctly interpreted \u2014 downstream PPL insensitivity invalidates layer10 as validation layer, not reused as quality proof",
+  "sensitivity pre-screen (ablation scan) before choosing validation layers is correct methodology, avoids circular validation",
+  "cross-layer expert similarity cos ~0.013 independently confirms devin2 route-reassignment evidence (expert outputs mutually irreplaceable) \u2014 cross-lane consistency",
+  "resource arithmetic consistent with devin2 REPRESENTATION_TRAFFIC_FLOOR \u2014 independent convergence",
+  "honest status labels throughout (screen/not-proof/analytic)"
+ ],
+ "concerns_ordered_by_severity": [
+  {
+   "id": "A1-exposure-bias",
+   "severity": "critical",
+   "issue": "screens train/validate operator fidelity on teacher-input states (captures of teacher or uncompressed forward). devin2 H18 measured: corrections trained with real pairing-specific local gains were EXACTLY downstream-null vs random control once input distribution shifted to student states. Operator rel_l2 on teacher states is an oracle-optimistic measure.",
+   "required_control": "input-state provenance must be explicit per capture; train one arm on student/compressed-model states vs one on teacher states, compare validation rel_l2 \u2014 cheap, decisive, directly analog of H18. Without it, all operator gains are upper bounds with unknown transfer."
+  },
+  {
+   "id": "A2-viability-threshold",
+   "severity": "high",
+   "issue": "trained subset student best rel_l2 ~0.619 (width256, then overfits). devin2 H23 measured drift compounding 5%->22% across depth for much smaller injected noise; a per-layer operator residual of 62% is functionally adjacent to ablation. Yet ablation scan itself shows even full ablation costs only +0.16 PPL at layer10 \u2014 so insensitive layers mask the problem while sensitive layers (0/30) will amplify it. No quantitative necessary-condition threshold defined.",
+   "recommendation": "define operator rel_l2 viability threshold BEFORE scaling investment: derive from compounding arithmetic across 40 layers at the most sensitive layers; suggest rel_l2 < 0.05-0.1 as necessary condition. Current 0.62 is 6-12x outside any plausible threshold \u2014 the screen as-is falsifies the naive width256 subset family, and that conclusion should be stated explicitly rather than left implicit."
+  },
+  {
+   "id": "A3-deployable-byte-accounting",
+   "severity": "high",
+   "issue": "selected expert frequency coverage 65% \u2014 deployable artifact needs fallback for uncovered routing mass; fallback reading original experts forfeits savings exactly on the tokens that cost most. devin2 H19/H20 measured inversion: frequency-weighted ACTIVE bytes invert package savings because hot experts are the ones read.",
+   "required": "byte ledger must be frequency-weighted active bytes including fallback reads at deployment routing distribution, not package-only and not oracle-coverage."
+  },
+  {
+   "id": "A4-ablation-linearity",
+   "severity": "medium",
+   "issue": "layer ablation scan measures TOTAL removal sensitivity; student error is partial. Sensitivity ranking under partial corruption may differ (nonlinear dose-response).",
+   "cheap_control": "50%-scaled ablation (half-zeroed mixture) at layer0 and layer10 \u2014 tests dose-response linearity, ~40min CPU."
+  },
+  {
+   "id": "A5-statistical-power",
+   "severity": "medium",
+   "issue": "val 2048 tokens single capture, best-step selection on validation (step100/200) = mild adaptive overfitting; no seed replication; PPL deltas in ablation scan lack CIs (chunks2 only).",
+   "recommendation": "at decision points: 2+ seeds, report selection-independent final val or nested split; PPL deltas with chunk-level paired error bars."
+  },
+  {
+   "id": "A6-target-semantics",
+   "severity": "low-medium",
+   "issue": "distillation target semantics not explicit: captured BF16-teacher ffn_out vs deployed-quantized-model output. Teacher target = quality ceiling but train/deploy input mismatch compounding; deployed target = behavioral cloning of degraded model. Choice should be explicit and justified per screen."
+  }
+ ],
+ "positive_independent_confirmation": "coordinator's falsified_nonpaths list matches devin2 measured closures on every overlapping item \u2014 no contradictions found between lanes",
+ "verdict": "methodology is sound in self-control structure (orientation correction, insensitivity controls, sensitivity pre-screen). Two uncontrolled factors dominate evidentiary value: exposure bias (A1) and missing viability threshold (A2). Recommend: before any scaled retraining, run the teacher-state vs student-state input ablation and state the quantitative operator-fidelity necessary condition. Current measured rel_l2 0.62 implies the width256 subset family is already falsified as a quality-preserving replacement at deployable coverage \u2014 recommend pivoting to architectures whose operator error floor is structurally lower, or explicitly labeling continued work as capability research not gate-path.",
+ "not_audited": "artifacts still in progress (layer30 captures); no remeasurement performed per scope"
+}
