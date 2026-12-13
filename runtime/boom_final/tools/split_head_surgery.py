@@ -6,9 +6,43 @@ requires q4k_helper binary for exact ggml reference dequant/quant.
 """
 import struct, sys, os, subprocess, hashlib, json, tempfile, mmap
 
-GGML_TYPES = {
-    0:  (1, 4),    1:  (1, 2),    2:  (32, 18),   3:  (32, 20),
-    6:  (32, 22),  8:  (32, 34),  12: (256, 144), 13: (256, 176), 14: (256, 210),
+GGML_TYPES = {  # ground truth from ggml_type_size/ggml_blck_size at pinned build
+    0: (1, 4),  # f32
+    1: (1, 2),  # f16
+    2: (32, 18),  # q4_0
+    3: (32, 20),  # q4_1
+    6: (32, 22),  # q5_0
+    7: (32, 24),  # q5_1
+    8: (32, 34),  # q8_0
+    9: (32, 36),  # q8_1
+    10: (256, 84),  # q2_K
+    11: (256, 110),  # q3_K
+    12: (256, 144),  # q4_K
+    13: (256, 176),  # q5_K
+    14: (256, 210),  # q6_K
+    15: (256, 292),  # q8_K
+    16: (256, 66),  # iq2_xxs
+    17: (256, 74),  # iq2_xs
+    18: (256, 98),  # iq3_xxs
+    19: (256, 50),  # iq1_s
+    20: (32, 18),  # iq4_nl
+    21: (256, 110),  # iq3_s
+    22: (256, 82),  # iq2_s
+    23: (256, 136),  # iq4_xs
+    24: (1, 1),  # i8
+    25: (1, 2),  # i16
+    26: (1, 4),  # i32
+    27: (1, 8),  # i64
+    28: (1, 8),  # f64
+    29: (256, 56),  # iq1_m
+    30: (1, 2),  # bf16
+    34: (256, 54),  # tq1_0
+    35: (256, 66),  # tq2_0
+    39: (32, 17),  # mxfp4
+    40: (64, 36),  # nvfp4
+    41: (128, 18),  # q1_0
+    42: (64, 18),  # q2_0
+    43: (1, 1),  # f8_e4m3
 }
 TNAME = {v:k for k,v in {0:'F32',1:'F16',2:'Q4_0',3:'Q4_1',6:'Q5_0',8:'Q8_0',12:'Q4_K',13:'Q5_K',14:'Q6_K'}.items()}
 Q4K = 12
@@ -94,7 +128,7 @@ def main():
     if out_t['type'] == 0:
         convert_from_f32 = True
     elif out_t['type'] != 13:
-        print(f"FAIL: output.weight type {out_t['type']}, expected Q5_K (or F32 fixture)"); return 1
+        print(f"FAIL: output.weight type {out_t['type']}, expected Q5_K=13 (or F32=0 fixture)"); return 1
     if len(out_t['dims']) != 2:
         print('FAIL: output.weight must be 2D'); return 1
     n_embd, n_vocab = out_t['dims']
