@@ -20,3 +20,9 @@
 - Vision harness: not included (marked limitation).
 
 No new resource-feasible candidate exists; no training run; fallback untouched.
+
+## 2026-12-13 expert low-bit downstream lane (coordinator prompt 16:36/16:39 UTC+1)
+
+Exact prompt: tensorwise routed-expert low-bit sensitivity matrix (all-q2_K, asymmetric gate_up/down q2/q3, IQ2_XXS boundary, IQ1 if tooling faithful), staged effort: captured-state screen first, downstream only for all-q2 reference + best asymmetric + IQ1 if not catastrophic; exact byte accounting and hashes mandatory; no runtime integration.
+
+Results: BOTH downstream arms CATASTROPHIC. all_q2_K mean KLD 0.4767 (delta +0.2754 vs production 0.2013); guq2_dnq3 mean 0.3696 (+0.1683). Polish/english/russian dominate damage. Captured-state screen (BF16 originals, layer0): down-projection more sensitive than gate_up; iq2_xxs dominated by plain q2_K even with genuine imatrix; iq1_s catastrophic locally (0.330, 10x production); iq1_m absent from ggml build (exact tooling gap). FINAL VERDICT: routed-expert low-bit path closed downstream — degradation catastrophic not graceful at every q2-range point; IQ1-range byte arithmetic (only path approaching 14MB/token) unreachable quality-wise. Artifacts: EXPERT_LOWBIT_DOWNSTREAM.json sha256 49a6725151292abadfb8e8198bb5c7a6c7de4e1f7f992e5b31d6a6ab093dd411, EXPERT_LOWBIT_CAPTURED_SCREEN.json sha256 76944fc7475b4e60ade10c8cf1802bc968727ea0d90a83a3df2adc1561698ad3. Diag gguf sha256: allq2 87cca1d2a3d44ae0e5df97814f6be1e04886089eff971018f9f5e5527087a4e4, guq2dnq3 80eb573ecb1059358ab761c968e8b26ab9c88f34e1c8ab96936065938acac490 (deleted post-hash, bit-reproducible).
