@@ -336,7 +336,7 @@
     "reason": "cache1024 multi-position verification increases streamed-expert bytes/output despite fewer target scans",
     "canonical_integration": "rejected_currently"
   },
-  "updated_utc": "2026-12-13T21:58:00Z",
+  "updated_utc": "2026-12-13T22:12:00Z",
   "immutable_operational_fallback": {
     "candidate": "production q3d6 hybrid PLE-optimized GGUF plus exact rollup-v9 runtime",
     "model_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
@@ -421,13 +421,15 @@
   },
   "speed_lever_closure": {
     "integrated_mtp_cache3072_ub2": {
-      "status": "NEGATIVE_IN_MEASURED_CACHE3072_UB2_SHAPE__NOT_NEXT_SPEED_LEVER",
-      "artifact": "results/boom_final/INTEGRATED_MTP_CACHE3072_PROBE.json",
-      "artifact_sha256": "1d5b35e5cf16323b41a567d1097737cc9cd3ceafcb468c024d6d722ae73a5f64",
-      "accepted_decode_ratio_nmax1_over_nospec": 0.9538442098404283,
+      "status": "CORRECTED_NOHASH_DIAGNOSTIC_POSITIVE__OWNER_AB_CANDIDATE_NOT_RELEASE_DECISION",
+      "artifact": "results/boom_final/INTEGRATED_MTP_CACHE3072_NOHASH_PROBE.json",
+      "artifact_sha256": "7ed43f38d3ca157e45701240b778e27a17a8b5ddbad2446534dff19ef0a23387",
+      "accepted_decode_ratio": 1.0636209050066585,
+      "process_read_ratio": 1.1028234476914913,
       "stream_read_ratio": 1.0384526824775502,
-      "mean_len": "1.70-1.88",
-      "interpretation": "high acceptance does not overcome increased unique expert traffic in measured denseC cache3072 ub2 shape; T4/Linux diagnostic only"
+      "exact_tokens": "math+code exact in two-prompt greedy sample",
+      "vram_delta_mib": 50,
+      "vmhwm_delta_bytes": 310124544
     },
     "host_tier_cache1024_512mib": {
       "status": "IMPLEMENTATION_AND_EXACTNESS_PASS__BYTES_REDUCED__SPEED_FAIL_CLOSED__NOT_PRODUCTION_DEFAULT",
@@ -439,6 +441,28 @@
       "cpu_ratio": 1.766292,
       "hit_rate_by_bytes": 0.06906293,
       "interpretation": "verbatim host caching reduces bytes but insertion-copy CPU cost exceeds SSD wait saving in the measured owner-fallback cache1024 shape; no default enable"
+    },
+    "integrated_mtp_cache1024_ub2": {
+      "status": "CORRECTED_NOHASH_DIAGNOSTIC_POSITIVE__OWNER_AB_CANDIDATE_NOT_RELEASE_DECISION",
+      "artifact": "results/boom_final/INTEGRATED_MTP_CACHE1024_NOHASH_PROBE.json",
+      "artifact_sha256": "1be1be554c10b6ba972f2fe2f0f133d187f2abf44b968244e260969d6e3f009c",
+      "accepted_decode_ratio": 1.061055719387376,
+      "process_read_ratio": 1.0770345836557194,
+      "stream_read_ratio": 1.0449253204751263,
+      "exact_tokens": "math+code exact in two-prompt greedy sample",
+      "vram_delta_mib": 51,
+      "vmhwm_delta_bytes": 305954816
+    },
+    "stream_read_depth4_cache3072": {
+      "status": "EXACTNESS_PASS__SPEED_FAIL_CLOSED__DO_NOT_ENABLE",
+      "artifact": "results/boom_final/READ_DEPTH_CACHE3072_AB.json",
+      "artifact_sha256": "ecf006c97f49176c22065d7bbdb1869bb4d19d954ae5f643952968656a5d0b78",
+      "accepted_decode_ratio_depth4_over_depth2": 0.9478091992730794,
+      "stream_read_wait_ratio": 0.9779126848100723,
+      "event_sync_ratio": 1.536156658759318,
+      "parallel_helper_cpu_ratio": 2.1445663604718046,
+      "exact_tokens": true,
+      "interpretation": "read queue depth was not the bottleneck in strict 2-core T4/disk shape; worker patch also required coordinator reconciliation/missing stop call"
     }
   },
   "measurement_methodology_correction": {
@@ -466,5 +490,26 @@
       "decode_stream_event_sync_ms_per_output": 9.606,
       "interpretation": "after removing diagnostic hash distortion, I/O wait still dominates decode overhead; kernel-only optimization ceiling is about 20% of wall even if kernels were free, so cache/overlap/io economics remain primary"
     }
+  },
+  "quality_ceiling": {
+    "status": "BF16_NONINFERIORITY_UNREACHABLE_IN_Q3D6_LINEAGE_BY_PATCH__PRODUCTION_EQUIVALENCE_IS_CEILING",
+    "artifact": "results/devin2/cascade/QUALITY_RECOVERY_ORACLE.json",
+    "artifact_sha256": "411e8563d545757911154c0edff4552bbb70651f86fb9c39a8a0f629c0971222",
+    "evidence": "residual low-rank/shared but exact layer0 mixture correction improves error only 6.7-8.4% at r20-r40; full correction cost about470MB with uncertain downstream gain",
+    "decision": "no adapter/residual training run justified; different higher-bit base quantization would be required at creation time"
+  },
+  "cache4096_scaling": {
+    "status": "CACHE_SLOPE_POSITIVE__DENSEC_INCREMENTAL_SPEED_INCONCLUSIVE__VRAM_HEADROOM_CLEAR",
+    "artifact": "results/boom_final/densec_ownerfallback_cache4096_critical_path/ownerfallback_densec_cache4096_comparison_summary.json",
+    "artifact_sha256": "5d8348d822b4f4ba118f2ae5723d5078e751e9c08d9d53cd5d12187a0d8b2573",
+    "cache3072_to4096_fallback_decode_ratio": 1.174048,
+    "cache3072_to4096_densec_decode_ratio": 1.155407,
+    "byte_ratio_about": 0.84,
+    "densec_stats_nohash_decode_ratio_vs_fallback": 1.060496,
+    "densec_nostats_decode_ratio_vs_fallback": 1.003044,
+    "densec_vram_mib": 5644,
+    "fallback_vram_mib": 5885,
+    "densec_vram_headroom_mib": 500,
+    "interpretation": "larger cache is a real diagnostic speed/byte lever; denseC incremental speed uncertain, memory headroom is its clearest benefit"
   }
 }

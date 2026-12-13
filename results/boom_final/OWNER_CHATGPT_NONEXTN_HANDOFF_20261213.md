@@ -17,7 +17,7 @@ Model: `Qwen4-Boom-denseC-splithead-noNextn.gguf`
 
 Provenance: derived from the verified integrated artifact sha256 `57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471` by removing exactly 29 `blk.40` NextN tensors. Verification artifact sha256 `8e4f16f75a6f58f3409b1aad33bf18e0e19c4f8e6db195c0664099c4b06a165b`: all 843 retained tensor payloads are byte-identical; the stripped artifact loads; deterministic first six output tokens exactly match integrated nospec `[271,760,6511,314,9338,369]`.
 
-Runtime boundary: removing NextN is **not** a runtime speed or memory optimization in nospec mode, because the integrated artifact already skipped `blk.40` when MTP was disabled. The gain is package bytes and removing a speed-negative optional component. Quality position: same denseC trunk as the measured diagnostic; indistinguishable from production q3d6 within the measured downstream noise, but **not BF16-noninferiority proof**.
+Runtime boundary: removing NextN is **not** a runtime speed or memory optimization in nospec mode, because the integrated artifact already skipped `blk.40` when MTP was disabled. The gain is package bytes and a simpler first owner A/B. Important correction: newer corrected no-hash T4 evidence shows integrated MTP nmax1 can be diagnostically speed-positive (`~1.06x`) rather than speed-negative, but it costs package bytes/RAM/VRAM and more read bytes; treat it as a separate experimental arm after the primary noNextn/fallback comparison, not as a default. Quality position: same denseC trunk as the measured diagnostic; indistinguishable from production q3d6 within the measured downstream noise, but **not BF16-noninferiority proof**.
 
 ## Download candidate without touching fallback
 
@@ -105,6 +105,24 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
 ```
 
 Only after both cache1024/800 MB/s runs finish within guard limits, repeat the same pair with `--io-max-bps 1400000000` and distinct output filenames. Do not run unbounded 1800-second jobs. Do not test cache2048 until cache1024 memory/headroom is proven.
+
+
+
+## Optional second arm: integrated MTP diagnostic (run only after primary noNextn/fallback A/B)
+
+Corrected Linux/T4 stats-nohash diagnostic, not RX570 proof: integrated `draft-mtp` nmax1 was exact vs nospec on the two bounded math/code prompts and improved accepted decode about `1.06x` at both cache3072 and cache1024, while increasing process/stream read bytes and adding about `51MiB` VRAM plus about `306MB` VmHWM. This is promising but not strong enough to replace the simpler noNextn arm before owner measurement.
+
+The same release already contains the integrated model parts `Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf.part01` through `.part13` and `manifest.json`. Integrated model sha256 `57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471`, bytes `19,200,874,912`; with mmproj total `19,815,069,440B` (`184,930,560B` under cap). Do not overwrite the noNextn file.
+
+If owner/ChatGPT chooses this second arm, use the same server settings as the primary candidate plus:
+
+```powershell
+$env:LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH='1'
+# add to llama-server arguments:
+#   --spec-type draft-mtp --spec-draft-n-max 1 --spec-draft-n-min 1 --spec-draft-p-min 0.0
+```
+
+Keep `b2/ub2`, cache1024 and 800MB/s first. Wider nmax2 is impossible at ub2 because verification width exceeds the microbatch. Count only final accepted completion tokens; rejected drafts are not output. If MTP is not faster on RX570 or read bytes rise too much, discard this arm and keep noNextn/fallback results unchanged.
 
 ## Decision rule and hard boundaries
 

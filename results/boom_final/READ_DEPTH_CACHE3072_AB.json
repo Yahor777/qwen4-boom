@@ -1,0 +1,90 @@
+{
+  "schema": "qwen4boom.stream-read-depth-cache3072-ab.v1",
+  "status": "DEPTH4_EXACTNESS_PASS__SPEED_FAIL_CLOSED_IN_MEASURED_SHAPE",
+  "model": {
+    "path": "/home/ubuntu/models/Qwen4-Boom-denseC-splithead-noNextn.gguf",
+    "sha256": "2ca8a3056541c30efaf3bc8089b895c48b25a59f90cd842f761c71e8ce9d01ed",
+    "bytes": 18895140416
+  },
+  "shape": "denseC-noNextn, Linux/T4 Vulkan, c1024, cache3072MiB, strict taskset t2, b2/ub2, parallel-read, stats-nohash, same patched binary, math+code n48 greedy",
+  "patch": {
+    "worker_patch": "results/boom_final/qsa_packed_1797112337/stream_read_depth_v9.patch",
+    "worker_patch_sha256": "85d39758cc382254",
+    "integration_correction": "coordinator manually reconciled one hunk and added missing stop_read_workers() call required by the assumed patch context"
+  },
+  "comparison": {
+    "accepted_decode_tps_weighted": {
+      "depth2": 6.501397529577296,
+      "depth4": 6.162084386664633,
+      "depth4_over_depth2": 0.9478091992730794
+    },
+    "accepted_decode_tps_by_case": {
+      "depth2": [
+        6.416457786458413,
+        6.588616271164386
+      ],
+      "depth4": [
+        5.968699394288924,
+        6.368420277527795
+      ]
+    },
+    "end_to_end_tps_mean": {
+      "depth2": 4.714517019113243,
+      "depth4": 4.4990807303151135
+    },
+    "process_read_mib_per_output_mean": {
+      "depth2": 109.90837097167969,
+      "depth4": 109.90837097167969
+    },
+    "process_cpu_ms_per_output_mean": {
+      "depth2": 83.12499999999999,
+      "depth4": 82.70833333333333,
+      "ratio": 0.9949874686716793
+    },
+    "stream_read_ns_total": {
+      "depth2": 11589977813,
+      "depth4": 11333986320,
+      "ratio": 0.9779126848100723
+    },
+    "stream_event_sync_ns_total": {
+      "depth2": 1064842392,
+      "depth4": 1635764731,
+      "ratio": 1.536156658759318
+    },
+    "parallel_helper_cpu_ns_total": {
+      "depth2": 348259926,
+      "depth4": 746866522,
+      "ratio": 2.1445663604718046
+    },
+    "parallel_bytes_total": {
+      "depth2": 4481038848,
+      "depth4": 11749545472
+    },
+    "upload_submit_ns_total": {
+      "depth2": 101729734,
+      "depth4": 88308951
+    },
+    "token_hashes": {
+      "depth2": [
+        "bee0e3a4ab6b132088f3d42c58287a3c291abd90f705d1619c5d76202f4b5a7c",
+        "b034e2ef9be3af48ea5b7a89e1a198a1e0fe6cef994e01b47f9aede16b00b10d"
+      ],
+      "depth4": [
+        "bee0e3a4ab6b132088f3d42c58287a3c291abd90f705d1619c5d76202f4b5a7c",
+        "b034e2ef9be3af48ea5b7a89e1a198a1e0fe6cef994e01b47f9aede16b00b10d"
+      ],
+      "equal": true
+    },
+    "max_process_vram_mib": {
+      "depth2": 4621.0,
+      "depth4": 4621.0
+    }
+  },
+  "interpretation": "Depth4 does not capture the predicted 30-45ms/output: read wait accounting moves only about2.2%, event sync rises about54%, helper CPU more than doubles, and accepted decode is slower (about0.94x). Exact output matches, but rank-1 read-depth scaling is fail-closed in this strict 2-core T4/disk shape. Do not enable or iterate blindly; remaining overhead is not solved by queue depth alone.",
+  "limitations": [
+    "one repeat per arm and short math+code sample",
+    "Linux/T4 diagnostic only",
+    "worker patch required coordinator reconciliation, though compile and behavior validated",
+    "helper threads share the same two physical cores under taskset"
+  ]
+}

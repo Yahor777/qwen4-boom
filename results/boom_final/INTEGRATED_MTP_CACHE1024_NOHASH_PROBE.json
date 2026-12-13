@@ -1,0 +1,97 @@
+{
+  "schema": "qwen4boom.integrated-mtp-cache1024-nohash-probe.v1",
+  "status": "CORRECTED_NOHASH_DIAGNOSTIC_POSITIVE_IN_MEASURED_CACHE1024_UB2_SHAPE__NOT_RX570_PROOF",
+  "model": {
+    "path": "/home/ubuntu/models/Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf",
+    "sha256": "57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471",
+    "bytes": 19200874912
+  },
+  "shape": "Linux/T4 Vulkan, c1024, moe-cache1024MiB, strict taskset t2, b2/ub2, parallel-read, stats-nohash corrected binary, nospec vs integrated draft-mtp nmax1/nmin1/pmin0, math+code n48 greedy",
+  "exact_tokens_vs_nospec": {
+    "nmax1": [
+      true,
+      true
+    ]
+  },
+  "comparison": {
+    "accepted_decode_tps_weighted": {
+      "nospec": 4.127071499708139,
+      "nmax1": 4.379052819085956,
+      "ratio": 1.061055719387376
+    },
+    "accepted_decode_tps_by_case": {
+      "nospec": [
+        4.058534895959458,
+        4.197962623789609
+      ],
+      "nmax1": [
+        4.062461702834989,
+        4.749158829977443
+      ]
+    },
+    "process_read_mib_per_output_mean": {
+      "nospec": 221.7118886311849,
+      "nmax1": 238.79137166341144,
+      "ratio": 1.0770345836557194
+    },
+    "stream_read_mib_per_output_totalstats": {
+      "nospec": 228.35205078125,
+      "nmax1": 238.61083984375,
+      "ratio": 1.0449253204751263
+    },
+    "target_decode_batches": {
+      "nospec": [
+        56.0,
+        54.0
+      ],
+      "nmax1": [
+        37.0,
+        32.0
+      ]
+    },
+    "accepted_draft_tokens": [
+      19.0,
+      22.0
+    ],
+    "draft_tokens": [
+      27.0,
+      25.0
+    ],
+    "max_process_vram_mib": {
+      "nospec": 2572.0,
+      "nmax1": 2623.0,
+      "delta": 51.0
+    },
+    "vmhwm_bytes": {
+      "nospec": 1032413184,
+      "nmax1": 1338368000,
+      "delta": 305954816
+    }
+  },
+  "stream_stats": {
+    "nospec": {
+      "stream_read_mib_per_output": 228.35205078125,
+      "stream_read_ns": 19910341245,
+      "stream_hash_ns": 1269669,
+      "stream_upload_hash_bytes": 0,
+      "hit_small": 21162,
+      "miss_small": 17006
+    },
+    "nmax1": {
+      "stream_read_mib_per_output": 238.61083984375,
+      "stream_read_ns": 18316319522,
+      "stream_hash_ns": 1239303,
+      "stream_upload_hash_bytes": 0,
+      "hit_small": 17180,
+      "miss_small": 17770
+    }
+  },
+  "interpretation": "Integrated nmax1 remains diagnostically speed-positive even at cache1024 (~1.06x accepted decode) with exact two-prompt output. The benefit is workload-dependent and comes with more process/stream read bytes plus about50MiB VRAM and310MB VmHWM in this Linux shape. This makes the integrated artifact a plausible owner A/B arm, not a release decision.",
+  "limitations": [
+    "nmax1 only because ub2 cannot verify wider speculation; equality relaxation opt-in required",
+    "two prompts only",
+    "T4/Linux diagnostic only",
+    "cache1024 baseline is slow and I/O dominated",
+    "package cost is 305,734,496B versus noNextn"
+  ]
+}
