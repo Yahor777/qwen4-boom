@@ -30,5 +30,11 @@
   "if sq.cells stale entries are the cause: purge mapping entries on eviction or validate-before-read",
   "serialization refusal",
   "production regression when artifact accessible"
- ]
+ ],
+ "isolation_update": {
+  "pooled_rows_diverge": "CONFIRMED via qcap: indexer_pool_k_new bitwise identical for records 0-2 (pre-eviction), diverge from record 3 (129-pool batch, eviction active) - corruption IS in pooled values, pooling gather reads wrong raw keys once eviction active",
+  "batch_collapse_hypothesis": "FALSIFIED: window 512 with batch 128 (no intra-batch cell reuse possible) still diverges; baseline is bitwise batch-invariant so comparison valid",
+  "remaining_hypothesis": "sq.cells layout entries reference ring cells that SWA reuse silently overwrote - pool completion gather for a pool whose members were written in an earlier batch may read cells already reassigned; needs validation-before-read instrumentation in gather_key_gate/new_pool_flat construction",
+  "boundary": "corruption silent today - ring mode must stay diagnostic-only until either fixed or fail-closed detection added"
+ }
 }
