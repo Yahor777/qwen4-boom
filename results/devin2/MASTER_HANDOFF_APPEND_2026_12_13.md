@@ -122,3 +122,9 @@ Results: FAIL-CLOSED as a class, two-horn. Oracle optimal per-expert lowrank (Ma
 Exact prompt: assess whether small residual/adapter correction can reduce production q3d6 gap to BF16 within headroom (~238-491MB), oracle-first, measured accept/fail arithmetic, whether anything worth real training run.
 
 Results: FAIL-CLOSED. Surprising positive: quant residual is shared low-rank (60% capture at shared r20). Fatal: end-to-end mixture error reduction only 6.7-8.4% — diffuse error budget (death by thousand cuts across 3 matrices x 40 layers x attention x head). Full correction ~470MB over headroom for speculative gain. Structural conclusion: BF16-noninferiority unreachable in production q3d6 lineage — would require different base quantization at creation time. noNextn diagnostic at production-equivalent quality is ceiling of this lineage. Artifact QUALITY_RECOVERY_ORACLE.json sha256 411e8563d545757911154c0edff4552bbb70651f86fb9c39a8a0f629c0971222.
+
+## 2026-12-13 Practical generation comparison (coordinator prompt 22:55 UTC+1)
+
+Exact prompt: practical generation-quality assessment denseC-noNextn diagnostic vs immutable production fallback, free-running RU/PL/EN/math/code, compression-specific vs baseline-inherent failures.
+
+Results: no compression-specific failure in any domain (math/json near-identical outputs, EN/PL/code equivalent). Critical paired finding: RU code-switching defect ('much' in Russian sentence) present in BOTH prod and cand — baseline-inherent, not compression. Artifact PRACTICAL_GENERATION_COMPARISON.json sha256 fab1c540cba6419f1e7c8f2430329c9ce17df6576a545c7706dcf82710a55707. Local cand gguf sha256 9c18b990a3621f08139c796a4e9b43c69db2b6e07d5feb832278d8e607ea393e (deleted after hash, bit-reproducible via mixedcomb packed intermediates + rewrite_hybrid).
