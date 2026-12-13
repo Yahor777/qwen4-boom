@@ -42,6 +42,22 @@ int main(int argc, char ** argv) {
         if (fread(inbuf, sizeof(float), nelems, fi) != (size_t)nelems) { fprintf(stderr, "short read\n"); return 1; }
         quantize_row_q5_K_ref(inbuf, (block_q5_K *)outbuf, nelems);
         fwrite(outbuf, 1, nbytes, fo);
+    } else if (strcmp(mode, "quant_q2k") == 0) {
+        float * inbuf = malloc(nelems*sizeof(float));
+        size_t nb = nelems/256;
+        size_t nbytes = nb*84;
+        uint8_t * outbuf = malloc(nbytes);
+        if (fread(inbuf, sizeof(float), nelems, fi) != (size_t)nelems) { fprintf(stderr, "short read\n"); return 1; }
+        quantize_row_q2_K_ref(inbuf, (block_q2_K *)outbuf, nelems);
+        fwrite(outbuf, 1, nbytes, fo);
+    } else if (strcmp(mode, "dequant_q3k") == 0) {
+        size_t nb = nelems/256;
+        size_t nbytes = nb*110;
+        uint8_t * inbuf = malloc(nbytes);
+        float * outbuf = malloc(nelems*sizeof(float));
+        if (fread(inbuf, 1, nbytes, fi) != nbytes) { fprintf(stderr, "short read\n"); return 1; }
+        dequantize_row_q3_K((const block_q3_K *)inbuf, outbuf, nelems);
+        fwrite(outbuf, sizeof(float), nelems, fo);
     } else if (strcmp(mode, "dequant_q4k") == 0) {
         size_t nb = nelems/256;
         size_t nbytes = nb*sizeof(block_q4_K);
