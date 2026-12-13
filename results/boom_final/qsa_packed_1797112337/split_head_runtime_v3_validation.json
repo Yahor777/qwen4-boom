@@ -1,0 +1,27 @@
+{
+ "artifact": "split_head_runtime_v3_validation.json",
+ "scope": "split-head runtime v3: build_lora_mm per half + adapter-guard verification (coordinator 16:28 lane)",
+ "not_target_hardware_evidence": true,
+ "patch": {
+  "file": "split_head_runtime_v3.patch",
+  "sha256": "b6e6cb50ce95144debcda70f29c68c97908cb90bf8fb5b862752df645e90b06b",
+  "preimage": "pinned clone HEAD 3a8cc8ecb",
+  "cla_hunks": 0,
+  "lines": 104
+ },
+ "changes": {
+  "build_lora_mm_per_half": "both call sites (main graph + MTP graph) now use build_lora_mm(model.output_hi, cur) and build_lora_mm(model.output_lo, cur) restoring weight/input scales (ggml_mul_mat_ext), prec_policy, and correct null-safe scale lookup; scales are looked up by tensor identity so output_hi/lo.scale tensors would be honored if present; absent scales pass nullptr as before",
+  "adapter_guard": "NO NEW CODE NEEDED - correction of audit F3: output-targeting LoRA already fails closed at adapter init. evidence: llama-adapter.cpp init loop `model.get_tensor(name)` returns nullptr for output.weight in split model (llama-model.cpp get_tensor scans tensors_by_name, output.weight absent when split) -> throw runtime_error \"does not exist in base model\". adapters unrelated to output bind normally since their target tensors exist. loading split model without adapter unaffected. apply-time binding additionally pointer/name-keyed so no silent half-binding possible.",
+  "audit_correction": "prior audit statement \"silently dropped\" was overstated for the init path; the realistic residual was weight-scale loss only, now fixed by build_lora_mm per half"
+ },
+ "validation": {
+  "apply_reverse": "PASS forward+reverse git apply --check on pristine HEAD copies",
+  "linux_compile": "PASS rc=0 clean worktree full build incl llama-cli",
+  "functional": "split model greedy 8 tokens 757672465751d66 IDENTICAL baseline; baseline standard model unchanged PASS (v3-built binary)",
+  "vulkan_msvc": "unchanged honest gap - no real compile executed"
+ },
+ "limitations": [
+  "lora-output negative test not executed as fixture (constructing output-targeting adapter artifact is disproportionate; mechanism verified by direct code-path evidence)",
+  "no production-shape run"
+ ]
+}
