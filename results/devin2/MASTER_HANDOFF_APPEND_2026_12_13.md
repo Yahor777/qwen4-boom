@@ -128,3 +128,9 @@ Results: FAIL-CLOSED. Surprising positive: quant residual is shared low-rank (60
 Exact prompt: practical generation-quality assessment denseC-noNextn diagnostic vs immutable production fallback, free-running RU/PL/EN/math/code, compression-specific vs baseline-inherent failures.
 
 Results: no compression-specific failure in any domain (math/json near-identical outputs, EN/PL/code equivalent). Critical paired finding: RU code-switching defect ('much' in Russian sentence) present in BOTH prod and cand — baseline-inherent, not compression. Artifact PRACTICAL_GENERATION_COMPARISON.json sha256 fab1c540cba6419f1e7c8f2430329c9ce17df6576a545c7706dcf82710a55707. Local cand gguf sha256 9c18b990a3621f08139c796a4e9b43c69db2b6e07d5feb832278d8e607ea393e (deleted after hash, bit-reproducible via mixedcomb packed intermediates + rewrite_hybrid).
+
+## 2026-12-13 KV-cache quantization quality (coordinator prompt 23:24 UTC+1)
+
+Exact prompt: measure quality cost of KV-cache quantization f16/f16 vs q8_0K/f16V vs q8_0/q8_0 on downstream KLD, memory arithmetic per token, explicit whether q8K/f16V quality-neutral.
+
+Results: POSITIVE. Control f16/f16 bit-exact baseline (validation chain). q8K/f16V mean -0.0039 quality-neutral; q8K/q8V mean -0.0012 neutral with minor polish tail +0.020. Memory: 41KB/token f16 -> 21.7KB q8both (-47%); 32K ctx q8Kq8V 0.70GB fits RAM budget where f16 fails; 128K still over budget even at q8. Caveat: 256-ctx measurement, long-context retrieval accumulation unmeasured. Artifact KV_CACHE_QUANTIZATION_QUALITY.json sha256 8945d19457a73e24d86dcfdcf3f36cb26b70d547e238d94ccf78d09415faec3e.
