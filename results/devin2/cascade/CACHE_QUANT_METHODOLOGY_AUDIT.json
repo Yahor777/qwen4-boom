@@ -1,0 +1,50 @@
+{
+ "schema": "qwen4-boom.cache-quant-methodology-audit.v1",
+ "date": "2026-12-13",
+ "auditor": "devin2 quality lane",
+ "scope": "design/interpretation audit only; artifacts cache_quantization_feasibility_ledger + PRODUCTION_Q8K_VALIDATION + coordinator-reported ctx2048 KLD matrix",
+ "strengths": [
+  "same-binary f16 rerun control exactly KLD 0 \u2014 determinism verified correctly, eliminates whole classes of artifacts",
+  "coverage inventory is exact and honest: recurrent SSM state hardcoded F32 blocker documented, fp8 fail-closed documented",
+  "paired per-chunk deltas reported rather than only means \u2014 enables power assessment"
+ ],
+ "verdict_on_framing": "YES \u2014 'q5 promising cache-compression lead but not fallback validated' is the correct maximum claim, but only with sharpened caveats below; several numbers currently cited as supporting evidence are below noise floor",
+ "concerns_ordered": [
+  {
+   "id": "K1-statistical-power",
+   "severity": "critical",
+   "detail": "PRODUCTION_Q8K_VALIDATION: chunk deltas [-0.0035, +0.0259, +0.0036], mean 0.0087, SE 0.0089, t=0.98 \u2014 NOT significant. The cross-type ordering q5 0.0346 / q8KV 0.0355 / q8Kf16V 0.0325 / iq4nl 0.0380 spans only 0.005 KLD \u2014 an order of magnitude below the chunk-level noise. These type rankings are currently indistinguishable; do not select q5 over q8 on this evidence. Need either more chunks or acceptance that type choice is arbitrary at this sensitivity."
+  },
+  {
+   "id": "K2-magnitude-interpretation",
+   "severity": "high",
+   "detail": "mean KLD 0.0325-0.0424 is NOT small in the program's quality budget: production UD-Q3 weight quantization costs 0.05-0.08 mean KLD total across domains \u2014 cache quantization at q8 costs HALF as much degradation as the entire weight compression. Framing must be cost-not-negligibility. Since quality gate already fails by wide margin on every package-fitting candidate, additional degradation has negative marginal value regardless of memory saved."
+  },
+  {
+   "id": "K3-ctx-length-scaling",
+   "severity": "high",
+   "detail": "positional compounding toward later positions (coordinator's own observation) means damage grows superlinearly with context length; ctx2048 is 1/64 of the gate context. Cache compression is only NEEDED at long context, but validated only at short \u2014 the evidence covers exactly the regime where it doesn't matter. Untested at the scale of use."
+  },
+  {
+   "id": "K4-indexer-entanglement",
+   "severity": "high",
+   "detail": "type_k quantizes indexer raw keys AND pooled state AND attention K together (coverage inventory shows all COVERED by same control). Measured degradation is a compound of retrieval-selection damage and attention-value damage \u2014 attribution impossible. For QSA the indexer path plausibly dominates: small K errors misrank retrieval, selecting wrong positions, a multiplicative rather than additive error. No isolation control exists yet."
+  },
+  {
+   "id": "K5-asymmetric-KV-conclusion",
+   "severity": "medium",
+   "detail": "q8K/f16V checksum near-identity at synthetic scale supports direction of K-resilience \u2014 BUT checksum is weak aggregate (authors note), and production KLD comparison q8K/f16V 0.0325 vs q8KV 0.0355 difference 0.003 is below noise. The asymmetric conclusion 'K quantization is near-free, V costs little' is plausible-not-proven; justify only as hypothesis."
+  },
+  {
+   "id": "K6-ssm-state-floor",
+   "severity": "medium",
+   "detail": "even perfect KV compression leaves recurrent SSM state at hardcoded F32 \u2014 total state memory reduction is capped structurally. Combined with the measured 3023MiB/128K state, cache compression alone cannot bring states inside the memory envelope; it is a partial lever whose ceiling should be computed before further quality-cost investment."
+  }
+ ],
+ "cheapest_decisive_validations": [
+  "rank1: more chunks / longer heldout for the q5-vs-q8 comparison ONLY if cache compression survives the memory-ceiling arithmetic (K6) \u2014 otherwise moot",
+  "rank2: single ctx16-32k probe measuring tail-position NLL degradation for one config \u2014 directly tests the compounding extrapolation that matters",
+  "rank3: indexer-isolation control if runtime permits independent type selection for indexer cache vs attention cache"
+ ],
+ "bottom_line": "methodology of measurement is sound (determinism control exemplary); interpretation risks exceed evidence: type rankings are noise-level, absolute costs are large relative to remaining quality budget, and the use-case regime (128K) is untested while compounding evidence suggests worse there. q5 as 'lead' is fair; any stronger claim is not."
+}
