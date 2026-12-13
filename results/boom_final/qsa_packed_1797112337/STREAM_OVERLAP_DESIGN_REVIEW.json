@@ -1,0 +1,66 @@
+{
+ "artifact": "STREAM_OVERLAP_DESIGN_REVIEW.json",
+ "measured_baseline": {
+  "wall_ms_per_output": 163.267,
+  "kernel_ms": 32.421,
+  "non_kernel_ms": 130.846,
+  "stream_read_ms": 79.361,
+  "event_sync_ms": 9.606,
+  "source": "coordinator production vkperf subtraction denseC-noNextn cache3072, stats-nohash fix fb1de0a"
+ },
+ "key_arithmetic": {
+  "read_bandwidth_effective": "~45MB/79.4ms = ~570MB/s effective vs 1400MB/s owner SSD budget = 2.4x utilization headroom",
+  "read_floor_at_budget": "45MB/1.4GB/s = 32ms minimum even perfectly parallel",
+  "ceiling_overlap": "reads overlapping kernel time could hide up to 32ms more; theoretical wall floor ~85-90ms/output vs 163 current = up to ~1.9x, but T4-cloud measurements directional only, owner NVMe/PCIe differ"
+ },
+ "mechanism_ranking": [
+  {
+   "rank": 1,
+   "name": "read-depth scaling: N-way parallel pread thread pool + deeper stage ring",
+   "mechanism": "current parallel read is strictly 2-at-a-time ping-pong within one layer fill batch (copy_stream_jobs_parallel). reads are synchronous pread syscalls on the decode thread pair; NVMe queue depth never exceeds 2. extend to depth 4-8 with per-thread duplicated unbuffered fds and a 6-8 buffer pinned stage ring",
+   "exactness": "bit-exact: same bytes, same slots, same commit order; only read scheduling changes",
+   "upper_bound": "read exposure drops from 79ms toward max(32ms bandwidth floor, upload/compute overlap); realistic capture 30-45ms of the 79ms if SSD not already saturated",
+   "cost": "~80-150 lines: thread pool instead of single helper, fd duplication per thread already patterned (parallel_file), stage ring extension uses existing event-per-stage machinery",
+   "risk": "LOW. correctness risk none (synchronous commit order preserved); real risk is pinned RAM cost +N x stage_size and IO amplification if alignment padding grows"
+  },
+  {
+   "rank": 2,
+   "name": "cross-stage pipelining: start next layer fill reads during current layer upload/compute window",
+   "mechanism": "ids for layer L+1 are only known after layer L router executes, so true readahead across layers is impossible exactly. BUT within the decode graph the scheduler copy callback for layer L+1 fires while GPU still executes layer L kernels; the blocking pread on the decode thread serializes with nothing else on CPU. with rank-1 thread pool, reads naturally overlap GPU compute of earlier layers WITHOUT any scheduling change",
+   "exactness": "bit-exact, emergent property of rank-1",
+   "upper_bound": "subsumed in rank-1 arithmetic",
+   "cost": "zero additional - this is why rank-1 dominates",
+   "risk": "none incremental"
+  },
+  {
+   "rank": 3,
+   "name": "event-sync stall reduction via larger stage ring",
+   "mechanism": "sync_stream_stage_for_reuse blocks when a stage buffer is still being consumed by an in-flight upload/compute; deeper ring reduces collision probability",
+   "exactness": "bit-exact",
+   "upper_bound": "up to the measured 9.6ms/output event sync, realistically half",
+   "cost": "~20-40 lines + RAM cost",
+   "risk": "LOW, but small payoff"
+  },
+  {
+   "rank": 4,
+   "name": "speculative cross-token prefetch (temporal routing locality)",
+   "mechanism": "prefetch experts selected at the same layer on the previous token during current compute, warm cache ahead of actual selection",
+   "exactness": "bit-exact for numerics (cache hits never change values) BUT NOT neutral for the SSD budget contract: mispredicted prefetch reads count as physical bytes and can break the 14MB/token gate",
+   "upper_bound": "could hide most compulsory misses but unbounded waste",
+   "cost": "300+ lines, eviction-pressure interactions",
+   "risk": "HIGH for contract: bandwidth waste on mispredicts, cache pollution evicting useful experts. recommend only with measured routing locality evidence and byte-budget accounting - do not start"
+  }
+ ],
+ "rejected": [
+  {
+   "name": "cross-layer exact readahead",
+   "reason": "ids unknown before router executes - impossible without speculation"
+  },
+  {
+   "name": "per-expert compute start",
+   "reason": "mm_id dispatch is monolithic per layer; reordering expert granularity changes kernel scheduling beyond exactness-preserving scope"
+  }
+ ],
+ "recommended_next": "rank-1 implementation is the smallest exactness-preserving lever with 30-45ms/output capture potential; validate first on coordinator VM with depth-4 experiment measuring stream_read_ns + wall. rank-4 speculation requires separate routing-locality measurement before any investment",
+ "honest_limits": "owner NVMe queue depth/latency differ from cloud; PCIe upload bandwidth (T4 gen3 x16 ~12GB/s practical) not yet accounted - if upload serialization dominates after reads parallelize, next lever shifts to upload pipelining"
+}
