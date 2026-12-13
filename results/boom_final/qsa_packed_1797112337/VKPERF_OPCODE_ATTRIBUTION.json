@@ -1,0 +1,21 @@
+{
+ "artifact": "VKPERF_OPCODE_ATTRIBUTION.json",
+ "scope": "analysis-only first pass over committed vkperf logs in production_critical_path_decomposition; no new measurements",
+ "data_availability": "PARTIAL: only cache1024_default arm carries a Vulkan Timings section (107+ rows, per-(op,shape) pre-aggregated count x avg = total). cache1024_parallel, cache3072_default, cache3072_parallel server logs contain NO vkperf rows. log covers a single task of 49 tokens (17 prompt + 32 decode), prompt+decode MIXED and inseparable by shape because ub2 is used in both phases",
+ "headline_findings": [
+  "total kernel time 2,769.5ms of 14,599.6ms wall = 19.0% - wall is dominated by non-kernel time (I/O wait + dispatch/barrier gaps), consistent with speed worker decomposition",
+  "STRUCTURAL INVERSION: dense non-expert MUL_MAT_VEC is the largest kernel bucket at 1,309ms (47% of all kernel time) - LARGER than all expert matmul variants combined (698ms). includes output head q5_K vocab-248320 ~4.1ms/call matching the 4.21ms/output decomposition line, q4_K m=12288 dense ffn 184ms, q6_K 2048x4096 130ms, q8_0 m=260 k=8192 hc-path 126ms",
+  "elementwise kernel time is individually small: SCALE 76ms, SIGMOID 45ms, ADD 34ms, RMS_NORM_MUL 82ms over the WHOLE 49-token run - implying most of the 14.13ms/output elementwise/copy bucket is NOT kernel duration but dispatch/barrier/gap overhead, confirming the residual-overhead hypothesis of the submission review",
+  "fusion ALREADY extensively present in this tree: fused op names RMS_NORM_MUL, SIGMOID_MUL, MULTI_ADD, SSM_CONV_SILU, ROPE_VIEW_SET_ROWS, TOPK_MOE_EARLY_SOFTMAX_NORM, DSV4_HC_PRE/POST exist - the naive fusion lever is partially spent already; remaining fusion upside is smaller than rank-1 estimate",
+  "GATED_DELTA_NET 89.7ms + SSM/Conv rows confirm recurrent path costs are small in absolute terms"
+ ],
+ "companion_data": "vkperf_opcode_table_cache1024_default.json - full per-op table with shape detail in this directory",
+ "what_is_missing_exactly": [
+  "decode-only attribution: impossible from committed data because ub2 shape collisions mix prompt/decode; needed pairs are the math48/n1 subtraction arms BOTH with vkperf enabled - committed n1/control runs lack vkperf entirely",
+  "cross-arm comparison: only 1 of 4 arms instrumented",
+  "per-node rows are NOT needed - the pre-aggregated per-(op,shape) rows are strictly better for this purpose"
+ ],
+ "cheapest_rerun_spec": "ZERO new code: rerun existing harness short(n1) and long(math48) arms for cache1024_default with the SAME binaries and vkperf env enabled (GGML_VK_PERF_LOGGER or harness flag already used for the one instrumented arm), then subtract per-(op,shape) rows -> exact decode-only opcode attribution. cost = two existing harness runs, no implementation. optionally extend to cache3072 for hit-rate interaction, still harness-only",
+ "implication_for_lever_ranking": "rank-1 fusion lever REVISED DOWNWARD: fusion partially exists and elementwise kernel time is small; the dominant residual is dispatch/barrier overhead + dense matmul time. dense MUL_MAT_VEC at ~125-150 GFLOPS effective is memory/latency-bound at tiny batch - the exactness-preserving lever there is batching geometry fixed by contract, so realistic kernel-path gains are limited; this strengthens the case that byte/path overlap and cache policy remain primary, with kernel work secondary except possibly output-head/dense-ffn geometry",
+ "limitations": "single arm, single task, prompt+decode mixed; T4 diagnostic not RX570 proof; GFLOPS figures contextual only"
+}
