@@ -1,0 +1,21 @@
+{
+ "artifact": "STREAM_READ_DEPTH_PATCH_V9.json",
+ "patch_file": "stream_read_depth_v9.patch",
+ "scope": "rank-1 diagnostic: N-way parallel pread depth scaling for streamed expert reads, opt-in, bit-exact bytes/slots/commit order",
+ "interface": "LLAMA_BOOM_EXPERT_STREAM_READ_DEPTH integer clamped 1..8; unset/2 = EXISTING ping-pong path unchanged; 3..8 = new pooled path; requires LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ and pinned pipeline as before. stats json gains read_depth field",
+ "mechanism": "depth worker threads each with own unbuffered fd clone (open_direct_clone per worker per file), pinned stage ring sized max(4, depth); orchestration: refill up to depth reads in flight, uploads strictly in job order so commit order/bytes/slots bit-identical to serial; decode thread only waits+uploads; error paths drain all in-flight workers before unwind",
+ "exactness_proof": "upload order = job order by construction (wait for job j only at iteration j); slot assignment/plans unchanged; same bytes read (same plans); only WHEN reads execute changes. no numerical surface at all - cache hit/miss semantics untouched",
+ "thread_cpu_accounting": "adds depth long-lived threads under the same process affinity; under strict taskset 2-core they share the 2 cores. reads are io-wait dominated; per-worker cpu ns exported via existing stream_parallel_helper_cpu_ns stat. expected CPU cost small but nonzero - io submission/copy overhead scales with depth; measure in A/B",
+ "validation": {
+  "apply_reverse": "EXACT both directions verified byte-identical",
+  "compile": "llama-server clean build",
+  "smoke": "fixture server startup + completion PASS with DEPTH=4 env - HONEST LIMIT: fixture has no streamed experts so pool path not exercised locally; production streaming exercise requires coordinator VM artifact"
+ },
+ "pcie_upload_caveats": [
+  "once read latency stops dominating, serialization shifts to PCIe upload: uploads are async per job but consume device-copy engine bandwidth; T4 gen3 practical ~10-12GB/s, owner RX570 gen3 x16 similar order - 45MB/token upload floor ~4ms so NOT a near-term binder",
+  "the real post-read bottleneck candidates: event sync (9.6ms), kernel 32ms, and residual dispatch gaps",
+  "if depth>=5 pinned RAM grows +1MB+alignment per extra stage - counts against strict 2GiB host RAM; depth 4 is RAM-neutral (4 stages already existed)"
+ ],
+ "expected_ab": "denseC cache3072 production shape: stream_read_ns/output should drop from 79ms toward 32-45ms at depth 4 IF SSD queue depth was the limiter; wall should follow 1:1 minus overlap effects; if no movement, reads were already bandwidth-saturated and rank-1 hypothesis is falsified - report either way",
+ "out_of_scope": "no speculative prefetch, no fusion, no scheduler changes"
+}
