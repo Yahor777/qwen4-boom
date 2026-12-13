@@ -401,6 +401,39 @@ class WinPdhDisk:
             self.query = None
 
 
+_GPU_COUNTER_CACHE = {"at": 0.0, "value": {"dedicated_bytes": 0, "shared_bytes": 0, "status": "not_sampled"}}
+
+
+def gpu_memory_snapshot(max_age_s: float = 0.5) -> dict:
+    """Best-effort Windows GPU memory telemetry, summed across adapter counter instances.
+
+    This is system-wide telemetry, not per-process attribution. It uses the same public
+    GPU performance counter family as the benchmark harness. The short cache avoids
+    spending the whole guard sampling budget in PowerShell startup.
+    """
+    if sys.platform != "win32":
+        return {"dedicated_bytes": 0, "shared_bytes": 0, "status": "unsupported_platform"}
+    now = time.time()
+    if now - _GPU_COUNTER_CACHE["at"] < max_age_s:
+        return dict(_GPU_COUNTER_CACHE["value"])
+    ps = (
+        "$ErrorActionPreference='Stop';"
+        "$d=(Get-Counter '\\GPU Adapter Memory(*)\Dedicated Usage' -ErrorAction Stop).CounterSamples | Measure-Object CookedValue -Sum | Select-Object -ExpandProperty Sum;"
+        "$s=(Get-Counter '\\GPU Adapter Memory(*)\Shared Usage' -ErrorAction Stop).CounterSamples | Measure-Object CookedValue -Sum | Select-Object -ExpandProperty Sum;"
+        "if ($null -eq $d) { $d=0 }; if ($null -eq $s) { $s=0 };"
+        "Write-Output (([int64]$d).ToString()+','+([int64]$s).ToString())"
+    )
+    try:
+        out = subprocess.check_output(["powershell.exe", "-NoProfile", "-Command", ps], stderr=subprocess.DEVNULL, timeout=4).decode("utf-8", "replace").strip()
+        first, second = out.splitlines()[-1].split(",", 1)
+        value = {"dedicated_bytes": int(first), "shared_bytes": int(second), "status": "active_system_wide_gpu_counters"}
+    except Exception as exc:
+        value = {"dedicated_bytes": 0, "shared_bytes": 0, "status": f"unavailable: {exc}"}
+    _GPU_COUNTER_CACHE["at"] = now
+    _GPU_COUNTER_CACHE["value"] = value
+    return dict(value)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--output-dir", required=True)
@@ -415,6 +448,8 @@ def main() -> int:
     ap.add_argument("--wall-limit-s", type=float, default=0)
     ap.add_argument("--min-system-available-bytes", type=int, default=0, help="stop the child if whole-system available memory falls to or below this threshold")
     ap.add_argument("--min-disk-free-bytes", type=int, default=0, help="stop the child if output-drive free space falls below this threshold")
+    ap.add_argument("--max-gpu-dedicated-usage-bytes", type=int, default=0, help="stop if system-wide GPU dedicated usage exceeds this; safety telemetry, not exact per-process attribution")
+    ap.add_argument("--gpu-sample-ms", type=int, default=500, help="minimum interval between expensive Windows GPU counter reads")
     ap.add_argument("--affinity", default="", help="logical processor IDs, comma-separated; physical topology is not proven")
     ap.add_argument("--sample-ms", type=int, default=100)
     ap.add_argument("--use-windows-job", action="store_true")
@@ -439,7 +474,7 @@ def main() -> int:
             ap.error("logical CPU IDs must be nonnegative")
     for key in ("estimated_rss_bytes", "estimated_disk_write_bytes", "max_rss_bytes",
                 "max_private_bytes", "min_system_available_bytes", "min_disk_free_bytes",
-                "windows_job_memory_bytes"):
+                "windows_job_memory_bytes", "max_gpu_dedicated_usage_bytes", "gpu_sample_ms"):
         if getattr(args, key) < 0:
             ap.error(f"{key} must be nonnegative")
     if not args.command or args.command[0] != "--":
@@ -467,6 +502,7 @@ def main() -> int:
         "physical_disk_instance": args.physical_disk_instance,
         "min_system_available_bytes": args.min_system_available_bytes,
         "min_disk_free_bytes": args.min_disk_free_bytes,
+        "max_gpu_dedicated_usage_bytes": args.max_gpu_dedicated_usage_bytes,
     }
     result = {
         "schema": "qwen4boom.windows-resource-guard.v1",
@@ -482,6 +518,7 @@ def main() -> int:
             "private_polling_stop": args.max_private_bytes > 0,
             "disk_read_rate_polling_stop": args.max_read_bps > 0,
             "physical_disk_rate_polling_stop": args.max_physical_disk_bps > 0,
+            "gpu_dedicated_usage_polling_stop": args.max_gpu_dedicated_usage_bytes > 0,
         },
         "file_backed_attribution_interface": {
             "status": "INTERFACE_CONNECTED_NOT_COLLECTED_BY_GUARD",
@@ -491,7 +528,7 @@ def main() -> int:
         },
         "unsupported_or_unenforceable_limits": [
             "polling cannot prove memory safety by itself; the job assignment race is closed only when the default suspended-before-assignment path is used and validated",
-            "VRAM has no portable hard per-process limit in this guard; telemetry only unless backend allocation fails",
+            "VRAM/GPU memory has no portable hard per-process limit in this guard; optional system-wide PDH stop telemetry is not exact model attribution",
             "physical SSD sectors are not per-process attributable; PDH telemetry is system-wide per disk and integrated approximately from rate samples; psutil read bytes are process I/O counters",
             "system cache bytes are global upper-bound telemetry, not exact per-process file-backed/page-cache attribution",
             "CPU affinity uses logical processor IDs; physical-core topology must be verified separately",
@@ -524,6 +561,24 @@ def main() -> int:
         created_dir.rmdir()
         print(result["status"], file=sys.stderr)
         return 2
+    gpu0 = {"status": "not_requested"}
+    if args.max_gpu_dedicated_usage_bytes:
+        gpu0 = gpu_memory_snapshot(max(0.05, args.gpu_sample_ms / 1000.0))
+        result["gpu_memory"] = {"status": gpu0["status"], "attribution": "system-wide GPU memory, not per-process", "initial": gpu0}
+        if not gpu0["status"].startswith("active"):
+            result["status"] = "BLOCKED_GPU_COUNTER_UNAVAILABLE"
+            (outdir / f"{args.label}_guard.json").write_text(json.dumps(result, indent=2) + "\n")
+            created_dir.rmdir()
+            print(result["status"], file=sys.stderr)
+            return 2
+        if gpu0["dedicated_bytes"] > args.max_gpu_dedicated_usage_bytes:
+            result["status"] = "BLOCKED_PREFLIGHT_GPU_MEMORY"
+            (outdir / f"{args.label}_guard.json").write_text(json.dumps(result, indent=2) + "\n")
+            created_dir.rmdir()
+            print(result["status"], file=sys.stderr)
+            return 2
+    else:
+        result["gpu_memory"] = {"status": "not_requested", "attribution": "system-wide GPU memory, not per-process"}
     job = WinJob(job_memory_limit) if args.use_windows_job else None
     result["guard_enforcement"]["windows_job_memory_limit_bytes"] = job_memory_limit
     if job is not None:
@@ -595,8 +650,9 @@ def main() -> int:
     io0 = proc_io(proc)
     cache0 = system_cache_bytes()
     rows = []
+    gpu = gpu0 if args.max_gpu_dedicated_usage_bytes else {"dedicated_bytes": 0, "shared_bytes": 0, "status": "not_requested"}
     stop_reason = None
-    peak = {"rss_bytes": 0, "private_bytes": 0, "read_bps": 0.0, "physical_read_bps": 0.0, "physical_write_bps": 0.0, "physical_total_bps": 0.0}
+    peak = {"rss_bytes": 0, "private_bytes": 0, "read_bps": 0.0, "physical_read_bps": 0.0, "physical_write_bps": 0.0, "physical_total_bps": 0.0, "gpu_dedicated_bytes": 0, "gpu_shared_bytes": 0}
     physical_integrated = {"read_bytes": 0.0, "write_bytes": 0.0, "total_bytes": 0.0}
     last_io = io0
     last_t = t0
@@ -625,9 +681,18 @@ def main() -> int:
         peak["physical_read_bps"] = max(peak["physical_read_bps"], phys["read_bps"])
         peak["physical_write_bps"] = max(peak["physical_write_bps"], phys["write_bps"])
         peak["physical_total_bps"] = max(peak["physical_total_bps"], phys["total_bps"])
+        if args.max_gpu_dedicated_usage_bytes:
+            gpu = gpu_memory_snapshot(max(0.05, args.gpu_sample_ms / 1000.0))
+            if not gpu["status"].startswith("active"):
+                stop_reason = "gpu_counter_failed"
+                gpu = dict(gpu0, dedicated_bytes=0, shared_bytes=0)
+            peak["gpu_dedicated_bytes"] = max(peak["gpu_dedicated_bytes"], gpu["dedicated_bytes"])
+            peak["gpu_shared_bytes"] = max(peak["gpu_shared_bytes"], gpu["shared_bytes"])
+        else:
+            gpu = {"dedicated_bytes": 0, "shared_bytes": 0, "status": "not_requested"}
         system_available = int(psutil.virtual_memory().available)
         disk_free = int(shutil.disk_usage(outdir).free)
-        rows.append({"elapsed_s": now - t0, "rss_bytes": rss, "private_bytes": private, "read_bps": read_bps, "read_bytes": int(io.read_bytes) if io else 0, "system_available_bytes": system_available, "disk_free_bytes": disk_free, "system_cache_bytes": system_cache_bytes(), "physical_read_bps": phys["read_bps"], "physical_write_bps": phys["write_bps"], "physical_total_bps": phys["total_bps"], "physical_read_bytes_integral": physical_integrated["read_bytes"], "physical_write_bytes_integral": physical_integrated["write_bytes"], "physical_total_bytes_integral": physical_integrated["total_bytes"]})
+        rows.append({"elapsed_s": now - t0, "rss_bytes": rss, "private_bytes": private, "read_bps": read_bps, "read_bytes": int(io.read_bytes) if io else 0, "system_available_bytes": system_available, "disk_free_bytes": disk_free, "system_cache_bytes": system_cache_bytes(), "gpu_dedicated_bytes": gpu["dedicated_bytes"], "gpu_shared_bytes": gpu["shared_bytes"], "physical_read_bps": phys["read_bps"], "physical_write_bps": phys["write_bps"], "physical_total_bps": phys["total_bps"], "physical_read_bytes_integral": physical_integrated["read_bytes"], "physical_write_bytes_integral": physical_integrated["write_bytes"], "physical_total_bytes_integral": physical_integrated["total_bytes"]})
         if args.max_rss_bytes and rss > args.max_rss_bytes:
             stop_reason = "rss_exceeded"
         elif args.max_private_bytes and private > args.max_private_bytes:
@@ -640,6 +705,8 @@ def main() -> int:
             stop_reason = "system_available_below_threshold"
         elif args.min_disk_free_bytes and disk_free < args.min_disk_free_bytes:
             stop_reason = "disk_free_below_threshold"
+        elif args.max_gpu_dedicated_usage_bytes and gpu["dedicated_bytes"] > args.max_gpu_dedicated_usage_bytes:
+            stop_reason = "gpu_dedicated_usage_exceeded"
         elif args.max_physical_disk_bps and phys["total_bps"] > args.max_physical_disk_bps:
             stop_reason = "physical_disk_rate_exceeded"
         if stop_reason:
@@ -658,7 +725,7 @@ def main() -> int:
         child.close_handles()
     wall = time.perf_counter() - t0
     with samples_path.open("w", newline="") as f:
-        fields = ["elapsed_s", "rss_bytes", "private_bytes", "read_bps", "read_bytes", "system_available_bytes", "disk_free_bytes", "system_cache_bytes", "physical_read_bps", "physical_write_bps", "physical_total_bps", "physical_read_bytes_integral", "physical_write_bytes_integral", "physical_total_bytes_integral"]
+        fields = ["elapsed_s", "rss_bytes", "private_bytes", "read_bps", "read_bytes", "system_available_bytes", "disk_free_bytes", "system_cache_bytes", "gpu_dedicated_bytes", "gpu_shared_bytes", "physical_read_bps", "physical_write_bps", "physical_total_bps", "physical_read_bytes_integral", "physical_write_bytes_integral", "physical_total_bytes_integral"]
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
         w.writerows(rows)
@@ -673,6 +740,7 @@ def main() -> int:
         "stderr": str(stderr_path),
         "samples": str(samples_path),
         "child_cwd_created_by_guard": str(created_dir),
+        "gpu_memory_final_sample": gpu,
         "physical_disk_integrated_bytes_approx": {k: int(v) for k, v in physical_integrated.items()},
     })
     if result["physical_disk"]["status"] != "active_english_pdh":

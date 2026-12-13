@@ -32,17 +32,19 @@
     "lazy_mode": "on",
     "reasoning": "off",
     "cpu_moe": false,
-    "moe_cache_mib": 3077,
+    "moe_cache_mib": 1024,
     "moe_cache_cpu_share": 0.0,
-    "note": "Guarded diagnostic default for acceptance profile v1: streamed external experts with direct I/O, conservative 3077MiB MoE cache diagnostic setting, aggregate startup+decode rate limit interface and bounded8MiB I/O staging, parallel1/context512, resource guard enabled. 3076MiB is the exact integer minimum for the comparative fixed-trace bound; 3077MiB is conservative rounding already used in bounded local preflight. threads=4 represents two physical Ryzen cores plus SMT. This is not RELEASE_GO and not a strict-gate proof.",
+    "note": "Guarded diagnostic default for acceptance profile v1: streamed external experts with direct I/O, known-working 1024MiB MoE cache diagnostic setting, aggregate startup+decode rate limit interface defaulting to the measured-owner 800MB/s diagnostic rate and bounded8MiB I/O staging, parallel1/context512, resource guard enabled. 3076MiB is the exact integer minimum for the comparative fixed-trace bound and 3077MiB was locally preflighted, but memory projection leaves only about175MiB margin above the512MiB device-headroom floor; but cache1024MiB is the only prior actual RX570 streamed-generation configuration; therefore it is the reproducible first diagnostic default, with2048/3077MiB only as subsequent memory-risk probes. threads=4 represents two physical Ryzen cores plus SMT. 1.4GB/s remains the v1 comparison cap for A/B, not a measured intrinsic SSD capability. This is not RELEASE_GO and not a strict-gate proof.",
     "load_mode": "dio",
     "stream_experts": true,
     "batch": 32,
     "micro_batch": 32,
     "guarded_by_default": true,
-    "io_max_bps": 1400000000,
+    "io_max_bps": 800000000,
     "io_rate_ledger": "start_guard/io_rate_ledger.json",
-    "io_stage_bytes": 8388608
+    "io_stage_bytes": 8388608,
+    "max_gpu_dedicated_usage_bytes": 8053063680,
+    "gpu_guard_boundary": "system-wide GPU safety telemetry only, not exact model attribution; default assumes 8GiB RX570 and preserves about512MiB total-device headroom"
   },
   "mtp": {
     "mode": "none",
@@ -99,7 +101,7 @@
     "SSD1400_PROVISIONAL": "MEASURED_FAIL_BEFORE_RATE_CONTROL: startup PDH peak1.722GB/s >1.4GB/s; no tokens generated. Rate-controlled load/direct-I/O required before any further target claim"
   },
   "created_utc": "2026-12-12T03:52:00Z",
-  "updated_utc": "2026-12-13T10:57:43Z",
+  "updated_utc": "2026-12-13T11:13:29Z",
   "measured_speed_windows_rx570": {
     "status": "MEASURED_CPUONLY_AVX2_AND_VULKAN_CACHE0",
     "benchmark": "results/boom_final/windows_rx570/rx570_hybrid_final_cpuonly_avx2_bench256_rerun.json",

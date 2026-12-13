@@ -1,0 +1,94 @@
+{
+ "schema": "qwen4boom.owner-pacer-target-evidence.v1",
+ "created_utc": "2026-12-13T11:09:44Z",
+ "status": "ACTUAL_OWNER_WINDOWS_EVIDENCE__NOT_TARGET_SUCCESS",
+ "sources": {
+  "comment_7670824583": {
+   "path": "results/boom_final/owner_target_handoff_20261213/comment_7670824583.md",
+   "sha256": "b4f3d17519a1a38eca44a0bc9a048ec572f4eaf5efc54aca4ab21cb1c9baaef3"
+  },
+  "comment_7670919485": {
+   "path": "results/boom_final/owner_target_handoff_20261213/comment_7670919485.md",
+   "sha256": "3c3beb0eeaa124f1218512d11665383f0ba303f1f337e0c1e7471b9a94a3ea2e"
+  },
+  "comment_7671091583": {
+   "path": "results/boom_final/owner_target_handoff_20261213/comment_7671091583.md",
+   "sha256": "b572a4f785177d668a631eeca756b5d35b977f38c00de7bc23da7da63d393cf4"
+  }
+ },
+ "ssd_and_pacer_evidence": {
+  "paced_probe_bytes": 2129657856,
+  "paced_rate_configured_bps": 1200000000,
+  "sampled_total_disk_peak_bps": 999387428,
+  "wall_mb_per_s": {
+   "seq256KiB": 779.66,
+   "seq1MiB": 999.12,
+   "random1MiB": 999.81,
+   "expert1351680B": 998.99
+  },
+  "boundary": "only four PDH samples; scheduling evidence, not hard physical cap or maximum SSD benchmark",
+  "read_pacer_regression": {
+   "ranges": 4,
+   "range_bytes": 3145781,
+   "charged_bytes": 25182420,
+   "elapsed_s": 0.324118,
+   "measured_mb_per_s": 77.6953,
+   "configured_mb_per_s": 80,
+   "syscalls": "16+16",
+   "result": "exact byte parity direct vs buffered; no fallback; Windows alignment4096"
+  },
+  "high_resolution_timer": "min gap909600ns vs required873814ns; ordinary sleep_until9935400ns; this is scheduler evidence only"
+ },
+ "full_model_guarded_attempts": {
+  "common": "owner local dirty stream patch, not clean canonical PR65 rebuild; no tokens; preexisting llama-cli untouched; hard private commit2GiB was a conservative extra guard and is not equivalent to resident RAM",
+  "cache1024": "pinned allocation failed; CPU fallback failed at286064672B Vulkan_Host buffer error; no reliable peak due short-lived process",
+  "cache512_no_host": "Vulkan0 allocation704345344B failed ErrorOutOfDeviceMemory; no reliable peak",
+  "interpretation": "memory failure cannot yet be attributed solely to physical VRAM because WDDM/driver allocations interact with private commit; allocation/placement ledger is required before changing weights or claiming impossibility"
+ },
+ "cache_policy_trace_evidence": {
+  "first_trace_lru_warm_mb_per_forward_round": {
+   "2GiB": 75.57,
+   "3GiB": 47.99,
+   "4GiB": 30.27,
+   "5GiB": 19.95,
+   "6GiB": 13.41
+  },
+  "second_trace_3gib_mb_per_forward_round": 35.85,
+  "boundary": "trace rounds are forward-shaped rounds, not accepted tokens; even hypothetical4GiB cache and1400MB/s gives under47 rounds/s disk-only before compute/yield/startup/other traffic",
+  "implication": "cache capacity can reduce traffic materially only at sizes that pressure VRAM; relaxed SSD cap alone does not close the gap"
+ },
+ "coordinator_operational_decision": {
+  "first_profile": "cache1024MiB because it is the only prior actual RX570 streamed-generation configuration",
+  "later_probes": "cache2048/3077 only after allocation ledger and paced-I/O telemetry",
+  "next_required_patch": "canonical additive paced read patch plus pre-allocation Vulkan/WDDM ledger (purpose,size,memory type,heap budget/usage,commit/RSS,lifetime), no weight changes",
+  "actual_success_supersedes_projection": "cache1024 is now measured runnable on RX570 in diagnostic mode; device delta about2.75-2.77GiB in these short runs, far below the conservative additive projection, but full attribution/long context remain unproven"
+ },
+ "actual_short_generation_success": {
+  "status": "DIAGNOSTIC_PASS_SHORT_SINGLE_REQUEST_NOT_JOINT_GO",
+  "configuration": "isolated prior compiled Windows DLL on RX570; cache1024MiB,c512,b2,ub2,q8_0K/f16V,no vision,800MB/s read pacer,5.5GiB commit guard separate from physical proxy",
+  "raw_completion": {
+   "actual_output_tokens": 6,
+   "text": " Paris. The capital of France",
+   "predicted_per_second": 2.03147,
+   "rss_bytes": 744017920,
+   "private_commit_bytes": 4300607488,
+   "gpu_total_bytes": 4537028608,
+   "gpu_baseline_bytes": 1567612928,
+   "gpu_delta_bytes": 2969415680,
+   "physical_ssd_peak_bps": 648376479
+  },
+  "chat_completion": {
+   "content": "Paris",
+   "completion_tokens": 2,
+   "wall_seconds": 13.27,
+   "rss_bytes": 793919488,
+   "gpu_total_bytes": 4690952192,
+   "gpu_baseline_bytes": 1736638464,
+   "gpu_delta_bytes": 2954313728,
+   "physical_ssd_peak_bps": 622803551
+  },
+  "speed_gap_to_100toks": 49.22543773720508,
+  "boundary": "short context,single request,partial telemetry; 5.5GiB commit is not2GiB RAM proof; no strict quality/context/concurrency/joint claim; weights unchanged"
+ },
+ "updated_utc": "2026-12-13T11:13:06Z"
+}

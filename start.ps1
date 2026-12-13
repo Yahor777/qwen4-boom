@@ -8,7 +8,7 @@ param(
     [int]$ContextPerSlot = 512,
     [int]$Threads = 4,
     [string]$GpuLayers = '99',
-    [int]$MoeCacheMiB = 3077,
+    [int]$MoeCacheMiB = 1024,
     [double]$MoeCacheCpuShare = 0.0,
     [string]$ApiKey,
     [switch]$CpuOnly,
@@ -22,12 +22,14 @@ param(
     [string]$CacheTypeK = 'q8_0',
     [string]$CacheTypeV = 'f16',
     [string]$LoadMode = 'dio',
-    [long]$IoMaxBps = 1400000000,
+    [long]$IoMaxBps = 800000000,
+    [long]$PhysicalDiskMaxBps = 1400000000,
     [long]$IoStageBytes = 8388608,
+    [long]$MaxGpuDedicatedUsageBytes = 8053063680,
     [switch]$DisableStreamExperts,
     [switch]$AllowUnguarded,
     [string]$GuardOutputDir = 'E:\qwen4-boom-assistant\start_guard',
-    [string]$ExpectedAdditionalPatchSha256 = '',
+    [string]$ExpectedAdditionalPatchSha256 = '8fa1770c42aefdb2114696d5fbc887c16e7bcd1df342b90b541aa742ec3d88e4',
     [string]$PhysicalDiskInstance = '2 E:'
 )
 
@@ -169,13 +171,13 @@ if ($IoStageBytes -gt 0) {
 
 Write-Output "STARTING_QWEN4_BOOM_FINAL_CANDIDATE profile=$($profile.profile_id) status=$($profile.status)"
 Write-Output "parallel=$Parallel context_per_slot=$ContextPerSlot total_context=$totalContext gpu_layers=$GpuLayers port=$Port threads=$Threads batch=$Batch ubatch=$MicroBatch"
-Write-Output "load_mode=$LoadMode stream_experts=$streamExperts moe_cache_mib=$MoeCacheMiB io_max_bps=$IoMaxBps io_stage_bytes=$IoStageBytes cache_k=$CacheTypeK cache_v=$CacheTypeV guarded=$(-not $AllowUnguarded)"
+Write-Output "load_mode=$LoadMode stream_experts=$streamExperts moe_cache_mib=$MoeCacheMiB io_max_bps=$IoMaxBps physical_disk_max_bps=$PhysicalDiskMaxBps io_stage_bytes=$IoStageBytes cache_k=$CacheTypeK cache_v=$CacheTypeV guarded=$(-not $AllowUnguarded)"
 if ($CacheTypeK -ne 'f16' -or $CacheTypeV -ne 'f16') {
     Write-Output 'cache quantization reduces memory but has nonzero production distribution change and unproven quality ranking; it is not production-lossless or RELEASE_GO evidence'
 }
 Write-Output "mtp_mode=$(if ($EnableMtp) { $mtpMode } else { 'disabled' }) spec_n_max=$SpecDraftNMax adaptive=$(-not $DisableAdaptiveMtp)"
 Write-Output 'Accepted-token speed is the only valid generation speed measure; rejected speculative drafts are not output.'
-Write-Output 'This is a guarded diagnostic fallback, not RELEASE_GO. Acceptance profile v1 diagnostic: VRAM cap 6 GiB and provisional physical SSD cap 1,400,000,000 B/s. Press Ctrl+C for graceful shutdown.'
+Write-Output 'This is a guarded diagnostic fallback, not RELEASE_GO. Acceptance profile v1 diagnostic: model VRAM cap 6 GiB, system-wide GPU safety stop 7.5 GiB (512MiB device headroom on an 8GiB RX570), and provisional physical SSD cap 1,400,000,000 B/s. Press Ctrl+C for graceful shutdown.'
 
 if ($AllowUnguarded) {
     Write-Output 'WARNING: running llama-server without the resource guard because -AllowUnguarded was explicitly passed.'
@@ -202,11 +204,12 @@ $guardArgs = @(
     '--windows-job-memory-bytes', '5905580032',
     '--min-system-available-bytes', '5368709120',
     '--min-disk-free-bytes', '42949672960',
+    '--max-gpu-dedicated-usage-bytes', "$MaxGpuDedicatedUsageBytes",
     '--affinity', '0,1,2,3',
     '--sample-ms', '250'
 )
 if ($PhysicalDiskInstance) {
-    $guardArgs += @('--physical-disk-instance', $PhysicalDiskInstance, '--max-physical-disk-bps', "$IoMaxBps")
+    $guardArgs += @('--physical-disk-instance', $PhysicalDiskInstance, '--max-physical-disk-bps', "$PhysicalDiskMaxBps")
 }
 $guardArgs += @('--keep-created-files', '--', $LlamaServer)
 $guardArgs += $serverArgs
