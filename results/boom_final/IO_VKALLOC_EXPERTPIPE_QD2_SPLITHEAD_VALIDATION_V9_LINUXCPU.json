@@ -1,7 +1,7 @@
 {
   "schema": "qwen4boom.io-vkalloc-expertpipe-qd2-splithead-validation.v9",
   "created_utc": "2026-12-13T15:39:49Z",
-  "status": "PASS_LINUX_CPU_COMPILE_APPLY_REVERSE_EXACT_TREE_AND_STANDARD_MODEL_SMOKE_PLUS_PRIOR_PRODUCTION_SHAPE_STRUCTURAL_EVIDENCE_NOT_WINDOWS_RX570_TARGET_NOT_GO",
+  "status": "PASS_LINUX_CPU_COMPILE_APPLY_REVERSE_EXACT_TREE_STANDARD_AND_SPLIT_PRODUCTION_SHAPE_SMOKE_PLUS_INDEPENDENT_LINUX_VULKAN_COMPILE_NOT_WINDOWS_RX570_TARGET_NOT_GO",
   "rollup_patch": {
     "path": "runtime/boom_final/patches/llama-pr65-io-vkalloc-expertpipe-qd2-splithead-rollup-v9.patch",
     "sha256": "8b4d48459ff9a0c8e1f9636e7ec4daaefd4f3fcf1c1abf058d6e3db798e6e4a2",
@@ -32,7 +32,7 @@
       "stdout_sha256": "d4beee670668918f99b49d519e1031244967634232baf8701c4cba04f01b85b0",
       "matches_prior_v2_baseline_stdout": true
     },
-    "local_vulkan_compile": "NOT_RUN missing Vulkan dev headers/glslc on coordinator VM",
+    "local_vulkan_compile": "NOT_RUN initially missing Vulkan dev headers/glslc on coordinator VM; independently closed by runtime worker below",
     "windows_compile": "NOT_RUN no MSVC/mingw on coordinator VM"
   },
   "split_head_evidence": {
@@ -107,13 +107,31 @@
         "one-token smoke only"
       ]
     },
-    "semantic_delta_v2_to_v3": "build_lora_mm per half restores scale/precision-policy handling; for validated production-shape artifact no external output_hi/output_lo scales exist, so fixture equality remains applicable but no fresh production-shape split regeneration was run for v3",
-    "adapter_guard": "worker audit correction accepted: output-targeting LoRA already fails closed at adapter init because output.weight is absent in split model; unrelated adapters unaffected"
+    "semantic_delta_v2_to_v3": "build_lora_mm per half restores scale/precision-policy handling; production-shape artifact was regenerated after v3 integration and validated structurally plus one-token smoke",
+    "adapter_guard": "worker audit correction accepted: output-targeting LoRA already fails closed at adapter init because output.weight is absent in split model; unrelated adapters unaffected",
+    "fresh_v3_production_shape_regeneration": {
+      "surgery_json_sha256": "5f349294c505757be184f059db67bd525f4072c14c78b477b5f77aedf254bff4",
+      "diagnostic_gguf_sha256": "21eabc85b52542422000d471395aaec402cf3beb73f8112fd77a6c5cdb377ce3",
+      "diagnostic_gguf_bytes": 19100923448,
+      "delta_bytes": -46792640,
+      "verification_json_sha256": "5b7fb1eba4dee3dd800f448eb2119b0496f12a884617d2f13852ea358ac88e06",
+      "verification": "PASS 841 non-output tensor payloads byte-exact, bytes_compared 18787079512, KV equal",
+      "one_token_cpu_smoke_stdout": "2+2=5\n",
+      "stdout_sha256": "d4beee670668918f99b49d519e1031244967634232baf8701c4cba04f01b85b0",
+      "matches_standard_v9_stdout": true,
+      "diagnostic_file_deleted_after_validation": "yes; regenerable with runtime/boom_final/tools/split_head_surgery.py sha256 2f36f4f19a2b81af8f0f711f8e8243fbf1793855c1879d283d630729def37d4d and q4k helper/input hashes in surgery artifact"
+    }
   },
   "target_use": {
     "default": "split-head support is passive; existing production output.weight model should load through unchanged standard output path",
     "diagnostic_model": "prefix65536 q5/q4low split GGUF is regenerable with split_head_surgery.py; diagnostic file deleted after validation for disk floor",
     "owner_recommendation": "cache1024 baseline remains first; do not replace owner evidence directory or canonical artifact without explicit matched A/B plan",
     "windows_rx570_evidence": "ABSENT"
+  },
+  "runtime_worker_independent_vulkan_compile": {
+    "artifact": "results/boom_final/qsa_packed_1797112337/rollup_v9_vulkan_compile_validation.json",
+    "artifact_sha256": "1bd67dd652f86182fe3019ab44d46850b4dd7f20c1886c711957dcda852255f8",
+    "status": "PASS exact chain-of-custody, 61/61 tree hashes, gcc 11.4 Vulkan compile, all shader families generated",
+    "boundary": "compile evidence only; no Vulkan runtime execution and no RX570 evidence"
   }
 }

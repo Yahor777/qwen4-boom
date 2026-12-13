@@ -1,0 +1,66 @@
+{
+  "schema": "qwen4boom.expert-q2k-production-speedprobe-validation.v1",
+  "created_utc": "2026-12-13T16:07:42Z",
+  "status": "PASS_STRUCTURAL_AND_CPU_LOAD_SMOKE_SPEED_KERNEL_PROBE_ONLY__NOT_QUALITY_CANDIDATE_NOT_RX570",
+  "worker_artifact_correction": {
+    "original_worker_artifact": "results/boom_final/qsa_packed_1797112337/expert_q2k_repack_diagnostic.json sha256 f886796385df9584cf4c3ba16b0f8ea801a7c59a52d2652063f81e6cd391b63c",
+    "production_blocker_found": "original repack tool carried fixture-sized incomplete GGML type table and failed on production with KeyError 20 before output writing",
+    "coordinator_fix": "production conversion validated with equivalent complete table before final worker-annotated version was integrated",
+    "fixed_repack_tool_sha256": "e226dad69973efb55eeff183e01892ac9c3b409fd00c45e55afa5cfe9e6c6005",
+    "verifier_tool": "runtime/boom_final/tools/verify_expert_q2k_repack.py",
+    "verifier_tool_sha256": "56c6b9e2e86eb1b75a38913bd5ad1e3e6a19f06613782ead842c6ff51c74098f",
+    "final_integration_note": "coordinator local fix and worker correction were semantically equivalent; final integrated file uses worker-audited annotated table e226dad69973efb55eeff183e01892ac9c3b409fd00c45e55afa5cfe9e6c6005 with fixture byte-identical regression"
+  },
+  "production_repack": {
+    "output_json_sha256": "c4d8ea2f192c1911a23bd91e9748aea9f560b7631b6127aefdaf94c50582fe90",
+    "src_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "dst_sha256": "bc321f7940701a61a5ad7f8850fcb0e387c5bfe92fe8798e6a002c01cd6d6a34",
+    "src_bytes": 19147716088,
+    "dst_bytes": 19065927160,
+    "delta_bytes": -81788928,
+    "targets": {
+      "blk.0.ffn_down_exps.weight": {
+        "q2k_sha256": "562edf01809600761e1b44271c0c664a7f7f5771ab1d2e49f5070b839fc239fe",
+        "q2k_bytes": 88080384,
+        "src_bytes": 115343360,
+        "nelems": 268435456
+      },
+      "blk.0.ffn_gate_up_exps.weight": {
+        "q2k_sha256": "ca94d663a67a9bb8ebef801343bda3ef08c08aa681379694b71f28a3ca07f86d",
+        "q2k_bytes": 176160768,
+        "src_bytes": 230686720,
+        "nelems": 536870912
+      }
+    }
+  },
+  "independent_verification": {
+    "verification_json_sha256": "5b1986bbe1a3e6b07b476ef957132f268dab95bcbcb02040ad42b45c95ec7439",
+    "status": "PASS",
+    "ncompared": 840,
+    "bytes_compared": 18790683992,
+    "kv_equal": true,
+    "meaning": "all non-target tensor payloads byte-identical; only layer0 gate_up/down expert tensors changed type q3_K->q2_K"
+  },
+  "cpu_load_smoke": {
+    "stdout": "2+2=2\n\n",
+    "stdout_sha256": "24a0687162a6fd010e22e8592e3c442767892345a937951acadd9401f0b8cc98",
+    "stderr_sha256": "cf5bfd5941cfb406eb4df855f1046df218310b82b42c3879c4496a21ce4c95c6",
+    "baseline_standard_stdout_sha256": "d4beee670668918f99b49d519e1031244967634232baf8701c4cba04f01b85b0",
+    "observed_difference": "q2 probe generated `2+2=2` versus baseline `2+2=5` in this one-token smoke; this is a quality-damage anecdote, not a speed result",
+    "meaning": "production GGUF parses/loads and CPU q2_K mul_mat_id path executes; quality is explicitly not evidence"
+  },
+  "owner_probe_spec": {
+    "use": "optional later RX570 kernel/occupancy probe only after primary cache1024 v9 A/B evidence; do not replace primary artifact",
+    "comparison": "same cache1024/c512 paced decode command, production q3_K baseline versus layer0-q2K probe GGUF",
+    "capture": "tok/s, backend fallback absence/presence in logs, RSS/private/device delta, PDH physical disk, IO ledger",
+    "interpretation": "measures q2_K kernel/path feasibility at exactly -23.64% layer0 expert scan bytes; generated text is invalid for quality conclusions"
+  },
+  "diagnostic_gguf_deleted_after_validation": true,
+  "limitations": [
+    "CPU load smoke only",
+    "no Vulkan runtime execution",
+    "no RX570 evidence",
+    "quality damage expected and not bounded",
+    "diagnostic GGUF deleted after validation for disk floor; regenerable with fixed tool/helper/input hashes in this artifact"
+  ]
+}
