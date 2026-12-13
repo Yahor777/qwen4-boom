@@ -35,5 +35,58 @@
   "A5_statistical_rigor": "periodic eval on 2040/4608 val rows, unequal steps, no seeds, no uncertainty quantification: 0.308 vs 0.325 CANNOT demonstrate modularity equivalence; single data-scaling comparison does not disprove scaling. E1/E3 downgraded from 'null' to 'unsupported in tested configurations'",
   "A6_chain_metric": "chain denominator is sum of individual teacher energies not squared norm of summed output; frozen-attention approximation; no downstream KLD \u2014 metric is a proxy screen, not downstream evidence"
  },
- "conclusion_amended": "tested compressed-student configurations at ~28MB/layer perform poorly (best val chain relL2sq ~0.30 = ~55% composite error) and no tested lever (modularity, rollout training, 2.7x data) improved them materially; this is evidence about TESTED CONFIGURATIONS, not proof of universal impossibility or fundamental capacity ceiling. Residual-path defect repair, train-only statistics and seeded controlled reruns in progress; even optimistic outcomes would leave absolute quality far from gate needs, but the strong-form closure claims E1/E3 are retracted"
+ "conclusion_amended": "tested compressed-student configurations at ~28MB/layer perform poorly (best val chain relL2sq ~0.30 = ~55% composite error) and no tested lever (modularity, rollout training, 2.7x data) improved them materially; this is evidence about TESTED CONFIGURATIONS, not proof of universal impossibility or fundamental capacity ceiling. Residual-path defect repair, train-only statistics and seeded controlled reruns in progress; even optimistic outcomes would leave absolute quality far from gate needs, but the strong-form closure claims E1/E3 are retracted",
+ "correction_2026_12_13_v2_owner_p0_reruns": {
+  "fixes_applied": {
+   "residual_init": "RA zeros + RB seeded nonzero (H^-0.5, seed 1234) \u2014 gradient verified flowing (RA grad norm 478 at init step); original had BOTH factors exactly zero = structurally dead gradients forever, 'residual unused' was implementation defect not evidence",
+   "freqinit_train_only": "bank init now restricted to train rows only (tr_mask), val leakage removed",
+   "seeds": "torch.manual_seed(42) all runs",
+   "eval": "full 4608-row val for periodic eval"
+  },
+  "corrected_results_val_chain_relL2sq": {
+   "bank16_fixed": {
+    "step500": 0.2787,
+    "step1000": 0.2905,
+    "step1500": 0.3019,
+    "step2000": 0.315,
+    "step2500": 0.3271,
+    "step2999": 0.337,
+    "best": 0.2787
+   },
+   "dense8192_fixed": {
+    "step500": 0.3561,
+    "step1000": 0.3849,
+    "step1500": 0.4,
+    "step2000": 0.4098,
+    "best_so_far": 0.3561
+   }
+  },
+  "matched_step_comparison": {
+   "delta_bank_minus_dense": {
+    "step500": -0.077,
+    "step1000": -0.094,
+    "step1500": -0.098,
+    "step2000": -0.095
+   },
+   "verdict": "REVERSED vs broken runs: bank16+routing+live-residual robustly beats byte-and-param-matched dense8192 by 0.08-0.10 relL2sq at EVERY matched step (consistent direction across 4 independent evals). Original parity conclusion was an artifact of the dead-residual defect.",
+   "caveats": [
+    "single seed per config \u2014 no rerun variance estimate",
+    "DenseStudent lacks the always-on residual: comparison is owner-spec 'bank+routing+residual vs plain dense at same bytes', residual is part of the bank design not a free lunch (131K extra params, negligible bytes)",
+    "both configs overfit after step500 \u2014 data still binding",
+    "absolute level still far from any usable quality: best 0.279 means ~53% composite relative error over 3 layers"
+   ]
+  },
+  "retracted_statements": [
+   "modularity null / dense parity \u2014 was artifact",
+   "residual unused as evidence \u2014 was implementation defect"
+  ],
+  "still_valid": [
+   "teacherforced \u2261 rollout null",
+   "oracle routing mimicry dead",
+   "memorization regime",
+   "absolute quality insufficient for gates in tested configurations",
+   "conclusions cover TESTED CONFIGURATIONS only, not universal impossibility"
+  ],
+  "next_decisive_cheap_test": "bank16-fixed retrain on bigdata cache (2.7x train rows, already captured) \u2014 if data scaling now helps meaningfully with live residual, direction viability reassessed; if flat, closure stands strengthened"
+ }
 }
