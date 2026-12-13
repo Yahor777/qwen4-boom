@@ -1,0 +1,94 @@
+diff --git a/include/llama.h b/include/llama.h
+index e2d4cc4..32730d7 100644
+--- a/include/llama.h
++++ b/include/llama.h
+@@ -339,6 +339,10 @@ extern "C" {
+         enum llama_split_mode split_mode; // how to split the model across multiple GPUs
+         enum llama_load_mode  load_mode;  // how to load the model
+ 
++        // tri-state expert streaming control: -1 (default) = LLAMA_BOOM_STREAM_EXPERTS env fallback,
++        // 0 = force off, 1 = force on. Used to keep small resident draft models out of expert streaming.
++        int32_t stream_experts;
++
+         enum llama_lazy_mode lazy_mode; // on-demand reading of tensors marked by the arch
+ 
+         // the GPU that is used for the entire model when split_mode is LLAMA_SPLIT_MODE_NONE
+diff --git a/src/llama.cpp b/src/llama.cpp
+index 40f8969..7054cd3 100644
+--- a/src/llama.cpp
++++ b/src/llama.cpp
+@@ -317,7 +317,7 @@ static std::pair<int, llama_model *> llama_model_load(struct gguf_context * meta
+         const std::string & fname, std::vector<std::string> & splits, FILE * file, llama_model_params & params) {
+     try {
+         llama_model_loader ml(metadata, set_tensor_data, set_tensor_data_ud, fname, splits, file, params.load_mode,
+-            params.check_tensors, params.no_alloc, params.load_mtp, params.kv_overrides, params.tensor_buft_overrides);
++            params.check_tensors, params.no_alloc, params.load_mtp, params.kv_overrides, params.tensor_buft_overrides, params.stream_experts);
+ 
+         ml.lazy.mode = params.lazy_mode;
+ 
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index d4e96a8..2f4e081 100644
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -3683,6 +3683,7 @@ llama_model_params llama_model_default_params() {
+         /*.n_gpu_layers                =*/ -1,
+         /*.split_mode                  =*/ LLAMA_SPLIT_MODE_LAYER,
+         /*.load_mode                   =*/ LLAMA_LOAD_MODE_AUTO,
++        /*.stream_experts              =*/ -1,
+         /*.lazy_mode                   =*/ LLAMA_LAZY_MODE_AUTO,
+         /*.main_gpu                    =*/ 0,
+         /*.tensor_split                =*/ nullptr,
+diff --git a/src/llama-model-loader.h b/src/llama-model-loader.h
+index ea28e72..2afd2c1 100644
+--- a/src/llama-model-loader.h
++++ b/src/llama-model-loader.h
+@@ -192,7 +192,8 @@ struct llama_model_loader {
+         bool no_alloc,
+         bool load_mtp,
+         const llama_model_kv_override * param_overrides_p,
+-        const llama_model_tensor_buft_override * param_tensor_buft_overrides_p);
++        const llama_model_tensor_buft_override * param_tensor_buft_overrides_p,
++        int32_t stream_experts_override = -1);
+ 
+     template<typename T>
+     typename std::enable_if<std::is_integral<T>::value, bool>::type
+diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
+index a7148c8..24e54a0 100644
+--- a/src/llama-model-loader.cpp
++++ b/src/llama-model-loader.cpp
+@@ -634,7 +634,8 @@ llama_model_loader::llama_model_loader(
+         bool no_alloc,
+         bool load_mtp,
+         const llama_model_kv_override * param_overrides_p,
+-        const llama_model_tensor_buft_override * param_tensor_buft_overrides_p)
++        const llama_model_tensor_buft_override * param_tensor_buft_overrides_p,
++        int32_t stream_experts_override)
+         : metadata(meta), set_tensor_data(set_tensor_data), set_tensor_data_ud(set_tensor_data_ud) {
+     int trace = 0;
+     if (getenv("LLAMA_TRACE")) {
+@@ -652,7 +653,9 @@ llama_model_loader::llama_model_loader(
+     this->use_mmap      = load_mode == LLAMA_LOAD_MODE_MMAP || load_mode == LLAMA_LOAD_MODE_MMAP_MLOCK || load_mode == LLAMA_LOAD_MODE_AUTO;
+     this->use_direct_io = load_mode == LLAMA_LOAD_MODE_DIRECT_IO;
+ 
+-    if (const char * env = getenv("LLAMA_BOOM_STREAM_EXPERTS")) {
++    if (stream_experts_override >= 0) {
++        this->stream_experts = stream_experts_override != 0;
++    } else if (const char * env = getenv("LLAMA_BOOM_STREAM_EXPERTS")) {
+         this->stream_experts = std::strcmp(env, "1") == 0 || std::strcmp(env, "true") == 0 || std::strcmp(env, "yes") == 0 || std::strcmp(env, "on") == 0;
+     }
+ 
+diff --git a/common/speculative.cpp b/common/speculative.cpp
+index db54aef..a8de1cc 100644
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -3260,6 +3260,10 @@ common_speculative_init_result::common_speculative_init_result(
+         model_path = params.speculative.draft.mparams.path;
+         LOG_INF("%s: loading draft model '%s'\n", __func__, model_path.c_str());
+ 
++        // an external draft has no MoE cache (moe_cache_size is forced to 0), so expert
++        // streaming cannot work for it; keep it fully resident regardless of the process-wide env
++        mparams.stream_experts = 0;
++
+         llama_model * model_dft = common_model_load(params.speculative.draft.mparams.get_paths(), mparams);
+         if (model_dft == NULL) {
+             LOG_ERR("%s: failed to load draft model, '%s'\n", __func__, model_path.c_str());

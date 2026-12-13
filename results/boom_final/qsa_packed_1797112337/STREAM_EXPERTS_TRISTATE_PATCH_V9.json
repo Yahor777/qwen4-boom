@@ -1,0 +1,28 @@
+{
+ "artifact": "STREAM_EXPERTS_TRISTATE_PATCH_V9.json",
+ "scope": "tri-state stream_experts diagnostic patch against exact rollup v9 + telemetry guidance + provenance recommendation",
+ "patch": {
+  "file": "stream_experts_tristate_v9.patch",
+  "sha256_full": "0e96d48496b23a7fc0efce076a848eba6e5625c32909b2160ab633745d5a3ad0",
+  "design": "llama_model_params gains int32_t stream_experts tri-state: -1 default = LLAMA_BOOM_STREAM_EXPERTS env fallback (unchanged legacy behavior), 0 = force off, 1 = force on. threaded: include/llama.h field, llama_model_default_params init -1, llama_model_load pass-through, llama_model_loader ctor param (default -1 so other call sites unaffected), override wins over env when >= 0. common/speculative.cpp external-draft branch sets mparams.stream_experts = 0 because draft has no MoE cache by construction - fail-closed throw at llama-context.cpp:607 can no longer trigger from env poisoning. integrated MTP path unaffected (shares target model, which keeps env-driven streaming).",
+  "validation": "git apply/reverse round-trip EXACT against v9 tree (reverse-check PASS, forward-check after reverse PASS, restored state byte-identical); full compile PASS llama-cli+llama-server (Vulkan-enabled build); llama-cli fixture generation completes normally with env unset (default path semantically unchanged by construction: -1 -> env fallback -> unset -> false)",
+  "limitations": "combined draft+streamed-target end-to-end launch not executed (no sidecar GGUF on this VM);behavioral proof of draft force-off relies on static path analysis plus compile"
+ },
+ "comparison_vs_tactical_env_patch": {
+  "speed_worker_patch": "LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM=1 (not yet pushed at audit time - reconciliation PENDING)",
+  "verdict": "tactical env patch is SUFFICIENT FOR MEASUREMENT if it forces the same outcome (draft streaming off) at draft load time, because the measurement question is orthogonal to mechanism. it must NOT be canonicalized: process-wide env opt-outs are ordering-fragile, invisible in params/telemetry, non-self-documenting, and extend the same env-poisoning anti-pattern that caused B1. tri-state param is the runtime-correct canonical shape: explicit per-model intent, visible in params, default-preserving. recommend: use whichever lands first for diagnostics, canonicalize tri-state",
+  "reconciliation": "if both exist they compose safely (either mechanism forcing draft off yields same behavior); exact reconciliation pending speed worker patch text"
+ },
+ "dio_telemetry_guidance": {
+  "launch": "add -lm dio (or --load-mode dio) to the server command - inherited by draft since common_base_params_to_speculative never overrides load_mode; draft weight bytes then read eagerly at load through paced llama_file and charged to io_rate_ledger.json",
+  "boundary_diff_procedure": [
+   "ledger is cumulative for process lifetime: capture io_rate_ledger.json field values (paced_read_bytes, paced_read_ops, per-file bytes) at the moment the server log prints \"loading draft model\" completion / before first generation request - simplest practical method: run server, note startup-complete timestamp, copy ledger file before issuing first completion request (cp io_rate_ledger.json ledger_after_load.json)",
+   "one-time draft+target load bytes = ledger_after_load counters; steady-state per-token rates must be computed from DIFF of final ledger minus ledger_after_load, divided by generated tokens",
+   "if copying mid-run is impractical on owner machine, alternative: compare stream_read_bytes_minus_paced_read_bytes derived check across A/B - constant additive offset cancels in ratios only approximately; explicit load-boundary snapshot is the correct method",
+   "expert_stream_stats.json counts only streamed-expert traffic (target), so draft load never contaminates it - cross-check: stream stats unchanged whether draft present or not, any change indicates leakage worth reporting"
+  ],
+  "note": "dio on the TARGET is already mandatory for streamed experts; the flag being global means no extra owner step beyond verifying draft load lines in server log"
+ },
+ "converter_provenance_recommendation": "in extract/conversion manifest record: (1) git commit sha of LLAMA_CPP_SRC checkout at conversion time, (2) sha256 of convert_hf_to_gguf.py itself, (3) python + transformers versions, (4) full argv. minimal addition converting H4 from unbounded to auditable; coordinator to implement in own tooling per lane instructions",
+ "fail_closed": "patch is default-off and default-preserving; no owner PC or canonical integration performed"
+}
