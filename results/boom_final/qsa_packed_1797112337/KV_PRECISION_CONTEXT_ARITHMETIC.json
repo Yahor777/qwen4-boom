@@ -15,15 +15,15 @@
    "x10_128K_GB": 31.04
   },
   "q8_0/f16": {
-   "per_token_B": 18880,
+   "per_token_B": 17380,
    "totals_GB": {
-    "512": 0.01,
-    "1024": 0.019,
-    "32768": 0.619,
-    "131072": 2.475,
-    "1000000": 18.88
+    "512": 0.009,
+    "1024": 0.018,
+    "32768": 0.57,
+    "131072": 2.278,
+    "1000000": 17.38
    },
-   "x10_128K_GB": 24.75
+   "x10_128K_GB": 22.78
   },
   "q8_0/q8_0": {
    "per_token_B": 12580,
@@ -40,5 +40,6 @@
  "strict_gate_verdict_final": "128K single-request lossless f16 KV total ~3.10GB - inside a 6GiB VRAM cap that must also hold dense core ~2.5-3GiB and any cache banks this is arithmetically INFEASIBLE for the strict lossless gate at production shape; even cache-bank-zero configurations collide with dense residency. q8/q8 128K ~1.65GB is the quality-gated borderline path. 1M and x10 concurrent are impossible by one-to-two orders of magnitude regardless. NET: long-context strict gate is arithmetically impossible at production memory caps for anything beyond short-diagnostic contexts; compressed-context quality validation or contract revision is the only path - same final conclusion as the original upper-bound analysis, now with exact production layout",
  "q8_lossless": "unchanged: lossy, quality-gated only",
  "error_note": "prior revision incorrectly treated compress_ratio as amortizing attention KV rows; corrected within hours of the mistake, no downstream artifact depended on the wrong figure (RAM audit referenced residency only qualitatively)",
- "limitations": "indexer dims per coordinator-cited 128; pooled ratio per indexer_kpool default; cross-layer kv sharing not present in this layout"
+ "limitations": "indexer dims per coordinator-cited 128; pooled ratio per indexer_kpool default; cross-layer kv sharing not present in this layout",
+ "revision_3": "q8_0/f16 row corrected per coordinator: indexer cache uses the same type_k for raw k and k_pool tensors (constructor verified), so q8_0 K quantizes indexer rows too at 1.0625B/value. indexer raw+pooled q8 = 1,700B/token across 10 layers; q8_0/f16 total = 5,440+10,240+1,700 = 17,380B/token. f16/f16 unchanged 23,680 (indexer f16 3,200); q8_0/q8_0 unchanged 12,580 - internally consistent"
 }
