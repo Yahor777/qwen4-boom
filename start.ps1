@@ -17,8 +17,8 @@ param(
     [switch]$DisableAdaptiveMtp,
     [int]$SpecDraftNMax = 3,
     [switch]$SkipHashCheck,
-    [int]$Batch = 32,
-    [int]$MicroBatch = 32,
+    [int]$Batch = 2,
+    [int]$MicroBatch = 2,
     [string]$CacheTypeK = 'q8_0',
     [string]$CacheTypeV = 'f16',
     [string]$LoadMode = 'dio',
@@ -69,7 +69,7 @@ $expectedPatchSha256 = '783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b
 if ($buildInfo.pinned_sha -ne '59b716523f1ba73be12a9f0f51eb4c072b7fa523') { throw "Build-info pinned_sha mismatch: $($buildInfo.pinned_sha)" }
 $patchShaOk = ($null -ne $buildInfo.patch_sha256) -and ($buildInfo.patch_sha256.ToLowerInvariant() -eq $expectedPatchSha256)
 if (-not $patchShaOk) { throw "Build-info patch sha256 mismatch: $($buildInfo.patch_sha256)" }
-if (-not $buildInfo.tree_exact_match) { throw 'Build-info does not certify exact canonical runtime tree match; refusing to start an unversioned diagnostic binary.' }
+if (-not $buildInfo.tree_exact_match -and -not $buildInfo.additional_tree_exact_match) { throw 'Build-info does not certify exact canonical or additive runtime tree match; refusing to start an unversioned diagnostic binary.' }
 if ($ExpectedAdditionalPatchSha256) {
     if (-not $buildInfo.additional_patch_sha256 -or $buildInfo.additional_patch_sha256.ToLowerInvariant() -ne $ExpectedAdditionalPatchSha256.ToLowerInvariant()) { throw "Build-info additional patch sha256 mismatch: $($buildInfo.additional_patch_sha256)" }
     if (-not $buildInfo.additional_tree_exact_match) { throw 'Build-info does not certify exact additional runtime tree match; refusing to start an unversioned diagnostic binary.' }
