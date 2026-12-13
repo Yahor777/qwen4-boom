@@ -11,6 +11,10 @@ Owner evidence `results/boom_final/OWNER_PACER_TARGET_EVIDENCE_V1.json` and copi
 - chat completion: correct `Paris`, 2 completion tokens, wall 13.27 s, RSS 793,919,488 B, GPU delta 2,954,313,728 B, physical SSD peak 622,803,551 B/s
 - boundary: short context, one request, partial telemetry; 5.5 GiB commit is not a 2 GiB physical-RAM proof; no joint acceptance claim
 
+## Existing real generation and vision smoke evidence
+
+Owner/RX570 production-model smoke already exists, but only for the older high-RSS mmap diagnostic runtime, not for the guarded v9 memory configuration: `results/boom_final/windows_rx570/hybrid_final_ACTUAL_GENERATION.json` sha256 `d999c0529266627bcac178789b5c54a9efe8e4605794fdf93e04bb0631573f1e` and `results/boom_final/windows_rx570/hybrid_final_VISION_SMOKE.json` sha256 `889272718a11250ff7ec8d0a2dff1306d0c696b6757f9e2993bb4cc399bbf7f0`. Fixed short API probes produced coherent text (`Speculative decoding is a technique that uses a small, fast draft model...`), Python code (`def square(x): return x ** 2`), Russian and Polish quantization explanations, and a synthetic vision answer (`Dominant colors: red, blue, white. Contains text: Yes.`). These are real production-GGUF executions with mmproj, useful as usability/quality smoke evidence; they are not memory-gate, speed-gate, vision-quality benchmark, or v9 telemetry evidence.
+
 ## Exact source provenance in this checkpoint
 
 - integration branch: `devin/boom-final-integration-b65086`, PR65
@@ -118,7 +122,7 @@ python runtime\boom_final\tools\compare_guarded_ab.py `
   --out E:\qwen4-boom-assistant\paced-v9-pipeline-vs-a800.json
 ```
 
-Use `server_decode_tps_ratio_b_over_a` for decode critical-path comparison and `end_to_end_tps_ratio_b_over_a` separately; `content_sha256_equal` and `stream_upload_fnv1a64_equal` should be true for the fixed greedy short prompt. Comparator v2 sha256 `78b0ce39f7bb305d5a355982260e99c8b813a9fc57da47a69bf0554f58226887` also reads `expert_stream_stats.json` (now emitted by `start.ps1` through `LLAMA_BOOM_EXPERT_STREAM_STATS_JSON`), compares stream/pacer ratios, and derives coverage/PDH cross-checks. Coordinator synthetic fixture smoke passed; PowerShell syntax was not locally executable because `pwsh` is absent.
+Use `server_decode_tps_ratio_b_over_a` for decode critical-path comparison and `end_to_end_tps_ratio_b_over_a` separately; `content_sha256_equal` and `stream_upload_fnv1a64_equal` should be true for the fixed greedy short prompt. Comparator v2 sha256 `78b0ce39f7bb305d5a355982260e99c8b813a9fc57da47a69bf0554f58226887` also reads `expert_stream_stats.json` (now emitted by `start.ps1` through `LLAMA_BOOM_EXPERT_STREAM_STATS_JSON`), compares stream/pacer ratios, and derives coverage/PDH cross-checks. Coordinator synthetic fixture smoke passed; PowerShell syntax was not locally executable because `pwsh` is absent. Runtime worker static review `results/boom_final/qsa_packed_1797112337/pr65_owner_ab_harness_review.json` sha256 `c6cb489983fc54615862cf23257b4dfce4d37a03b2722969c6a67fe2e22ad768` is AUDIT CLEAN: stream-stats wiring, provenance fail-closed chain, per-run env/ledger isolation, and comparator v2 are correct. Interpretation caveats: `expert_stream_stats.json` exists only after graceful shutdown; absence after hard-kill/crash is missing evidence, not zero traffic. `stream_read_bytes_minus_paced_read_bytes` should be positive because pacing includes initial GGUF/PLE traffic; negative is an anomaly. PDH fields are system-wide and depend on correct `PhysicalDiskInstance`; affinity `0,1,2,3` still needs one-time HT topology verification.
 
 Only after the matched pipeline-off and pipeline-v3 runs exist, run the optional QD2 producer diagnostic at the same safer 800 MB/s rate by changing only the server command:
 
