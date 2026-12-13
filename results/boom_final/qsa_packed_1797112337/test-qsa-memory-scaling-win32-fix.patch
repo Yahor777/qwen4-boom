@@ -1,0 +1,81 @@
+--- a/tests/test-qsa-memory-scaling.cpp
++++ b/tests/test-qsa-memory-scaling.cpp
+@@ -4,7 +4,16 @@
+ 
+ #include "llama.h"
+ 
+-#include <sys/resource.h>
++#if defined(_WIN32)
++    #ifndef NOMINMAX
++        #define NOMINMAX
++    #endif
++    #include <windows.h>
++    #include <psapi.h>
++    #pragma comment(lib, "psapi.lib")
++#else
++    #include <sys/resource.h>
++#endif
+ 
+ #include <algorithm>
+ #include <cinttypes>
+@@ -20,6 +29,13 @@
+ #include <vector>
+ 
+ static uint64_t rss_bytes() {
++#if defined(_WIN32)
++    PROCESS_MEMORY_COUNTERS_EX pmc = {};
++    if (GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *) &pmc, sizeof(pmc))) {
++        return (uint64_t) pmc.WorkingSetSize;
++    }
++    return 0;
++#else
+     std::ifstream in("/proc/self/status");
+     std::string key;
+     while (in >> key) {
+@@ -32,6 +48,7 @@
+         std::getline(in, line);
+     }
+     return 0;
++#endif
+ }
+ 
+ 
+@@ -49,6 +66,10 @@
+ };
+ 
+ static proc_memory read_proc_memory() {
++#if defined(_WIN32)
++    // no cheap Windows equivalent of the smaps anon/file/shmem breakdown; detail fields stay zero
++    return proc_memory{};
++#else
+     proc_memory out;
+     {
+         std::ifstream in("/proc/self/status");
+@@ -97,6 +118,7 @@
+         }
+     }
+     return out;
++#endif
+ }
+ 
+ static void print_proc_memory(const char * name, const proc_memory & pm) {
+@@ -115,11 +137,19 @@
+ }
+ 
+ static uint64_t peak_rss_bytes() {
++#if defined(_WIN32)
++    PROCESS_MEMORY_COUNTERS_EX pmc = {};
++    if (GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *) &pmc, sizeof(pmc))) {
++        return (uint64_t) pmc.PeakWorkingSetSize;
++    }
++    return 0;
++#else
+     struct rusage ru = {};
+     if (getrusage(RUSAGE_SELF, &ru) != 0) {
+         return 0;
+     }
+     return (uint64_t) ru.ru_maxrss*1024;
++#endif
+ }
+ 
+ static const char * json_escape(const char * s, std::string & out) {

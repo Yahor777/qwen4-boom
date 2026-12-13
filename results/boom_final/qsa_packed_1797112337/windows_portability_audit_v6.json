@@ -1,0 +1,44 @@
+{
+ "artifact": "windows_portability_audit_v6.json",
+ "created_utc": "2026-12-13T13:07:47Z",
+ "lane": "bounded Windows portability/build-contract audit of exact rollup v6 (no Windows machine; static patch inspection + linux syntax-check partial evidence)",
+ "rollup_definition": {
+  "base": "pinned llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+  "patch1": "llama_cpp_full_local_diff_59b7165.patch sha256 783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71 (49 files)",
+  "patch2": "llama-pr65-paced-read-v3.patch sha256 700ae1b51a39298310a8097ceb251f9e0095d948bae92e9d07005a99a1560866 (boom_read_pacer.h + llama-mmap.cpp/h)",
+  "windows_targets": [
+   "llama-cli",
+   "llama-server",
+   "llama-quantize",
+   "llama-speculative-simple",
+   "llama-mtmd-cli",
+   "llama-completion"
+  ],
+  "note": "build.ps1 verifies sha256 of both patches and builds production targets only; tests are configured but never compiled in canonical build"
+ },
+ "scope_discrepancy_note": "coordinator lane text mentioned pacer in ggml.cpp/gguf.cpp, Vulkan allocator ledger, expert pipeline. NONE of these exist in the v6 rollup patch inputs: ggml.cpp/gguf.cpp/ggml-vulkan.cpp are untouched by both canonical patches (except separate optional vulkan batchinvariance v10/v11 compat patches, audited as platform-neutral). Vulkan allocator ledger and expert pipeline appear to be speed-worker in-flight work NOT yet in the integrated tree - excluded per non-duplication instruction. If a newer rollup containing them exists elsewhere, it was not visible in PR65 integration branch at 7c96e53.",
+ "findings": {
+  "B1_definite_blocker": {
+   "severity": "compile-blocker (tests only, NOT canonical production build)",
+   "file": "tests/test-qsa-memory-scaling.cpp (new file in patch1)",
+   "evidence": "unguarded #include <sys/resource.h> (line 7 of file), getrusage/RUSAGE_SELF/ru_maxrss in peak_rss_bytes, plus 3x /proc/self/{status,smaps_rollup} parsing in rss_bytes/read_proc_memory - all Linux-only, no _WIN32 guards anywhere in file",
+   "impact": "any Windows build of the tests tree fails to compile this file. Canonical build.ps1 production targets UNAFFECTED (tests never compiled). Blocks portability of the small reproducible CPU tests owner requested if run on Windows.",
+   "fix": "minimal patch test-qsa-memory-scaling-win32-fix.patch: _WIN32 guard with psapi GetProcessMemoryInfo for rss/peak-rss, zero-fallback for smaps detail breakdown (no cheap Windows equivalent), pragma comment(lib psapi) avoids CMake changes. Linux behavior byte-identical (same code inside #else).",
+   "fix_verification": "gcc -fsyntax-only PASS on linux (NON-WINDOWS partial evidence); MSVC syntax not verified - no Windows machine, but constructs used are standard Win32/psapi since XP"
+  },
+  "B2_no_blocker_paced_read": "paced-read v3 audited clean: windows-only code inside #if defined(_WIN32) (pacer include, ReadFile path); NOMINMAX correctly defined before windows.h in both llama-mmap.cpp and boom_read_pacer.h; standard includes (chrono/mutex/vector/string/cinttypes) portable; CreateWaitableTimerExW failure falls back to sleep_until gracefully; registry uses leaky-singleton (no destruction-order fiasco); no psapi/new link deps introduced in production path; BoomReadPacer process-wide serialization intentional.",
+  "B3_no_blocker_full_diff": "all POSIX-only constructs in production files properly guarded: pread/posix_memalign inside #if defined(__linux__) (llama-mmap.cpp), llama_boom_aligned_alloc has _WIN32 _aligned_malloc branch, GGML_FA_NOINLINE has _MSC_VER __declspec(noinline) branch, no pthread/unistd/positional-printf/designated-initializer issues found in added production code. server-context.cpp and imatrix.cpp additions standard C++.",
+  "B4_no_cmake_link_omission": "no new Windows library dependencies in canonical production build (no psapi/ws2_32/dbghelp usage added to production code); only the test fix introduces psapi need, self-contained via pragma.",
+  "B5_informational": "start.ps1 uses --affinity 0,1,2,3 - on Ryzen 5 5600 Windows enumeration pairs logical threads (0,1)=core0 (2,3)=core1, so this matches 2 physical cores IF enumeration is standard; recommend validating with coreinfo or Get-CimInstance once on target, since owner constraint is physical cores.",
+  "B6_informational_threading": "BoomReadPacer wait loop holds pacer mutex during sleep - intentional process-wide rate serialization, correct for diagnostic cap; not a correctness defect."
+ },
+ "residual_unverified": [
+  "MSVC-specific warning-as-error escalation impossible to audit without MSVC (e.g. C4244 narrowing in size_t->DWORD casts - casts are explicit so fine)",
+  "exact behavior of CreateWaitableTimerExW high-resolution flag on pre-1803 Windows - graceful fallback exists",
+  "vulkan batchinvariance v10/v11 optional compat patches not part of canonical build.ps1 application - audited platform-neutral but their application status in v6 rollup unclear"
+ ],
+ "hashes": {
+  "fix_patch_sha256": "178c0feb4cd5efb17f2db056b2bbc82f0199418847cf956792098f78030cbda9"
+ },
+ "status": "COMPLETE"
+}
