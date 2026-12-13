@@ -40,6 +40,7 @@ Validation:
 - `git apply --check` PASS, `git apply` PASS, postimage byte-identical tested files, `git apply --reverse --check` PASS, reverse PASS.
 - Vulkan compile PASS: `cmake --build /home/ubuntu/llama-pr65-check/build-vulkan --target llama-server -j16`, rc0.
 - valid smoke after final build PASS: ub16/b16/parallel1 depth8 started with `rs_replay=true`, 14 non-checkpoint rollbacks, zero checkpoints.
+- default-off smoke PASS: `LLAMA_BOOM_SPEC_NGRAM_RS=0` keeps `n_rs_seq=0/rs_replay=false`, uses 7 checkpoint fallbacks for n16 forced reject, and returns the same token hash as final valid RS smoke (`4cbf13a2435335ec0def9e5a61ae8ef19f8971e5d6398cdd96ccb2b4e36c4339`).
 
 Fail-closed exact errors:
 
