@@ -245,7 +245,7 @@ Quality worker artifact `results/devin2/cascade/DENSE_MIXED_COMBINED_DOWNSTREAM.
 
 ## External MTP sparse sidecar deterministic reconstruction
 
-New artifact directory `results/boom_final/mtp_sparse_reconstruction/` closes the missing-draft blocker. Summary `MTP_SPARSE_RECONSTRUCTION_SUMMARY.json` sha256 `2ce6fb6800df74eb5c5c7fc64246a65902964d7cc3eb15ff3a1086d191f92234`; artifact manifest records all file hashes. Coordinator-authored tools are `runtime/boom_final/tools/extract_qwen4_mtp_sparse.py` sha256 `f86773addd4bc06f603b1fe8b5a424acae7544c3bf246dffaf708b02db65dbab` and `runtime/boom_final/tools/convert_qwen4_mtp_sidecar.py` sha256 `8a6e5eecff47ad2611a793753c94901d02fd32e0ad8b56b3dce92bd15a153b49` (set `LLAMA_CPP_SRC` when not using the default machine path).
+New artifact directory `results/boom_final/mtp_sparse_reconstruction/` closes the missing-draft blocker. Summary `MTP_SPARSE_RECONSTRUCTION_SUMMARY.json` sha256 `0da92105ec5fc78e33012e932e80bd7a82614f9cdf2461c2662e08157c0295c9`; artifact manifest records all file hashes. Coordinator-authored tools are `runtime/boom_final/tools/extract_qwen4_mtp_sparse.py` sha256 `f86773addd4bc06f603b1fe8b5a424acae7544c3bf246dffaf708b02db65dbab` and `runtime/boom_final/tools/convert_qwen4_mtp_sidecar.py` sha256 `8a6e5eecff47ad2611a793753c94901d02fd32e0ad8b56b3dce92bd15a153b49` (set `LLAMA_CPP_SRC` when not using the default machine path).
 
 Exact reconstruction chain:
 
@@ -269,6 +269,7 @@ python3 runtime/boom_final/tools/make_reduced_vocab_mtp_gguf.py \
 ```
 
 Sparse extraction downloads only 33 tensors/`3,751,486,976B` from pinned HF revision `c93e56b88723044caa5fb44d752795e41f7a0cc8`; sparse safetensors sha256 `c5293abf626717d339c4fb8b507f1737485cc29edca571b91a0a874c4405ae9b`; extraction manifest sha256 `53e8175e0cf95879ab284a5872efd092b7b22272498ee17ab037066d10a5a04c`. BF16 conversion used `--mtp --fuse-gate-up-exps`; output `mtp-Qwen4-Mtp-Sparse-Hf-BF16.gguf` bytes `3,763,551,776`, sha256 `f6bcffb7dc98c9989bb0fd9c5616a16e9dead2f1ac676e4a4a8e9daa8bfa79b5`. Conversion exact audit `mtp_sparse_conversion_exact_audit.json` sha256 `933ce1097492cf7cab5781a282cf4e1fd6897adf20c451beaccc8ffa898d00af` passes 9/9 dominant direct tensors, 9/9 transformed small tensors, and exact `eh_proj` against pinned HF.
+ Sparse safetensors and BF16 GGUF intermediates were hash-verified then deleted locally for disk floor; they are deterministic-regenerable. Converter provenance is now recorded explicitly: llama.cpp HEAD `59b716523f1ba73be12a9f0f51eb4c072b7fa523`, conversion files clean at conversion time, and quantize/imatrix binary hashes are in the summary; `LLAMA_CPP_SRC` is configurable and therefore not self-pinning.
 
 Quantized artifacts now locally available:
 
@@ -288,6 +289,15 @@ Speed worker already has the two GGUF artifacts as session attachments and is as
 ## Integrated MTP injection tool
 
 Speed worker artifact `results/boom_final/mtp_integrated_injection/DECISION.md` and tool `runtime/boom_final/tools/inject_nextn_gguf.py` sha256 `8b085016cfb3dfc350d70f997857b7b4cbe109cb4a1530f5c406d40d02d9d154` are integrated as implementation evidence only. The tool injects exactly 29 `blk.40.*` tensors from an external fused MTP draft into a no-NextN target and rewrites metadata 40->41. Synthetic unit test passes byte-exact payload copies; production metadata transform dry-run passes without writing a 19GB artifact. It fails closed for unfused drafts, missing/extra tensor sets, existing blk40, version/alignment mismatch. No real integrated GGUF has been written, and there is no runtime/numerical/speed claim. The reconstructed full-vocab draft above is fused and passes the real-input dry-run against production target: `842` target tensors + `29` injected tensors = `871`, metadata delta `+5B`, estimated output `19,453,450,592B` (`integrated_injection_real_input_dryrun.json` sha256 `525d6c7254eba11bb5f3732309d890fb6193a5831c14dcfc0f3feaa4a11595fa`). No integrated artifact was written; external-sidecar streaming probe remains the priority measurement.
+
+
+## Integrated MTP + split-head joint artifact created
+
+Coordinator has now created the first real joint artifact, not just an analytic model. Artifact directory `results/boom_final/mtp_integrated_splithead_joint/`; summary `JOINT_ARTIFACT_SUMMARY.json` sha256 `34bba48d7f4e9f56bb953121d019b0fb8332d70409e6f35cafd94e4036aa3539`. First the production-shape split-head diagnostic was regenerated bit-exactly: sha256 `21eabc85b52542422000d471395aaec402cf3beb73f8112fd77a6c5cdb377ce3`, bytes `19,100,923,448`. Then the 29 fused `blk.40` tensors from reconstructed full-vocab draft sha256 `0aeda0320fd21fbb78d370bb890ab52403ba0df430dd36270ef812f2e9865eb0` were injected with `inject_nextn_gguf.py`. Output artifact `/home/ubuntu/models/Qwen4-Boom-splithead-integrated-mtp-q2nextn.gguf` has bytes `19,406,657,952`, sha256 `667c846cacbb22fbb37b8651e9f8f84493e012a7a170030c3fde09ed24e2f416`, and 872 tensors.
+
+Real byte verification passed with new tool `runtime/boom_final/tools/verify_injected_nextn_gguf.py` sha256 `5f14063630c9fdaa44492959ca8069dbbac187d2ff377ab82edc4e7954c4b78d`: all 872 output payloads (`19,395,653,976B` tensor payload) compare byte-exact against the split-head target/draft inputs; metadata key set is preserved except required `block_count40->41`, `nextn_predict_layers0->1`, recurrent false append, and compress-ratio `4` append. Verification artifact `integrated_injection_verify.json` sha256 `2071c7bd509f141c69a5cd91fa754f154697e62818b781ea6b1b5e049a1ecd02`. The intermediate split-head file was deleted after verification for disk floor and is deterministic-regenerable.
+
+Package arithmetic is now exact: joint artifact + mmproj = `20,020,852,480B`, only `20,852,480B` over the 20e9 cap. If dense-mixed-C's exact file delta `205,783,040B` remains quality-neutral in the actual combined artifact being validated by quality worker, arithmetic package becomes `19,815,069,440B` with `184,930,560B` headroom. This is not yet a candidate: runtime load/output correctness/acceptance are still pending, dense+split interaction is unproven, and no speed/RAM/SSD/RX570 measurement exists. Nevertheless this is the closest complete quality-preserving MTP package lane measured so far.
 
 ## Decision rules
 

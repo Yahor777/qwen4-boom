@@ -1,6 +1,6 @@
 {
   "schema": "qwen4boom.candidate-selection.v1",
-  "created_utc": "2026-12-13T17:45:00Z",
+  "created_utc": "2026-12-13T18:00:00Z",
   "status": "BEST_USABLE_DIAGNOSTIC_SELECTED__NO_STRICT_RELEASE_GO",
   "selection_rule": "fixed measured quality plus exact byte/runtime evidence only; no blind stacking of independent gains; cloud T4/Linux measurements are diagnostic only and never RX570 target proof",
   "best_usable_diagnostic": {
@@ -80,7 +80,7 @@
       "status": "optional owner A/B arm only; changes utilization, not compulsory expert bytes or strict feasibility"
     },
     "integrated_mtp_splithead_joint": {
-      "status": "promising_unmeasured_reconstruction_lane__not_selected",
+      "status": "REAL_ARTIFACT_CREATED_AND_BYTE_VERIFIED__RUNTIME_AND_SPEED_UNMEASURED",
       "rationale": "integrated full-vocab MTP already measured real target-scan amortization (about 1.83/2.37/2.56 outputs per target scan at nmax1/2/3 in small CPU diagnostics) and exactness under exactfull CPU controls, but was speed-neutral because draft cost repeatedly scans the full-vocab output head and cloud CPU is not disk-bound. Split-head q4low directly reduces that draft cost, batch-invariant Vulkan MM addresses part of the exactness blocker, and owner RX570 is disk/streaming-bound, so the joint sign can differ from prior CPU-only evidence.",
       "existing_integrated_gguf_sha256": "d3cc7a681c7bb05d9ea1d1b9c334fd0ec8a9e5d0908e6f919e56bb52200d1acc",
       "existing_integrated_package_with_mmproj_bytes": 19703349088,
@@ -89,12 +89,12 @@
         "paired_teacher_kld": 0.221005
       },
       "key_blockers": [
-        "integrated GGUF is deleted locally and reconstructability is unproven",
-        "no production rollup-v9 Vulkan streaming MTP measurement",
-        "no owner/RX570 evidence",
-        "draft output-head cost and verification batch numerics remain dominant risks"
+        "exact v9 runtime load/output correctness and accepted-token measurement pending",
+        "denseC+splithead combined downstream quality proof pending",
+        "no Vulkan/RX570/Windows speed, RAM, SSD, concurrency or long-context evidence",
+        "artifact uses q2_K nextn draft tensors; acceptance impact unmeasured although target verification protects final output"
       ],
-      "decision": "do not canonically integrate; speed worker is assigned reconstruction plus minimal streaming-like accepted-output-only diagnostic after current q6 probe",
+      "decision": "do not canonically integrate yet; use as the primary joint diagnostic artifact once exact v9 smoke passes",
       "analytical_joint_traffic_model": "results/boom_final/MTP_SPLITHEAD_JOINT_TRAFFIC_MODEL.json",
       "analytical_joint_traffic_model_sha256": "b3330d94dee609b5316c8132691e9af901cb76f47bcf4bb6d053b277028eeb32",
       "analytical_best_rows": {
@@ -110,7 +110,24 @@
       "runtime_compat_audit": "results/boom_final/qsa_packed_1797112337/MTP_V9_RUNTIME_COMPAT_AUDIT.json",
       "runtime_compat_audit_sha256": "b2d88b2dc8f6dfff84055be2c148ab896c9bbfb4564e23eafc010e4177e22ace",
       "runtime_status": "COMPATIBLE-PASSIVE in exact v9: upstream MTP semantics subsumed, MTP split-head output path present, expert streaming/pacing centrally charged; zero graph-runtime patch surface. Blocking item is reconstruction/inventory of a GGUF with nextn tensors, not runtime graph compatibility.",
-      "cache_interaction_warning": "naive first-order cache sensitivity still leaves about 18-41MB/token depending cache/nmax assumptions, above the 14MB/accepted-token strict SSD budget; measurement required"
+      "cache_interaction_warning": "naive first-order cache sensitivity still leaves about 18-41MB/token depending cache/nmax assumptions, above the 14MB/accepted-token strict SSD budget; measurement required",
+      "joint_artifact": {
+        "path": "/home/ubuntu/models/Qwen4-Boom-splithead-integrated-mtp-q2nextn.gguf",
+        "bytes": 19406657952,
+        "sha256": "667c846cacbb22fbb37b8651e9f8f84493e012a7a170030c3fde09ed24e2f416",
+        "tensor_count": 872,
+        "summary": "results/boom_final/mtp_integrated_splithead_joint/JOINT_ARTIFACT_SUMMARY.json",
+        "summary_sha256": "34bba48d7f4e9f56bb953121d019b0fb8332d70409e6f35cafd94e4036aa3539",
+        "verification_sha256": "2071c7bd509f141c69a5cd91fa754f154697e62818b781ea6b1b5e049a1ecd02",
+        "verification": "all 872 payloads byte-exact vs regenerated split-head target plus reconstructed fused MTP draft; required metadata transforms verified"
+      },
+      "package_arithmetic": {
+        "joint_plus_mmproj_bytes": 20020852480,
+        "over_20e9_bytes": 20852480,
+        "with_densemixedC_if_combined_quality_passes_bytes": 19815069440,
+        "densemixed_case_headroom_bytes": 184930560,
+        "caveat": "dense-mixed-C interaction not yet proven in exact combined artifact; arithmetic only"
+      }
     },
     "external_mtp_sidecar_lane": {
       "status": "RECONSTRUCTED_DETERMINISTIC_ARTIFACTS_READY_FOR_STREAMING_PROBE__NOT_SELECTED",
@@ -168,7 +185,7 @@
       ],
       "reconstruction": {
         "artifact": "results/boom_final/mtp_sparse_reconstruction/MTP_SPARSE_RECONSTRUCTION_SUMMARY.json",
-        "artifact_sha256": "2ce6fb6800df74eb5c5c7fc64246a65902964d7cc3eb15ff3a1086d191f92234",
+        "artifact_sha256": "0da92105ec5fc78e33012e932e80bd7a82614f9cdf2461c2662e08157c0295c9",
         "runtime_smoke_sha256": "7a934800d4c96ee5302f8f0068036393c21960ade0776dd963dfe17ce8880465",
         "full_vocab_draft": {
           "bytes": 582872832,

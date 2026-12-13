@@ -1,0 +1,48 @@
+{
+  "schema": "qwen4boom.integrated-mtp-splithead-joint.v1",
+  "status": "ARTIFACT_CREATED_AND_BYTE_VERIFIED__RUNTIME_SMOKE_PENDING",
+  "created_utc": "2026-12-13T17:58:45Z",
+  "artifact": {
+    "path": "/home/ubuntu/models/Qwen4-Boom-splithead-integrated-mtp-q2nextn.gguf",
+    "bytes": 19406657952,
+    "sha256": "667c846cacbb22fbb37b8651e9f8f84493e012a7a170030c3fde09ed24e2f416",
+    "tensor_count": 872
+  },
+  "inputs": {
+    "splithead_target": {
+      "bytes": 19100923448,
+      "sha256": "21eabc85b52542422000d471395aaec402cf3beb73f8112fd77a6c5cdb377ce3",
+      "note": "regenerated exactly, then deleted after byte-verified injection for disk floor; deterministic regeneration command is in MASTER_HANDOFF"
+    },
+    "full_vocab_mtp_draft": {
+      "bytes": 582872832,
+      "sha256": "0aeda0320fd21fbb78d370bb890ab52403ba0df430dd36270ef812f2e9865eb0"
+    },
+    "production_source": {
+      "bytes": 19147716088,
+      "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1"
+    }
+  },
+  "verification": {
+    "artifact": "integrated_injection_verify.json",
+    "status": "PASS",
+    "payload_tensors_compared": 872,
+    "payload_bytes_compared": 19395653976,
+    "comparison": "all target split-head payloads and all 29 injected blk.40 payloads byte-exact; metadata key set preserved except required block40/nextn transforms",
+    "verifier_tool": "runtime/boom_final/tools/verify_injected_nextn_gguf.py",
+    "verifier_tool_sha256": "5f14063630c9fdaa44492959ca8069dbbac187d2ff377ab82edc4e7954c4b78d"
+  },
+  "creation_commands": [
+    "python3 runtime/boom_final/tools/split_head_surgery.py PRODUCTION.gguf Qwen4-Boom-splithead-pfx65536-q4low.gguf 65536 /tmp/q4k_helper",
+    "python3 runtime/boom_final/tools/inject_nextn_gguf.py Qwen4-Boom-splithead-pfx65536-q4low.gguf qwen4-mtp-full-q2k-outiq1-embq2k.gguf Qwen4-Boom-splithead-integrated-mtp-q2nextn.gguf",
+    "python3 runtime/boom_final/tools/verify_injected_nextn_gguf.py SPLITHEAD.gguf FULL_DRAFT.gguf JOINT.gguf --out integrated_injection_verify.json"
+  ],
+  "package_arithmetic_bytes": {
+    "joint_plus_mmproj": 20020852480,
+    "joint_plus_mmproj_over_20e9": 20852480,
+    "if_densemixedC_exact_delta_applies_before_combination": 19815069440,
+    "densemixedC_case_headroom_under_20e9": 184930560,
+    "caveat": "dense-mixed-C interaction is not proven in this exact artifact; quality worker is validating combined denseC+split-head downstream before any candidate arithmetic can be used"
+  },
+  "boundary": "artifact creation and byte provenance only; no runtime load, output correctness, acceptance, speed, RAM, SSD, RX570 or quality claim yet"
+}
