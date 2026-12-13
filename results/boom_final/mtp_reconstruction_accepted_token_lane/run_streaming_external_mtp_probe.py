@@ -177,7 +177,9 @@ def run_arm(args, arm, port):
            "-cmoe", "--moe-cache-mib", str(args.moe_cache_mib), "--moe-cache-cpu-share", str(args.moe_cache_cpu_share),
            "--fit", "off", "--parallel", "1", "--cont-batching", "--no-webui", "--metrics"]
     if arm["nmax"] is not None:
-        cmd += ["-md", args.draft, "--spec-draft-ngl", "all", "--spec-type", "draft-mtp",
+        if args.draft:
+            cmd += ["-md", args.draft]
+        cmd += ["--spec-draft-ngl", "all", "--spec-type", "draft-mtp",
                 "--spec-draft-n-max", str(arm["nmax"]), "--spec-draft-n-min", str(args.nmin),
                 "--spec-draft-p-min", str(arm["pmin"])]
     cmd += list(args.extra_server_arg or [])
@@ -295,14 +297,15 @@ def main():
     ap.add_argument("--request-timeout", type=float, default=900)
     ap.add_argument("--quick", action="store_true", help="math-only smoke")
     ap.add_argument("--baseline-only", action="store_true", help="run only the no-spec arm for harness/server validation")
-    ap.add_argument("--arm-mode", choices=["full", "pair-nmax2", "pair-nmax2-norep", "nmax2-only"], default="full", help="bounded arm subsets for sensitivity runs")
+    ap.add_argument("--arm-mode", choices=["full", "pair-nmax2", "pair-nmax2-norep", "nmax2-only", "nmax1-only"], default="full", help="bounded arm subsets for sensitivity runs")
+    ap.add_argument("--integrated-mtp", action="store_true", help="use draft-mtp against the target model without an external -md draft")
     ap.add_argument("--cases", default="math,code,ru,en", help="comma-separated prompt cases to run")
     ap.add_argument("--no-exact-controls", dest="exact_controls", action="store_false")
     ap.add_argument("--extra-server-arg", action="append")
     args = ap.parse_args()
     Path(args.outdir).mkdir(parents=True, exist_ok=True)
-    if not args.baseline_only and not args.draft:
-        ap.error("--draft is required unless --baseline-only is set")
+    if not args.baseline_only and not args.draft and not args.integrated_mtp:
+        ap.error("--draft is required unless --baseline-only or --integrated-mtp is set")
     if args.quick:
         global PROMPTS
         PROMPTS = PROMPTS[:1]
@@ -326,6 +329,8 @@ def main():
         ]
     elif args.arm_mode == "nmax2-only":
         arms = [{"label": "nmax2", "nmax": 2, "pmin": args.pmin}]
+    elif args.arm_mode == "nmax1-only":
+        arms = [{"label": "nmax1", "nmax": 1, "pmin": args.pmin}]
     else:
         arms = [
             {"label": "nospec", "nmax": None, "pmin": 0.0},
@@ -358,8 +363,8 @@ def main():
             "cpu_reference_compatible": CPU_REFERENCE_COMPATIBLE_ENV,
             "exact_controls": EXACT_ENV if args.exact_controls else {},
             "inherited_diagnostic_env": {k: os.environ.get(k) for k in (
-                "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ", "LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH", "LLAMA_BOOM_MOE_HOST_TIER_MIB",
-                "GGML_VK_PERF_LOGGER", "GGML_VK_PERF_LOGGER_CONCURRENT", "GGML_VK_PERF_LOGGER_FREQUENCY",
+                "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ", "LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH", "LLAMA_BOOM_MOE_HOST_TIER_MIB", "LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH",
+                "GGML_VK_PERF_LOGGER", "GGML_VK_PERF_LOGGER_CONCURRENT", "GGML_VK_PERF_LOGGER_FREQUENCY", "LLAMA_BOOM_IO_MAX_BPS", "LLAMA_BOOM_READ_BPS",
             ) if os.environ.get(k) is not None},
         },
         "wall_seconds_total": time.perf_counter() - started,
