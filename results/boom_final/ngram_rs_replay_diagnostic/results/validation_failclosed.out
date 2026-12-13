@@ -1,0 +1,8 @@
+TEST:invalid_ub8
+/tmp/test_ngram_rs_validation.sh: line 5: 83386 Aborted                 timeout 30 env LLAMA_BOOM_SPEC_NGRAM_RS=1 GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1 GGML_VK_DISABLE_COOPMAT=1 GGML_VK_DISABLE_COOPMAT2=1 GGML_VK_DISABLE_BFLOAT16=1 GGML_VK_DISABLE_F16=1 "$EXE" -m "$MODEL" -c 512 --spec-type ngram-cache --host 127.0.0.1 --port 19990 -ngl all -t 2 --fit off --ctx-checkpoints 0 "$@" > /tmp/${name}.out 2> /tmp/${name}.err
+rc=134
+/tmp/invalid_ub8.err:  what():  LLAMA_BOOM_SPEC_NGRAM_RS requires n_ubatch > n_rs_seq + 1 (n_ubatch = 8, n_rs_seq = 8)
+TEST:invalid_batch16_parallel2
+/tmp/test_ngram_rs_validation.sh: line 5: 83462 Aborted                 timeout 30 env LLAMA_BOOM_SPEC_NGRAM_RS=1 GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1 GGML_VK_DISABLE_COOPMAT=1 GGML_VK_DISABLE_COOPMAT2=1 GGML_VK_DISABLE_BFLOAT16=1 GGML_VK_DISABLE_F16=1 "$EXE" -m "$MODEL" -c 512 --spec-type ngram-cache --host 127.0.0.1 --port 19990 -ngl all -t 2 --fit off --ctx-checkpoints 0 "$@" > /tmp/${name}.out 2> /tmp/${name}.err
+rc=134
+/tmp/invalid_batch16_parallel2.err:  what():  LLAMA_BOOM_SPEC_NGRAM_RS requires n_batch >= n_seq_max*(n_rs_seq + 1) (n_batch = 16, n_seq_max = 2, n_rs_seq = 8)
