@@ -110,7 +110,7 @@ Only after both cache1024/800 MB/s runs finish within guard limits, repeat the s
 
 ## Optional second arm: integrated MTP diagnostic (run only after primary noNextn/fallback A/B)
 
-Corrected Linux/T4 stats-nohash diagnostic, not RX570 proof: integrated `draft-mtp` nmax1 was exact vs nospec on the two bounded math/code prompts and improved accepted decode about `1.06x` at both cache3072 and cache1024, while increasing process/stream read bytes and adding about `51MiB` VRAM plus about `306MB` VmHWM. This is promising but not strong enough to replace the simpler noNextn arm before owner measurement.
+Corrected Linux/T4 stats-nohash diagnostic, not RX570 proof: integrated `draft-mtp` nmax1 was exact vs nospec on the two bounded math/code prompts and improved accepted decode about `1.06x` at cache1024/cache3072. Joint cache4096 measurement is the strongest current T4 diagnostic: `7.820871 -> 8.237277 accepted tok/s` (`1.053243x`), exact output, process read mean `1.087948x` but stream-read ratio only `1.013268x`, VRAM `5694MiB` (`450MiB` under6GiB), VmHWM `1.342GB`. This is promising but not strong enough to replace the simpler noNextn/fallback owner baseline before RX570 measurement.
 
 The same release already contains the integrated model parts `Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf.part01` through `.part13` and `manifest.json`. Integrated model sha256 `57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471`, bytes `19,200,874,912`; with mmproj total `19,815,069,440B` (`184,930,560B` under cap). Do not overwrite the noNextn file.
 
@@ -122,7 +122,7 @@ $env:LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH='1'
 #   --spec-type draft-mtp --spec-draft-n-max 1 --spec-draft-n-min 1 --spec-draft-p-min 0.0
 ```
 
-Keep `b2/ub2`, cache1024 and 800MB/s first. Wider nmax2 is impossible at ub2 because verification width exceeds the microbatch. Count only final accepted completion tokens; rejected drafts are not output. If MTP is not faster on RX570 or read bytes rise too much, discard this arm and keep noNextn/fallback results unchanged.
+Keep `b2/ub2`, cache1024 and 800MB/s first. Only after cache1024 headroom is proven on RX570, step through cache2048, then cache3072/4096 if process VRAM remains comfortably below6GiB with vision not resident; do not jump directly to cache4096 on the owner machine. Wider nmax2 is impossible at ub2 because verification width exceeds the microbatch. Count only final accepted completion tokens; rejected drafts are not output. If MTP is not faster on RX570 or read bytes rise too much, discard this arm and keep noNextn/fallback results unchanged.
 
 ## Decision rule and hard boundaries
 

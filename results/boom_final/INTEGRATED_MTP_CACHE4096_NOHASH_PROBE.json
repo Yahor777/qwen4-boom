@@ -1,0 +1,104 @@
+{
+  "schema": "qwen4boom.integrated-mtp-cache4096-nohash-probe.v1",
+  "status": "STRONGEST_CORRECTED_NOHASH_T4_DIAGNOSTIC_SO_FAR__OWNER_AB_CANDIDATE__NOT_RELEASE_GO",
+  "model": {
+    "path": "/home/ubuntu/models/Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf",
+    "sha256": "57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471",
+    "bytes": 19200874912
+  },
+  "shape": "Linux/T4 Vulkan, c1024, moe-cache4096MiB, strict taskset t2, b2/ub2, parallel-read, stats-nohash, integrated draft-mtp nmax1/nmin1/pmin0, math+code n48 greedy",
+  "exact_tokens_vs_nospec": {
+    "nmax1": [
+      true,
+      true
+    ]
+  },
+  "comparison": {
+    "accepted_decode_tps_weighted": {
+      "nospec": 7.820871412898262,
+      "nmax1": 8.237276818063526,
+      "ratio": 1.0532428399830898
+    },
+    "accepted_decode_tps_by_case": {
+      "nospec": [
+        7.422016639233553,
+        8.265029180718651
+      ],
+      "nmax1": [
+        7.625929112222697,
+        8.955187124231953
+      ]
+    },
+    "process_read_mib_per_output_mean": {
+      "nospec": 92.43905639648438,
+      "nmax1": 100.56888834635416,
+      "ratio": 1.0879480196660571
+    },
+    "stream_read_mib_per_output_totalstats": {
+      "nospec": 99.17724609375,
+      "nmax1": 100.4931640625,
+      "ratio": 1.0132683455185485
+    },
+    "target_decode_batches": {
+      "nospec": [
+        56.0,
+        54.0
+      ],
+      "nmax1": [
+        37.0,
+        32.0
+      ]
+    },
+    "accepted_draft_tokens": [
+      19.0,
+      22.0
+    ],
+    "draft_tokens": [
+      27.0,
+      25.0
+    ],
+    "max_process_vram_mib": {
+      "nospec": 5644.0,
+      "nmax1": 5694.0,
+      "delta": 50.0,
+      "headroom_nmax1_to_6144_mib": 450.0
+    },
+    "vmhwm_bytes": {
+      "nospec": 1032466432,
+      "nmax1": 1342390272,
+      "delta": 309923840
+    }
+  },
+  "stream_stats": {
+    "nospec": {
+      "stream_read_mib_per_output": 99.17724609375,
+      "stream_read_ns": 9295771377,
+      "stream_event_sync_ns": 960181946,
+      "hit_small": 30782,
+      "miss_small": 7386,
+      "stream_upload_hash_bytes": 0
+    },
+    "nmax1": {
+      "stream_read_mib_per_output": 100.4931640625,
+      "stream_read_ns": 9153501545,
+      "stream_event_sync_ns": 681467648,
+      "hit_small": 27466,
+      "miss_small": 7484,
+      "stream_upload_hash_bytes": 0
+    }
+  },
+  "package_position": {
+    "integrated_model_bytes": 19200874912,
+    "mmproj_bytes": 614194528,
+    "total_bytes": 19815069440,
+    "headroom_to_20e9_bytes": 184930560
+  },
+  "interpretation": "This is the strongest exact Linux/T4 diagnostic measured so far: cache4096 plus integrated nmax1 reaches about8.24 accepted tok/s while staying below 6GiB VRAM in this no-vision short shape. It is a joint measurement, not blind stacking. It remains far below the strict 100 tok/s release gate and requires owner RX570 A/B plus RAM/SSD validation.",
+  "limitations": [
+    "one repeat, two prompts, short generation",
+    "nmax1 only at ub2 with equality relaxation opt-in",
+    "cache4096 leaves less headroom for vision/long context/concurrency",
+    "T4/Linux only, not RX570 evidence",
+    "process read bytes increase somewhat even though stream read time does not worsen"
+  ]
+}
