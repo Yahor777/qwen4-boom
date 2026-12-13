@@ -1,0 +1,47 @@
+{
+ "schema": "qwen4-boom.denseC-real-artifact-recipe.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "headline": "denseC real packed artifact ALREADY EXISTS BYTE-EXACT: diag_C of the combined downstream lane IS the real artifact \u2014 dense groups were substituted with real packed bytes executing actual ggml kernel paths, not f16-effective diagnostics",
+ "byte_exactness_proof": {
+  "production_hybrid_bytes": 19147716088,
+  "denseC_artifact_bytes": 18941933048,
+  "measured_delta": 205783040,
+  "coordinator_arithmetic_delta": 205783040,
+  "match": "EXACT",
+  "denseC_artifact_sha256": "d94a057942c1efa99a4a4b5d47432b443911e2374bd55a392683aceb52134276",
+  "quality_evidence": "arm C downstream mean KLD delta -0.0043 vs production (DENSE_MIXED_COMBINED_DOWNSTREAM.json sha256 15d4c8477fd6cb91ec76ce92beff228e32f7cedaf71ae239e847532d14aa1af8) \u2014 measured on THIS byte-exact artifact"
+ },
+ "recipe": {
+  "inputs": [
+   "production hybrid_joined.gguf 19,147,716,088 B (active candidate, unchanged)",
+   "recipe_pack tarball: denseC_recipe_pack.tar.gz 527,437,282 B sha256 c9452119150f2f23c53a6be6fc422fe2d78176db54b829212e1775e2c8686662 (github release densec-recipe-v1 on worker branch)"
+  ],
+  "steps": [
+   "tar -xzf denseC_recipe_pack.tar.gz",
+   "verify: sha256sum -c recipe_pack/packed_manifest.sha256 (250 denseC packed files + attnout/oh_tail extras) \u2014 manifest sha256 ef30d4c04db591ac56f03ef4066d2cdae90df1ed87f627d5cd5eb176fdf10733",
+   "python3 rewrite_packed.py denseC_real.gguf recipe_pack/spec_C.json   (pure python + gguf lib, no compilation, ~4min, byte-deterministic copy/substitution)",
+   "verify output: size 18,941,933,048 B sha256 d94a057942c1efa99a4a4b5d47432b443911e2374bd55a392683aceb52134276"
+  ],
+  "substitutions": {
+   "hc_attn_down_inject+hc_ffn_down_inject (80 tensors)": "q8_0 -> q4_K real packed",
+   "shared expert ffn_*_shexp (120 tensors)": "q5_K -> q4_K real packed",
+   "ffn_gate_inp router (40 tensors)": "f32 -> q8_0 real packed",
+   "attn_q (10 tensors)": "q6_K -> q4_K real packed"
+  },
+  "script_hashes": {
+   "rewrite_packed.py": "76797578ca15527d5714589148b70a109bcb3c031d46956a1897e5d761009558",
+   "mixed_prep.py": "1fe5848a6357e20d0cd91f7878a5c89626107f1dd0b4d77b90c36cb83a2c3636",
+   "quant_roundtrip_tool_binary": "a43ac5f333330ba20f1afe8095d22e6e992027a8a8fe3066dc0ab9212ed1a203",
+   "spec_C.json": "71164e008634f38a0e9553123ca8e08e301b43ab8d61b2039cfc2262be0ab09a"
+  },
+  "regeneration_path": "packed intermediates regenerable from production hybrid via mixed_prep.py + quant_roundtrip_tool (binary included in pack; built against llama-integration ggml); regeneration not required \u2014 pack ships finished intermediates"
+ },
+ "integration_order": "denseC transformation applies to production hybrid BEFORE split-head surgery and MTP injection: coordinator verified joint artifact 19,406,657,952 - 205,783,040 (denseC) = 19,200,874,912; +mmproj 614,194,528 = 19,815,069,440 B total, headroom +184,930,560 under 20e9 cap \u2014 consistent with coordinator arithmetic",
+ "quality_boundary_statement": "validated combined gate (DENSEC_SPLITHEAD_COMBINED sha256 22d22aacf64698b6f41740716ab6d759049f8cd51f51a23f88ee22f0f88c39fb) measured denseC byte-exact real packed execution; output head was f16-effective exact substitution because single-tensor mixed precision is impossible in gguf. Numerical difference between validated diagnostic and real split-head artifact is LIMITED TO removal of f16 rounding of dequantized values: real artifact keeps rows 0-65535 as exact q5_K packed production bytes and rows 65536+ as exact q4_K packed bytes, while diagnostic stored dequantized values in f16 (rounding <=2^-11 relative added once). The validated diagnostic is therefore the conservative-noisier variant; no new downstream validation required unless coordinator judges f16-rounding-class perturbations decision-relevant",
+ "caveats": [
+  "requant-from-production provenance: dense tensors quantized from dequantized production values, not original BF16 \u2014 matches the validated artifact exactly; BF16-origin regeneration would be a DIFFERENT artifact requiring new validation",
+  "rewrite is byte-deterministic: same inputs -> same output hash regardless of machine",
+  "attnout/oh_tail packed files in pack are extras not referenced by spec_C (future use)"
+ ]
+}
