@@ -431,14 +431,14 @@ Artifact: `current_pr67_qsa/v11_numerical_closure/vulkan_v11_numerical_closure_s
 
 Artifacts: `results/boom_final/active_placement_ledger/q3d6_final_active_placement_ledger.json` sha256 `68f216712725e3aa59de983bd8e5fd8e5c25d445212c21fa6c61d7d1b4deba95`, generator sha256 `4b35c21ccc583bfd451560f4926b45ca460e99db552625273286ef245ddf0ccc`.
 
-Current production fallback batch1 decode logical weight scan is `2,209,912,448 B/token` (`2.108 GiB/token`):
+Current production fallback batch1 decode logical weight scan is `2,209,912,448 B/token` (`2107.537 MiB/token`, exact `2.058 GiB/token`; earlier prose mislabeled MiB as GiB):
 
 - Vulkan0 resident dense/output/router/PLE projection: `1,777,373,696 B/token`;
 - routed experts top8 logical compute scan: `432,537,600 B/token`;
 - token embedding sparse row: `1,152 B/token`;
 - packed PLE full table excluded from scan; measured direct rows are `360.786 logical B/token` and `8,510.984 system-request B/token`.
 
-Placement reconciliation matches runtime buffers closely: Vulkan0 resident `1,777,373,696 B`, Vulkan_Host embedding `286,064,640 B`, CPU_Mapped packed PLE `3,232,072,536 B`, external streamed experts `13,841,203,200 B`. Consequence: even replacing current expert scan by Devin2 bank16 q4.5 `283,115,520 B/scan` leaves total about `1.958 GiB/token`; expert banking alone cannot reach realistic `1.1-1.6 GiB/token` effective scan because dense resident scan dominates. This is exact current-layout accounting, not a blanket impossibility claim for trained representations.
+Placement reconciliation matches runtime buffers closely: Vulkan0 resident `1,777,373,696 B`, Vulkan_Host embedding `286,064,640 B`, CPU_Mapped packed PLE `3,232,072,536 B`, external streamed experts `13,841,203,200 B`. Consequence: even replacing current expert scan by Devin2 bank16 q4.5 `283,115,520 B/scan` leaves total about `1.919 GiB/token`; expert banking alone cannot reach realistic `1.1-1.6 GiB/token` effective scan because dense resident scan dominates. This is exact current-layout accounting, not a blanket impossibility claim for trained representations.
 
 Grouped hotspot artifact: `results/boom_final/active_placement_ledger/dense_active_scan_breakdown.json` sha256 `b0bef5bb0c2c27e86c6a8ce11478e16aeee5cd8a6e3739bc48fabf39f2386847`. Largest logical-scan groups are `attn_qkv_gate` 405 MiB/token (19.22%), output head 333.44 MiB (15.82%), routed gate/up experts 275 MiB (13.05%), `ssm_out` 196.88 MiB (9.34%), routed down experts 137.5 MiB (6.52%), attention q 131.25 MiB (6.23%), and paired hc down-inject projections 86.33 MiB each (4.10%). F32 router projection costs 80 MiB/token (3.8%). This gives exact byte hotspots for any trained compressed/conditional dense representation, without claiming compressibility.
 
@@ -523,3 +523,5 @@ MoE miss-cost timing artifact: `results/boom_final/production_vulkan_perf/moe_ca
 
 
 Correction note: the first serialization of `dense_runtime_roofline.json` incorrectly wrote `measured_gpu_only_upper_bound_tok_s` as `0.041946` because the conversion used `1000/us` instead of `1e6/us`; corrected machine-readable hash is `0f9560b4b5faff029eae76c702af27243d66566cd2d207741b2a026e543763de`, value `41.946 tok/s`. The prose interpretation was already correct.
+
+Compact representation execution requirements artifact: `results/boom_final/production_vulkan_perf/compact_representation_execution_requirements.json` sha256 `777e407971dfb187a2e380e14650f636adb33021684564603533a014037df093`. This is explicit arithmetic from measured scans/timings, not a quality claim: current total active scan is `2.058 GiB/token` (`2107.537 MiB`); replacing routed experts with bank16 active slots gives `1.919 GiB/token`; adding hypothetical q4.5 dense hotspot compression gives `1.538 GiB/token`. At `200 GiB/s` ideal scan that is still `7.69 ms/token` before non-matmul/dependency overhead. Since measured non-matmul is about `8 ms/token`, 100 tok/s also requires major fusion/overlap; a practical compact representation likely needs scan near `0.9-1.2 GiB/token` unless backend efficiency improves. This is not a universal impossibility bound and does not integrate any unproven student.

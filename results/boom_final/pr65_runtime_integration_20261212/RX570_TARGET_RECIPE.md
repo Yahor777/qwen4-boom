@@ -211,6 +211,37 @@ Derived expert-only upper bound formula: `1e6 / (40*4*(2*up_us + down_us))`. Э�
 
 Cloud/T4 reference non-target values для сравнения: row-major fp32 up/down `39.58/22.48 us` -> `61.49 tok/s` expert-only; row-fast fp32 `5.433/3.631 us` -> `431.12 tok/s` expert-only in 128-matrix control and `5.392/4.848 us` -> `399.82 tok/s` in sustained 1024-matrix x1000 control; fp16xfp16 row-major `12.39/8.02 us` -> `190.57 tok/s` expert-only. RX570 может отличаться по shaderFloat16 support, memory bandwidth, workgroup/shared-memory limits, subgroup behavior и driver scheduling; не экстраполировать без native run.
 
+
+## Production streaming/hostcache bottleneck validation (diagnostic, не acceptance)
+
+Цель: отделить expert-miss source cost от GPU kernel cost на native RX570 и проверить, воспроизводится ли cloud/T4 decomposition. Эти запуски не являются acceptance и не изменяют canonical defaults.
+
+1. Bounded streaming acceptance-like diagnostic:
+
+```powershell
+$env:LLAMA_BOOM_STREAM_EXPERTS="1"
+$env:LLAMA_BOOM_IO_FAIL_CLOSED="1"
+$env:LLAMA_MOE_CACHE_STATS_JSON="E:\boom-bench\logs\moe-stream-stats.json"
+# запустить тот же llama-completion/server command, что в single-request benchmark, с fixed prompt и -n 32
+```
+
+Обязательно записать stdout/stderr, wall-clock `eval time`, RSS breakdown (anon vs file-backed), GPU dedicated memory, physical disk read/write delta и parseable `LLAMA_MOE_CACHE_STATS_JSON`. В cloud/T4 reference non-target run streaming дал `read_requests=8559`, `logical_read_bytes=5,836,554,240`, hits/misses `6495/4318`, decode `~2.2-2.5 tok/s`; direct expert read time был `10.439s` внутри cache lookup callbacks за 35-token run. Это reference decomposition only, не RX570 expectation.
+
+2. Hostcache lower-interference control только как diagnostic, даже если он нарушает memory gate:
+
+```powershell
+# без LLAMA_BOOM_STREAM_EXPERTS; остальные model/cache flags те же
+$env:LLAMA_MOE_CACHE_STATS_JSON="E:\boom-bench\logs\moe-hostcache-stats.json"
+```
+
+Hostcache controllably попадает в file-backed expert RSS порядка полного expert tensor size (~14 GiB на cloud control), поэтому обязательно измерять file-backed/mapped attribution, не только private RSS. Если хост не удовлетворяет memory guards, пропустить этот control и записать omission. В cloud/T4 reference hostcache дал `11.9-13.6 tok/s` при тех же hits/misses, то есть source cost miss объясняет большую часть streaming slowdown.
+
+3. Vulkan per-op perf logger только для diagnostic build. На текущем research tree stock perf logger упирался в pre-graph context assert; worker использовал temporary diagnostic relaxation, не canonical patch. Поэтому native RX570 perf-logging run допустим только после coordinator approval, с exact source/executable hashes, `GGML_VK_PERF_LOGGER=1`, коротким `-n 32` prompt и сохранением stderr. Не использовать этот mode для acceptance throughput.
+
+4. Не включать experimental `LLAMA_BOOM_STREAM_STAGE_RING`; cloud measurement negative (`2.00 tok/s` vs `2.21 tok/s` paired perf control) и fragment сохранён только как negative evidence.
+
+5. PASS interpretation boundary: hostcache speed не является target PASS из-за RAM; streaming speed не является target PASS из-за disk critical path. Полезный RX570 result должен сравнить именно эти two failure modes и показать, меняет ли Polaris/Windows соотношение GPU kernel time, direct-read time и cache-management overhead.
+
 ## Интерпретация
 
 - Любой результат на T4/cloud является только portability/correctness evidence, не RX570.
