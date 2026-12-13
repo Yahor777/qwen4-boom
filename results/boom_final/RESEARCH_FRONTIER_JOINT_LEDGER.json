@@ -1,0 +1,61 @@
+{
+  "schema": "qwen4boom.research-frontier-joint-ledger.v1",
+  "created_utc": "2026-12-13T02:03:14Z",
+  "status": "HYPOTHETICAL_FRONTIER_LEDGER_NOT_A_CANDIDATE",
+  "purpose": "Quantify whether any architecture combining the strongest measured/mechanistic levers even approaches simultaneous strict scale before more training or systems work. Every component has an explicit quality or implementation gap; this is not evidence of feasibility.",
+  "assumptions": {
+    "context": "128K per sequence, 10 active concurrent sequences",
+    "attention": "exact top64 cold/spilled q8 K+V, worst-case every selected position read cold; pooled-only q8 indexer resident; raw indexer ring implemented exactly",
+    "experts": "radically retrained top1 width128/q2 experts with measured layer30 LRU64 miss rate scaled from width256/q4; this quality is already negative/unproven",
+    "dense_core": "existing compressed nonexpert/nonPLE byte scale used only as an upper-bound placeholder; dense core must be resident, not streamed",
+    "ple": "packed PLE remains cold/file-backed; measured logical active bytes per token only"
+  },
+  "bytes_per_output_token_at100tps": {
+    "cold_attention_q8_reads_worst": 655360,
+    "new_kv_q8_writes": 10240,
+    "expert_cold_misses_width128q2_top1_lru64_scaled": 203520,
+    "ple_logical_active": 316.8,
+    "subtotal_before_dense_and_overhead": 869436.8,
+    "strict_budget": 1000000,
+    "remaining_before_dense_physical_amplification_runtime_vision": 130563.19999999995
+  },
+  "memory_bytes": {
+    "hypothetical_expert_cache_width128q2_cap64_40layers": 503316480,
+    "pooled_indexer_q8_1x128k": 41943040,
+    "estimated_ssm_other_state_1x128k_from_production_residual": 71298089,
+    "hypothetical_context_state_1x128k": 113241129,
+    "hypothetical_context_state_10x128k": 1132411290,
+    "existing_compressed_nonexpert_nonple_language_placeholder": 2074440352,
+    "mmproj": 614194528,
+    "ideal_weight_context_sum_before_runtime_hotple_os": 4324362650
+  },
+  "derived_memory_gib": {
+    "expert_cache": 0.46875,
+    "context_10x128k": 1.0546401981264353,
+    "nonexpert_placeholder": 1.9319731295108795,
+    "mmproj": 0.5720132291316986,
+    "ideal_sum": 4.027376556769013
+  },
+  "bandwidth_compute": {
+    "indexer_scan_1x128k_q8_gb_s_at100tps": 4.194304,
+    "expert_memory_scan_width128q2_top1_gb_s_at100tps": 0.786432,
+    "dense_placeholder_scan_gb_s_at100tps_if_fully_active": 207.4440352,
+    "implication": "Even if SSD traffic and memory can be made arithmetically close, dense/core scan around 207 GB/s consumes nearly all theoretical RX570 bandwidth before overhead. A strict design needs a much smaller effective core scan or high-acceptance exact multi-token amortization."
+  },
+  "blocking_gaps": [
+    "top1 width128/q2 expert quality is not plausible: direct distillation/current ablations are negative",
+    "raw-ring indexer and cold-KV paging are not implemented",
+    "physical random-read amplification is fatal for naive split K/V paging; requires unimplemented pool-aligned cold layout",
+    "q8 pooled indexer quality at production scale is unvalidated",
+    "top64 quality already degrades mixed-domain KLD and gate-context sparsity is 8-16x more extreme than tested",
+    "flat exact indexer scan fails 1M and constrains 10x128K bandwidth",
+    "dense core is still too large for RX570 bandwidth; no quality-preserving compact student exists",
+    "10x concurrency shares SSD bandwidth and memory; vision/runtime/OS attribution unmeasured"
+  ],
+  "conclusion": "The arithmetic frontier is narrower but not absurd: a radically retrained sparse/hierarchical architecture could approach the byte/memory scale at 128K. It is still not a candidate because quality, runtime implementation, dense-core bandwidth, 1M context and concurrency all remain independently unresolved.",
+  "physical_io_alignment": {
+    "status": "critical unresolved implementation detail",
+    "risk": "Naive separate K/V tensor paging reads about 512 B q8 per position per tensor. At 4 KiB SSD/block granularity this can amplify logical cold attention traffic by roughly 4-8x and immediately destroys the budget.",
+    "possible_layout": "Because QSA selects pools of 4 contiguous positions, a custom cold layout can store q8 K+V for one 4-token pool in one aligned approximately 4 KiB block per layer. Then 16 selected pools x10 layers are about 640 KiB logical+physical per token before metadata/scales. This layout is not implemented and does not solve quality/concurrency."
+  }
+}

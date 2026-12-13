@@ -1,0 +1,57 @@
+{
+ "audit": "raw indexer key necessity in compact qwen4exp QSA, pinned llama.cpp 59b7165+PR67 patch stack",
+ "audited_utc": "2026-12-13T01:55:00Z",
+ "audit_type": "static code audit only, no new measurements, no implementation",
+ "q1_forward_append_only": {
+  "answer": "YES - raw indexer rows of completed pools are never read in forward decode",
+  "evidence": [
+   "scoring reads ONLY pooled rows: ggml_get_rows(pooled_cache, pool_cells) qwen4exp.cpp build_qsa_sel ~line 929; attention K/V come from the separate attention cache (mem_attn), not the indexer cache",
+   "raw indexer rows (key_gate view) are read in exactly one place: gather_key_gate(inp_kpool->new_pool_flat) qwen4exp.cpp:907 - pool construction only",
+   "incomplete-tail cells are always kept unscored (indexer_kpool_select_tail=true, tail_idxs appended to selection without scoring) - tail raw keys are never read for scoring either",
+   "therefore in pure append-only decode raw rows are write-only after their pool completes: cpy_k writes once per token, gather_key_gate reads each raw row exactly once when its pool completes"
+  ],
+  "memory_arithmetic_check": "coordinator arithmetic consistent: indexer_head_size 128 x f16 x 128K tokens x 10 layers = 327.7 MiB raw vs 81.9 MiB pooled at kpool=4; raw is ~80% of indexer persistent state and dead weight for forward exactness"
+ },
+ "q2_dependent_paths": {
+  "repool_trigger": "mem_idx_stale set by every seq_* edit; first ubatch of next batch re-pools all pools ending at/after the stale position (kpool_build_state) and needs raw keys of every member cell",
+  "rollback_seq_rm_partial": "stale=p0 (or deeper); re-pools pools ending after p0 - needs raw keys from stale pos to sequence end. MTP-bounded rollback stays within last ubatch region, so affected raw keys are recent",
+  "seq_add_shift": "stale from shifted position (p0+shift for negative shift); M-RoPE positions change so pooled keys must be re-rotated - re-pool needs raw keys of the whole shifted region, typically most of the sequence in context-shift use",
+  "seq_div": "stale=0 - full re-pool",
+  "seq_cp_whole_sequence": "stale=0 for destination - full re-pool of copied sequence from position 0; needs ALL source raw keys. NOTE: pooled keys are position-identical for a whole-sequence copy, so copying pooled rows directly would be exact - an optimization opportunity avoiding the raw dependency entirely, not implemented today",
+  "seq_keep": "stale=0 for all - full re-pool",
+  "state_restore": "stale=0 on restore - full re-pool; also indexer state_write serializes raw rows, so ring mode breaks the state format unless versioned",
+  "slot_reuse_full_seq_rm": "no dependency - everything dropped, no re-pool of removed content",
+  "summary": "append-only forward: no dependency. bounded rollback (MTP coverage): dependency bounded to recent ring-coverable region. shift/div/cp/keep/restore: unbounded dependency on whole-sequence raw keys"
+ },
+ "q3_minimal_bounded_implementation": {
+  "feasibility": "possible ONLY with degraded edit-path contract; not a trivial patch",
+  "design_sketch": [
+   "ring of raw indexer rows per stream sized W = n_ubatch + rollback_horizon(n_rs_seq+1) + kpool margin tokens instead of kv_size rows; indexer cell->ring slot mapping in kpool_layout/set_input_kpool; cpy_k writes ring slots; gather_key_gate reads ring slots for new pools",
+   "exactness contract: re-pool supported only when all member cells of affected pools are inside the ring; deeper edits must fail-closed (same pattern as recurrent rollback beyond snapshot coverage)",
+   "consequences: seq_add shift / seq_div / seq_cp / seq_keep / state restore become unsupported or fail-closed in ring mode behind explicit non-default flag; context-shift overflow handling and session serialization are the two production-relevant losses",
+   "seq_cp could stay exact without raw keys by copying pooled rows directly (positions identical) - additional implementation work",
+   "state format must be versioned or restore must fail-closed"
+  ],
+  "surface_estimate": "moderate refactor of llama_kv_cache indexer mode + kpool_layout + input builders; multi-day careful work, high regression risk concentrated in rollback/copy/restore paths",
+  "rejected_alternatives": [
+   "quantize raw keys q8/q4: breaks exactness, out of scope for exact route",
+   "store pool sums incrementally: useless for regroup because membership changes",
+   "recompute raw keys from hidden states: impossible, hidden states not retained"
+  ],
+  "memory_win_if_done": "at 128Kx10 layers f16: raw 327.7 MiB -> ring W~2K tokens ~5.1 MiB, i.e. indexer persistent state drops ~79% (335->~87 MiB total); combined with q8_0 pooled+raw residual further reduction possible",
+  "strict_gate_relevance": "helps the 2GiB arithmetic but does not close it: attention K/V full cache (not indexer) remains the dominant exact-layout cost at 128K+; this is a sparse/cold-KV-route enabler, not a strict-GO claim"
+ },
+ "q4_validation_with_existing_probes": {
+  "yes_partial": [
+   "test-qsa-rollback: exercises re-pool within coverage - catches ring mapping errors on the rollback path (bitwise-exact control exists)",
+   "dense-vs-packed parity and concurrent harnesses: exercise append-only forward - catch forward regressions",
+   "regression suite rollback/replay/shared tests: shared sequences exercise seq_cp re-pool - would catch copy-path breakage",
+   "M-RoPE shift test becomes a NEGATIVE boundary control: must fail-closed in ring mode rather than pass - documents the contract change"
+  ],
+  "missing_coverage": [
+   "no existing probe for indexer state serialization roundtrip - one new microprobe needed",
+   "no probe exercising ring-wrap boundary (cell eviction exactly at ring capacity) - new targeted test needed"
+  ],
+  "verdict": "existing probes cover most regression risk without duplication; two small new tests required"
+ }
+}

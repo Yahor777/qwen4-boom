@@ -1,0 +1,60 @@
+{
+  "schema": "qwen4boom.indexer-pooled-scan-ledger.v1",
+  "created_utc": "2026-12-13T01:55:28Z",
+  "status": "ANALYTICAL_EXACT_ARCHITECTURE_LEDGER",
+  "dimensions": {
+    "full_attention_layers": 10,
+    "indexer_key_dim_shared": 128,
+    "indexer_query_heads": 4,
+    "compress_ratio": 4,
+    "note": "Indexer keys are shared 128-dimensional rows, not 4x128 per position; worker retrieval audit overestimated per-position key bytes by 4x. Query head count affects compute, not stored key width."
+  },
+  "rows": [
+    {
+      "context_tokens": 8192,
+      "pooled_positions_per_layer": 2048,
+      "scan_read_bytes_per_output_token_f16_all_layers": 5242880,
+      "scan_read_bytes_per_output_token_q8_all_layers": 2621440,
+      "scan_read_at100tps_gb_s_f16": 0.524288,
+      "scan_read_at100tps_gb_s_q8": 0.262144,
+      "approx_macs_per_output_token_all_layers": 10485760,
+      "approx_gflops_at100tps": 2.097152
+    },
+    {
+      "context_tokens": 16384,
+      "pooled_positions_per_layer": 4096,
+      "scan_read_bytes_per_output_token_f16_all_layers": 10485760,
+      "scan_read_bytes_per_output_token_q8_all_layers": 5242880,
+      "scan_read_at100tps_gb_s_f16": 1.048576,
+      "scan_read_at100tps_gb_s_q8": 0.524288,
+      "approx_macs_per_output_token_all_layers": 20971520,
+      "approx_gflops_at100tps": 4.194304
+    },
+    {
+      "context_tokens": 131072,
+      "pooled_positions_per_layer": 32768,
+      "scan_read_bytes_per_output_token_f16_all_layers": 83886080,
+      "scan_read_bytes_per_output_token_q8_all_layers": 41943040,
+      "scan_read_at100tps_gb_s_f16": 8.388608,
+      "scan_read_at100tps_gb_s_q8": 4.194304,
+      "approx_macs_per_output_token_all_layers": 167772160,
+      "approx_gflops_at100tps": 33.554432
+    },
+    {
+      "context_tokens": 1048576,
+      "pooled_positions_per_layer": 262144,
+      "scan_read_bytes_per_output_token_f16_all_layers": 671088640,
+      "scan_read_bytes_per_output_token_q8_all_layers": 335544320,
+      "scan_read_at100tps_gb_s_f16": 67.108864,
+      "scan_read_at100tps_gb_s_q8": 33.554432,
+      "approx_macs_per_output_token_all_layers": 1342177280,
+      "approx_gflops_at100tps": 268.435456
+    }
+  ],
+  "interpretation": {
+    "positive": "Compact pooled-only exact indexer storage is much smaller than raw-key storage. At 128K the exact pooled scan working set is about 84 MiB per sequence f16 and scan bandwidth about 8.4 GB/s at 100 tok/s, potentially RAM-resident in isolation after cold-KV spilling and raw-ring elimination.",
+    "negative": "This scan is still per-output-token dense work. At 1M it is about 671 MiB/token f16 (67 GB/s at 100 tok/s), before attention KV retrieval, expert/dense/PLE traffic and concurrency. Exact flat scanning is not a strict 1M solution. At 10x128K memory and bandwidth scale linearly unless requests share prefixes.",
+    "uncertain": "q8 pooled indexer keys are already exercised by cache-type plumbing in synthetic probes, but production-quality routing sensitivity and long-context concurrency are unvalidated."
+  },
+  "boundary": "resource arithmetic only; no implementation of raw-ring eviction, cold-KV paging, hierarchical indexing, or quality proof"
+}

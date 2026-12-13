@@ -104,6 +104,26 @@ LRU64 oracle для width256/q4 compressed experts, projection на 40 layers:
 
 Вывод: dynamic expert locality — законное направление будущего research, но не overnight candidate и не основание для READY.
 
+Дополнительный capacity control: даже при полном `256/256` expert coverage width128 layer30 student не улучшается обучением на validation: initial relL2 `0.701`, train падает до `0.459`, validation монотонно растёт до `0.765`; best остаётся step0. Это закрывает width128/full-coverage variant как operator-quality route. Width256/full-coverage control остаётся отдельным экспериментом и не считается доказанным.
+
+### Новый attention/sparse-context screen
+
+Ночью был проверен принципиально другой путь: уменьшение `qwen4exp.attention.indexer.top_k` без изменения shape/weights. Результаты смешанные и **не являются candidate**:
+
+1. Oracle production attention концентрировано сильнее synthetic diffuse controls: при ctx2048 oracle top64+tail захватывает около `85.9%` softmax mass; при ctx8192 top512+tail около `92.9%`. Однако union selected positions растёт почти линейно, поэтому маленький fixed hot cache невозможен.
+2. Metadata-only `top_k=64` на quantized fallback:
+   - ctx2048 heldout PPL `4.2970` против `4.2432` baseline;
+   - ctx8192 calibration PPL `3.6020` против `3.5016`;
+   - hard needle/copy ctx8192: `20/20` answers, mean digit NLL `0.000668` против `0.000573`;
+   - hard needle/copy ctx16384: `20/20` answers, mean digit NLL `0.002126` против `0.001244`.
+3. Negative control `top_k=4` catastrophic: hard needle NLL `4.332`, PPL `9.474` против baseline `2.506`; значит needle test действительно зависит от indexer path, а не только от recurrent copy path.
+4. Но paired mixed-domain distribution comparison уже показывает material degradation для top64: mean KLD `0.1263`, median `0.0199`, same-top-probability `89.25%`, RMS Δp `11.77%`. Это далеко от quality-preserving/BF16-noninferior.
+5. Context scaling против extrapolation: top64 это `0.781%` attention positions при ctx8192 и `0.391%` при ctx16384, но только `0.0488%` при 128K и `0.0061%` при 1M. Положительный moderate-context retrieval screen нельзя переносить на gate context.
+6. Runtime resource wall не закрыт: даже exact pooled-only indexer scan при `1x128K` читает около `83.9 MiB f16` или `41.9 MiB q8` на output token across 10 full-attention layers (`8.39/4.19 GB/s` при 100 tok/s) и около `33.6 GFLOP/s`; при 1M это `671/335 MiB` на token (`67/33.5 GB/s`) и около `268 GFLOP/s`. Это до attention KV retrieval, expert/dense/PLE traffic и concurrency.
+7. Devin3 audit нашёл exact-memory opportunity: completed-pool raw indexer rows не нужны append-only forward; ring/pooled-only design может сократить indexer persistent state примерно `335 -> 87 MiB` при 128K. Но это moderate multi-day refactor с degraded/fail-closed edit/session-restore paths, не реализованный runtime и не решение dominant attention KV/expert walls.
+
+Вывод: sparse/cold-KV attention — реальный measured research lead, но **не improvement для final fallback** и не доказанный путь к strict gates. Он должен оцениваться только вместе с compressed/hierarchical indexer, cold-KV paging, quality retraining и joint traffic/memory ledger.
+
 ## Почему strict simultaneous GO сейчас невозможен
 
 Несколько независимых walls активны одновременно:
