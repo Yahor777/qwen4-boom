@@ -1,0 +1,40 @@
+{
+ "artifact": "RUNTIME_LANE_MASTER_HANDOFF_INPUT",
+ "date_utc": "2026-12-14",
+ "lane": "executable architecture/runtime + context memory",
+ "pr": "https://github.com/Yahor777/qwen4-boom/pull/67",
+ "head_commit": "0b1c5335",
+ "artifact_hashes_sha256_prefix16": {
+  "FWHT_ATTENTION_GATE.json": "0a463e264906dc65",
+  "FWHT_E2E_VALIDATION.json": "5f13728d727877f5",
+  "FWHT_JOINT_MEMORY_ARITHMETIC.json": "0ab91198c0a63ed1",
+  "FWHT_REAL_CAPTURE_GATE.json": "7223076b29d586cc",
+  "FWHT_VALIDATED_ARCHITECTURE_ARITHMETIC.json": "3d51ec1f066e2763",
+  "MTP_WIDTH_STREAMING_SEMANTICS_REVIEW.json": "0b513fc02458f2a2",
+  "POLARIS_RX570_PORTABILITY_AUDIT_V133.json": "ed6d0b292f832dc5",
+  "SPRINT_EXTERNAL_IMPLEMENTATION_AUDIT.json": "38a55e9864cbc8d9",
+  "SPRINT_RUNTIME_LANE_DELIVERABLE.json": "11b57034f05e79fb",
+  "SPRINT_SOURCE_AUDIT.json": "80096c463abb4f14",
+  "STREAMING_PROBE_AUDIT_CD4B29B.json": "319e15f016724e44",
+  "STREAM_EXPERTS_TRISTATE_PATCH_V9.json": "593821580e4327de",
+  "STREAM_OVERLAP_DESIGN_REVIEW.json": "f3914a94a65e77b2",
+  "STREAM_PIPELINE_WINDOWS_PRODUCTION_AUDIT.json": "cf945caa27b0e6f1",
+  "STREAM_READ_DEPTH_PATCH_V9.json": "56372ba53f6cbf7a",
+  "WINDOWS_CI_BINARY_VERIFICATION.json": "5021110c8616fc6b",
+  "WINDOWS_CI_V131_BINARY_VERIFICATION.json": "0830d33824931cae",
+  "WINDOWS_V131_CI_PROVENANCE.json": "aaae1942f219c1a5",
+  "WINDOWS_V132_CI_PROVENANCE.json": "f39ed3f6ea961698",
+  "WINDOWS_V133_CI_PROVENANCE.json": "20f558549cba77f3",
+  "WINDOWS_V134_CI_PROVENANCE.json": "aef7d43c468da4db"
+ },
+ "headline_results": [
+  "fwht4 attention KV compression e2e-VALIDATED perplexity-neutral on production weights (PPL 9.615 vs 9.592 base, 18 chunks ctx1024, exact emulation) - first mechanism passing a real e2e quality gate in project history; ctx4096 long-context confirmation running",
+  "fwht3 borderline (+2.14% at scale); indexer key compression DISQUALIFIED on real tensors; q8 indexer selection-safe at overlap level (e2e indexer validation saturation-limited, documented)",
+  "Windows CI pipeline: v13.1 release + v13.2/v13.3/v13.4 diag binaries all verified 17/17 byte-exact, input-hash-exact provenance, free GitHub runners; release asset three-way byte-match confirmed",
+  "Polaris/RX570 static portability audit: PASS-with-risks, no correctness blocker, 3 perf-only risks documented with owner-visible log checks",
+  "external audit: no public implementation achieves strict gates even on 3-10x stronger hardware; MTP-negative on bandwidth-bound targets confirmed by 3 independent sources",
+  "strict gates FAIL regardless of KV compression: expert streaming 79MB/token vs 14MB budget is THE wall"
+ ],
+ "fwht4_packing_spec": "runtime/boom_final/fwhtkv/FWHT4_PACKING_SPEC.md - canonical integration reference",
+ "integration_recommendation": "fwht4 attention KV is integration-ready as a validated mechanism but pointless until the expert streaming wall is solved; recommended order: (1) solve streaming traffic 79->14MB/token, (2) integrate fwht4 KV (1-2 weeks), (3) q8 indexer keys at long context, (4) recurrent state stays fp16"
+}
