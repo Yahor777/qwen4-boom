@@ -190,7 +190,7 @@ Conclusion: rejected. Their measured performance relies on CUDA/HIP, larger VRAM
 | 100 accepted tok/s single request | FAIL; best quality-valid owner shape remains single-digit, best degenerate-target T4 diagnostic `37.70tok/s` |
 | <=6GiB model VRAM | possible in short-context resident shapes around5.5GiB, but actual ctx131072 measured `8183-8903MiB`, so long-context strict FAIL |
 | <=2GiB attributable RAM | single-stream width2 diagnostic `1.737GiB` VmHWM passes/near passes. Ten-way memory is workload-history dependent: dedicated composition probe `2.105GB` decimal nospec (`1.960GiB`) / `2.573GB` decimal MTP (`2.397GiB`); prior realistic harnesses reached `3.443-3.96GB` decimal. FAIL for MTP/realistic workload histories |
-| SSD <=14MB/accepted | denseC fails badly; foreign REAP128 nospec warm roughly `21-33MB` depending control fails; cache-incomplete MTP width2 rows `18-41MB` (mean `30.60MB`) also fail; only REAP66 warm passes but quality fails |
+| SSD <=14MB/accepted | denseC fails badly; foreign REAP128 nospec warm roughly `21-33MB` depending control fails; cache-incomplete MTP width2 rows `17.49-40.89MB` (mean `30.60MB`) also fail; only REAP66 warm passes but quality fails |
 | 2 physical CPU cores | harness convention logical `0,1,2,3`; no separate violation identified |
 | 128K-1M true context | FAIL memory; no measured practical path under caps |
 | 10 independent concurrent requests | exactness can be maintained, but memory fails and speculative verification is speed-negative compute-bound |
