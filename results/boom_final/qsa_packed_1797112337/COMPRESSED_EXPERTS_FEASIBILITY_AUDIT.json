@@ -23,7 +23,7 @@
   "unfolded_path": "800+ lines: kernel/graph surgery in mul_mat_id fused path, aggregation ops, stream scheduler coupling, new tensor metadata, cache payload format change - high risk, negative economics, REJECTED"
  },
  "go_no_go": {
-  "exact_official_unfused_A": "NO LONGER unconditional NO-GO - revised to CONDITIONAL: feasible at moderate complexity, no kernel surgery required, economics oracle/measurement-dependent; recommend cheap oracle-first gating then a bounded variant-A prototype measurement only if compression ratio is large",
+  "exact_official_unfused_A": "CONDITIONAL-GO candidate: feasible at moderate complexity (200-400 lines, no kernel surgery); traffic reduction mechanism validated by MCT1 ceiling arithmetic (km reduction, not slice compression); gates: oracle quality of auxiliary replacement post-requantization, then bounded variant-A prototype measurement of dispatch/aggregation overhead vs traffic savings",
   "custom_kernel_B": "rejected as first step; only after A proves economics",
   "static_approximation_C": "distinct non-exact method, separate oracle question",
   "prior_verdicts_superseded": "both the original folding claim AND the unconditional NO-GO are superseded by this comparison"
@@ -83,5 +83,11 @@
   },
   "decisive_economic_logic": "the ONLY runtime benefit of the entire lane is reduced expert bytes per streamed miss. everything else is cost. therefore the go/no-go hinges on two oracle-side facts: (1) compressed expert byte reduction ratio at equal quality, (2) quality survival post-requantization. if compression is large (e.g. ~2x), even variant A added latency may be net-positive on the memory-wall target since expert reads dominate the token critical path; if small, whole lane dead regardless of implementation variant",
   "residual_uncertainty": "exact role/storage of auxiliary compressed experts in package (are they separate weight banks adding package bytes, or derived?) is method-specific and oracle/paper-side - affects package arithmetic materially; flagged not resolved"
- }
+ },
+ "final_correction": {
+  "benefit_mechanism_corrected": "the benefit is NOT smaller bytes per expert slice - it is FEWER full expert slices per token. only the first km main experts are read/executed; auxiliary experts contribute only tiny ce vectors. expert traffic per token falls even with unchanged slice size. this matches the coordinator MCT1 ceiling measurement at owner cache1GiB: full top8 165MB/token -> k4 58MB -> k2 28MB -> k1 16MB. vector gather cost small (~1.5MB/token at k4 fp16 across all layers)",
+  "auxiliary_vector_storage": "auxiliary vectors are separate tiny weight banks per full expert (~94MB fp16 total for 40x256 experts) - real package cost against ~490MB headroom, but NOT full expert banks",
+  "cache_behavior_note": "fewer full expert reads per token also improves cache hit economics indirectly: smaller working set per token means cache of fixed size covers more of the per-token expert demand - the km-reduction interacts positively with the existing CRF eviction, effect size workload-dependent"
+ },
+ "decisive_economic_logic": "CORRECTED: lane viability reduces to (1) quality of replacing auxiliary experts with vector contributions (oracle-side, post-requantization), and (2) implementation overhead plus cache behavior under fewer full expert reads - NOT a compression ratio in bytes per slice. the traffic reduction mechanism is km reduction: expert reads per token scale with km while vector gather adds only ~1.5MB/token at k4 fp16. against measured MCT1 ceiling (165MB->58MB at k4, owner cache1GiB) the potential traffic reduction is large enough that even variant-A implementation overhead is plausible net-positive IF quality holds"
 }
