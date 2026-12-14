@@ -135,3 +135,27 @@ Results: surgery valid — output 5,737,056,448B sha256 661a855598b4135bd009ae67
 ## 2026-12-14 sprint FINAL: adapter scale sweep + proof-of-fit oracle (devin2)
 Prompt: coordinator 10:35 approved capture+fit prototype, least-squares/few-step rank8, proof-of-fit first per req6; 10:43 scale diagnostic 0/0.25/0.5/1/2; 10:57 ordering validated externally; 11:17 Sagittarius note; 11:19 adapter RMS priors.
 Results: (1) SCALE SWEEP exact controls: 0→4.8213, 0.25→4.7695, 0.5→4.7407 optimum, 1→4.8363, 2→6.0847 — non-flat, weak genuine partial transfer of anik directions, not noise-neutral, but magnitude tiny vs 2.3 PPL gap. (2) PROOF-OF-FIT layer10 (768 tokens en, teacher CPU forward from dequantized q3, pruned routing masked+renormed, rank8 LoRA 3 matrices Adam): baseline relL2 1.2122 → step100 heldout 0.9124 (-25%), step200/300 overfit back to 1.07/1.19. VERDICT: recovery mechanism REAL but data-hungry — data-bound not concept-bound; needs 6-10x more multilingual tokens + early stopping + anik-prior init. Sprint-final consolidation artifact results/devin2/cascade/DEC14_SPRINT_FINAL_WEIGHTS_QUALITY.json sha256 0f3e6fb54d7f0c3f10c33107b6c27632d96f1936b5d63000f918177e4420d19e. LoRA params layer10 saved prooffit_L10_lora.pt. Infrastructure proven: patched llama-imatrix capture loads TableFree GGUF, gguf pip dequantizes q3_K, torch cuda fit pipeline working.
+
+
+## 2026-12-14 sprint day2 — devin2 weights/quality lane final
+
+### Recovery adapter (REAP66, student-input methodology)
+- Trained rank-8 expert-LoRA all 40 layers, student-input/teacher-target per coordinator correction, anik-prior init, early-stop best heldout. Layerwise heldout relL2 mean init 1.205 -> best 0.920 (-23.4%, range 15.3-38.5%).
+- Export via PR65 export_expert_lora_gguf.py (B transposed to (66,8,out) pre-export). fitted-adapter-f32.gguf sha256 7a5e50c5381b935a5f34e98167df17515a3aa9e30fa53ad5937c0796a931766f (648826336B), f16 sha256 c480323b11148e0b914becc320783c8eac28d347cff76d6fe633fea26cbcfed9 (324423136B), both in release boom-reap66-experimental-20261214.
+- End-to-end val_screen seed42 scale curve: 0->4.8213, 0.1->4.4824, 0.25->4.3646 OPTIMUM, 0.5->4.3946, 0.75->4.4870, 1.0->4.6946, 2.0->9.8231; target 2.5151. Best adapter measured but generation still degenerate (content partially correct: math 36 correct but loops). Acceptance gate FAILED -> training stopped per coordinator.
+- Scalar-recalibration control (frozen anik directions + fitted per-matrix scales): mean improvement only 5.46% layerwise, scales NOT clustered at 0.5 (gate mean 2.06 range 0.8-3.33). Conclusion: anik directions wrong for distilled TableFree base; end-to-end sub-1 scale optimum is shrinkage/compounding not layerwise miscalibration.
+
+### Native REAP selection — decisive structural negative
+- Teacher captures scaled to 16384 tokens/layer (3.6x) 6-domain document-disjoint. Split-half Spearman 0.662 (min 0.502), top128 overlap 75.3% — vs 0.667/76% at 4608 tokens. STABILITY DATA-SCALE-INVARIANT. Expert importance structurally diffuse (near-uniform routing). REAP-style pruning wrong compression axis at any selection quality. Evidence artifact DEC14_NATIVE_REAP_STABILITY_NEGATIVE_RESULT.json sha256 b46b0e5024403a440d9aeb76b85090dd94e69cbbc8eca597f39c6bf26f2c517b.
+- Foreign-vs-native top128 overlap only 91-104/128 — base mismatch quantified.
+
+### REAP128 foreign (experimental fallback, in release, 6 parts)
+- TableFree-REAP128-noNextn.gguf 8801749184B sha256 17b26a7b9fa62d7ca475e8c95fd14db9532849801f3eda1173537a2ce2440e19.
+- PPL 3.7598; generation coherent but multilingual/factual damaged; vision 4/5.
+- Owner-shape traffic (cgroup 4G, -cmoe --moe-cache-mib 3328): cold 79.6, warm 33.3/22.6 MB/token falling, decode 7.8-13.8 tps, VRAM 5899MiB. SSD budget FAIL warm.
+- Adapter transfer impossible: fitted adapter 66-expert-shaped segfaults on 128-expert base.
+- MTP width2 rejected by speed lane (worse speed+traffic).
+
+### Commands/env exact
+- All llama.cpp runs: GGML_CPU_DISABLE_LLAMAFILE=1 GGML_CPU_DISABLE_TILED_MM=1 GGML_CPU_DISABLE_TILED_MMID=1 GGML_CPU_DISABLE_SPLIT_FA=1 GGML_CPU_DISABLE_TILED_FA=1; v13 build-vk for server/perplexity.
+- Traffic harness: server inside cgroup econ memory.max=4294967296 from start; drop_caches before cold pass; econ_tf2.py harness in branch.
