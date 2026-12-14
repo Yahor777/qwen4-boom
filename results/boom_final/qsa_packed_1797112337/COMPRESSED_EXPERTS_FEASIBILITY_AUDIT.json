@@ -1,0 +1,30 @@
+{
+ "artifact": "COMPRESSED_EXPERTS_FEASIBILITY_AUDIT.json",
+ "scope": "static implementation-feasibility audit of compressed-experts (He et al 2025 style: per-expert ce1/ce2/ce3 vectors, main experts only) in canonical qwen4exp streamed-expert runtime; conditional on positive quality oracle; no implementation, no measurement",
+ "decisive_algebraic_fact": {
+  "claim": "all three ce vectors are mathematically foldable into the expert weight matrices at conversion time with EXACT zero runtime cost",
+  "proof": "gate(x*c1): (W_g @ (x . c1))_i = sum_j W_ij c_j x_j = ((W_g col-scaled by c1) @ x)_i - column scaling of W_g. same for up/c3. down((h . c2)) = (W_d col-scaled by c2) @ h - column scaling of W_d along the intermediate dim. folding is exact in fp32/fp64 conversion arithmetic; nonlinearity of act() does not matter because scaling happens BEFORE the matmul input, inside the linear operand",
+  "consequence": "if ce vectors are a training-time compensation construct (frozen compressed weights + trained ce), inference never needs runtime ce machinery AT ALL: fold-then-requantize produces ordinary expert tensors of identical layout/shape. the entire runtime question reduces to a CONVERSION pipeline question",
+  "caveat": "folding then requantizing to q3d6 redistributes quantization error - the compensation benefit may partially quantize away. this is a quality-oracle question, not a runtime one"
+ },
+ "naive_runtime_implementation_analysis": {
+  "q1_fused_gate_up": "if implemented unfolded at runtime: YES the fused gate_up path breaks structurally - fused kernel computes gate and up from the SAME x in one mul_mat_id, but ce1 != ce3 means gate needs x.c1_e and up needs x.c3_e, different inputs per expert AND per expert-type. options: (a) unfuse into separate gate/up mul_mat_id (loses fusion, doubles input-read passes), (b) dual-input kernel modification (deep Vulkan kernel surgery on the hot path), (c) materialize 2*n_expert_used scaled input copies per token - multiplies input traffic by topk on a memory-bound workload. all options negative for streaming economics",
+  "q2_routing_weights": "available: weights tensor [1, n_expert_used, n_tokens] exists normalized in build_moe_ffn BEFORE the cache lookup (llama-graph.cpp), selected_experts ids alongside - aggregation inputs are present at graph level, no routing surgery needed",
+  "q3_aggregation_cost": "per-token aggregation ce_agg = sum_k w_k ce_{e_k} is a [n_embd or n_ff, n_tokens] gather-weighted-sum per layer - implementable as get_rows+mul+sum_rows chain or small custom kernel; batch-invariant-safe since per-token independent. BUT it inserts a serial dependency: router weights must be FINAL before expert input scaling, and input scaling must finish before the expert matmul - on the streamed path this delays/couples the cache-miss read scheduling that currently overlaps with earlier compute. modest GPU cost, real scheduling-cost on the critical streaming path",
+  "q4_cache_slots": "compression reduces per-expert slice bytes -> smaller slots, smaller stage, fewer read bytes per miss - the ONLY runtime-relevant benefit, and it is captured equally by the folded form. ce vectors as runtime payloads would add a small per-slot metadata read but in folded form they vanish entirely",
+  "verdict": "naive runtime implementation is NO-GO on economics alone independent of quality: kernel surgery or traffic multiplication on a memory-wall-bound workload whose entire problem is bytes, plus scheduling coupling with stream overlap. do not pursue regardless of oracle"
+ },
+ "package_arithmetic": {
+  "ce_vectors_unfolded": "per expert fp32: ce1(2048)+ce3(2048)+ce2(512) = 4608 floats = 18,432B; x256 experts x40 layers = 188,743,680B fp32 (~189MB) or ~94MB fp16 - significant against 490MB package headroom; folded form: ZERO extra bytes (vectors cease to exist as data)",
+  "compression_savings_dependent": "net package effect depends entirely on the compression ratio of the base experts (oracle/method-specific). folded requantized experts at lower bitwidth save both package AND streaming read bytes per token - the only variant aligned with the memory-wall constraint"
+ },
+ "implementation_size_risk": {
+  "folded_path": "conversion-time only: column-scale+requantize tooling in the existing denseC recipe pipeline (~100-200 lines python), zero C++ runtime changes, zero exactness risk to runtime semantics, streaming/cache/kernel completely untouched. risk concentrated in quality validation (oracle domain)",
+  "unfolded_path": "800+ lines: kernel/graph surgery in mul_mat_id fused path, aggregation ops, stream scheduler coupling, new tensor metadata, cache payload format change - high risk, negative economics, REJECTED"
+ },
+ "go_no_go": {
+  "naive_runtime": "NO-GO unconditionally (economics, independent of oracle)",
+  "folded_conversion": "conditional GO - requires (1) oracle positive INCLUDING post-requantization quality (not just fp32 ce compensation), (2) compression ratio large enough that requantized expert bytes meaningfully shrink streaming reads, (3) quality holds within downstream noise. if oracle positive, implementation is conversion-only and cheap. the runtime never needs to know compressed experts exist"
+ },
+ "key_uncertainty": "exact compression representation in He et al (shared-base/low-rank vs pure bitwidth) determines whether folding is shape-preserving; if compression is structural (rank/truncation) rather than bitwidth, tensor shapes change and cache slot/layout arithmetic must be redone - but the folding principle still eliminates all runtime ce machinery"
+}
