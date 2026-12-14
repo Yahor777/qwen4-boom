@@ -1,0 +1,27 @@
+{
+ "schema": "qwen4-boom.dmtp-lane-closure.v1",
+ "date": "2026-12-14",
+ "worker": "devin2",
+ "lane": "DFlash2/DMTP block-diffusion speculative drafting \u2014 FINAL CLOSURE",
+ "decision": "FAIL-CLOSED for streaming target on ROI \u2014 no disentangler, no adaptation, no training, no runtime port",
+ "decisive_measurements": {
+  "shape": "fixed-width correct-template long-en cache3072 nmax7, LLAMA_SERVER_SPEC_ADAPTIVE=0, exact-verification runtime",
+  "spec": "AL2.18, warm 1.691 tok/s, 154.9 MiB/output",
+  "nospec_baseline": "3.67 tok/s, ~79.2 MiB/output",
+  "width7_cycle_cost": "~4.31x bytes / ~4.73x time per verify round vs width1-equivalent"
+ },
+ "roi_arithmetic": {
+  "even_ideal_DMTP_AL5.05": "yields only ~1.07x time / ~1.17x bytes vs nospec before MTP overhead \u2014 inside noise, not a lever",
+  "realistic_quantized_open_ended": "publisher chat len 2.6-3.5 plus q2-MTP anchor noise and q3d6 target divergence imply realistic AL materially below 5.05 \u2014 negative",
+  "structural_root": "verification streaming cost scales with width because each position activates overlapping-but-distinct expert unions on a 256-expert top8 MoE; in the SSD-streaming regime this inflation exceeds any plausible acceptance gain \u2014 the same payload wall that closed compression closes block speculation"
+ },
+ "closure_scope": "applies to DFlash2-sidecar, DMTP hybrid, and by extension any width-inflating speculative scheme on streaming MoE target; does NOT apply to width1-native-MTP (already integrated, measured separately) or to resident-memory targets outside owner shape",
+ "positive_residue": [
+  "correct chat template measurement methodology established (raw /completion was OOD) \u2014 all future acceptance probes must use it",
+  "exact verification means the entire lane was quality-safe by construction \u2014 closures are speed/byte economics only, zero quality risk was ever introduced",
+  "width-cost scaling quantified: first direct measurement of expert-union inflation per verify width (nmax3 150.3 / nmax7 168.6 MiBout vs baseline 122.1 at cache3072)",
+  "publisher/ecosystem knowledge indexed: foobarbif KL-sensitivity documentation, q8/q6/q4 ladder, draft-dmtp driver fork landscape incl Vulkan+DFlash fork relevant to RX570"
+ ],
+ "speculative_lane_overall_status": "CLOSED for streaming target across all measured variants: MTP-alone width1 marginal/negative, width2 neutral-to-worse, MTP adaptation fail-closed ROI, small-dense no compatible tokenizer, DFlash2 negative at realistic acceptance, DMTP negative even at ideal acceptance",
+ "status": "FINAL \u2014 provenance artifact, no further work"
+}
