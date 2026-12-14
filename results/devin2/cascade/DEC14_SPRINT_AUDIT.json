@@ -1,0 +1,80 @@
+{
+ "schema": "devin2.sprint-public-checkpoint-audit.v1",
+ "created_utc": "2026-12-14T08:00:00Z",
+ "lane": "8h sprint public compressed-checkpoint audit - new weights/quality role",
+ "candidates": {
+  "anik-jha_10GB_REAP25": {
+   "url": "https://huggingface.co/anik-jha/Qwen4-35B-A3B-10GB-GGUF",
+   "revision": "0a46d34cc304f70bb6bd837fa38135f3e6c6749a",
+   "modified": "2026-12-13",
+   "license": "apache-2.0",
+   "mechanism": "REAP expert pruning 256->66 per layer (top64 + 2 restored/retrained), rank-8 recovery adapter on kept experts, byte-unchanged unsloth UD-Q4_K_XL kept weights, coding-heavy calibration (code35/chat30/agent17/fc17, 3.1M tokens), layerwise adapter regression training",
+   "files": {
+    "model": 8186862720,
+    "adapter": 648826304,
+    "ngram_table_IQ4NL": 11520258240,
+    "mmproj": "none-included (pairs with stock qwen4 mmproj 902822048)"
+   },
+   "package_total_bytes": 21258769312,
+   "package_verdict": "21245829312 B - OVER 20e9 cap by 1.25e9 even before vision-quality questions; table dominates",
+   "quality_evidence": "publisher: LiveCodeBench 87/130 vs 65 plain-cut, HumanEval+ 135/164, pre-registered McNemar p=0.0003, provenance.json with hashes; CODING ONLY - multilingual/vision/general explicitly unmeasured",
+   "traffic_note": "expert pruning does NOT reduce per-miss bytes but shrinks total expert pool ~4x making high-hitrate residency feasible; key enabler for strict SSD via residency not streaming",
+   "runtime": "stock llama.cpp PR#33626 qwen4 support commit a274a3948 unmodified"
+  },
+  "wolledotai_TableFree": {
+   "url": "https://huggingface.co/wolledotai/Qwen4-35B-A3B-TableFree-GGUF",
+   "revision": "eb9b58ebcd470dff29609f9ceb03e8318c58e40d",
+   "modified": "2026-12-13",
+   "license": "apache-2.0",
+   "base": "https://huggingface.co/wolledotai/Qwen4-35B-A3B-TableFree rev da45ea60c49a25fa8c31a6642eba17f201ae9544",
+   "mechanism": "surgical two-stage distillation removing the entire 20.5B-param layer-2 PLE n-gram table (zero-shot removal collapses PPL 4.6->30.8, distilled back to 4.76), vision 333 ViT tensors + Dec7 MTP untouched, then custom progressive Intact-Teacher QAD quantization zero 2-bit tensors (PPL 4.82 Q4 / 4.92 Q3)",
+   "files": {
+    "q3_k_xl": 15521959520,
+    "q4_k_xl": 22081317984,
+    "q8_k_xl": 40805768128,
+    "mmproj_bf16": 902822112
+   },
+   "package_total_bytes": 16424781632,
+   "package_verdict": "16424781632 B - UNDER 20e9 cap with 3.58e9 headroom; NO table needed at all (tableless arch) - the only audited candidate passing strict package",
+   "quality_evidence": "publisher matched evals seed101 reasoning-high: AIME25 90.0 vs 93.3 base, ChartQA 94.0 vs 93.0 (vision 101%!), GPQA-D 86.4 vs 86.9; BF16 488-item matched: 81.8 vs 86.8; tradeoff TriviaQA 80.2->57.3 closed-book proper-noun trivia; self-reported single-vendor but detailed methodology",
+   "traffic_note": "no table reads at all (removes 16 rows/token table traffic AND 39GiB RAM overhead); expert streaming wall unchanged - pruning still required for strict SSD",
+   "runtime": "stock llama.cpp 9aeaa88 claimed drop-in; arch is tableless qwen4moe variant - compatibility with our exact v13 controls runtime unverified",
+   "cost_note": "entire project cost <$150 RunPod - recipe is cheap-reproducible in principle"
+  },
+  "ISTA-DASLab_GSQ_RCO": {
+   "url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+   "revision": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+   "modified": "2026-12-08",
+   "license": "apache-2.0",
+   "mechanism": "GSQ gumbel-softmax scalar quant + RCO riemannian per-tensor type allocation under exact size budget; per-layer (not per-expert) expert types; strongest published PTQ quality methodology (IQ3_XXS 100.2% / IQ3_S 98.4% of base 5-benchmark avg incl agentic TB2.1/DeepSWE)",
+   "files": {
+    "iq2_s": 13386391840,
+    "q2_k_xl": 14462927136,
+    "iq3_xxs": 15537914144,
+    "iq3_s": 16613949728,
+    "ngram_q8": 21760487616,
+    "ngram_bf16": 40960917696,
+    "mmproj_bf16": 902822048
+   },
+   "package_verdict": "FAIL strict package: smallest config IQ2_S+Q8table+mmproj = 36.1e9; even with unsloth IQ4NL table substitution 13.39+11.52+0.90 = 25.8e9 over cap; table is intrinsic to arch",
+   "value_despite_fail": "proves per-tensor sensitivity allocation methodology at scale; tensor-allocation txts public; but quality-per-package-byte dominated by TableFree because table removal >> any quantization of it",
+   "traffic_note": "ngram table stays SSD memory-mapped reading rows per token - adds table traffic on top of expert traffic; strict 14MB/token impossible"
+  },
+  "KBVQ-MoE": {
+   "url": "https://openreview.net/pdf?id=veFs5UfYq9",
+   "status": "AUDIT DEAD-END within sprint: openreview behind browser-verification wall, no official repo/models found in github/HF quick search; vector-codebook MoE quantization would require from-scratch implementation+training - excluded by owner no-full-retraining constraint; may revisit via browser in leftover time"
+  }
+ },
+ "byte_economics_synthesis": {
+  "key_fact": "20.5B-param PLE n-gram table is 41GB BF16 / 21.76GB Q8 / 11.52GB IQ4NL - it is THE dominant package cost in every stock-arch distribution, larger than all q3 expert weights combined; every byte spent quantizing experts is dominated by simply removing the table (TableFree proves near-lossless removal is possible)",
+  "strict_ssd_analysis": "14MB/accepted-token budget cannot be met by ANY streamed-expert config measured so far (correct floor ~49MB/forward q3d6 full-256); strict compliance requires working-set small enough for residency: TableFree-QAD-q3 + REAP-style pruning to ~64-66 experts/layer projects to roughly 4.5-6.5e9 B total - potentially VRAM-resident under 6GiB gate with SSD traffic ~0 after warmup",
+  "no_existing_artifact_solves_strict": "TableFree solves package+RAM but not strict SSD streaming; REAP25 solves residency-size but is coding-only quality-unproven and over package cap with its table; the synthesis (prune the tableless checkpoint) is untrained anywhere publicly"
+ },
+ "acceptance_plan": {
+  "phase1_reproduce": "download TableFree Q3_K_XL (15.5GB) + mmproj; verify sha; run six-domain teacher-forced KLD vs pinned BF16 logits + chat-template generation + 6 vision cases + multilingual (ru/pl) on exact v13-compatible runtime OR publisher-recommended stock build",
+  "kill_criteria": "if chat quality visibly below denseC/fallback paired baseline or vision broken, drop; if KLD materially worse than denseC 0.201 note as quality regression evidence",
+  "phase2_if_pass": "evaluate expert-pruning feasibility on TableFree checkpoint: reuse anik-jha selections json as transfer prior vs fresh REAP scoring on multilingual calibration capture; measure heldout relL2 degradation prune-only before any adapter training",
+  "phase3": "recovery adapter layerwise regression (rank8) on broad calibration incl ru/pl/vision tokens if phase2 survives",
+  "no_go_condition": "if joint traffic/quality bound cannot close - e.g. pruning damage at 66/256 irreparable on broad domains - deliver TableFree-Q3 as best practical diagnostic with exact matrix"
+ }
+}

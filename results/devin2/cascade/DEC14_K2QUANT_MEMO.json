@@ -1,0 +1,12 @@
+{
+ "schema": "devin2.k2quant-decision-memo.v1",
+ "created_utc": "2026-12-14T08:15:00Z",
+ "subject": "KBVQ-MoE/k2quant audit - sprint applicability decision",
+ "repo": "https://github.com/iahuang/k2quant MIT license, created 2026-03-16, last push 2026-04-04, 6 stars, first public KBVQ-MoE implementation (arXiv 2602.11184) + modified VPTQ (hessian-ordered error propagation, no residual VQ)",
+ "evidence_quality": "validated ONLY on Qwen1.5-MoE-A2.7B (14.3B dense-ish small MoE): WikiText2 PPL 7.50 vs 7.22 fp16 at effective 4x compression (attention+embeddings full precision, so NOT true 2-bit e2e); single-model single-metric; no downstream tasks/multilingual/vision; honest but small-scale research artifact",
+ "runtime_blocker": "NO inference/dequant kernels exist - 'Next steps' in README explicitly lists writing dequant kernels as future work. Deployment in llama.cpp/ggml would require new tensor types + VQ lookup dequant + codebook streaming management - multi-day kernel work, impossible in sprint",
+ "compute_blocker": "VPTQ needs per-matrix Hessians from calibration activations + inverse-second-order propagation; even with their optimized C++ kernel ~50s/expert-matrix on A100, Qwen4 scale is 256 experts x 40 layers x 3 matrices = 30720 expert matrices -> order 400+ A100-hours just for k-means passes, plus Hessian collection on 72GB BF16 source. T4 sprint budget infeasible by 2+ orders of magnitude",
+ "applicability_to_existing_artifacts": "NONE - it is a quantization-from-full-precision method requiring BF16 sources and calibration; cannot compose with already-quantized GGUF artifacts (TableFree BF16 72.7GB download prohibited by coordinator bound)",
+ "structural_note": "the shared-lowrank-resident + per-expert-VQ-residual design is theoretically the right shape for our streaming economics (shared component resident once, per-expert payload minimal), and matches owner's cross-expert codebook intuition - worth post-sprint attention if runtime evidence emerges elsewhere",
+ "decision": "NOT SPRINT-VIABLE - excluded from reproduction lane. Audit closed with documented reasoning; no implementation/training started per instruction"
+}
