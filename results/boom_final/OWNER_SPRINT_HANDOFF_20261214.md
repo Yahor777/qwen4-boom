@@ -10,7 +10,7 @@ Cloud Linux/T4/Vulkan measurements in this handoff are mechanism and engineering
 2. **Best measured single-stream speed mechanism is official reduced-vocab MTP width2 only on a fully resident pruned target.** On degenerate REAP66/T4 it was exact 8/8 and improved warm accepted decode from `27.79` to `37.70 tok/s` (+35.7%) with zero warm process reads. It is rejected for cache-incomplete REAP128 because it increases expert-union traffic and is not robustly speed-positive there.
 3. **Foreign-selection REAP128 is coherent but not acceptable quality.** It is a major improvement over degenerate REAP66 and may be useful as a fallback research artifact, but multilingual/factual damage is real and traffic is still `22-33MB`/accepted token warm in a 4GiB memory-pressure control.
 4. **Native TableFree REAP selection is decisively closed as a structural negative.** Expanded 16,384-token/layer capture did not improve stability: Spearman mean `0.662` vs `0.667` at 4.6k and top128 half-overlap `75.3%` vs `76%`. Expert importance is highly diffuse/context-dependent, so no high-confidence fixed top128/256 subset passed the split-half guard; rank-based REAP pruning is a structurally fragile compression axis for this model family.
-5. **Strict release remains impossible in this sprint.** True128K memory, 10-way concurrency memory/compute, 100 tok/s, SSD traffic, and quality do not jointly pass.
+5. **Strict release remains impossible in this sprint.** True128K memory, 10-way concurrency memory/compute, 100 tok/s, SSD traffic, and quality do not jointly pass. All tested compression axes are now closed: rank-based REAP pruning, 2-bit requantization, small recovery adapters, and cache-incomplete speculative drafting.
 
 ## 2. Primary practical model package
 
@@ -205,13 +205,37 @@ Quality/traffic boundary:
 
 - PPL `3.7598` vs REAP66 `4.8213` and unpruned `2.5151`
 - generation structurally coherent: math/code/json correct in bounded tests
-- not acceptable quality: English factual hallucination, Polish answered in Spanish/Catalan, Russian failed «Войну и мир»; bounded vision smoke 4/5 with digit7 failure
+- not acceptable quality: English factual hallucination, Polish answered in Spanish/Catalan, Russian failed «Войну и мир»; bounded vision smoke 4/5 literal, with digit7 answered as semantically correct `Seven`
 - memory-pressure traffic: cold `79.6MB`/accepted, warm `33.3` then `22.6MB`/accepted and still falling; above the strict `14MB` budget
 - warm decode in that control improved to `13.76 tok/s`, much better than REAP66 warm `3.828 tok/s`, but traffic fails
 
 Foreign REAP128 is therefore a fallback research artifact, not the final best-quality candidate. Foreign-vs-native top128 overlap is only about 75%, but the expanded native experiment shows this is not simply fixable base mismatch: both selections are noisy samples of a diffuse expert-importance distribution.
 
 Measured foreign-REAP128 MTP width2 integration is negative: exact 8/8, but warm repeat `13.52` vs `14.33` accepted tok/s nospec (-5.6%) and traffic worsened to `30.60` vs `24.71MB`/accepted warm (`33.92` vs `29.15MB` first-pass). This closes speculative drafting for cache-incomplete REAP128 in this sprint; probe sha256 `979494ec70ecd0e5f1d5ebdc1e8ce5e3c56b92ae3ae567fcea2a6b77353c0218`.
+
+Experimental text-only REAP128 download/run, only after understanding the quality warning above:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\download_reap128.ps1 `
+  -WeightsRoot E:\qwen4-boom-nonextn-models
+
+$env:GGML_VK_BATCH_INVARIANT_MM='1'
+$env:GGML_VK_FORCE_MUL_MAT_VEC_ID='1'
+$env:GGML_VK_FA_FIXED_SPLIT_K='4'
+$env:LLAMA_SERVER_SPEC_ADAPTIVE='0'
+$env:LLAMA_BOOM_STREAM_EXPERTS='1'
+$env:LLAMA_BOOM_IO_FAIL_CLOSED='1'
+$env:LLAMA_BOOM_EXPERT_STREAM_PIPELINE='1'
+$env:LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ='1'
+E:\qwen4-boom-v134\runtime\llama-server.exe `
+  -m E:\qwen4-boom-nonextn-models\TableFree-REAP128-noNextn.gguf `
+  -c 4096 -ngl 99 -cmoe --moe-cache-mib 3328 --load-mode dio `
+  -b 2 -ub 2 -t 4 --host 127.0.0.1 --port 8091 `
+  --cont-batching --jinja --reasoning off --no-webui
+```
+
+This exact REAP128 run is nospec. Do not attach MTP or DFlash2 drafts. The q8 mmproj is not validated with REAP128 in this sprint; the 4/5 vision smoke used a BF16 mmproj on the quality worker, so vision is not part of the owner-executable package here.
+
 
 ### Official MTP width2 on resident REAP66
 
@@ -284,7 +308,8 @@ FWHT4 attention K/V compression passed production-tensor e2e validation at ctx40
 
 - Native REAP128 is closed: expert-importance instability is data-scale-invariant, so do not build or test a native artifact.
 - Keep denseC-noNextn nospec as the owner-usable artifact and preserve foreign REAP128/REAP66+MTP only as experimental diagnostics.
-- Adapter-transfer is closed mechanically negative (66-expert adapter shapes cannot load/transfer to the 128-expert artifact). Foreign REAP128 vision is mostly but not fully intact in a bounded 4/5 smoke. If time permits, measure only the Q2_K foreign-REAP128 frontier control; it is not expected to create strict GO.
+- Adapter-transfer is closed mechanically negative (66-expert adapter shapes cannot load/transfer to the 128-expert artifact). Foreign REAP128 vision looks mostly intact in a tiny bounded smoke, with the only literal mismatch being semantically correct `Seven` for `7`.
+- Q2_K requantization is closed as strictly dominated: `7,275,770,048B`, PPL `5.2795` vs REAP128-Q3 `3.7598` and REAP66-Q3 `4.8213`; it is worse than REAP66 quality at larger size. This was a pessimistic Q3→Q2 requant lower bound, not native Q2, but even ideal native Q2 cannot plausibly close the gap for quality-first use.
 - Do not reopen width3+ MTP, width7 DFlash2, BF16 draft, OceanZ, ponzles, or DFlash2 concurrency. They are measured closed for this sprint.
 
 Strict release remains **NOT_GO**. The correct owner experiment now is denseC v13.4 nospec vs width4 exact-output A/B, while native REAP128 selection/recovery is resolved.
