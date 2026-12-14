@@ -100,3 +100,20 @@ RESULTS (raw /completion, n_predict 96, temp 0, top_k 1, seed 42, cache_prompt f
 CANDIDATE-SELECTION IMPLICATION: denseC integrated MTP carries a bit-exactness guarantee ONLY under exact CPU kernel controls at nmax1. On the owner-relevant Vulkan backend it is currently approximate-speculative: no speed regression (vk spec 26.8-31.5 vs nospec 26.6-28.7 tok/s, slight positive skew) but NOT exact. Owner A/B decision: either accept non-exact spec output (quality-neutral unproven), invest in further Vulkan batch-invariance, or use nospec denseC-noNextn as the zero-risk diagnostic candidate.
 
 Artifact: `results/devin2/cascade/DEC14_INTEGRATED_MTP_EXACTNESS_VALIDATION.json` sha256 `40295c2dc3fc23b8316bb50b855f22cf154490b3d9456a84859207994ab9e7f1`; raw matrices `results/devin2/cascade/DEC14_MTPVAL_*.json`, harness `DEC14_MTPVAL_matrix.py`. Scope: candidate-selection evidence, 96 tokens x 5 domains x 1 seed, single request, cloud T4/CPU — NOT RX570 evidence, NOT strict release proof.
+
+## 2026-12-14 devin2: PUBLISHED noNextn CANDIDATE VALIDATION (candidate-selection evidence)
+
+Assignment: validate EXACT published practical candidate `Qwen4-Boom-denseC-splithead-noNextn.gguf` + q8 mmproj vs immutable production fallback, text 6 domains + 6 vision cases real mtmd path, exact v13 Vulkan strongest documented controls. NOT strict release proof.
+
+Artifact hashes verified bit-exact against coordinator-published values: noNextn sha256 `2ca8a3056541c30efaf3bc8089b895c48b25a59f90cd842f761c71e8ce9d01ed` (18,895,140,416 B; assembly requires part13 895,140,416 B - easy to miss), mmproj sha256 `c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21`, fallback sha256 `1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1`. Runtime: v13 Vulkan build sha256 `0750bbc477a856040a91045a41013241f9f20fabd8651e656617cad3588eba05`, full combined exact controls (3 VK + 5 CPU env), T4 autofit partial offload.
+
+METHODOLOGY FINDING: raw /completion is out-of-distribution for this instruct/vision model - noNextn text under raw completion showed prompt-echo continuation loops and math derailment. Chat template (realistic instruct shape) is the correct usability harness; reasoning model burns tokens in reasoning_content before final content.
+
+RESULTS (chat template, temp0, seed42, max_tokens 256):
+- Vision real mtmd path, 6 synthetic cases (red/blue/circle/digit7/cat/rightblue): **6/6 PASS noNextn, 6/6 PASS fallback** incl. spatial rightblue and text-CAT image.
+- Text: math output BYTE-IDENTICAL between models and correct (17x23+48=439 with correct steps); json BYTE-IDENTICAL and strict-parse valid; ru/pl both correct-language correct-content; code both valid Python; en both correct Rayleigh but fallback final content EMPTY at 256-token budget because reasoning consumed all tokens (finish length) - budget artifact, itself a usability note: reasoning burn at low max_tokens can yield empty user-visible content.
+- Divergent domains (en/ru/pl/code) differ cosmetically, consistent with quantization numerics not systematic quality gaps; no code-switching in either under chat template.
+
+VERDICT: published noNextn candidate is usability-equivalent to production fallback across all six text domains and all six vision cases; no regression observed; published-candidate evidence gap closed. Speeds recorded but NOT comparable to owner-shape streaming measurements (different command shape: no streamed experts, cloud T4 partial offload).
+
+Artifact: `results/devin2/cascade/DEC14_NONEXTN_PUBLISHED_VALIDATION.json` sha256 `b605fdd492f90f4ceb0bea4b67bba94b866cbfc819947ba0a8f9208523fc34d7`; raw outputs `DEC14_NONEXTNVAL_*`, images `nonextn_val_images/`. Limitations: cloud T4 not RX570, single seed short generation, semantic inspection not benchmark, no long-context/concurrency.

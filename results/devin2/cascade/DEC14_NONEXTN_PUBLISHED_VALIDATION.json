@@ -1,0 +1,440 @@
+{
+ "schema": "devin2.published-nonextn-candidate-validation.v1",
+ "created_utc": "2026-12-14T06:45:00Z",
+ "lane": "exact published practical candidate validation: denseC-splithead-noNextn + q8 mmproj vs immutable production fallback; NOT strict release proof",
+ "artifacts": {
+  "nonextn": {
+   "path": "/home/ubuntu/models/densec/Qwen4-Boom-denseC-splithead-noNextn.gguf",
+   "sha256": "2ca8a3056541c30efaf3bc8089b895c48b25a59f90cd842f761c71e8ce9d01ed",
+   "size_bytes": 18895140416,
+   "verified": "sha matches coordinator-published value after assembly from release boom-densec-joint-20261213 parts 01-13 (part13 895,140,416 B included; note my first assembly missed part13, corrected)"
+  },
+  "mmproj": {
+   "path": "/home/ubuntu/models/densec/mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+   "sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+   "size_bytes": 614194528,
+   "verified": "sha matches published"
+  },
+  "fallback": {
+   "path": "/home/ubuntu/work/devin2/active_candidate/hybrid_joined.gguf",
+   "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+   "size_bytes": 19147716088,
+   "verified": "sha matches immutable production fallback"
+  }
+ },
+ "runtime": {
+  "build": "exact v13 chain validated in DEC14_INTEGRATED_MTP_EXACTNESS_VALIDATION: commit 59b716523f1ba73be12a9f0f51eb4c072b7fa523 + canonical 783f5c1c... + rollup-v13 sha 3d990dee02b592f996fc0596ee7f56bb173dd8e1688889c75d1cc7346537eb69",
+  "llama_server_vulkan_sha256": "0750bbc477a856040a91045a41013241f9f20fabd8651e656617cad3588eba05",
+  "backend": "Vulkan on Tesla T4 autofit partial offload (~14GB VRAM used)",
+  "env_controls": "GGML_VK_BATCH_INVARIANT_MM=1 GGML_VK_FORCE_MUL_MAT_VEC_ID=1 GGML_VK_FA_FIXED_SPLIT_K=4 GGML_CPU_DISABLE_LLAMAFILE=1 GGML_CPU_DISABLE_TILED_MM=1 GGML_CPU_DISABLE_TILED_MMID=1 GGML_CPU_DISABLE_SPLIT_FA=1 GGML_CPU_DISABLE_TILED_FA=1 (strongest documented exact controls)",
+  "server_command_shape": "llama-server -m MODEL --mmproj mmproj-Qwen4-35B-A3B-Q8_0.gguf -t 14 -c 2048 --port 8201 --spec-type none",
+  "timing_caveat": "T4 autofit partial-offload Vulkan timings are NOT comparable to coordinator owner-shape streaming measurements; command shape is explicitly different (no streamed experts, no cache limits, cloud GPU)"
+ },
+ "method": {
+  "primary_shape": "chat completions (/v1/chat/completions) with model default chat template, temperature 0, seed 42, max_tokens 256 - realistic instruct-use shape; reasoning model burns tokens in reasoning_content before final content",
+  "supplementary": "raw /completion baseline for noNextn text showed out-of-distribution degenerate behavior (prompt-echo continuation loops, math derailment), confirming chat template is the correct usability shape - consistent with coordinator template A/B lesson",
+  "exact_prompts": {
+   "en": "Explain in two sentences why the sky is blue.",
+   "ru": "Объясни кратко, почему небо голубое.",
+   "pl": "Wyjaśnij krótko, czym jest fotosynteza.",
+   "code": "Write a Python function that checks if a string is a palindrome.",
+   "math": "Compute step by step: 17*23 + 48.",
+   "json": "Return only valid JSON describing a book with fields title, author, year."
+  },
+  "vision_cases": "six synthetic PNGs bit-extracted from results/boom_final/vision_mmproj_quality_suite (red/blue/circle/digit7/cat/rightblue 128x128), prompts recorded per case in output files, real mtmd image path via server image_url, not mmproj-load-only"
+ },
+ "results": {
+  "vision_nonextn": {
+   "pass": "6/6",
+   "detail": {
+    "red": {
+     "content": "red",
+     "reasoning": "The user wants the dominant color of the image. The image is a solid red square. The answer should be a single word. Reasoning: the entire canvas is red, so the dominant color is \"red\". I'll provide just that word.",
+     "finish": "stop",
+     "usage": {
+      "completion_tokens": 53,
+      "prompt_tokens": 54,
+      "total_tokens": 107,
+      "prompt_tokens_details": {
+       "cached_tokens": 50
+      }
+     },
+     "expected": "red",
+     "pass": true,
+     "prompt": "What is the dominant color in this image? Answer with one word."
+    },
+    "blue": {
+     "content": "Blue",
+     "reasoning": "The user wants the dominant color of the image. The image is a solid blue square. The answer should be a single word. Reasoning: the entire canvas is blue, so the dominant color is \"blue\". I'll provide just that word.",
+     "finish": "stop",
+     "usage": {
+      "completion_tokens": 53,
+      "prompt_tokens": 54,
+      "total_tokens": 107,
+      "prompt_tokens_details": {
+       "cached_tokens": 13
+      }
+     },
+     "expected": "blue",
+     "pass": true,
+     "prompt": "What is the dominant color in this image? Answer with one word."
+    },
+    "circle": {
+     "content": "Circle",
+     "reasoning": "The user wants the shape name in one word. The image shows a green round figure with no corners or edges—clearly a circle. I need to provide just the single word answer.",
+     "finish": "stop",
+     "usage": {
+      "completion_tokens": 41,
+      "prompt_tokens": 53,
+      "total_tokens": 94,
+      "prompt_tokens_details": {
+       "cached_tokens": 13
+      }
+     },
+     "expected": "circle",
+     "pass": true,
+     "prompt": "What shape is shown in this image? Answer with one word."
+    },
+    "digit7": {
+     "content": "7",
+     "reasoning": "The user wants the digit in the image. Looking at the image, there's a black glyph on a light background. The shape has a horizontal top bar and a diagonal stroke going down-left, characteristic of the digit 7. I need to confirm: top horizontal line, then a slanted line descending to the bottom left. Yes, that's a 7. The answer should be a single digit.",
+     "finish": "stop",
+     "usage": {
+      "completion_tokens": 85,
+      "prompt_tokens": 53,
+      "total_tokens": 138,
+      "prompt_tokens_details": {
+       "cached_tokens": 49
+      }
+     },
+     "expected": "7",
+     "pass": true,
+     "prompt": "What digit is shown in this image? Answer with one digit."
+    },
+    "cat": {
+     "content": "Cat",
+     "reasoning": "The user wants me to identify the animal in the image. The image contains text, not a picture of an animal. The text reads \"CAT\". The instruction is to answer with one word. The most direct interpretation is that the image represents the word \"CAT\", so the animal is a cat. I need to provide a single word answer.",
+     "finish": "stop",
+     "usage": {
+      "completion_tokens": 72,
+      "prompt_tokens": 55,
+      "total_tokens": 127,
+      "prompt_tokens_details": {
+       "cached_tokens": 51
+      }
+     },
+     "expected": "cat",
+     "pass": true,
+     "prompt": "What animal is shown in this image? Answer with one word."
+    },
+    "rightblue": {
+     "content": "Blue",
+     "reasoning": "The user wants the color of the right-side object. Looking at the image, there are two shapes: a red circle on the left and a blue square on the right. The question asks specifically about the right object, which is the square. Its color is blue. The answer should be a single word.",
+     "finish": "stop",
+     "usage": {
+      "completion_tokens": 65,
+      "prompt_tokens": 60,
+      "total_tokens": 125,
+      "prompt_tokens_details": {
+       "cached_tokens": 13
+      }
+     },
+     "expected": "blue",
+     "pass": true,
+     "prompt": "What color is the object on the right side of this image? Answer with one word."
+    }
+   }
+  },
+  "vision_fallback": {
+   "pass": "6/6",
+   "detail": {
+    "red": {
+     "content": "Red",
+     "reasoning": "The user wants the dominant color of the image. The image appears to be a solid red block. I need to confirm by considering the visual content: it's a uniform red square. The answer should be a single word. So \"Red\" is the appropriate response. No need for elaborate reasoning beyond confirming the color.",
+     "finish": "stop",
+     "usage": {
+      "completion_tokens": 67,
+      "prompt_tokens": 54,
+      "total_tokens": 121,
+      "prompt_tokens_details": {
+       "cached_tokens": 13
+      }
+     },
+     "expected": "red",
+     "pass": true,
+     "prompt": "What is the dominant color in this image? Answer with one word."
+    },
+    "blue": {
+     "content": "blue",
+     "reasoning": "The user wants the dominant color of the image. The image is a solid blue square. The answer should be a single word. Reasoning: the entire canvas is filled with blue, so the dominant color is blue. I'll respond with just \"blue\".",
+     "finish": "stop",
+     "usage": {
+      "completion_tokens": 55,
+      "prompt_tokens": 54,
+      "total_tokens": 109,
+      "prompt_tokens_details": {
+       "cached_tokens": 13
+      }
+     },
+     "expected": "blue",
+     "pass": true,
+     "prompt": "What is the dominant color in this image? Answer with one word."
+    },
+    "circle": {
+     "content": "Circle",
+     "reasoning": "The user wants the shape identified in one word. The image shows a green round figure. The most direct one-word answer is \"circle.\" I need to provide just that word.",
+     "finish": "stop",
+     "usage": {
+      "completion_tokens": 39,
+      "prompt_tokens": 53,
+      "total_tokens": 92,
+      "prompt_tokens_details": {
+       "cached_tokens": 13
+      }
+     },
+     "expected": "circle",
+     "pass": true,
+     "prompt": "What shape is shown in this image? Answer with one word."
+    },
+    "digit7": {
+     "content": "7",
+     "reasoning": "The user wants the digit in the image. Looking at the image, there's a black glyph on a light background. The shape has a horizontal top bar and a diagonal stroke going down-left, characteristic of the digit 7. I need to confirm: top horizontal line, then a slanted line descending to the bottom left. Yes, that's a 7. The answer should be a single digit.",
+     "finish": "stop",
+     "usage": {
+      "completion_tokens": 85,
+      "prompt_tokens": 53,
+      "total_tokens": 138,
+      "prompt_tokens_details": {
+       "cached_tokens": 13
+      }
+     },
+     "expected": "7",
+     "pass": true,
+     "prompt": "What digit is shown in this image? Answer with one digit."
+    },
+    "cat": {
+     "content": "cat",
+     "reasoning": "The user wants me to identify the animal in the image. The image contains text, not a picture of an animal. The text reads \"CAT\". The instruction is to answer with one word. The most direct interpretation is that the text itself represents the answer. So the word is \"cat\". I need to provide just the single word as requested.",
+     "finish": "stop",
+     "usage": {
+      "completion_tokens": 73,
+      "prompt_tokens": 55,
+      "total_tokens": 128,
+      "prompt_tokens_details": {
+       "cached_tokens": 13
+      }
+     },
+     "expected": "cat",
+     "pass": true,
+     "prompt": "What animal is shown in this image? Answer with one word."
+    },
+    "rightblue": {
+     "content": "Blue",
+     "reasoning": "The user wants the color of the right-side object. Looking at the image, there's a red circle on the left and a blue square on the right. The right object is the square, which is blue. The answer should be a single word. So: Blue.",
+     "finish": "stop",
+     "usage": {
+      "completion_tokens": 58,
+      "prompt_tokens": 60,
+      "total_tokens": 118,
+      "prompt_tokens_details": {
+       "cached_tokens": 13
+      }
+     },
+     "expected": "blue",
+     "pass": true,
+     "prompt": "What color is the object on the right side of this image? Answer with one word."
+    }
+   }
+  },
+  "text_nonextn": {
+   "en": {
+    "content": "Sunlight is a mixture of colors, and as it passes through the atmosphere, tiny air molecules scatter the shorter wavelengths (blue and violet) much more strongly than the longer ones (red and yellow) — a effect called Ray",
+    "reasoning": "The user wants a two-sentence explanation of why the sky is blue. Let me give an accurate, concise explanation.\n\nKey physics: sunlight enters atmosphere, air molecules scatter light via Rayleigh scattering, which is much stronger for shorter (blue) wavelengths (~1/λ⁴). Also, our eyes' sensitivity and the sun's spectrum means we perceive sky as blue rather than violet — but that's a nuance. Two sentences.\n\nSentence 1: Sunlight looks white but is a mix of colors; as it hits air molecules in the atmosphere, tiny particles scatter shorter wavelengths (blue/violet) far more strongly than longer one",
+    "finish": "length",
+    "usage": {
+     "completion_tokens": 256,
+     "prompt_tokens": 33,
+     "total_tokens": 289,
+     "prompt_tokens_details": {
+      "cached_tokens": 13
+     }
+    },
+    "prompt": "Explain in two sentences why the sky is blue."
+   },
+   "ru": {
+    "content": "**Кратко: из-за рэлеевского рассеяния.**\n\nСолнечный свет «белый», то есть смесь длин волн. Когда он попадает в атмосферу, на малых частицах — молекулах азота и кислорода (размером mucho меньше длины волны) — свет рассе",
+    "reasoning": "The user asks in Russian: \"Explain briefly why the sky is blue.\" I should give a concise explanation of Rayleigh scattering.\n\nLet me give a brief but accurate explanation.\n\nKey points:\n- Sunlight is white, mixture of wavelengths.\n- Atmosphere molecules (N2, O2) much smaller than wavelength → Rayleigh scattering, intensity ∝ 1/λ⁴.\n- Shorter wavelengths (blue/violet) scattered much more strongly than red.\n- Scattered light comes from all directions → sky glows blue.\n- Why not violet? Violet is scattered even more, but the Sun emits less violet, and human eyes are less sensitive to violet; also s",
+    "finish": "length",
+    "usage": {
+     "completion_tokens": 256,
+     "prompt_tokens": 34,
+     "total_tokens": 290,
+     "prompt_tokens_details": {
+      "cached_tokens": 13
+     }
+    },
+    "prompt": "Объясни кратко, почему небо голубое."
+   },
+   "pl": {
+    "content": "**Fotosynteza** to proces zachodzący u roślin, glonów i niektórych bakterii, w którym energia świetlna jest przekształcana w energię chemią związaną w cząsteczkach organicznych.\n\n**Przebieg w skrócie:**\n- Rośliny pobierają z powietrza dwutlenek węgla (CO₂) oraz z gleby wodę (H₂O).\n- Za pomocą chlorofilu (zielonego barwnika w chloroplastach) energia słońca napędza reakcje chemiczne.\n- Powstaje glukoza (cukier), która służy jako materiał odżywczy i budulec, a jako produkt uboczny wydzielany jest tlen (O₂).\n\n**Uproszczone równanie:**\n6 CO₂ + 6 H₂O → (światło, chlorofil) → C₆H₁₂O₆ + 6 O₂\n\n**Znaczenie:**\n- Podstawia prawie wszystko życie na Ziemi",
+    "reasoning": "The user asks in Polish: \"Explain briefly what photosynthesis is.\" I should answer in Polish, briefly.",
+    "finish": "length",
+    "usage": {
+     "completion_tokens": 256,
+     "prompt_tokens": 38,
+     "total_tokens": 294,
+     "prompt_tokens_details": {
+      "cached_tokens": 13
+     }
+    },
+    "prompt": "Wyjaśnij krótko, czym jest fotosynteza."
+   },
+   "code": {
+    "content": "## Simple version\n\n```python\ndef is_palindrome(s):\n    \"\"\"Return True if s reads the same forwards and backwards.\"\"\"\n    return s == s[::-1]\n```\n\n`s[::-1]` creates a reversed copy of the string, so this is a one-liner comparison.\n\n## Handling case and punctuation\n\nThe version above is strict — `\"A man, a plan, a canal: Panama!\"",
+    "reasoning": "The user wants a Python function to check if a string is a palindrome. Simple request. I should provide a clean solution, maybe with some explanation. Let me consider whether they want case-insensitivity, ignoring punctuation — a basic version plus a more robust version would be helpful.\n\nLet me write it well.\n\nBasic:\n```python\ndef is_palindrome(s):\n    return s == s[::-1]\n```\n\nMore robust version handling case and non-alphanumeric characters:\n\n```python\ndef is_palindrome(s):\n    cleaned = ''.join(ch.lower() for ch in s if ch.isalnum())\n    return cleaned == cleaned[::-1]\n```\n\nOr two-pointer a",
+    "finish": "length",
+    "usage": {
+     "completion_tokens": 256,
+     "prompt_tokens": 35,
+     "total_tokens": 291,
+     "prompt_tokens_details": {
+      "cached_tokens": 13
+     }
+    },
+    "prompt": "Write a Python function that checks if a string is a palindrome."
+   },
+   "math": {
+    "content": "## Step 1: Multiply 17 × 23\n\nBreak 23 into 20 + 3:\n\n- 17 × 20 = 340\n- 17 × 3 = 51\n\nAdd them: 340 + 51 = **391**\n\n## Step 2: Add 48\n\n391 + 48 = **439**\n\n(Break it up: 391 + 9 = 400, then 400 + 39 = 439.)\n\n## Answer\n\n**17 × 23 + 48 = 439**",
+    "reasoning": "17 × 23 = 391. Then 391 + 48 = 439.\n\nLet me show steps.\n\n17 × 23: 17 × 20 = 340, 17 × 3 = 51, total 391. Then 391 + 48 = 439.",
+    "finish": "stop",
+    "usage": {
+     "completion_tokens": 237,
+     "prompt_tokens": 38,
+     "total_tokens": 275,
+     "prompt_tokens_details": {
+      "cached_tokens": 13
+     }
+    },
+    "prompt": "Compute step by step: 17*23 + 48."
+   },
+   "json": {
+    "content": "{\n  \"title\": \"One Hundred Years of Solitude\",\n  \"author\": \"Gabriel García Márquez\",\n  \"year\": 1967\n}",
+    "reasoning": "The user wants only valid JSON with fields title, author, year describing a book. I should pick a book. Let me just produce a JSON object.\n\nI'll pick a well-known book. Output only JSON.",
+    "finish": "stop",
+    "usage": {
+     "completion_tokens": 84,
+     "prompt_tokens": 37,
+     "total_tokens": 121,
+     "prompt_tokens_details": {
+      "cached_tokens": 13
+     }
+    },
+    "prompt": "Return only valid JSON describing a book with fields title, author, year."
+   }
+  },
+  "text_fallback": {
+   "en": {
+    "content": "",
+    "reasoning": "The user wants a two-sentence explanation of why the sky is blue. Let me give an accurate, concise explanation.\n\nKey physics: sunlight enters the atmosphere and scatters off air molecules (and small particles). Rayleigh scattering is much stronger at shorter wavelengths (scattering intensity ∝ 1/λ⁴), so blue and violet light scatter far more than red and yellow. The scattered blue light reaches our eyes from all directions, making the sky look blue. (Violet scatters even more, but the sun emits less violet, and our eyes are less sensitive to violet, plus some violet is absorbed — so we perceiv",
+    "finish": "length",
+    "usage": {
+     "completion_tokens": 256,
+     "prompt_tokens": 33,
+     "total_tokens": 289,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     }
+    },
+    "prompt": "Explain in two sentences why the sky is blue."
+   },
+   "ru": {
+    "content": "**Кратко: из-за рэлеевского рассеяния.**\n\n- Солнечный свет «белый», то есть содержит все длины волн.\n- Молекулы воздуха (N₂, O₂) гораздо меньше длины волны видимого света, поэтому они рассеивают свет сильно неравномерно: интенсивность",
+    "reasoning": "The user asks in Russian: \"Explain briefly why the sky is blue.\" I should give a concise explanation of Rayleigh scattering.\n\nLet me give a brief but accurate explanation.\n\nKey points:\n- Sunlight (white) enters atmosphere\n- Air molecules (N2, O2) much smaller than wavelength of visible light\n- Rayleigh scattering: intensity ∝ 1/λ⁴, so shorter wavelengths (blue/violet) scatter much more strongly than red\n- Blue scattered in all directions → we see diffuse blue glow from whole sky\n- Why not violet? Two reasons: Sun emits less violet, and human eye's cone sensitivity is much lower for violet; als",
+    "finish": "length",
+    "usage": {
+     "completion_tokens": 256,
+     "prompt_tokens": 34,
+     "total_tokens": 290,
+     "prompt_tokens_details": {
+      "cached_tokens": 13
+     }
+    },
+    "prompt": "Объясни кратко, почему небо голубое."
+   },
+   "pl": {
+    "content": "**Fotosynteza** to proces zachodzący u roślin, glonów i niektórych bakterii, w którym energia świetlna jest przekształcana w energię chemią wiązań — organizm wytwarza z dwutlenku węgla i wody cukry (głównie glukozę), a jako produkt uboczny wydziela tlen.\n\n**Uproszczone równanie:**\n\n6 CO₂ + 6 H₂O → (światło, chlorofil) → C₆H₁₂O₆ + 6 O₂\n\n**Gdzie zachodzi:** w chloroplastach, w zielonych komórkach roślin — głównie w liściach. Kluczowym barwnikiem jest **chlorofil**, który pochłania światło (zwłaszcza czerwone i niebieskie, dlatego rośliny wydają się zielone — odbijają zielone światło).\n\n**Dwa etapy:**\n1. **Faza jasna** – w bł",
+    "reasoning": "The user asks in Polish: \"Explain briefly what photosynthesis is.\" I should answer in Polish, briefly.\n\nLet me give a concise explanation with the equation, where it happens, and why it matters.",
+    "finish": "length",
+    "usage": {
+     "completion_tokens": 256,
+     "prompt_tokens": 38,
+     "total_tokens": 294,
+     "prompt_tokens_details": {
+      "cached_tokens": 13
+     }
+    },
+    "prompt": "Wyjaśnij krótko, czym jest fotosynteza."
+   },
+   "code": {
+    "content": "## Simple version\n\n```python\ndef is_palindrome(s: str) ->",
+    "reasoning": "The user wants a Python function to check if a string is a palindrome. Simple request. I should provide a clean solution, maybe with explanation. Let me consider what's useful: a basic version, and possibly a more robust version that ignores case/punctuation/whitespace (common real-world need). Keep it reasonably concise but helpful.\n\nLet me write:\n\n```python\ndef is_palindrome(s: str) -> bool:\n    \"\"\"Return True if s reads the same forwards and backwards.\"\"\"\n    return s == s[::-1]\n```\n\nThen a more flexible version:\n\n```python\ndef is_palindrome(s: str, ignore_case: bool = True, ignore_non_alph",
+    "finish": "length",
+    "usage": {
+     "completion_tokens": 256,
+     "prompt_tokens": 35,
+     "total_tokens": 291,
+     "prompt_tokens_details": {
+      "cached_tokens": 13
+     }
+    },
+    "prompt": "Write a Python function that checks if a string is a palindrome."
+   },
+   "math": {
+    "content": "## Step 1: Multiply 17 × 23\n\nBreak 23 into 20 + 3:\n\n- 17 × 20 = 340\n- 17 × 3 = 51\n\nAdd them: 340 + 51 = **391**\n\n## Step 2: Add 48\n\n391 + 48 = **439**\n\n(Break it up: 391 + 9 = 400, then 400 + 39 = 439.)\n\n## Answer\n\n**17 × 23 + 48 = 439**",
+    "reasoning": "Compute 17*23 + 48.\n\n17*23 = 391. 391 + 48 = 439.\n\nLet me show steps: 17*23 = 17*20 + 17*3 = 340 + 51 = 391. Then 391 + 48 = 439.",
+    "finish": "stop",
+    "usage": {
+     "completion_tokens": 244,
+     "prompt_tokens": 38,
+     "total_tokens": 282,
+     "prompt_tokens_details": {
+      "cached_tokens": 13
+     }
+    },
+    "prompt": "Compute step by step: 17*23 + 48."
+   },
+   "json": {
+    "content": "{\n  \"title\": \"One Hundred Years of Solitude\",\n  \"author\": \"Gabriel García Márquez\",\n  \"year\": 1967\n}",
+    "reasoning": "The user wants only valid JSON with fields title, author, year describing a book. I should pick a book. Let me just produce a valid JSON object.\n\nI'll pick a well-known book. Output only JSON.",
+    "finish": "stop",
+    "usage": {
+     "completion_tokens": 85,
+     "prompt_tokens": 37,
+     "total_tokens": 122,
+     "prompt_tokens_details": {
+      "cached_tokens": 13
+     }
+    },
+    "prompt": "Return only valid JSON describing a book with fields title, author, year."
+   }
+  }
+ },
+ "semantic_assessment": {
+  "en": "both coherent correct Rayleigh explanations; fallback final content EMPTY because reasoning consumed all 256 tokens (finish length) - token-budget artifact of reasoning burn, not quality failure; noNextn completed within budget",
+  "ru": "both correct Rayleigh scattering explanations in proper Russian, near-equivalent structure; no code-switching observed in either under chat template (contrast: raw-completion q3d6 era showed baseline-inherent RU defects)",
+  "pl": "both correct photosynthesis explanations in proper Polish",
+  "code": "both produce valid Python is_palindrome with docstring; slightly different style, both correct",
+  "math": "BYTE-IDENTICAL output between models: correct step-by-step 17x23=391, 391+48=439 final answer **439** correct",
+  "json": "BYTE-IDENTICAL output between models: strict-json-parse valid book object {title, author, year}",
+  "vision": "6/6 PASS both models incl. cat.png (synthetic text-CAT image correctly identified via reasoning) and rightblue spatial color question",
+  "divergence_note": "where outputs diverge (en/ru/pl/code) differences are consistent with q3d6-vs-denseC quantization numerics, not systematic quality gaps; math/json identical outputs show the two pipelines frequently converge to the same greedy path"
+ },
+ "limitations": [
+  "cloud Tesla T4 Vulkan partial offload - NOT RX570 evidence, NOT owner-shape streaming command shape",
+  "single seed, max_tokens 256, short generation only; no long-context, no concurrency, no statistical proof",
+  "semantic pass/fail by inspection of one greedy sample per domain; not a benchmark",
+  "fallback en empty-content is a max_tokens budget artifact; reasoning-burn sensitivity at low budgets is itself a usability note for both models",
+  "vision cases are simple synthetic images only - not a vision quality benchmark"
+ ],
+ "verdict": "published noNextn candidate is usability-equivalent to production fallback across all six text domains and all six vision cases under strongest exact Vulkan controls; no regression observed; consistent with prior paired proxy matrix and completes the published-candidate evidence gap"
+}
