@@ -1,0 +1,91 @@
+{
+ "artifact": "FWHT_JOINT_MEMORY_ARITHMETIC.json",
+ "sprint": "owner 8h delivery sprint 2026-12-14, runtime/context-memory lane",
+ "basis": "production shape from KV_PRECISION_CONTEXT_ARITHMETIC.json rev3 (code-verified): 10 QSA layers, K/V fp16 20480B/token, indexer raw+pooled fp16 3200B/token, compress_ratio pooling lives ONLY in indexer not attention KV",
+ "mechanism": "FWHT-rotated Lloyd-Max scalar quantization of KV vectors, per-128-block fp16 scale (TurboQuant algorithm, CPU/AVX2-portable; CUDA kernels in openalchemy fork NOT portable but algorithm is)",
+ "compression_formats": {
+  "fwht3_per128": "384 bits data + fp16 scale = 50B per 128-dim vector vs 256B fp16 = 5.12x",
+  "fwht4_per128": "512+16 bits = 66B vs 256B = 3.88x",
+  "vulkan_cost": "FWHT is adds/subtracts only, log2(128)=7 passes of 128 butterflies = 896 add/sub per vector per direction; trivially implementable in GLSL compute or even inline in attention shader; NO transcendental ops. encode once per token (append), decode fused into attention dot-product kernel. cost negligible vs memory traffic saved",
+  "avx2_cost": "prototype measured: pure C no-SIMD already ~microseconds/vector; AVX2 butterfly trivial"
+ },
+ "memory_tables_per_token_B": {
+  "kv_fwht3_idx_fp16": {
+   "kv": 4000.0,
+   "indexer": 3200,
+   "total": 7200,
+   "totals_GB": {
+    "32768": 0.236,
+    "131072": 0.944,
+    "262144": 1.887,
+    "1048576": 7.55
+   }
+  },
+  "kv_fwht4_idx_fp16": {
+   "kv": 5280.0,
+   "indexer": 3200,
+   "total": 8480,
+   "totals_GB": {
+    "32768": 0.278,
+    "131072": 1.111,
+    "262144": 2.223,
+    "1048576": 8.892
+   }
+  },
+  "kv_fwht3_idx_fwht3_nonpooled_raw_only": {
+   "note": "if indexer keys also fwht3 (selection quality risk): raw 2560*50/256=500 + pooled fp16 640",
+   "total": 5140,
+   "totals_GB": {
+    "32768": 0.168,
+    "131072": 0.674,
+    "262144": 1.347,
+    "1048576": 5.39
+   }
+  },
+  "baseline_fp16": {
+   "total": 23680,
+   "totals_GB": {
+    "32768": 0.776,
+    "131072": 3.104,
+    "262144": 6.208,
+    "1048576": 24.83
+   }
+  },
+  "baseline_q8q8": {
+   "total": 12580,
+   "totals_GB": {
+    "32768": 0.412,
+    "131072": 1.649,
+    "262144": 3.298,
+    "1048576": 13.191
+   }
+  }
+ },
+ "recurrent_state": {
+  "note": "joint-quant paper arxiv 2611.38968: 4-bit KV costs <=0.03 nats in Gated DeltaNet hybrids BUT 4-bit recurrent STATE costs ~1 nat - state MUST stay high precision (fp16 minimum). errors weakly super-additive, budgets independent",
+  "gdn_state_size": "fixed-size per layer regardless of context (Gated DeltaNet): does not scale with context - not a long-context memory concern; fp16 residency mandatory per paper"
+ },
+ "traffic_arithmetic_per_generated_token": {
+  "critical": "SSD/DRAM traffic per token NOT total capacity is the binding constraint at 100 tok/s",
+  "worst_case_cold_kv_read": "if QSA selection (top-2048 per layer per token) reads cold compressed KV with ZERO reuse: 10 layers x 2048 positions x fwht3 400B/layer-position = 8.2MB/token of KV alone, PLUS expert streaming (production nospec measured ~79MB/output token) - KV traffic is NOT the dominant term but is additive and nontrivial",
+  "hot_slab": "recent-window hot slab in VRAM: 2048 positions x 10 layers x 400B (fwht3) = 8.2MB - trivially fits VRAM; covers continuing-text selections partially",
+  "reuse_dependence": "actual cold traffic depends on measured selection overlap across consecutive decode steps and across layers; real selection traces exist (task-34 extraction lane). HONEST POSITION: per-token cold-KV traffic cannot be bounded without measured overlap statistics; bounded-pager prototype with real traces is the designed experiment",
+  "selection_index_cost": "indexer scan cost: QSA scores ALL positions per layer per token via pooled keys - compute grows linearly with context but keys are tiny; indexer pooled rows fp16 640B/token total: at 128K scan reads 84MB/token if no caching - MUST stay resident (84MB at 128K fits RAM/VRAM budget; at 1M it is 655MB - does NOT fit 2GiB RAM alongside other residents => 1M requires hierarchical/two-level indexing, an unproven additional mechanism)"
+ },
+ "concurrency_x10_128K_fwht3": "10x 128K fwht3 KV+idx = 10 x 0.94GB = 9.4GB - exceeds even total 20GB package semantics; impossible within 6GiB VRAM + 2GiB RAM without SSD-cold tier + traffic cost. Same conclusion as all prior arithmetic: x10 concurrent at long context violates joint memory gates regardless of compression",
+ "basinkv_audit_strict": {
+  "source": "https://github.com/simplexai-labs/PolyStrata/blob/main/docs/models/qwen4.md fetched 2026-12-14",
+  "mechanism": "fixed 2048-token fp16 hot slab in VRAM + cold blocks pinned in host RAM, NIAH 100% through 256K claimed",
+  "strict_verdict": "FAILS owner gates at long context: cold blocks pinned in RAM for 256K fp16 = 23680B x 262144 = 6.2GB RAM alone vs 2GiB cap; even fwht3-compressed cold = ~1.2GB tight but possible ONLY if hot+cold+indexer jointly budgeted. SSD tiering not in BasinKV design (pinned RAM is the design point). CUDA/HIP/Metal implementation, no Vulkan/Polaris path. portable CONCEPT only: fixed hot slab + cold tier arithmetic, which is what our bounded pager already does",
+  "salvage": "the hot-slab sizing evidence (2048 positions suffices for NIAH retrieval when selection is correct) is consistent with QSA top-2048 native design - cross-validation, not new mechanism"
+ },
+ "validation_evidence": {
+  "prototype": "runtime/boom_final/fwhtkv/fwhtkv.c + fwhtkv_attn.c (CPU, gcc -O3)",
+  "vector_distortion": "fwht3 relFroMSE 0.0337 gauss / 0.0317 outlier-channel, cosmean 0.983; fwht4 relFroMSE 0.0092 cosmean 0.995",
+  "attention_output_proxy_qknorm": "fwht3 attnout cos 0.967 / relL2 0.255 at N=2048 cache; fwht4 cos 0.991 / relL2 0.136. SYNTHETIC gaussian keys with qk-norm RMS scaling - pessimistic vs real structured keys, optimistic vs real outlier channels; NOT a pass/fail gate",
+  "honest_gate_status": "synthetic screening NOT catastrophic, consistent with literature (arxiv 2611.38968: 4-bit KV <=0.03 nats in GDN hybrids measured on real models). REAL gate requires production KV capture + attention-error measurement or e2e heldout - NOT yet performed; v13 integration BLOCKED until then per coordinator rule"
+ },
+ "integration_cost_if_gate_passes": "ggml custom type or fused custom kernel in v13: (1) KV cache store path: fwht encode at append (CPU-side or small shader); (2) attention kernel: decode-in-registers inside dot loop OR precompute rotation of query instead - KEY OPTIMIZATION: q.k = fwht(q).fwht(k) since fwht orthogonal/self-inverse, so rotate QUERY once per token (1 vector) and store keys in rotated domain quantized - decode is pure scalar-quant lookup, NO inverse transform in hot loop. This is the TurboQuant trick and makes Vulkan kernel simple: attention dot with per-block scale reconstruction. estimated 300-500 lines ggml-vulkan + host encode path",
+ "verdict": "fwht3-KV compresses the context-memory wall 5.12x beyond fp16 (1.94x beyond q8q8) with algorithm fully portable to Polaris Vulkan/AVX2; does NOT solve expert-streaming traffic wall (dominant 79MB/token), does NOT make x10-concurrent or 1M arithmetically possible under joint caps without additional unproven hierarchical indexing; recommended sprint role: validated compression layer for the bounded-pager design, gated on real-KV attention-error measurement",
+ "sha256_self_note": "hash computed after write, recorded in commit message"
+}
