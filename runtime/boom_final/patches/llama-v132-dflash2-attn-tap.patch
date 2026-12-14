@@ -1,0 +1,100 @@
+--- a/include/llama.h
++++ b/include/llama.h
+@@ -1212,6 +1212,9 @@
+     // Get the input embeddings of a specific layer, mirroring llama_get_embeddings()
+     LLAMA_API float * llama_get_embeddings_layer_inp(struct llama_context * ctx, uint32_t lid);
+ 
++    // Use the attention-mixed hidden state as the Qwen4 layer input feature
++    LLAMA_API void llama_set_embeddings_layer_inp_attn(struct llama_context * ctx, bool value);
++
+     // Write the enabled layer inputs to a device buffer [n_layer_inp*n_embd, n_batch] instead of host memory.
+     // Row r holds the token at batch index r, layers in ascending layer id order.
+     LLAMA_API void llama_set_embeddings_layer_inp_dev(struct llama_context * ctx, bool value);
+--- a/src/llama-cparams.h
++++ b/src/llama-cparams.h
+@@ -61,6 +61,7 @@
+     float  moe_cache_cpu_share;
+ 
+     std::vector<bool> embeddings_layer_inp; // [n_layer()] extract input embeddings for layer
++    bool embeddings_layer_inp_attn;
+     bool embeddings_layer_inp_dev; // write enabled layer inputs to a device buffer instead of host
+     bool embeddings_nextn_dev;     // write the unmasked h_nextn rows to a device buffer instead of host, see llama_set_embeddings_nextn_dev()
+ 
+--- a/src/llama-context.h
++++ b/src/llama-context.h
+@@ -124,6 +124,7 @@
+     void set_embeddings (bool value);
+     void set_embeddings_nextn(bool value, bool masked);
+     void set_embeddings_layer_inp(uint32_t lid, bool enable);
++    void set_embeddings_layer_inp_attn(bool value);
+     void set_embeddings_layer_inp_dev(bool value);
+ 
+     // whether decode accepts entries whose embd is a row of ctx_other's layer input device buffer
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -212,6 +212,7 @@
+ 
+     // +1: id n_layer() taps the output of the last layer ("input" of the head)
+     cparams.embeddings_layer_inp.resize(hparams.n_layer() + 1, false);
++    cparams.embeddings_layer_inp_attn = false;
+     cparams.embeddings_layer_inp_dev = false;
+     cparams.embeddings_nextn_dev     = false;
+     cparams.ctx_state_src            = nullptr;
+@@ -1487,6 +1488,13 @@
+     }
+ }
+ 
++void llama_context::set_embeddings_layer_inp_attn(bool value) {
++    if (model.arch == LLM_ARCH_QWEN4EXP && cparams.embeddings_layer_inp_attn != value) {
++        cparams.embeddings_layer_inp_attn = value;
++        sched_need_reserve = true;
++    }
++}
++
+ void llama_context::set_embeddings_layer_inp_dev(bool value) {
+     LLAMA_LOG_DEBUG("%s: value = %d\n", __func__, value);
+ 
+@@ -4851,6 +4859,10 @@
+     ctx->set_embeddings_layer_inp(lid, value);
+ }
+ 
++void llama_set_embeddings_layer_inp_attn(llama_context * ctx, bool value) {
++    ctx->set_embeddings_layer_inp_attn(value);
++}
++
+ void llama_set_nextn_layer_offset(llama_context * ctx, int32_t offset) {
+     ctx->set_nextn_layer_offset(offset);
+ }
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -570,7 +570,8 @@
+     ggml_build_forward_expand(gf, res_hc);
+ 
+     for (int il = 0; il < n_layer; ++il) {
+-        if ((size_t) il < cparams.embeddings_layer_inp.size() && cparams.embeddings_layer_inp[il]) {
++        const bool extract = (size_t) il < cparams.embeddings_layer_inp.size() && cparams.embeddings_layer_inp[il];
++        if (extract && !cparams.embeddings_layer_inp_attn) {
+             res->t_layer_inp[il] = hc_stream_mean(ctx0, res_hc);
+             cb(res->t_layer_inp[il], "layer_inp", il);
+             ggml_build_forward_expand(gf, res->t_layer_inp[il]);
+@@ -589,6 +590,9 @@
+                 il);
+         ggml_tensor * cur = attn_mix.cur;
+ 
++        if (extract && cparams.embeddings_layer_inp_attn) {
++            res->t_layer_inp[il] = cur;
++        }
+         ggml_build_forward_expand(gf, cur);
+ 
+         if (hparams.is_recr(il)) {
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -1642,6 +1642,8 @@
+         dflash2_rng.resize(n_seq);
+         dflash2_seed.assign(n_seq, -1);
+ 
++        llama_set_embeddings_layer_inp_attn(this->params.ctx_tgt, true);
++
+         // DFlash2 reads its selector lattice from h_nextn and never consumes raw logits
+         init({
+             /* .n_draft_max      = */ block_size - 1,
