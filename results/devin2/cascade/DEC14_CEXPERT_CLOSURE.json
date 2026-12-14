@@ -1,0 +1,47 @@
+{
+ "schema": "qwen4-boom.compressed-experts-oracle-closure.v1",
+ "date": "2026-12-14",
+ "worker": "devin2",
+ "lane": "compressed experts / IA3-style auxiliary replacement (He et al. 2025, arXiv 2503.00634) \u2014 oracle feasibility screen",
+ "decision": "FAIL-CLOSED for cheap posthoc/vector-only use \u2014 pre-registered kill triggered decisively",
+ "method_exactness": {
+  "implementation": "exact official 3-vector scheme: ce1/ce3 scale hidden input before gate/up (2048-dim), ce2 scales intermediate before down (512-dim), route-weight aggregated across auxiliary experts per token, main = first k_m topk ids, end-to-end loss vs full top8 teacher mixture output, init ones",
+  "routing_weights": "Qwen4 normalized top-k weights exactly (softmax + renormalize over top8) \u2014 NOT OLMoE raw weights; external-validity caveat recorded",
+  "data": "layer10, BF16 exact expert recompute, train 3000 tokens (doc001-007 subsample) / validation 2304 tokens document-disjoint (doc008/009/011)",
+  "parameter_count_check": "coordinator correction confirmed: ce1/ce3 2048 + ce2 512 = 4608/expert-layer, 47.2M params ~90MiB fp16 across 40x256"
+ },
+ "results": {
+  "routing_mass_diag": {
+   "k1_main_mass": 0.219,
+   "k2_main_mass": 0.377,
+   "k4_main_mass": 0.622,
+   "note": "Qwen4 routing nearly uniform within top8 \u2014 aux mass huge, confirming coordinator caveat that Phi/OLMoE small-aux structure does NOT transfer"
+  },
+  "layer10_val_relL2": {
+   "k1": {
+    "drop_aux": 0.744,
+    "dynamic_ce": 1.357
+   },
+   "k2": {
+    "drop_aux": 0.607,
+    "dynamic_ce": 1.237,
+    "static_diag": 1.138
+   },
+   "k4": {
+    "drop_aux": 0.422,
+    "dynamic_ce": 0.808,
+    "static_diag": 0.996
+   }
+  },
+  "reference_quality_plausible": "~0.093 (oracle k256 near-neutral calibration)"
+ },
+ "kill_analysis": [
+  "1. compressed vectors do not merely fail to beat drop-auxiliary \u2014 they are 1.8-2.0x WORSE in every arm despite containing drop as the init point: training reduces train loss (km2 0.614->0.436) while validation degrades catastrophically = massive overfitting of 3.5M vector params on 3000 tokens, PLUS optimization rotating the scaling into harmful directions",
+  "2. even the drop-auxiliary control itself (0.42-0.74) is 4.5-8x above the quality-plausible reference \u2014 dropping aux experts is hopeless in Qwen4 because normalized aux mass is 38-78% of routing weight",
+  "3. static foldable arm (the only zero-runtime-change survivor per coordinator runtime audit) is worst-or-equal everywhere (0.996-1.138) \u2014 the foldable variant is dead independent of runtime cost",
+  "4. structural inadequacy confirmed as pre-caveated: elementwise input scaling cannot emulate additive contributions of dropped experts through nonlinear SwiGLU"
+ ],
+ "scope_of_closure": "closes cheap posthoc/vector-only compressed-experts use AND the static foldable approximation for Qwen4-class uniform-routing MoE; does NOT close full-SFT end-to-end adaptation family (paper results likely include full-model SFT \u2014 provenance caveat), which is outside bounded budget and quality-changing regardless",
+ "byte_math_note": "even had quality passed, byte saving is bounded by aux expert drop: aux mass ~38% at k4 means most traffic remains \u2014 combined with ce vector storage 90MiB fp16 package cost, ROI was marginal even in the success case",
+ "status": "FINAL \u2014 lane closed, no downstream run, no runtime implementation"
+}
