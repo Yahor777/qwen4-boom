@@ -16,30 +16,19 @@ TableFree-distilled base.
 import argparse
 import json
 import os
-import struct
 import sys
 import time
 
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
-from devin2_parse_capture import parse_xfile
+from devin2_parse_capture import parse_tfile_float32, parse_xfile
 import gguf
 
 
 def parse_logits(path):
-    arrs = []
-    raw = open(path, 'rb').read()
-    pos = 0
-    while pos + 64 <= len(raw):
-        nexp, ntok = struct.unpack_from('<2q', raw, pos)
-        need = ntok * nexp * 4
-        body = raw[pos + 64:pos + 64 + need]
-        if len(body) < need:
-            break
-        arrs.append(np.frombuffer(body, dtype=np.float32).reshape(ntok, nexp).copy())
-        pos += 64 + need
-    return np.concatenate(arrs)
+    rows = [arr for ne0, ne1, typ, arr in parse_tfile_float32(path)]
+    return np.concatenate(rows)
 
 
 def expert_out(x, gate, up, down):
@@ -81,13 +70,33 @@ def main():
     ids = ids[:ntok]
     logits = logits[:ntok]
 
-    # Renormalize the original top-8 routing distribution exactly as the
-    # teacher mixture does.  Scores are conditional on an expert being routed.
-    topw = np.zeros_like(ids, dtype=np.float32)
-    for i in range(ntok):
-        lg8 = logits[i][ids[i]]
-        e = np.exp(lg8 - lg8.max())
-        topw[i] = e / e.sum()
+    # Prefer the runtime's captured post-softmax routing weights when present.
+    # Fall back to recomputing the same top-8 softmax from logits for older
+    # captures that did not write t_ffn_moe_weights.
+    weight_method = 'logit_top8_softmax'
+    topw = None
+    wtfiles = [
+        os.path.join(args.capture_dir, f't_ffn_moe_weights_norm-{args.layer}.bin'),
+        os.path.join(args.capture_dir, f't_ffn_moe_weights-{args.layer}.bin'),
+    ]
+    for wtfile in wtfiles:
+        if topw is not None or not os.path.exists(wtfile):
+            continue
+        try:
+            captured = parse_logits(wtfile)[:ntok]
+            if captured.shape == ids.shape:
+                sums = captured.sum(axis=1)
+                if np.all(np.isfinite(captured)) and np.all(np.abs(sums - 1.0) < 1e-3):
+                    topw = captured.astype(np.float32)
+                    weight_method = 'captured_runtime_weights:' + os.path.basename(wtfile)
+        except Exception:
+            topw = None
+    if topw is None:
+        topw = np.zeros_like(ids, dtype=np.float32)
+        for i in range(ntok):
+            lg8 = logits[i][ids[i]]
+            e = np.exp(lg8 - lg8.max())
+            topw[i] = e / e.sum()
 
     reader = gguf.GGUFReader(args.model)
     gate = np.ascontiguousarray(load_tensor(reader, f'blk.{args.layer}.ffn_gate_exps.weight'))
@@ -132,6 +141,7 @@ def main():
         'layer': args.layer,
         'tokens': int(ntok),
         'formula': 'mean over routed tokens of renormalized top8 router weight * L2(expert_output)',
+        'weight_method': weight_method,
         'score_sum': score_sum.tolist(),
         'routed_count': routed_count.tolist(),
         'mean_score': mean_score.tolist(),
