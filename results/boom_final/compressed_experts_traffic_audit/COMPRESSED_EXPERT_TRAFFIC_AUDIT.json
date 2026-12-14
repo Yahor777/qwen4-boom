@@ -1,0 +1,68 @@
+{
+  "schema": "qwen4boom.compressed-experts-traffic-audit.v1",
+  "status": "CORRECTIONS_REQUIRED__VALID_ONLY_AS_FIRST_ORDER_ID_ONLY_SENSITIVITY_NOT_EXACT_DECODE_REPLAY_OR_STRICT_CEILING",
+  "audited_commit": "43f2dcbc",
+  "audited_artifact": {
+    "path": "results/boom_final/compressed_experts_traffic/COMPRESSED_EXPERT_TRAFFIC_CEILING.json",
+    "sha256": "46929f14984fecc63ce07ca68e71770f5344f5610080b0d750cc2996a2ffec8e"
+  },
+  "audited_script": {
+    "path": "results/boom_final/compressed_experts_traffic/simulate_compressed_expert_traffic.py",
+    "sha256": "a2761201db9bb11f794f5282a288061c397151e25d6c82044b84fc45bf64f365"
+  },
+  "passes": [
+    "Internal arithmetic is consistent: miss_mb_per_token equals misses*1351680/decode_token_estimate/1e6 for audited rows, and slots equal floor(capacity_gib*1024^3/1351680).",
+    "1351680B is the correct full routed-expert pair for the homogeneous q3d6/denseC-style layout: 901120+450560B, also present in the owner MCT header.",
+    "The Python ClassLRU implementation is a faithful simplified replay of the runtime policy for one homogeneous cache group, cpu_share=0, immediate admission of every miss, and idealized slot capacity.",
+    "The routing-order claim is source-supported for graph semantics: ggml_argsort_top_k is a descending ggml_argsort plus a leading-k view, so the first IDs are routing-priority IDs absent backend noncompliance or tie ambiguity.",
+    "The owner pdh/warm duplicate caveat in the JSON is correct: both files are byte-identical sha256 607c42358522ff47a60df4a6d1c263ecb47acaa5f69cddf57aae83e21980a38c and must count once."
+  ],
+  "corrections": [
+    {
+      "id": "decode_filter_not_exact",
+      "severity": "correctness",
+      "finding": "Filtering only n_ids==8 does not isolate decode sweeps. In every T4 trace the first two accepted records are layer39 prompt-tail records before the first layer0 sweep; there are 111 complete decode sweeps (4440 records), not 111.05 tokens (4442 records). In the owner trace there are three leading layer39 records and a trailing partial sweep through layer17; only 62 complete layer0..39 decode sweeps (2480 records) are cleanly evidenced, not 62.525 tokens (2501 records).",
+      "impact": "Normalization-only error is small: about 0.045% for T4 rows and 0.847% for owner rows, but cache state is also warmed/contaminated by prompt-tail/partial records. Exact row values and hit/miss counts require corrected sweep-aware replay; large qualitative k1/k2/k4 reduction factors are unlikely to change order-of-magnitude."
+    },
+    {
+      "id": "not_exact_production_classlru_replay",
+      "severity": "methodology",
+      "finding": "T4 traces came from KarLexAI/Qwen4-35B-A3B-KLX-IQ1_S with three heterogeneous MCT cache groups and were recorded at cache512MiB with cpu_share0.5. The artifact replays them as one homogeneous 40-layer cache group with q3d6/denseC pair bytes and immediate admission. That is a cross-model/hypothetical target transfer, not exact replay of the trace-producing runtime.",
+      "impact": "Acceptable only as a first-order routing-locality transfer assumption. It is not exact target traffic evidence. The owner q3d6 MCT has one homogeneous pair-layout group and is structurally closer, but its decode filtering is worse."
+    },
+    {
+      "id": "capacity_idealized",
+      "severity": "minor arithmetic optimism",
+      "finding": "Slot arithmetic uses capacity=floor(GiB/1351680). Runtime allocation uses an additional terminal slot per component plus alignment/padding and budget splitting, so effective payload slots are typically one fewer and sometimes lower.",
+      "impact": "Small optimistic bias, about one slot out of 794 at 1GiB (~0.13%), not conclusion-changing."
+    },
+    {
+      "id": "tiny_vector_cost_zero",
+      "severity": "incomplete byte model",
+      "finding": "Auxiliary compressed experts are charged exactly zero bytes. The artifact explicitly assumes tiny vectors, but does not account for their per-token/per-expert bytes, package/residency cost, or any host/device traffic.",
+      "impact": "The values are a lower bound on full-expert-pair traffic only, not total compressed-expert traffic. This is acceptable for a screen only if explicitly labeled as such."
+    },
+    {
+      "id": "not_a_strict_ceiling",
+      "severity": "interpretation",
+      "finding": "Routing is held fixed even though hidden-state modulation changes computation and future routing; T4 routes are cross-model, traces are short, and owner evidence is one duplicated trace pair. The assumption can move traffic in either direction.",
+      "impact": "The inferred reduction factors are useful first-order sensitivity values, not a rigorous ceiling or exact prediction. They should not be used alone for GO/NO-GO or strict byte-gate claims."
+    },
+    {
+      "id": "script_json_reproducibility_mismatch",
+      "severity": "reproducibility",
+      "finding": "The committed script does not emit trace_provenance_note or ordering_evidence although they exist in the committed JSON; it writes to /tmp/compressed_experts_traffic.json, uses wall-clock created_epoch and absolute local paths. The committed artifact hash therefore cannot be byte-reproduced by the committed script.",
+      "impact": "Artifact hash remains a stable audited input hash, but reproduction requires a corrected deterministic script and explicit input trace hashes."
+    }
+  ],
+  "input_trace_hashes": {
+    "owner_pdh_and_warm_identical": "607c42358522ff47a60df4a6d1c263ecb47acaa5f69cddf57aae83e21980a38c",
+    "cal_code": "f749323f0fa7137e4f0116fa3438ed51a86d66cdd5d03739996867bbb7a5c42e",
+    "cal_en": "0e6456739b938fd0a4d744ae3af3a8de8ead4958b34d88d89dad48e381f37c56",
+    "cal_math": "57bef26c72dde342c4eafaf310453f9d95f6e82a12ff6723168008a860357ee4",
+    "held_code": "547f4aca960227eb1286e08f5604b1fddb359d094564b115feca7e4ca8cc32ed",
+    "held_math": "7de5f7b94e2b6e2de9088629f902798b2d95e568bb9a8ca27d8c9479660d1950",
+    "held_multilingual": "8930cbc7edd5cbc05a3958e10ba36129268150c52d13704595eda7d50a1f2f36"
+  },
+  "bottom_line": "Do not use the artifact as exact ClassLRU replay or strict traffic ceiling. It remains usable as a coarse first-order ID-only sensitivity screen suggesting large full-expert-traffic reductions at k1/k2 and moderate reduction at k4, subject to quality oracle, corrected sweep-aware replay, nonzero tiny-vector accounting, and target-model routing validation."
+}
