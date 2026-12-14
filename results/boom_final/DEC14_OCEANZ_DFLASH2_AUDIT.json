@@ -1,0 +1,27 @@
+{
+ "schema": "devin-coordinator.oceanz-dflash2-audit.v1",
+ "created_utc": "2026-12-14T12:10:21Z",
+ "source": {
+  "repo": "https://huggingface.co/OceanZ/Qwen4-35B-A3B-DFlash2",
+  "revision": "bea668255ea067f610a8a9325f9b6b2b7e9e2f24",
+  "lastModified": "2026-12-10T18:42:25Z",
+  "license": "apache-2.0",
+  "files": [
+   "README.md",
+   "config.json",
+   "model.safetensors",
+   "recipe.toml"
+  ],
+  "model_safetensors_sha256": "6e9dabea1616ab79cf83247374582824651f59f4979ecfc52c9a0d25ad035790"
+ },
+ "mechanism": "DFlash2 drafter continued-pretrained on 92,330,451 unique tokens warm-started from incoai/RadixArk, long-context/coding/math curriculum, decoupled WiSE-FT merge lambda backbone0.74 selector1.0, BF16 81 tensors/395.1M params/about790MB",
+ "important_difference": "publisher states correct block_input target taps are baked into config; default hc_mean/hc_stream-style taps reduce throughput drastically. This matches our independent v13.2 feature-tap bug and confirms tap exactness is central.",
+ "publisher_evidence": {
+  "target": "Qwen/Qwen4-35B-A3B-FP8, NVIDIA RTX PRO6000 Blackwell/vLLM, very long agentic coding context; not RX570 and not our GGUF/Vulkan target",
+  "acceptance_receipt": "mean accept rate0.447003, meanL4.129, 11,568 accepted/25,879 proposed at draft_len7 in one fp8kv receipt",
+  "speed_claim": "pooled OceanZ v1 332.1tok/s vs incoai319.5 and plain161.9 in 524K agentic setup; 2.05x plain, +4% over incoai",
+  "quality_caveat": "publisher notes probabilistic draft sampling entered repetition loop in vLLM; use greedy draft sampling/block verification. Their greedy parity probe was on a round1 checkpoint, not final v1 weights."
+ },
+ "sprint_relevance": "potentially highest-value draft candidate because Sagittarius/Radix BF16 have weak denseC RU acceptance; width7 may become useful with a genuinely width7-trained/on-policy draft. Must verify exact output, acceptance, speed, VRAM/RAM in our grouped Vulkan runtime. BF16 memory alone is not owner-compatible; quantization/memory control required if acceptance improves.",
+ "test_protocol": "download/verify hash, convert locally to GGUF without unreviewed scripts, denseC RU/EN width4/width7 grouped exactness+acceptance+speed first; resident REAP66 only after that; close if no material improvement over Sagittarius."
+}
