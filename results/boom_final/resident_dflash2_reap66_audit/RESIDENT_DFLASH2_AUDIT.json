@@ -1602,5 +1602,18 @@
         "speed": "not a speed result: tiny cold n8 smoke width2 7.64 vs11.61 tok/s, memory gate is the decision"
       }
     }
+  },
+  "resident_memory_composition_probe": {
+    "probe_sha256": "863157c60997131049bbb2b420c0a11e88ca217facc8e2bc18f5ab207d8bd98d",
+    "status": "DIAGNOSTIC composition measurement; not strict-pass evidence",
+    "shape": "resident REAP66, grouped exact env, cache3328MiB, memory sampled after load/during/after bounded requests",
+    "findings": [
+      "single ctx1024 nospec after request VmHWM902MB, process VRAM5177MiB; largest resident mappings were /dev/nvidia about512MB plus heap/anon",
+      "10xctx2048 nospec after concurrent requests VmHWM2.105GB, RssAnon1.495GB, process VRAM5806MiB; anonymous memory grew to about1.322GB while nvidia mappings remained about525MB",
+      "10xctx2048 MTP width2 after concurrent requests VmHWM2.573GB, RssAnon1.710GB, process VRAM6229MiB",
+      "prior concurrent+sequential harness reached higher VmHWM (nospec3.445GB, MTP3.96GB), so memory is workload-history dependent and must not be represented as a single fixed capacity number",
+      "file-backed/private nvidia mappings are physically resident under the strict accounting instruction and cannot be ignored"
+    ],
+    "decision": "memory failure is not just model file size: ctx/slot execution state and device mappings dominate incremental resident memory; exact strict attribution needs a dedicated runtime memory design, not a speculative-width tweak"
   }
 }
