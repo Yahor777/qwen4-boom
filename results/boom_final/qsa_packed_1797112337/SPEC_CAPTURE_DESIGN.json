@@ -1,0 +1,20 @@
+{
+ "artifact": "SPEC_CAPTURE_DESIGN.json",
+ "scope": "minimal diagnostic capture for paired draft-topk / target-correction at verification positions in integrated blk40 MTP; design only, hold for coordinator decision",
+ "existing_machinery": {
+  "spec_diag": "NO existing LLAMA_BOOM_SPEC_DIAG or per-position capture in v13 tree - confirmed by grep across src/tools/common",
+  "draft_side": "common_speculative_impl_draft_mtp uses top_k=10 sampler chain; cur_p after common_sampler_sample already holds up to 10 candidates with ids+probs per draft position - data EXISTS transiently but is discarded (greedy: dp.result_q=nullptr at line ~2265)",
+  "verification_side": "server-context.cpp acceptance path knows accepted count and the target correction token is the target-sampled token at first rejection (greedy sample-and-match); not currently exported per-position",
+  "probe_artifacts": "streaming_external_mtp_probe artifacts are NOT in this worker tree - coordinator-side; regardless, acceptance-rate data CANNOT answer the reranker-headroom question: near-miss structure (target token in draft top2..10 at rejected positions) requires the draft distribution shape which acceptance stats never contain. new capture is necessary even in the best case"
+ },
+ "minimal_patch_design": {
+  "size": "~80-120 lines total, default-off, env-gated LLAMA_BOOM_SPEC_CAPTURE=<path>",
+  "capture_point_1": "speculative.cpp draft_mtp draft loop: after common_sampler_sample at each position, emit JSON-line {ev:\"draft\",seq,pos,step,topk:[[id,prob]x10]} - read-only, zero behavioral surface",
+  "capture_point_2": "server-context.cpp after acceptance: emit {ev:\"verify\",seq,step,n_draft,n_accepted,correction_id} where correction_id = first target token replacing rejected draft (already present in accepted vector semantics); step counter shared via simple atomic or per-seq monotonic for join",
+  "join": "at nmax1 single-position drafts the join is trivial by ordering; multi-slot remains joinable by (seq,step)",
+  "exactness": "pure read-only observation, no sampler/state mutation - exactness unaffected by construction",
+  "cost": "file writes small (nmax1 = 1 position/step); no measurable perf impact in diagnostic runs"
+ },
+ "headroom_analysis_enabled": "per rejected position: check whether correction_id appears in draft topk[1:10] and at what rank -> direct upper bound for reranker/adapter upside (if rank-2..3 frequent, small reranker suffices; if absent from top10, headroom requires better draft weights not reranking)",
+ "recommendation": "implement only after coordinator decision; trivial enough for same-session delivery if approved"
+}
