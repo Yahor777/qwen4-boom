@@ -66,14 +66,23 @@ def summarize_pair(base, cache, tag="nostats"):
     }
     out["memory"]["vram_delta_mib"] = out["memory"]["nmax1_max_process_vram_mib"] - out["memory"]["nospec_max_process_vram_mib"]
     out["memory"]["vmhwm_delta_bytes"] = out["memory"]["nmax1_vmhwm_final_bytes"] - out["memory"]["nospec_vmhwm_final_bytes"]
+    nkey = {(r["case"], r["repeat"]): r for r in nr}
+    mkey = {(r["case"], r["repeat"]): r for r in mr}
+    keys = [k for k in sorted(nkey) if k in mkey]
+    out["paired_keys"] = [{"case": c, "repeat": r} for c, r in keys]
     for metric in METRICS:
-        nv = [r[metric] for r in nr]
-        mv = [r[metric] for r in mr]
+        nv = [nkey[k][metric] for k in keys]
+        mv = [mkey[k][metric] for k in keys]
         ratios = [b / a for a, b in zip(nv, mv)]
+        by_case = {}
+        for case in sorted({k[0] for k in keys}):
+            case_ratios = [ratio for (c, _), ratio in zip(keys, ratios) if c == case]
+            by_case[case] = stats(case_ratios)
         out["metrics"][metric] = {
             "nospec": stats(nv),
             "nmax1": stats(mv),
             "paired_ratio": stats(ratios),
+            "paired_ratio_by_case": by_case,
         }
     return out
 
@@ -107,10 +116,10 @@ def main():
         "status": "CACHE4096_UNPACED_TEXT_REPEAT_POSITIVE_BUT_PACED1400_NEGATIVE__CACHE3584_NEUTRAL__MTP_NOT_OWNER_RECOMMENDED",
         "methodology": {
             "shape": "Linux/T4 Vulkan v13, integrated denseC MTP model, c1024, strict taskset 2 CPUs, b2/ub2, parallel-read, no-warmup, math+code, 48 accepted output tokens per row, 3 repeats per case; cache4096 has unpaced and 1.4GB/s-paced paired arms",
-            "pairing": "nospec and nmax1/pmin0.5 run in separate cold server processes but identical prompt/repeat sequence; rows paired by case+repeat",
+            "pairing": "nospec and nmax1/pmin0.5 run in separate cold server processes but identical ordered prompt/repeat sequence; analyzer pairs rows by case+repeat keys; arms are not interleaved or randomized",
             "low_perturbation": "stream stats disabled because v13 does not implement LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH; this avoids byte-by-byte expert upload hashing contamination",
             "exactness": "token/content hashes compared row-by-row",
-            "boundary": "unpaced Linux/T4 diagnostic, not RX570/Windows proof; repeats share cache within each server process, so rows mix cold and warmed-cache behavior; process read bytes are direct-I/O process accounting, not strict physical sector proof",
+            "boundary": "unpaced Linux/T4 diagnostic, not RX570/Windows proof; rows form one ordered math/code trajectory inside each server process and share cache, so they mix cold/warmed behavior and are not independent stationary repeats; process read bytes are full prompt+decode direct-I/O process accounting, not decode-only or strict physical sector proof",
         },
         "cache3584": summarize_pair(base, 3584),
         "cache4096": summarize_pair(base, 4096),
@@ -119,7 +128,7 @@ def main():
         "vision_memory": {},
         "interpretation": [
             "At cache3584, paired decode ratio is statistically noise around unity while bytes per accepted token are consistently higher under MTP; do not recommend MTP there as a speed lever.",
-            "At cache4096 unpaced, all six paired decode ratios exceed 1 and mean +12.7%; this is a repeatable text-only T4 diagnostic win in that boundary, despite bytes per accepted token remaining +3.9%.",
+            "At cache4096 unpaced, all six paired decode ratios exceed 1 and mean +12.7%; this is reproducible within the ordered warmed-cache text-only T4 boundary, despite bytes per accepted token remaining +3.9%. It is not general causal proof because math/code responses differ and arms are not randomized/interleaved.",
             "At cache4096 paced to 1.4GB/s, the win reverses: paired decode ratio mean 0.942 and end-to-end ratio 0.914, because MTP still increases bytes per accepted token. Therefore MTP is not owner-recommendable under the bandwidth cap and should be optional diagnostic-only.",
             "MTP is therefore cache-size/headroom/bandwidth conditional and is not a byte-reduction mechanism.",
             "Integrated nospec and denseC-noNextn nospec have identical process-read byte sequences in this shape; stripping noNextn reduces package size but does not itself remove the cache4096 vision VRAM problem.",
