@@ -1,0 +1,174 @@
+{
+  "schema": "qwen4boom.phase13.spec_exactness.v1",
+  "status": "PASS",
+  "interpretation": "exact generated text/reasoning equality at temperature=0/top_k=1; numeric logits equality is not measured",
+  "comparisons": [
+    {
+      "width": 4,
+      "repeat": 0,
+      "prompt_index": 0,
+      "exact_equal": true,
+      "common_prefix_chars": 230,
+      "baseline_chars": 230,
+      "speculative_chars": 230,
+      "baseline_finish_reason": "stop",
+      "speculative_finish_reason": "stop"
+    }
+  ],
+  "configs": [
+    {
+      "label": "baseline",
+      "speculative": false,
+      "width": 0,
+      "command": [
+        "/tmp/llama-backport-build/bin/llama-server",
+        "-m",
+        "/home/ubuntu/qwen4-boom-models/unsloth__Qwen4-35B-A3B-GGUF/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+        "-c",
+        "2048",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "9981",
+        "--parallel",
+        "1",
+        "--metrics",
+        "-t",
+        "8",
+        "-ngl",
+        "0",
+        "--lazy-mode",
+        "on",
+        "--load-mode",
+        "mmap",
+        "--reasoning-effort",
+        "off"
+      ],
+      "rows": [
+        {
+          "content": "The quick brown fox jumps over the lazy dog.\nThe quick brown fox jumps over the lazy dog.\nThe quick brown fox jumps over the lazy dog.\nThe quick brown fox jumps over the lazy dog.\nThe quick brown fox jumps over the lazy dog.",
+          "reasoning_content": "",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 55,
+            "prompt_tokens": 40,
+            "total_tokens": 95,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 40,
+            "prompt_ms": 995.288,
+            "prompt_per_token_ms": 24.8822,
+            "prompt_per_second": 40.18937232238307,
+            "predicted_n": 55,
+            "predicted_ms": 4121.446,
+            "predicted_per_token_ms": 76.32307407407407,
+            "predicted_per_second": 13.10219762675527
+          },
+          "label": "baseline",
+          "repeat": 0,
+          "prompt_index": 0,
+          "metrics_delta": {
+            "spec_decode_num_drafts_total": 0.0,
+            "predicted_tokens_seconds": 13.1022,
+            "prompt_tokens_total": 40.0,
+            "requests_processing": 0.0,
+            "n_tokens_max": 94.0,
+            "prompt_seconds_total": 0.992156,
+            "n_busy_slots_per_decode": 1.0,
+            "spec_decode_num_draft_tokens_total": 0.0,
+            "spec_decode_num_accepted_tokens_total": 0.0,
+            "prompt_tokens_seconds": 40.3162,
+            "prompt_tokens_cached_total": 0.0,
+            "tokens_predicted_seconds_total": 4.12145,
+            "requests_deferred": 0.0,
+            "tokens_predicted_total": 55.0,
+            "n_decode_total": 57.0
+          }
+        }
+      ]
+    },
+    {
+      "label": "dflash_w4",
+      "speculative": true,
+      "width": 4,
+      "command": [
+        "/tmp/llama-backport-build/bin/llama-server",
+        "-m",
+        "/home/ubuntu/qwen4-boom-models/unsloth__Qwen4-35B-A3B-GGUF/UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+        "-c",
+        "2048",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "9982",
+        "--parallel",
+        "1",
+        "--metrics",
+        "-t",
+        "8",
+        "-ngl",
+        "0",
+        "--lazy-mode",
+        "on",
+        "--load-mode",
+        "mmap",
+        "--reasoning-effort",
+        "off",
+        "--spec-type",
+        "ngram-simple",
+        "--spec-draft-n-max",
+        "4"
+      ],
+      "rows": [
+        {
+          "content": "The quick brown fox jumps over the lazy dog.\nThe quick brown fox jumps over the lazy dog.\nThe quick brown fox jumps over the lazy dog.\nThe quick brown fox jumps over the lazy dog.\nThe quick brown fox jumps over the lazy dog.",
+          "reasoning_content": "",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 55,
+            "prompt_tokens": 40,
+            "total_tokens": 95,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 40,
+            "prompt_ms": 1603.39,
+            "prompt_per_token_ms": 40.08475,
+            "prompt_per_second": 24.9471432402597,
+            "predicted_n": 55,
+            "predicted_ms": 3554.838,
+            "predicted_per_token_ms": 65.83033333333334,
+            "predicted_per_second": 15.190565646029437
+          },
+          "label": "dflash_w4",
+          "repeat": 0,
+          "prompt_index": 0,
+          "metrics_delta": {
+            "spec_decode_num_drafts_total": 0.0,
+            "predicted_tokens_seconds": 15.1906,
+            "prompt_tokens_total": 40.0,
+            "requests_processing": 0.0,
+            "n_tokens_max": 94.0,
+            "prompt_seconds_total": 1.59989,
+            "n_busy_slots_per_decode": 1.0,
+            "spec_decode_num_draft_tokens_total": 0.0,
+            "spec_decode_num_accepted_tokens_total": 0.0,
+            "prompt_tokens_seconds": 25.0018,
+            "prompt_tokens_cached_total": 0.0,
+            "tokens_predicted_seconds_total": 3.55484,
+            "requests_deferred": 0.0,
+            "tokens_predicted_total": 55.0,
+            "n_decode_total": 57.0
+          }
+        }
+      ]
+    }
+  ]
+}

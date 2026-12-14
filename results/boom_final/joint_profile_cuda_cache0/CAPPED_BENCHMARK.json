@@ -1,0 +1,71 @@
+{
+  "schema": "qwen4boom.final.capped-llama-benchmark.v1",
+  "status": "FAIL_OR_BLOCKED",
+  "evidence_boundary": "Linux cgroup CPU-only strict-cap diagnostic; not Windows/RX570/Vulkan evidence",
+  "caps": {
+    "memory_max_bytes": 2147483648,
+    "io_bytes_per_second_each_direction": 100000000,
+    "allowed_cpus": "0-1",
+    "threads": 2,
+    "note": "cgroup v2 memory.max includes pages charged to this scope; reused externally charged cache cannot be perfectly attributed, so cold-cache mode requests DONTNEED first"
+  },
+  "cold_cache_evictions": [
+    {
+      "path": "/home/ubuntu/models/karlex/Qwen4-35B-A3B-KLX-IQ1_S.gguf",
+      "status": "REQUESTED_DONTNEED"
+    }
+  ],
+  "server_command": [
+    "/tmp/llama-server-cuda-wrap.sh",
+    "-m",
+    "/home/ubuntu/models/karlex/Qwen4-35B-A3B-KLX-IQ1_S.gguf",
+    "-c",
+    "2048",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "9984",
+    "--parallel",
+    "1",
+    "--cont-batching",
+    "--metrics",
+    "--jinja",
+    "-t",
+    "2",
+    "-ngl",
+    "99",
+    "--lazy-mode",
+    "on",
+    "--load-mode",
+    "mmap",
+    "--reasoning-effort",
+    "off",
+    "-cmoe"
+  ],
+  "systemd_unit": "qwen4cap51407",
+  "result": {
+    "status": "FAIL_OR_BLOCKED",
+    "error": "TimeoutError('timed out')",
+    "startup_seconds": 127.89867612299986
+  },
+  "peaks": {
+    "memory_current_bytes": null,
+    "memory_peak_bytes": null,
+    "anon_bytes": null,
+    "file_bytes": null,
+    "kernel_bytes": null,
+    "slab_bytes": null,
+    "io_rbytes": 0,
+    "io_wbytes": 0
+  },
+  "io_delta_during_scope": {
+    "io_rbytes": 0,
+    "io_wbytes": 0,
+    "io_rios": 0,
+    "io_wios": 0
+  },
+  "sample_count": 1,
+  "samples_csv": "/home/ubuntu/repos/qwen4-boom/results/boom_final/joint_profile_cuda_cache0/CAPPED_MEMORY_TRACE.csv",
+  "server_log": "/home/ubuntu/repos/qwen4-boom/results/boom_final/joint_profile_cuda_cache0/server_capped.log",
+  "process_exit_code": -9
+}

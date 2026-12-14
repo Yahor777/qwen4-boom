@@ -1,0 +1,834 @@
+{
+  "artifact": "ngram_rs_replay_diagnostic_v1",
+  "created_utc": "2026-12-13T14:48:13Z",
+  "model": {
+    "path": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "bytes": 19147716088,
+    "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1"
+  },
+  "environment": "cloud NVIDIA T4, Vulkan with Polaris-like feature disables; not RX570 evidence",
+  "preimages_sha256": {
+    "common/common.cpp": "7be4759f7687b19a0fa30aef45e6dc1528fb31d6961160046562c1af1ad5cb06",
+    "common/common.h": "8aa4024ab599c29ee4b0828f0ae58088dc489bb64bdb13ad0135c8689054dee5",
+    "tools/server/server-context.cpp": "deb0e27d14951df48c8e0f5aa522b3c57fcc8dc68cd732773014339f1f33cdce"
+  },
+  "validation": {
+    "compile": "cmake --build /home/ubuntu/llama-pr65-check/build-vulkan --target llama-server -j16 rc=0",
+    "apply_reverse": "git apply/check and reverse/check PASS on exact three-file preimage tree; postimage byte-identical to tested files",
+    "failclosed_ub8_error": "LLAMA_BOOM_SPEC_NGRAM_RS requires n_ubatch > n_rs_seq + 1 (n_ubatch = 8, n_rs_seq = 8)",
+    "failclosed_batch16_parallel2_error": "LLAMA_BOOM_SPEC_NGRAM_RS requires n_batch >= n_seq_max*(n_rs_seq + 1) (n_batch = 16, n_seq_max = 2, n_rs_seq = 8)",
+    "final_valid_smoke": "ub16/b16/parallel1 depth8 started, rs_replay=true, 14 non-checkpoint rollbacks, zero checkpoints",
+    "defaultoff_smoke": "LLAMA_BOOM_SPEC_NGRAM_RS=0 keeps n_rs_seq=0/rs_replay=false, uses 7 checkpoint fallbacks for n16 forced reject, and returns same token hash as final valid RS smoke (4cbf13a2435335ec0def9e5a61ae8ef19f8971e5d6398cdd96ccb2b4e36c4339)"
+  },
+  "exact_token_arrays": {
+    "cache_real_none__vs__cache_real_ckpt": true,
+    "cache_real_none__vs__cache_real_rs": true,
+    "cache_reject_ckpt__vs__cache_reject_rs": true,
+    "probe_simple_digits__vs__simple_digits_rs": true,
+    "natural_ckpt__vs__natural_rs": true,
+    "natural_none__vs__natural_rs": true,
+    "natural_none__vs__natural_ckpt": true,
+    "multi_reject_ckpt_all_slots_equal": true,
+    "multi_reject_rs_b32_all_slots_equal": true,
+    "multi_reject_rs_b32_equals_single_forced_reject_hash": true
+  },
+  "configs": {
+    "cache_real_none": {
+      "startup": {
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09"
+      },
+      "log_analysis": {
+        "created_spec_ckpt": 0,
+        "restored_spec_ckpt": 0,
+        "nonckpt_rollback_events": 0,
+        "ckpt_fallback_events": 0,
+        "checkpoint_size_bytes": [],
+        "checkpoint_save_ms_values": [],
+        "checkpoint_load_ms_values": [],
+        "checkpoint_save_ms_mean": null,
+        "checkpoint_load_ms_mean": null,
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09",
+        "draft_acc": 0,
+        "draft_gen": 0
+      },
+      "rows": [
+        {
+          "prompt": "repeat_banana",
+          "repeat": 0,
+          "tokens_sha256": "3f42ce531e0f4e8ee55807f67171f607a435a4c55231257c11cece44c585e496",
+          "predicted_n": 48,
+          "decode_tok_s": 10.786840330205838,
+          "draft_n": null,
+          "draft_n_accepted": null
+        },
+        {
+          "prompt": "repeat_banana",
+          "repeat": 1,
+          "tokens_sha256": "3f42ce531e0f4e8ee55807f67171f607a435a4c55231257c11cece44c585e496",
+          "predicted_n": 48,
+          "decode_tok_s": 16.183324702226827,
+          "draft_n": null,
+          "draft_n_accepted": null
+        }
+      ]
+    },
+    "cache_real_ckpt": {
+      "startup": {
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09"
+      },
+      "log_analysis": {
+        "created_spec_ckpt": 12,
+        "restored_spec_ckpt": 0,
+        "nonckpt_rollback_events": 0,
+        "ckpt_fallback_events": 0,
+        "checkpoint_size_bytes": [
+          66159348
+        ],
+        "checkpoint_save_ms_values": [
+          93.364,
+          19.851,
+          20.31,
+          19.854,
+          19.747,
+          20.409,
+          19.783,
+          21.254,
+          19.563,
+          19.618,
+          19.531,
+          19.766
+        ],
+        "checkpoint_load_ms_values": [],
+        "checkpoint_save_ms_mean": 26.087500000000006,
+        "checkpoint_load_ms_mean": null,
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09",
+        "draft_acc": 82,
+        "draft_gen": 82
+      },
+      "rows": [
+        {
+          "prompt": "repeat_banana",
+          "repeat": 0,
+          "tokens_sha256": "3f42ce531e0f4e8ee55807f67171f607a435a4c55231257c11cece44c585e496",
+          "predicted_n": 48,
+          "decode_tok_s": 9.657928501738837,
+          "draft_n": 41,
+          "draft_n_accepted": 41
+        },
+        {
+          "prompt": "repeat_banana",
+          "repeat": 1,
+          "tokens_sha256": "3f42ce531e0f4e8ee55807f67171f607a435a4c55231257c11cece44c585e496",
+          "predicted_n": 48,
+          "decode_tok_s": 17.708564502315866,
+          "draft_n": 41,
+          "draft_n_accepted": 41
+        }
+      ]
+    },
+    "cache_real_rs": {
+      "startup": {
+        "n_rs_seq": "8",
+        "rs_replay": "true",
+        "rs_size_mib": "78.21"
+      },
+      "log_analysis": {
+        "created_spec_ckpt": 0,
+        "restored_spec_ckpt": 0,
+        "nonckpt_rollback_events": 0,
+        "ckpt_fallback_events": 0,
+        "checkpoint_size_bytes": [],
+        "checkpoint_save_ms_values": [],
+        "checkpoint_load_ms_values": [],
+        "checkpoint_save_ms_mean": null,
+        "checkpoint_load_ms_mean": null,
+        "n_rs_seq": "8",
+        "rs_replay": "true",
+        "rs_size_mib": "78.21",
+        "draft_acc": 82,
+        "draft_gen": 82
+      },
+      "rows": [
+        {
+          "prompt": "repeat_banana",
+          "repeat": 0,
+          "tokens_sha256": "3f42ce531e0f4e8ee55807f67171f607a435a4c55231257c11cece44c585e496",
+          "predicted_n": 48,
+          "decode_tok_s": 12.878596485074803,
+          "draft_n": 41,
+          "draft_n_accepted": 41
+        },
+        {
+          "prompt": "repeat_banana",
+          "repeat": 1,
+          "tokens_sha256": "3f42ce531e0f4e8ee55807f67171f607a435a4c55231257c11cece44c585e496",
+          "predicted_n": 48,
+          "decode_tok_s": 19.27046133484436,
+          "draft_n": 41,
+          "draft_n_accepted": 41
+        }
+      ]
+    },
+    "cache_reject_ckpt": {
+      "startup": {
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09"
+      },
+      "log_analysis": {
+        "created_spec_ckpt": 15,
+        "restored_spec_ckpt": 15,
+        "nonckpt_rollback_events": 0,
+        "ckpt_fallback_events": 15,
+        "checkpoint_size_bytes": [
+          66159348
+        ],
+        "checkpoint_save_ms_values": [
+          105.159,
+          19.663,
+          19.574,
+          19.437,
+          19.268,
+          19.474,
+          19.33,
+          20.168,
+          19.651,
+          19.504,
+          19.915,
+          19.887,
+          19.876,
+          19.758,
+          19.465
+        ],
+        "checkpoint_load_ms_values": [
+          28.433,
+          20.748,
+          20.513,
+          20.252,
+          20.466,
+          20.304,
+          21.143,
+          21.031,
+          20.617,
+          21.174,
+          21.082,
+          21.159,
+          21.078,
+          20.885,
+          20.798
+        ],
+        "checkpoint_save_ms_mean": 25.341933333333333,
+        "checkpoint_load_ms_mean": 21.3122,
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09",
+        "draft_acc": 0,
+        "draft_gen": 108
+      },
+      "rows": [
+        {
+          "prompt": "repeat_banana",
+          "repeat": 0,
+          "tokens_sha256": "0221e7031ac0e431d17e02b7206d1a8f3f928bdeef4b3b12cc2d737c3e3d65ba",
+          "predicted_n": 32,
+          "decode_tok_s": 0.9949787913851399,
+          "draft_n": 108,
+          "draft_n_accepted": 0
+        }
+      ]
+    },
+    "cache_reject_rs": {
+      "startup": {
+        "n_rs_seq": "8",
+        "rs_replay": "true",
+        "rs_size_mib": "78.21"
+      },
+      "log_analysis": {
+        "created_spec_ckpt": 0,
+        "restored_spec_ckpt": 0,
+        "nonckpt_rollback_events": 30,
+        "ckpt_fallback_events": 0,
+        "checkpoint_size_bytes": [],
+        "checkpoint_save_ms_values": [],
+        "checkpoint_load_ms_values": [],
+        "checkpoint_save_ms_mean": null,
+        "checkpoint_load_ms_mean": null,
+        "n_rs_seq": "8",
+        "rs_replay": "true",
+        "rs_size_mib": "78.21",
+        "draft_acc": 0,
+        "draft_gen": 212
+      },
+      "rows": [
+        {
+          "prompt": "repeat_banana",
+          "repeat": 0,
+          "tokens_sha256": "0221e7031ac0e431d17e02b7206d1a8f3f928bdeef4b3b12cc2d737c3e3d65ba",
+          "predicted_n": 32,
+          "decode_tok_s": 3.231148437708461,
+          "draft_n": 212,
+          "draft_n_accepted": 0
+        }
+      ]
+    },
+    "probe_simple_digits": {
+      "startup": {
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09"
+      },
+      "log_analysis": {
+        "created_spec_ckpt": 15,
+        "restored_spec_ckpt": 15,
+        "nonckpt_rollback_events": 0,
+        "ckpt_fallback_events": 15,
+        "checkpoint_size_bytes": [
+          66159348
+        ],
+        "checkpoint_save_ms_values": [
+          74.046,
+          19.615,
+          19.453,
+          19.218,
+          19.063,
+          19.56,
+          19.487,
+          19.308,
+          19.339,
+          19.337,
+          19.21,
+          19.54,
+          19.399,
+          19.49,
+          19.253
+        ],
+        "checkpoint_load_ms_values": [
+          28.774,
+          20.72,
+          20.234,
+          20.274,
+          20.666,
+          20.513,
+          20.538,
+          20.192,
+          20.392,
+          20.508,
+          20.449,
+          20.763,
+          20.562,
+          20.393,
+          20.166
+        ],
+        "checkpoint_save_ms_mean": 23.0212,
+        "checkpoint_load_ms_mean": 21.009600000000002,
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09",
+        "draft_acc": 0,
+        "draft_gen": 58
+      },
+      "rows": [
+        {
+          "prompt": "digits",
+          "repeat": 0,
+          "tokens_sha256": "6618b04e7117fcdffff17a32354b0867192bebebfbacc3cd466a834d93830005",
+          "predicted_n": 32,
+          "decode_tok_s": 2.7037287996045927,
+          "draft_n": 58,
+          "draft_n_accepted": 0
+        }
+      ]
+    },
+    "simple_digits_rs": {
+      "startup": {
+        "n_rs_seq": "4",
+        "rs_replay": "true",
+        "rs_size_mib": "71.49"
+      },
+      "log_analysis": {
+        "created_spec_ckpt": 0,
+        "restored_spec_ckpt": 0,
+        "nonckpt_rollback_events": 30,
+        "ckpt_fallback_events": 0,
+        "checkpoint_size_bytes": [],
+        "checkpoint_save_ms_values": [],
+        "checkpoint_load_ms_values": [],
+        "checkpoint_save_ms_mean": null,
+        "checkpoint_load_ms_mean": null,
+        "n_rs_seq": "4",
+        "rs_replay": "true",
+        "rs_size_mib": "71.49",
+        "draft_acc": 0,
+        "draft_gen": 114
+      },
+      "rows": [
+        {
+          "prompt": "digits",
+          "repeat": 0,
+          "tokens_sha256": "6618b04e7117fcdffff17a32354b0867192bebebfbacc3cd466a834d93830005",
+          "predicted_n": 32,
+          "decode_tok_s": 2.4095855489537232,
+          "draft_n": 114,
+          "draft_n_accepted": 0
+        }
+      ]
+    },
+    "natural_none": {
+      "startup": {
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09"
+      },
+      "log_analysis": {
+        "created_spec_ckpt": 0,
+        "restored_spec_ckpt": 0,
+        "nonckpt_rollback_events": 0,
+        "ckpt_fallback_events": 0,
+        "checkpoint_size_bytes": [],
+        "checkpoint_save_ms_values": [],
+        "checkpoint_load_ms_values": [],
+        "checkpoint_save_ms_mean": null,
+        "checkpoint_load_ms_mean": null,
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09",
+        "draft_acc": 0,
+        "draft_gen": 0
+      },
+      "rows": [
+        {
+          "prompt": "code_python",
+          "repeat": 0,
+          "tokens_sha256": "6fd5dd01e40cec643caa47d434bfda892ef1ea8450ea61399f141574b134c564",
+          "predicted_n": 64,
+          "decode_tok_s": 3.308541851557701,
+          "draft_n": null,
+          "draft_n_accepted": null
+        },
+        {
+          "prompt": "math_explain",
+          "repeat": 0,
+          "tokens_sha256": "bb768fdcd815e4ad0e6080f9b71bf6d6919e5239f20b62a704ca8d6aa40e358e",
+          "predicted_n": 64,
+          "decode_tok_s": 2.587074564827366,
+          "draft_n": null,
+          "draft_n_accepted": null
+        },
+        {
+          "prompt": "ru_explain",
+          "repeat": 0,
+          "tokens_sha256": "e166dd155abaf27b81773dad394788826b259c8a7dee19e8070d32c8280099b6",
+          "predicted_n": 64,
+          "decode_tok_s": 3.799000778373048,
+          "draft_n": null,
+          "draft_n_accepted": null
+        }
+      ]
+    },
+    "natural_ckpt": {
+      "startup": {
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09"
+      },
+      "log_analysis": {
+        "created_spec_ckpt": 6,
+        "restored_spec_ckpt": 5,
+        "nonckpt_rollback_events": 0,
+        "ckpt_fallback_events": 5,
+        "checkpoint_size_bytes": [
+          66159348
+        ],
+        "checkpoint_save_ms_values": [
+          73.179,
+          19.547,
+          19.666,
+          21.289,
+          19.642,
+          19.738
+        ],
+        "checkpoint_load_ms_values": [
+          28.426,
+          20.436,
+          20.707,
+          20.824,
+          28.454
+        ],
+        "checkpoint_save_ms_mean": 28.843499999999995,
+        "checkpoint_load_ms_mean": 23.769399999999997,
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09",
+        "draft_acc": 2,
+        "draft_gen": 27
+      },
+      "rows": [
+        {
+          "prompt": "code_python",
+          "repeat": 0,
+          "tokens_sha256": "6fd5dd01e40cec643caa47d434bfda892ef1ea8450ea61399f141574b134c564",
+          "predicted_n": 64,
+          "decode_tok_s": 2.387947008044539,
+          "draft_n": 19,
+          "draft_n_accepted": 2
+        },
+        {
+          "prompt": "math_explain",
+          "repeat": 0,
+          "tokens_sha256": "bb768fdcd815e4ad0e6080f9b71bf6d6919e5239f20b62a704ca8d6aa40e358e",
+          "predicted_n": 64,
+          "decode_tok_s": 2.496227032086304,
+          "draft_n": 8,
+          "draft_n_accepted": 0
+        },
+        {
+          "prompt": "ru_explain",
+          "repeat": 0,
+          "tokens_sha256": "e166dd155abaf27b81773dad394788826b259c8a7dee19e8070d32c8280099b6",
+          "predicted_n": 64,
+          "decode_tok_s": 3.7511595101985984,
+          "draft_n": null,
+          "draft_n_accepted": null
+        }
+      ]
+    },
+    "natural_rs": {
+      "startup": {
+        "n_rs_seq": "8",
+        "rs_replay": "true",
+        "rs_size_mib": "78.21"
+      },
+      "log_analysis": {
+        "created_spec_ckpt": 0,
+        "restored_spec_ckpt": 0,
+        "nonckpt_rollback_events": 5,
+        "ckpt_fallback_events": 0,
+        "checkpoint_size_bytes": [],
+        "checkpoint_save_ms_values": [],
+        "checkpoint_load_ms_values": [],
+        "checkpoint_save_ms_mean": null,
+        "checkpoint_load_ms_mean": null,
+        "n_rs_seq": "8",
+        "rs_replay": "true",
+        "rs_size_mib": "78.21",
+        "draft_acc": 2,
+        "draft_gen": 27
+      },
+      "rows": [
+        {
+          "prompt": "code_python",
+          "repeat": 0,
+          "tokens_sha256": "6fd5dd01e40cec643caa47d434bfda892ef1ea8450ea61399f141574b134c564",
+          "predicted_n": 64,
+          "decode_tok_s": 2.4565883789643976,
+          "draft_n": 19,
+          "draft_n_accepted": 2
+        },
+        {
+          "prompt": "math_explain",
+          "repeat": 0,
+          "tokens_sha256": "bb768fdcd815e4ad0e6080f9b71bf6d6919e5239f20b62a704ca8d6aa40e358e",
+          "predicted_n": 64,
+          "decode_tok_s": 2.4846733123921387,
+          "draft_n": 8,
+          "draft_n_accepted": 0
+        },
+        {
+          "prompt": "ru_explain",
+          "repeat": 0,
+          "tokens_sha256": "e166dd155abaf27b81773dad394788826b259c8a7dee19e8070d32c8280099b6",
+          "predicted_n": 64,
+          "decode_tok_s": 3.7824788853623117,
+          "draft_n": null,
+          "draft_n_accepted": null
+        }
+      ]
+    },
+    "multi_reject_ckpt": {
+      "startup": {
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "126.19"
+      },
+      "log_analysis": {
+        "created_spec_ckpt": 30,
+        "restored_spec_ckpt": 30,
+        "nonckpt_rollback_events": 0,
+        "ckpt_fallback_events": 30,
+        "checkpoint_size_bytes": [
+          66159348
+        ],
+        "checkpoint_save_ms_values": [
+          74.324,
+          73.403,
+          19.498,
+          19.791,
+          19.775,
+          19.767,
+          19.751,
+          19.693,
+          19.553,
+          19.602,
+          19.729,
+          19.883,
+          19.744,
+          19.585,
+          19.57,
+          19.966,
+          19.619,
+          20.331,
+          19.706,
+          20.438,
+          19.479,
+          19.523,
+          19.794,
+          19.934,
+          19.864,
+          19.68,
+          19.728,
+          19.697,
+          19.527,
+          19.356
+        ],
+        "checkpoint_load_ms_values": [
+          28.168,
+          20.669,
+          21.039,
+          20.968,
+          20.602,
+          20.406,
+          20.565,
+          20.511,
+          20.634,
+          20.732,
+          20.805,
+          20.51,
+          20.578,
+          20.711,
+          20.581,
+          20.443,
+          21.11,
+          20.669,
+          20.633,
+          20.478,
+          20.52,
+          20.337,
+          20.952,
+          20.865,
+          20.318,
+          20.452,
+          20.281,
+          20.395,
+          20.15,
+          20.35
+        ],
+        "checkpoint_save_ms_mean": 23.343666666666664,
+        "checkpoint_load_ms_mean": 20.84773333333333,
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "126.19",
+        "draft_acc": 0,
+        "draft_gen": 216
+      },
+      "rows": [
+        {
+          "prompt": "repeat_banana_a",
+          "repeat": 0,
+          "tokens_sha256": "0221e7031ac0e431d17e02b7206d1a8f3f928bdeef4b3b12cc2d737c3e3d65ba",
+          "predicted_n": 32,
+          "decode_tok_s": 3.967491145455648,
+          "draft_n": 108,
+          "draft_n_accepted": 0
+        },
+        {
+          "prompt": "repeat_banana_b",
+          "repeat": 0,
+          "tokens_sha256": "0221e7031ac0e431d17e02b7206d1a8f3f928bdeef4b3b12cc2d737c3e3d65ba",
+          "predicted_n": 32,
+          "decode_tok_s": 3.6088306922901405,
+          "draft_n": 108,
+          "draft_n_accepted": 0
+        }
+      ]
+    },
+    "multi_reject_rs_b32": {
+      "startup": {
+        "n_rs_seq": "8",
+        "rs_replay": "true",
+        "rs_size_mib": "156.41"
+      },
+      "log_analysis": {
+        "created_spec_ckpt": 0,
+        "restored_spec_ckpt": 0,
+        "nonckpt_rollback_events": 60,
+        "ckpt_fallback_events": 0,
+        "checkpoint_size_bytes": [],
+        "checkpoint_save_ms_values": [],
+        "checkpoint_load_ms_values": [],
+        "checkpoint_save_ms_mean": null,
+        "checkpoint_load_ms_mean": null,
+        "n_rs_seq": "8",
+        "rs_replay": "true",
+        "rs_size_mib": "156.41",
+        "draft_acc": 0,
+        "draft_gen": 424
+      },
+      "rows": [
+        {
+          "prompt": "repeat_banana_a",
+          "repeat": 0,
+          "tokens_sha256": "0221e7031ac0e431d17e02b7206d1a8f3f928bdeef4b3b12cc2d737c3e3d65ba",
+          "predicted_n": 32,
+          "decode_tok_s": 2.3055624371222923,
+          "draft_n": 212,
+          "draft_n_accepted": 0
+        },
+        {
+          "prompt": "repeat_banana_b",
+          "repeat": 0,
+          "tokens_sha256": "0221e7031ac0e431d17e02b7206d1a8f3f928bdeef4b3b12cc2d737c3e3d65ba",
+          "predicted_n": 32,
+          "decode_tok_s": 2.305224687647632,
+          "draft_n": 212,
+          "draft_n_accepted": 0
+        }
+      ]
+    },
+    "final_valid_rs_smoke": {
+      "startup": {
+        "n_rs_seq": "8",
+        "rs_replay": "true",
+        "rs_size_mib": "78.21"
+      },
+      "log_analysis": {
+        "created_spec_ckpt": 0,
+        "restored_spec_ckpt": 0,
+        "nonckpt_rollback_events": 14,
+        "ckpt_fallback_events": 0,
+        "checkpoint_size_bytes": [],
+        "checkpoint_save_ms_values": [],
+        "checkpoint_load_ms_values": [],
+        "checkpoint_save_ms_mean": null,
+        "checkpoint_load_ms_mean": null,
+        "n_rs_seq": "8",
+        "rs_replay": "true",
+        "rs_size_mib": "78.21",
+        "draft_acc": 0,
+        "draft_gen": 84
+      },
+      "rows": [
+        {
+          "prompt": "banana",
+          "repeat": 0,
+          "tokens_sha256": "4cbf13a2435335ec0def9e5a61ae8ef19f8971e5d6398cdd96ccb2b4e36c4339",
+          "predicted_n": 16,
+          "decode_tok_s": 3.7987618568854455,
+          "draft_n": 84,
+          "draft_n_accepted": 0
+        }
+      ]
+    },
+    "final_defaultoff_smoke": {
+      "startup": {
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09"
+      },
+      "log_analysis": {
+        "created_spec_ckpt": 7,
+        "restored_spec_ckpt": 7,
+        "nonckpt_rollback_events": 0,
+        "ckpt_fallback_events": 7,
+        "checkpoint_size_bytes": [
+          66159348
+        ],
+        "checkpoint_save_ms_values": [
+          72.392,
+          19.567,
+          19.424,
+          19.068,
+          19.128,
+          19.296,
+          19.136
+        ],
+        "checkpoint_load_ms_values": [
+          28.336,
+          20.696,
+          20.05,
+          20.118,
+          20.054,
+          20.064,
+          19.935
+        ],
+        "checkpoint_save_ms_mean": 26.858714285714285,
+        "checkpoint_load_ms_mean": 21.32185714285714,
+        "n_rs_seq": "0",
+        "rs_replay": "false",
+        "rs_size_mib": "63.09",
+        "draft_acc": 0,
+        "draft_gen": 44
+      },
+      "rows": [
+        {
+          "prompt": "banana",
+          "repeat": 0,
+          "tokens_sha256": "4cbf13a2435335ec0def9e5a61ae8ef19f8971e5d6398cdd96ccb2b4e36c4339",
+          "predicted_n": 16,
+          "decode_tok_s": 4.019885031288106,
+          "draft_n": 44,
+          "draft_n_accepted": 0
+        }
+      ]
+    }
+  },
+  "derived": {
+    "checkpoint_size_bytes": 66159348,
+    "recurrent_memory_mib": {
+      "baseline": 63.09,
+      "depth4_rs": 71.49,
+      "depth8_rs": 78.21,
+      "depth8_parallel2_rs": 156.41
+    },
+    "memory_delta_per_sequence_mib": {
+      "depth4": 8.4,
+      "depth8": 15.12
+    },
+    "natural_generated_acceptance": "2/27 draft tokens accepted (7.41%) across code/math/RU prompts",
+    "real_repetitive_acceptance": "82/82 draft tokens accepted (100%) across two repeats; warm decode none 16.183, checkpoint 17.709, rs 19.270 tok/s",
+    "forced_reject_cache_decode_tok_s": {
+      "checkpoint": 0.9949787913851399,
+      "rs": 3.231148437708461,
+      "note": "both far below no-spec warm repetitive baseline; draft_n differs (108 vs 212), so not a pure copy-cost comparison"
+    },
+    "forced_reject_simple_depth4_decode_tok_s": {
+      "checkpoint": 2.7037287996045927,
+      "rs": 2.4095855489537232,
+      "note": "rs removes checkpoints but generates more drafts (114 vs 58) and is slower at zero acceptance"
+    }
+  },
+  "limitations": [
+    "T4 cloud diagnostic only; no RX570/owner-PC claim",
+    "ub16/b16/b32 test shape, not owner-shaped ub2",
+    "strict fail-closed validation in v1; equality relaxation not included",
+    "batch-capacity validation is conservative",
+    "small natural-output sample, one repetition",
+    "draft generation control flow differs between checkpoint and rs replay after rejection",
+    "ngram-cache depth 8 is hard-coded to the current implementation contract"
+  ],
+  "resource_sample_final_valid_smoke": {
+    "source": "results/final_valid_rs_smoke_resources.json; one forced-reject depth8 ub16/b16 T4 Vulkan run including startup+decode+teardown",
+    "peak_gpu_util_pct": 89.0,
+    "peak_gpu_mem_mib": 3064.0,
+    "peak_cpu_pct_one_core_scale": 119.9,
+    "mean_cpu_pct_one_core_scale": 33.03,
+    "note": "CPU percentage uses one-core scale (100%=one logical core); sample is diagnostic and includes startup/teardown, not target-hardware utilization"
+  }
+}

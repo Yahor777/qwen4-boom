@@ -1,0 +1,37 @@
+{
+  "agent2_agent3_measurements": "UNKNOWN/BLOCKED; no future handoff data present in repository at analysis time",
+  "required_compact_routing_capture": {
+    "format": "position-aligned expert ids and router weights for every MoE layer, sequence id, position, domain, draft_or_teacher_forced flag",
+    "minimum_sequences": "100 independent sequences per domain; contexts reset between sequences; include native MTP draft trajectories and teacher-forced references",
+    "storage": "uint8 expert id top8 + float16 weights per position per layer; sha256 manifest",
+    "required_outputs": "window 1/2/3/4/8 unique expert distribution, intersections, autocorrelation, p50/p90/p99, per-layer/domain splits"
+  },
+  "required_hardware_measurements": [
+    "RX570 Vulkan device/driver/memory heaps",
+    "application-level int4 expert bandwidth",
+    "QSA F16/FP32 indexer timing",
+    "native MTP/DFlash acceptance on target prompts"
+  ],
+  "missing_quality_measurements": [
+    "compressed target end-to-end KLD/PPL/domain probes",
+    "DFlash integration with quantized/reduced-width target",
+    "multimodal/vision regression"
+  ],
+  "canonical_execution_budget_for_hardware_agents": {
+    "configuration": "qmoe0.907_fullwidth512 target + projected INT8 DFlash2, verification width8, 8K context",
+    "complete_multimodal_bytes": 9698502096,
+    "gpu_decode_resident_bytes_projected": 6187593200,
+    "host_resident_bytes_projected": 3794024416,
+    "memory_bytes_per_verification_iteration": 3316117725.674042,
+    "fp32_equivalent_flops_per_verification_iteration": 67621769216.0,
+    "required_accepted_tokens_per_step": 2.900632328660203,
+    "minimum_application_bandwidth_GBs_at_external_AL4p354": 76.1625568597621,
+    "minimum_fp32_equivalent_TFLOPs_at_145p6GBs_external_AL4p354": 1.5530952966467615,
+    "rx570_measurement_status": "BLOCKED until LOCAL_MICROBENCH.ps1 is run on target hardware"
+  },
+  "explicit_non_goals": [
+    "do not download the full BF16 checkpoint",
+    "do not treat external GB300 acceptance as RX570 evidence",
+    "do not expand production kernels before local bandwidth/compute falsification"
+  ]
+}

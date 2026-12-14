@@ -1,0 +1,46 @@
+{
+  "schema": "qwen4boom.final.bottleneck-design-pilot.v1",
+  "created_utc": "2026-12-11T21:48:11.356357+00:00",
+  "status": "DESIGN_AND_BOUNDED_PILOT_PLAN_NOT_RELEASE_GO",
+  "hardware_boundary": "T4 CUDA trace/oracle evidence + static GGUF accounting; NOT_RX570",
+  "oracle_conclusion": "FAIL_ORACLE_far_above_1MB_per_token \u2014 stop tuning cache policies; Belady offline oracle misses 129.32 MB/tok mean at 512 MiB and 64.11 MB/tok mean at 1536 MiB vs 1.00 MB/tok SSD budget.",
+  "exact_byte_math": {
+    "ssd_budget_bytes_per_token_at_100tps": 1000000,
+    "routed_moe_active_bytes_per_token": 358088704,
+    "dense_resident_bytes_layers_plus_output": 1777373184,
+    "total_active_weight_bytes_per_token": 2135461888,
+    "required_hot_expert_hit_rate_for_1mb_tok": 0.9972,
+    "slots_fitting_in_1536mib_at_avg_1p12mb": 1438,
+    "slots_per_layer_40_layers": 36,
+    "rx570_224gbs_theoretical_ceiling_tok_s_k1_if_100pct_vram": 104.9,
+    "rx570_168gbs_sustained_ceiling_tok_s_k1_if_100pct_vram": 78.7,
+    "measured_coalescing_k4_ratio_range": [
+      0.6273,
+      0.678
+    ],
+    "measured_coalescing_k8_ratio_range": [
+      0.4914,
+      0.5215
+    ]
+  },
+  "pilots": [
+    {
+      "id": "pilot_a_hot_tier_router_gating",
+      "goal": "Zero-training Pareto curve of top-M hot experts/layer (M=16,32,48,64) + cold-escape threshold tau on dev_prompts.jsonl and heldout MCT1 traces",
+      "fits_current_vm": true,
+      "est_runtime_minutes": 15
+    },
+    {
+      "id": "pilot_b_router_only_locality_distill",
+      "goal": "Train only 40 router matrices (20.97M params, 42 MB FP16) with KL + cold-expert L1 penalty using local LAMQ-11.4 logits as teacher",
+      "fits_current_vm": true,
+      "est_runtime_minutes": 30
+    },
+    {
+      "id": "pilot_c_adaptive_topk_screen",
+      "goal": "Evaluate k=4, k=6, and confidence-gated k in {4,8} on dev_prompts.jsonl vs active expert bytes/tok (179/269/358 MB/tok)",
+      "fits_current_vm": true,
+      "est_runtime_minutes": 10
+    }
+  ]
+}

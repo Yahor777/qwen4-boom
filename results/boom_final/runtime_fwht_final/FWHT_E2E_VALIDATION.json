@@ -1,0 +1,88 @@
+{
+ "artifact": "FWHT_E2E_VALIDATION",
+ "date_utc": "2026-12-14",
+ "mechanism": "attention K/V FWHT-rotated Lloyd-Max scalar quantization, decode-free design (query rotated once; keys stay rotated; mathematically exact emulation verified analytically)",
+ "emulation_method": "ggml_map_custom1 CPU custom op roundtripping K/V vectors before cache write inside canonical v13 build; env LLAMA_FWHT_KV_ROUNDTRIP=3|4; patch artifact FWHT_E2E_HOOK.patch.txt sha256-prefix 5be10e4a8d221563",
+ "model": {
+  "gguf_sha256": "2ca8a3056541c30efaf3bc8089b895c48b25a59f90cd842f761c71e8ce9d01ed",
+  "desc": "denseC-noNextn production 18,895,140,416 B"
+ },
+ "harness": "canonical pinned llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523 + v13 patch 783f5c1c... + v13.1 4d100112... + capture hook + fwht hook; CPU build, Tesla T4 VM not used for compute",
+ "tests": {
+  "micro_ctx256_prompt_med": {
+   "command_template": "LLAMA_FWHT_KV_ROUNDTRIP=<bits> ./llama-perplexity -m model.gguf -f prompt_med.txt --ctx-size 256 -t 6 --seed 1",
+   "ppl": {
+    "base": 7.3348,
+    "fwht4": 7.0658,
+    "fwht3": 7.2884
+   },
+   "note": "5 chunks; differences within noise"
+  },
+  "big_ctx1024_prompt_xl": {
+   "command_template": "LLAMA_FWHT_KV_ROUNDTRIP=<bits> ./llama-perplexity -m model.gguf -f prompt_xl.txt --ctx-size 1024 -t 9 --seed 1",
+   "prompt_bytes": 70000,
+   "chunks": 18,
+   "ppl": {
+    "base": 9.592,
+    "fwht4": 9.615,
+    "fwht3": 9.7971
+   },
+   "relative_deviation": {
+    "fwht4": "+0.24%",
+    "fwht3": "+2.14%"
+   },
+   "output_sha256": {
+    "base": "4998fa8698d8d152175765ae5898fded0692d4ae6e7c2daa5919d54d44dbd6d2",
+    "fwht4": "0588f26e7df9599d3a73bce2b2048781893924ac87a56597c971831e47aae4a4",
+    "fwht3": "29667ff565512eacfa660eb954bf33f120bc038095c507b0ad0bd55030ece2e3"
+   },
+   "stderr_sha256": {
+    "base": "e4dba984ba2b1ae37a7eab7851bc8c0d2e8057d56908b8232c45d1b6cf8b478b",
+    "fwht4": "0b3c60bf4b15a736682511fe700681cbe0110738df6d06790096ef6d47281e25",
+    "fwht3": "91f546a43e7b2fdb9b31486a7c8513298e35970b327b13c5d6a23d0344898dee"
+   }
+  },
+  "big_ctx4096_prompt_xl": {
+   "command_template": "LLAMA_FWHT_KV_ROUNDTRIP=<bits> LLAMA_INDEXER_Q8=<0|1> ./llama-perplexity -m model.gguf -f prompt_xl.txt --ctx-size 4096 -t 9 --seed 1",
+   "chunks": 4,
+   "ppl": {
+    "base": 7.2297,
+    "fwht4": 7.2363,
+    "joint_fwht4_idxq8": 7.3187
+   },
+   "relative_deviation": {
+    "fwht4": "+0.09%",
+    "joint_vs_fwht4": "+1.14%"
+   },
+   "per_chunk_fwht4_vs_base_rel": [
+    "+1.14%",
+    "+0.24%",
+    "+0.99%",
+    "+0.09%"
+   ],
+   "per_chunk_joint_vs_fwht4_rel": [
+    "-0.93%",
+    "+0.46%",
+    "+0.64%",
+    "+1.14%"
+   ]
+  }
+ },
+ "verdict": {
+  "fwht4": "PASS strengthened - perplexity-neutral at BOTH ctx1024 (+0.24%) and ctx4096 (+0.09%) on production weights across independent chunks; compounding at 4x longer context remains noise-level",
+  "fwht3": "BORDERLINE - +2.14% degradation at scale; neutral at small ctx; not recommended without further evidence",
+  "scope_limitations": [
+   "validates attention K/V only - indexer keys uncompressed in this emulation (selection-side validated separately: indexer compression DISQUALIFIED, q8 indexer selection-safe)",
+   "recurrent Gated DeltaNet state untouched (must stay fp16 per joint quantization paper and our arithmetic)",
+   "CPU perplexity evidence, not generation diversity sampling; no RX570/Vulkan execution evidence",
+   "contexts to 4K validated; 128K-1M compounding still unmeasured but no degradation trend observed 256->1024->4096",
+   "indexer q8 cost measured only at 4K-class scale; cost at 128K+ plausibly larger as selection pressure grows"
+  ],
+  "indexer_q8_e2e": "SMALL REAL COST now measured: at ctx4096 selection is non-saturated (informative test confirmed - joint deviates from fwht4-alone), indexer q8 costs ~+1.14% PPL in the final longest chunk, smaller/zero in shorter ones; consistent with 0.989-0.995 selection overlap analysis; indexer q8 is approximately-safe but NOT exactly neutral - expect ~1% class quality cost at scale"
+ },
+ "portability_evidence": {
+  "vulkan_shader": "runtime/boom_final/fwhtkv/fwht_attn_score.comp sha256-prefix c2296c14fd69b6e2 compiles to valid SPIR-V 5380 bytes via glslangValidator 11.8.0; Vulkan 1.0 core uint32-only, no extensions - Polaris/RX570-safe by construction; hot loop contains NO FWHT (keys remain in rotated domain)",
+  "cpu_reference": "fwhtkv.c selftest relFroMSE 0.033 bits=3; butterfly self-inverse 2.4e-7 fp32"
+ },
+ "strict_gate_note": "quality validation does NOT change the strict gate matrix: expert streaming traffic 79MB/token vs 14MB budget remains THE strict-gate killer independent of KV compression"
+}

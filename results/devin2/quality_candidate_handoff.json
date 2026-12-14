@@ -1,0 +1,326 @@
+{
+ "schema": "qwen4boom.worker-handoff.v1",
+ "created_utc": "2026-12-12T17:00:00Z",
+ "worker_role": "devin2_quality_compression",
+ "session_id": "devin-658de5e8a9964c75a1c86004c276bc61",
+ "branch_or_worktree": "devin/boom-worker-quality-r1",
+ "base_model": "Qwen/Qwen4-35B-A3B",
+ "teacher": "BF16 exact-verified unsloth GGUF conversion; byte-exact cross-check vs original safetensors on sample tensors",
+ "hypothesis": "fixed-type activation-aware (imatrix) k-quant quantization reduces error 14-43% at identical bytes and identical execution cost; allocation/rounding PTQ directions falsified",
+ "status": "PASS",
+ "decision": "NEEDS_DOWNSTREAM",
+ "router_probability_normalization": "top8_normalized",
+ "mrca_cache_content_hash": "17c044addf817e6c2abac3c65d76f0a1b9d686676a44b351868e459d5e95607e",
+ "up_down_overlap_check": {
+  "all_methods_overlap_count": 0,
+  "enforced": "mutually exclusive by construction, verified post-hoc per layer"
+ },
+ "expert_recipe": {
+  "path": "results/devin2/expert_recipe_full.json",
+  "schema": "qwen4-boom.expert-recipe.v1",
+  "validation": {
+   "tool": "runtime/boom_final/tools/validate_expert_recipe.py",
+   "valid": true,
+   "errors": 0
+  },
+  "note": "17/40 layers optimized; conversion NOT recommended for mixed allocation per execution-byte analysis"
+ },
+ "actual_packed_byte_costs_by_layer_expert_projection": {
+  "note": "uniform expert shapes 256/layer x3 projections; packed bytes per expert all projections by type",
+  "per_expert_bytes": {
+   "q2_K": 1032192,
+   "q3_K": 1351680,
+   "q4_K": 1769472
+  },
+  "recipe_total_payload_bytes": 13841203200,
+  "uniform_q3_total_payload_bytes": 13841203200,
+  "byte_err": 0
+ },
+ "actual_packed_byte_costs_by_tensor_class": {
+  "routed_experts": 13841203200,
+  "note": "pilot recipe provisional-uniform on 36 non-pilot layers; full optimization running"
+ },
+ "source_gguf": {
+  "path": "unsloth/Qwen4-35B-A3B-GGUF BF16 3 shards",
+  "sha256": "24362bfde7dce1e6447f67f25cdf6c0353a236290873dd7eb16cb28132b3c03a"
+ },
+ "artifacts": [
+  "results/devin2/expert_recipe_pilot.json",
+  "results/devin2/pilot_l0_select.json pilot_l10/l20/l39",
+  "results/devin2/CONTROLLED_PILOT_RESULTS.md",
+  "results/devin2/AUDIT_DECISION.md",
+  "runtime/boom_final/patches/devin2-imatrix-capture-hook.patch",
+  "runtime/boom_final/tools/devin2_*.py",
+  "pilot/l{0,10,20,39}/exec_bytes.json (in workdir; to be copied to results)",
+  "results/devin2/expert_recipe_full.json (validate_expert_recipe.py valid)",
+  "results/devin2/h6_imatrix_corrected.json",
+  "results/devin2/h6g_imatrix_global.json",
+  "results/devin2/pareto_exec_l*.json",
+  "results/devin2/h7_oracle_static.json",
+  "results/devin2/h7_probes.json",
+  "results/devin2/h7_bilinear.json",
+  "results/devin2/h7_progressive.json",
+  "results/devin2/h7_ksweep.json"
+ ],
+ "hashes": {
+  "mrca_cache_content": "17c044addf817e6c2abac3c65d76f0a1b9d686676a44b351868e459d5e95607e"
+ },
+ "train_val_test": "document-disjoint 34 docs 6 domains; train 16640 / val 4608 / test 4608 rows per layer; real BF16 teacher activations validated vs runtime logits (5.2e-6)",
+ "metrics": {
+  "analytical": {
+   "note": "local per-layer mixture objective only; no downstream PPL/KLD yet"
+  },
+  "measured": {},
+  "layer10_uniform_q3_test_rel": 0.03782,
+  "layer10_mixedbit_13up17down_test_rel": 0.02908,
+  "layer10_mixedbit_26up34down_test_rel": 0.02558,
+  "layer10_mixedbit_39up51down_test_rel": 0.02328,
+  "layer10_random_control_test_rel": 0.04233,
+  "layer10_exec_bytes_ratio_mixed_vs_uniform": 1.0684,
+  "mrca_exact_vs_independent": "equal within noise on all 4 layers",
+  "h6_imatrix": {
+   "q2_test_improvement_by_layer": {
+    "0": 0.33,
+    "10": 0.29,
+    "20": 0.28,
+    "39": 0.43
+   },
+   "q3_test_improvement_by_layer": {
+    "0": 0.2,
+    "10": 0.14,
+    "20": 0.14,
+    "39": 0.24
+   },
+   "global_imatrix_production_format_l10": {
+    "q2": 0.28,
+    "q3": 0.137
+   },
+   "bytes": "identical",
+   "execution_cost": "identical"
+  },
+  "h7_dynamic_width": {
+   "oracle_k384_test_rel": 0.00086,
+   "progressive_gonly_k384_test_rel": 0.00938,
+   "progressive_gonly_exec_saving_frac": 0.167,
+   "progressive_fullh_k384_test_rel": 0.00086,
+   "progressive_fullh_exec_saving_frac": 0.083,
+   "full_linear_probe_upper_bound": 0.07445,
+   "bilinear_r128": 0.07548,
+   "static_channels": 0.10173,
+   "verdict": "input-prediction REJECTED; progressive-revelation selection viable pending kernel support"
+  }
+ },
+ "controls": {
+  "uniform": {
+   "0": {
+    "train_rel": 0.014169458666498025,
+    "val_rel": 0.014093728826893739,
+    "test_rel": 0.014045449628827688
+   },
+   "10": {
+    "train_rel": 0.03721298033930013,
+    "val_rel": 0.03693205643799157,
+    "test_rel": 0.03781502427439513
+   },
+   "20": {
+    "train_rel": 0.044533677101756944,
+    "val_rel": 0.04526254430192776,
+    "test_rel": 0.04502704254963631
+   },
+   "39": {
+    "train_rel": 0.030693847861398702,
+    "val_rel": 0.028623350101567246,
+    "test_rel": 0.03076824873494778
+   }
+  },
+  "random_or_reverse": {
+   "0": {
+    "train_rel": 0.016173889597717678,
+    "val_rel": 0.01599872056200858,
+    "test_rel": 0.016022727406294037
+   },
+   "10": {
+    "train_rel": 0.04210662332385806,
+    "val_rel": 0.0404068147446323,
+    "test_rel": 0.042325561320934
+   },
+   "20": {
+    "train_rel": 0.05252371666300115,
+    "val_rel": 0.052593873411644454,
+    "test_rel": 0.05317029111949986
+   },
+   "39": {
+    "train_rel": 0.03465029814593457,
+    "val_rel": 0.032320645214019034,
+    "test_rel": 0.03549675329114619
+   }
+  },
+  "frequency_control": "included in pilot_select_results.json per layer"
+ },
+ "execution_cost": "NOT unchanged: mixed recipes increase routing-weighted bytes/token +5.0..+7.2% on test split (exact BF16 routing frequencies); see exec_bytes.json per layer. Package bytes unchanged.",
+ "byte_ledger": "package payload 13,841,203,200 B exact; execution bytes/token measured separately per recipe",
+ "commands": [
+  "runtime/boom_final/tools/devin2_run_capture.sh",
+  "runtime/boom_final/tools/devin2_pilot_build_errors.py LAYER",
+  "runtime/boom_final/tools/devin2_pilot_select.py LAYER",
+  "exec_bytes.py LAYER",
+  "frontier_exec.py"
+ ],
+ "limitations": [
+  "local per-layer mixture objective, NOT downstream PPL/KLD proof",
+  "imatrix magnitude measured with BF16-teacher calibration rows; production calibration distribution may differ slightly",
+  "no PTQ-only method closes the strict 1MB/token gate \u2014 dynamic width or trained QAT required",
+  "full recipe: only 17/40 layers optimized; mixed conversion not recommended",
+  "dynamic-width progressive selection requires custom per-token channel gather kernels \u2014 execution support not yet existing"
+ ],
+ "failed_variants": [
+  "H1 input Hadamard rotation: 1-6% weight error reduction, rejected",
+  "H2 naive GPTQ per-expert: heldout null-space overfit, loses to ggml q3_K; rejected",
+  "H3 input subspace projection k512-1536: 3.7x error increase per byte saved; rejected",
+  "legacy MRCA signed covariance: no better than independent even corrected; exploitation closed",
+  "execution-byte artifact: same-package-byte mixed bit increases routed bytes/token +5-9% because upgrades land on frequent experts",
+  "H5b grouped GPTQ3: real 32% compensation vs RTN but 0.056 vs q3K 0.0378 \u2014 encoding dominates",
+  "H5c grouped GPTQ2: 0.329 vs q2K 0.146 \u2014 same verdict at strict-gate bitrate",
+  "simple-grid PTQ rounding direction exhausted at all bitrates",
+  "H7 input-side channel importance prediction (linear/low-rank-bilinear/static): 0.074-0.127 vs oracle 0.0009 \u2014 fundamentally limited because importance depends only on the scalars being predicted; rejected"
+ ],
+ "h8_width_cascade_downstream": {
+  "artifact": "results/devin2/cascade/WIDTH_CASCADE_VALIDATION.json",
+  "scope": "pilot emulation injection in real BF16 forward, validation split only",
+  "headline": {
+   "k320_l10_ppl_ratio": 0.0,
+   "k320_l10_kld": 0.0061,
+   "k320_random_control_kld": 0.0143,
+   "multi_k320_4layer_kld": 0.0173,
+   "multi_k320_4layer_ppl_ratio": 0.0067,
+   "verdict": "PASS_WITH_CAVEATS \u2014 selection validated (2.3x vs random), single-layer L10 PPL-neutral, multi-layer real but small degradation; layer heterogeneity significant"
+  },
+  "q3k_downstream_control": "not measured \u2014 cost; local-error calibration documented",
+  "downstream_conversion_recommended": false
+ },
+ "h9_width_quant_interaction": {
+  "artifact": "results/devin2/cascade/WIDTH_QUANT_INTERACTION.json",
+  "compressed_model": "UD-Q3_K_XL (closest loadable packed candidate, substitution documented)",
+  "verdict": "INTERACTION PASS \u2014 width error neutral/sub-additive on compressed model, no amplification",
+  "key_numbers": {
+   "k320_l10_kld_on_compressed": 0.00563,
+   "k320_l10_kld_on_bf16": 0.00613,
+   "multi4_kld_on_compressed": 0.01251,
+   "multi4_kld_on_bf16": 0.01725,
+   "quant_noise_scale_kld": 0.02371,
+   "random_control": 0.00979
+  },
+  "qat_design_doc": "results/devin2/QAT_DESIGN.md",
+  "downstream_conversion_recommended": false
+ },
+ "h10_packed_correction_pilot": {
+  "artifact": "results/devin2/cascade/PACKED_CORRECTION_PILOT.json",
+  "verdict": "REJECTED \u2014 affine correction no downstream teacher-KLD improvement (fit 0.0238 vs uncorrected 0.0237, random control indistinguishable); local gain mostly shrinkage effect; correction class not foldable losslessly \u2014 deployment negative",
+  "recommendation": "do not pursue affine correction class further; qat-direction evidence now mostly negative at PTQ-correction level"
+ },
+ "h11_width_broad_scaling": {
+  "artifact": "results/devin2/cascade/WIDTH_BROAD_SCALING.json",
+  "verdict": "CONDITIONAL-NEGATIVE \u2014 broad width not free downstream: k384-all +34% teacher-KLD ~+1% PPL; k320-all +94% KLD; layer-selective exclusion ineffective; decision priced for Tier-B investment",
+  "tierb_recommendation_input": "invest only if traffic arithmetic admits no alternative; quality cost now quantified"
+ },
+ "h12_topk_reduction": {
+  "artifact": "results/devin2/cascade/TOPK_REDUCTION_PILOT.json",
+  "verdict": "REJECTED \u2014 topK proportional lever falsified: top4 KLD 0.150 (6.3x quant noise) at only 2x traffic saving; bottom-K control 7.8x worse validates router signal; no measured method closes 100x strict gate",
+  "capture_audit": "negative control PASS \u2014 all rows F32, parser defect never triggered, alignment exact; capture-dependent results VALID"
+ },
+ "h13_packed_reencoding": {
+  "artifact": "results/devin2/cascade/PACKED_REENCODING_PILOT.json",
+  "verdict": "FAST REJECTED \u2014 sb-gain re-encodable corrections 2.1% local, direction closed",
+  "structural_negative": "results/devin2/shared_probe.json \u2014 no cross-expert structure exists (mean 0.4%, max cosine 0.004)"
+ },
+ "h14_trained_shared_basis": {
+  "artifact": "results/devin2/cascade/TRAINED_BASIS_FALSIFICATION.json",
+  "verdict": "CLASS REJECTED \u2014 final structural falsification: expert matrices spectrally flat (independent-SVD r64 error 68% vs q3 2.3%), shared low-rank dead information-theoretically; quality evidence wrapup included"
+ },
+ "h15_route_reassign": {
+  "status": "rejected",
+  "artifact": "results/devin2/cascade/ROUTE_REASSIGN_FALSIFICATION.json",
+  "key": "oracle substitution worse than null 1.2x; capacity-absent without weight updates"
+ },
+ "h16_block_amortization_oracle": {
+  "status": "oracle-insufficient",
+  "artifact": "results/devin2/cascade/BLOCK_AMORTIZATION_ORACLE.json",
+  "key": "clairvoyant cache 16-134x over strict traffic budget before dense bytes; B1 crosscheck exactly matches RX570 trace 432.5376"
+ },
+ "h17_two_tier_residual_escape": {
+  "status": "rejected",
+  "artifact": "results/devin2/cascade/TWO_TIER_RESIDUAL_FALSIFICATION.json",
+  "key": "oracle escape traffic 2-10x over budget at all quality-acceptable points; predictor irrelevant \u2014 bytes bind not prediction"
+ },
+ "cloud_resources": {
+  "timestamp": "2026-12-12T20:50Z",
+  "cpu": "32 cores load 8.05",
+  "ram": "125GB total 2GB used 121GB avail",
+  "gpu": "Tesla T4, 15360 MiB, 208 MiB, 0 %",
+  "disk": "497G total 105G free",
+  "mode": "free cloud SWE VM; no billing quota"
+ },
+ "h18_functional_recovery": {
+  "status": "rejected-downstream",
+  "artifact": "results/devin2/cascade/FUNCTIONAL_RECOVERY_FALSIFICATION.json",
+  "key": "student-state-trained lowrank local-positive pairing-specific but teacher-KLD null vs random control; correction class closed"
+ },
+ "h19_mixed_precision_allocation": {
+  "status": "locally-positive-pending-conversion-decision",
+  "artifact": "results/devin2/cascade/MIXED_PRECISION_ALLOCATION_PILOT.json",
+  "key": "hot50q4/cold50q2 at +3.6% bytes cuts local error 36%; rare tails +6% worse; needs conversion for downstream validation"
+ },
+ "h20_verification": {
+  "status": "closed-negative-headroom",
+  "artifacts": [
+   "results/devin2/cascade/H20_MIXED_PRECISION_VERIFICATION.json",
+   "results/devin2/cascade/PROJECTION_ALLOCATION_PILOT.json",
+   "results/devin2/cascade/IMATRIX_HEADROOM_CONTROL.json"
+  ],
+  "key": "production imatrix already captures all allocation gains; frequency allocation is package-only tool, loses per active byte; no conversion warranted"
+ },
+ "h21_calibration_objective": {
+  "status": "closed-negative",
+  "artifact": "results/devin2/cascade/H21_CALIBRATION_OBJECTIVE.json",
+  "key": "router-weighted downstream calibration == ordinary activation; both lose to production despite per-expert advantage; production is effective floor"
+ },
+ "h22_corpus_imatrix": {
+  "status": "closed-negative-final",
+  "artifact": "results/devin2/cascade/H22_CORPUS_IMATRIX.json",
+  "key": "domain-matched calibration no benefit; production unbeatable at parity best; ALL quality threads closed"
+ },
+ "h23_state_realignment": {
+  "status": "closed-negative",
+  "artifact": "results/devin2/cascade/STATE_REALIGNMENT_FALSIFICATION.json",
+  "key": "drift 98-99.6% input-dependent high-rank; correction structure absent everywhere"
+ },
+ "entries": [
+  {
+   "id": "h24-final-quality-lane",
+   "date": "2026-12-13",
+   "worker": "devin2",
+   "type": "final_synthesis",
+   "summary": "Quality lane evidence-complete. Three independent measured walls: (A) representation-independent traffic floor 126x gate even at perfect 1bpw, Belady oracle 16x over; (B) package arithmetic \u2014 production alone 30.87GB=154% gate, PLE 11.5GB load-bearing and structurally stuck >=4.5bpw, expert budget within gate <=4.9GB; (C) persistent states 30GB at 10x128K concurrent (coordinator measurement). Active q3d6-hybrid candidate teacher KLD 0.218 \u2014 quality gate fails measured. All improvement directions closed with controls h6-h23. Quant noise unstructured/input-dependent/high-rank in all projections.",
+   "artifacts": [
+    "results/devin2/FINAL_SYNTHESIS.md",
+    "results/devin2/FINAL_GATES_STATUS.json",
+    "results/devin2/cascade/FALLBACK_CANDIDATE_QUALITY.json",
+    "results/devin2/cascade/PAIRED_QUALITY_MATRIX.json",
+    "results/devin2/cascade/PLE_ABLATION_SENSITIVITY.json",
+    "results/devin2/cascade/PACKAGE_FLOOR_EVIDENCE.json",
+    "results/devin2/cascade/VISION_EVIDENCE_BOUNDARY.json"
+   ],
+   "git_commit": "0b3b5e2988050df7def78816d14b85906c1f343a",
+   "cloud_resources": {
+    "timestamp": "2026-12-12T22:36:02Z",
+    "cpu": "32 vCPU, load during jobs 8-22, mostly batch perplexity t8",
+    "ram": "125GB total, peak use ~40GB during PLE memmap probes, typically <10GB",
+    "gpu": "T4 15GB present; used for H18 training/capture batches earlier; idle in final measurement phase (no positive-EV GPU work remained \u2014 no artificial saturation)",
+    "disk": "peak use 450GB/497GB during GGUF copies, cleaned to 65GB+ free; reserve maintained >=40GB",
+    "mode": "Free cloud VM, no paid resources, no new sessions",
+    "jobs": "overnight: tails replication batch, PLE ablation, KLX legacy control eval \u2014 all completed"
+   },
+   "availability": "worker remains available for verification of integration candidates with paired teacher-referenced harness until 06:00 UTC deadline; bf16 base logits for 12 docs ready"
+  }
+ ]
+}

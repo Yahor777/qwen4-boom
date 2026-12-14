@@ -1,0 +1,159 @@
+--- a/src/llama-mmap.cpp
++++ b/src/llama-mmap.cpp
+@@ -34,6 +34,7 @@
+     #include <malloc.h>
+     #include <windows.h>
+     #include <io.h>
++    #include "boom_read_pacer.h"
+ #endif
+ 
+ #if defined(__APPLE__)
+@@ -50,6 +51,52 @@
+ 
+ // TODO: consider moving to llama-impl.h if needed in more places
+ #if defined(_WIN32)
++// Process-wide diagnostic rate limit for llama_file Win32 synchronous reads.
++// LLAMA_BOOM_IO_MAX_BPS is the canonical name; LLAMA_BOOM_READ_BPS is the owner regression alias.
++static uint64_t llama_boom_read_bps() {
++    static const uint64_t rate = []() -> uint64_t {
++        const char * s = std::getenv("LLAMA_BOOM_IO_MAX_BPS");
++        if (!s || !*s) {
++            s = std::getenv("LLAMA_BOOM_READ_BPS");
++        }
++        if (!s || !*s) return 0;
++        for (const char * p = s; *p; ++p) {
++            if (*p < '0' || *p > '9') throw std::invalid_argument("invalid llama file read rate");
++        }
++        char * end = nullptr;
++        errno = 0;
++        const auto v = std::strtoull(s, &end, 10);
++        if (errno || *end || v > 1400000000ULL || (v && v < 1000000ULL)) {
++            throw std::invalid_argument("llama file read rate out of range");
++        }
++        return v;
++    }();
++    return rate;
++}
++
++static size_t llama_boom_read_chunk(size_t n, size_t alignment = 1) {
++    if (!llama_boom_read_bps()) return n;
++    if (!alignment || alignment > BoomReadPacer::chunk_max || n % alignment)
++        throw std::invalid_argument("invalid paced read alignment");
++    return std::min<size_t>(n, BoomReadPacer::chunk_max / alignment * alignment);
++}
++
++static BOOL llama_boom_read_file(HANDLE file, void * ptr, DWORD count, DWORD * got) {
++    if (!llama_boom_read_bps()) return ReadFile(file, ptr, count, got, NULL);
++    static BoomReadPacer pacer(llama_boom_read_bps());
++    static std::mutex issue_mutex;
++    BOOL result;
++    DWORD error;
++    {
++        std::lock_guard<std::mutex> guard(issue_mutex);
++        pacer.before_read(count);
++        result = ReadFile(file, ptr, count, got, NULL);
++        error = GetLastError();
++    }
++    SetLastError(error);
++    return result;
++}
++
+ static std::string llama_format_win_err(DWORD err) {
+     LPSTR buf;
+     size_t size = FormatMessageA(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+@@ -344,10 +391,10 @@
+             const size_t read_size = std::min(len, size - read_offset);
+             size_t bytes_read = 0;
+             while (bytes_read < read_size) {
+-                const DWORD to_read = (DWORD) std::min<size_t>(read_size - bytes_read, MAXDWORD);
++                const DWORD to_read = (DWORD) llama_boom_read_chunk(std::min<size_t>(read_size - bytes_read, MAXDWORD));
+                 DWORD chunk_read = 0;
+-                BOOL result = ReadFile(fp_win32, reinterpret_cast<char *>(ptr) + bytes_read,
+-                                       to_read, &chunk_read, NULL);
++                BOOL result = llama_boom_read_file(fp_win32, reinterpret_cast<char *>(ptr) + bytes_read,
++                                       to_read, &chunk_read);
+                 stats.account_syscall(to_read, chunk_read, false);
+                 if (!result) {
+                     throw std::runtime_error(format("read error: %s", GetErrorMessageWin32(GetLastError()).c_str()));
+@@ -375,12 +422,12 @@
+         }
+ 
+         size_t bytes_read = 0;
+-        const size_t max_read_size = (size_t) MAXDWORD & ~(alignment - 1);
++        const size_t max_read_size = llama_boom_read_chunk((size_t) MAXDWORD & ~(alignment - 1), alignment);
+         while (error == ERROR_SUCCESS && bytes_read < len) {
+             const DWORD to_read = (DWORD) std::min(len - bytes_read, max_read_size);
+             DWORD chunk_read = 0;
+-            BOOL result = ReadFile(fp_win32_direct, reinterpret_cast<char *>(ptr) + bytes_read,
+-                                   to_read, &chunk_read, NULL);
++            BOOL result = llama_boom_read_file(fp_win32_direct, reinterpret_cast<char *>(ptr) + bytes_read,
++                                   to_read, &chunk_read);
+             stats.account_syscall(to_read, chunk_read, true);
+             if (!result) {
+                 error = GetLastError();
+--- /dev/null
++++ b/src/boom_read_pacer.h
+@@ -0,0 +1,63 @@
++#pragma once
++#include <chrono>
++#include <cstdint>
++#include <mutex>
++#include <stdexcept>
++#include <thread>
++#include <limits>
++#include <algorithm>
++#ifdef _WIN32
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#endif
++
++// Process-wide issue-rate pacing. Not a physical disk bandwidth guarantee.
++class BoomReadPacer {
++    using Clock = std::chrono::steady_clock;
++    using Ns = std::chrono::nanoseconds;
++    const uint64_t rate_;
++    std::mutex mutex_;
++    Clock::time_point next_ = Clock::time_point::min();
++    static void wait_until(Clock::time_point target) {
++#ifdef _WIN32
++        struct Timer {
++            HANDLE h = CreateWaitableTimerExW(nullptr, nullptr, 0x2, TIMER_MODIFY_STATE | SYNCHRONIZE);
++            ~Timer() { if (h) CloseHandle(h); }
++        };
++        thread_local Timer timer;
++        if (timer.h) {
++            const auto remaining = std::chrono::duration_cast<Ns>(target-Clock::now()).count();
++            if (remaining <= 0) return;
++            LARGE_INTEGER due;
++            due.QuadPart = -std::max<int64_t>(1, (remaining+99)/100);
++            if (SetWaitableTimer(timer.h, &due, 0, nullptr, nullptr, FALSE) &&
++                WaitForSingleObject(timer.h, INFINITE)==WAIT_OBJECT_0) return;
++        }
++#endif
++        std::this_thread::sleep_until(target);
++    }
++public:
++    static constexpr uint64_t chunk_max = 1024*1024;
++    explicit BoomReadPacer(uint64_t rate): rate_(rate) {
++        if (rate > 1400000000ULL || (rate && rate < 1000000ULL))
++            throw std::invalid_argument("invalid model read rate");
++    }
++    uint64_t chunk(uint64_t remaining, uint64_t alignment = 1) const {
++        if (!alignment || alignment > chunk_max || remaining % alignment)
++            throw std::invalid_argument("invalid aligned request");
++        return rate_ ? std::min(remaining, chunk_max / alignment * alignment) : remaining;
++    }
++    Clock::time_point before_read(uint64_t bytes) {
++        if (!rate_ || !bytes) return Clock::now();
++        if (bytes > chunk_max) throw std::invalid_argument("oversized paced read");
++        std::unique_lock<std::mutex> guard(mutex_);
++        auto now = Clock::now();
++        while (now < next_) { wait_until(next_); now = Clock::now(); }
++        // Charge physical request length, including alignment padding. No accumulated credits.
++        const auto ns = (bytes * 1000000000ULL + rate_ - 1) / rate_;
++        next_ = now + Ns(ns);
++        return now;
++    }
++};

@@ -1,0 +1,285 @@
+{
+  "schema": "qwen4boom.expert-upload-pipeline-validation.v3",
+  "created_utc": "2026-12-13T12:34:56Z",
+  "status": "PASS_AS_OPT_IN_T4_DIAGNOSTIC_NOT_GO_NOT_TARGET",
+  "supersedes": "v2; v2 stream_upload_submit_ns incorrectly included diagnostic FNV hashing",
+  "candidate": "within-layer pinned-stage expert upload pipeline, N=2 stage buffers, default OFF",
+  "base": {
+    "runtime": "pinned llama.cpp-qwen4boom tree, refreshed rollup-v5 final tree file supplied by coordinator",
+    "rollup_v5_patch_sha256": "45aab6a5c42706a93845646abd89272fc016aee1cd9fa802dffc41940b440622",
+    "rollup_v5_manifest_sha256": "d9027ae2d58d3ca18f73ddcb18e8b15f2c7d55ce520a83311a93f74aa9fe6b10",
+    "moe_cache_preimage_sha256": "486036f5b41ced741400bb19b3a228acbb3cb699164baba00313ce454a72ca5f"
+  },
+  "patch": {
+    "path": "runtime/boom_final/patches/llama-pr65-expert-upload-pipeline-v3.patch",
+    "sha256": "5649a7151539bb5d079605c17eadf4dc6a569d9983491da7aa8fe52559cd3760",
+    "bytes": 18162,
+    "patched_moe_cache_sha256": "d358f04a78cd8b55bc81f822db26428a8e2d9f531a8ca151263c7e73a4f0f738",
+    "apply_validation": {
+      "schema": "qwen4boom.expert-upload-pipeline-apply-validation.v3",
+      "base": "refreshed rollup-v5 final tree src/llama-moe-cache.cpp supplied by coordinator",
+      "preimage_sha256": "486036f5b41ced741400bb19b3a228acbb3cb699164baba00313ce454a72ca5f",
+      "patched_sha256_expected": "d358f04a78cd8b55bc81f822db26428a8e2d9f531a8ca151263c7e73a4f0f738",
+      "patch_sha256": "5649a7151539bb5d079605c17eadf4dc6a569d9983491da7aa8fe52559cd3760",
+      "patch_bytes": 18162,
+      "apply_check_rc": 0,
+      "apply_rc": 0,
+      "forward_sha256": "d358f04a78cd8b55bc81f822db26428a8e2d9f531a8ca151263c7e73a4f0f738",
+      "forward_exact": true,
+      "reverse_check_rc": 0,
+      "reverse_rc": 0,
+      "reverse_sha256": "486036f5b41ced741400bb19b3a228acbb3cb699164baba00313ce454a72ca5f",
+      "reverse_exact": true,
+      "stderr": {
+        "apply_check": "",
+        "apply": "",
+        "reverse_check": "",
+        "reverse": ""
+      }
+    }
+  },
+  "build_validation": {
+    "command": "cmake --build /home/ubuntu/llama-pr65-check/build-vulkan -j4 --target llama-completion",
+    "rc": 0,
+    "note": "compiled exact v5-rebased patched src/llama-moe-cache.cpp in local diagnostic tree"
+  },
+  "run_config": {
+    "checkpoint": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "checkpoint_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "command_template": "llama-completion -m CHECKPOINT -c 512 -b 8 -ub 8 -ngl all -t 4 --lazy-mode on --load-mode dio -cmoe --moe-cache-mib 1024 --moe-cache-cpu-share 0.0 --fit off -p 2+2= -n {12,32} --temp 0 --seed 123 --no-warmup -no-cnv --simple-io",
+    "environment": {
+      "LLAMA_BOOM_STREAM_EXPERTS": "1",
+      "LLAMA_BOOM_IO_FAIL_CLOSED": "1",
+      "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT": "1",
+      "GGML_VK_DISABLE_COOPMAT": "1",
+      "GGML_VK_DISABLE_COOPMAT2": "1",
+      "GGML_VK_DISABLE_BFLOAT16": "1",
+      "GGML_VK_DISABLE_F16": "1",
+      "LLAMA_BOOM_EXPERT_STREAM_PIPELINE": "0/1"
+    },
+    "batch": "b8/ub8 batch1 decode diagnostic"
+  },
+  "repeat_matrix": {
+    "runs": [
+      {
+        "config": "baseline_unpinned_sync",
+        "repeat": 0,
+        "rc": 0,
+        "wall_s": 16.131570864999958,
+        "stdout_sha256": "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d",
+        "stdout_len": 44,
+        "eval_ms_total": 10483.9,
+        "eval_runs": 31,
+        "decode_ms_per_token": 338.19,
+        "decode_tok_s": 2.96
+      },
+      {
+        "config": "baseline_unpinned_sync",
+        "repeat": 1,
+        "rc": 0,
+        "wall_s": 16.213851032000093,
+        "stdout_sha256": "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d",
+        "stdout_len": 44,
+        "eval_ms_total": 10746.75,
+        "eval_runs": 31,
+        "decode_ms_per_token": 346.67,
+        "decode_tok_s": 2.88
+      },
+      {
+        "config": "baseline_unpinned_sync",
+        "repeat": 2,
+        "rc": 0,
+        "wall_s": 16.178517216999353,
+        "stdout_sha256": "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d",
+        "stdout_len": 44,
+        "eval_ms_total": 10595.87,
+        "eval_runs": 31,
+        "decode_ms_per_token": 341.8,
+        "decode_tok_s": 2.93
+      },
+      {
+        "config": "pinned_pipeline2",
+        "repeat": 0,
+        "rc": 0,
+        "wall_s": 13.77298781799982,
+        "stdout_sha256": "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d",
+        "decode_ms_per_token": 286.27,
+        "decode_tok_s": 3.49
+      },
+      {
+        "config": "pinned_pipeline2",
+        "repeat": 1,
+        "rc": 0,
+        "wall_s": 13.950816196999767,
+        "stdout_sha256": "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d",
+        "decode_ms_per_token": 290.5,
+        "decode_tok_s": 3.44
+      },
+      {
+        "config": "pinned_pipeline2",
+        "repeat": 2,
+        "rc": 0,
+        "stdout_sha256": "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d",
+        "decode_ms_per_token": 287.29,
+        "decode_tok_s": 3.48
+      }
+    ],
+    "summary": {
+      "baseline_unpinned_sync": {
+        "n": 3,
+        "tok_s_values": [
+          2.96,
+          2.88,
+          2.93
+        ],
+        "tok_s_mean": 2.9233333333333333,
+        "tok_s_stdev": 0.04041451884327386,
+        "ms_per_token_values": [
+          338.19,
+          346.67,
+          341.8
+        ],
+        "ms_per_token_mean": 342.22,
+        "ms_per_token_stdev": 4.25557281690727,
+        "stdout_sha256_values": [
+          "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d"
+        ]
+      },
+      "pinned_pipeline2": {
+        "n": 3,
+        "tok_s_values": [
+          3.49,
+          3.44,
+          3.48
+        ],
+        "tok_s_mean": 3.47,
+        "tok_s_stdev": 0.02645751311064601,
+        "ms_per_token_values": [
+          286.27,
+          290.5,
+          287.29
+        ],
+        "ms_per_token_mean": 288.02,
+        "ms_per_token_stdev": 2.2074646090028303,
+        "stdout_sha256_values": [
+          "6f8edfeac219731a294822c4d10a69ba47195bfc734845ec79180330ff5b225d"
+        ]
+      }
+    },
+    "mean_speedup_ratio": 1.1870011402508553,
+    "mean_ms_saved_per_token": 54.200000000000045,
+    "all_stdout_exact": true
+  },
+  "stats_validation": {
+    "schema": "qwen4boom.expert-upload-pipeline-stats-validation.corrected.v1",
+    "runs": {
+      "baseline_unpinned_sync": {
+        "rc": 0,
+        "stdout_sha256": "217969e4da498c762082202f73e0575aeb65f8d4d5bf2db785e8c01d29f8503a",
+        "stats": {
+          "schema": "qwen4boom.expert-stream-upload-stats.v1",
+          "pinned_stage": false,
+          "pipeline": false,
+          "stage_buffers": 0,
+          "stage_buffer_bytes": 0,
+          "stream_read_requests": 4805,
+          "stream_read_bytes": 3299450880,
+          "stream_uploaded_bytes": 3299450880,
+          "stream_read_ns": 4980326473,
+          "stream_upload_submit_ns": 1852033516,
+          "stream_hash_ns": 4685652913,
+          "stream_backend_sync_ns": 7071493,
+          "stream_event_sync_ns": 0,
+          "stream_upload_fnv1a64": "50e80d40f1408763",
+          "stream_upload_hash_bytes": 3299450880,
+          "ubatch_le_8_hits": 1972,
+          "ubatch_le_8_misses": 2441,
+          "ubatch_gt_8_hits": 0,
+          "ubatch_gt_8_misses": 0
+        }
+      },
+      "pinned_pipeline2": {
+        "rc": 0,
+        "stdout_sha256": "217969e4da498c762082202f73e0575aeb65f8d4d5bf2db785e8c01d29f8503a",
+        "stats": {
+          "schema": "qwen4boom.expert-stream-upload-stats.v1",
+          "pinned_stage": true,
+          "pipeline": true,
+          "stage_buffers": 2,
+          "stage_buffer_bytes": 1050112,
+          "stream_read_requests": 4805,
+          "stream_read_bytes": 3299450880,
+          "stream_uploaded_bytes": 3299450880,
+          "stream_read_ns": 4622358378,
+          "stream_upload_submit_ns": 38602131,
+          "stream_hash_ns": 4735143276,
+          "stream_backend_sync_ns": 0,
+          "stream_event_sync_ns": 137426427,
+          "stream_upload_fnv1a64": "50e80d40f1408763",
+          "stream_upload_hash_bytes": 3299450880,
+          "ubatch_le_8_hits": 1972,
+          "ubatch_le_8_misses": 2441,
+          "ubatch_gt_8_hits": 0,
+          "ubatch_gt_8_misses": 0
+        }
+      }
+    },
+    "comparison": {
+      "stdout_exact": true,
+      "upload_hash_exact": true,
+      "read_requests_exact": true,
+      "read_bytes_exact": true,
+      "uploaded_bytes_exact": true,
+      "hits_exact": true,
+      "misses_exact": true
+    }
+  },
+  "pinned_stage_ram_accounting": {
+    "stage_buffers": 2,
+    "measured_stage_buffer_bytes_linux_alignment512": 1050112,
+    "measured_total_bytes_linux_alignment512": 2100224,
+    "formula": "stream_stage_size + 3*read_alignment per buffer; default stream_stage_size=1048576",
+    "worst_case_alignment4096_total_bytes": 2121728,
+    "attribution": "pinned/non-pageable host RAM counts fully against the 2 GiB RAM gate; no additional device-side bank memory; feature default OFF"
+  },
+  "sync_contract_checklist": {
+    "C1_host_buffer_reuse": "PASS: N=2; ggml_backend_event_synchronize before any stage buffer is reused",
+    "C2_compute_hazard": "PASS conservative: no cross-layer overlap; all outstanding copies host-synced before slot map publication/return",
+    "C3_cross_queue": "PASS conservative: does not rely on bare transfer-to-compute ordering; explicit host event synchronization is the boundary",
+    "C4_slot_map_race": "PASS unchanged: backend synchronize after IDs read and before next lru.plan mutation serializes prior slot_map DMA before host mutation",
+    "C5_slot_map_vs_data_ordering": "PASS: sync_stream_stage_events() before slot_map upload preserves data copies -> slot_map copy -> compute",
+    "C6_memory_ordering_host": "PASS: read and upload remain same-thread; no new cross-thread ordering requirement",
+    "E1_read_failure": "PASS fail-closed: catch path uses GGML_ABORT and no partial slot_map publication",
+    "E3_eviction_in_flight": "PASS by construction: no copy is left in flight after copy callback; cross-layer eviction overlap not implemented",
+    "E5_cleanup": "PASS: destructor calls sync_stream_stage_events before buffers/events are destroyed"
+  },
+  "corrected_critical_path": {
+    "baseline_unpinned": {
+      "stream_read_ns": 4980326473,
+      "true_tensor_set_submit_ns": 1852033516,
+      "backend_sync_ns": 7071493,
+      "diagnostic_hash_ns_excluded_from_production": 4685652913
+    },
+    "pinned_pipeline2": {
+      "stream_read_ns": 4622358378,
+      "true_tensor_set_submit_ns": 38602131,
+      "event_sync_ns": 137426427,
+      "diagnostic_hash_ns_excluded_from_production": 4735143276
+    },
+    "interpretation": "after correction, disk read dominates the streamed-expert path; pipeline removes the unpinned synchronous staging cost (~1.81s over n12) and overlaps transfers, leaving only ~39ms submit plus ~137ms event sync in this diagnostic"
+  },
+  "limitations": [
+    "Linux cloud T4 Vulkan polarislike diagnostic only; no RX570 or Windows performance claim",
+    "single fixed prompt 2+2=; byte-movement correctness is additionally covered by exact FNV1a64 of all uploaded expert payload bytes",
+    "within-layer pipeline only; no producer/consumer disk thread and no cross-layer lookahead",
+    "multi-GPU pipeline fails closed; exact one GPU required when enabled",
+    "pinned logical accounting can include direct-I/O alignment padding in llama_file aggregate counters; stream-level logical expert bytes are exact and equal",
+    "stats JSON hashing is diagnostic-only and excluded from production timing interpretation",
+    "not a 100 tok/s route and not evidence of meeting owner gates"
+  ],
+  "next_candidates": [
+    "measure/reduce streamed-expert disk-read critical path through cache-policy/layout or bounded higher-QD read scheduling rather than copy-submit batching",
+    "continue production graph per-op attribution for non-MoE critical path",
+    "bounded RX570 testing only by owner/ChatGPT/KaroX after coordinator integration review"
+  ]
+}

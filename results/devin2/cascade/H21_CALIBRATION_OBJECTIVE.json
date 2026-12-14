@@ -1,0 +1,42 @@
+{
+ "schema": "qwen4-boom.h21-calibration-objective-falsification.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "verdict": "NEGATIVE \u2014 downstream-aware (router-weighted) calibration adds nothing over ordinary activation imatrix, and BOTH lose to production UD-Q3_K_XL calibration despite per-expert advantage. Calibration-objective direction at fixed corpus scale closed",
+ "measurements_student_states_val": {
+  "ordinary_activation_imatrix_B": 0.1449199765920639,
+  "router_weighted_downstream_C": 0.14459671080112457,
+  "production_udq3xl": 0.13029827177524567,
+  "plain_references": {
+   "plain_q3": 0.1985,
+   "plain_q4": 0.0938,
+   "note": "plain refs from exact uniform caches same student states"
+  }
+ },
+ "rare_tails": {
+  "B": {
+   "tail": 0.1485883742570877,
+   "main": 0.14451120793819427
+  },
+  "C": {
+   "tail": 0.14868199825286865,
+   "main": 0.14414148032665253
+  },
+  "prod": {
+   "tail": 0.13381625711917877,
+   "main": 0.12990626692771912
+  }
+ },
+ "exact_dtypes_bytes": "iq3_s gate/up + q4_K down per production; sample packed bytes verified uniform per expert (450560 gate) \u2014 calibration variants byte-identical by construction",
+ "honest_caveats": [
+  "my variants used per-expert imatrix (an ADVANTAGE production conversion doesn't have \u2014 production applies one imatrix per stacked tensor); production still wins",
+  "production corpus breadth/pipeline unknown \u2014 the residual gap is corpus scale not objective form",
+  "router-weight is a limited proxy for true downstream sensitivity; stronger Fisher/KL-proxy variants unlikely to differ given B\u2248C exact tie"
+ ],
+ "implications": "no calibration-objective improvement available at this corpus scale; production weights are the effective local floor. Quality improvement beyond production requires either downstream-aware END-TO-END calibration at production corpus scale (infrastructure-heavy, no credible strict-gate route anyway) or accepting production as-is",
+ "reproducibility": {
+  "quantize": "h21_calib.py h21_fiximp.py",
+  "eval": "h21_eval.py h21_eval.json",
+  "quant_status": "1536 jobs, 8 NaN-importance fails fixed with epsilon floor, 0 final fails"
+ }
+}

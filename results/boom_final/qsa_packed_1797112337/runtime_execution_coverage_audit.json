@@ -1,0 +1,61 @@
+{
+ "schema": "qwen4boom.runtime-execution-coverage-audit.v1",
+ "created_utc": "2026-12-12T23:56:00Z",
+ "version_pins": {
+  "llama_cpp_base": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+  "patch_full_sha256": "5ee8b77628f612210f6cf1d0b09dec49765e30dda8573b557542cab5efaba8a8",
+  "patch_incremental_sha256": "d47e8d5dc6d834e8d4dfd25a02e92693e74ce8ab1321bf45d42337c3b82a60cb",
+  "synthetic_model": "qwen4exp-moe-topk2048.gguf sha256 c597524683ee908ba2aed9636d6e85efe87c194ba780cc09e2f3c37edbeb5742",
+  "synthetic_model_q4": "qwen4exp-topk2048-q4km-normf32.gguf (norm*=F32 recipe)"
+ },
+ "tensor_classes_in_execution": {
+  "evidence": "synthetic GGUF tensor directory scan (69 tensors) plus full forward execution in regression tests (fixed_checkpoint_completion produces real 16-token output through all layers; rollback/copy/mixed controls exercise memory+recurrent paths)",
+  "covered": {
+   "attention_qkv_gate_out": "blk.N.attn_q/k/v/qkv/gate/output + attn_q_norm/attn_k_norm \u2014 executed in both dense and packed modes",
+   "indexer": "blk.N.indexer.q_proj/q_norm/k_proj/k_norm + score + selection (dense ggml_top_k path and packed ggml_internal_qsa_select path) \u2014 core of PR67 validation",
+   "hyperconnections": "blk.N.hc_attn_up/down/norm/inject + hc_ffn_up/down/norm/inject \u2014 present in synthetic and executed in forward",
+   "ple": "blk.N.ple_conv1d/ple_key/ple_value/ple_norm_conv/ple_norm_key/ple_norm_query \u2014 present and in graph (small random PLE in synthetic, NOT the real 20.5B n-gram table)",
+   "ssm_recurrent": "blk.N.ssm_a/ssm_alpha + recurrent memory \u2014 exercised by rollback/replay/shared-state controls (bitwise-exact rollback evidence is recurrent-state dependent)",
+   "experts": "ffn_gate_inp + routed ffn_*_exps + shared ffn_*_shexp \u2014 executed (MoE active in synthetic)",
+   "output": "output.weight + token_embd \u2014 logits compared in all parity controls"
+  },
+  "absent_by_design": {
+   "blk40_mtp": "NEXTN_* tensors (eh_proj/enorm/hnorm/hc_head_*) exist in arch definition but blk40 MTP head is outside the 40-layer execution and absent from synthetic model; no MTP execution coverage \u2014 only rollback support evidence for future MTP integration"
+  }
+ },
+ "warnings_skips": "no warnings/skips in regression logs; known operational caveats: (1) llama-quantize requires norm*=F32 tensor-type recipe or f32\u00d7q4_K binary_op crash; (2) vtable ABI: llama_memory_seq_rollback_max virtual requires full rebuild of all test binaries, stale binaries segfault; (3) public seq_add unsupported for qwen4exp M-RoPE",
+ "reduced_forward_caveat_comparison": {
+  "verdict": "current PR67 measurements are FULL forward execution through the real qwen4exp graph \u2014 NOT reduced-forward",
+  "explanation": "older quality measurements (pre-integration) used reduced/partial forward paths or offline operator prototypes; PR67 regression drives complete model forward with real memory objects, recurrent state, MoE routing, indexer selection and output logits in llama.cpp runtime; remaining gap is not execution completeness but model realism: random 2-layer synthetic weights vs real 40-layer teacher"
+ },
+ "patch_layering_matrix": {
+  "layers": [
+   {
+    "layer": "pristine base",
+    "ref": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+    "description": "unmodified pinned llama.cpp"
+   },
+   {
+    "layer": "integration full patch (coordinator PR65)",
+    "contains": "compact QSA arenas/memory objects/lazy expert streaming/CUDA screens/scan attribution \u2014 base integration tree state"
+   },
+   {
+    "layer": "PR67 incremental",
+    "sha256": "d47e8d5dc6d834e8d4dfd25a02e92693e74ce8ab1321bf45d42337c3b82a60cb",
+    "size_bytes": 89626,
+    "applies_on": "integration full patch",
+    "contains": "packed qsa select+attention ops, rollback probe+rollback_max API, concurrent harness, regression additions"
+   },
+   {
+    "layer": "PR67 full",
+    "sha256": "5ee8b77628f612210f6cf1d0b09dec49765e30dda8573b557542cab5efaba8a8",
+    "size_bytes": 258672,
+    "applies_on": "pristine 59b7165 directly (self-sufficient, verified endtoend_reproduction.json PASS)"
+   }
+  ],
+  "windows_vulkan_reproduction": "apply full patch to pristine 59b7165, build with -DGGML_VULKAN=ON on Windows; patch is platform-neutral C++ except Linux-only RSS probe reads in tests (guarded); Vulkan backend correctness NOT validated anywhere yet \u2014 no CUDA/Vulkan toolchain on worker VM; coordinator CUDA screens exist for integration tree only",
+  "abi_rebuild_required": "after applying patch over any tree with prior build artifacts: full rebuild of all test binaries required (llama_memory_i vtable extended) \u2014 incremental builds of only some binaries segfault",
+  "quantization_recipe": "llama-quantize --tensor-type norm*=F32 required for qwen4exp"
+ },
+ "status": "PASS_COVERAGE_AUDIT_NOT_QUALITY_PROOF"
+}

@@ -1,0 +1,66 @@
+diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
+index 694976b..0d704da 100644
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -358,13 +358,21 @@ void llama_model_qwen4exp::load_arch_tensors(llama_model_loader & ml) {
+             return;
+         }
+ 
++        // the NextN/MTP block is a single layer whose experts are small enough to keep resident;
++        // streaming them would re-read the full ~expert set on every draft step, so only trunk
++        // layers (il < n_layer) are marked external
++        const bool mtp_block = il >= (int) hparams.n_layer();
++        const int  esf       = mtp_block ? 0 : expert_stream_flags;
++
+         layer.ffn_gate_inp  = create_tensor(tn(LLM_TENSOR_FFN_GATE_INP,  "weight", il), { n_embd, n_expert }, flags);
+-        layer.ffn_down_exps = create_tensor(tn(LLM_TENSOR_FFN_DOWN_EXPS, "weight", il), { n_ff_exp, n_embd, n_expert }, flags | expert_stream_flags);
+-        create_tensor_gate_up_exps(layer, il, n_embd, n_ff_exp, n_expert, flags | expert_stream_flags);
+-        register_streamed_expert(layer.ffn_down_exps);
+-        register_streamed_expert(layer.ffn_gate_up_exps);
+-        register_streamed_expert(layer.ffn_gate_exps);
+-        register_streamed_expert(layer.ffn_up_exps);
++        layer.ffn_down_exps = create_tensor(tn(LLM_TENSOR_FFN_DOWN_EXPS, "weight", il), { n_ff_exp, n_embd, n_expert }, flags | esf);
++        create_tensor_gate_up_exps(layer, il, n_embd, n_ff_exp, n_expert, flags | esf);
++        if (!mtp_block) {
++            register_streamed_expert(layer.ffn_down_exps);
++            register_streamed_expert(layer.ffn_gate_up_exps);
++            register_streamed_expert(layer.ffn_gate_exps);
++            register_streamed_expert(layer.ffn_up_exps);
++        }
+ 
+         layer.ffn_gate_inp_shexp = create_tensor(tn(LLM_TENSOR_FFN_GATE_INP_SHEXP, "weight", il), { n_embd }, flags);
+         layer.ffn_gate_shexp     = create_tensor(tn(LLM_TENSOR_FFN_GATE_SHEXP,     "weight", il), { n_embd, n_ff_shexp }, flags);
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 929bb0a..25e2611 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -605,7 +605,28 @@ llama_context::llama_context(
+         }
+ 
+         if (!model.expert_sources.empty() && cparams.moe_cache_size == 0) {
+-            throw std::runtime_error("streamed MoE experts require a nonzero MoE cache size");
++            // an MTP draft context uses only the NextN layers; zero cache is allowed exactly when no
++            // streamed expert source belongs to that layer set (resident MTP experts). anything else
++            // keeps failing closed
++            bool permitted = false;
++            if (cparams.ctx_type == LLAMA_CONTEXT_TYPE_MTP) {
++                permitted = true;
++                for (const auto & es : model.expert_sources) {
++                    const char * name = es.first.c_str();
++                    if (strncmp(name, "blk.", 4) != 0) {
++                        continue;
++                    }
++                    char * end = nullptr;
++                    const long il = strtol(name + 4, &end, 10);
++                    if (end != name + 4 && il >= (long) model.hparams.n_layer()) {
++                        permitted = false;
++                        break;
++                    }
++                }
++            }
++            if (!permitted) {
++                throw std::runtime_error("streamed MoE experts require a nonzero MoE cache size");
++            }
+         }
+         if (cparams.moe_cache_size > 0) {
+             moe_cache = std::make_unique<llama_moe_cache>(model, model.no_alloc(), backend_ptrs, backend_buft, cparams.moe_cache_size, cparams.moe_cache_cpu_share);

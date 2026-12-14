@@ -1,0 +1,53 @@
+{
+  "schema": "qwen4boom.capture-injection-validation.v1",
+  "created_utc": "2026-12-12T21:03:37Z",
+  "status": "HARNESS_VALIDATED_BIT_EXACT_ZERO_CONTROL_AND_RANDOM_MUTATION_CONTROL_NOT_QUALITY_CLAIM",
+  "validation": {
+    "zero_adapter_logit_file_sha256_exactly_equal_to_baseline": true,
+    "baseline_qlog_sha256": "7ac820277b5843c34ba7a80f84568a25101c8444c5218db147d438011dd5d6ff",
+    "zero_qlog_sha256": "7ac820277b5843c34ba7a80f84568a25101c8444c5218db147d438011dd5d6ff",
+    "random_qlog_sha256": "afe15261df5c1c80f9208ff1e8495acbdf64237ce640e9ccf48c6b3f6d0b4f10",
+    "random_adapter_logit_logprob_delta": {
+      "max_abs": 0.23276519775390625,
+      "rms": 0.005961422808468342,
+      "mean_abs": 0.0017631773371249437,
+      "top1_same_fraction": 1.0
+    },
+    "zero_adapter_logit_logprob_delta": {
+      "max_abs": 0.0,
+      "rms": 0.0,
+      "mean_abs": 0.0,
+      "top1_same_fraction": 1.0
+    },
+    "smoke_ppl": {
+      "baseline": 1.3303,
+      "zero": 1.3303,
+      "random": 1.3317
+    },
+    "aligned_export": {
+      "rows": 63,
+      "hidden_shape": [
+        63,
+        2048
+      ],
+      "n_vocab": 248320,
+      "target_ppl_from_quantized_logits": 1.3302472226507163
+    }
+  },
+  "commands": {
+    "capture": "QWEN_CAPTURE_DIR=<dir> QWEN_CAPTURE_NAMES=result_norm QWEN_ADAPTER_FILE=<adapter.qadp> llama-perplexity -m <gguf> -f capture_smoke_input.txt --ctx-size 128 --batch-size 128 --ubatch-size 128 --chunks 1 -t 16 --threads-batch 16 --save-all-logits <out.qlog>",
+    "export": "python3 runtime/boom_final/tools/export_capture_npz.py --qcap <result_norm.qcap> --qlog <logits.qlog> --out <aligned.npz>"
+  },
+  "artifacts": {
+    "capture_hook_patch": "runtime/boom_final/patches/llama-perplexity-capture-injection-hook.patch",
+    "adapter_exporter": "runtime/boom_final/tools/export_lowrank_adapter.py",
+    "qcap_inspector": "runtime/boom_final/tools/inspect_qcap.py",
+    "capture_exporter": "runtime/boom_final/tools/export_capture_npz.py",
+    "compressed_baseline_qlog_gz_sha256": "88a46fa6cf49f5183f1a088d477052cbc1c5ba981292dfdaa6abe0e20af095bc",
+    "compressed_random_qlog_gz_sha256": "72641325b3c9063e33f2f15220bf8e3aeb8553f6827a71397424f4c4f0f84924",
+    "aligned_capture_npz_sha256": "2a12e7ad32144d771daf8c00b4d47faa7f932b388b8366eb9c1d4d2acaf61c7e",
+    "zero_adapter_sha256": "a965702df800e0f808626939c31c731582567eeb02c802cd4f0f4b0686b0f0dd",
+    "random_adapter_sha256": "bffe4772c5b48fd0311a27a4e6544bd4276996e03dce8a9d901314e57dd9f4d5"
+  },
+  "boundary": "Smoke uses a repetitive 128-token CPU-only input on T4 cloud VM. It verifies tensor capture, token/logit alignment and mutation plumbing only; no teacher, downstream quality, RX570 speed or strict-gate claim."
+}

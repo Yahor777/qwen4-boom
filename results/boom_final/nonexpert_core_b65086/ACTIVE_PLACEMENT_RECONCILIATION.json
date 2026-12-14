@@ -1,0 +1,59 @@
+{
+  "schema": "qwen4boom.active-placement-reconciliation.v1",
+  "created_utc": "2026-12-13T07:00:14Z",
+  "status": "RECONCILED_STATIC_GGUF_AND_RUNTIME_PLACEMENT_NOT_TARGET_MEASUREMENT",
+  "inputs": {
+    "coordinator_static_gguf": "results/boom_final/nonexpert_core_b65086/ACTIVE_GGUF_BYTES_EXACT.json",
+    "devin4_runtime_placement": "results/boom_final/active_placement_ledger/q3d6_final_active_placement_ledger.json"
+  },
+  "exact_reconciliation": {
+    "output_head_plus_global_other_bytes": 354123776,
+    "devin4_output_head_category_bytes": 354123776,
+    "layer_dense_plus_shared_expert_bytes": 1296929280,
+    "devin4_layer_dense_category_bytes": 1296929280,
+    "router_layer_other_bytes": 84213760,
+    "ple_dense_projection_bytes": 42106880,
+    "vulkan0_resident_nonrouted_active_bytes_per_token": 1777373696,
+    "routed_expert_active_logical_bytes_per_token": 432537600,
+    "token_embedding_row_logical_bytes_per_token": 1152,
+    "total_logical_active_bytes_per_token": 2209912448,
+    "coordinator_prior_total_including_ple_logical316_8": 2209911612.8,
+    "difference_explained": "coordinator prior total included 316.8 B/token packed-PLE logical lookup but omitted 1152 B/token token-embedding row; net difference 835.2 B/token"
+  },
+  "scan_rates_at_100_tokens_per_second_gb_s": {
+    "total_logical_active": 220.9912448,
+    "nonrouted_dense_only": 177.7373696,
+    "routed_experts_only": 43.25376
+  },
+  "rx570_bandwidth_reduction_targets": {
+    "rx570_theoretical_gb_s": 224.0,
+    "target_70pct_gb_s": 156.79999999999998,
+    "target_50pct_gb_s": 112.0,
+    "total_active_reduction_needed_bytes_per_token": {
+      "70pct": 641912448.0000002,
+      "50pct": 1089912448.0
+    },
+    "nonrouted_dense_reduction_needed_bytes_per_token": {
+      "70pct": 209373696.00000024,
+      "50pct": 657373696.0
+    },
+    "caveat": "reductions to the full 70/50% theoretical bandwidth targets leave zero allowance for attention retrieval, PLE, activations, PCIe or driver overhead; practical strict target must be lower",
+    "allowed_active_bytes_per_token_at_100tps_70pct": 1567999999.9999998,
+    "allowed_active_bytes_per_token_at_100tps_50pct": 1120000000.0
+  },
+  "compression_leverage": {
+    "output_head_plus_global_share_of_nonrouted": 0.19923991043468217,
+    "output_head_plus_global_bytes": 354123776,
+    "layer_dense_plus_shared_bytes": 1296929280,
+    "router_bytes": 84213760,
+    "ple_projection_bytes": 42106880,
+    "interpretation": "output head is about 19.9% of exact nonrouted active scan; compressing it is materially relevant to the 209MB/token dense reduction needed for a zero-overhead 70%-RX570 scan target, but cannot solve the total gate alone"
+  },
+  "placement": {
+    "vulkan0_resident_model_buffer_bytes": 1777373696,
+    "vulkan_host_embedding_buffer_bytes": 286064640,
+    "cpu_mapped_packed_ple_bytes": 3232072536,
+    "external_streamed_expert_resident_package_bytes": 13841203200,
+    "pcie_implication": "nonrouted dense active weights must remain device-resident or be radically reduced/reused; streaming 1,777,373,696 B/token (1.655 GiB/token, 177.7 GB/s decimal at 100 tok/s) over PCIe per token is impossible"
+  }
+}

@@ -1,0 +1,4432 @@
+{
+  "schema": "qwen4boom.joint-constraint-solver.v1",
+  "created_utc": "2026-12-13T09:53:23Z",
+  "status": "OWNER_GRID_REPRODUCED_ARITHMETIC_ONLY__NO_QUALITY_OR_HARDWARE_PROOF",
+  "constants": {
+    "core_active_bytes": 1777373696,
+    "inactive_bytes": 297066656,
+    "ple_bytes": 3232072536,
+    "vision_bytes": 614194528,
+    "ple_index_bytes": 64001432,
+    "ssm_bytes_per_seq_conservative": 66165146,
+    "reserve_bytes_per_device": 268435456,
+    "ram_cap_bytes": 2147483648,
+    "vram_cap_bytes": 3221225472,
+    "package_cap_bytes": 20000000000,
+    "time_gate_ns": 10000000
+  },
+  "grid": {
+    "core_pct": [
+      40,
+      45,
+      50,
+      55,
+      60,
+      70,
+      80,
+      100
+    ],
+    "banks": [
+      4,
+      8,
+      16,
+      32
+    ],
+    "widths": [
+      128,
+      256,
+      512
+    ],
+    "topks_rule": "[1,2,4,8] <= bank",
+    "expert_block32_bytes": [
+      10,
+      18,
+      34
+    ],
+    "kv_owners": [
+      1,
+      2,
+      5,
+      10
+    ],
+    "cache_block32_bytes": [
+      18,
+      34,
+      64
+    ],
+    "ring": [
+      false,
+      true
+    ],
+    "ssm_gpu": [
+      false,
+      true
+    ],
+    "profiles": {
+      "ideal_scan_only": [
+        224000000000,
+        50000000000,
+        0
+      ],
+      "70pct_2ms_other": [
+        156800000000,
+        40000000000,
+        2000000
+      ],
+      "60pct_2ms_other": [
+        134400000000,
+        40000000000,
+        2000000
+      ],
+      "70pct_8ms_other": [
+        156800000000,
+        40000000000,
+        8000000
+      ]
+    }
+  },
+  "expected_owner_counts": {
+    "total_configurations": 155520,
+    "memory_primary_pass_count": 2986,
+    "scan_pass_counts_conditioned_on_memory_primary": {
+      "ideal_scan_only": 2557,
+      "70pct_2ms_other": 155,
+      "60pct_2ms_other": 15,
+      "70pct_8ms_other": 0
+    },
+    "ten_x_1mi_ideal_scan_pass_count": 0
+  },
+  "observed_counts": {
+    "total_configurations": 155520,
+    "memory_primary_pass_count": 2986,
+    "scan_pass_counts_conditioned_on_memory_primary": {
+      "ideal_scan_only": 2557,
+      "70pct_2ms_other": 155,
+      "60pct_2ms_other": 15,
+      "70pct_8ms_other": 0
+    },
+    "ten_x_1mi_memory_pass_count": 0,
+    "ten_x_1mi_ideal_scan_pass_count": 0
+  },
+  "witness_only": {
+    "core_pct": 50,
+    "bank": 16,
+    "width": 128,
+    "top_k": 1,
+    "expert_block32_bytes": 18,
+    "kv_owners": 1,
+    "kv_block32_bytes": 18,
+    "index_block32_bytes": 18,
+    "ring": true,
+    "ssm_gpu": true,
+    "core_bytes": 888686848,
+    "bank_bytes": 283115520,
+    "active_expert_scan_bytes": 17694720,
+    "aux_bytes": 7865600,
+    "package_bytes": 5323001688,
+    "package_pass": true,
+    "scenarios": {
+      "10x128Ki": {
+        "n_seq": 10,
+        "context": 131072,
+        "raw_index_rows": 128,
+        "kv_bytes": 754974720,
+        "index_bytes": 237780000,
+        "ssm_bytes": 661651460,
+        "gpu_resident_bytes": 3102509604,
+        "host_resident_bytes": 1243698072,
+        "memory_pass": true,
+        "gpu_scan_bytes_per_output": 1082079076,
+        "host_scan_bytes_per_output": 0
+      },
+      "1x1Mi": {
+        "n_seq": 1,
+        "context": 1048576,
+        "raw_index_rows": 128,
+        "kv_bytes": 603979776,
+        "index_bytes": 188928720,
+        "ssm_bytes": 66165146,
+        "gpu_resident_bytes": 2307177066,
+        "host_resident_bytes": 1243698072,
+        "memory_pass": true,
+        "gpu_scan_bytes_per_output": 1247229796,
+        "host_scan_bytes_per_output": 0
+      },
+      "10x1Mi": {
+        "n_seq": 10,
+        "context": 1048576,
+        "raw_index_rows": 128,
+        "kv_bytes": 6039797760,
+        "index_bytes": 1889287200,
+        "ssm_bytes": 661651460,
+        "gpu_resident_bytes": 10038839844,
+        "host_resident_bytes": 1243698072,
+        "memory_pass": false,
+        "gpu_scan_bytes_per_output": 1247229796,
+        "host_scan_bytes_per_output": 0
+      }
+    },
+    "witness_only": true,
+    "times_ns": {
+      "10x128Ki": 8901015,
+      "1x1Mi": 9954272
+    }
+  },
+  "survivor_configs": {
+    "70pct_2ms_other": [
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4899503359,
+        "memory_10x128Ki": {
+          "gpu": 2679011275,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1883678737,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7704786,
+          "1x1Mi": 8758043
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4899503359,
+        "memory_10x128Ki": {
+          "gpu": 2890371275,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2051615377,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7839068,
+          "1x1Mi": 9828553
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4899503359,
+        "memory_10x128Ki": {
+          "gpu": 2679011275,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1883678737,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7767480,
+          "1x1Mi": 8820737
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4899503359,
+        "memory_10x128Ki": {
+          "gpu": 2890371275,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2051615377,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7901761,
+          "1x1Mi": 9891247
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4899503359,
+        "memory_10x128Ki": {
+          "gpu": 2679011275,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1883678737,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7892868,
+          "1x1Mi": 8946125
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4939480639,
+        "memory_10x128Ki": {
+          "gpu": 2718988555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1923656017,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7708968,
+          "1x1Mi": 8762225
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4939480639,
+        "memory_10x128Ki": {
+          "gpu": 2930348555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2091592657,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7843249,
+          "1x1Mi": 9832735
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4939480639,
+        "memory_10x128Ki": {
+          "gpu": 2718988555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1923656017,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7771661,
+          "1x1Mi": 8824919
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4939480639,
+        "memory_10x128Ki": {
+          "gpu": 2930348555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2091592657,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7905943,
+          "1x1Mi": 9895429
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4939480639,
+        "memory_10x128Ki": {
+          "gpu": 2718988555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1923656017,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7897049,
+          "1x1Mi": 8950306
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 8,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4939480639,
+        "memory_10x128Ki": {
+          "gpu": 2718988555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1923656017,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8147825,
+          "1x1Mi": 9201082
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5019435199,
+        "memory_10x128Ki": {
+          "gpu": 2798943115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2003610577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7717331,
+          "1x1Mi": 8770588
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5019435199,
+        "memory_10x128Ki": {
+          "gpu": 3010303115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2171547217,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7851612,
+          "1x1Mi": 9841098
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5019435199,
+        "memory_10x128Ki": {
+          "gpu": 2798943115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2003610577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7780025,
+          "1x1Mi": 8833282
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5019435199,
+        "memory_10x128Ki": {
+          "gpu": 3010303115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2171547217,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7914306,
+          "1x1Mi": 9903792
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5019435199,
+        "memory_10x128Ki": {
+          "gpu": 2798943115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2003610577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7905412,
+          "1x1Mi": 8958670
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 8,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5019435199,
+        "memory_10x128Ki": {
+          "gpu": 2798943115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2003610577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8156188,
+          "1x1Mi": 9209445
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 32,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5179344319,
+        "memory_10x128Ki": {
+          "gpu": 2958852235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2163519697,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7734057,
+          "1x1Mi": 8787314
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 32,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5179344319,
+        "memory_10x128Ki": {
+          "gpu": 3170212235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2331456337,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7868339,
+          "1x1Mi": 9857825
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 32,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5179344319,
+        "memory_10x128Ki": {
+          "gpu": 2958852235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2163519697,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7796751,
+          "1x1Mi": 8850008
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 32,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5179344319,
+        "memory_10x128Ki": {
+          "gpu": 3170212235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2331456337,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7931033,
+          "1x1Mi": 9920519
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 32,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5179344319,
+        "memory_10x128Ki": {
+          "gpu": 2958852235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2163519697,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7922139,
+          "1x1Mi": 8975396
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 32,
+        "width": 128,
+        "top_k": 8,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5179344319,
+        "memory_10x128Ki": {
+          "gpu": 2958852235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2163519697,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8172914,
+          "1x1Mi": 9226172
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4930960639,
+        "memory_10x128Ki": {
+          "gpu": 2710468555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1915136017,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7754941,
+          "1x1Mi": 8808198
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4930960639,
+        "memory_10x128Ki": {
+          "gpu": 2921828555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2083072657,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7889223,
+          "1x1Mi": 9878708
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4930960639,
+        "memory_10x128Ki": {
+          "gpu": 2710468555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1915136017,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7867790,
+          "1x1Mi": 8921047
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4930960639,
+        "memory_10x128Ki": {
+          "gpu": 2921828555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2083072657,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8002072,
+          "1x1Mi": 9991557
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4930960639,
+        "memory_10x128Ki": {
+          "gpu": 2710468555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1915136017,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8093488,
+          "1x1Mi": 9146745
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5002395199,
+        "memory_10x128Ki": {
+          "gpu": 2781903115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1986570577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7759123,
+          "1x1Mi": 8812380
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5002395199,
+        "memory_10x128Ki": {
+          "gpu": 2993263115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2154507217,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7893404,
+          "1x1Mi": 9882890
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5002395199,
+        "memory_10x128Ki": {
+          "gpu": 2781903115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1986570577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7871972,
+          "1x1Mi": 8925229
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5002395199,
+        "memory_10x128Ki": {
+          "gpu": 2993263115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2154507217,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8006253,
+          "1x1Mi": 9995739
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5002395199,
+        "memory_10x128Ki": {
+          "gpu": 2781903115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1986570577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8097670,
+          "1x1Mi": 9150927
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 8,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5002395199,
+        "memory_10x128Ki": {
+          "gpu": 2781903115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1986570577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8549065,
+          "1x1Mi": 9602323
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5145264319,
+        "memory_10x128Ki": {
+          "gpu": 2924772235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2129439697,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7767486,
+          "1x1Mi": 8820743
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5145264319,
+        "memory_10x128Ki": {
+          "gpu": 3136132235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2297376337,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7901768,
+          "1x1Mi": 9891253
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5145264319,
+        "memory_10x128Ki": {
+          "gpu": 2924772235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2129439697,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7880335,
+          "1x1Mi": 8933592
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5145264319,
+        "memory_10x128Ki": {
+          "gpu": 2924772235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2129439697,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8106033,
+          "1x1Mi": 9159290
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 8,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5145264319,
+        "memory_10x128Ki": {
+          "gpu": 2924772235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2129439697,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8557429,
+          "1x1Mi": 9610686
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 32,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5431002559,
+        "memory_10x128Ki": {
+          "gpu": 3210510475,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2415177937,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7784212,
+          "1x1Mi": 8837470
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 32,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5431002559,
+        "memory_10x128Ki": {
+          "gpu": 3210510475,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2415177937,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7897061,
+          "1x1Mi": 8950319
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 32,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5431002559,
+        "memory_10x128Ki": {
+          "gpu": 3210510475,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2415177937,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8122759,
+          "1x1Mi": 9176016
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 32,
+        "width": 128,
+        "top_k": 8,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5431002559,
+        "memory_10x128Ki": {
+          "gpu": 3210510475,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2415177937,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8574155,
+          "1x1Mi": 9627412
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4993875199,
+        "memory_10x128Ki": {
+          "gpu": 2773383115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1978050577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7855251,
+          "1x1Mi": 8908508
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4993875199,
+        "memory_10x128Ki": {
+          "gpu": 2984743115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2145987217,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7989533,
+          "1x1Mi": 9979019
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4993875199,
+        "memory_10x128Ki": {
+          "gpu": 2773383115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1978050577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8068410,
+          "1x1Mi": 9121668
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4993875199,
+        "memory_10x128Ki": {
+          "gpu": 2773383115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1978050577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8494729,
+          "1x1Mi": 9547986
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5128224319,
+        "memory_10x128Ki": {
+          "gpu": 2907732235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2112399697,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7859433,
+          "1x1Mi": 8912690
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5128224319,
+        "memory_10x128Ki": {
+          "gpu": 3119092235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2280336337,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7993714,
+          "1x1Mi": 9983200
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5128224319,
+        "memory_10x128Ki": {
+          "gpu": 2907732235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2112399697,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8072592,
+          "1x1Mi": 9125849
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5128224319,
+        "memory_10x128Ki": {
+          "gpu": 2907732235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2112399697,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8498910,
+          "1x1Mi": 9552168
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5396922559,
+        "memory_10x128Ki": {
+          "gpu": 3176430475,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2381097937,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7867796,
+          "1x1Mi": 8921053
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5396922559,
+        "memory_10x128Ki": {
+          "gpu": 3176430475,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2381097937,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8080955,
+          "1x1Mi": 9134212
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5396922559,
+        "memory_10x128Ki": {
+          "gpu": 3176430475,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2381097937,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8507274,
+          "1x1Mi": 9560531
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4938824959,
+        "memory_10x128Ki": {
+          "gpu": 2718332875,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1923000337,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7767480,
+          "1x1Mi": 8820737
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4938824959,
+        "memory_10x128Ki": {
+          "gpu": 2929692875,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2090936977,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7901761,
+          "1x1Mi": 9891247
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 256,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4938824959,
+        "memory_10x128Ki": {
+          "gpu": 2718332875,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1923000337,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7892868,
+          "1x1Mi": 8946125
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 256,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4938824959,
+        "memory_10x128Ki": {
+          "gpu": 2718332875,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1923000337,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8143643,
+          "1x1Mi": 9196900
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5018123839,
+        "memory_10x128Ki": {
+          "gpu": 2797631755,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2002299217,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7771661,
+          "1x1Mi": 8824919
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5018123839,
+        "memory_10x128Ki": {
+          "gpu": 3008991755,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2170235857,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7905943,
+          "1x1Mi": 9895429
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 256,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5018123839,
+        "memory_10x128Ki": {
+          "gpu": 2797631755,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2002299217,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7897049,
+          "1x1Mi": 8950306
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 256,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5018123839,
+        "memory_10x128Ki": {
+          "gpu": 2797631755,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2002299217,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8147825,
+          "1x1Mi": 9201082
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 256,
+        "top_k": 8,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5018123839,
+        "memory_10x128Ki": {
+          "gpu": 2797631755,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2002299217,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8649376,
+          "1x1Mi": 9702633
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5176721599,
+        "memory_10x128Ki": {
+          "gpu": 2956229515,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2160896977,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7780025,
+          "1x1Mi": 8833282
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5176721599,
+        "memory_10x128Ki": {
+          "gpu": 3167589515,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2328833617,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7914306,
+          "1x1Mi": 9903792
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 256,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5176721599,
+        "memory_10x128Ki": {
+          "gpu": 2956229515,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2160896977,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7905412,
+          "1x1Mi": 8958670
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 256,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5176721599,
+        "memory_10x128Ki": {
+          "gpu": 2956229515,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2160896977,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8156188,
+          "1x1Mi": 9209445
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 256,
+        "top_k": 8,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5176721599,
+        "memory_10x128Ki": {
+          "gpu": 2956229515,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2160896977,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8657739,
+          "1x1Mi": 9710996
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5001739519,
+        "memory_10x128Ki": {
+          "gpu": 2781247435,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1985914897,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7867790,
+          "1x1Mi": 8921047
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5001739519,
+        "memory_10x128Ki": {
+          "gpu": 2992607435,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2153851537,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8002072,
+          "1x1Mi": 9991557
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 256,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5001739519,
+        "memory_10x128Ki": {
+          "gpu": 2781247435,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1985914897,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8093488,
+          "1x1Mi": 9146745
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 256,
+        "top_k": 4,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5001739519,
+        "memory_10x128Ki": {
+          "gpu": 2781247435,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1985914897,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8544884,
+          "1x1Mi": 9598141
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5143952959,
+        "memory_10x128Ki": {
+          "gpu": 2923460875,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2128128337,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7871972,
+          "1x1Mi": 8925229
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 34,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5143952959,
+        "memory_10x128Ki": {
+          "gpu": 3134820875,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2296064977,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8006253,
+          "1x1Mi": 9995739
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 256,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5143952959,
+        "memory_10x128Ki": {
+          "gpu": 2923460875,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2128128337,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8097670,
+          "1x1Mi": 9150927
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 256,
+        "top_k": 4,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5143952959,
+        "memory_10x128Ki": {
+          "gpu": 2923460875,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2128128337,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8549065,
+          "1x1Mi": 9602323
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5428379839,
+        "memory_10x128Ki": {
+          "gpu": 3207887755,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2412555217,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7880335,
+          "1x1Mi": 8933592
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 256,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5428379839,
+        "memory_10x128Ki": {
+          "gpu": 3207887755,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2412555217,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8106033,
+          "1x1Mi": 9159290
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 256,
+        "top_k": 4,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5428379839,
+        "memory_10x128Ki": {
+          "gpu": 3207887755,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2412555217,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8557429,
+          "1x1Mi": 9610686
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5127568639,
+        "memory_10x128Ki": {
+          "gpu": 2907076555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2111744017,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8068410,
+          "1x1Mi": 9121668
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 256,
+        "top_k": 2,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5127568639,
+        "memory_10x128Ki": {
+          "gpu": 2907076555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2111744017,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8494729,
+          "1x1Mi": 9547986
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5395611199,
+        "memory_10x128Ki": {
+          "gpu": 3175119115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2379786577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8072592,
+          "1x1Mi": 9125849
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 256,
+        "top_k": 2,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5395611199,
+        "memory_10x128Ki": {
+          "gpu": 3175119115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2379786577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8498910,
+          "1x1Mi": 9552168
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 512,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5017468159,
+        "memory_10x128Ki": {
+          "gpu": 2796976075,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2001643537,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7892868,
+          "1x1Mi": 8946125
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 512,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5017468159,
+        "memory_10x128Ki": {
+          "gpu": 2796976075,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2001643537,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8143643,
+          "1x1Mi": 9196900
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 512,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5017468159,
+        "memory_10x128Ki": {
+          "gpu": 2796976075,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2001643537,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8645194,
+          "1x1Mi": 9698451
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 512,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5175410239,
+        "memory_10x128Ki": {
+          "gpu": 2954918155,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2159585617,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 7897049,
+          "1x1Mi": 8950306
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 512,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5175410239,
+        "memory_10x128Ki": {
+          "gpu": 2954918155,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2159585617,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8147825,
+          "1x1Mi": 9201082
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 512,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5175410239,
+        "memory_10x128Ki": {
+          "gpu": 2954918155,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2159585617,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8649376,
+          "1x1Mi": 9702633
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 512,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5143297279,
+        "memory_10x128Ki": {
+          "gpu": 2922805195,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2127472657,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8093488,
+          "1x1Mi": 9146745
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 512,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5143297279,
+        "memory_10x128Ki": {
+          "gpu": 2922805195,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2127472657,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8544884,
+          "1x1Mi": 9598141
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 512,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5427068479,
+        "memory_10x128Ki": {
+          "gpu": 3206576395,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2411243857,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8097670,
+          "1x1Mi": 9150927
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 512,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5427068479,
+        "memory_10x128Ki": {
+          "gpu": 3206576395,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2411243857,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8549065,
+          "1x1Mi": 9602323
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 512,
+        "top_k": 1,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5394955519,
+        "memory_10x128Ki": {
+          "gpu": 3174463435,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2379130897,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8494729,
+          "1x1Mi": 9547986
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4988372044,
+        "memory_10x128Ki": {
+          "gpu": 2767879960,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1972547422,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8271550,
+          "1x1Mi": 9324808
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4988372044,
+        "memory_10x128Ki": {
+          "gpu": 2767879960,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1972547422,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8334244,
+          "1x1Mi": 9387501
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4988372044,
+        "memory_10x128Ki": {
+          "gpu": 2767879960,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1972547422,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8459632,
+          "1x1Mi": 9512889
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5028349324,
+        "memory_10x128Ki": {
+          "gpu": 2807857240,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2012524702,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8275732,
+          "1x1Mi": 9328989
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5028349324,
+        "memory_10x128Ki": {
+          "gpu": 2807857240,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2012524702,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8338426,
+          "1x1Mi": 9391683
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5028349324,
+        "memory_10x128Ki": {
+          "gpu": 2807857240,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2012524702,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8463814,
+          "1x1Mi": 9517071
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 128,
+        "top_k": 8,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5028349324,
+        "memory_10x128Ki": {
+          "gpu": 2807857240,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2012524702,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8714589,
+          "1x1Mi": 9767846
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 16,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5108303884,
+        "memory_10x128Ki": {
+          "gpu": 2887811800,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2092479262,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8284095,
+          "1x1Mi": 9337352
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 16,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5108303884,
+        "memory_10x128Ki": {
+          "gpu": 2887811800,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2092479262,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8346789,
+          "1x1Mi": 9400046
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 16,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5108303884,
+        "memory_10x128Ki": {
+          "gpu": 2887811800,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2092479262,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8472177,
+          "1x1Mi": 9525434
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 16,
+        "width": 128,
+        "top_k": 8,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5108303884,
+        "memory_10x128Ki": {
+          "gpu": 2887811800,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2092479262,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8722952,
+          "1x1Mi": 9776210
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 32,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5268213004,
+        "memory_10x128Ki": {
+          "gpu": 3047720920,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2252388382,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8300822,
+          "1x1Mi": 9354079
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 32,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5268213004,
+        "memory_10x128Ki": {
+          "gpu": 3047720920,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2252388382,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8363516,
+          "1x1Mi": 9416773
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 32,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5268213004,
+        "memory_10x128Ki": {
+          "gpu": 3047720920,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2252388382,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8488904,
+          "1x1Mi": 9542161
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 32,
+        "width": 128,
+        "top_k": 8,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5268213004,
+        "memory_10x128Ki": {
+          "gpu": 3047720920,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2252388382,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8739679,
+          "1x1Mi": 9792936
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5019829324,
+        "memory_10x128Ki": {
+          "gpu": 2799337240,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2004004702,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8321706,
+          "1x1Mi": 9374963
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5019829324,
+        "memory_10x128Ki": {
+          "gpu": 2799337240,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2004004702,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8434555,
+          "1x1Mi": 9487812
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5019829324,
+        "memory_10x128Ki": {
+          "gpu": 2799337240,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2004004702,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8660252,
+          "1x1Mi": 9713510
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5091263884,
+        "memory_10x128Ki": {
+          "gpu": 2870771800,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2075439262,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8325887,
+          "1x1Mi": 9379144
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5091263884,
+        "memory_10x128Ki": {
+          "gpu": 2870771800,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2075439262,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8438736,
+          "1x1Mi": 9491993
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5091263884,
+        "memory_10x128Ki": {
+          "gpu": 2870771800,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2075439262,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8664434,
+          "1x1Mi": 9717691
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 16,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5234133004,
+        "memory_10x128Ki": {
+          "gpu": 3013640920,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2218308382,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8334250,
+          "1x1Mi": 9387508
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 16,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5234133004,
+        "memory_10x128Ki": {
+          "gpu": 3013640920,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2218308382,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8447099,
+          "1x1Mi": 9500357
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 16,
+        "width": 128,
+        "top_k": 4,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5234133004,
+        "memory_10x128Ki": {
+          "gpu": 3013640920,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2218308382,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8672797,
+          "1x1Mi": 9726055
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5082743884,
+        "memory_10x128Ki": {
+          "gpu": 2862251800,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2066919262,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8422016,
+          "1x1Mi": 9475273
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5082743884,
+        "memory_10x128Ki": {
+          "gpu": 2862251800,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2066919262,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8635175,
+          "1x1Mi": 9688432
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5217093004,
+        "memory_10x128Ki": {
+          "gpu": 2996600920,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2201268382,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8426197,
+          "1x1Mi": 9479455
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5217093004,
+        "memory_10x128Ki": {
+          "gpu": 2996600920,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2201268382,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8639357,
+          "1x1Mi": 9692614
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5027693644,
+        "memory_10x128Ki": {
+          "gpu": 2807201560,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2011869022,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8334244,
+          "1x1Mi": 9387501
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 256,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5027693644,
+        "memory_10x128Ki": {
+          "gpu": 2807201560,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2011869022,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8459632,
+          "1x1Mi": 9512889
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 256,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5027693644,
+        "memory_10x128Ki": {
+          "gpu": 2807201560,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2011869022,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8710408,
+          "1x1Mi": 9763665
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5106992524,
+        "memory_10x128Ki": {
+          "gpu": 2886500440,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2091167902,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8338426,
+          "1x1Mi": 9391683
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 256,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5106992524,
+        "memory_10x128Ki": {
+          "gpu": 2886500440,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2091167902,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8463814,
+          "1x1Mi": 9517071
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 256,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5106992524,
+        "memory_10x128Ki": {
+          "gpu": 2886500440,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2091167902,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8714589,
+          "1x1Mi": 9767846
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 16,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5265590284,
+        "memory_10x128Ki": {
+          "gpu": 3045098200,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2249765662,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8346789,
+          "1x1Mi": 9400046
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 16,
+        "width": 256,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5265590284,
+        "memory_10x128Ki": {
+          "gpu": 3045098200,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2249765662,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8472177,
+          "1x1Mi": 9525434
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 16,
+        "width": 256,
+        "top_k": 4,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5265590284,
+        "memory_10x128Ki": {
+          "gpu": 3045098200,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2249765662,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8722952,
+          "1x1Mi": 9776210
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5090608204,
+        "memory_10x128Ki": {
+          "gpu": 2870116120,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2074783582,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8434555,
+          "1x1Mi": 9487812
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 256,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5090608204,
+        "memory_10x128Ki": {
+          "gpu": 2870116120,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2074783582,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8660252,
+          "1x1Mi": 9713510
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5232821644,
+        "memory_10x128Ki": {
+          "gpu": 3012329560,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2216997022,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8438736,
+          "1x1Mi": 9491993
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 256,
+        "top_k": 2,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5232821644,
+        "memory_10x128Ki": {
+          "gpu": 3012329560,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2216997022,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8664434,
+          "1x1Mi": 9717691
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 34,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5216437324,
+        "memory_10x128Ki": {
+          "gpu": 2995945240,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2200612702,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8635175,
+          "1x1Mi": 9688432
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 512,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5106336844,
+        "memory_10x128Ki": {
+          "gpu": 2885844760,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2090512222,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8459632,
+          "1x1Mi": 9512889
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 512,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5106336844,
+        "memory_10x128Ki": {
+          "gpu": 2885844760,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2090512222,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8710408,
+          "1x1Mi": 9763665
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 512,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5264278924,
+        "memory_10x128Ki": {
+          "gpu": 3043786840,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2248454302,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8463814,
+          "1x1Mi": 9517071
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 8,
+        "width": 512,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5264278924,
+        "memory_10x128Ki": {
+          "gpu": 3043786840,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2248454302,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8714589,
+          "1x1Mi": 9767846
+        }
+      },
+      {
+        "core_pct": 45,
+        "bank": 4,
+        "width": 512,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5232165964,
+        "memory_10x128Ki": {
+          "gpu": 3011673880,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2216341342,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8660252,
+          "1x1Mi": 9713510
+        }
+      },
+      {
+        "core_pct": 50,
+        "bank": 4,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5077240728,
+        "memory_10x128Ki": {
+          "gpu": 2856748644,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2061416106,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8838315,
+          "1x1Mi": 9891572
+        }
+      },
+      {
+        "core_pct": 50,
+        "bank": 4,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5077240728,
+        "memory_10x128Ki": {
+          "gpu": 2856748644,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2061416106,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8901009,
+          "1x1Mi": 9954266
+        }
+      },
+      {
+        "core_pct": 50,
+        "bank": 8,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5117218008,
+        "memory_10x128Ki": {
+          "gpu": 2896725924,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2101393386,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8842497,
+          "1x1Mi": 9895754
+        }
+      },
+      {
+        "core_pct": 50,
+        "bank": 8,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5117218008,
+        "memory_10x128Ki": {
+          "gpu": 2896725924,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2101393386,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8905191,
+          "1x1Mi": 9958448
+        }
+      },
+      {
+        "core_pct": 50,
+        "bank": 16,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5197172568,
+        "memory_10x128Ki": {
+          "gpu": 2976680484,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2181347946,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8850860,
+          "1x1Mi": 9904117
+        }
+      },
+      {
+        "core_pct": 50,
+        "bank": 16,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5197172568,
+        "memory_10x128Ki": {
+          "gpu": 2976680484,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2181347946,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8913554,
+          "1x1Mi": 9966811
+        }
+      },
+      {
+        "core_pct": 50,
+        "bank": 32,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5357081688,
+        "memory_10x128Ki": {
+          "gpu": 3136589604,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2341257066,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8867586,
+          "1x1Mi": 9920844
+        }
+      },
+      {
+        "core_pct": 50,
+        "bank": 32,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5357081688,
+        "memory_10x128Ki": {
+          "gpu": 3136589604,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2341257066,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8930280,
+          "1x1Mi": 9983537
+        }
+      },
+      {
+        "core_pct": 50,
+        "bank": 4,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5108698008,
+        "memory_10x128Ki": {
+          "gpu": 2888205924,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2092873386,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8888470,
+          "1x1Mi": 9941727
+        }
+      },
+      {
+        "core_pct": 50,
+        "bank": 8,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5180132568,
+        "memory_10x128Ki": {
+          "gpu": 2959640484,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2164307946,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8892652,
+          "1x1Mi": 9945909
+        }
+      },
+      {
+        "core_pct": 50,
+        "bank": 16,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5323001688,
+        "memory_10x128Ki": {
+          "gpu": 3102509604,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2307177066,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8901015,
+          "1x1Mi": 9954272
+        }
+      },
+      {
+        "core_pct": 50,
+        "bank": 4,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5116562328,
+        "memory_10x128Ki": {
+          "gpu": 2896070244,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2100737706,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8901009,
+          "1x1Mi": 9954266
+        }
+      },
+      {
+        "core_pct": 50,
+        "bank": 8,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5195861208,
+        "memory_10x128Ki": {
+          "gpu": 2975369124,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2180036586,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8905191,
+          "1x1Mi": 9958448
+        }
+      },
+      {
+        "core_pct": 50,
+        "bank": 16,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5354458968,
+        "memory_10x128Ki": {
+          "gpu": 3133966884,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2338634346,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8913554,
+          "1x1Mi": 9966811
+        }
+      }
+    ],
+    "60pct_2ms_other": [
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4899503359,
+        "memory_10x128Ki": {
+          "gpu": 2679011275,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1883678737,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8655583,
+          "1x1Mi": 9884383
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4899503359,
+        "memory_10x128Ki": {
+          "gpu": 2679011275,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1883678737,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8728726,
+          "1x1Mi": 9957526
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4939480639,
+        "memory_10x128Ki": {
+          "gpu": 2718988555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1923656017,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8660462,
+          "1x1Mi": 9889262
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4939480639,
+        "memory_10x128Ki": {
+          "gpu": 2718988555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1923656017,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8733605,
+          "1x1Mi": 9962405
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5019435199,
+        "memory_10x128Ki": {
+          "gpu": 2798943115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2003610577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8670219,
+          "1x1Mi": 9899019
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5019435199,
+        "memory_10x128Ki": {
+          "gpu": 2798943115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2003610577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8743362,
+          "1x1Mi": 9972162
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 32,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5179344319,
+        "memory_10x128Ki": {
+          "gpu": 2958852235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2163519697,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8689733,
+          "1x1Mi": 9918533
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 32,
+        "width": 128,
+        "top_k": 2,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5179344319,
+        "memory_10x128Ki": {
+          "gpu": 2958852235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2163519697,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8762876,
+          "1x1Mi": 9991676
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4930960639,
+        "memory_10x128Ki": {
+          "gpu": 2710468555,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1915136017,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8714098,
+          "1x1Mi": 9942898
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5002395199,
+        "memory_10x128Ki": {
+          "gpu": 2781903115,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1986570577,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8718976,
+          "1x1Mi": 9947776
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5145264319,
+        "memory_10x128Ki": {
+          "gpu": 2924772235,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2129439697,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8728733,
+          "1x1Mi": 9957533
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 32,
+        "width": 128,
+        "top_k": 1,
+        "expert_block32_bytes": 18,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5431002559,
+        "memory_10x128Ki": {
+          "gpu": 3210510475,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2415177937,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8748248,
+          "1x1Mi": 9977048
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 4,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 4938824959,
+        "memory_10x128Ki": {
+          "gpu": 2718332875,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 1923000337,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8728726,
+          "1x1Mi": 9957526
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 8,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5018123839,
+        "memory_10x128Ki": {
+          "gpu": 2797631755,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2002299217,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8733605,
+          "1x1Mi": 9962405
+        }
+      },
+      {
+        "core_pct": 40,
+        "bank": 16,
+        "width": 256,
+        "top_k": 1,
+        "expert_block32_bytes": 10,
+        "kv_owners": 1,
+        "kv_block32_bytes": 18,
+        "index_block32_bytes": 18,
+        "ring": true,
+        "ssm_gpu": true,
+        "package_bytes": 5176721599,
+        "memory_10x128Ki": {
+          "gpu": 2956229515,
+          "host": 1243698072
+        },
+        "memory_1x1Mi": {
+          "gpu": 2160896977,
+          "host": 1243698072
+        },
+        "times_ns": {
+          "10x128Ki": 8743362,
+          "1x1Mi": 9972162
+        }
+      }
+    ]
+  },
+  "boundary": "solver witness arithmetic only. Ring exactness is independently known failing; CLA frozen/cheap adaptation is independently negative. Passing arithmetic is not quality evidence, not model construction evidence, and not permission to train."
+}

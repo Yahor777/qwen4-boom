@@ -1,0 +1,723 @@
+diff --git a/src/llama-mmap.cpp b/src/llama-mmap.cpp
+index 02e4ede7c..3fdfeb534 100644
+--- a/src/llama-mmap.cpp
++++ b/src/llama-mmap.cpp
+@@ -9,6 +9,8 @@
+ #include <stdexcept>
+ #include <cerrno>
+ #include <algorithm>
++#include <atomic>
++#include <limits>
+ 
+ #ifdef __has_include
+     #if __has_include(<unistd.h>)
+@@ -61,6 +63,93 @@ static std::string llama_format_win_err(DWORD err) {
+ }
+ #endif
+ 
++size_t llama_boom_direct_io_stage_bytes() {
++    const char * env = std::getenv("LLAMA_BOOM_IO_STAGE_BYTES");
++    if (env == nullptr || *env == 0) {
++        return LLAMA_DIRECT_IO_BUFFER_SIZE;
++    }
++
++    char * end = nullptr;
++    errno = 0;
++    const unsigned long long value = std::strtoull(env, &end, 10);
++    if (errno != 0 || end == env || *end != 0 || value == 0 || value > 512ull*1024ull*1024ull) {
++        throw std::runtime_error(format("invalid LLAMA_BOOM_IO_STAGE_BYTES='%s' (expected 1..536870912 bytes)", env));
++    }
++    return (size_t) value;
++}
++
++bool llama_boom_direct_io_fail_closed() {
++    const char * env = std::getenv("LLAMA_BOOM_IO_FAIL_CLOSED");
++    if (env == nullptr) {
++        return false;
++    }
++    return std::strcmp(env, "1") == 0 || std::strcmp(env, "true") == 0 || std::strcmp(env, "yes") == 0 || std::strcmp(env, "on") == 0;
++}
++
++static size_t llama_boom_align_up(size_t value, size_t alignment) {
++    return alignment <= 1 ? value : (value + alignment - 1) & ~(alignment - 1);
++}
++
++static void * llama_boom_aligned_alloc(size_t alignment, size_t size) {
++#if defined(_WIN32)
++    return _aligned_malloc(size, alignment);
++#else
++    void * ptr = nullptr;
++    return posix_memalign(&ptr, alignment, size) == 0 ? ptr : nullptr;
++#endif
++}
++
++static void llama_boom_aligned_free(void * ptr) {
++#if defined(_WIN32)
++    _aligned_free(ptr);
++#else
++    free(ptr);
++#endif
++}
++
++struct llama_file_io_counters {
++    std::atomic<uint64_t> logical_read_bytes{0};
++    std::atomic<uint64_t> system_read_request_bytes{0};
++    std::atomic<uint64_t> system_read_returned_bytes{0};
++    std::atomic<uint64_t> read_syscalls{0};
++    std::atomic<uint64_t> direct_read_bytes{0};
++    std::atomic<uint64_t> buffered_read_bytes{0};
++    std::atomic<uint64_t> alignment_padding_bytes{0};
++    std::atomic<uint64_t> fallback_events{0};
++    std::atomic<uint64_t> stage_allocations{0};
++    std::atomic<uint64_t> stage_allocated_peak_bytes{0};
++
++    llama_file_io_stats snapshot() const {
++        llama_file_io_stats res;
++        res.logical_read_bytes         = logical_read_bytes.load();
++        res.system_read_request_bytes  = system_read_request_bytes.load();
++        res.system_read_returned_bytes = system_read_returned_bytes.load();
++        res.read_syscalls              = read_syscalls.load();
++        res.direct_read_bytes          = direct_read_bytes.load();
++        res.buffered_read_bytes        = buffered_read_bytes.load();
++        res.alignment_padding_bytes    = alignment_padding_bytes.load();
++        res.fallback_events            = fallback_events.load();
++        res.stage_allocations          = stage_allocations.load();
++        res.stage_allocated_peak_bytes = stage_allocated_peak_bytes.load();
++        return res;
++    }
++
++    void account_logical(uint64_t bytes) {
++        logical_read_bytes += bytes;
++    }
++
++    void account_syscall(uint64_t requested, uint64_t returned, bool direct) {
++        system_read_request_bytes  += requested;
++        system_read_returned_bytes += returned;
++        read_syscalls              += 1;
++        if (direct) {
++            direct_read_bytes += requested;
++        } else {
++            buffered_read_bytes += requested;
++        }
++    }
++};
++
+ // llama_file
+ 
+ struct llama_file::impl {
+@@ -93,6 +182,10 @@ struct llama_file::impl {
+         if (use_direct_io && std::strcmp(mode, "rb") == 0) {
+             DWORD error = ERROR_SUCCESS;
+             if (!init_direct_io(error)) {
++                if (llama_boom_direct_io_fail_closed()) {
++                    throw std::runtime_error(format("failed to open file '%s' with unbuffered I/O: %s",
++                                                    fname, GetErrorMessageWin32(error).c_str()));
++                }
+                 LLAMA_LOG_WARN("Failed to open file '%s' with unbuffered I/O: %s. Falling back to buffered I/O\n",
+                                fname, GetErrorMessageWin32(error).c_str());
+             }
+@@ -225,6 +318,7 @@ struct llama_file::impl {
+                 DWORD chunk_read = 0;
+                 BOOL result = ReadFile(fp_win32, reinterpret_cast<char *>(ptr) + bytes_read,
+                                        to_read, &chunk_read, NULL);
++                stats.account_syscall(to_read, chunk_read, false);
+                 if (!result) {
+                     throw std::runtime_error(format("read error: %s", GetErrorMessageWin32(GetLastError()).c_str()));
+                 }
+@@ -257,6 +351,7 @@ struct llama_file::impl {
+             DWORD chunk_read = 0;
+             BOOL result = ReadFile(fp_win32_direct, reinterpret_cast<char *>(ptr) + bytes_read,
+                                    to_read, &chunk_read, NULL);
++            stats.account_syscall(to_read, chunk_read, true);
+             if (!result) {
+                 error = GetLastError();
+                 if (error == ERROR_HANDLE_EOF && bytes_read == size - read_offset) {
+@@ -276,6 +371,11 @@ struct llama_file::impl {
+         }
+ 
+         if (error == ERROR_INVALID_PARAMETER || error == ERROR_INVALID_USER_BUFFER || error == ERROR_NOACCESS) {
++            if (llama_boom_direct_io_fail_closed()) {
++                throw std::runtime_error(format("unbuffered I/O alignment/read failure for '%s': %s",
++                                                fname.c_str(), GetErrorMessageWin32(error).c_str()));
++            }
++            stats.fallback_events += 1;
+             LLAMA_LOG_WARN("%s: file '%s' falling back to buffered I/O due to %s\n",
+                            __func__, fname.c_str(), GetErrorMessageWin32(error).c_str());
+             CloseHandle(fp_win32_direct);
+@@ -305,13 +405,15 @@ struct llama_file::impl {
+         const size_t aligned_offset = offset & ~(alignment - 1);
+         const size_t offset_from_alignment = offset - aligned_offset;
+         const size_t bytes_to_read = (offset_from_alignment + len + alignment - 1) & ~(alignment - 1);
+-        const size_t buffer_size = std::min<size_t>(bytes_to_read, LLAMA_DIRECT_IO_BUFFER_SIZE);
++        const size_t stage_size = llama_boom_align_up(llama_boom_direct_io_stage_bytes(), alignment);
++        const size_t buffer_size = std::min<size_t>(bytes_to_read, stage_size);
++        stats.alignment_padding_bytes += bytes_to_read - len;
+ 
+-        struct aligned_buffer_deleter {
+-            void operator()(void * p) const { _aligned_free(p); }
+-        };
+-        std::unique_ptr<void, aligned_buffer_deleter> buffer(_aligned_malloc(buffer_size, alignment));
+-        if (!buffer) {
++        if (!ensure_stage_buffer(stage_size)) {
++            if (llama_boom_direct_io_fail_closed()) {
++                throw std::runtime_error(format("failed to allocate a %zu-byte bounded unbuffered I/O stage", stage_size));
++            }
++            stats.fallback_events += 1;
+             LLAMA_LOG_WARN("%s: Falling back to buffered I/O due to %s\n",
+                            __func__, GetErrorMessageWin32(ERROR_NOT_ENOUGH_MEMORY).c_str());
+             CloseHandle(fp_win32_direct);
+@@ -328,11 +430,11 @@ struct llama_file::impl {
+         size_t copied = 0;
+         for (size_t done = 0; done < bytes_to_read; ) {
+             const size_t n = std::min(buffer_size, bytes_to_read - done);
+-            read_raw_unsafe(buffer.get(), n);
++            read_raw_unsafe(stage_buffer, n);
+ 
+             const size_t chunk_skip = std::min(skip, n);
+             const size_t count = std::min(n - chunk_skip, len - copied);
+-            memcpy(reinterpret_cast<char *>(dest) + copied, reinterpret_cast<char *>(buffer.get()) + chunk_skip, count);
++            memcpy(reinterpret_cast<char *>(dest) + copied, reinterpret_cast<char *>(stage_buffer) + chunk_skip, count);
+ 
+             copied += count;
+             skip   -= chunk_skip;
+@@ -391,6 +493,7 @@ struct llama_file::impl {
+     }
+ 
+     ~impl() {
++        free_stage_buffer();
+         if (fp_win32_direct != INVALID_HANDLE_VALUE) {
+             CloseHandle(fp_win32_direct);
+         }
+@@ -409,6 +512,9 @@ struct llama_file::impl {
+                                __func__, fname, alignment);
+                 return;
+             }
++            if (llama_boom_direct_io_fail_closed()) {
++                throw std::runtime_error(format("failed to open file '%s' with unbuffered I/O: %s", fname, strerror(errno)));
++            }
+             LLAMA_LOG_WARN("Failed to open file '%s' with unbuffered I/O: %s. Falling back to buffered I/O\n",
+                            fname, strerror(errno));
+         }
+@@ -493,6 +599,7 @@ struct llama_file::impl {
+             const size_t to_read = std::min(len, size - read_offset);
+ 
+             std::size_t ret = std::fread(ptr, to_read, 1, fp);
++            stats.account_syscall(to_read, ret == 1 ? to_read : 0, false);
+             if (ferror(fp)) {
+                 throw std::runtime_error(format("read error: %s", strerror(errno)));
+             }
+@@ -504,12 +611,18 @@ struct llama_file::impl {
+             while (bytes_read < len) {
+                 const size_t to_read = len - bytes_read;
+                 ssize_t ret = ::read(fd, reinterpret_cast<char *>(ptr) + bytes_read, to_read);
++                stats.account_syscall(to_read, ret > 0 ? (uint64_t) ret : 0, true);
+ 
+                 if (ret == -1) {
+                     if (errno == EINTR) {
+                         continue;
+                     }
+                     if (errno == EFAULT || errno == EINVAL || errno == EIO) {
++                        if (llama_boom_direct_io_fail_closed()) {
++                            throw std::runtime_error(format("unbuffered I/O alignment/read failure for '%s': %s",
++                                                            fname.c_str(), strerror(errno)));
++                        }
++                        stats.fallback_events += 1;
+                         LLAMA_LOG_WARN("%s: file '%s' falling back to buffered I/O due to %s\n",
+                                        __func__, fname.c_str(), strerror(errno));
+                         const size_t read_offset = tell();
+@@ -543,14 +656,18 @@ struct llama_file::impl {
+         off_t offset_from_alignment = offset - aligned_offset;
+         size_t bytes_to_read = (offset_from_alignment + len + alignment - 1) & ~(alignment - 1);
+ 
+-        // stage through a bounded buffer, so that a large tensor is not held in memory twice while it loads
+-        const size_t buffer_size = std::min<size_t>(bytes_to_read, LLAMA_DIRECT_IO_BUFFER_SIZE);
++        // stage through a bounded reusable buffer, so that a large tensor is not held in memory twice while it loads
++        const size_t stage_size = llama_boom_align_up(llama_boom_direct_io_stage_bytes(), alignment);
++        const size_t buffer_size = std::min<size_t>(bytes_to_read, stage_size);
++        stats.alignment_padding_bytes += bytes_to_read - len;
+ 
+-        void * raw_buffer = nullptr;
+-        int ret = posix_memalign(&raw_buffer, alignment, buffer_size);
+-        if (ret != 0) {
+-            LLAMA_LOG_WARN("%s: file '%s' falling back to buffered I/O due to %s\n",
+-                           __func__, fname.c_str(), strerror(ret));
++        if (!ensure_stage_buffer(stage_size)) {
++            if (llama_boom_direct_io_fail_closed()) {
++                throw std::runtime_error(format("failed to allocate a %zu-byte bounded unbuffered I/O stage", stage_size));
++            }
++            stats.fallback_events += 1;
++            LLAMA_LOG_WARN("%s: file '%s' falling back to buffered I/O due to allocation failure\n",
++                           __func__, fname.c_str());
+             close(fd);
+             fd = -1;
+             alignment = 1;
+@@ -560,21 +677,16 @@ struct llama_file::impl {
+             return;
+         }
+ 
+-        struct aligned_buffer_deleter {
+-            void operator()(void * p) const { free(p); }
+-        };
+-        std::unique_ptr<void, aligned_buffer_deleter> buffer(raw_buffer);
+-
+         seek(aligned_offset, SEEK_SET);
+ 
+         size_t skip   = offset_from_alignment;
+         size_t copied = 0;
+         for (size_t done = 0; done < bytes_to_read; ) {
+             const size_t n = std::min(buffer_size, bytes_to_read - done);
+-            read_raw_unsafe(buffer.get(), n);
++            read_raw_unsafe(stage_buffer, n);
+ 
+             const size_t count = std::min(n - skip, len - copied);
+-            memcpy(reinterpret_cast<char *>(dest) + copied, reinterpret_cast<char *>(buffer.get()) + skip, count);
++            memcpy(reinterpret_cast<char *>(dest) + copied, reinterpret_cast<char *>(stage_buffer) + skip, count);
+ 
+             copied += count;
+             skip    = 0;
+@@ -618,6 +730,7 @@ struct llama_file::impl {
+     }
+ 
+     ~impl() {
++        free_stage_buffer();
+         if (fd != -1) {
+             close(fd);
+         } else if (fp && owns_fp) {
+@@ -632,11 +745,45 @@ struct llama_file::impl {
+         return alignment;
+     }
+ 
++    bool ensure_stage_buffer(size_t size) {
++        if (stage_buffer != nullptr && stage_capacity >= size) {
++            return true;
++        }
++
++        llama_boom_aligned_free(stage_buffer);
++        stage_buffer = nullptr;
++        stage_capacity = 0;
++
++        const size_t alloc_size = llama_boom_align_up(size, alignment);
++        void * ptr = llama_boom_aligned_alloc(alignment, alloc_size);
++        if (ptr == nullptr) {
++            return false;
++        }
++
++        stage_buffer = ptr;
++        stage_capacity = alloc_size;
++        stats.stage_allocations += 1;
++        if (alloc_size > stats.stage_allocated_peak_bytes) {
++            stats.stage_allocated_peak_bytes = alloc_size;
++        }
++        return true;
++    }
++
++    void free_stage_buffer() {
++        llama_boom_aligned_free(stage_buffer);
++        stage_buffer = nullptr;
++        stage_capacity = 0;
++    }
++
+     size_t alignment = 1;
+ 
+     FILE * fp{};
+     size_t size{};
+     bool owns_fp = true;
++
++    llama_file_io_counters stats;
++    void * stage_buffer = nullptr;
++    size_t stage_capacity = 0;
+ };
+ 
+ llama_file::llama_file(const char * fname, const char * mode, const bool use_direct_io) :
+@@ -668,8 +815,18 @@ int llama_file::file_id() const {
+ }
+ 
+ void llama_file::seek(size_t offset, int whence) const { pimpl->seek(offset, whence); }
+-void llama_file::read_raw(void * ptr, size_t len) { pimpl->read_raw(ptr, len); }
+-void llama_file::read_raw_unsafe(void * ptr, size_t len) { pimpl->read_raw_unsafe(ptr, len); }
++void llama_file::read_raw(void * ptr, size_t len) {
++    pimpl->stats.account_logical(len);
++    pimpl->read_raw(ptr, len);
++}
++void llama_file::read_raw_unsafe(void * ptr, size_t len) {
++    pimpl->stats.account_logical(len);
++    pimpl->read_raw_unsafe(ptr, len);
++}
++
++const char * llama_file::name() const { return pimpl->fname.c_str(); }
++llama_file_io_stats llama_file::io_stats() const { return pimpl->stats.snapshot(); }
++void llama_file::account_alignment_padding(uint64_t bytes) { pimpl->stats.alignment_padding_bytes += bytes; }
+ 
+ uint32_t llama_file::read_u32() { return pimpl->read_u32(); }
+ 
+diff --git a/src/llama-mmap.h b/src/llama-mmap.h
+index 39715bfc3..c87b76ce8 100644
+--- a/src/llama-mmap.h
++++ b/src/llama-mmap.h
+@@ -1,14 +1,33 @@
+ #pragma once
+ 
+ #include <cstdint>
++#include <cstddef>
+ #include <memory>
+ #include <utility>
+ #include <vector>
+ #include <cstdio>
+ 
+-// staging buffer size for direct I/O reads, 64MB works well for NVMe drives
++// default staging buffer size for direct I/O reads, 64MB works well for NVMe drives
+ #define LLAMA_DIRECT_IO_BUFFER_SIZE (64 * 1024 * 1024)
+ 
++// Qwen4-Boom bounded-runtime controls. The defaults preserve upstream behavior;
++// the environment variables make the direct I/O path measurably bounded.
++size_t llama_boom_direct_io_stage_bytes();
++bool llama_boom_direct_io_fail_closed();
++
++struct llama_file_io_stats {
++    uint64_t logical_read_bytes         = 0;
++    uint64_t system_read_request_bytes  = 0;
++    uint64_t system_read_returned_bytes = 0;
++    uint64_t read_syscalls              = 0;
++    uint64_t direct_read_bytes          = 0;
++    uint64_t buffered_read_bytes        = 0;
++    uint64_t alignment_padding_bytes    = 0;
++    uint64_t fallback_events            = 0;
++    uint64_t stage_allocations          = 0;
++    uint64_t stage_allocated_peak_bytes = 0;
++};
++
+ struct llama_file;
+ struct llama_mmap;
+ struct llama_mlock;
+@@ -39,6 +58,9 @@ struct llama_file {
+ 
+     size_t read_alignment() const;
+     bool has_direct_io() const;
++    const char * name() const;
++    llama_file_io_stats io_stats() const;
++    void account_alignment_padding(uint64_t bytes);
+ private:
+     struct impl;
+     std::unique_ptr<impl> pimpl;
+diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
+index ca75d5830..9adc2383b 100644
+--- a/src/llama-model-loader.cpp
++++ b/src/llama-model-loader.cpp
+@@ -10,15 +10,101 @@
+ #include <array>
+ #include <cinttypes>
+ #include <cstdint>
++#include <cstdio>
+ #include <cstring>
+ #include <future>
+ #include <regex>
++#include <string>
+ #include <unordered_set>
+ 
+ static const size_t kiB = 1024;
+ static const size_t MiB = 1024*kiB;
+ static const size_t GiB = 1024*MiB;
+ 
++static std::string llama_boom_json_escape(const char * value) {
++    std::string res;
++    for (const char * p = value; p && *p; ++p) {
++        switch (*p) {
++            case '\\': res += "\\\\"; break;
++            case '"':  res += "\\\""; break;
++            case '\n': res += "\\n";  break;
++            case '\r': res += "\\r";  break;
++            case '\t': res += "\\t";  break;
++            default:   res += *p;
++        }
++    }
++    return res;
++}
++
++static void llama_boom_write_io_ledger(
++        const char * path,
++        const llama_files & files,
++        bool use_mmap,
++        bool use_direct_io,
++        size_t io_stage_bytes,
++        size_t staging_peak_bytes,
++        size_t tensor_bytes) {
++    if (path == nullptr || *path == 0) {
++        return;
++    }
++
++    llama_file_io_stats total;
++    for (const auto & file : files) {
++        const auto cur = file->io_stats();
++        total.logical_read_bytes         += cur.logical_read_bytes;
++        total.system_read_request_bytes  += cur.system_read_request_bytes;
++        total.system_read_returned_bytes += cur.system_read_returned_bytes;
++        total.read_syscalls              += cur.read_syscalls;
++        total.direct_read_bytes          += cur.direct_read_bytes;
++        total.buffered_read_bytes        += cur.buffered_read_bytes;
++        total.alignment_padding_bytes    += cur.alignment_padding_bytes;
++        total.fallback_events            += cur.fallback_events;
++        total.stage_allocations          += cur.stage_allocations;
++        total.stage_allocated_peak_bytes = std::max(total.stage_allocated_peak_bytes, cur.stage_allocated_peak_bytes);
++    }
++
++    FILE * out = fopen(path, "w");
++    if (out == nullptr) {
++        LLAMA_LOG_WARN("%s: failed to write I/O ledger '%s': %s\n", __func__, path, strerror(errno));
++        return;
++    }
++
++    fprintf(out, "{\n");
++    fprintf(out, "  \"schema\": \"qwen4boom.bounded-io-ledger.v1\",\n");
++    fprintf(out, "  \"use_mmap\": %s,\n", use_mmap ? "true" : "false");
++    fprintf(out, "  \"use_direct_io\": %s,\n", use_direct_io ? "true" : "false");
++    fprintf(out, "  \"configured_io_stage_bytes\": %zu,\n", io_stage_bytes);
++    fprintf(out, "  \"loader_staging_peak_bytes\": %zu,\n", staging_peak_bytes);
++    fprintf(out, "  \"tensor_logical_bytes\": %zu,\n", tensor_bytes);
++    fprintf(out, "  \"metadata_gguf_header_bytes_included\": false,\n");
++    fprintf(out, "  \"total\": {\n");
++    fprintf(out, "    \"logical_read_bytes\": %" PRIu64 ",\n", total.logical_read_bytes);
++    fprintf(out, "    \"system_read_request_bytes\": %" PRIu64 ",\n", total.system_read_request_bytes);
++    fprintf(out, "    \"system_read_returned_bytes\": %" PRIu64 ",\n", total.system_read_returned_bytes);
++    fprintf(out, "    \"read_syscalls\": %" PRIu64 ",\n", total.read_syscalls);
++    fprintf(out, "    \"direct_read_bytes\": %" PRIu64 ",\n", total.direct_read_bytes);
++    fprintf(out, "    \"buffered_read_bytes\": %" PRIu64 ",\n", total.buffered_read_bytes);
++    fprintf(out, "    \"alignment_padding_bytes\": %" PRIu64 ",\n", total.alignment_padding_bytes);
++    fprintf(out, "    \"fallback_events\": %" PRIu64 ",\n", total.fallback_events);
++    fprintf(out, "    \"file_stage_allocations\": %" PRIu64 ",\n", total.stage_allocations);
++    fprintf(out, "    \"file_stage_allocated_peak_bytes\": %" PRIu64 "\n", total.stage_allocated_peak_bytes);
++    fprintf(out, "  },\n");
++    fprintf(out, "  \"files\": [\n");
++    for (size_t i = 0; i < files.size(); ++i) {
++        const auto cur = files[i]->io_stats();
++        fprintf(out, "    {\"index\": %zu, \"name\": \"%s\", \"logical_read_bytes\": %" PRIu64 ", \"system_read_request_bytes\": %" PRIu64 ", \"system_read_returned_bytes\": %" PRIu64 ", \"read_syscalls\": %" PRIu64 ", \"direct_read_bytes\": %" PRIu64 ", \"buffered_read_bytes\": %" PRIu64 ", \"alignment_padding_bytes\": %" PRIu64 ", \"fallback_events\": %" PRIu64 ", \"stage_allocations\": %" PRIu64 ", \"stage_allocated_peak_bytes\": %" PRIu64 "}%s\n",
++                i, llama_boom_json_escape(files[i]->name()).c_str(),
++                cur.logical_read_bytes, cur.system_read_request_bytes, cur.system_read_returned_bytes,
++                cur.read_syscalls, cur.direct_read_bytes, cur.buffered_read_bytes, cur.alignment_padding_bytes,
++                cur.fallback_events, cur.stage_allocations, cur.stage_allocated_peak_bytes,
++                i + 1 == files.size() ? "" : ",");
++    }
++    fprintf(out, "  ],\n");
++    fprintf(out, "  \"boundary\": \"system_read_request_bytes counts byte lengths passed to file read APIs after direct-I/O alignment; it is workload accounting, not a kernel proof of physical device sectors. GGUF metadata parsing is not yet attributed.\"\n");
++    fprintf(out, "}\n");
++    fclose(out);
++}
++
+ const char * llama_file_version_name(llama_fver version) {
+     switch (version) {
+         case GGUF_FILE_VERSION_V1: return "GGUF V1 (support until nov 2023)";
+@@ -1755,8 +1841,12 @@ bool llama_model_loader::load_all_data(
+         alignment = std::max(file->read_alignment(), alignment);
+     }
+ 
+-    // Buffer size: balance between memory usage and I/O efficiency
+-    const size_t buffer_size = alignment != 1 ? LLAMA_DIRECT_IO_BUFFER_SIZE + 2 * alignment : 1 * 1024 * 1024;
++    // Buffer size: balance between memory usage and I/O efficiency. Qwen4-Boom can lower
++    // the direct I/O stage explicitly; the default remains the upstream 64 MiB stage.
++    const size_t io_stage_bytes = alignment != 1 ?
++        ((llama_boom_direct_io_stage_bytes() + alignment - 1) & ~(alignment - 1)) : 1 * 1024 * 1024;
++    const size_t buffer_size = alignment != 1 ? io_stage_bytes + 2 * alignment : io_stage_bytes;
++    size_t staging_peak_bytes = 0;
+ 
+     std::vector<ggml_backend_buffer_t> host_buffers;
+     std::vector<ggml_backend_event_t> events;
+@@ -1808,11 +1898,15 @@ bool llama_model_loader::load_all_data(
+             auto * buf = ggml_backend_buft_alloc_buffer(host_buft, buffer_size);
+ 
+             if (!buf) {
++                if (llama_boom_direct_io_fail_closed()) {
++                    throw std::runtime_error(format("failed to allocate a %zu-byte async upload stage", buffer_size));
++                }
+                 LLAMA_LOG_DEBUG("%s: failed to allocate host buffer for async uploads for device %s\n", func,
+                     ggml_backend_dev_name(dev));
+                 return nullptr;
+             }
+ 
++            staging_peak_bytes = std::max(staging_peak_bytes, n_buffers*buffer_size);
+             host_buffers.emplace_back(buf);
+             host_ptrs.emplace_back(ggml_backend_buffer_get_base(buf));
+ 
+@@ -1943,9 +2037,10 @@ bool llama_model_loader::load_all_data(
+ 
+                     size_t bytes_read = 0;
+                     size_t data_read = 0;  // Actual tensor data copied (excluding padding)
++                    file->account_alignment_padding((read_end - read_start) - n_size);
+ 
+                     while (bytes_read < read_end - read_start) {
+-                        size_t read_size = std::min<size_t>(buffer_size, read_end - read_start - bytes_read);
++                        size_t read_size = std::min<size_t>(io_stage_bytes, read_end - read_start - bytes_read);
+ 
+                         // Align the destination pointer within the pinned buffer
+                         uintptr_t ptr_dest_aligned = (reinterpret_cast<uintptr_t>(host_ptrs[buffer_idx]) + alignment - 1) & ~(alignment - 1);
+@@ -1983,31 +2078,53 @@ bool llama_model_loader::load_all_data(
+                         buffer_idx %= n_buffers;
+                     }
+                 } else {
+-                    // with direct IO read the aligned range around the tensor and use the data inside it, so no bounce buffer is needed
+-                    const size_t align          = file->read_alignment();
+-                    const size_t aligned_offset = weight->offs & ~(align - 1);
+-                    const size_t pad            = weight->offs - aligned_offset;
+-                    const size_t read_size      = (pad + n_size + align - 1) & ~(align - 1);
+-                    const size_t buf_size       = read_size + align - 1;
+-
+-                    // tensors come biggest-first: shrink the buffer when it gets too large, so peak memory stays close to one tensor
++                    // Read every large tensor through one fixed-capacity stage. Direct I/O still uses
++                    // aligned requests, but the stage size no longer grows with the tensor size.
++                    const size_t align = file->read_alignment();
++                    size_t stage_span = io_stage_bytes;
++                    if (align > 1) {
++                        stage_span = (stage_span + align - 1) & ~(align - 1);
++                        stage_span = std::max(stage_span, 2*align);
++                    }
++                    const size_t logical_cap = align > 1 ? stage_span - align : stage_span;
++                    if (logical_cap == 0) {
++                        throw std::runtime_error("bounded I/O stage is smaller than two alignment units");
++                    }
++                    if (check_tensors && n_size > logical_cap) {
++                        throw std::runtime_error(format("tensor '%s' (%zu bytes) exceeds the %zu-byte bounded validation stage",
++                                                        ggml_get_name(cur), n_size, logical_cap));
++                    }
++
++                    const size_t fixed_buf_size = stage_span + (align > 1 ? align - 1 : 0);
+                     const size_t read_buf_size = read_buf ? ggml_backend_buffer_get_size(read_buf.get()) : 0;
+-                    if (!read_buf || read_buf_size < buf_size || read_buf_size > 2*buf_size) {
+-                        // free the old buffer first, so only one is alive
++                    if (!read_buf || read_buf_size < fixed_buf_size) {
+                         read_buf.reset();
+-                        read_buf.reset(ggml_backend_buft_alloc_buffer(ggml_backend_cpu_buffer_type(), buf_size));
++                        read_buf.reset(ggml_backend_buft_alloc_buffer(ggml_backend_cpu_buffer_type(), fixed_buf_size));
+                         if (!read_buf) {
+-                            throw std::runtime_error(format("failed to allocate a %zu-byte staging buffer", buf_size));
++                            throw std::runtime_error(format("failed to allocate a %zu-byte bounded staging buffer", fixed_buf_size));
+                         }
++                        staging_peak_bytes = std::max(staging_peak_bytes, fixed_buf_size);
+                     }
+-                    uint8_t * read_dst = (uint8_t *) GGML_PAD((uintptr_t) ggml_backend_buffer_get_base(read_buf.get()), align);
+-                    file->seek(aligned_offset, SEEK_SET);
+-                    file->read_raw_unsafe(read_dst, read_size);
+ 
+-                    const uint8_t * data = read_dst + pad;
+-                    ggml_backend_tensor_set(cur, data, 0, n_size);
+-                    if (check_tensors && !ggml_validate_row_data(cur->type, data, n_size)) {
+-                        throw std::runtime_error(format("tensor '%s' has invalid data", ggml_get_name(cur)));
++                    size_t tensor_done = 0;
++                    while (tensor_done < n_size) {
++                        const size_t data_to_copy = std::min(n_size - tensor_done, logical_cap);
++                        const size_t offset         = weight->offs + tensor_done;
++                        const size_t aligned_offset = align > 1 ? offset & ~(align - 1) : offset;
++                        const size_t pad            = offset - aligned_offset;
++                        const size_t read_size      = align > 1 ? (pad + data_to_copy + align - 1) & ~(align - 1) : data_to_copy;
++
++                        uint8_t * read_dst = (uint8_t *) GGML_PAD((uintptr_t) ggml_backend_buffer_get_base(read_buf.get()), align);
++                        file->seek(aligned_offset, SEEK_SET);
++                        file->read_raw_unsafe(read_dst, read_size);
++                        file->account_alignment_padding(read_size - data_to_copy);
++
++                        const uint8_t * data = read_dst + pad;
++                        ggml_backend_tensor_set(cur, data, tensor_done, data_to_copy);
++                        if (check_tensors && n_size <= logical_cap && !ggml_validate_row_data(cur->type, data, n_size)) {
++                            throw std::runtime_error(format("tensor '%s' has invalid data", ggml_get_name(cur)));
++                        }
++                        tensor_done += data_to_copy;
+                     }
+                 }
+             }
+@@ -2041,6 +2158,9 @@ bool llama_model_loader::load_all_data(
+ 
+     // check if this is the last call and do final cleanup
+     if (size_done >= size_data) {
++        llama_boom_write_io_ledger(getenv("LLAMA_BOOM_IO_LEDGER"), files, use_mmap, use_direct_io,
++                                   io_stage_bytes, staging_peak_bytes, size_done);
++
+         // unmap offloaded tensors and metadata
+         if (use_mmap) {
+             for (uint32_t idx = 0; idx < mappings.size(); idx++) {
+diff --git a/tests/test-llama-mmap.cpp b/tests/test-llama-mmap.cpp
+index 06f0be188..7986c44c0 100644
+--- a/tests/test-llama-mmap.cpp
++++ b/tests/test-llama-mmap.cpp
+@@ -184,6 +184,19 @@ static void check_direct_io_fallback(testing & t, const std::filesystem::path &
+     auto * unaligned = static_cast<uint8_t *>(buffer.data) + 1;
+     const size_t offset = 7 * alignment;
+     file.seek(offset, SEEK_SET);
++
++    if (llama_boom_direct_io_fail_closed()) {
++        bool threw = false;
++        try {
++            file.read_raw_unsafe(unaligned, alignment);
++        } catch (const std::runtime_error &) {
++            threw = true;
++        }
++        t.assert_true("unaligned read fails closed", threw);
++        t.assert_true("failed read does not silently disable direct I/O", file.has_direct_io());
++        return;
++    }
++
+     file.read_raw_unsafe(unaligned, alignment);
+ 
+ #ifdef _WIN32
+@@ -201,6 +214,57 @@ static void check_direct_io_fallback(testing & t, const std::filesystem::path &
+     t.assert_equal(offset + 2 * alignment, file.tell());
+ }
+ 
++static void set_test_env(const char * name, const char * value) {
++#if defined(_WIN32)
++    if (value) {
++        _putenv_s(name, value);
++    } else {
++        _putenv_s(name, "");
++    }
++#else
++    if (value) {
++        setenv(name, value, 1);
++    } else {
++        unsetenv(name);
++    }
++#endif
++}
++
++static void check_bounded_accounting(testing & t, const std::filesystem::path & path) {
++    set_test_env("LLAMA_BOOM_IO_STAGE_BYTES", "1048576");
++    llama_file file(path.string().c_str(), "rb", true);
++    if (!file.has_direct_io()) {
++        set_test_env("LLAMA_BOOM_IO_STAGE_BYTES", nullptr);
++        t.skip("direct I/O is unavailable for the test file");
++        return;
++    }
++
++    const size_t alignment = file.read_alignment();
++    std::vector<uint8_t> large(3 * 1024 * 1024 + 31);
++    file.seek(1, SEEK_SET);
++    file.read_raw(large.data(), large.size());
++    t.assert_true("large chunked read expected bytes", matches(large.data(), 1, large.size()));
++
++    std::vector<uint8_t> small(alignment + 3);
++    file.seek(alignment - 1, SEEK_SET);
++    file.read_raw(small.data(), small.size());
++    t.assert_true("small unaligned read expected bytes", matches(small.data(), alignment - 1, small.size()));
++
++    const auto stats = file.io_stats();
++    const size_t expected_logical = large.size() + small.size();
++    const size_t small_aligned = ((alignment - 1 + small.size() + alignment - 1) / alignment) * alignment;
++    t.assert_equal("logical bytes", expected_logical, stats.logical_read_bytes);
++    t.assert_true("direct bytes are attributed", stats.direct_read_bytes >= expected_logical);
++    t.assert_equal("buffered bytes after successful direct reads", uint64_t(0), stats.buffered_read_bytes);
++    t.assert_equal("fallback count after successful direct reads", uint64_t(0), stats.fallback_events);
++    t.assert_equal("one reusable stage allocation", uint64_t(1), stats.stage_allocations);
++    t.assert_true("stage allocation cap", stats.stage_allocated_peak_bytes <= 1024 * 1024);
++    t.assert_true("alignment padding is nonzero", stats.alignment_padding_bytes >= small_aligned - small.size());
++    t.assert_true("read calls are bounded", stats.system_read_request_bytes >= stats.system_read_returned_bytes);
++
++    set_test_env("LLAMA_BOOM_IO_STAGE_BYTES", nullptr);
++}
++
+ static void check_mmap(testing & t, const std::filesystem::path & path) {
+     if (!llama_mmap::SUPPORTED) {
+         return;
+@@ -227,6 +291,7 @@ int main() {
+     t.test("llama_file.buffered", [&] (testing & t) { check_file(t, test_file.path, false); });
+     t.test("llama_file.direct", [&] (testing & t) { check_file(t, test_file.path, true); });
+     t.test("llama_file.direct_fallback", [&] (testing & t) { check_direct_io_fallback(t, test_file.path); });
++    t.test("llama_file.bounded_accounting", [&] (testing & t) { check_bounded_accounting(t, test_file.path); });
+     t.test("llama_mmap", [&] (testing & t) { check_mmap(t, test_file.path); });
+     return t.summary();
+ }

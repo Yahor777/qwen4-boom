@@ -1,0 +1,56 @@
+{
+ "schema": "qwen4boom.paced-io-validation.v1",
+ "created_utc": "2026-12-13T11:33:34Z",
+ "status": "CLOUD_LINUX_COMPILE_AND_UNIT_IO_LEDGER_PASS_NOT_TARGET_EVIDENCE",
+ "patch": "runtime/boom_final/patches/llama-pr65-paced-read-v3.patch",
+ "patch_sha256": "700ae1b51a39298310a8097ceb251f9e0095d948bae92e9d07005a99a1560866",
+ "tree_manifest_sha256": "cced9be683576bd283460acca6179bcc85289f7afc778b710a9b519bf40e0108",
+ "build": {
+  "cmake_configure": "PASS",
+  "targets": [
+   "llama-server",
+   "llama-cli"
+  ],
+  "result": "PASS",
+  "platform": "Linux x86_64 CPU-only cloud control",
+  "build_dir": "/tmp/llama-v3build"
+ },
+ "unit_control": {
+  "binary": "/tmp/test_io_ledger",
+  "env": {
+   "LLAMA_BOOM_IO_RATE_LEDGER": "/tmp/ioledger.json",
+   "LLAMA_BOOM_IO_MAX_BPS": "1000000"
+  },
+  "expected": {
+   "logical_read_bytes": 8192,
+   "system_read_request_bytes": 8192,
+   "logical_write_bytes": 8192,
+   "write_syscalls": 1
+  },
+  "actual": {
+   "schema": "qwen4boom.runtime-io-rate-ledger.v1",
+   "reason": "atexit",
+   "elapsed_nanoseconds": 1412115,
+   "configured_rate_bps": 1000000,
+   "active_file_count": 0,
+   "logical_read_bytes": 8192,
+   "system_read_request_bytes": 8192,
+   "system_read_returned_bytes": 8192,
+   "read_syscalls": 2,
+   "direct_read_bytes": 8192,
+   "buffered_read_bytes": 0,
+   "logical_write_bytes": 8192,
+   "system_write_request_bytes": 8192,
+   "system_write_returned_bytes": 8192,
+   "write_syscalls": 1,
+   "alignment_padding_bytes": 0,
+   "fallback_events": 0,
+   "stage_allocations": 1,
+   "stage_allocated_peak_bytes": 4096,
+   "metadata_gguf_header_bytes_included": false,
+   "boundary": "aggregate llama_file workload accounting at snapshot time; GGUF metadata parsing and mmap/page-fault traffic are not included; system request bytes are not a kernel proof of physical device sectors"
+  },
+  "result": "PASS"
+ },
+ "boundary": "validates C++ compile, direct-I/O read accounting, write accounting, JSON parseability and atexit ledger emission on Linux; it does not validate Windows pacing, Vulkan, RX570 memory behavior, GGUF metadata coverage, mmap/page faults or target speed"
+}

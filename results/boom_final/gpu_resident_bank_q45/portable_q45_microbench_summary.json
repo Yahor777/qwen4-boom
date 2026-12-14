@@ -1,0 +1,115 @@
+{
+  "schema": "qwen4-boom.q45-portable-microbench-summary.v1",
+  "date": "2026-12-13",
+  "status": "INCONCLUSIVE_PRODUCTION__PASS_EXECUTABLE_PROXY",
+  "contract_basis": "Devin2 RESIDENT_BANK_STUDENT_CONTRACT bank16 q4.5, 4 active slots/token, 40 layers; quality verdict pending",
+  "slot_scan_bytes_per_token": 283115520,
+  "measurements": {
+    "vulkan_fp32_batch1": {
+      "up_us": 39.584,
+      "down_us": 22.476,
+      "slot_gemv_ms_per_token": 16.26304,
+      "expert_only_upper_bound_tokens_per_sec": 61.48911888552202,
+      "spot_max_abs_err": 1.96975e-07,
+      "numerics": "fp32 activation/dequant path; indexing spot-checked"
+    },
+    "vulkan_h2_batch1": {
+      "up_us": 12.389,
+      "down_us": 8.019,
+      "slot_gemv_ms_per_token": 5.24752,
+      "expert_only_upper_bound_tokens_per_sec": 190.56621032411502,
+      "spot_max_abs_err": 0.00431403,
+      "numerics": "dtype-sensitive fp16xfp16 probe; not exactness-preserving"
+    },
+    "vulkan_h2_batch4_per_scan": {
+      "up_us": 38.015,
+      "down_us": 23.739,
+      "slot_gemv_ms_per_verification_scan": 15.963040000000001,
+      "row_scan_upper_bound_per_sec": 250.5788371137327,
+      "boundary": "shared weight scan across 4 rows; accepted-token throughput depends on acceptance/verification and is not claimed"
+    },
+    "avx2_fp32_batch1_2threads": {
+      "up_us": 207.722,
+      "down_us": 223.562,
+      "slot_gemv_ms_per_token": 102.24096000000002,
+      "expert_only_upper_bound_tokens_per_sec": 9.780815829585324,
+      "numerics": "fp32 AVX2 dequant proxy; cloud Xeon timing variable, not Ryzen best-possible proof"
+    }
+  },
+  "comparison": {
+    "dense_resident_scan_bytes_per_token_current_fallback": 1777373696,
+    "routed_expert_logical_scan_bytes_per_token_current_fallback": 432537600,
+    "bank16_slot_scan_bytes_per_token": 283115520,
+    "bank16_replacement_residual_scan_bytes_per_token_after_expert_swap": 2060489216,
+    "strict_context": "even ideal zero-time expert execution leaves dense/output scan far above 100 tok/s target unless dense representation changes"
+  },
+  "excluded_costs": [
+    "router 2048->16 and rank16 residual small GEMVs",
+    "output head",
+    "attention/GDN state",
+    "PLE",
+    "CPU-GPU synchronization",
+    "sampling",
+    "trained-student quality"
+  ],
+  "hardware_boundary": "Tesla T4 + cloud Xeon measurements only. Vulkan shader avoids cooperative matrix/int-dot extensions and is portable in structure, but fp16 shaderFloat16 support/performance on Polaris RX570 is unverified. No RX570 claim.",
+  "reproduce": {
+    "build_vulkan": "g++ -O3 -std=c++17 bench_q45_gemv_vulkan.cpp -o bench_q45_vulkan -lvulkan; glslc -fshader-stage=comp q45_gemv.comp -o q45_gemv_fp32.spv; glslc -fshader-stage=comp q45_gemv_h2.comp -o q45_gemv_h2.spv",
+    "build_avx2": "g++ -O3 -mavx2 -mfma -mf16c -fopenmp -std=c++17 bench_q45_gemv_avx2.cpp -o bench_q45_avx2",
+    "example": "./bench_q45_vulkan 2048 512 1 128 30 q45_gemv_h2.spv h2"
+  },
+  "updated_utc": "2026-12-13T07:25:41Z",
+  "rowfast_followup": {
+    "status": "BOUNDED_PASS_EXECUTABLE_PROXY_NOT_PRODUCTION",
+    "layout": "group32 row-fast chunk4 u32 weight order plus fp16 scales, exact same 18 bytes per group-row as row-major q4.5 proxy",
+    "shader_source_sha256": "6a20ec2cc570c70d2bfcb61cf0ac70bd4b8a31aed067b463746acb854be7d605",
+    "bench_source_sha256": "3f147e038165e0a50364aef387dbb7bc01988976a20e81f6575bd581c8a76c42",
+    "best_batch1": {
+      "workgroup": 256,
+      "up_gate_us_per_matrix": 5.433,
+      "down_us_per_matrix": 3.631,
+      "expert_only_ms_per_token": 2.31952,
+      "expert_only_upper_bound_tok_s": 431.1236807615369,
+      "spot_max_rel_err": 7.6834e-07
+    },
+    "comparison_previous_fp32_rowmajor": {
+      "up_gate_us_per_matrix": 39.58,
+      "down_us_per_matrix": 22.48,
+      "expert_only_upper_bound_tok_s": 61.489
+    },
+    "batch_scan_controls": {
+      "batch2_ms_per_scan": 4.24416,
+      "batch4_ms_per_scan": 4.71072,
+      "warning": "batch rows are per verification scan cost only, not accepted-token throughput"
+    },
+    "why": "row-fast transposed weight order gives coalesced u32 weight loads for thread-per-output-row execution and shared activations, eliminating reduction barriers; quality integration still blocked on Devin2 INCONCLUSIVE",
+    "limitations": [
+      "synthetic uniform random matrices, not trained bank weights or full model accepted-token wall",
+      "Vulkan/T4 cloud only, no RX570 measurement",
+      "dense backbone/output/state not included",
+      "q4.5 layout is proxy and final student quality/layout remain undecided",
+      "fp32 activation path; not bitwise production proof"
+    ],
+    "longrun_1024matrices_1000iters": {
+      "up_gate_us_per_matrix": 5.392,
+      "down_us_per_matrix": 4.848,
+      "expert_only_ms_per_token": 2.5011200000000002,
+      "expert_only_upper_bound_tok_s": 399.8208802456499,
+      "total_weight_scan_bytes_per_benchmark": 603979776000
+    },
+    "gpu_utilization_longrun": {
+      "samples": 436,
+      "gpu_util_mean_pct": 71.87385321100918,
+      "gpu_util_median_pct": 100,
+      "gpu_util_max_pct": 100,
+      "gpu_util_mean_nonzero_pct": 91.09593023255815,
+      "memory_util_mean_pct": 51.75917431192661,
+      "memory_used_mib_max": 809,
+      "power_w_max": 71.4
+    },
+    "gpu_utilization_artifacts": {
+      "samples": "q45_rowfast_longrun_gpu_utilization_samples.jsonl",
+      "benchmark": "q45_rowfast_longrun_benchmark.jsonl"
+    }
+  }
+}

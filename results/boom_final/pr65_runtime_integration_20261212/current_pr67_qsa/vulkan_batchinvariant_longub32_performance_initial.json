@@ -1,0 +1,49 @@
+{
+  "schema": "qwen4boom.vulkan-batchinvariant-perf.v1",
+  "created_utc": "2026-12-13T05:29:32Z",
+  "status": "INCONCLUSIVE_SINGLE_ORDERED_PAIR_NON_TARGET",
+  "case": "long136 streamed Vulkan polarislike ub32 forced logits",
+  "order": "control first, fixed second; disk/page-cache and GPU noise not controlled",
+  "control": "same CPU reference-compatible and polarislike env, without GGML_VK_BATCH_INVARIANT_MM/GGML_VK_FORCE_MUL_MAT_VEC_ID/GGML_VK_DISABLE_FA_SPLIT_K",
+  "fixed": "same plus fixed MM/vector-ID and FA split-K off",
+  "runs": {
+    "control": {
+      "wall_seconds": 107.19,
+      "rc": 0,
+      "raw_sha256": "c32077c307a039ae634b50821e43f93f4ce59288eecdc530b7d1ad545b836ff4",
+      "compressed_raw_sha256": "5a9cf224b015db33cee738e6fcb66d2adb6fc617ad80aa7d476ebe8e0e179fb6",
+      "ledger_sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "logical_read_bytes": 2063827456,
+      "system_read_request_bytes": 2063827968,
+      "generated_ids": [
+        271,
+        760,
+        2790,
+        6355
+      ]
+    },
+    "fixed": {
+      "wall_seconds": 85.57,
+      "rc": 0,
+      "raw_sha256": "6a24590a0108bd2face9a224e9607411462694227a428f7b1520d74b2236530d",
+      "compressed_raw_sha256": "9691fd83680cb65d878f6e5940b43cc1c8554598180af9e3e2a61d8e46f6e373",
+      "ledger_sha256": "3971ca00ce2f8dcdc4ac571ea1e2506e0a81330a5ad52f0079c5412b55f98228",
+      "logical_read_bytes": 2063827456,
+      "system_read_request_bytes": 2063827968,
+      "generated_ids": [
+        271,
+        760,
+        2790,
+        6355
+      ]
+    }
+  },
+  "observed_ratio_control_over_fixed": 1.2526586420474466,
+  "interpretation": "Fixed exact mode was faster in this single ordered pair (85.57s vs 107.19s) with identical loader ledger bytes. This may reflect noise/cache or kernel selection; it is not a speedup claim and not RX570 evidence. Reverse repeated measurement is required.",
+  "limitations": [
+    "single ordered pair",
+    "T4 polarislike non-target",
+    "forced-harness wall includes load/prefill/four forced positions, not isolated decode",
+    "logical/system read ledger identical; physical device sectors not proven"
+  ]
+}

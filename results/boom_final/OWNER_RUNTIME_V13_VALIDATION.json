@@ -1,0 +1,43 @@
+{
+  "schema": "qwen4boom.owner-runtime-v13-validation.v1",
+  "created_utc": "2026-12-13T23:00:00Z",
+  "status": "APPLY_REVERSE_COMPILE_AND_SMOKE_VALIDATED__DIAGNOSTIC_NOT_RELEASE_GO",
+  "canonical_pin": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+  "canonical_patch_sha256": "783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
+  "patch_path": "runtime/boom_final/patches/llama-pr65-io-vkalloc-expertpipe-qd2-splithead-vulkanexact-mtpub-parout-mtpres-rollup-v13.patch",
+  "patch_sha256": "3d990dee02b592f996fc0596ee7f56bb173dd8e1688889c75d1cc7346537eb69",
+  "patch_bytes": 130492,
+  "manifest_path": "runtime/boom_final/patches/IO_VKALLOC_EXPERTPIPE_QD2_SPLITHEAD_VULKANEXACT_MTPUB_PAROUT_MTPRES_RUNTIME_TREE_MANIFEST_V13.json",
+  "manifest_sha256": "d456e7f819912e1aee1d9b0f8e764dae57b3177cdf5d9ea15eca8efca3d341a0",
+  "composition": [
+    "v10 exact Vulkan/streaming rollup",
+    "rs_equal_ubatch_relax_v9 default-off opt-in",
+    "parallel_output_reserve_fix_v9 small-batch slots concurrency fix",
+    "integrated_mtp_resident_blk40_v9 required for integrated draft-MTP streaming"
+  ],
+  "validation": {
+    "canonical_apply": "PASS",
+    "v13_apply_check_after_canonical": "PASS",
+    "v13_apply": "PASS",
+    "v13_reverse_check": "PASS",
+    "key_file_sha256": {
+      "src/llama-batch.cpp": "a53d00f069aacdd4db45e8f340d8835d9930617893fb8c2be7a37aeb5c95dcb5",
+      "src/llama-context.cpp": "6c416163de1fa3f6271c3ddc79f2ef8c136778db6e0a854c3a40a8f0c37f8d4b",
+      "src/models/qwen4exp.cpp": "577a9aac5e56d137a6053fdeb7a2a007d005d8503cb2cd9965b7dd32ceb49285"
+    },
+    "clean_tree_vulkan_compile": "PASS target llama-server, Release, GGML_VULKAN=ON",
+    "integrated_mtp_cache3584_smoke": "PASS startup and exact nmax1 token equality vs nospec on math n8; tiny-sample speed not used as evidence",
+    "parallel10_startup_b2_ub2": "PASS noNextn cache1024 c2048 strict b2/ub2 startup",
+    "parallel10_three_short_requests": "PASS three concurrent short math requests returned correct 391/414/437; functional validation only, not concurrency performance evidence"
+  },
+  "boundaries": [
+    "diagnostic owner build, not release GO",
+    "compile/runtime validation still required before claiming exact v13 binary works",
+    "resident blk40 memory cost applies when integrated MTP enabled"
+  ],
+  "artifacts": {
+    "integrated_mtp_smoke": "results/boom_final/owner_runtime_v13_smoke/raw/integrated_mtp_cache3584/streaming_external_mtp_probe.json",
+    "parallel10_startup": "results/boom_final/owner_runtime_v13_smoke/raw/parallel10_startup/PARALLEL10_STARTUP.json",
+    "parallel10_three_requests": "results/boom_final/owner_runtime_v13_smoke/raw/parallel10_three_requests/PARALLEL10_THREE_REQUESTS.json"
+  }
+}

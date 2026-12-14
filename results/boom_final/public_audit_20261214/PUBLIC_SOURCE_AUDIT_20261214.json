@@ -1,0 +1,157 @@
+{
+  "schema": "qwen4boom.public-source-audit-sprint.v1",
+  "created_utc": "2026-12-14T08:48:22Z",
+  "deadline_cet": "2026-12-14T16:45:00+01:00",
+  "status": "HOUR1_AUDIT_DECISION_TREE__STRICT_NOT_GO_UNLESS_MEMORY_TRAFFIC_QUALITY_JOINTLY_PASS",
+  "sources": {
+    "official_qwen": {
+      "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+      "revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+      "license": "apache-2.0",
+      "last_modified": "2026-12-08T06:25:25Z",
+      "note": "Dec7/8 MTP revision already audit-compatible with current integrated MTP; config confirms 1M positions, embedded MTP, PLE architecture"
+    },
+    "tablefree_gguf": {
+      "url": "https://huggingface.co/wolledotai/Qwen4-35B-A3B-TableFree-GGUF",
+      "revision": "eb9b58ebcd470dff29609f9ceb03e8318c58e40d",
+      "license": "apache-2.0",
+      "last_modified": "2026-12-13T20:09:10Z",
+      "model_file": "wolle-one-checkpoint-Q3_K_XL.gguf",
+      "model_bytes": 15521959520,
+      "model_lfs_sha256_prefix": "840186e80686",
+      "mmproj_file": "mmproj-BF16.gguf",
+      "mmproj_bytes": 902822112,
+      "mmproj_lfs_sha256_prefix": "fe319402da98",
+      "complete_package_bytes": 16424781632,
+      "package_headroom_vs_20e9": 3575218368,
+      "tensor_facts": "905 tensors; qwen4exp; 41 blocks; 256 experts/8 used; ctx 1,048,576; blk40 MTP present; PLE/per-layer tensors absent; plain q6_K output head",
+      "quality_reproduction": "worker artifact sha256 e09383d19129fbbaf680826741d0e46a9b2c8007193011f90674c7801432815b: heldout PPL 2.5151\u00b10.083 vs fallback 2.5198\u00b10.086; vision6/6; six domains correct; math/json byte-identical; trivia smoke8/8 both but long-tail unproven",
+      "traffic_static": "corrected GGUF type arithmetic: all-miss routed expert logical bytes about 392.823MB/token vs denseC about 432.538MB/token, only about 9.2% lower before cache behavior; package/residency are improved but strict SSD is not solved"
+    },
+    "anik_reap25": {
+      "url": "https://huggingface.co/anik-jha/Qwen4-35B-A3B-10GB-GGUF",
+      "revision": "0a46d34cc304f70bb6bd837fa38135f3e6c6749a",
+      "license": "apache-2.0",
+      "last_modified": "2026-12-13T14:38:16Z",
+      "model_bytes": 8186862720,
+      "adapter_bytes": 648826304,
+      "required_iq4nl_table_bytes": 11520258240,
+      "bf16_mmproj_bytes_if_added": 902822112,
+      "complete_with_bf16_mmproj_bytes": 21262769376,
+      "strict_package": "FAIL even before/at vision boundary; text+table+adapter already 20,359,947,264B, over 20e9",
+      "quality_boundary": "coding-only recovery evidence; multilingual/vision/general knowledge unmeasured; top64 routing mass measurement makes broad-domain quality implausible without validated recovery"
+    },
+    "gsq_rco": {
+      "url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "revision": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+      "license": "apache-2.0",
+      "smallest_iq2s_body_bytes": 13386391840,
+      "q8_table_bytes": 21760487616,
+      "bf16_mmproj_bytes": 902822048,
+      "strict_package": "FAIL: smallest body+Q8 table+BF16 mmproj about 36.05e9 B; even IQ4NL table substitution remains over cap"
+    },
+    "dflash2": {
+      "url": "https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2",
+      "revision": "162f0a55c9d0649a91eaf7d4514df15f6c5c95c8",
+      "license": "apache-2.0",
+      "model_bytes": 790326352,
+      "model_sha256": "50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d",
+      "params": 395158784,
+      "published_pooled_greedy_AL": 4.664,
+      "decision": "real trained artifact but width verification activates more experts; speedworker arithmetic/measurements show it cannot repair strict 14MB/output or 100tok/s economics"
+    },
+    "ninfer": {
+      "url": "https://github.com/iamwavecut/ninfer-all/blob/master/docs/models/qwen4-35b-a3b.md",
+      "doc_sha256": "b950110a34adc558b58055162eb986745496fa2e198197c1f6aad7d9c9177fb2",
+      "license": "apache-2.0",
+      "decision": "CUDA/RTX-only engine; useful design evidence for QSA/host experts/pinned KV, not portable release runtime for RX570/Vulkan"
+    },
+    "polystrata": {
+      "url": "https://github.com/simplexai-labs/PolyStrata/blob/main/docs/models/qwen4.md",
+      "doc_sha256": "8504c7f907d0e89a958d6340672d535639ee31d4183f802b3d2d6fe6dd23cb37",
+      "decision": "BasinKV low GPU KV but cold blocks pinned in RAM; runtime audit fails owner RAM at long context and implementation is CUDA/HIP/Metal, concept salvage only"
+    },
+    "k2quant": {
+      "url": "https://github.com/iahuang/k2quant",
+      "readme_sha256": "66fb91e5b955abd1bc1d756f4ab4f9196a3bfe9ad0cd5cb23d18be10789eb8c6",
+      "license": "MIT",
+      "decision": "honest KBVQ-MoE+VPTQ implementation but no inference/dequant kernels, small-model validation only, calibration cost infeasible in sprint"
+    },
+    "strata": {
+      "urls": [
+        "https://github.com/Niko1221/Strata",
+        "https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata"
+      ],
+      "decision": "best practical public compressed pack/speed precedent, but speedworker strict-memory reproduction is about 63.6-95MiB/accepted output, package/RAM/Windows/Polaris gates fail; not a strict path"
+    }
+  },
+  "joint_decision_tree": [
+    {
+      "stage": "package",
+      "result": "TableFree Q3+BF16 mmproj is the only audited complete package under 20e9: 16,424,781,632B"
+    },
+    {
+      "stage": "quality",
+      "result": "TableFree passes small heldout/PPL/chat/vision/easy-trivia screens and is strongest practical diagnostic; BF16 noninferiority and long-tail trivia remain unproven"
+    },
+    {
+      "stage": "memory",
+      "result": "TableFree full residency impossible under 6GiB VRAM+2GiB RAM; strict requires partial expert cache plus streaming or aggressive quality-damaging pruning"
+    },
+    {
+      "stage": "ssd",
+      "result": "current denseC measured 80.387MB/accepted; TableFree static all-miss only about 9.2% lower, so no strict win without cache/residency evidence; strict target is 14MB/accepted"
+    },
+    {
+      "stage": "drafting",
+      "result": "DFlash2 real but wide verification union cost prevents strict economics; not a standalone solution"
+    },
+    {
+      "stage": "context",
+      "result": "FWHT/BasinKV can reduce context memory pressure but do not solve expert streaming; x10 concurrency remains impossible under joint caps"
+    },
+    {
+      "stage": "sprint_priority",
+      "result": "promote TableFree as practical diagnostic if owner-shape traffic is not worse; preserve denseC-noNextn/v13 until measured replacement; experimental pruning only as explicitly quality-lossy low-memory diagnostic"
+    }
+  ],
+  "artifact_hashes": {
+    "anik-jha__Qwen4-35B-A3B-10GB-GGUF.hfapi.json": "609d4d578ce270caf3571d35a1d7e1379ce20492849affb0781b03ae37e934bb",
+    "wolledotai__Qwen4-35B-A3B-TableFree.hfapi-blobs.json": "b8d4039e734a0bc8dde38ed5003caeeb40c2dcca43460241bb434434e12320e9",
+    "wolledotai__Qwen4-35B-A3B-TableFree-GGUF.hfapi-blobs.json": "7614afbf496dd60e921e093c7c36d7f44da7ff1d52e02b64a54242a122e148e2",
+    "owner_sprint_comment_7691409481.md": "486729f7ab61eae0eda530083d0b086b6d4384290f71a58e7c0b9fb474e37f6c",
+    "qwen_config.json": "14f1a7430d1af641c545ad54bff3c0541994dc5a8061cd58245ff6f484a0b1ba",
+    "anik_readme.md": "73c7e01ed4771b2ed6abfb750e93b96f69a5beed58e1c9f5f5002dcf8de1a9d0",
+    "polystrata_qwen4.md": "8504c7f907d0e89a958d6340672d535639ee31d4183f802b3d2d6fe6dd23cb37",
+    "k2quant_readme.md": "66fb91e5b955abd1bc1d756f4ab4f9196a3bfe9ad0cd5cb23d18be10789eb8c6",
+    "reap25-adapter-tensors.json": "c1926e92edff90f5a32d7c56cb30ae7b0f392a5cfef8a222c6ae240c0e3cfb73",
+    "anik-manifest.sha256": "7ecdb4393e771fe568f72f7f9c8b29f623512dd4537f118a1e4b84502d4f498d",
+    "moep_readme.md": "3c02114c0b1c5a89eeffc180cc8db0fcd31831e0d3adffd4204b92265b20484c",
+    "gr0010__Qwen4-35B-A3B-TableFree.hfapi.json": "68abac61dc674f09c1ba36d477b2a4e18a8b6eae378a51eab80ac23d69152a99",
+    "qwen_generation_config.json": "fd7aeda4b1c5c23c80381ab32a06bde66a1da9a0266a3ae75eff7395c83a09fc",
+    "tablefree_gguf_readme.md": "cfe3d141a8c379048f5dc14f068f0e836b512f8909c2f66e32c2283e63b5d257",
+    "anik-jha__Qwen4-35B-A3B-10GB-GGUF.hfapi-blobs.json": "6335c7289f128e9f7961e6d143170f6984c1d0f12813430a778935f239819f16",
+    "ninfer_smallcards.md": "0188edc945ae1207287bb519e6e4d76ddcc198d822f5fab0d971322363e30994",
+    "ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF.hfapi-blobs.json": "356fd5e2ab244cf7d6514277006566b8803facc3d612ba98b399d30d883cc93c",
+    "dflash_readme.md": "326c15966794cc99291f2d9236fdd29912b8cea5ef6c1b1098c8bac00447ce13",
+    "gr0010__Qwen4-35B-A3B-TableFree.hfapi-blobs.json": "b8d4039e734a0bc8dde38ed5003caeeb40c2dcca43460241bb434434e12320e9",
+    "qwen4-reap25-plus2.json": "b8ad42f3f563127cfb986924743cc377e63c49eeb0b574ea34a52de2d57ed5de",
+    "gsq_readme.md": "ba224041f052970e8bd7e1d2c019c32420a4e3e579049a0392ff715087fd7086",
+    "Qwen__Qwen4-35B-A3B.hfapi.json": "f81a69970dd6a04be85387bcd58fa09eef44e7fe2f7f3748b984cbde650a7ca9",
+    "RadixArk__Qwen4-35B-A3B-Dflash2.hfapi.json": "c5db2a4b3860e2456de25bf80bb5490d32bcd20487950c4b42337a86f1b73518",
+    "ninfer-qwen4-35b-a3b.md": "b950110a34adc558b58055162eb986745496fa2e198197c1f6aad7d9c9177fb2",
+    "ISTA-DASLab__Qwen4-35B-A3B-GSQ-RCO-GGUF.hfapi.json": "f2f68129e677d3d265be92405e600a486901b785a94e8f37d6bcc49f7a1bb574",
+    "dflash_config.json": "62812584d0cb5a1824a8141d7996cd546a97df952fe785a8e6e0c07e96a0801f",
+    "reap25-tensors.json": "fed5388cf6ff3acdef0c21b014f29e36f79c110067a165a0c2301500c99abfa2",
+    "Qwen__Qwen4-35B-A3B.hfapi-blobs.json": "a42d46cca7e3add6f00a64242920b2244bd7ef598c88954ed76761c8b5d51b05",
+    "RadixArk__Qwen4-35B-A3B-Dflash2.hfapi-blobs.json": "8e544d3336028a82bc4ada0f3d7745c36ced2a4c71b8c9c2ebb3e8330fc4d1ee",
+    "tablefree-q3-tensors.json": "0fc14a104e051c2173b93fe25bc2f4ba50849509182659867ca5232014cc474b"
+  },
+  "coordinator_pruning_surgery": {
+    "script": "runtime/boom_final/tools/prune_qwen4_experts_gguf.py",
+    "script_sha256": "7283fa87e1f1c4a2b708fcc3ff3405efb53d96c042c3c0e7d71d66666301f3f3",
+    "selection_sha256": "b8ad42f3f563127cfb986924743cc377e63c49eeb0b574ea34a52de2d57ed5de",
+    "synthetic_validation": "PASS on synthetic qwen4exp-shaped GGUF: exact kept+restored expert/router byte ordering, expert_count66, block_count40, nextn0, recurrent/compress arrays40",
+    "status": "tool validated synthetically only; not yet run on full TableFree artifact; quality worker routing measurement makes broad-domain aggressive pruning unlikely to be BF16-like"
+  }
+}

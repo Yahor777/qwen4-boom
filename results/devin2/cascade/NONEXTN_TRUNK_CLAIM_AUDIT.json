@@ -1,0 +1,24 @@
+{
+ "schema": "qwen4-boom.noNextn-trunk-quality-claim-audit.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "subject": "Qwen4-Boom-denseC-splithead-noNextn.gguf sha256 2ca8a3056541c30efaf3bc8089b895c48b25a59f90cd842f761c71e8ce9d01ed, 18,895,140,416 B, 843 tensors, block_count40/nextn0 \u2014 29 blk40 NextN tensors stripped from integrated MTP artifact",
+ "inheritable_claims_if_nospec_outputs_match_exactly": [
+  "CLAIM-1 exact: denseC trunk payload bytes are byte-identical to the denseC diagnostic artifact measured in the combined gate (established in recipe audit: production minus exactly 205,783,040 B, bit-deterministic rewrite) \u2014 no re-measurement needed",
+  "CLAIM-2 conservative-bound: real q4low split-head execution is strictly less noisy than the f16-effective substitution validated in the combined gate (roundtrip-exact rows 0-65535 identical; tail rows execute real q4 kernels instead of f16-dequant emulation whose error upper-bounds kernel-path deviation) \u2014 the measured gate therefore upper-bounds split-head noise",
+  "CLAIM-3 conditional-trunk-equivalence: IF coordinator's exact-output comparison shows no-spec outputs of stripped artifact == no-spec outputs of integrated MTP artifact bit-exactly, THEN stripping is proven numerically inert for non-speculative execution and all trunk claims transfer without new quality measurement",
+  "NET INHERITED CLAIM: denseC+splithead-noNextn trunk is quality-equivalent to production q3d6 baseline at mean KLD delta -0.004 (per-domain within \u00b10.013, worst polish +0.002) measured on the 6-domain paired BF16-teacher harness \u2014 i.e. indistinguishable from production hybrid within measurement noise"
+ ],
+ "critical_boundary_NOT_inherited": {
+  "bf16_teacher_gap": "the inherited claim is equivalence to PRODUCTION q3d6, not to the BF16 teacher. Production itself carries mean KLD 0.201 vs BF16 (english 0.426). The owner's release gate is noninferiority to BF16 teacher \u2014 the noNextn trunk does NOT satisfy this and no evidence in the chain speaks to closing that gap. This trunk is best-usable-diagnostic, never a strict release candidate",
+  "harness_scope": "gate measured 256-ctx teacher-forced KLD on val docs; free-running generation, long-context 128K-1M behavior, and 10-concurrent-request behavior are unmeasured",
+  "vision": "mmproj census only; no vision quality evidence exists anywhere in the chain"
+ },
+ "missing_gates_before_best-usable-diagnostic": [
+  "GATE-A (coordinator in progress): exact no-spec output match stripped vs integrated \u2014 if NOT bit-exact, inheritance collapses and a fresh 6-doc KLD smoke is required",
+  "GATE-B: stripped artifact must actually load and execute \u2014 metadata says nextn0/block_count40 but runtime graph construction must not reference removed blk40 tensors. Minimal proof: one-document KLD smoke run on the stripped artifact itself (catches layout/metadata misreads that byte checks miss \u2014 same lesson as the denseC battery). Byte census + payload identity alone insufficient",
+  "GATE-C minor: confirm kv keys consistent (expert_used_count=8, no dangling nextn references) \u2014 observable in the GATE-B load log, no separate work"
+ ],
+ "byte_position": "18,895,140,416 + mmproj 614,194,528 = 19,509,334,944 B total package \u2014 490,665,056 B UNDER the 20e9 cap with real margin, strongest practical package position achieved",
+ "recommendation": "accept as best usable diagnostic once GATE-A bit-exactness and GATE-B one-doc smoke pass; do not call it release or quality-validated against BF16 teacher under any framing"
+}

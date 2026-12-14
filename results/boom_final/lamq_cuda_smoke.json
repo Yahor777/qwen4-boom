@@ -1,0 +1,40 @@
+{
+  "schema_version": "qwen4-boom.lamq-cuda-smoke.v1",
+  "hardware_boundary": "Cloud research VM NVIDIA Tesla T4 (SM 7.5, 16GB); CUDA/T4 research evidence, NOT target Windows/RX570 gate",
+  "model_repo": "shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-3.5-17.1GB",
+  "model_revision": "74eb1fbbc840858eb35ba496d12994561431c2fc",
+  "lookatmyquant_commit": "42cd33945fe88e9908b16f2dfe5f41d025f16cb0",
+  "sm75_finding": {
+    "default_run_failed": true,
+    "error": "triton.runtime.errors.OutOfResources: out of resource: shared memory, Required: 81920, Hardware limit: 65536 in _q4_qsa_attn_split_kernel (BLOCK_N=_QSA_SPLIT_BLOCK_N=64)",
+    "workaround_env": "LAMQ_QWEN4_ATTN_SPLITS=1 (uses _q4_qsa_attn_kernel with BLOCK_N=_QSA_BLOCK_N=32, fits in 65536B SM75 shared memory without code edits)",
+    "secondary_note": "CUDA FWHT extension fell back to Triton because ninja was not installed in venv"
+  },
+  "command": "LAMQ_QWEN4_ATTN_SPLITS=1 /usr/bin/time -v /home/ubuntu/.venvs/qwen4-gpu/bin/python3 -m runtime_cuda benchmark /home/ubuntu/models/qwen4boom-mobile --device cuda:0 --no-mtp --prompt 'Answer with one number: 17 * 23 =' --max-tokens 16 --temperature 0 --reasoning-effort none --json results/boom_final/lamq_cuda_smoke_bench.json",
+  "status": "PASS",
+  "load_seconds": 12.40389981100003,
+  "prompt_tokens_count": 36,
+  "prompt_s": 7.81401413399999,
+  "prefill_seconds": 7.823091908000038,
+  "prompt_tokens_per_second": 4.607107100479689,
+  "time_to_first_token_seconds": 7.823091908000038,
+  "rounds_s": 8.365059647999999,
+  "decode_tokens": 12,
+  "accepted_output_tokens_total": 13,
+  "rejected_draft_tokens": 0,
+  "speculative_decoding": false,
+  "decode_tokens_per_second": 1.4345468058129047,
+  "generated_text": "17 \u00d7 23 = **391**",
+  "peak_vram_mib_nvidia_smi": 3739,
+  "baseline_vram_mib_nvidia_smi": 180,
+  "vram_samples_count": 123,
+  "peak_rss_kib": 4359376,
+  "peak_rss_gib": 4.1574,
+  "wall_time_str": "0:30.23",
+  "raw_artifacts": {
+    "bench_json": "results/boom_final/lamq_cuda_smoke_bench.json",
+    "stdout_log": "results/boom_final/lamq_cuda_smoke_stdout.log",
+    "stderr_log": "results/boom_final/lamq_cuda_smoke_stderr.log",
+    "vram_csv": "results/boom_final/lamq_cuda_smoke_vram.csv"
+  }
+}

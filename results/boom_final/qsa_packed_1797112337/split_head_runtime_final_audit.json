@@ -1,0 +1,42 @@
+{
+ "artifact": "split_head_runtime_final_audit.json",
+ "scope": "bounded final audit of split-head runtime design as canonical-passive in rollup v8 (audit-only, no implementation)",
+ "patch_audited": "split_head_runtime_v2.patch sha 1c2715f218e414cd1aba23a8bf66bd4ba0fecbc6fccc287d3c3513aa344e5a73",
+ "findings": {
+  "F1_tensor_split_multi_gpu": {
+   "verdict": "PROVEN SAFE structurally - no fail-closed condition needed",
+   "evidence": "llama-model-loader.cpp buft_for_tensor: buffer-type selection is driven by llm_tensor_info_for() layer/op classification, not by tensor enum identity. v2 patch registers OUTPUT_HI/LO identically to OUTPUT (LLM_TENSOR_LAYER_OUTPUT, GGML_OP_MUL_MAT) in the op table, so both halves land in buft_list_output exactly where output.weight would have gone - always the SAME device/buffer-type as each other and as baseline output. llama.cpp tensor_split distributes whole tensors layer-wise; single tensors are never row-split across devices. Both mul_mat inputs (weight + shared cur) are therefore co-located, and concat operands are compute temporaries of the same backend. No cross-device path exists in this construction.",
+   "residual": "none identified; overrides via --override-tensor could theoretically split hi/lo across devices but the same is true of any tensor pair in baseline and is user-explicit behavior"
+  },
+  "F2_msvc_vulkan_compile_risks": {
+   "msvc": "LOW - concrete scan of patch hunks: only std::runtime_error throws, ml.get_tensor_meta (existing API), ggml_concat/ggml_mul_mat (existing API), int64_t ne[] comparisons (hi_meta->ne[0] vs n_embd both int64_t - no sign mismatch), no POSIX calls, no printf format macros, no unguarded includes. No MSVC-specific hazard identified.",
+   "vulkan_compile": "LOW for compile: ggml_concat is a standard core ggml op, no new backend symbols introduced; patch is backend-agnostic graph construction in src/. RUNTIME support verified present: ggml-vulkan.cpp ggml_vk_concat_supported accepts F32 (type_size 4 in {1,2,4,8}) contiguous rows, concat pipelines exist (i8/i16/i32 + transpose variants). Both concat operands are F32 mul_mat outputs, contiguous, same type -> supported. Even in worst case of support gaps ggml_backend_sched falls back to CPU for the op (correctness preserved, performance cost). dim0 concat has no documented dimension restriction in the Vulkan implementation inspected.",
+   "honest_gap": "no actual Vulkan or MSVC compile executed on this VM - this is static evidence only"
+  },
+  "F3_lora_bypass_silent_wrongness": {
+   "verdict": "REALISTIC GAP - recommend small follow-up, not theoretical",
+   "evidence": "build_lora_mm (llama-graph.cpp:1908) does more than mul_mat: (1) ggml_mul_mat_ext with get_weight_scale/get_input_scale - user/imatrix weight scales; (2) prec_policy.apply; (3) LoRA adapter deltas keyed by weight-tensor pointer. The split path uses plain ggml_mul_mat and drops all three.",
+   "assessment": {
+    "lora": "adapter weights resolve by tensor identity at adapter init; an output.weight-targeting LoRA cannot bind to output_hi/output_lo, so it is silently DROPPED (not misapplied) if init does not error on unmatched tensors - user-visible wrongness: adapter silently ineffective on the largest logits contributor",
+    "weight_scales": "if production conversion carries imatrix/user scales for output rows, split path loses them - affects logits numerics vs baseline conversion pipeline",
+    "hadamard": "not applicable to qwen4exp output (arch not in foldable list) - no concern"
+   },
+   "recommendation": "minimal v3: use build_lora_mm(model.output_hi, cur) and build_lora_mm(model.output_lo, cur) instead of plain ggml_mul_mat (restores scales+prec policy; per-half lora lookup is pointer-keyed so nothing incorrect binds), AND fail-closed at load time if any active lora adapter is present for a split-head model unless adapter semantics for split heads are defined. Production artifact itself has no LoRA, so no behavior change for the canonical artifact - the fail-close only guards runtime adapter application."
+  },
+  "F4_concat_cost": {
+   "verdict": "bounded and acceptable for diagnostic; no proportionate optimization without semantics change",
+   "quantification": "concat copies the full logits tensor per decode step: n_vocab x n_tokens x 4B. Batch-1 production: 248320x4 = ~0.95MB memcpy per accepted token forward. Against the 14MB/token physical IO budget this is ~7% additional memory traffic, and it is cache/DRAM traffic not SSD. For prefill batches cost scales linearly but is amortized over tokens.",
+   "optimization_review": "eliminating the copy requires mul_mat writing directly into slices of a preallocated output - not expressible in the llama graph API (ggml_mul_mat allocates its output); a custom fused op was already rejected as disproportionate (option C class). view+cpy tricks cost the same copy. CONCLUSION: no proportionate follow-up exists; keep concat for diagnostic. If productionized, the cost is the price of the format and should be charged honestly in the per-token ledger."
+  }
+ },
+ "recommendation_summary": [
+  "F1 no action",
+  "F2 no action (static low risk, real compile evidence still absent - same as before)",
+  "F3 small v3 patch recommended: build_lora_mm per half + fail-closed on active lora adapters with split heads",
+  "F4 no action - cost is inherent, ledger-honest"
+ ],
+ "limitations": [
+  "static analysis on v2 patch text; v8 exact text not re-diffed here (coordinator confirmed clean integration of identical content)",
+  "no runtime lora-scale reproduction executed"
+ ]
+}

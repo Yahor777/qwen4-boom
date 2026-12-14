@@ -1,0 +1,29 @@
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -416,6 +416,7 @@
+     uint64_t stream_upload_fnv1a64 = 14695981039346656037ull;
+     uint64_t stream_upload_hash_bytes = 0;
+     bool stream_stats_enabled = false;
++    bool stream_stats_hash_enabled = false;
+ 
+     // a GPU with its own budget and banks, it caches the layers assigned to it
+     struct device {
+@@ -507,6 +508,9 @@
+             model(&model), n_expert_used(model.hparams.n_expert_used_max()), layers(model.layers.size()), cpu_share(std::clamp(cpu_share, 0.0f, 1.0f)) {
+         const char * stats_env = getenv("LLAMA_BOOM_EXPERT_STREAM_STATS_JSON");
+         stream_stats_enabled = stats_env != nullptr && *stats_env != 0;
++        const char * stats_no_hash_env = getenv("LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH");
++        stream_stats_hash_enabled = stream_stats_enabled &&
++            !(stats_no_hash_env != nullptr && stats_no_hash_env[0] != '\0' && stats_no_hash_env[0] != '0');
+         stream_parallel_read = llama_moe_cache_stream_parallel_read();
+         for (size_t i = 0; i < backends.size(); ++i) {
+             const auto dev_type = ggml_backend_dev_type(ggml_backend_get_device(backends[i]));
+@@ -1353,7 +1357,7 @@
+     }
+ 
+     void hash_stream_upload(const uint8_t * data, size_t bytes) {
+-        if (!stream_stats_enabled) {
++        if (!stream_stats_hash_enabled) {
+             return;
+         }
+         uint64_t h = stream_upload_fnv1a64;

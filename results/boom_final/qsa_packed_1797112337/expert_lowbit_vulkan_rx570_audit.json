@@ -1,0 +1,62 @@
+{
+ "artifact": "expert_lowbit_vulkan_rx570_audit.json",
+ "scope": "static audit: Vulkan mul_mat/mul_mat_id feasibility of Q2_K/IQ2_XXS/IQ1_M/IQ1_S expert types on Polaris/RX570 (no implementation, no quality measurement)",
+ "pinned_tree": "llama.cpp-qwen4boom HEAD 3a8cc8ecb",
+ "scan_bytes_per_256_weights": {
+  "q3_K": 110,
+  "q2_K": 84,
+  "iq2_xxs": 66,
+  "iq1_m": 56,
+  "iq1_s": 50,
+  "reduction_vs_q3k": {
+   "q2_K": "-23.6%",
+   "iq2_xxs": "-40.0%",
+   "iq1_m": "-49.1%",
+   "iq1_s": "-54.5%"
+  }
+ },
+ "findings": {
+  "A1_pipeline_existence": {
+   "verdict": "pipelines exist for ALL four candidate types in BOTH families needed",
+   "evidence": "mmv: dedicated shaders mul_mat_vec_q2_k.comp, mul_mat_vec_iq2_xxs.comp, mul_mat_vec_iq1_m.comp, mul_mat_vec_iq1_s.comp exist in tree. mm/mmq: Q2_K in non_lut_quant_types (ggml-vulkan.cpp:2654-2657) -> templated matmul_quant_f32 shader variants; IQ2_XXS/IQ1_M/IQ1_S in FOR_EACH_LUT_TYPE (lines 2659-2672) -> specialized matmul_<type>_f32 variants. mul_mat_id: matmul_id_subgroup variants created for non-lut types via sg_create_quant and for lut types via X_SG_ID_SUB (lines ~3240-3260); vec_id variants created per-type in the arr_dmmv_id loop (~line 3646+)."
+  },
+  "A2_batch1_path_selection_no_integer_dot": {
+   "verdict": "RX570 batch-1 decode runs the mmv/vec_id path which NEVER uses integer dot product - the missing VK_KHR_shader_integer_dot_product on Polaris does not touch the decode-critical path",
+   "evidence": "integer-dot mmq pipelines are only created inside `if (device->integer_dot_product)` guards (lines ~3224, and mmqid equivalent) - on Polaris they are simply absent, no failure. mmv shaders (mul_mat_vec_base.glsl + per-type .comp) use float accumulation, bitfieldExtract and LUT table lookups only. FLOAT_TYPE falls back to float when fp16 unsupported (line 1883 comment). For batch-1/small-batch MoE expert matmul (ne11 small) the vec_id family is selected; large verification batches fall to float-dot mmqid shaders (SPV_DOT2 = shader float dot product GL_EXT, also present on Polaris/RADV) or plain mm shaders - NOT the integer mmq kernels.",
+   "lut_shader_specifics": "iq1_m/iq1_s/iq2_xxs dequant uses iq1s_grid/iq2xxs_grid lookup tables (dequant_funcs.glsl lines 168-223) - constant arrays compiled into shader; bitfieldExtract is core GLSL. Requires shaderInt16-class arithmetic types (GL_EXT_shader_explicit_arithmetic_types_int16/int32) - supported on RADV/Polaris."
+  },
+  "A3_failopen_fallback_behavior": {
+   "verdict": "fail-open DEGRADES GRACEFULLY but silently - no hard failure expected on RX570; performance path must be verified empirically because selection is capability-driven",
+   "evidence": "missing features shrink the created-pipeline set rather than erroring; unsupported type/op combos fall back to CPU execution for that op via backend scheduling (correctness preserved, large perf cost). worst realistic failure is NOT wrongness but silent CPU fallback of expert matmul.",
+   "t4_evidence_transferability": "T4 HAS integer dot product - on T4 the mmq-int pipelines exist and may be selected for mid-size batches, so T4 Vulkan evidence CANNOT validate the exact RX570 batch-1 pipeline selection or its performance. T4 can only validate batch-1 vec-path correctness (same shaders) - correctness yes, performance no. No env override for forcing integer-dot-off was found (only unrelated GGML_VK_DISABLE_* toggles), so RX570 emulation on T4 is not directly available."
+  },
+  "A4_scan_and_instruction_overhead": {
+   "scan_class": "expert weight streaming is the dominant per-token SSD/DRAM traffic; scan reduction is exactly proportional to byte size: q2_K 0.764x, iq2_xxs 0.60x, iq1_m 0.509x, iq1_s 0.455x of q3_K per weight. for memory-bound batch-1 decode on RX570-class GPUs (176GB/s GDDR5) the same ratio applies to VRAM bandwidth once resident, and to SSD bytes when streamed.",
+   "instruction_class": "q2_K dequant is shift/mask + fp multiply class - comparable to q3_K (same superblock family). iq types add grid-LUT indexed loads (one table lookup per 8-weight group) plus sign extraction - higher ALU per byte but fewer bytes; batch-1 vec kernels are memory-latency dominated so ALU is largely hidden. the real risk is register pressure/occupancy on Polaris (GCN4, 64-wide wavefronts) for the unrolled iq1_m shader - can reduce overlap of memory latency; this is exactly what only target measurement settles.",
+   "shader_refs": [
+    "vulkan-shaders/mul_mat_vec_iq1_m.comp (lattice decode, unrolled 4x sub-block)",
+    "vulkan-shaders/dequant_funcs.glsl:168-223 (grid LUT lookups)",
+    "vulkan-shaders/mul_mat_vec_q2_k.comp",
+    "ggml-vulkan.cpp:2654-2672 type family lists",
+    "ggml-vulkan.cpp:~3224 integer-dot guard",
+    "ggml-vulkan.cpp:~3646 vec_id pipeline creation"
+   ]
+  },
+  "A5_verdict": {
+   "runtime_plausible_on_rx570": [
+    "q2_K - YES: same shader family as proven q3_K, lowest risk",
+    "iq2_xxs - LIKELY YES: lut shaders exist and compile for polaris-capable feature set; moderate dequant complexity",
+    "iq1_m - LIKELY YES with occupancy caveat",
+    "iq1_s - LIKELY YES with occupancy caveat (same grid machinery as iq1_m)"
+   ],
+   "quality_independent_rejection": "NONE on runtime grounds - all four have complete pipeline coverage in both batch-1 and batch paths",
+   "owner_probe_to_settle": "single bounded owner run: convert ONE layer experts (or small slice) to target type, run existing cache1024/c512 paced decode, measure (a) tok/s delta vs q3_K baseline (b) VRAM/RSS (c) confirm no CPU fallback via llama log backend buffer types. 15-minute probe; settles occupancy question that static analysis cannot.",
+   "t4_microbench_declined": "not run: T4 cannot predict RX570 selection (integer dot present) and ALU/occupancy behavior differs fundamentally (NVIDIA vs GCN); cost of evidence low but value near zero for the actual question - flagged honest"
+  }
+ },
+ "limitations": [
+  "static analysis only - no Vulkan runtime on this VM verified (no vulkaninfo)",
+  "RADV/Polaris feature exposure assumed from public driver documentation, not measured",
+  "scan-ratio arithmetic assumes streaming pattern unchanged by type switch (true: row sizes scale type size exactly)"
+ ]
+}

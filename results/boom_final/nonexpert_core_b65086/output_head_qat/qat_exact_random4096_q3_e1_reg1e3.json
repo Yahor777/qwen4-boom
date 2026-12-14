@@ -1,0 +1,191 @@
+{
+  "schema": "qwen4boom.output-head-tiered-qat.v1",
+  "created_utc": "2026-12-13T07:07:41Z",
+  "status": "BOUNDED_PYTORCH_SCREEN_NOT_RUNTIME_IMPLEMENTATION",
+  "config": {
+    "model": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "train_qcap": "/home/ubuntu/boom_raw_artifacts_b65086/nonexpert_output_head/train/result_norm.qcap",
+    "train_qlog": "/home/ubuntu/boom_raw_artifacts_b65086/nonexpert_output_head/train/logits.qlog",
+    "val_qcap": "/home/ubuntu/boom_raw_artifacts_b65086/nonexpert_output_head/heldout/result_norm.qcap",
+    "val_qlog": "/home/ubuntu/boom_raw_artifacts_b65086/nonexpert_output_head/heldout/logits.qlog",
+    "out_dir": "/home/ubuntu/boom_raw_artifacts_b65086/nonexpert_output_head/qat_exact_random4096_q3_e1_reg1e3",
+    "high_rows": 4096,
+    "bits": 3,
+    "block": 64,
+    "epochs": 1.0,
+    "batch_size": 64,
+    "lr": 0.005,
+    "seed": 1234,
+    "random_partition_control": true,
+    "teacher_mode": "exact-head",
+    "scale_reg": 0.001
+  },
+  "partition_mode": "random_control",
+  "model": {
+    "path": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "output_weight": {
+      "shape": [
+        2048,
+        248320
+      ],
+      "type": "GGMLQuantizationType.Q5_K",
+      "stored_bytes": 349634560
+    }
+  },
+  "data": {
+    "train": {
+      "rows": 6120,
+      "qcap_sha256": "a6aa2a761b331ea715cca161b23fcba2497b34a37cca6cb5dfafef46baafd91f",
+      "qlog_sha256": "071efc581d3045688b759a5df0133d8d2e47b8e5afab616c474b9b3562fdac90"
+    },
+    "validation": {
+      "rows": 2040,
+      "qcap_sha256": "6c37879c41322c1f5baeedef98c310d756e7dc99388615d2df2270cf2474b9c5",
+      "qlog_sha256": "64b48f0413134dc544da2aa35b03673bf192ac2a01dc20678d9686bcaa270a64"
+    },
+    "teacher_note": "teacher is the production fallback distribution captured as compressed logits on the same hidden-state generating runtime; this is not BF16-base noninferiority evidence"
+  },
+  "compression": {
+    "baseline_output_stored_bytes": 349634560,
+    "baseline_output_bytes_per_row": 1408.0,
+    "simulated_tiered_bytes_fp16_scales": 209449984,
+    "simulated_tiered_bytes_fp32_scales": 225568768,
+    "compression_ratio_fp16_scales": 1.6692985758356516,
+    "note": "logical packed bytes for symmetric integer codes plus scales; not an implemented GGUF layout"
+  },
+  "frequency": {
+    "nonzero_train_target_rows": 1843,
+    "train_target_mass_in_high_rows": 0.012254901960784314,
+    "validation_target_mass_in_high_rows": 0.015196078431372549
+  },
+  "setup_seconds": 62.88755416870117,
+  "initial_validation": {
+    "exact_reconstruction_control": {
+      "kld_mean": 0.0,
+      "kld_p50": 0.0,
+      "kld_p90": 0.0,
+      "target_nll_mean": 2.0069921016693115,
+      "target_ppl": 7.440902233123779,
+      "top1_target_agreement": 0.6254901885986328,
+      "teacher_tail_mass_mean": 0.9846588969230652,
+      "teacher_tail_mass_p90": 0.9999988675117493
+    },
+    "zero_tail_negative_control": {
+      "kld_mean": 11.306797981262207,
+      "kld_p50": 12.01649284362793,
+      "kld_p90": 13.076937675476074,
+      "target_nll_mean": 12.850815773010254,
+      "target_ppl": 381099.5,
+      "top1_target_agreement": 0.013235294260084629,
+      "teacher_tail_mass_mean": 0.9846588969230652,
+      "teacher_tail_mass_p90": 0.9999988675117493
+    },
+    "ptq_before_training": {
+      "kld_mean": 0.12315336614847183,
+      "kld_p50": 0.04656112566590309,
+      "kld_p90": 0.3467705547809601,
+      "target_nll_mean": 2.125823736190796,
+      "target_ppl": 8.37979793548584,
+      "top1_target_agreement": 0.6171568632125854,
+      "teacher_tail_mass_mean": 0.9846588969230652,
+      "teacher_tail_mass_p90": 0.9999988675117493
+    }
+  },
+  "initial_train_ptq": {
+    "kld_mean": 0.10534956306219101,
+    "kld_p50": 0.03150065615773201,
+    "kld_p90": 0.3040383458137512,
+    "target_nll_mean": 1.5653510093688965,
+    "target_ppl": 4.784353733062744,
+    "top1_target_agreement": 0.6684640645980835,
+    "teacher_tail_mass_mean": 0.9886804223060608,
+    "teacher_tail_mass_p90": 0.9999996423721313
+  },
+  "initial_eval_seconds": 14.631794214248657,
+  "training": {
+    "steps": 96,
+    "seconds": 21.056645154953003,
+    "history_tail": [
+      {
+        "step": 25,
+        "loss": 1.2928802967071533
+      },
+      {
+        "step": 50,
+        "loss": 1.435804843902588
+      },
+      {
+        "step": 75,
+        "loss": 1.1300785541534424
+      },
+      {
+        "step": 96,
+        "loss": 1.3099719285964966
+      },
+      {
+        "validation_after_epoch": {
+          "kld_mean": 0.11396149545907974,
+          "kld_p50": 0.05713117867708206,
+          "kld_p90": 0.2869492471218109,
+          "target_nll_mean": 2.125278949737549,
+          "target_ppl": 8.37523365020752,
+          "top1_target_agreement": 0.6019607782363892,
+          "teacher_tail_mass_mean": 0.9846588969230652,
+          "teacher_tail_mass_p90": 0.9999988675117493,
+          "completed_steps": 96
+        }
+      }
+    ],
+    "best_validation": {
+      "kld_mean": 0.11396149545907974,
+      "step": 96
+    }
+  },
+  "final": {
+    "train_trained_best_checkpoint": {
+      "kld_mean": 0.06798531860113144,
+      "kld_p50": 0.02440059185028076,
+      "kld_p90": 0.18722392618656158,
+      "target_nll_mean": 1.5350300073623657,
+      "target_ppl": 4.641464710235596,
+      "top1_target_agreement": 0.6720588207244873,
+      "teacher_tail_mass_mean": 0.9886804223060608,
+      "teacher_tail_mass_p90": 0.9999996423721313
+    },
+    "validation_trained_best_checkpoint": {
+      "kld_mean": 0.11396149545907974,
+      "kld_p50": 0.05713117867708206,
+      "kld_p90": 0.2869492471218109,
+      "target_nll_mean": 2.125278949737549,
+      "target_ppl": 8.37523365020752,
+      "top1_target_agreement": 0.6019607782363892,
+      "teacher_tail_mass_mean": 0.9846588969230652,
+      "teacher_tail_mass_p90": 0.9999988675117493
+    }
+  },
+  "independent_qlog_crosscheck": {
+    "exact_reconstruction": {
+      "kld_mean": 0.09822246432304382,
+      "kld_p50": 0.0771508440375328,
+      "kld_p90": 0.2164238542318344,
+      "target_nll_mean": 2.0069921016693115,
+      "target_ppl": 7.440902233123779,
+      "top1_target_agreement": 0.6254901885986328,
+      "teacher_tail_mass_mean": 0.9846774935722351,
+      "teacher_tail_mass_p90": 0.9996041059494019
+    },
+    "trained_best_checkpoint": {
+      "kld_mean": 0.21274377405643463,
+      "kld_p50": 0.1800607144832611,
+      "kld_p90": 0.3437035083770752,
+      "target_nll_mean": 2.125278949737549,
+      "target_ppl": 8.37523365020752,
+      "top1_target_agreement": 0.6019607782363892,
+      "teacher_tail_mass_mean": 0.9846774935722351,
+      "teacher_tail_mass_p90": 0.9996041059494019
+    },
+    "note": "qlog is uint16/clipped runtime-captured logprob evidence; exact-head teacher is the internally consistent downstream distillation target"
+  },
+  "total_seconds": 119.99997115135193
+}

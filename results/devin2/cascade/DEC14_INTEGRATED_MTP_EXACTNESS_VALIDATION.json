@@ -1,0 +1,339 @@
+{
+ "schema": "devin2.integrated-mtp-exactness-validation.v1",
+ "created_utc": "2026-12-14T06:20:00Z",
+ "lane": "integrated denseC MTP exactness/usability candidate-selection validation (NOT strict release proof)",
+ "artifact": {
+  "model": "/home/ubuntu/models/densec/Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf",
+  "sha256": "57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471",
+  "size_bytes": 19200874912,
+  "source": "release boom-densec-joint-20261213 parts 01-13, assembled locally, sha matches coordinator-published value"
+ },
+ "runtime": {
+  "base_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+  "canonical_patch_sha256": "783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
+  "rollup": "llama-pr65-io-vkalloc-expertpipe-qd2-splithead-vulkanexact-mtpub-parout-mtpres-rollup-v13.patch",
+  "rollup_sha256": "3d990dee02b592f996fc0596ee7f56bb173dd8e1688889c75d1cc7346537eb69",
+  "patches_applied_cleanly": true,
+  "llama_server_cpu_sha256": "89dfe484f7f016967100e704020ede50210c2e2264c515f0d11e5854ad95dfe9",
+  "llama_server_vulkan_sha256": "0750bbc477a856040a91045a41013241f9f20fabd8651e656617cad3588eba05",
+  "note": "pinned build-rt tree WITHOUT v13 fails to load artifact: wrong number of tensors expected 872 got 870 (no splithead output_hi/lo support); v13 rollup is required"
+ },
+ "harness": {
+  "endpoint": "/completion raw prompt, n_predict 96, temperature 0, top_k 1, seed 42, cache_prompt false, single request at a time",
+  "server_flags": "-t 14 -c 2048; spec arm adds --spec-type draft-mtp --spec-draft-n-max 1 --spec-draft-n-min 1 --spec-draft-p-min 0.0; nospec arm --spec-type none",
+  "prompts": {
+   "en": "Explain in two sentences why the sky is blue.",
+   "ru": "Объясни кратко, почему небо голубое.",
+   "pl": "Wyjaśnij krótko, czym jest fotosynteza.",
+   "code": "Write a Python function that checks if a string is a palindrome.",
+   "math": "Compute step by step: 17*23 + 48."
+  }
+ },
+ "results": {
+  "exactcpu": {
+   "config": "CPU AVX2 build, env GGML_CPU_DISABLE_LLAMAFILE/TILED_MM/TILED_MMID/SPLIT_FA/TILED_FA=1 (documented five-kernel exact controls from kernel_invariance/decision.json)",
+   "n_exact": 5,
+   "of": 5,
+   "per_domain": {
+    "en": {
+     "exact": true,
+     "first_diff_char": -1,
+     "nospec_chars": 506,
+     "spec_chars": 506
+    },
+    "ru": {
+     "exact": true,
+     "first_diff_char": -1,
+     "nospec_chars": 312,
+     "spec_chars": 312
+    },
+    "pl": {
+     "exact": true,
+     "first_diff_char": -1,
+     "nospec_chars": 333,
+     "spec_chars": 333
+    },
+    "code": {
+     "exact": true,
+     "first_diff_char": -1,
+     "nospec_chars": 459,
+     "spec_chars": 459
+    },
+    "math": {
+     "exact": true,
+     "first_diff_char": -1,
+     "nospec_chars": 362,
+     "spec_chars": 362
+    }
+   }
+  },
+  "cpu": {
+   "config": "CPU AVX2 build, DEFAULT kernels no controls",
+   "n_exact": 0,
+   "of": 5,
+   "per_domain": {
+    "en": {
+     "exact": false,
+     "first_diff_char": 95,
+     "nospec_chars": 508,
+     "spec_chars": 512
+    },
+    "ru": {
+     "exact": false,
+     "first_diff_char": 114,
+     "nospec_chars": 321,
+     "spec_chars": 337
+    },
+    "pl": {
+     "exact": false,
+     "first_diff_char": 139,
+     "nospec_chars": 324,
+     "spec_chars": 324
+    },
+    "code": {
+     "exact": false,
+     "first_diff_char": 23,
+     "nospec_chars": 507,
+     "spec_chars": 443
+    },
+    "math": {
+     "exact": false,
+     "first_diff_char": 15,
+     "nospec_chars": 362,
+     "spec_chars": 200
+    }
+   }
+  },
+  "vk": {
+   "config": "Vulkan T4 partial autofit offload, GGML_VK_BATCH_INVARIANT_MM=1 only",
+   "n_exact": 1,
+   "of": 5,
+   "per_domain": {
+    "en": {
+     "exact": false,
+     "first_diff_char": 432,
+     "nospec_chars": 505,
+     "spec_chars": 506
+    },
+    "ru": {
+     "exact": false,
+     "first_diff_char": 32,
+     "nospec_chars": 346,
+     "spec_chars": 388
+    },
+    "pl": {
+     "exact": false,
+     "first_diff_char": 64,
+     "nospec_chars": 314,
+     "spec_chars": 335
+    },
+    "code": {
+     "exact": false,
+     "first_diff_char": 91,
+     "nospec_chars": 436,
+     "spec_chars": 470
+    },
+    "math": {
+     "exact": true,
+     "first_diff_char": -1,
+     "nospec_chars": 200,
+     "spec_chars": 200
+    }
+   }
+  },
+  "vkx": {
+   "config": "Vulkan T4, documented v11 controls: BATCH_INVARIANT_MM=1 FORCE_MUL_MAT_VEC_ID=1 FA_FIXED_SPLIT_K=4",
+   "n_exact": 1,
+   "of": 5,
+   "per_domain": {
+    "en": {
+     "exact": false,
+     "first_diff_char": 432,
+     "nospec_chars": 505,
+     "spec_chars": 506
+    },
+    "ru": {
+     "exact": false,
+     "first_diff_char": 32,
+     "nospec_chars": 346,
+     "spec_chars": 388
+    },
+    "pl": {
+     "exact": true,
+     "first_diff_char": -1,
+     "nospec_chars": 325,
+     "spec_chars": 325
+    },
+    "code": {
+     "exact": false,
+     "first_diff_char": 84,
+     "nospec_chars": 417,
+     "spec_chars": 569
+    },
+    "math": {
+     "exact": false,
+     "first_diff_char": 27,
+     "nospec_chars": 220,
+     "spec_chars": 200
+    }
+   }
+  },
+  "vkf": {
+   "config": "Vulkan T4, combined strongest: all three VK controls + all five CPU controls",
+   "n_exact": 1,
+   "of": 5,
+   "per_domain": {
+    "en": {
+     "exact": false,
+     "first_diff_char": 432,
+     "nospec_chars": 505,
+     "spec_chars": 506
+    },
+    "ru": {
+     "exact": false,
+     "first_diff_char": 32,
+     "nospec_chars": 346,
+     "spec_chars": 388
+    },
+    "pl": {
+     "exact": true,
+     "first_diff_char": -1,
+     "nospec_chars": 325,
+     "spec_chars": 325
+    },
+    "code": {
+     "exact": false,
+     "first_diff_char": 84,
+     "nospec_chars": 417,
+     "spec_chars": 569
+    },
+    "math": {
+     "exact": false,
+     "first_diff_char": 27,
+     "nospec_chars": 220,
+     "spec_chars": 200
+    }
+   }
+  }
+ },
+ "speed_tps": {
+  "exactcpu": {
+   "en": {
+    "nospec": 10.42,
+    "spec": 10.68
+   },
+   "ru": {
+    "nospec": 11.16,
+    "spec": 10.04
+   },
+   "pl": {
+    "nospec": 10.55,
+    "spec": 10.34
+   },
+   "code": {
+    "nospec": 10.64,
+    "spec": 11.98
+   },
+   "math": {
+    "nospec": 11.03,
+    "spec": 12.26
+   }
+  },
+  "cpu": {
+   "en": {
+    "nospec": 10.3,
+    "spec": 11.11
+   },
+   "ru": {
+    "nospec": 10.65,
+    "spec": 9.98
+   },
+   "pl": {
+    "nospec": 11.2,
+    "spec": 10.73
+   },
+   "code": {
+    "nospec": 10.93,
+    "spec": 11.76
+   },
+   "math": {
+    "nospec": 9.96,
+    "spec": 11.31
+   }
+  },
+  "vk": {
+   "en": {
+    "nospec": 27.27,
+    "spec": 28.36
+   },
+   "ru": {
+    "nospec": 27.24,
+    "spec": 24.64
+   },
+   "pl": {
+    "nospec": 27.04,
+    "spec": 22.78
+   },
+   "code": {
+    "nospec": 25.41,
+    "spec": 29.25
+   },
+   "math": {
+    "nospec": 24.87,
+    "spec": 29.07
+   }
+  },
+  "vkx": {
+   "en": {
+    "nospec": 28.55,
+    "spec": 31.18
+   },
+   "ru": {
+    "nospec": 26.57,
+    "spec": 27.36
+   },
+   "pl": {
+    "nospec": 29.2,
+    "spec": 28.69
+   },
+   "code": {
+    "nospec": 28.52,
+    "spec": 26.49
+   },
+   "math": {
+    "nospec": 28.28,
+    "spec": 27.2
+   }
+  },
+  "vkf": {
+   "en": {
+    "nospec": 28.51,
+    "spec": 29.29
+   },
+   "ru": {
+    "nospec": 28.15,
+    "spec": 26.78
+   },
+   "pl": {
+    "nospec": 28.64,
+    "spec": 27.6
+   },
+   "code": {
+    "nospec": 28.57,
+    "spec": 29.14
+   },
+   "math": {
+    "nospec": 28.74,
+    "spec": 31.51
+   }
+  }
+ },
+ "headline": {
+  "exact_cpu_controls": "5/5 EXACT token/content equality nospec vs draft-mtp nmax1/nmin1/pmin0 across en/ru/pl/code/math: MTP verification logic is exact under batch-invariant CPU kernels",
+  "default_cpu_no_controls": "0/5 exact: default optimized kernels are batch-variant, argmax flips on close logits; mismatch is kernel batch-variance NOT verification logic error",
+  "vulkan_strongest_controls": "1/5 exact even with all documented v11 VK controls plus all five CPU controls; verification batched numerics on Vulkan still diverge from single-token decode on T4",
+  "interpretation": "exactness guarantee holds under exact CPU kernel controls; on the owner-relevant Vulkan backend the integrated MTP path is NOT bit-exact today; divergences are greedy argmax flips on close logits, semantically comparable continuations, quality-neutral in expectation but NOT bit-exact and unproven as quality-neutral",
+  "speed": "spec arm tps approximately equal or slightly higher than nospec in both backends at nmax1 (cpu exact: nospec 10.4-11.2 vs spec 10.0-12.3; vk full controls: nospec 26.6-28.7 vs spec 26.8-31.5); no speed regression at nmax1, gains inconsistent/noise-level",
+  "candidate_selection_implication": "for owner A/B: denseC integrated MTP is quality-safe ONLY under exact CPU controls with bit-exact guarantee; on Vulkan treat as approximate-speculative with unproven quality neutrality, or invest in further Vulkan batch-invariance work; nospec denseC remains the zero-risk diagnostic candidate"
+ }
+}

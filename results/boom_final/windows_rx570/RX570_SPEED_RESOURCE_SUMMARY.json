@@ -1,0 +1,101 @@
+{
+  "schema": "qwen4boom.final.rx570-resource-matrix.v1",
+  "status": "MEASURED_WINDOWS_RX570_TARGET_WARM_CACHE_DIAGNOSTIC",
+  "hardware": {
+    "cpu": "AMD Ryzen 5 5600",
+    "gpu": "Radeon RX 570 8GB Polaris/Vulkan",
+    "ram": "24GB DDR4-3200"
+  },
+  "topology": "logical 0,1 core0; 2,3 core1; affinity 0-3 = two physical cores with SMT enabled; affinity 0,2 = two physical cores one thread each",
+  "groups": [
+    {
+      "family": "cpuonly_t4",
+      "runs": 3,
+      "generation_tok_s_values": [
+        3.4,
+        3.1,
+        3.3
+      ],
+      "generation_tok_s_mean": 3.266666666666667,
+      "generation_tok_s_min": 3.1,
+      "generation_tok_s_max": 3.4,
+      "peak_rss_bytes_max": 6095089664,
+      "peak_private_bytes_max": 1328529408,
+      "peak_gpu_dedicated_bytes_max": 223834112
+    },
+    {
+      "family": "vulkan_cache0_t4",
+      "runs": 3,
+      "generation_tok_s_values": [
+        3.1,
+        3.2,
+        3.1
+      ],
+      "generation_tok_s_mean": 3.1333333333333333,
+      "generation_tok_s_min": 3.1,
+      "generation_tok_s_max": 3.2,
+      "peak_rss_bytes_max": 6343241728,
+      "peak_private_bytes_max": 3485917184,
+      "peak_gpu_dedicated_bytes_max": 2143510528
+    },
+    {
+      "family": "vulkan_cache512_share05_t4",
+      "runs": 1,
+      "generation_tok_s_values": [
+        2.6
+      ],
+      "generation_tok_s_mean": 2.6,
+      "generation_tok_s_min": 2.6,
+      "generation_tok_s_max": 2.6,
+      "peak_rss_bytes_max": 6265069568,
+      "peak_private_bytes_max": 4052471808,
+      "peak_gpu_dedicated_bytes_max": 2678247424
+    },
+    {
+      "family": "vulkan_cache256_share05_t4",
+      "runs": 1,
+      "generation_tok_s_values": [
+        2.4
+      ],
+      "generation_tok_s_mean": 2.4,
+      "generation_tok_s_min": 2.4,
+      "generation_tok_s_max": 2.4,
+      "peak_rss_bytes_max": 6237585408,
+      "peak_private_bytes_max": 3780460544,
+      "peak_gpu_dedicated_bytes_max": 2388041728
+    },
+    {
+      "family": "vulkan_cache1024_share05_t4",
+      "runs": 1,
+      "generation_tok_s_values": [
+        2.7
+      ],
+      "generation_tok_s_mean": 2.7,
+      "generation_tok_s_min": 2.7,
+      "generation_tok_s_max": 2.7,
+      "peak_rss_bytes_max": 6254309376,
+      "peak_private_bytes_max": 4598464512,
+      "peak_gpu_dedicated_bytes_max": 3195314176
+    },
+    {
+      "family": "vulkan_cache512_share05_t2_nosmt",
+      "runs": 1,
+      "generation_tok_s_values": [
+        2.5
+      ],
+      "generation_tok_s_mean": 2.5,
+      "generation_tok_s_min": 2.5,
+      "generation_tok_s_max": 2.5,
+      "peak_rss_bytes_max": 6211104768,
+      "peak_private_bytes_max": 4050825216,
+      "peak_gpu_dedicated_bytes_max": 2657132544
+    }
+  ],
+  "strict_interpretation": {
+    "VRAM3": "Vulkan cache0/cache256/cache512 pass process dedicated-memory cap; cache0/cache256/cache512/cache1024 all have measured process Dedicated Usage below 3221225472 bytes; cache1024 is only 25.9MiB below cap, so boundary/driver attribution uncertainty is material",
+    "RAM2": "FAIL or UNVERIFIED strict: observed process RSS peaks 5.6-10.4GiB in uncapped Windows; no system cache attribution; Linux cgroup strict evidence shows collapse",
+    "SPEED100": "FAIL measured: best mean 3.27 accepted tok/s, 30.6x below 100",
+    "CPU2": "affinity enforced to two physical cores in CLI matrix; server smoke did not enforce process affinity"
+  },
+  "boundary": "short 64-token greedy probes, warm OS cache likely; not quality benchmarks; GPU Dedicated Usage counter is useful but not complete strict driver/system attribution"
+}

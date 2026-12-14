@@ -1,0 +1,31 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T20:26:00Z",
+  "worker": "devin4",
+  "source_branch": "devin/boom-worker-speed-20261212-1407",
+  "source_commit": "34e83a2",
+  "artifact": "streamed expert runtime smoke, fail-closed input validation and ubatch traffic diagnostic",
+  "decision": "ACCEPTED_SUPPORTING_RUNTIME_EVIDENCE_NOT_FULL_PARITY_OR_TARGET_PROOF",
+  "independent_validation": {
+    "handoff_validator": "PASS valid=true zero errors/warnings",
+    "combined_patch_presence": "key runtime changes are present in the coordinator llama.cpp tree: direct-I/O-only stream guard, nonzero/minimum MoE-cache validation, zero-token MoE empty reduction and improved slot diagnostics",
+    "scope_check": "accepted as supporting cloud/T4 diagnostic only; does not satisfy the newer audit requirement for fixed-token eager-vs-streamed full-logit parity"
+  },
+  "accepted_findings": {
+    "positive_smoke": "q3d6 streamed external experts completed a fixed 38-token prompt and generated [42744, 28279] with rc0 on cloud/T4",
+    "host_control": "normal host-expert control generated the same two token IDs but used about 16.443 GiB RSS versus 3.549 GiB streamed diagnostic; not a speed baseline because host control avoids repeated disk reads",
+    "fail_closed_inputs": "mmap load mode, zero MoE cache and too-small MoE cache all fail before generation with explicit errors",
+    "traffic_ubatch": "for the fixed 38-token prompt, physical ubatch 8/16/32 produced logical streamed bytes 4382.81/3980.62/3062.81 MiB and prompt tok/s 4.07/4.49/5.97, showing intra-batch expert overlap; cloud diagnostic only"
+  },
+  "coordinator_interpretation": [
+    "supporting evidence that the streamed execution path can produce tokens and reject invalid configurations",
+    "does not prove bitwise/full-logit equivalence, long context, sampling, MTP, Windows/RX570 or quality",
+    "larger ubatch can reduce repeated expert traffic through overlap, but strict memory/concurrency consequences remain separate"
+  ],
+  "limitations": [
+    "Linux/T4 cloud only",
+    "two generated tokens and exact IDs only, not full logits or forced suffix parity",
+    "full nonstreamed T4 control could not run because of VRAM limits; CPU-only control hit an unrelated direct-I/O repack assertion",
+    "logical GGUF bytes are reported, not exact physical disk sectors"
+  ]
+}

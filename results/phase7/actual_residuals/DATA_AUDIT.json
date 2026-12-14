@@ -1,0 +1,81 @@
+{
+  "corpus": {
+    "path": "/home/ubuntu/repos/qwen4-boom/results/phase6/downstream_aware/phase6_test_corpus.txt",
+    "sha256": "42885551a27d598ef42b6f5791c3e180d7ae2d2a66847ad3db82eec32142891d",
+    "manifest": "results/phase6/downstream_aware/TEST_CORPUS_MANIFEST.json",
+    "tokens_no_special": 2940,
+    "processed_positions": 2560,
+    "scored_positions": 1275,
+    "full_512_chunks": 5,
+    "domains": [
+      "english",
+      "russian",
+      "python_code",
+      "math",
+      "json_tool",
+      "javascript",
+      "polish"
+    ],
+    "zero_control_scored_rows_by_domain": {
+      "english": 163,
+      "other": 28,
+      "russian": 154,
+      "python_code": 174,
+      "math": 255,
+      "json_tool": 255,
+      "javascript": 215,
+      "polish": 31
+    },
+    "split_policy": "final-20% reserved test slices; Phase6 audit establishes exact source-index disjointness from Phase5 calibration/validation; no validation/test tuning in Phase7"
+  },
+  "artifact_hashes": {
+    "activation_dump_f32": "429f4167c7aa2d0fd8ccbbe4c7f56a2fe80371d72cecd91fc647188acb3c9f96",
+    "actual_residual_f32": "b1954a5830ed3b2c0a213716512f91f3e707a0d035b37afab7cd48595558736f",
+    "random_norm_matched_f32": "fc6ab0a547daf40800435f5d322343e2f9ca33b9f6947c116238041cf7359b12",
+    "direct_int1_residual_f32": "ebc247b0089d340213a6d5cbe1322d65b7e8e85c63d786537bff07f01cb8cc49",
+    "direct_int2_residual_f32": "7d36a52f08ccc7ca2ab6ac23feb48a59a478a558b38fb4ad9fbd21e3bd3339ee",
+    "direct_int4_residual_f32": "85f4bdb567e404a1a8d8bdf148c1374972c1b0e9f183a840ca0da38247398ad9",
+    "adapter_uv_export_f32": "9056291ebb5a4b5bef6f499ea11a3af076d6d829bc35fd184d0ac9e0e439ec7b"
+  },
+  "shape_checks": {
+    "activation_dump": {
+      "shape": [
+        2560,
+        2048
+      ],
+      "dtype": "float32",
+      "bytes": 20971520,
+      "observed_bytes": 20971520
+    },
+    "residuals": {
+      "shape": [
+        2560,
+        2048
+      ],
+      "dtype": "float32 row-major [position,2048]"
+    },
+    "router_changes_npz_bytes": 199788,
+    "tokenwise_rows": 11475,
+    "rate_distortion_rows": 48,
+    "ple_validation_rows": 25
+  },
+  "reference_identity": {
+    "residual_reference": "uncompressed original BF16 expert weights evaluated on captured controlled-runtime inputs; routing ids/probabilities reconstructed from runtime F32 router and exactly match captured ids",
+    "runtime_reference": "same controlled IQ3_XXS core + exact BF16 PLE teacher-forced zero-intervention reference",
+    "bf16_vs_iq3_weight_reference_discrepancy": "bounded top8 expert discrepancy stored in RESIDUAL_MANIFEST.json; mean relative L2 about 0.268-0.285 for measured top8 experts",
+    "no_full_bf16_checkpoint_downloaded": true
+  },
+  "routing_indexer_audit": {
+    "router_positions": 2560,
+    "router_top1_changed_fraction": 0.19374999999999998,
+    "router_top8_overlap_mean": 0.840283215045929,
+    "indexer_mean_overlap": 1.0,
+    "indexer_interpretation_limit": "indexer_top_k metadata is 2048 and compress ratio is 4; with 512-token contexts the selection budget is exhaustive, so measured visible-pool overlap=1 is expected. First positions without a complete 4-token pool have no selected pool rows; this test cannot diagnose long-context indexer selection changes",
+    "indexer_positions": 2545
+  },
+  "evidence_labels": {
+    "downstream": "MEASURED controlled isolated teacher-forced intervention; SURROGATE relative to full BF16 model; not integrated codec or autoregressive validation",
+    "direct_storage": "ANALYTICAL exact packed-bit accounting; residuals/downstream effect MEASURED in controlled surrogate",
+    "ple": "MEASURED controlled surrogate; not BF16 full-model proof"
+  }
+}

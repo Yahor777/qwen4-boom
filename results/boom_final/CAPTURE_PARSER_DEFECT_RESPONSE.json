@@ -1,0 +1,31 @@
+{
+  "schema": "qwen4boom.capture-parser-defect-response.v1",
+  "created_utc": "2026-12-12T19:05:00Z",
+  "status": "PARSER_HARDENED_INVENTORY_NEGATIVE_CONTROL_PASS_CAPTURE_DEPENDENT_RESULTS_VALID",
+  "confirmed_defects": [
+    "BF16 typ=30 x rows were interpreted numerically as uint16 instead of bit-converted to float32",
+    "partial capture headers/payloads were silently accepted",
+    "x/ids/logits row mismatches were truncated with min length",
+    "tensor payloads were interpreted as float32 without checking the recorded type",
+    "frequency-control router mass used all splits rather than train-only rows"
+  ],
+  "coordinator_fixes": [
+    "devin2_parse_capture.py now strict-rejects partial/unknown/malformed records and bit-converts BF16 through uint32<<16",
+    "devin2_pilot_build_errors.py now strict-rejects row mismatches and type-decodes tensor payloads",
+    "devin2_pilot_select.py now computes frequency control mass from train rows only",
+    "devin2_inventory_capture.py added for per-document type/alignment/hash inventory",
+    "tests/test_devin2_capture_parser.py covers BF16 conversion and malformed rejection"
+  ],
+  "not_yet_known": [
+    "whether future captures use BF16/F16 or malformed chunking; strict parser must remain mandatory",
+    "per-file full hash provenance is not exhaustively repeated in the summary artifact"
+  ],
+  "rule": "existing Devin2 H6/H7 capture-dependent results are valid for the consumed F32 captures; any future capture must pass strict inventory before use",
+  "updated_utc": "2026-12-12T19:07:01Z",
+  "inventory_resolution": {
+    "artifact": "results/devin2/cascade/CAPTURE_TYPE_INVENTORY.json",
+    "result": "all 34 documents have x/tensor records only typ=0 F32, zero typ=30 BF16 rows, zero malformed/partial headers, and exact row alignment in checked records",
+    "consequence": "the BF16 conversion defect existed in code but was never triggered by the consumed captures; exact parser commit provenance is no longer numerically material for F32-only well-formed rows",
+    "integration_review": "results/boom_final/INTEGRATION_REVIEW_DEVIN2_TOPK_STRUCTURAL_FINAL.json"
+  }
+}

@@ -1,0 +1,324 @@
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+index a7e9584..68fd14e 100644
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -14,6 +14,7 @@
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
++#include <chrono>
+ #include <mutex>
+ #include <stdexcept>
+ #include <unordered_map>
+@@ -339,6 +340,20 @@ static size_t llama_moe_cache_stream_stage_bytes() {
+     return (size_t) value;
+ }
+ 
++static bool llama_moe_cache_env_flag(const char * name) {
++    const char * env = getenv(name);
++    return env != nullptr && (std::strcmp(env, "1") == 0 || std::strcmp(env, "true") == 0 || std::strcmp(env, "yes") == 0 || std::strcmp(env, "on") == 0);
++}
++
++static bool llama_moe_cache_stream_pinned_stage() {
++    return llama_moe_cache_env_flag("LLAMA_BOOM_EXPERT_STREAM_PINNED_STAGE") ||
++           llama_moe_cache_env_flag("LLAMA_BOOM_EXPERT_STREAM_PIPELINE");
++}
++
++static bool llama_moe_cache_stream_pipeline() {
++    return llama_moe_cache_env_flag("LLAMA_BOOM_EXPERT_STREAM_PIPELINE");
++}
++
+ struct llama_moe_cache::impl {
+     struct stream_file {
+         std::unique_ptr<llama_file> file;
+@@ -349,8 +364,25 @@ struct llama_moe_cache::impl {
+     std::unordered_map<std::string, std::unique_ptr<stream_file>> stream_files;
+     std::vector<uint8_t> stream_stage;
+     size_t stream_stage_size = 0;
++    std::vector<ggml_backend_buffer_ptr> stream_stage_buffers;
++    std::vector<ggml_backend_event_ptr> stream_stage_events;
++    std::vector<uint8_t *> stream_stage_ptrs;
++    std::vector<bool> stream_stage_used;
++    size_t stream_stage_buffer_size = 0;
++    size_t stream_stage_alignment = 1;
++    size_t stream_stage_idx = 0;
++    bool stream_stage_pipeline = false;
+     uint64_t stream_read_requests = 0;
+     uint64_t stream_read_bytes = 0;
++    uint64_t stream_uploaded_bytes = 0;
++    uint64_t stream_read_ns = 0;
++    uint64_t stream_upload_submit_ns = 0;
++    uint64_t stream_hash_ns = 0;
++    uint64_t stream_backend_sync_ns = 0;
++    uint64_t stream_event_sync_ns = 0;
++    uint64_t stream_upload_fnv1a64 = 14695981039346656037ull;
++    uint64_t stream_upload_hash_bytes = 0;
++    bool stream_stats_enabled = false;
+ 
+     // a GPU with its own budget and banks, it caches the layers assigned to it
+     struct device {
+@@ -440,6 +472,8 @@ struct llama_moe_cache::impl {
+ 
+     impl(const llama_model & model, bool no_alloc, const std::vector<ggml_backend_t> & backends, const std::vector<ggml_backend_buffer_type_t> & bufts, size_t size, float cpu_share) :
+             model(&model), n_expert_used(model.hparams.n_expert_used_max()), layers(model.layers.size()), cpu_share(std::clamp(cpu_share, 0.0f, 1.0f)) {
++        const char * stats_env = getenv("LLAMA_BOOM_EXPERT_STREAM_STATS_JSON");
++        stream_stats_enabled = stats_env != nullptr && *stats_env != 0;
+         for (size_t i = 0; i < backends.size(); ++i) {
+             const auto dev_type = ggml_backend_dev_type(ggml_backend_get_device(backends[i]));
+             if (dev_type == GGML_BACKEND_DEVICE_TYPE_GPU || dev_type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+@@ -491,7 +525,55 @@ struct llama_moe_cache::impl {
+             if (max_expert_bytes > stream_stage_size) {
+                 throw std::runtime_error(format("expert stream stage %zu bytes is smaller than one expert (%zu bytes)", stream_stage_size, max_expert_bytes));
+             }
+-            stream_stage.resize(stream_stage_size);
++            for (const auto & [path, sf] : stream_files) {
++                stream_stage_alignment = std::max(stream_stage_alignment, sf->file->read_alignment());
++            }
++            stream_stage_pipeline = llama_moe_cache_stream_pipeline();
++            if (llama_moe_cache_stream_pinned_stage()) {
++                const size_t n_stage = stream_stage_pipeline ? 2 : 1;
++                if (devices.size() != 1) {
++                    if (stream_stage_pipeline) {
++                        throw std::runtime_error("streamed expert upload pipeline requires exactly one GPU device");
++                    }
++                    LLAMA_LOG_WARN("llama_moe_cache: pinned expert stream stage is not enabled for multiple GPU devices\n");
++                } else {
++                    ggml_backend_dev_t dev = ggml_backend_get_device(devices[0].backend);
++                    ggml_backend_buffer_type_t host_buft = ggml_backend_dev_host_buffer_type(dev);
++                    stream_stage_buffer_size = stream_stage_size + 3*stream_stage_alignment;
++                    bool ok = host_buft != nullptr;
++                    for (size_t i = 0; ok && i < n_stage; ++i) {
++                        ggml_backend_buffer_ptr buf(ggml_backend_buft_alloc_buffer(host_buft, stream_stage_buffer_size));
++                        ggml_backend_event_ptr ev(ggml_backend_event_new(dev));
++                        if (!buf || !ev || ggml_backend_buffer_get_base(buf.get()) == nullptr) {
++                            ok = false;
++                            break;
++                        }
++                        stream_stage_ptrs.push_back((uint8_t *) ggml_backend_buffer_get_base(buf.get()));
++                        stream_stage_used.push_back(false);
++                        stream_stage_buffers.push_back(std::move(buf));
++                        stream_stage_events.push_back(std::move(ev));
++                    }
++                    if (!ok) {
++                        stream_stage_buffers.clear();
++                        stream_stage_events.clear();
++                        stream_stage_ptrs.clear();
++                        stream_stage_used.clear();
++                        if (stream_stage_pipeline || llama_boom_direct_io_fail_closed()) {
++                            throw std::runtime_error(format("failed to allocate pinned expert stream stage of %zu bytes", stream_stage_buffer_size));
++                        }
++                        LLAMA_LOG_WARN("llama_moe_cache: pinned expert stream stage allocation failed, using unpinned memory\n");
++                    } else {
++                        LLAMA_LOG_INFO("llama_moe_cache: using %zu pinned expert stream stage buffer(s), %zu bytes each, pipeline %s\n",
++                                       stream_stage_buffers.size(), stream_stage_buffer_size, stream_stage_pipeline ? "on" : "off");
++                    }
++                }
++            }
++            if (stream_stage_buffers.empty()) {
++                if (stream_stage_pipeline) {
++                    throw std::runtime_error("streamed expert upload pipeline requires pinned stream stage buffers");
++                }
++                stream_stage.resize(stream_stage_size);
++            }
+         }
+ 
+         auto is_streamed_weight = [&](const ggml_tensor * t) {
+@@ -852,6 +934,8 @@ struct llama_moe_cache::impl {
+     }
+ 
+     ~impl() {
++        sync_stream_stage_events();
++        write_stream_stats();
+         log_stats();
+         if (trace != nullptr) {
+             fclose(trace);
+@@ -937,6 +1021,119 @@ struct llama_moe_cache::impl {
+         stream_read_bytes += bytes;
+     }
+ 
++    uint8_t * read_streamed_experts_pinned(const ggml_tensor * w, int32_t first_expert, size_t n_experts, size_t stage_idx) {
++        const auto it = model->expert_sources.find(w->name);
++        if (it == model->expert_sources.end()) {
++            throw std::runtime_error(format("no GGUF stream source for expert tensor %s", w->name));
++        }
++        const llama_model_expert_source & source = it->second;
++        const size_t expert_size = w->nb[2];
++        if (n_experts == 0 || first_expert < 0 || (size_t) first_expert + n_experts > (size_t) w->ne[2]) {
++            throw std::runtime_error(format("expert range [%d, %zu) is outside tensor %s", first_expert, (size_t) first_expert + n_experts, w->name));
++        }
++        const size_t bytes = n_experts*expert_size;
++        if (bytes > stream_stage_size || bytes/expert_size != n_experts) {
++            throw std::runtime_error(format("expert read of %zu bytes exceeds the bounded stream stage of %zu bytes", bytes, stream_stage_size));
++        }
++        const size_t offset = source.offset + (size_t) first_expert*expert_size;
++        if (offset < source.offset || offset + bytes < offset || offset + bytes > source.offset + source.nbytes) {
++            throw std::runtime_error(format("expert range of tensor %s is outside its GGUF tensor payload", w->name));
++        }
++        if (stage_idx >= stream_stage_ptrs.size()) {
++            throw std::runtime_error("invalid pinned expert stream stage index");
++        }
++
++        const auto fit = stream_files.find(source.path);
++        if (fit == stream_files.end()) {
++            throw std::runtime_error(format("streamed expert file %s is not open", source.path.c_str()));
++        }
++        stream_file & sf = *fit->second;
++        std::lock_guard<std::mutex> lock(sf.mutex);
++
++        const size_t alignment = sf.file->read_alignment();
++        if (alignment <= 1 || (alignment & (alignment - 1)) != 0 || alignment > stream_stage_alignment) {
++            throw std::runtime_error(format("streamed expert file %s has invalid unbuffered I/O alignment", source.path.c_str()));
++        }
++
++        uint8_t * base = stream_stage_ptrs[stage_idx];
++        uint8_t * aligned_ptr = (uint8_t *) (((uintptr_t) base + alignment - 1) & ~(uintptr_t) (alignment - 1));
++        const size_t aligned_offset = offset & ~(alignment - 1);
++        const size_t padding = offset - aligned_offset;
++        const size_t read_size = (padding + bytes + alignment - 1) & ~(alignment - 1);
++        if ((size_t) (aligned_ptr - base) + read_size > stream_stage_buffer_size) {
++            throw std::runtime_error(format("aligned expert read of %zu bytes exceeds the pinned stream stage of %zu bytes", read_size, stream_stage_buffer_size));
++        }
++
++        sf.file->seek(aligned_offset, SEEK_SET);
++        sf.file->read_raw_unsafe(aligned_ptr, read_size);
++        sf.file->account_alignment_padding(read_size - bytes);
++        stream_read_requests++;
++        stream_read_bytes += bytes;
++        return aligned_ptr + padding;
++    }
++
++    static uint64_t stream_clock_ns() {
++        return (uint64_t) std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
++    }
++
++    void hash_stream_upload(const uint8_t * data, size_t bytes) {
++        if (!stream_stats_enabled) {
++            return;
++        }
++        uint64_t h = stream_upload_fnv1a64;
++        for (size_t i = 0; i < bytes; ++i) {
++            h = (h ^ data[i])*1099511628211ull;
++        }
++        stream_upload_fnv1a64 = h;
++        stream_upload_hash_bytes += bytes;
++    }
++
++    void sync_stream_stage_events() {
++        for (size_t i = 0; i < stream_stage_events.size(); ++i) {
++            if (stream_stage_used[i]) {
++                const uint64_t t0 = stream_stats_enabled ? stream_clock_ns() : 0;
++                ggml_backend_event_synchronize(stream_stage_events[i].get());
++                if (stream_stats_enabled) {
++                    stream_event_sync_ns += stream_clock_ns() - t0;
++                }
++                stream_stage_used[i] = false;
++            }
++        }
++    }
++
++    void write_stream_stats() const {
++        if (!stream_stats_enabled) {
++            return;
++        }
++        const char * path = getenv("LLAMA_BOOM_EXPERT_STREAM_STATS_JSON");
++        FILE * out = fopen(path, "w");
++        if (out == nullptr) {
++            return;
++        }
++        fprintf(out, "{\n");
++        fprintf(out, "  \"schema\": \"qwen4boom.expert-stream-upload-stats.v1\",\n");
++        fprintf(out, "  \"pinned_stage\": %s,\n", stream_stage_buffers.empty() ? "false" : "true");
++        fprintf(out, "  \"pipeline\": %s,\n", stream_stage_pipeline ? "true" : "false");
++        fprintf(out, "  \"stage_buffers\": %zu,\n", stream_stage_buffers.size());
++        fprintf(out, "  \"stage_buffer_bytes\": %zu,\n", stream_stage_buffer_size);
++        fprintf(out, "  \"stream_read_requests\": %llu,\n", (unsigned long long) stream_read_requests);
++        fprintf(out, "  \"stream_read_bytes\": %llu,\n", (unsigned long long) stream_read_bytes);
++        fprintf(out, "  \"stream_uploaded_bytes\": %llu,\n", (unsigned long long) stream_uploaded_bytes);
++        fprintf(out, "  \"stream_read_ns\": %llu,\n", (unsigned long long) stream_read_ns);
++        fprintf(out, "  \"stream_upload_submit_ns\": %llu,\n", (unsigned long long) stream_upload_submit_ns);
++        fprintf(out, "  \"stream_hash_ns\": %llu,\n", (unsigned long long) stream_hash_ns);
++        fprintf(out, "  \"stream_backend_sync_ns\": %llu,\n", (unsigned long long) stream_backend_sync_ns);
++        fprintf(out, "  \"stream_event_sync_ns\": %llu,\n", (unsigned long long) stream_event_sync_ns);
++        fprintf(out, "  \"stream_upload_fnv1a64\": \"%016llx\",\n", (unsigned long long) stream_upload_fnv1a64);
++        fprintf(out, "  \"stream_upload_hash_bytes\": %llu,\n", (unsigned long long) stream_upload_hash_bytes);
++        fprintf(out, "  \"ubatch_le_8_hits\": %zu,\n", stats_small.hits);
++        fprintf(out, "  \"ubatch_le_8_misses\": %zu,\n", stats_small.misses);
++        fprintf(out, "  \"ubatch_gt_8_hits\": %zu,\n", stats_large.hits);
++        fprintf(out, "  \"ubatch_gt_8_misses\": %zu\n", stats_large.misses);
++        fprintf(out, "}\n");
++        fclose(out);
++    }
++
+     int64_t copy_experts(ggml_backend_t backend, const ggml_tensor * w, ggml_tensor * dst, int64_t e, int64_t last) {
+         const auto it = bindings.find(w);
+         if (it == bindings.end()) {
+@@ -1061,13 +1258,55 @@ struct llama_moe_cache::impl {
+                         if (n_chunk == 0) {
+                             throw std::runtime_error(format("expert size %zu exceeds the stream stage of %zu bytes", expert_size, stream_stage_size));
+                         }
++                        const size_t chunk_bytes = n_chunk*expert_size;
++                        uint8_t * stage = nullptr;
++                        size_t stage_idx = 0;
++                        const uint64_t t_read0 = stream_stats_enabled ? stream_clock_ns() : 0;
+                         try {
+-                            read_streamed_experts(w, fills[i].expert + (int32_t) done, n_chunk, stream_stage.data());
++                            if (!stream_stage_buffers.empty()) {
++                                stage_idx = stream_stage_idx;
++                                if (stream_stage_pipeline && stream_stage_used[stage_idx]) {
++                                    const uint64_t t_sync0 = stream_stats_enabled ? stream_clock_ns() : 0;
++                                    ggml_backend_event_synchronize(stream_stage_events[stage_idx].get());
++                                    if (stream_stats_enabled) {
++                                        stream_event_sync_ns += stream_clock_ns() - t_sync0;
++                                    }
++                                    stream_stage_used[stage_idx] = false;
++                                }
++                                stage = read_streamed_experts_pinned(w, fills[i].expert + (int32_t) done, n_chunk, stage_idx);
++                            } else {
++                                read_streamed_experts(w, fills[i].expert + (int32_t) done, n_chunk, stream_stage.data());
++                                stage = stream_stage.data();
++                            }
+                         } catch (const std::exception & err) {
+                             GGML_ABORT("streamed expert read failed: %s", err.what());
+                         }
+-                        ggml_backend_tensor_set_async(backend, bank, stream_stage.data(), (fills[i].slot + (int32_t) done)*expert_size, n_chunk*expert_size);
+-                        ggml_backend_synchronize(backend);
++                        const uint64_t t_submit0 = stream_stats_enabled ? stream_clock_ns() : 0;
++                        if (stream_stats_enabled) {
++                            stream_read_ns += t_submit0 - t_read0;
++                        }
++                        hash_stream_upload(stage, chunk_bytes);
++                        const uint64_t t_hash1 = stream_stats_enabled ? stream_clock_ns() : 0;
++                        if (stream_stats_enabled) {
++                            stream_hash_ns += t_hash1 - t_submit0;
++                        }
++                        const uint64_t t_submit_start = stream_stats_enabled ? t_hash1 : 0;
++                        ggml_backend_tensor_set_async(backend, bank, stage, (fills[i].slot + (int32_t) done)*expert_size, chunk_bytes);
++                        const uint64_t t_submit1 = stream_stats_enabled ? stream_clock_ns() : 0;
++                        if (stream_stats_enabled) {
++                            stream_upload_submit_ns += t_submit1 - t_submit_start;
++                            stream_uploaded_bytes += chunk_bytes;
++                        }
++                        if (stream_stage_pipeline) {
++                            ggml_backend_event_record(stream_stage_events[stage_idx].get(), backend);
++                            stream_stage_used[stage_idx] = true;
++                            stream_stage_idx = (stream_stage_idx + 1) % stream_stage_buffers.size();
++                        } else {
++                            ggml_backend_synchronize(backend);
++                            if (stream_stats_enabled) {
++                                stream_backend_sync_ns += stream_clock_ns() - t_submit1;
++                            }
++                        }
+                         done += n_chunk;
+                     }
+                 } else {
+@@ -1092,6 +1331,10 @@ struct llama_moe_cache::impl {
+         st.cpu    += cpu.size();
+         st.bytes  += bytes;
+ 
++        // conservative within-layer pipeline boundary: all expert data copies are complete before
++        // the slot map can expose the slots to later compute or to a later eviction plan
++        sync_stream_stage_events();
++
+         // the next copy synchronizes the backend before it changes the slot map again
+         ggml_backend_tensor_set_async(backend, dst, l.slot_map->data, 0, ggml_nbytes(l.slot_map));
+ 

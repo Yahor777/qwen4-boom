@@ -1,0 +1,74 @@
+{
+  "schema": "qwen4boom.mtp-active-traffic-model.v1",
+  "status": "ANALYTICAL_MODEL_NOT_SPEED_CLAIM",
+  "normal_active_bytes_per_output_q3d6": {
+    "dense_layers": 1423249920,
+    "output_head": 354123776,
+    "target_experts_q3_per_token": 432537600
+  },
+  "mtp_draft_cost": {
+    "nonexpert_dense_active": 47684608,
+    "output_head_full_vocab": 354123776,
+    "active_routed_experts": 10813440.0,
+    "total_per_draft_token": 412621824.0
+  },
+  "rows": [
+    {
+      "nmax": 1,
+      "verification_tokens_per_scan": 1.8285714285714285,
+      "draft_tokens_per_output": 0.53125,
+      "estimated_bytes_per_output": {
+        "target_dense_layers": 778339800,
+        "target_output_head": 193661440,
+        "target_routed_experts_approx_coalesced": 373905275,
+        "mtp_draft_including_full_output_head": 219205344,
+        "total": 1565111859
+      },
+      "estimated_reduction_vs_normal": 0.2918,
+      "coalescing_factor_estimate": 0.8644457142857143
+    },
+    {
+      "nmax": 2,
+      "verification_tokens_per_scan": 2.3703703703703702,
+      "draft_tokens_per_output": 0.75,
+      "estimated_bytes_per_output": {
+        "target_dense_layers": 600433560,
+        "target_output_head": 149395968,
+        "target_routed_experts_approx_coalesced": 349086679,
+        "mtp_draft_including_full_output_head": 309466368,
+        "total": 1408382575
+      },
+      "estimated_reduction_vs_normal": 0.3627,
+      "coalescing_factor_estimate": 0.8070666666666667
+    },
+    {
+      "nmax": 3,
+      "verification_tokens_per_scan": 2.56,
+      "draft_tokens_per_output": 0.9375,
+      "estimated_bytes_per_output": {
+        "target_dense_layers": 555957000,
+        "target_output_head": 138329600,
+        "target_routed_experts_approx_coalesced": 342590541,
+        "mtp_draft_including_full_output_head": 386832960,
+        "total": 1423710101
+      },
+      "estimated_reduction_vs_normal": 0.3558,
+      "coalescing_factor_estimate": 0.7920480000000001
+    },
+    {
+      "nmax": 5,
+      "verification_tokens_per_scan": 2.8444444444444446,
+      "draft_tokens_per_output": 1.1875,
+      "estimated_bytes_per_output": {
+        "target_dense_layers": 500361300,
+        "target_output_head": 124496640,
+        "target_routed_experts_approx_coalesced": 332846334,
+        "mtp_draft_including_full_output_head": 489988416,
+        "total": 1447692690
+      },
+      "estimated_reduction_vs_normal": 0.3449,
+      "coalescing_factor_estimate": 0.76952
+    }
+  ],
+  "key_finding": "Full-vocab output head is scanned once per MTP draft token and can dominate draft cost; reducing draft vocab/head traffic or increasing accepted length is necessary for large memory-traffic reduction. Exact greedy IDs still fail because verification batch numerics are not bit-for-bit identical."
+}

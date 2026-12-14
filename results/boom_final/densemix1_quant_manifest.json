@@ -1,0 +1,63 @@
+{
+  "schema": "qwen4-boom.quant-manifest.v2",
+  "status": "MEASURED_QUALITY_COST_ACTIVE_REDUCTION_DIAGNOSTIC",
+  "created_utc": "2026-12-12T13:25:00Z",
+  "candidate": {
+    "path": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-densemix1-attnqkvq3-pleq1-bfimatrix-integrated.gguf",
+    "sha256": "da6b2d96da61df1bae98778814b790e1d4904cbd2e58de72840d7353aedf2567",
+    "size_bytes": 18853736960
+  },
+  "base": {
+    "path": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq6-attnqkvq3-pleq1-bfimatrix-integrated.gguf",
+    "sha256": "d3cc7a681c7bb05d9ea1d1b9c334fd0ec8a9e5d0908e6f919e56bb52200d1acc",
+    "bytes": 19089154560
+  },
+  "dense_tensor_source": {
+    "path": "/home/ubuntu/models/Qwen4-Boom-unfused-autoexperts-denseq4-target18795-sample32.gguf",
+    "sha256": "18529c75b5a8a6378161a538df5799c4d4205e774cc5418365050e7df213c6d3",
+    "note": "only dense/shared-attention tensor payloads transplanted; rejected autoexpert routed allocation was not transplanted"
+  },
+  "method": "350 same-shape dense tensor replacements using replace_gguf_tensor.py; routed experts, output, router, token/PLE embeddings and MTP tensors unchanged; attn_qkv_gate kept Q3_K from integrated base",
+  "active_estimate": {
+    "tool_schema": "qwen4boom.active-bytes-estimate.v1",
+    "integrated_base_mib_per_token": 2011.911,
+    "q3d6_control_mib_per_token": 2107.536,
+    "reduction_vs_integrated_base_percent": 11.16,
+    "reduction_vs_q3d6_control_percent": 15.19,
+    "boundary": "static logical weight-read estimate excluding KV/scratch and physical page amplification; not measured speed",
+    "logical_weight_mib_per_token": 1787.399
+  },
+  "limitations": [
+    "not yet quality validated",
+    "dense tensors were quantized in the source denseq4 artifact with its imatrix/calibration pipeline, then transplanted without requantization",
+    "interactions with attnqkvq3 and MTP integration are not validated until downstream eval",
+    "not a Windows/RX570 result"
+  ],
+  "measured_quality": {
+    "heldout_ppl": 6.0054,
+    "heldout_ppl_stderr": 0.30195,
+    "teacher_kld": 0.245693,
+    "teacher_kld_stderr": 0.021581,
+    "eval_artifact": "results/boom_final/densemix1_heldout_eval.json",
+    "smoke_17x23": "391 PASS",
+    "paired_teacher_kld": null
+  },
+  "comparison": {
+    "vs_q3d6_ppl_delta": 0.08979999999999944,
+    "vs_integrated_ppl_delta": 0.03000000000000025,
+    "vs_integrated_kld_delta": 0.024687999999999988,
+    "interpretation": "dense mixed transplant reduces analytical active bytes about 11.2% vs integrated but measurably worsens PPL/KLD; not accepted as final quality candidate"
+  },
+  "package": {
+    "mmproj_bytes": 614194528,
+    "total_with_mmproj_bytes": 19467931488,
+    "budget_bytes": 20000000000,
+    "headroom_bytes": 532068512
+  },
+  "selection_split": {
+    "status": "posthoc PTQ/transplant artifact; not selected on locked final test",
+    "calibration_manifest": "runtime/boom_final/eval/mixed_activation_calib_large.manifest.json",
+    "heldout_sha256": "94274b1e58c50b2403c17b13d221f527dfcc1b26f219d04416c22425ffb5875b"
+  },
+  "normalized_utc": "2026-12-12T14:07:56Z"
+}

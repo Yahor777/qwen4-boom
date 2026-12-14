@@ -1,0 +1,52 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T18:05:00Z",
+  "worker": "devin2",
+  "source_session": "658de5e8a9964c75a1c86004c276bc61",
+  "source_branch": "devin/boom-worker-quality-r1",
+  "source_commits": [
+    "26a89be",
+    "fd9f937"
+  ],
+  "artifact": "bounded packed-correction pilot H10",
+  "decision": "ACCEPTED_MEASURED_NEGATIVE_REJECTS_PER_OUTPUT_CHANNEL_AFFINE_CORRECTION_CLASS",
+  "validated_by_coordinator": {
+    "handoff_validator": "PASS valid=true",
+    "artifact_sha256": {
+      "results/devin2/cascade/PACKED_CORRECTION_PILOT.json": "29be6c1243b5707b23d3e322e33ec4148387bbda171c97160f7e2abdef57c694"
+    }
+  },
+  "measured_evidence": {
+    "scope": "one layer L10, per-expert/output-channel affine correction on UD-Q3_K_XL dequantized weights, validation-only evaluation, paired downstream logits",
+    "local_mixture_error": {
+      "uncorrected_validation": 0.1321745216846466,
+      "fit_corrected_validation": 0.12073040008544922,
+      "random_control_corrected_validation": 0.1294429898262024,
+      "shuffle_control_corrected_validation": 0.9337071180343628
+    },
+    "downstream": {
+      "teacher_kld_uncorrected_compressed_final": 0.02371,
+      "teacher_kld_fit_corrected_final": 0.02384,
+      "teacher_kld_random_control_final": 0.02331,
+      "ln_ppl_ratio_fit_vs_compressed_final": 0.00336,
+      "ln_ppl_ratio_fit_uncertainty": 0.00411
+    },
+    "byte_traffic_negative": {
+      "per_layer_total": "2 MiB (+1.8% of q3 expert bytes)",
+      "foldable_lossless": false,
+      "active_traffic": "same expert-load traffic class as weights; not free"
+    }
+  },
+  "coordinator_interpretation": [
+    "the pilot is well-controlled: shuffle control proves fit pairing, random control exposes generic shrinkage",
+    "despite a real 8.7% local error reduction, teacher divergence does not improve and is indistinguishable from random control",
+    "per-output-channel affine packed correction is rejected; escalation of this correction class is not justified per byte",
+    "this strengthens, rather than weakens, the remaining positive tracks: progressive width and already-measured imatrix/fixed-type quantization effects"
+  ],
+  "limitations": [
+    "substitute compressed model UD-Q3_K_XL, not exact q3d6-hybrid candidate",
+    "one-layer pilot only; rejection is for this affine correction class, not all possible distillation methods",
+    "no full-model conversion or locked-test selection was performed"
+  ],
+  "integration_status": "INTEGRATED_DIAGNOSTIC_NEGATIVE_INTO_PR55"
+}

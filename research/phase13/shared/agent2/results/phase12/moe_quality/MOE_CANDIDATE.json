@@ -1,0 +1,42 @@
+{
+  "schema": "qwen4boom.moe_candidate.phase12.v1",
+  "generated_by": "phase12 quantization-first screen",
+  "evidence": "MEASURED local functional relL2 on canonical capture; downstream KLD/PPL pending Agent4",
+  "main_candidate": {
+    "name": "rco-iq2s-k192-influence",
+    "weights_source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF IQ2_S (GSQ-RCO production quantization, all 256 experts)",
+    "pruning": {
+      "k_per_layer": 192,
+      "selection": "influence (output-magnitude-weighted routing importance), measured layer 10 only",
+      "zero_copy": "per-expert contiguous block-aligned byte ranges; verified byte-exact vs full dequant"
+    },
+    "layer10_measured": {
+      "quant_only_val": 0.2474,
+      "k192_val": 0.2645,
+      "marginal_prune_cost": 0.018
+    },
+    "estimated_expert_bytes_gb": 7.56,
+    "format": "GGUF-compatible quantized tensors + router mapping; zero-copy prune builder experiments/phase12/gsq_extract/build_pruned_gguf.py"
+  },
+  "control_candidate": {
+    "name": "rco-iq2s-k256-noprune",
+    "pruning": null,
+    "layer10_measured": {
+      "val": 0.2474
+    },
+    "estimated_expert_bytes_gb": 10.08,
+    "note": "exceeds entire 10GB model budget with experts alone; quant-only control"
+  },
+  "budget_blocker": "n-gram embedding table (layer 2, 20.5B params) is 21.76GB even at Q8_0 \u2014 never in any prior budget; without n-gram solution <=10GB impossible regardless of MoE compression",
+  "per_layer_quant_floor_measured": {
+    "layer0_IQ1M": 0.245,
+    "layer10_IQ2S": 0.247,
+    "layer20_IQ3S": 0.174,
+    "layer39_IQ3S": 0.128
+  },
+  "not_done": [
+    "downstream KLD/PPL (Agent4)",
+    "progressive recovery A-D (blocked: no consecutive-layer captures)",
+    "non-uniform expert count validation across layers"
+  ]
+}

@@ -1,0 +1,34 @@
+{
+ "schema": "qwen4-boom.mtp-draft-adapter-final-failfast.v1",
+ "date": "2026-12-14",
+ "worker": "devin2",
+ "inputs": {
+  "width1": "spec_capture_analysis_width1.json sha256 653228f84ecf3c7fa55a6ec4ef9ec3639b751f1c05440e506f2fb2cbe71f9835",
+  "width2": "spec_capture_analysis_width2.json sha256 8fe86e6dcdd4919ac6bce762e7bb2ff17bdb41aefc2f2b91ff7d6b128e439da4",
+  "margin_screen": "spec_capture_margin_rule_screen.json sha256 dac21abdc729b9ee505b5374668d18b9da82e5b69a04cfca632098933585aef4"
+ },
+ "preregistered_rule_evaluation": {
+  "width2_dominates_width1_no_training": false,
+  "evidence": "end-to-end fixed-shape width1 7.485 tok/s / 108.3 MiB-per-output vs width2 6.787 / 112.5; adaptive width2 7.584 / 109.8 \u2014 width2 output/round +26.7% is eaten by second draft + wider verification; no dominance",
+  "depth1_diffuse_compounding": false,
+  "evidence_depth1": "depth1 conditional acceptance 39/45=0.867 after censoring; only 6 valid rejections, 4/6 contained, 2/6 not_top10 \u2014 no decisive diffuse compounding but tiny denominator",
+  "adapter_lane_technically_open": true
+ },
+ "decision": "FAIL-CLOSED on economic ROI before training",
+ "rationale": [
+  "1. realistic gain bounded single-digit: oracle static replay +8.4% width1 / +9.5-16.8% width2 upper bounds with verification cost held fixed; realistic adapter with precision>>recall constraint nets +3-6% output/round before adapter compute cost (width1 artifact arithmetic)",
+  "2. margin/probability-only heuristics fail-closed at every threshold (coordinator screen) \u2014 surviving adapter class is hidden-state-dependent, the MOST expensive variant: requires new hidden-state capture instrumentation, larger corpus, training pipeline, document-disjoint validation",
+  "3. precision requirement severe: correct:wrong base rate 81:16 means false-flips dominate losses; 90/10 performance optimistic for tiny adapters on small data \u2014 and even it yields only +5-6%",
+  "4. sample regime: 97 positions/16 rejections one-prompt-per-case; corpus expansion is a prerequisite cost counted against the lane",
+  "5. STRATEGIC: MTP net-positivity end-to-end is itself unproven \u2014 denseC integrated MTP measured speed-negative (0.963x fallback); width2 end-to-end neutral-to-worse; width1 marginal. Polishing acceptance of a mechanism whose net sign is not yet established is premature optimization: adapter gain multiplies only IF the base mechanism is positive",
+  "6. owner critical path is >10x throughput gap (100+ tok/s gate vs ~7.5 current); single-digit percentage levers do not alter the constraint structure \u2014 the binding wall remains expert payload streaming"
+ ],
+ "reopen_conditions": "lane may reopen ONLY IF (a) end-to-end owner-shape probes establish a width/pmin shape where MTP is clearly net-positive in tok/s AND bytes/output, AND (b) a large hidden-state capture corpus exists as a byproduct of other work (zero marginal capture cost), AND (c) ROI re-estimated with realistic adapter performance assumptions still clears the bar",
+ "positive_outputs_of_lane": [
+  "exact width1/width2 rank-containment structure measured (rank2 dominance, no diffuse failures) \u2014 reusable if lane reopens",
+  "margin-only heuristics decisively fail-closed \u2014 no future re-screening needed",
+  "precision>>recall economics arithmetic established for any future reranker proposal",
+  "width2 initialization blocker under owner b2/ub2 documented (recurrent rollback n_keep_tail exceeds ubatch)"
+ ],
+ "status": "FINAL \u2014 MTP draft adaptation lane FAIL-CLOSED on economic ROI; no training performed, no artifacts built"
+}

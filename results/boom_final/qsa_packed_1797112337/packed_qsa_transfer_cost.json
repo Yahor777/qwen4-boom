@@ -1,0 +1,33 @@
+{
+ "schema": "qwen4boom.packed-qsa-transfer-cost.v1",
+ "created_utc": "2026-12-13T07:45:00Z",
+ "type": "static analysis + arithmetic, labeled DERIVED - no GPU execution measurement (no CUDA toolkit on this VM, Vulkan numerics owned by Devin4, no duplication)",
+ "scenario": "packed qsa_select/qsa_attention ops execute on CPU while the rest of the graph runs on GPU (Vulkan RX570 target); ggml backend fallback copies op inputs device->host and results host->device per op per layer per decode step",
+ "per_op_transfers": {
+  "qsa_select": {
+   "inputs_from_device": [
+    "indexer q (64h x 128d f32 = 32 KiB/token)",
+    "pooled keys gather source (in host-resident cache IF cache offloaded CPU-side; else 1-4 MiB/pool-table download)",
+    "pool_idxs/tail_idxs/mask small (~4-40 KiB)"
+   ],
+   "output_to_device": "sel_idx n_sel x 4B = topk2048/kpool4 -> 512 pools x4 + tail ~ 2-8 KiB/token"
+  },
+  "qsa_attention": {
+   "inputs": "selection idx (already device), dense attention K/V gathers - depends on implementation split",
+   "note": "if attention itself also CPU-fallback, full K/V rows of selected cells move host<->device per token"
+  },
+  "synchronization": "worse than bytes: each fallback forces pipeline sync (graph split), serializing GPU<->CPU per layer - 10 layers x 2 ops x 2 sync directions = up to 40 stalls/token"
+ },
+ "arithmetic_per_token": {
+  "best_case_cache_host_resident": "~40 KiB/token small transfers + ~40 sync stalls; at PCIe3 x16 ~10-12 GB/s effective small-packet efficiency 30-50% -> ~10-15 us bytes but 40 x 5-20us latency-bound stalls = 200-800 us/token = 1250-5000 tok/s ceiling impact at layer level before compute",
+  "worst_case_kv_device_resident": "selected K/V 2048 positions x 128d x 2 x f16 = 1 MB+ per layer per token -> 10 MB/token transfers = ~1ms/token at full bandwidth = under 1000 tok/s ceiling, plus latency stalls",
+  "conclusion_derived": "packed CPU fallback in a GPU pipeline costs ~0.2-1 ms/token in transfers+syncs alone - same order as whole-token budget at 100 tok/s target (10ms); survivable ONLY if indexer/pool state is host-resident by design and sync count reduced (op fusion, batching layers); as-is with device-resident caches it is prohibitive"
+ },
+ "candidate_gpu_interface": {
+  "qsa_select_kernel": "inputs q[n_idx_h,dim], pooled[n_pool,dim] device-resident, pool_mask, pool_idxs, tail_idxs; output sel_idx[n_sel]; exact tie-order requirement: score==score tie breaks by lower pool id to match CPU parity contract; fp32 accumulate with ReLU-head-sum, deterministic fixed reduction order",
+  "qsa_attention_kernel": "gather K/V rows by sel_idx + attention over selected with softmax; deterministic reduction order required for CPU parity; radix-select or bitonic top-k per token",
+  "vulkan_specific": "no GGML_OP_CUSTOM dispatch exists - either extend internal-op registry parallel to CUDA internal-ops.cu pattern or implement as native ggml ops; RX570 subgroup size 64, no fp32 atomics needed if single-workgroup-per-token reduction",
+  "parity_risk": "GPU float reduction order differs from CPU - bitwise parity unlikely; contract must be numeric-tolerance parity not bitwise (tie-ordering already established as valid-topk-equivalent)"
+ },
+ "recommendation": "do not claim GPU pass; implement selection kernel first (smaller surface), measure transfer elimination; keep pooled/indexer state host-resident in any case since cold-pool design requires it"
+}

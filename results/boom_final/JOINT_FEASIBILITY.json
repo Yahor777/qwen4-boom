@@ -1,0 +1,598 @@
+{
+  "schema": "qwen4boom.joint-feasibility.v1",
+  "created_utc": "2026-12-12T19:47:18Z",
+  "status": "NO_CREDIBLE_SIMULTANEOUS_ROUTE_MEASURED_PROGRAM_WALL_BEST_PARTIAL_FALLBACK_ONLY",
+  "candidate": {
+    "name": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf + mmproj Q8_0",
+    "language_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "language_bytes": 19147716088,
+    "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+    "total_package_bytes": 19761910616,
+    "package_gate": "PASS under 20000000000 with 238089384 B headroom"
+  },
+  "strict_final_profile": {
+    "ram_bytes": 2147483648,
+    "vram_bytes": 3221225472,
+    "ssd_bytes_per_second": 100000000,
+    "physical_cores": 2,
+    "speed_accepted_tokens_per_second": 100,
+    "context": "128K-1M",
+    "parallel_active": 10,
+    "quality": "near/noninferior BF16 teacher",
+    "vision": true
+  },
+  "measured": {
+    "active_weight_bytes_per_token_exact_logical": 2209911612.8,
+    "packed_ple_logical_bytes_per_token": 316.8,
+    "quality": {
+      "bf16_teacher_ppl": 5.4098,
+      "candidate_ppl": 5.8641,
+      "candidate_teacher_kld": 0.21778,
+      "status": "FAIL near/noninferiority measured and independently replicated",
+      "active_over_ud_q3_factor": 4.3,
+      "candidate_teacher_kld_independent_replication_4doc": 0.2533,
+      "ud_q3_control_same_runtime_kld_4doc": 0.0586,
+      "candidate_teacher_kld_full6": 0.2013,
+      "ud_q3_control_same_runtime_kld_full6": 0.0513,
+      "control_caveat": "UD-Q3 is about 30.87GB, not a same-size quality control; replication is paired same-runtime/docs but BF16 noninferiority remains unestablished and active quality FAIL is not a calibrated total harm number"
+    },
+    "windows_rx570_speed": {
+      "streamed_warm_tokens_per_second": "2.22-2.34",
+      "older_nonstreamed_avx2_tokens_per_second": 4.911,
+      "older_boundary": "unsafe high-RSS mmap layout",
+      "required_speedup_vs_streamed": "42.7x-45.0x before stricter memory"
+    },
+    "memory": {
+      "streamed_32token_resident_candidate_mib": 692.8,
+      "streamed_status": "tiny diagnostic only, not synchronized full final attribution",
+      "older_nonstreamed_rss_gib": "12-13+",
+      "q4_kv_indexer_layout_bytes_per_token_per_sequence": 7200,
+      "context128k_q4_kv_indexer_gib_per_sequence": 0.879,
+      "context1m_q4_kv_indexer_gib_per_sequence": 7.031,
+      "real_production_persistent_state_mib_1x128k": 3023.4,
+      "real_production_persistent_state_mib_projected_10x128k": "see correction: 3591.2 MiB if 128K total context cells shared across 10 slots; 30234.0 MiB if ten independent populated 128K windows are required",
+      "real_production_measurement": "REAL_MEMORY_SCALING.json is allocation-time tiny-prompt evidence: full attention KV 2560MiB + indexer 400.31MiB + recurrent 63.09MiB at 1x131072 before weights/runtime; logical allocated != populated resident and GPU/host placement unresolved",
+      "q8_k_cache_validated_lever": "q8_0 K-only cache essentially lossless in synthetic per-logit probe, flat to 32K, rollback bitwise-exact; reduces measured ctx bytes 8.4MB to 6.0MB at 4096, fallback support not strict-GO",
+      "owner_morning_logical_projection": "context-cell cost 23682.52 B plus fixed recurrent 63.09MiB/sequence: 3591.2MiB for 128K total cells shared by 10 slots, 30234.0MiB for 10 independent 128K windows, 24313.4MiB for 1M total cells shared by 10 slots"
+    },
+    "vram": {
+      "streamed_lazy_nominal_device_gib": 2.731,
+      "status": "partial/unverified with only about 269MiB nominal margin before long context/concurrency"
+    },
+    "ssd": {
+      "rx570_streamed_32token_physical_read_gb": "6.844-8.583 system-wide/diagnostic",
+      "status": "far above strict budget"
+    },
+    "parallel": {
+      "short_sentinel_prior": "10/10 completed but aggregate about 2.749 tok/s",
+      "streamed_parallel2": "48/48 tokens aggregate 1.977 tok/s",
+      "status": "not strict active-concurrency proof"
+    },
+    "vision": {
+      "controlled_linux_cpu_synthetic": "PASS 6/6",
+      "status": "functional smoke passed on active candidate/mmproj, but BF16-referenced vision quality remains unmeasured"
+    },
+    "mtp_exactness": {
+      "controlled_short_cloud_cpu": "exact 3/3 for integrated/external reduced-vocab controls",
+      "measured_speed": "break-even or negative overall; rv64 aggregate about 0.878x in 9x256 fixedsplit diagnostic",
+      "status": "not RX570/default-kernel/long-context proof"
+    }
+  },
+  "analytical": {
+    "ssd_bytes_per_output_token_budget_at_100toks": 1000000.0,
+    "current_logical_active_bytes_per_second_at_100toks": 220991161280.00003,
+    "current_logical_active_over_budget_factor": 2209.9116128,
+    "accepted_tokens_per_full_target_scan_required_for_1mb_logical": 2209.9116128,
+    "perfect_block_oracle_effective_logical_mb_per_output_token": {
+      "4": 552.4779032,
+      "8": 276.2389516,
+      "16": 138.1194758,
+      "32": 69.0597379,
+      "64": 34.52986895,
+      "128": 17.264934475
+    },
+    "interpretation": "Even a perfect draft that always accepted 64 output tokens per full target scan would still require about 34.5 MB logical active traffic per output token before physical read amplification, PLE, KV, PCIe/cache and dense residency overhead. This is 34.5x the strict SSD budget; measured real MTP is far from perfect and can be net negative.",
+    "quality_compression_wall": "topK reduction, ordinary cache tuning, broad width reduction, correction/re-encoding, cross-expert sharing, simple PTQ allocation and low-rank/shared bases have measured or information-theoretic negative evidence in PR55; no validated 100x active-byte reduction route remains",
+    "compact_student_resource_arithmetic": {
+      "artifact": "results/boom_final/COMPACT_STUDENT_RESOURCE_ARITHMETIC.json",
+      "current_scan_theory": "current fallback logical active scan 2.209GB/token consumes essentially all theoretical RX570 224GB/s bandwidth at 100tok/s before overhead",
+      "design_requirement": "strict-speed derivative needs <=1.1-1.6GB/token effective scan or high-acceptance exact multi-token amortization plus all resident state inside joint memory"
+    },
+    "ple_redesign": {
+      "artifact": "results/devin2/cascade/PLE_REDESIGN_FEASIBILITY.json",
+      "status": "frequency-pruned PLE falsified: train-hot rows cover only 46% validation ngrams and paired damage approximates full ablation for natural language; package floor effectively irreducible without retraining a different memory architecture"
+    },
+    "conditional_full_expert_read_traffic_floor": {
+      "assumption": "all 320 routed expert reads/token encoded at entropy-perfect 1 bit/weight",
+      "mb_per_token": 125.83,
+      "ratio_vs_1mb_per_output_token": 125.83,
+      "source": "results/devin2/cascade/REPRESENTATION_TRAFFIC_FLOOR.json",
+      "interpretation": "conditional topology wall only if all 320 routed expert reads/token must be fetched as separate full expert weights; not a representation-independent information-theoretic lower bound for shared/compressed/cached/retrained expert functions",
+      "conditional_not_information_theoretic": true
+    }
+  },
+  "decision": {
+    "joint_gate": "FAIL/NO_RELEASE_GO_OVERNIGHT_BEST_PARTIAL_ONLY",
+    "best_use": "preserve as best partial fallback and diagnostic baseline only",
+    "required_for_any_future_go": "fundamentally different compact resident functional representation and compressed long-context state, jointly validated on target hardware; representation-only quantization, depth truncation, posthoc adapters, sparse blocks, cache tuning, or packed QSA alone are measured closed/insufficient",
+    "architecture_requirement": "compact resident inference core inside strict memory, with cold teacher/package access rare enough to fit <=1MB/accepted token and compressed long-context state; streaming full MoE plus local corrections is not a credible simultaneous route"
+  },
+  "boundary": "Measured values are labeled by host/config and are not extrapolated into success. Oracle arithmetic is analytical and deliberately optimistic; it is not a measured speed claim.",
+  "updated_utc": "2026-12-13T06:55:07Z",
+  "coordinator_update_b65086": {
+    "active_integration": "https://github.com/Yahor777/qwen4-boom/pull/65",
+    "new_measured_evidence": {
+      "cpu_repack_stream_metadata": "independently reproduced PASS on hash-verified production fallback; not generation speed/quality proof",
+      "capture_injection_harness": "validated with bit-exact zero adapter and measurable random mutation control; enables downstream A/B but is not itself quality evidence",
+      "nonlinear_posthoc_screen": "PLE nonlinear low-rank correction <=0.15% residual capture even with oracle exact embedding input; MoE diagnostic nonlinear correction worsens heldout by 17-39%",
+      "qsa_longctx": "duplicate pooled arena fix measured, but exact attention/indexer memory remains orders above strict memory at 1M/10x128K",
+      "h18_h19_owner_update": "local vector-space improvements did not produce downstream win; H20 must not be integrated without downstream validation"
+    },
+    "updated_wall_interpretation": "posthoc correction of the full 35B streaming model is further weakened; any plausible GO route now requires an architecture-changing compact resident core plus exact multi-token amortization and rare/amortized cold teacher memory access",
+    "critical_path": "results/boom_final/CRITICAL_PATH.md",
+    "next_executable_step": "results/boom_final/NEXT_EXECUTABLE_STEP.md"
+  },
+  "coordinator_update_b65086_overnight": {
+    "active_integration": "https://github.com/Yahor777/qwen4-boom/pull/65",
+    "new_measured_evidence": {
+      "representation_independent_traffic_floor": "CORRECTED: 125.83 MB/token is conditional on all-320 full routed expert reads/token even at entropy-perfect 1bpw. It is a topology wall for that full-read design, not a universal representation-independent lower bound.",
+      "exact_long_context_state": "Devin3 packed-vs-dense QSA ledger: persistent K/V+indexer state is identical packed/dense, 1344 B/token/layer synthetic; derived 10-sparse-layer projection ~1.762GB at 1x128K, ~17.616GB at 10x128K, ~14.093GB at 1M before weights; exact layout cannot meet RAM gate.",
+      "packed_qsa_runtime": "dense-vs-packed same-checkpoint logits agree within max_abs 1.25e-6 tolerance on synthetic F32 control, but packed saves transient compute memory only and exact top-k scoring remains dense-cost; compressed retrieval is approximate on diffuse attention.",
+      "production_fallback_package_census": "exact local fallback package 19,761,910,616 B passes package byte gate narrowly: language 19,147,716,088 B + mmproj 614,194,528 B; routed experts 13.841GB, packed PLE 3.232GB, nonexpert/nonple language 2.074GB. This differs from Devin2 UD-Q3_K_XL census and must not be mixed.",
+      "depth_derivative_screen": "untrained depth-truncated derivatives catastrophic on mixed corpus: prefix8 PPL 105908, prefix16 72704, prefix24 85726, prefix32 11973 vs full teacher 3.9487; endblocks8/depthspread8 worse at 262754/374086. Zero-training depth removal is closed.",
+      "crosslayer_stitching_screen": "prefix8 hidden-state affine/lowrank correction overfits: train/all-row target PPL improves but validation remains 17.8k-46.3k vs teacher 3.94 and teacher KLD validation ~9-10; shuffled channel control nearly matches teacher-fit channel control, so no validated semantic correction structure.",
+      "sparse_expert_oracle": "layer10 oracle hidden-channel/block structure shows high-dimensional diffuse activation and low temporal reuse; supports Devin4 block-sparse FAIL and is not an operator/quality positive."
+    },
+    "artifact_caveats": {
+      "reduced_forward": "Devin2 architecture inventory reports llama.cpp skips hc_attn/indexer/blk40 tensors; downstream comparisons are reduced-vs-reduced, not full architecture proof.",
+      "vision": "local mmproj artifact exists separately, but vision runtime quality remains unverified; no claim that vision gate is testable end-to-end.",
+      "cloud_hardware": "CUDA/T4 or cloud CPU measurements are diagnostics only, never RX570/Windows target proof."
+    },
+    "updated_wall_interpretation": "Strict simultaneous gates still have independent walls, but the expert-traffic wall must be stated conditionally: full routed expert streaming is impossible even at 1bpw, while alternative shared/compressed/cached/retrained expert functions are not ruled out by that number. Exact long-context state and dense scan remain separate walls.",
+    "worker_coordination": "Devin2 quality synthesis/verification, Devin3 PR67 packed QSA evidence/manifest, Devin4 runtime fault/execution-cost ledger were explicitly coordinated from this session without restart."
+  },
+  "coordinator_update_b65086_final_evidence": {
+    "created_utc": "2026-12-12T23:24:57Z",
+    "runtime_execution_correction": "Current integration runtime executes trunk indexer/QSA/hc/PLE/SSM/experts; older reduced-forward caveats are version/build-specific. blk.40/MTP remains absent/unexecuted in fallback.",
+    "quality_replication": "Independent patched-runtime replication: active hybrid teacher KLD mean 0.2533 vs UD-Q3 0.0586 on identical runtime/teacher/docs; active candidate quality FAIL strengthened.",
+    "cache_quantization": "q8_0 K-only cache is a measured memory-reduction and rollback-safe synthetic lever, but deterministic production full-trunk probes show nonzero production distribution change versus f16. Treat as uncertain-quality-risk/memory tradeoff, not production-lossless; recurrent SSM state remains hardcoded F32 and exact-state strict wall remains.",
+    "ple_redesign_negative": "Frequency-pruned/hash-reduced PLE without full retraining is falsified by paired KLD; compact-student path cannot assume hot-row PLE deletion.",
+    "coordinator_research_in_progress": "Small-MoE subset distillation is being rerun after a critical shared-expert target correction. Pre-correction subset/operator checkpoints are invalid as teacher-distillation evidence; layer10 downstream PPL is insensitive even to full MoE ablation, so downstream validation is pivoting to sensitivity-selected layers. No positive quality claim yet.",
+    "shared_target_correction": "Wrong shared-expert subtraction relL2 0.696 vs correct 0.00665 on heldout; see SHARED_TARGET_ORIENTATION_CORRECTION.json. Dense full-FFN screen target is only partially affected, subset-MoE target is invalidated.",
+    "layer_downstream_sensitivity": "Single-layer MoE ablation PPL ctx512 calibration: baseline 3.9487; layer0 4.8672, layer5 3.9156, layer10 4.1123, layer20 4.3230, layer30 4.4746, layer39 4.3785. Layer10 is a weak downstream validation layer.",
+    "layer30_small_moe_subset_falsification": {
+      "artifact": "results/boom_final/moe_dense_distill_b65086/corrected/LAYER30_SMALL_MOE_DOWNSTREAM_SCREEN.json",
+      "oracle_importance_width256_subset_rel_l2": 0.7713238000869751,
+      "validation_slot_coverage64": 0.5373738606770834,
+      "student_vs_norm_matched_control": "initial student significantly worse than alpha0771 teacher-direction control (paired mean nll delta +0.0296, se 0.0121); final400 not better than alpha0685 within noise and still worse than baseline trend",
+      "frequency_stability": "top64 expert overlap across distant training quarters only 28-43/64",
+      "conclusion": "static width256/top8 subset-MoE family closed as quality-preserving route; traffic arithmetic was already impossible even before this quality result"
+    },
+    "dynamic_top1_expert_locality_oracle": {
+      "artifact": "results/boom_final/moe_dense_distill_b65086/corrected/TOP1_DYNAMIC_ROUTE_SCREEN.json",
+      "top1_lru64_width256q4_expert_traffic_bytes_per_token_40layer_projection": "776533-814080",
+      "status": "traffic-scale positive but quality negative and memory/concurrency unresolved",
+      "top1_metadata_ablation_heldout_ppl": 2248.0082,
+      "baseline_heldout_ppl": 4.2432,
+      "best_direct_layer30_distillation_rel_l2": "1.003-1.012 versus zero-output scale 1.0",
+      "conclusion": "not a candidate; only a long-term architectural research lead"
+    }
+  },
+  "coordinator_update_b65086_sparse_attention": {
+    "created_utc": "2026-12-13T02:37:29Z",
+    "status": "RESEARCH_LEAD_NOT_CANDIDATE",
+    "attention_retrieval_positive": "metadata-only indexer_top_k64 preserves hard needle retrieval at ctx8K/16K/32K; ctx32K mean answer digit NLL 0.000427 vs baseline 0.000701, PPL 1.0422 vs 1.0394. top_k4 catastrophic control validates sensitivity.",
+    "attention_quality_negative": "mixed-domain paired KLD at ctx2048 remains material: mean 0.1263 top64, 0.0796 top128, 0.0536 top256, 0.0385 top512; even top512 is not zero while worst-case cold q8 attention traffic grows to 5.603 MB/token.",
+    "q8kv_component_smoke": "q8 K+V cache short/moderate-context smoke does not measurably degrade PPL/needle: baseline mixed ctx2048 PPL 3.9752 vs f16 3.9831; top64 needle ctx8192 digit NLL 0.000628 vs f16-cache top64 0.000668.",
+    "width256_capacity_control": "full-coverage width256 layer30 frozen-router distillation starts validation relL2 0.539 and worsens to 0.645 at step100 while train improves to 0.485; stopped as decisive capacity/generalization negative.",
+    "frontier_ledger": "RESEARCH_FRONTIER_JOINT_LEDGER.json: hypothetical 128K frontier traffic subtotal 0.910MB/token (0.943MB max cold tail) before amplification/dense overhead, ideal memory 4.03GiB; not feasible because quality negative, systems unimplemented, dense scan ~207GB/s exceeds host memory bandwidth, 1M/concurrency unresolved.",
+    "decision_effect": "does not change NO_RELEASE_GO; it narrows future research toward hierarchical/compressed indexer plus cold aligned KV and end-to-end retraining rather than reduced-width expert patching."
+  },
+  "coordinator_update_b65086_indexer_compression": {
+    "updated_utc": "2026-12-13T03:01:10Z",
+    "status": "RETRIEVAL_OPERATOR_RESEARCH_POSITIVE_BUT_QUALITY_AND_SYSTEMS_NOT_CLOSED",
+    "top16_hard_needle_control": {
+      "mean_answer_digit_nll": 0.19200346873452265,
+      "baseline": 0.0005730984111626942,
+      "interpretation": "sharp degradation between top16 and top64; reducing cold attention traffic below top64 has a steep measured quality cost"
+    },
+    "exact_flat_indexer_alignment": {
+      "cases": 320,
+      "indexer_cosine_mean": 0.9451157983501771,
+      "indexer_mass_mean": 0.5065381763767395,
+      "indexer_mass_p10": 0.18127698313690652,
+      "indexer_rel_l2_mean": 0.38209418263907036,
+      "oracle64_cosine_mean": 0.9866520782824459,
+      "oracle64_mass_mean": 0.7185095406518063,
+      "oracle64_rel_l2_mean": 0.19072240340068145
+    },
+    "one_level_ivf_examples": [
+      {
+        "cases": 40,
+        "clusters": 64,
+        "method": "contiguous",
+        "oracle_cluster_recall16_upper_mean": 0.984375,
+        "recall16_mean": 0.865625,
+        "recall16_min": 0.4375,
+        "rows_scanned_mean": 268.0,
+        "scan_ratio_vs_flat_mean": 0.1671875,
+        "selected_clusters": 8
+      },
+      {
+        "cases": 40,
+        "clusters": 64,
+        "method": "contiguous",
+        "oracle_cluster_recall16_upper_mean": 1.0,
+        "recall16_mean": 0.946875,
+        "recall16_min": 0.6875,
+        "rows_scanned_mean": 472.0,
+        "scan_ratio_vs_flat_mean": 0.2921875,
+        "selected_clusters": 16
+      },
+      {
+        "cases": 40,
+        "clusters": 128,
+        "method": "contiguous",
+        "oracle_cluster_recall16_upper_mean": 1.0,
+        "recall16_mean": 0.9296875,
+        "recall16_min": 0.5625,
+        "rows_scanned_mean": 332.0,
+        "scan_ratio_vs_flat_mean": 0.209375,
+        "selected_clusters": 16
+      },
+      {
+        "cases": 40,
+        "clusters": 64,
+        "method": "kmeans",
+        "oracle_cluster_recall16_upper_mean": 0.9984375,
+        "recall16_mean": 0.9609375,
+        "recall16_min": 0.8125,
+        "rows_scanned_mean": 292.825,
+        "scan_ratio_vs_flat_mean": 0.1775764973958333,
+        "selected_clusters": 8
+      },
+      {
+        "cases": 40,
+        "clusters": 64,
+        "method": "kmeans",
+        "oracle_cluster_recall16_upper_mean": 1.0,
+        "recall16_mean": 0.99375,
+        "recall16_min": 0.9375,
+        "rows_scanned_mean": 503.025,
+        "scan_ratio_vs_flat_mean": 0.30653564453125,
+        "selected_clusters": 16
+      },
+      {
+        "cases": 40,
+        "clusters": 128,
+        "method": "kmeans",
+        "oracle_cluster_recall16_upper_mean": 1.0,
+        "recall16_mean": 0.98125,
+        "recall16_min": 0.875,
+        "rows_scanned_mean": 335.8,
+        "scan_ratio_vs_flat_mean": 0.21461995442708334,
+        "selected_clusters": 16
+      }
+    ],
+    "two_level_best_low_scan": [
+      {
+        "cases": 40,
+        "coarse_clusters": 16,
+        "fine_centroids_scanned_mean": 21.2,
+        "fine_clusters": 128,
+        "member_rows_rescanned_mean": 78.85,
+        "oracle_fine_recall16_upper_mean": 0.9,
+        "recall16_mean": 0.81875,
+        "recall16_min": 0.3125,
+        "rows_scanned_mean": 116.05,
+        "scan_ratio_vs_flat_mean": 0.071044921875,
+        "selected_coarse": 4,
+        "selected_fine": 4
+      },
+      {
+        "cases": 40,
+        "coarse_clusters": 32,
+        "fine_centroids_scanned_mean": 55.95,
+        "fine_clusters": 256,
+        "member_rows_rescanned_mean": 44.9,
+        "oracle_fine_recall16_upper_mean": 0.9453125,
+        "recall16_mean": 0.8484375,
+        "recall16_min": 0.5,
+        "rows_scanned_mean": 132.85,
+        "scan_ratio_vs_flat_mean": 0.08740804036458334,
+        "selected_coarse": 8,
+        "selected_fine": 8
+      },
+      {
+        "cases": 40,
+        "coarse_clusters": 16,
+        "fine_centroids_scanned_mean": 21.2,
+        "fine_clusters": 128,
+        "member_rows_rescanned_mean": 141.725,
+        "oracle_fine_recall16_upper_mean": 0.9921875,
+        "recall16_mean": 0.91875,
+        "recall16_min": 0.5625,
+        "rows_scanned_mean": 178.925,
+        "scan_ratio_vs_flat_mean": 0.10882242838541667,
+        "selected_coarse": 4,
+        "selected_fine": 8
+      }
+    ],
+    "representative_negative_control": [
+      {
+        "cases": 40,
+        "clusters": 64,
+        "member_rows_rescanned_mean": 192.675,
+        "recall16_mean": 0.909375,
+        "recall16_min": 0.5,
+        "representative_rows_scanned_mean": 64.0,
+        "representatives_per_cluster": 1,
+        "rows_scanned_mean": 256.675,
+        "scan_ratio_vs_flat_mean": 0.16243896484375,
+        "selected_clusters": 8
+      },
+      {
+        "cases": 40,
+        "clusters": 64,
+        "member_rows_rescanned_mean": 196.975,
+        "recall16_mean": 0.9171875,
+        "recall16_min": 0.375,
+        "representative_rows_scanned_mean": 127.95,
+        "representatives_per_cluster": 2,
+        "rows_scanned_mean": 324.925,
+        "scan_ratio_vs_flat_mean": 0.20585611979166663,
+        "selected_clusters": 8
+      },
+      {
+        "cases": 40,
+        "clusters": 128,
+        "member_rows_rescanned_mean": 126.925,
+        "recall16_mean": 0.85625,
+        "recall16_min": 0.125,
+        "representative_rows_scanned_mean": 128.0,
+        "representatives_per_cluster": 1,
+        "rows_scanned_mean": 254.925,
+        "scan_ratio_vs_flat_mean": 0.16157633463541668,
+        "selected_clusters": 8
+      }
+    ],
+    "q8_indexer_key_retrieval": [
+      {
+        "bytes_per_pool_row": 136,
+        "cases": 40,
+        "exact_top16_score_mass_recall_mean": 0.995561124086333,
+        "method": "q8_0_per32block",
+        "recall16_mean": 0.9953125,
+        "recall16_min": 0.9375,
+        "score_pearson_mean": 0.9999634725414385,
+        "top64_overlap_mean": 0.99375
+      }
+    ],
+    "pq_indexer_key_retrieval": [
+      {
+        "bytes_per_pool_row": 16,
+        "cases": 40,
+        "exact_top16_score_mass_recall_mean": 0.7118838458150388,
+        "method": "pq256_nsub16",
+        "recall16_mean": 0.7015625,
+        "recall16_min": 0.4375,
+        "score_pearson_mean": 0.9194084241521182,
+        "top64_overlap_mean": 0.78671875
+      },
+      {
+        "bytes_per_pool_row": 32,
+        "cases": 40,
+        "exact_top16_score_mass_recall_mean": 0.842425631762174,
+        "method": "pq256_nsub32",
+        "recall16_mean": 0.834375,
+        "recall16_min": 0.625,
+        "score_pearson_mean": 0.9711920210147966,
+        "top64_overlap_mean": 0.863671875
+      },
+      {
+        "bytes_per_pool_row": 8,
+        "cases": 40,
+        "exact_top16_score_mass_recall_mean": 0.6255609353971712,
+        "method": "pq256_nsub8",
+        "recall16_mean": 0.615625,
+        "recall16_min": 0.25,
+        "score_pearson_mean": 0.8742384790280031,
+        "top64_overlap_mean": 0.730078125
+      }
+    ],
+    "pca_q8_candidate_retrieval": [
+      {
+        "basis_bytes_per_layer_fp16": 4096,
+        "bytes_per_pool_row": 18,
+        "cases": 40,
+        "explained_variance_mean": 0.559967239946127,
+        "method": "pca16_q8",
+        "recall16_direct_mean": 0.3796875,
+        "recall16_direct_min": 0.125,
+        "score_pearson_mean": 0.7420069897972578,
+        "top16_truth_in_pqtop128_recall_mean": 0.921875,
+        "top16_truth_in_pqtop32_recall_mean": 0.60625,
+        "top16_truth_in_pqtop64_recall_mean": 0.7984375
+      },
+      {
+        "basis_bytes_per_layer_fp16": 8192,
+        "bytes_per_pool_row": 34,
+        "cases": 40,
+        "explained_variance_mean": 0.736418004333973,
+        "method": "pca32_q8",
+        "recall16_direct_mean": 0.65,
+        "recall16_direct_min": 0.25,
+        "score_pearson_mean": 0.8369719405039685,
+        "top16_truth_in_pqtop128_recall_mean": 0.978125,
+        "top16_truth_in_pqtop32_recall_mean": 0.8734375,
+        "top16_truth_in_pqtop64_recall_mean": 0.95
+      },
+      {
+        "basis_bytes_per_layer_fp16": 16384,
+        "bytes_per_pool_row": 68,
+        "cases": 40,
+        "explained_variance_mean": 0.9001760005950927,
+        "method": "pca64_q8",
+        "recall16_direct_mean": 0.7578125,
+        "recall16_direct_min": 0.25,
+        "score_pearson_mean": 0.9199434991892694,
+        "top16_truth_in_pqtop128_recall_mean": 0.9921875,
+        "top16_truth_in_pqtop32_recall_mean": 0.9296875,
+        "top16_truth_in_pqtop64_recall_mean": 0.9796875
+      }
+    ],
+    "interpretation": [
+      "q8 indexer-key quantization is retrieval-lossless in this offline operator screen (recall 0.995), but this does not make sparse attention quality-preserving.",
+      "one-level IVF clustering is a real approximate-scan lead (up to 0.961 recall at 0.178 scan in this capture), while simple two-level and multi-representative variants do not improve the recall/scan frontier.",
+      "The exact flat indexer is already near the deployable shared-pool oracle ceiling; the earlier per-head oracle comparison alone overstated the scoring gap. The dominant quality loss is structural shared sparse attention, so compressed indexing cannot close quality without retraining/architecture change.",
+      "The exact flat indexer itself captures only about 50.7% of exact attention softmax mass versus 71.9% for oracle top64 positions in the aligned captures, so even a perfect compressed indexer cannot close the quality wall without retraining/architecture change."
+    ],
+    "boundary": "offline moderate-context operator screens on captured tensors; recall is against exact flat indexer top16 pools, not downstream quality. No long-context scaling, runtime implementation, index-update cost, target hardware, vision, concurrency or BF16 noninferiority evidence.",
+    "exact_flat_indexer_alignment_corrected": {
+      "indexer": {
+        "mass": 0.5065381763767395,
+        "cosine": 0.9451157983501771,
+        "rel_l2": 0.38209418263907036
+      },
+      "per_head_oracle64_unattainable": {
+        "mass": 0.7185095406518063,
+        "cosine": 0.9866520782824459,
+        "rel_l2": 0.19072240340068145
+      },
+      "shared_pool_oracle64_deployable_upper_bound": {
+        "mass": 0.544839055075737,
+        "cosine": 0.9545493145778599,
+        "rel_l2": 0.3562568477268961
+      },
+      "interpretation": "exact indexer scoring is already close to the deployable shared-pool ceiling; the dominant quality loss is structural shared sparse attention, not merely poor retrieval scoring"
+    },
+    "headweight_capacity_screen": {
+      "uniform_test_mass_mean": 0.46268269419670105,
+      "best_test_mass_mean": 0.4655979037284851,
+      "test_gain_mean": 0.0029152095317840575,
+      "interpretation": "nonuniform positive indexer head weights give negligible/inconsistent gain; simple head reweighting cannot close the shared-selection gap"
+    }
+  },
+  "coordinator_update_b65086_cache_compression_controls": {
+    "updated_utc": "2026-12-13T03:24:30Z",
+    "status": "MATERIAL_CACHE_QUALITY_COST_MEASURED; TYPE_RANKING_UNPROVEN",
+    "f16_rerun_control": {
+      "mean_kld": 0.033086881041526794,
+      "p50": 0.003395811887457967,
+      "p90": 0.08753959089517593,
+      "top1_agreement": 0.9452590346336365
+    },
+    "q8kv_vs_f16rerun": {
+      "mean_kld": 0.035528719425201416,
+      "p50": 0.0045745172537863255,
+      "p90": 0.09111932665109634,
+      "top1_agreement": 0.9472140669822693
+    },
+    "q4kv_vs_f16rerun": {
+      "mean_kld": 0.042433276772499084,
+      "p50": 0.005981456954032183,
+      "p90": 0.11494847387075424,
+      "top1_agreement": 0.9472140669822693
+    },
+    "ppl_smoke": {
+      "f16rerun": 3.9651,
+      "q8kv": 4.013,
+      "q4kv": 3.956,
+      "q8k_f16v": 3.9513,
+      "note": "large stderr/noise; no ranking claim"
+    },
+    "q4_indexer_retrieval_approx": {
+      "q4_recall16_mean": 0.90625,
+      "q5_recall16_mean": 0.9515625,
+      "q8_recall16_mean": 0.9953125
+    },
+    "lowrank_attention_kv": {
+      "rank128": {
+        "output_rel_l2_mean": 0.41,
+        "prob_kl_mean": 0.4565,
+        "fp16_bytes_per_position_layer": 1024
+      },
+      "interpretation": "simple PCA/post-RoPE low-rank KV compression is not quality-preserving even at only 2x fp16 byte reduction"
+    },
+    "same_binary_f16_control": {
+      "mean_kld": 0.0,
+      "p50": 0.0,
+      "p90": 0.0,
+      "p99": 0.0,
+      "top1_agreement": 1.0,
+      "interpretation": "two identical same-binary f16 CPU reruns are exactly deterministic; q8/q4 divergences are real measurement effects, not stochastic CPU noise"
+    },
+    "cross_binary_naming_control": {
+      "mean_kld": 0.033086881041526794,
+      "interpretation": "a rebuilt binary with naming-only source changes differs from the older baseline by roughly the same magnitude; cross-binary comparisons are invalid for small quantization effects"
+    },
+    "q8k_f16v_vs_f16rerun": {
+      "mean_kld": 0.03254040330648422,
+      "p50": 0.004444357473403215,
+      "p90": 0.08658456802368164,
+      "p99": 0.333685,
+      "top1_agreement": 0.9501466155052185
+    },
+    "q4k_q8v_vs_f16rerun": {
+      "mean_kld": 0.039328,
+      "p90": 0.092869,
+      "top1_agreement": 0.94526
+    },
+    "q8k_q4v_vs_f16rerun": {
+      "mean_kld": 0.038705,
+      "p90": 0.108999,
+      "top1_agreement": 0.93646
+    },
+    "interpretation": "cache quantization is not production-lossless even though synthetic rollback probes are near-exact; q8K/f16V is a conservative measured memory/uncertain-quality-risk tradeoff, but cache-type ranking is unproven at corpus-noise scale. q4 adds additional measurable tail degradation. These are quantized-artifact internal comparisons, not BF16 noninferiority proof.",
+    "measurement_boundary": "same mixed-heldout ctx2048 probes on quantized production artifact; quantized uint16 saved logprobs; deterministic same-binary control is exact, but this is short-context evidence only and does not measure BF16 noninferiority or long-context scaling",
+    "audit_correction": {
+      "source": "results/devin2/cascade/CACHE_QUANT_METHODOLOGY_AUDIT.json",
+      "type_ranking": "UNPROVEN noise-level; do not select q5 over q8 or asymmetric variants from this screen",
+      "absolute_cost": "material: cache quantization mean KLD ~0.032-0.043 at ctx2048 is large relative to the whole weight-compression quality budget",
+      "context_scaling": "late-position/ctx4096 descriptive probes increase, but strict 128K regime remains untested",
+      "memory_ceiling": "F32 recurrent+conv state ~63.1 MiB/sequence production before weights/runtime/vision; attention cache compression is necessary at long context but cannot alone satisfy 10x128K",
+      "implementation_boundary": "attention K and indexer raw/pool keys share one type_k; independent indexer precision requires bounded runtime refactor"
+    }
+  },
+  "coordinator_update_b65086_canonical_cache_validation": {
+    "utc": "2026-12-13T04:32:08Z",
+    "artifact": "results/boom_final/indexer_topk_ablation_b65086/CANONICAL_CACHE_RUNTIME_VALIDATION.json",
+    "summary": "fresh canonical runtime zero control bitwise exact; q8 cache nonzero KLD replicated, but cross-runtime f16 implementation/build variation is same-order, so cache quantization is non-lossless with unquantified quality risk rather than calibrated quality damage; no strict gate effect"
+  },
+  "coordinator_update_b65086_devin4_batchinvariance": {
+    "utc": "2026-12-13T05:52:37Z",
+    "artifact": "results/boom_final/pr65_runtime_integration_20261212/BATCH_INVARIANCE_INTEGRATION_AUDIT.json",
+    "summary": "diagnostic batch-invariance evidence integrated; bounded bitwise positive on non-target T4/CPU, tiny ub1 negative, TTFT-only T4 signal, canonical runtime unchanged, strict gates unchanged"
+  },
+  "owner_morning_audit_corrections": {
+    "updated_utc": "2026-12-13T06:55:07Z",
+    "active_weight_placement": "Devin4 exact active/placement ledger: total logical active 2209912448 B/token; Vulkan0-resident nonrouted dense/output/router/PLE projection 1777373696 B/token; routed expert active logical 432537600 B/token; token-embedding row lookup 1152 B/token; packed PLE sparse rows measured separately. Older 207GB/s dense scan was resident-placeholder pessimism including sparse embedding residency.",
+    "bandwidth_reduction_required": "for 70/50% of theoretical RX570 224GB/s, total active scan must fall by 0.642/1.090 GB/token (29.1/49.3%); nonrouted dense alone must fall by 0.209/0.657 GB/token (11.8/37.0%) before any other traffic allowance",
+    "physical_frontier": "RESEARCH_FRONTIER .911MB/token is logical not physical. Independently 4KiB-aligned q8 pool-layer records cost 1310720 B/token for top64x10 layers. P0-invalidated cold-pager prototype numbers must not be used. Corrected equal-capacity semantic replay is 2218671/620996 B/token for cache640/2560, not physical measurement; corrected payload-delivering pager absent.",
+    "ple_exact": "production PLE row lookups are 16/token by runtime formula (3-1)*8; direct-row incremental probe about 8511 system-read-request bytes/token",
+    "memory_scaling": "logical allocated vs populated resident vs GPU/host placement separated in REAL_MEMORY_SCALING owner correction",
+    "strict_decision": "NO_RELEASE_GO unchanged"
+  },
+  "owner_p0_cold_pager_audit": "published cold-pager cache evidence rejected; strict NO_RELEASE_GO unchanged; see results/boom_final/qsa_packed_1797112337/COLD_PAGER_P0_AUDIT.json",
+  "owner_morning_output_head_frontier": {
+    "artifact": "results/boom_final/nonexpert_core_b65086/OUTPUT_HEAD_FRONTIER.json",
+    "status": "bounded positive implementation-accurate captured-state weight screen; not runtime or BF16 noninferiority proof",
+    "q2_uniform_validation_kld": 0.15337693691253662,
+    "q3_uniform_validation_kld": 0.04354413226246834,
+    "q3_freqtier4096_validation_kld": 0.01489854883402586,
+    "q3_randtier4096_validation_kld": 0.03803233802318573,
+    "q3_freqtier16384_validation_kld": 0.01215890608727932,
+    "q4_uniform_validation_kld": 0.007767179049551487,
+    "scan_reduction_h16384_bytes_per_token": 122462208,
+    "strict_effect": "material but insufficient dense-scan lever; NO_RELEASE_GO unchanged"
+  },
+  "devin2_student_rollout_integration": "P0-corrected: early bank>dense claim withdrawn/unproven; final rollout evidence shows tested bounded configs fail, but script/data/split/residual defects prevent universal capacity-ceiling or information-impossibility claims. See STUDENT_ROLLOUT_INTEGRATION_AUDIT.json owner_p0_rollout_code_audit_20261213.",
+  "cold_pager_corrected_payload_crosscheck": "physical Linux O_DIRECT PASS bounded synthetic trace, exact provenance: slice 2218671/620996 B/position cache64/256; strict traffic still unresolved because cache64 violates 100MB/s and cache256 leaves little byte/RAM budget; no production decode evidence",
+  "morning_measured_negative_updates_20261213": {
+    "output_head_uniform_q3_downstream": "FAIL +0.03499 mean KLD over q5 baseline; error propagates approximately full strength",
+    "cold_pager_production_replay": "FAIL current per-pool cold slicing: 10.2MB/position best measured with 57MB cache vs 1MB/token strict budget; small caches thrash",
+    "production_vulkan_streaming": "FAIL speed/traffic on non-target T4: 2.25 tok/s bounded streaming; 166.8MiB/token expert logical traffic",
+    "dense_packed_compute": "FAIL/negative even optimistic all-q4.5 dense compute-only upper bound 57.6 tok/s on T4 before excluded costs",
+    "qkv_gate_q3": "unverified quality-risk lever only: local relL2 0.0701; no downstream evidence"
+  }
+}

@@ -1,0 +1,27 @@
+{
+ "schema": "qwen4-boom.imatrix-headroom-control.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "verdict": "DECISIVE NEGATIVE for allocation-direction headroom: production UD-Q3_K_XL local mixture error 0.1303 \u2014 already equals hot50 mixed allocation (0.1299) at comparable-or-lower bytes. Imatrix calibration + nonuniform layout ALREADY CAPTURES the frequency-allocation gain. No conversion proposal warranted",
+ "measurements": {
+  "production_udq3xl_val": 0.1303,
+  "plain_uniform": {
+   "q2": 0.3908,
+   "q3": 0.1985,
+   "q4": 0.0938
+  },
+  "hot50_mixed_plain": 0.1299,
+  "production_position": "between plain q3 and q4, at ~hot50-mixed quality level with zero conversion needed"
+ },
+ "implications": [
+  "H20 frequency-allocation direction CLOSED: whatever gain it offers over plain q3 is already in production weights for free",
+  "remaining local-error headroom to plain-q4-level (0.094) exists only via genuinely better quantization (imatrix at higher types), not allocation",
+  "projection-allocation finding (down-proj highest value) is likewise already exploited by production layout (Q4 down)",
+  "the entire precision-allocation question space is a re-discovery of what production imatrix calibration already does \u2014 documented as negative control for future work"
+ ],
+ "controls_quality": "same student-state inputs, same val rows, same teacher reference across all arms \u2014 direct comparability",
+ "next_honest_directions": [
+  "quality improvement at fixed package must come from better calibration data/objective (broader imatrix corpus, downstream-aware calibration) rather than type allocation",
+  "or accept production quality as local floor and focus program effort elsewhere"
+ ]
+}

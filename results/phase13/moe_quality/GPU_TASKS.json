@@ -1,0 +1,57 @@
+{
+  "schema": "qwen4boom.gpu_tasks.phase13.v1",
+  "queue_owner": "Agent4 GPU queue (GPU_QUEUE.json)",
+  "generated_by": "agent2 phase13",
+  "tasks": [
+    {
+      "id": "aqlm_encode_pilot_l10",
+      "priority": 1,
+      "kind": "encoding",
+      "description": "AQLM multi-codebook encoding pilot: layer-10 gate/up/down experts (union 251), 2bpw and 1.5bpw configs, Apache-2.0 reference implementation github.com/Vahe1994/AQLM. Hessian from canonical calibration activations (data/phase8_activation_dump_full layer10).",
+      "input_artifacts": {
+        "activations": "data/phase8_activation_dump_full (sha256-validated, capture_corpus.txt hashes in DATA_AUDIT)",
+        "bf16_slices": "HF Qwen/Qwen4-35B-A3B revision e45bb9529f2e6c3f4c2c91984926a3e1619f296d, streaming slices per phase8 loader"
+      },
+      "required_vram_gb": 16,
+      "estimated_compute_hours": 4,
+      "max_runtime_hours": 12,
+      "output": "AQLM-encoded layer-10 experts + encoding logs + physical byte count incl codebooks/indices/scales",
+      "quality_gate": "encoding reconstruction error per matrix; then agent2 functional eval",
+      "depends_on": []
+    },
+    {
+      "id": "capture_large_scale_multilayer",
+      "priority": 2,
+      "kind": "capture",
+      "description": "Large-scale activation capture for learning curves: 128k-512k unique tokens, all 40 MoE layer inputs + routing ids, diverse domains. Needed to test recovery data-scaling beyond the failed 2k-row pilot.",
+      "input_artifacts": {
+        "corpus": "multi-domain corpus per Agent4 quality protocol"
+      },
+      "required_vram_gb": 16,
+      "estimated_compute_hours": 2,
+      "max_runtime_hours": 6,
+      "output": "fp16 hidden states per layer + router ids + document map, sha256 manifest",
+      "quality_gate": "spot-check exact reproduction of a chunk vs BF16 teacher",
+      "depends_on": []
+    },
+    {
+      "id": "downstream_kld_frontier",
+      "priority": 1,
+      "kind": "downstream_eval",
+      "description": "Downstream KLD/PPL comparison of byte-equal frontier configs on layers 0/10/20/39 replacements: (a) k128@IQ2_XXS-naive-imatrix, (b) k96@IQ2_S-naive, (c) k160@IQ1_M-naive, (d) k192@GSQ-RCO-IQ2_S control. mean-domain KLD<=.03, worst<=.05 gates per contract.",
+      "input_artifacts": {
+        "packed_slices": "agent2 results/phase13 packed artifacts + builder"
+      },
+      "required_vram_gb": 16,
+      "estimated_compute_hours": 6,
+      "max_runtime_hours": 16,
+      "output": "per-domain KLD/PPL CSV + generation samples",
+      "quality_gate": "contract quality protocol",
+      "depends_on": [
+        "agent2 packing"
+      ]
+    }
+  ],
+  "notes": "T4 feasibility unverified for AQLM (needs per-matrix Hessian; expert matrices are small so feasible). RX570 target perf not provable on T4.",
+  "generated_at": "2026-12-11T07:32:45"
+}

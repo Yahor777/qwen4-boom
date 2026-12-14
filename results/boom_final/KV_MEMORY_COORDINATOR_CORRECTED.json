@@ -1,0 +1,43 @@
+{
+  "schema": "qwen4boom.kv-memory-exact-code-review.v1",
+  "created_utc": "2026-12-13T21:03:33Z",
+  "status": "COORDINATOR_CORRECTED_REVIEW__CHALLENGES_RUNTIME_COMPRESSED_KV_CLAIM",
+  "code_evidence": {
+    "qwen4exp_build_attn_qsa": "Kcur/Vcur are copied into attention cache with cpy_k/cpy_v before attention; QSA sel only selects cells for compute",
+    "memory_filter": "filter_attn includes all non-recurrent trunk layers and attn_kv_size is cparams.n_ctx_seq",
+    "compress_ratio_scope": "compress_ratio4/pooling belongs to the separate indexer scoring cache; it does not remove full attention K/V rows"
+  },
+  "geometry": {
+    "attention_layers": 10,
+    "recurrent_layers": 30,
+    "head_dim": 256,
+    "kv_heads": 2,
+    "indexer_key_length": 128,
+    "compress_ratio": 4
+  },
+  "lossless_f16f16_bytes_per_token": {
+    "attention_k": 10240,
+    "attention_v": 10240,
+    "indexer_raw": 2560,
+    "indexer_pooled_asymptotic": 640,
+    "total": 23680,
+    "note": "pooled term uses asymptotic one pooled row per four tokens per attention layer; small scratch/metadata omitted"
+  },
+  "single_request_device_cache_bytes": {
+    "c512": 12124160,
+    "ctx32768": 775946240,
+    "ctx131072": 3103784960,
+    "ctx1048576": 24830279680
+  },
+  "single_request_device_cache_gib": {
+    "ctx32768": 0.72265625,
+    "ctx131072": 2.890625,
+    "ctx1048576": 23.125
+  },
+  "verdict": "strict 128K single-request is tight but not arithmetic-dead from KV alone; 1M and 10x128K are impossible at current caps without validated memory-compressed context. q8 K/V is not production-lossless. This supersedes both the original unindexed upper-bound-only framing and the incorrect 5120B/token compressed-row interpretation.",
+  "limitations": [
+    "static code arithmetic; exact startup ledger should validate allocator/quant block overhead",
+    "cross-layer sharing not found for qwen4exp trunk",
+    "host cell metadata and compute buffers excluded"
+  ]
+}

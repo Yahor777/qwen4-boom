@@ -1,0 +1,237 @@
+{
+  "schema": "qwen4boom.kernel-invariance-decision.v1",
+  "status": "INCONCLUSIVE_PROMISING_NOT_ROBUST_ACCEPTANCE_OWNER_AUDIT_LIMITED",
+  "control_results": [
+    {
+      "artifact": "incremental_vs_prefill_fresh_default.json",
+      "tag": "default",
+      "exact": [
+        false,
+        true,
+        false
+      ],
+      "firstdiff": [
+        0,
+        32,
+        1
+      ],
+      "prompt_ntok": [
+        17,
+        13,
+        17
+      ]
+    },
+    {
+      "artifact": "incremental_vs_prefill_fresh_no_lf_mm.json",
+      "tag": "no_lf_mm",
+      "exact": [
+        false,
+        false,
+        false
+      ],
+      "firstdiff": [
+        12,
+        19,
+        17
+      ],
+      "prompt_ntok": [
+        17,
+        13,
+        17
+      ]
+    },
+    {
+      "artifact": "incremental_vs_prefill_fresh_no_lf_mm_mmid.json",
+      "tag": "no_lf_mm_mmid",
+      "exact": [
+        true,
+        true,
+        true
+      ],
+      "firstdiff": [
+        32,
+        32,
+        32
+      ],
+      "prompt_ntok": [
+        17,
+        13,
+        17
+      ]
+    },
+    {
+      "artifact": "incremental_vs_prefill_fresh_no_llamafile.json",
+      "tag": "no_llamafile",
+      "exact": [
+        false,
+        true,
+        false
+      ],
+      "firstdiff": [
+        1,
+        32,
+        14
+      ],
+      "prompt_ntok": [
+        17,
+        13,
+        17
+      ]
+    },
+    {
+      "artifact": "incremental_vs_prefill_fresh_no_tiled_mm_mmid_nofusion.json",
+      "tag": "no_tiled_mm_mmid_nofusion",
+      "exact": [
+        true,
+        true,
+        false
+      ],
+      "firstdiff": [
+        32,
+        32,
+        9
+      ],
+      "prompt_ntok": [
+        17,
+        13,
+        17
+      ]
+    },
+    {
+      "artifact": "incremental_vs_prefill_fresh_useref.json",
+      "tag": "useref",
+      "exact": [
+        true,
+        true,
+        true
+      ],
+      "firstdiff": [
+        32,
+        32,
+        32
+      ],
+      "prompt_ntok": [
+        17,
+        13,
+        17
+      ]
+    },
+    {
+      "artifact": "integrated_mtp_exact_selinv_nmax1.json",
+      "tag": null,
+      "exact": null,
+      "firstdiff": [],
+      "prompt_ntok": []
+    },
+    {
+      "artifact": "integrated_mtp_exact_selinv_nmax2.json",
+      "tag": null,
+      "exact": null,
+      "firstdiff": [],
+      "prompt_ntok": []
+    },
+    {
+      "artifact": "longctx_incremental_vs_prefill_longnat_default.json",
+      "tag": "longnat_default",
+      "exact": [
+        false,
+        false
+      ],
+      "firstdiff": [
+        10,
+        0
+      ],
+      "prompt_ntok": [
+        704,
+        743
+      ]
+    },
+    {
+      "artifact": "longctx_incremental_vs_prefill_longnat_selinv.json",
+      "tag": "longnat_selinv",
+      "exact": [
+        false,
+        true
+      ],
+      "firstdiff": [
+        2,
+        32
+      ],
+      "prompt_ntok": [
+        704,
+        743
+      ]
+    },
+    {
+      "artifact": "longctx_incremental_vs_prefill_longnat_selinv_nofasplit.json",
+      "tag": "longnat_selinv_nofasplit",
+      "exact": [
+        true,
+        true
+      ],
+      "firstdiff": [
+        32,
+        32
+      ],
+      "prompt_ntok": [
+        704,
+        743
+      ]
+    },
+    {
+      "artifact": "longctx_incremental_vs_prefill_longnat_selinv_nosplitfa.json",
+      "tag": "longnat_selinv_nosplitfa",
+      "exact": [
+        false,
+        true
+      ],
+      "firstdiff": [
+        30,
+        32
+      ],
+      "prompt_ntok": [
+        704,
+        743
+      ]
+    },
+    {
+      "artifact": "longctx_incremental_vs_prefill_longnat_useref.json",
+      "tag": "longnat_useref",
+      "exact": [
+        true,
+        true
+      ],
+      "firstdiff": [
+        32,
+        32
+      ],
+      "prompt_ntok": [
+        704,
+        743
+      ]
+    }
+  ],
+  "key_findings": [
+    "default optimized CPU path exact only 1/3 on fresh short incremental-vs-prefill control",
+    "GGML_CPU_USE_REF exact 3/3 short and 2/2 natural long-context controls",
+    "combined GGML_CPU_DISABLE_LLAMAFILE/TILED_MM/TILED_MMID exact 3/3 short but failed 1/2 natural long-context",
+    "adding GGML_CPU_DISABLE_SPLIT_FA improved remaining long-context divergence from firstdiff 2 to 30 but did not eliminate it",
+    "also disabling GGML_CPU_DISABLE_TILED_FA produced exact 2/2 natural long-context controls",
+    "integrated draft-MTP exact token/content 3/3 for nmax1 and nmax2 under short-context selective kernel controls",
+    "these are small CPU controls, not robust statistical proof and not RX570 speed evidence"
+  ],
+  "candidate_research_environment": {
+    "GGML_CPU_DISABLE_LLAMAFILE": "1",
+    "GGML_CPU_DISABLE_TILED_MM": "1",
+    "GGML_CPU_DISABLE_TILED_MMID": "1",
+    "GGML_CPU_DISABLE_SPLIT_FA": "1",
+    "GGML_CPU_DISABLE_TILED_FA": "1"
+  },
+  "required_next": [
+    "run integrated MTP exactness and speed under the full five-control environment",
+    "repeat on more independent prompts/seeds and longer contexts before any claim",
+    "measure performance cost of disabling tiled/split flash attention at long context",
+    "do not use these results as Windows/RX570 acceptance evidence"
+  ],
+  "owner_audit_limitation_20261212": "Independent audit: five-control evidence is only two long reference prefill replays and does not prove MTP exactness or same default reference. Before attributing first divergent op or enabling MTP, use fixed token IDs plus exact binary/flags/checkpoint hashes. Three-control path fails one long replay."
+}

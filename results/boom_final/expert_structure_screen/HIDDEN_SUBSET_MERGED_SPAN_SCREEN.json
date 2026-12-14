@@ -1,0 +1,137 @@
+{
+  "schema": "qwen4boom.hidden-subset-merged-span-screen.v1",
+  "status": "MONTE_CARLO_PHYSICAL_READ_AMPLIFICATION_MODEL_NOT_RUNTIME_MEASUREMENT",
+  "created_utc": "2026-12-13T19:12:04Z",
+  "assumptions": {
+    "row_bytes": 880,
+    "hidden_channels": 512,
+    "selected_channels": 128,
+    "fused_gateup_rows": 1024,
+    "alignment": 4096,
+    "selection": "uniform random scatter approximation; layer0 measured masks touch essentially all natural 32-channel blocks"
+  },
+  "gateup": {
+    "0": {
+      "requests": 192.014,
+      "logical_read_bytes": 225280.0,
+      "physical_aligned_bytes": 1008689.152,
+      "unselected_gap_bytes_inside_reads": 0.0,
+      "rows_selected": 256.0,
+      "physical_p90": 1073152.0
+    },
+    "512": {
+      "requests": 192.014,
+      "logical_read_bytes": 225280.0,
+      "physical_aligned_bytes": 1008689.152,
+      "unselected_gap_bytes_inside_reads": 0.0,
+      "rows_selected": 256.0,
+      "physical_p90": 1073152.0
+    },
+    "1024": {
+      "requests": 144.027,
+      "logical_read_bytes": 225280.0,
+      "physical_aligned_bytes": 854433.792,
+      "unselected_gap_bytes_inside_reads": 42228.56,
+      "rows_selected": 256.0,
+      "physical_p90": 917504.0
+    },
+    "2048": {
+      "requests": 108.313,
+      "logical_read_bytes": 225280.0,
+      "physical_aligned_bytes": 771964.928,
+      "unselected_gap_bytes_inside_reads": 105085.2,
+      "rows_selected": 256.0,
+      "physical_p90": 819200.0
+    },
+    "4096": {
+      "requests": 61.084,
+      "logical_read_bytes": 225280.0,
+      "physical_aligned_bytes": 721846.272,
+      "unselected_gap_bytes_inside_reads": 247896.0,
+      "rows_selected": 256.0,
+      "physical_p90": 753664.0
+    },
+    "8192": {
+      "requests": 15.151,
+      "logical_read_bytes": 225280.0,
+      "physical_aligned_bytes": 795111.424,
+      "unselected_gap_bytes_inside_reads": 508874.08,
+      "rows_selected": 256.0,
+      "physical_p90": 835584.0
+    },
+    "16384": {
+      "requests": 1.984,
+      "logical_read_bytes": 225280.0,
+      "physical_aligned_bytes": 883445.76,
+      "unselected_gap_bytes_inside_reads": 651367.2,
+      "rows_selected": 256.0,
+      "physical_p90": 901120.0
+    }
+  },
+  "down_columnar_hypothetical": {
+    "0": {
+      "requests": 96.033,
+      "logical_read_bytes": 112640.0,
+      "physical_aligned_bytes": 504344.576,
+      "unselected_gap_bytes_inside_reads": 0.0,
+      "rows_selected": 128.0,
+      "physical_p90": 536576.0
+    },
+    "512": {
+      "requests": 96.033,
+      "logical_read_bytes": 112640.0,
+      "physical_aligned_bytes": 504344.576,
+      "unselected_gap_bytes_inside_reads": 0.0,
+      "rows_selected": 128.0,
+      "physical_p90": 536576.0
+    },
+    "1024": {
+      "requests": 72.084,
+      "logical_read_bytes": 112640.0,
+      "physical_aligned_bytes": 427216.896,
+      "unselected_gap_bytes_inside_reads": 21075.12,
+      "rows_selected": 128.0,
+      "physical_p90": 458752.0
+    },
+    "2048": {
+      "requests": 54.273,
+      "logical_read_bytes": 112640.0,
+      "physical_aligned_bytes": 385982.464,
+      "unselected_gap_bytes_inside_reads": 52422.48,
+      "rows_selected": 128.0,
+      "physical_p90": 409600.0
+    },
+    "4096": {
+      "requests": 30.759,
+      "logical_read_bytes": 112640.0,
+      "physical_aligned_bytes": 360923.136,
+      "unselected_gap_bytes_inside_reads": 123520.32,
+      "rows_selected": 128.0,
+      "physical_p90": 376832.0
+    },
+    "8192": {
+      "requests": 7.973,
+      "logical_read_bytes": 112640.0,
+      "physical_aligned_bytes": 397086.72,
+      "unselected_gap_bytes_inside_reads": 252958.64,
+      "rows_selected": 128.0,
+      "physical_p90": 417792.0
+    },
+    "16384": {
+      "requests": 1.477,
+      "logical_read_bytes": 112640.0,
+      "physical_aligned_bytes": 440582.144,
+      "unselected_gap_bytes_inside_reads": 323228.4,
+      "rows_selected": 128.0,
+      "physical_p90": 450560.0
+    }
+  },
+  "comparisons": {
+    "full_gateup_aligned_bytes": 901120,
+    "gateup_ideal_logical_fraction": 0.25,
+    "full_down_logical_bytes": 450560,
+    "activation_uses_per_token_single_request": "40 layers x 8 experts = 320",
+    "naive_gateup_requests_per_token_at_zero_merge": 61444.48,
+    "note": "down in the existing row-major q3_K layout remains effectively full for scattered hidden channels because the hidden dimension is the contiguous quantized dimension; down_columnar is hypothetical repack, not current format."
+  }
+}

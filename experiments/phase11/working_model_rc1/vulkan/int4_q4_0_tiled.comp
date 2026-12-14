@@ -1,0 +1,87 @@
+#version 450
+
+// Tiled exact ggml q4_0 matrix-vector kernel. This is a correctness/portability
+// control for the optimized q4p20 layout: q4_0 blocks are 18 bytes and are not
+// guaranteed 4-byte-aligned within a row, so byte extraction is intentionally
+// portable but less efficient.
+
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer Q4Pack { uint pack_words[]; };
+layout(binding = 1) readonly buffer Unused { uint unused[]; };
+layout(binding = 2) readonly buffer XBuf { float x[]; };
+layout(binding = 3) writeonly buffer OutBuf { float outv[]; };
+
+layout(push_constant) uniform Push {
+    uint rows;
+    uint cols;
+    uint batch;
+    uint blocks_per_row;
+} pc;
+
+#define MAX_BATCH 8u
+shared float partials[256 * MAX_BATCH];
+
+uint byte_at(uint byte_index) {
+    uint word = pack_words[byte_index / 4u];
+    return (word >> ((byte_index % 4u) * 8u)) & 255u;
+}
+
+void main() {
+    if (pc.batch == 0u || pc.batch > MAX_BATCH) return;
+
+    uint lane_count = 1u;
+    while (lane_count < pc.blocks_per_row && lane_count < 64u) lane_count <<= 1u;
+    uint rows_per_group = 256u / lane_count;
+    uint tid = gl_LocalInvocationID.x;
+    uint row_slot = tid / lane_count;
+    uint block_lane = tid - row_slot * lane_count;
+    uint row = gl_WorkGroupID.x * rows_per_group + row_slot;
+    bool row_valid = row < pc.rows;
+
+    float sums[MAX_BATCH];
+    for (uint lane = 0u; lane < MAX_BATCH; ++lane) sums[lane] = 0.0;
+
+    if (row_valid) {
+        uint row_base = row * pc.blocks_per_row * 18u;
+        for (uint b = block_lane; b < pc.blocks_per_row; b += lane_count) {
+            uint base = row_base + b * 18u;
+            uint bits = byte_at(base) | (byte_at(base + 1u) << 8u);
+            float scale = unpackHalf2x16(bits).x;
+            for (uint j = 0u; j < 16u; ++j) {
+                uint qb = byte_at(base + 2u + j);
+                uint c0 = b * 32u + j;
+                uint c1 = c0 + 16u;
+                float weight0 = scale * float(int(qb & 15u) - 8);
+                float weight1 = scale * float(int(qb >> 4) - 8);
+                for (uint lane = 0u; lane < pc.batch; ++lane) {
+                    if (c0 < pc.cols) sums[lane] += weight0 * x[c0 * pc.batch + lane];
+                    if (c1 < pc.cols) sums[lane] += weight1 * x[c1 * pc.batch + lane];
+                }
+            }
+        }
+    }
+
+    for (uint lane = 0u; lane < pc.batch; ++lane) {
+        partials[tid * MAX_BATCH + lane] = sums[lane];
+    }
+    barrier();
+
+    for (uint stride = lane_count / 2u; stride > 0u; stride >>= 1u) {
+        if (block_lane < stride) {
+            uint dst = tid * MAX_BATCH;
+            uint src = (tid + stride) * MAX_BATCH;
+            for (uint lane = 0u; lane < pc.batch; ++lane) {
+                partials[dst + lane] += partials[src + lane];
+            }
+        }
+        barrier();
+    }
+
+    if (row_valid && block_lane == 0u) {
+        uint dst = tid * MAX_BATCH;
+        for (uint lane = 0u; lane < pc.batch; ++lane) {
+            outv[row * pc.batch + lane] = partials[dst + lane];
+        }
+    }
+}

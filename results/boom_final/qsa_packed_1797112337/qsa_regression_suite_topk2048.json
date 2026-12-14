@@ -1,0 +1,172 @@
+{
+ "schema": "qwen4boom.qsa-regression-suite.v1",
+ "created_utc": "2026-12-12T23:15:11.272597Z",
+ "status": "PASS_SYNTHETIC_CPU_REGRESSION_NOT_RUNTIME_OR_TARGET_PROOF",
+ "failed": [],
+ "tests": [
+  {
+   "name": "qsa_compact_allocator",
+   "cmd": [
+    "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-compact"
+   ],
+   "returncode": 0,
+   "stdout_sha256": "927981a3c8c591afd99bf729c43db2036cd8016e454ed9f9e4674ced7aaa8289",
+   "output_tail": "test-qsa-compact: OK\n"
+  },
+  {
+   "name": "qsa_shift_raw_pool_control",
+   "cmd": [
+    "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-shift",
+    "/tmp/boom-test-models/qwen4exp-moe-topk2048.gguf"
+   ],
+   "returncode": 0,
+   "stdout_sha256": "f6575ddeece43f860173cf239d4de496908b3fd729b4b73e3682a3aaff782e0c",
+   "output_tail": "10816a2973d197 0c7d4bcfc60df135\npool_post b9175e1dc7bd869a 9ba9bd6a22f6d718 12c54d99070ee1aa bbe4e934b122c888 5c7e0e2cb9f6e947\ntest-qsa-shift: OK raw_pre_eq_ref=1 raw_post_eq_pre=1 pool_post_eq_ref=1\n"
+  },
+  {
+   "name": "qsa_streaming_topk",
+   "cmd": [
+    "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-streaming-topk"
+   ],
+   "returncode": 0,
+   "stdout_sha256": "ffab6f30a89a3b7751a3da3c20d97fa523e7430b4625718853ee621445f19d72",
+   "output_tail": "test-qsa-streaming-topk: OK\n"
+  },
+  {
+   "name": "qsa_packed_real_graph",
+   "cmd": [
+    "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-packed",
+    "/tmp/boom-test-models/qwen4exp-moe-topk2048.gguf"
+   ],
+   "returncode": 0,
+   "stdout_sha256": "75682b1a03a51c998f34e28756e24bffded4efd5db2f29bddc5548e12bf83167",
+   "output_tail": " tie=1 attention=1 logits max_abs=1.25169754e-06 bitwise=0/128 rollback max_abs=1.25169754e-06 copy max_abs=1.85146928e-06 mixed max_abs=2.14576721e-06 rollbackfailclosed=0 consistent=0 close=1/1/1/1\n"
+  },
+  {
+   "name": "qsa_rollback_repro",
+   "cmd": [
+    "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-rollback",
+    "/tmp/boom-test-models/qwen4exp-moe-topk2048.gguf"
+   ],
+   "returncode": 0,
+   "stdout_sha256": "0953e230e030020552391d71a91f861414640147184523165b4a49e30c05731c",
+   "output_tail": "0 bitwise=128/128\nmode=packed scenario=two-batch-16+16-rollback-30 prefill_ok=1 pos_before=31 rollback_max=15 rm=1 pos_after_rm=29 redecode=1 pos_final=31 logits_vs_straight max_abs=0 bitwise=128/128\n"
+  },
+  {
+   "name": "qsa_context_rollback_replay_shared",
+   "cmd": [
+    "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-llama-context",
+    "--model",
+    "/tmp/boom-test-models/qwen4exp-moe-topk2048.gguf",
+    "--test",
+    "rollback|replay|shared",
+    "-t",
+    "16"
+   ],
+   "returncode": 0,
+   "stdout_sha256": "8e8ebcccce39c4503c557643d2e60e6f6a30b3ab3692ea74b6b41bda730e216d",
+   "output_tail": "threads: 16\n"
+  },
+  {
+   "name": "mrope_kv_shift_qwen4exp",
+   "cmd": [
+    "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-llama-archs",
+    "--kv-shift",
+    "-a",
+    "qwen4exp",
+    "-s",
+    "1",
+    "-v",
+    "0"
+   ],
+   "returncode": 0,
+   "stdout_sha256": "18649441e7b02a4b0de4c2e47c0c212b6ddcb4213e51cd1767db444c6e2f0506",
+   "output_tail": "|     Model arch.|Config|  Shift kq| Shift2 kq|    Logits|Control kq|Status\n|        qwen4exp|   MoE|  9.37e-15|  1.01e-14|  1.10e-14|  1.43e-01|\u001b[1;32mOK\u001b[0m\nSummary: all 1 test(s) passed\n"
+  },
+  {
+   "name": "mrope_kv_shift_qwen3vl",
+   "cmd": [
+    "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-llama-archs",
+    "--kv-shift",
+    "-a",
+    "qwen3vl",
+    "-s",
+    "1",
+    "-v",
+    "0"
+   ],
+   "returncode": 0,
+   "stdout_sha256": "a44c1d59d11b073fe2b4f6dddbfbbe4f1bf762cf91ed53db53aed7a650561cb5",
+   "output_tail": "|     Model arch.|Config|  Shift kq| Shift2 kq|    Logits|Control kq|Status\n|         qwen3vl| Dense|  1.60e-13|  1.64e-13|  3.50e-14|  5.64e-01|\u001b[1;32mOK\u001b[0m\nSummary: all 1 test(s) passed\n"
+  },
+  {
+   "name": "mrope_kv_shift_qwen2vl",
+   "cmd": [
+    "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-llama-archs",
+    "--kv-shift",
+    "-a",
+    "qwen2vl",
+    "-s",
+    "1",
+    "-v",
+    "0"
+   ],
+   "returncode": 0,
+   "stdout_sha256": "4f624608e43eef8959dd17334ac7e49c31227a0501f91091acf66179d3bfb305",
+   "output_tail": "|     Model arch.|Config|  Shift kq| Shift2 kq|    Logits|Control kq|Status\n|         qwen2vl| Dense|  2.00e-13|  2.16e-13|  4.45e-14|  1.07e-01|\u001b[1;32mOK\u001b[0m\nSummary: all 1 test(s) passed\n"
+  },
+  {
+   "name": "mrope_kv_shift_glm4",
+   "cmd": [
+    "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-llama-archs",
+    "--kv-shift",
+    "-a",
+    "glm4",
+    "-s",
+    "1",
+    "-v",
+    "0"
+   ],
+   "returncode": 0,
+   "stdout_sha256": "30ae7cc96365144f7c65091e5acac3df82b0f6c97a4bed8c45610d33da085f45",
+   "output_tail": "|     Model arch.|Config|  Shift kq| Shift2 kq|    Logits|Control kq|Status\n|            glm4| Dense|  1.71e-13|  2.51e-13|  8.06e-14|  1.21e-01|\u001b[1;32mOK\u001b[0m\nSummary: all 1 test(s) passed\n"
+  },
+  {
+   "name": "fixed_checkpoint_completion",
+   "cmd": [
+    "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/llama-completion",
+    "-m",
+    "/tmp/boom-test-models/qwen4exp-moe-topk2048.gguf",
+    "-p",
+    "hello",
+    "-n",
+    "16",
+    "--no-warmup",
+    "-ngl",
+    "0",
+    "--seed",
+    "1"
+   ],
+   "returncode": 0,
+   "stdout_sha256": "19df448464d6ff5749a18f7a767e197ceeb63d2b03155e7c6fd6b925a8949fb8",
+   "output_tail": "52735b7d643c6332606e1828245e151b7b\n\n"
+  },
+  {
+   "name": "qsa_memory_scaling_2048x1",
+   "cmd": [
+    "/home/ubuntu/repos/llama.cpp-qwen4boom-build/bin/test-qsa-memory-scaling",
+    "--model",
+    "/tmp/boom-test-models/qwen4exp-moe-topk2048.gguf",
+    "--ctx-seq",
+    "2048",
+    "--n-seq",
+    "1",
+    "--n-ubatch",
+    "512"
+   ],
+   "returncode": 0,
+   "stdout_sha256": "906986705bd7bcbdfd5307f68ba4a2e416ccb7aad210d4f43418b0066e4dc402",
+   "output_tail": "56,2048,1,1]},{\"name\":\"cache_v_l1\",\"bytes\":1048576,\"ne\":[256,2048,1,1]},{\"name\":\"cache_idx_k_l1\",\"bytes\":524288,\"ne\":[128,2048,1,1]},{\"name\":\"cache_idx_kpool_l1\",\"bytes\":164096,\"ne\":[128,641,1,1]}]\n}\n"
+  }
+ ]
+}

@@ -1,0 +1,261 @@
+{
+  "correctness_boundary": "fp32 spot checks only; reductions are reordered and not bitwise CPU-reference equality; synthetic q4.5 layouts are not production GGUF formats",
+  "created_utc": "2026-12-13T16:21:18Z",
+  "decision": "PASS narrow microkernel hypothesis; INCONCLUSIVE system objective; no canonical integration",
+  "dense_q45_naive_timing_model": {
+    "aggregate_effective_gbps": 125.01704381337326,
+    "components": [
+      {
+        "effective_packed_gbps": 189.449,
+        "instances_per_token": 30,
+        "measured_us_per_matrix": 74.721,
+        "scan_bytes_per_token": 424673280,
+        "source_case": "qkv_gate",
+        "spot_max_rel_err": 3.77804e-07,
+        "tensor_group": "attn_qkv_gate",
+        "total_ms_per_token": 2.2416300000000002,
+        "variant": "batch1_bitmagic",
+        "weight_bytes_per_matrix": 14155776
+      },
+      {
+        "effective_packed_gbps": 163.722,
+        "instances_per_token": 10,
+        "measured_us_per_matrix": 57.642,
+        "scan_bytes_per_token": 94371840,
+        "source_case": "attn_q",
+        "spot_max_rel_err": 3.35724e-07,
+        "tensor_group": "attn_q",
+        "total_ms_per_token": 0.57642,
+        "variant": "batch1_bitmagic",
+        "weight_bytes_per_matrix": 9437184
+      },
+      {
+        "effective_packed_gbps": 76.208,
+        "instances_per_token": 30,
+        "measured_us_per_matrix": 61.917,
+        "scan_bytes_per_token": 141557760,
+        "source_case": "ssm_out",
+        "spot_max_rel_err": 3.66087e-07,
+        "tensor_group": "ssm_out",
+        "total_ms_per_token": 1.85751,
+        "variant": "batch1_split4_bitmagic",
+        "weight_bytes_per_matrix": 4718592
+      },
+      {
+        "effective_packed_gbps": 76.208,
+        "instances_per_token": 10,
+        "measured_us_per_matrix": 61.917,
+        "scan_bytes_per_token": 47185920,
+        "source_case": "ssm_out",
+        "spot_max_rel_err": 3.66087e-07,
+        "tensor_group": "attn_output_shape_proxy",
+        "total_ms_per_token": 0.6191700000000001,
+        "variant": "batch1_split4_bitmagic",
+        "weight_bytes_per_matrix": 4718592
+      },
+      {
+        "effective_packed_gbps": 181.304,
+        "instances_per_token": 80,
+        "measured_us_per_matrix": 6.506,
+        "scan_bytes_per_token": 94371840,
+        "source_case": "hc_up",
+        "spot_max_rel_err": 2.91308e-07,
+        "tensor_group": "hc_up_pair",
+        "total_ms_per_token": 0.52048,
+        "variant": "batch1_bitmagic",
+        "weight_bytes_per_matrix": 1179648
+      },
+      {
+        "effective_packed_gbps": 44.934,
+        "instances_per_token": 80,
+        "measured_us_per_matrix": 26.663,
+        "scan_bytes_per_token": 95846400,
+        "source_case": "hcdown",
+        "spot_max_rel_err": 1.30139e-07,
+        "tensor_group": "hc_downinject_pair",
+        "total_ms_per_token": 2.13304,
+        "variant": "batch1_warp32_bitmagic",
+        "weight_bytes_per_matrix": 1198080
+      },
+      {
+        "effective_packed_gbps": 226.326,
+        "instances_per_token": 1,
+        "measured_us_per_matrix": 1263.951,
+        "scan_bytes_per_token": 286064640,
+        "source_case": "output_head",
+        "spot_max_rel_err": 8.91943e-07,
+        "tensor_group": "output_head",
+        "total_ms_per_token": 1.263951,
+        "variant": "batch1_bitmagic",
+        "weight_bytes_per_matrix": 286064640
+      },
+      {
+        "effective_packed_gbps": 33.377,
+        "instances_per_token": 40,
+        "measured_us_per_matrix": 8.836,
+        "scan_bytes_per_token": 11796480,
+        "source_case": "router",
+        "spot_max_rel_err": 4.94699e-07,
+        "tensor_group": "router",
+        "total_ms_per_token": 0.35344,
+        "variant": "batch1_warp32_bitmagic",
+        "weight_bytes_per_matrix": 294912
+      }
+    ],
+    "kernel_only_ceiling_tokens_per_second": 104.54082481247202,
+    "not_included": [
+      "attention/GDN state math",
+      "norms/router nonlinear logic",
+      "PLE/indexer",
+      "MoE expert/shared experts",
+      "kernel dependency bubbles",
+      "command submission/sync",
+      "sampling",
+      "cold-cache behavior",
+      "quality/student training",
+      "owner RAM/VRAM/IO limits"
+    ],
+    "scan_bytes_per_token": 1195868160,
+    "scan_gib_per_token": 1.113739013671875,
+    "total_ms_per_token": 9.565641000000003,
+    "warning": "kernel-only arithmetic ceiling using isolated repeated GEMVs; not a production forecast or strict upper bound"
+  },
+  "environment": {
+    "bench_binary_sha256": "de2c8728108b3a336622c333bc5bfaca7b1b7b66f02de9b7f86ac984c54c3752",
+    "bench_binary_size_bytes": 41200,
+    "compiler": "g++ 11.4.0",
+    "driver": "580.196.07",
+    "gpu": "Tesla T4",
+    "shaderc": "v2023.8"
+  },
+  "exploratory_variant_matrix_file": "q45_b1_variant_exploratory_matrix.jsonl",
+  "measurement_matrix_file": "q45_b1_optimization_matrix.jsonl",
+  "memory_roofline_comparison": [
+    {
+      "case": "qkv_gate",
+      "compute_over_scan_time": 1.2568501791391231,
+      "compute_us": 74.721,
+      "scan_gbps": 238.107,
+      "scan_us": 59.451
+    },
+    {
+      "case": "output_head",
+      "compute_over_scan_time": 1.12756019165698,
+      "compute_us": 1263.951,
+      "scan_gbps": 255.196,
+      "scan_us": 1120.961
+    },
+    {
+      "case": "hcdown",
+      "compute_over_scan_time": 3.71609756097561,
+      "compute_us": 26.663,
+      "scan_gbps": 166.971,
+      "scan_us": 7.175
+    }
+  ],
+  "narrow_pass": "batch1 specialization plus exact bit-magic integer conversion materially improves packed q4.5 GEMV; large matrices approach memory-only scan controls",
+  "non_target_boundary": "cloud Tesla T4 Vulkan synthetic random-weight GEMV only; not RX570/Polaris/Windows/production evidence",
+  "pairwise_results": [
+    {
+      "case": "qkv_gate",
+      "new_effective_packed_gbps": 189.449,
+      "new_spot_max_rel_err": 3.77804e-07,
+      "new_us": 74.721,
+      "new_variant": "batch1_bitmagic",
+      "old_us": 136.336,
+      "old_variant": "dynamic_control",
+      "speedup": 1.8246008484897152
+    },
+    {
+      "case": "output_head",
+      "new_effective_packed_gbps": 226.326,
+      "new_spot_max_rel_err": 8.91943e-07,
+      "new_us": 1263.951,
+      "new_variant": "batch1_bitmagic",
+      "old_us": 1900.818,
+      "old_variant": "dynamic_control",
+      "speedup": 1.5038700076189662
+    },
+    {
+      "case": "attn_q",
+      "new_effective_packed_gbps": 163.722,
+      "new_spot_max_rel_err": 3.35724e-07,
+      "new_us": 57.642,
+      "new_variant": "batch1_bitmagic",
+      "old_us": 98.199,
+      "old_variant": "dynamic_control",
+      "speedup": 1.7036015405433538
+    },
+    {
+      "case": "hc_up",
+      "new_effective_packed_gbps": 181.304,
+      "new_spot_max_rel_err": 2.91308e-07,
+      "new_us": 6.506,
+      "new_variant": "batch1_bitmagic",
+      "old_us": 12.062,
+      "old_variant": "dynamic_control",
+      "speedup": 1.8539809406701504
+    },
+    {
+      "case": "hcdown",
+      "new_effective_packed_gbps": 44.934,
+      "new_spot_max_rel_err": 1.30139e-07,
+      "new_us": 26.663,
+      "new_variant": "batch1_warp32_bitmagic",
+      "old_us": 51.502,
+      "old_variant": "dynamic_warp32_control",
+      "speedup": 1.9315905937066347
+    },
+    {
+      "case": "router",
+      "new_effective_packed_gbps": 33.377,
+      "new_spot_max_rel_err": 4.94699e-07,
+      "new_us": 8.836,
+      "new_variant": "batch1_warp32_bitmagic",
+      "old_us": 15.08,
+      "old_variant": "dynamic_warp32_control",
+      "speedup": 1.7066545948392937
+    },
+    {
+      "case": "ssm_out",
+      "new_effective_packed_gbps": 76.208,
+      "new_spot_max_rel_err": 3.66087e-07,
+      "new_us": 61.917,
+      "new_variant": "batch1_split4_bitmagic",
+      "old_us": 81.341,
+      "old_variant": "dynamic_split4_control",
+      "speedup": 1.3137102895812134
+    }
+  ],
+  "schema": "qwen4boom.dense-packed-b1-optimization.v1",
+  "status": "INCONCLUSIVE_NARROW_KERNEL_HYPOTHESIS_PASS",
+  "system_inconclusive": "no trained representation, no production integration, no quality validation, no target-hardware measurement, no full accepted-token pipeline",
+  "utilization": {
+    "gpu": {
+      "max": 100.0,
+      "mean_all": 20.391025641025642,
+      "mean_nonzero": 46.10144927536232,
+      "nonzero_samples": 69
+    },
+    "memory_controller": {
+      "max": 100.0,
+      "mean_all": 11.288461538461538,
+      "mean_nonzero": 38.28260869565217,
+      "nonzero_samples": 46
+    },
+    "memory_mib": {
+      "max": 499.0,
+      "mean_all": 256.05128205128204,
+      "mean_nonzero": 256.05128205128204,
+      "nonzero_samples": 156
+    },
+    "power_w": {
+      "max": 72.79,
+      "mean_all": 29.213269230769228,
+      "mean_nonzero": 29.213269230769228,
+      "nonzero_samples": 156
+    },
+    "samples": 156
+  },
+  "utilization_file": "q45_b1_optimization_utilization.jsonl"
+}

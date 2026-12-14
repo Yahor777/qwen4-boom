@@ -1,0 +1,201 @@
+{
+ "schema": "qwen4-boom.output-head-freqtier-downstream.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "method": {
+  "diagnostic_construction": "output.weight replaced by F16 effective weights: rows in train-frequency topK = exact production Q5 dequant values; remaining rows = implementation-accurate ggml q3_K roundtrip of dequantized production Q5 (quant_roundtrip_tool q3_K, packed sha b7bc5c40..., 218521600 B exact match to coordinator frontier arithmetic). F16 rounding introduces <=5.6e-5 max element error \u2014 negligible vs q-tier gaps. Diagnostic GGUFs intentionally larger (19.82GB), quality-only, NO package/speed claim.",
+  "frequency_source": "coordinator OUTPUT_HEAD_FREQUENCY_ROWS.json ordering (stable descending train target count); tier rows are exact prefixes \u2014 no recomputation",
+  "runtime": "patched integration llama-perplexity build-rt, CPU -ngl 0, ctx256 teacher-forced, KLD vs pinned BF16 teacher logits, 6 independent val docs; identical protocol to prior uniform q3/q4 verification \u2014 paired design",
+  "caveat_corpus_dependence": "frequency ordering derives from coordinator EN-heavy train capture; non-latin-script rows (RU/PL) are low-frequency hence never protected \u2014 the persistent RU/PL tail cost is partly an artifact of tier-definition corpus, not intrinsic"
+ },
+ "results_downstream_mean_kld_delta_vs_production_baseline": {
+  "uniform_q3_reference": {
+   "bytes": 218521600,
+   "mean_delta": 0.031,
+   "note": "prior measurement, 4doc mean 0.035/6doc 0.031"
+  },
+  "uniform_q4_reference": {
+   "bytes": 286064640,
+   "mean_delta": 0.0084
+  },
+  "freqtier4096": {
+   "bytes": 220684288,
+   "mean_delta": 0.00907,
+   "per_domain": {
+    "english": 0.00626,
+    "json_tool": 0.00072,
+    "math": 0.00259,
+    "polish": 0.0146,
+    "python_code": 0.01138,
+    "russian": 0.01886
+   },
+   "worst": "russian +0.0189"
+  },
+  "freqtier8192": {
+   "bytes": 223870976,
+   "mean_delta": 0.00775,
+   "per_domain": {
+    "english": 0.00595,
+    "json_tool": 0.00053,
+    "math": 0.00096,
+    "polish": 0.01261,
+    "python_code": 0.00841,
+    "russian": 0.01801
+   },
+   "worst": "russian +0.0180"
+  },
+  "freqtier16384": {
+   "bytes": 227172352,
+   "mean_delta": 0.00601,
+   "per_domain": {
+    "english": 0.00425,
+    "json_tool": 0.00015,
+    "math": 0.00036,
+    "polish": 0.00742,
+    "python_code": 0.00649,
+    "russian": 0.01738
+   },
+   "worst": "russian +0.0174"
+  },
+  "production_q5_baseline": {
+   "bytes": 349634560,
+   "mean_delta": 0.0
+  }
+ },
+ "key_findings": [
+  "freqtier16384 and freqtier8192 STRICTLY DOMINATE uniform q4: fewer bytes AND lower downstream cost \u2014 first strict Pareto improvement over the only positive measured implementable point in the program",
+  "tier scaling is shallow (H4096 +0.0091 -> H16384 +0.0060): marginal protection value saturates; downstream cost dominated by mid-frequency rows and tier-corpus mismatch",
+  "worst-domain cost concentrates in russian/polish (+0.017-0.019) across ALL tiers \u2014 consistent with corpus-dependent frequency ordering, not intrinsic failure; a corpus-balanced frequency definition may cheaply improve tails",
+  "scan saving vs production: 122.4-128.9MB/token of 1777MB dense scan (6.9-7.3%) at quality cost <= q4-uniform which was already marginal-accepted"
+ ],
+ "verdict": "SPLIT-HEAD RUNTIME IMPLEMENTATION JUSTIFIED: freqtier8192/16384 strictly dominate the best implementable uniform alternative on both bytes and measured downstream quality. Bounded scope: justification is for the output-head component only; it does not change any full-candidate viability conclusion (dense scan reduction 7% vs the 60%+ needed; quality walls elsewhere unchanged). Recommended frequency-definition audit: rebalance ordering with RU/PL/code representation before final implementation.",
+ "artifacts": {
+  "tier_f16_blobs_sha256": {
+   "h4096": "6843435de9ebe48e88f64a9734e7dfe219cdb3ab9ee7900c47c530bf514ca213",
+   "h8192": "bf480538944177871c29564f968b55672cef1a9590f5a07921b2e5354ee0267a",
+   "h16384": "907cff5a0f67b08991d0e9a87e127a143601f95a2251c4a7334cb42b61e92f0e"
+  },
+  "reproducibility": "tier_rewrite.py + tier_hK.f16 + hybrid_joined.gguf => diagnostic ggufs; diagnostic ggufs deleted after measurement (disk floor), bit-reproducible via script"
+ },
+ "diagnostic_gguf_sha256": {
+  "h4096": "8b35a411640f3c178f7e51641334b7f7ceed037ee33e00495f8550aea51a8c9e",
+  "h8192": "0e44b02275b66135652878282f7c176d61de4a9d1865069860f322c775d389da",
+  "h16384": "eb79a7fbfff2163c0bd5d70bd7bb9fc733e2e0ad3f3f2ca37e475ecdc66865e3"
+ },
+ "q8_0_uniform_addon": {
+  "bytes": 540344320,
+  "scan_delta_vs_production": "+190709760B/token (scan-worse)",
+  "downstream_mean_delta": -0.00023,
+  "per_domain": {
+   "english": 0.0005,
+   "json_tool": -2e-05,
+   "math": -0.0003,
+   "polish": -0.00102,
+   "python_code": -0.00019,
+   "russian": -0.00035
+  },
+  "reading": "downstream cost statistically ZERO (noise-level, small negatives) \u2014 confirms coordinator captured-state screen at full downstream level: q8_0 requant-of-production output head is quality-free. Decision reduces entirely to kernel timing: q8_0 wins iff Vulkan kernel speedup exceeds +191MB/token scan cost. Labeled requant diagnostic \u2014 production surgery should use original BF16 teacher per runtime review.",
+  "q5_0": "NOT RUN \u2014 legacy type unsupported by ggml quant roundtrip tool; q8_0 arm covers the kernel-timing question",
+  "diagnostic_gguf_sha256": "757a2c9bbc9955f98f8f79dde9ed22e5984aba0ed00879ef18a2c111258f4d29",
+  "blob_shas": {
+   "q8eff.f16": "89b8849db04ff3b4f66df18717d969896eea9bfe5ae86300f0ff748234d6b194",
+   "packed_q8.bin": "03fb613e3708a84af8d3de14e85ed970e5b13b2b35f69f5a543eefcce033a2d9"
+  }
+ },
+ "contiguous_prefix_variants": {
+  "motivation": "coordinator frequency-geometry insight: H16384 rows 96.6% concentrated in token IDs <32768 \u2014 contiguous prefix splits implementable by concatenated output segments, avoiding arbitrary row-scatter runtime support",
+  "construction": "identical F16-effective diagnostic; rows [0,H) exact production-Q5 dequant, rows [H,248320) implementation-accurate q3_K roundtrip",
+  "results_downstream_mean_kld_delta": {
+   "prefix32768": {
+    "bytes": 235823104,
+    "mean_delta": 0.00561,
+    "per_domain": {
+     "english": 0.0022,
+     "json_tool": 0.0,
+     "math": 0.0002,
+     "polish": 0.0069,
+     "python_code": 0.0034,
+     "russian": 0.0209
+    }
+   },
+   "prefix65536": {
+    "bytes": 253124608,
+    "mean_delta": 0.00375,
+    "per_domain": {
+     "english": -0.0001,
+     "json_tool": -0.0002,
+     "math": -0.0004,
+     "polish": 0.0012,
+     "python_code": 0.0009,
+     "russian": 0.0211
+    }
+   },
+   "byte_derivation": "q3 uniform base 218521600 + 528B/row upgrade delta (q5_K 1408B - q3_K 880B per 2048-col row)"
+  },
+  "key_findings": [
+   "prefix32768 (+0.0056) BEATS freqtier16384 (+0.0060) despite simpler implementation \u2014 frequency-scatter complexity buys nothing measurable downstream",
+   "prefix65536 (+0.0038) best quality-cost point measured among all compressed variants; both prefixes strictly dominate uniform q4 (286MB +0.0084) on bytes AND quality",
+   "russian delta flat +0.017-0.021 across ALL variants including prefix65536 with 26% vocab exact \u2014 cyrillic target rows evidently sit above ID 65536 or cost is non-local; prefix structure cannot fix RU tails, needs targeted row analysis or corpus-balanced protection",
+   "implementation conclusion: split-head runtime does NOT need arbitrary scatter \u2014 contiguous two-segment concatenation suffices for the best measured quality/byte tradeoff"
+  ],
+  "verdict_update": "implement contiguous-prefix split head (prefix32768 or prefix65536 by budget) in preference to frequency scatter; component-level Pareto win, full-candidate walls unchanged"
+ },
+ "multisegment_cyrillic_test": {
+  "construction": "byte-matched to prefix32768 (exactly 32768 high rows): prefix[0,23417) + contiguous cyrillic cluster interval [148275,157626) = 23417+9351 high rows, rest q3 \u2014 concat-only runtime feasible (3 segments)",
+  "results_downstream_mean_kld_delta": {
+   "mean": 0.006,
+   "per_domain": {
+    "english": 0.005,
+    "json_tool": 0.0001,
+    "math": 0.0,
+    "polish": 0.0087,
+    "python_code": 0.006,
+    "russian": 0.0161
+   }
+  },
+  "comparison": {
+   "russian": "multiseg +0.0161 vs prefix32768 +0.0209 vs freqtier16384 +0.0174 \u2014 cyrillic cluster protection yields only -0.005 improvement, does NOT collapse the tail",
+   "mean": "multiseg +0.0060 vs prefix32768 +0.0056 \u2014 mean slightly WORSE because smaller prefix costs EN/PL/code more than cluster gains"
+  },
+  "verdict": "NEGATIVE \u2014 decline further RU-tail chasing at this byte budget: tail is diffuse/non-local (94.5% cyrillic rows >=131072 sparsely distributed; densest 9351-row interval fixes only a fraction). Scatter and multi-segment protection do not pay. prefix32768/65536 remain the best measured points; RU tail is intrinsic q3-low-row cost at this budget, removable only by much larger protected fraction or higher base precision (q4/q5 low rows) \u2014 a bytes-vs-quality tradeoff for the solver, not a geometry trick.",
+  "diagnostic_gguf_sha256_pending": "hashing, bit-reproducible via multiseg.f16 blob"
+ },
+ "q4low_prefix_variants_final_solver_points": {
+  "motivation": "q4_K is fastest output-head kernel type and more bandwidth-efficient than q3_K; coordinator final variant before program close",
+  "construction": "rows [0,H) exact production-Q5 dequant, rows [H,248320) implementation-accurate q4_K roundtrip of dequantized production Q5; concat-only 2 segments; requant diagnostic",
+  "results_downstream_mean_kld_delta": {
+   "prefix32768_q4low": {
+    "bytes": 294457344,
+    "mean_delta": 0.00116,
+    "per_domain": {
+     "english": 0.00051,
+     "json_tool": -0.00017,
+     "math": -0.00046,
+     "polish": 0.00118,
+     "python_code": 0.00034,
+     "russian": 0.00557
+    }
+   },
+   "prefix65536_q4low": {
+    "bytes": 302841856,
+    "mean_delta": 0.00026,
+    "per_domain": {
+     "english": 0.00043,
+     "json_tool": -0.00016,
+     "math": -0.00029,
+     "polish": -0.00168,
+     "python_code": -0.0004,
+     "russian": 0.00367
+    }
+   },
+   "byte_derivation": "q4 uniform base 286064640 + 256B/row upgrade delta (q5_K 1408B - q4_K 1152B per row)"
+  },
+  "key_findings": [
+   "prefix65536+q4low mean +0.00026 \u2014 statistically ZERO downstream cost at 302.8MB (46.8MB/token scan saving vs production, 13.4% of output scan) with fastest-kernel q4_K type and concat-only implementation \u2014 THE solver point",
+   "russian diffuse tail CONFIRMED as q3-low-precision driver: drops +0.021 (q3low) -> +0.0037 (q4low) at same geometry \u2014 5.7x reduction; tail was precision not geometry",
+   "prefix32768+q4low (+0.0012 at 294.5MB) dominates uniform q4 (+0.0084 at 286.1MB) on quality for +8MB \u2014 near-strict dominance; prefix65536+q4low dominates everything below 303MB",
+   "program complete: output-head downstream quality frontier fully measured \u2014 production q5 349.6MB/0 -> pfxq4-65536 302.8MB/+0.0003 -> pfxq4-32768 294.5MB/+0.0012 -> uniform q4 286.1MB/+0.0084 -> prefix-q3 235.8MB/+0.0056 -> uniform q3 218.5MB/+0.031"
+  ],
+  "verdict": "SOLVER POINT DELIVERED: contiguous-prefix q4-low split head gives real latency benefit (fastest kernel type, 13.4% output scan reduction) at statistically zero measured downstream cost. Requant diagnostic label stands \u2014 production surgery should use original BF16 teacher. Output-head downstream program COMPLETE."
+ }
+}

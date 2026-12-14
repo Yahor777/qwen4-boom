@@ -1,0 +1,72 @@
+{
+ "artifact": "FWHT_REAL_CAPTURE_GATE.json",
+ "created_utc": "2026-12-14T08:55:39Z",
+ "data_provenance": {
+  "model": "Qwen4-Boom-denseC-splithead-noNextn.gguf sha256 2ca8a3056541c30efaf3bc8089b895c48b25a59f90cd842f761c71e8ce9d01ed (byte-verified against release manifest)",
+  "runtime": "canonical pinned 59b716523 + canonical patch 783f5c1c + v13 rollup 3d990dee + llama-perplexity-capture-injection-hook.patch, CPU AVX2 build, Linux VM (semantics device-independent)",
+  "capture": "QWEN_CAPTURE indexer_k_raw/indexer_k/indexer_q, perplexity prefill over ~1300 positions of mixed technical JSON/MD content, 10 QSA layers (3..39)",
+  "extraction": "fwhtreal/extract_validate.py; queries reshaped [pos, 4heads x 128dim]; scoring per QSA reference semantics relu(q_h.k) head-sum / sqrt(128)",
+  "limitations": "n~1280 < 2048 topk so raw overlap trivially 1.0; ratio-scaled overlap (25%/50%) is a noise-sensitivity proxy NOT true 2048-of-128K validation; prefill positions not decode; single content type; PPL 5.89 capture run sanity-checked the model loads and computes"
+ },
+ "key_measurements": {
+  "vector_distortion_real_indexer_keys": {
+   "bits3": {
+    "relFroMSE_mean": 0.0332,
+    "cosine_mean": 0.9343
+   },
+   "bits4": {
+    "relFroMSE_mean": 0.0091,
+    "cosine_mean": 0.9458
+   },
+   "note": "cosine lower on real keys than synthetic gaussian (0.984/0.996) - real indexer keys have structure that rotates less uniformly; still small absolute distortion"
+  },
+  "selection_noise_sensitivity": {
+   "note": "ratio-scaled overlap proxy at n~1280 - NOT true 2048-scale; noise/margin >1 means boundary flips expected",
+   "layers": {
+    "19": {
+     "bits3": {
+      "0.25": 0.8716599733373975,
+      "0.5": 0.918720832510442,
+      "noise_over_boundarymargin_mean": 177054169.58282393
+     },
+     "bits4": {
+      "0.25": 0.9183972173091987,
+      "0.5": 0.9542678083970495,
+      "noise_over_boundarymargin_mean": 92192774.66353315
+     }
+    },
+    "3": {
+     "bits3": {
+      "0.25": 0.8059792069385917,
+      "0.5": 0.885508936718938,
+      "noise_over_boundarymargin_mean": 238820373.96921828
+     },
+     "bits4": {
+      "0.25": 0.909990018789497,
+      "0.5": 0.9370200786180874,
+      "noise_over_boundarymargin_mean": 111990949.32513542
+     }
+    },
+    "39": {
+     "bits3": {
+      "0.25": 0.8944326179172157,
+      "0.5": 0.9125096990488384,
+      "noise_over_boundarymargin_mean": 261702955.02291802
+     },
+     "bits4": {
+      "0.25": 0.9449701574785911,
+      "0.5": 0.9519241612107633,
+      "noise_over_boundarymargin_mean": 127680388.57944424
+     }
+    }
+   }
+  },
+  "logit_score_noise": "err/ref_std 0.13-0.20 at bits3, 0.065-0.09 at bits4 across layers"
+ },
+ "gate_interpretation": {
+  "selection_corruption_is_real": "ratio-scaled overlap 0.81-0.89 (bits3) / 0.91-0.95 (bits4) at 25% selection ratio; production ratio 2048/128K=1.6% is tighter and likely worse. FWHT-quantizing INDEXER keys corrupts selection materially - matches the pre-registered design constraint that indexer keys must stay high precision (they are small: 3200B/token fp16 vs 20480B attention KV)",
+  "attention_kv_side": "not directly measured (attention K/V not captured in this run); error propagation there is linear/bounded unlike nonlinear selection threshold; joint-quant paper 4-bit KV <=0.03 nats in GDN hybrids is the supporting evidence. vector distortion stats transfer as same-dim same-mechanism lower bound on quality",
+  "verdict": "FWHT-3/4bit is DISQUALIFIED for indexer/selection keys by real measurements; remains a candidate for attention K/V storage only, pending attention-side validation. This is exactly the negative-result discrimination the gate exists for - synthetic screening alone (cos 0.98) would have overclaimed"
+ },
+ "next": "long capture ctx8192/16K positions running for true 2048-scale confirmation; attention K/V capture requires different tensor hooks (attention cache tensors are not cb-instrumented - would need small hook patch)"
+}

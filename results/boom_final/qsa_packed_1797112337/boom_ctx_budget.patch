@@ -1,0 +1,29 @@
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 9eab4c80e..69b013dcf 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -631,6 +631,24 @@ llama_context::llama_context(
+             sampling.token_ids_full_vocab[i] = i;
+         }
+     }
++
++    // optional exact memory budget enforcement: fail closed when the attributed
++    // model + context + compute allocations exceed LLAMA_BOOM_CTX_BUDGET_BYTES
++    if (const char * budget_env = getenv("LLAMA_BOOM_CTX_BUDGET_BYTES")) {
++        const uint64_t budget = strtoull(budget_env, nullptr, 10);
++        if (budget > 0) {
++            uint64_t total = 0;
++            for (const auto & [buft, data] : memory_breakdown()) {
++                total += data.total();
++            }
++            LLAMA_LOG_INFO("%s: boom memory accounting: total=%llu budget=%llu\n", __func__,
++                    (unsigned long long) total, (unsigned long long) budget);
++            if (total > budget) {
++                throw std::runtime_error("boom memory budget exceeded: total=" + std::to_string(total) +
++                        " budget=" + std::to_string(budget) + " (failing closed)");
++            }
++        }
++    }
+ }
+ 
+ llama_context::~llama_context() {

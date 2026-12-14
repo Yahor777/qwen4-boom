@@ -1,0 +1,64 @@
+{
+ "schema": "qwen4-boom.student-rollout-provenance.v1",
+ "date": "2026-12-13",
+ "scripts": {
+  "rollout_train.py": "bfaab8b3132e220e3bdfe65340e5de72ee7c8aa2693b29555aa5dbcc71e96313",
+  "rollout_lib.py": "48231cb7d6725cd24f04ab50b18ae41ba2cacac67cdc3dcb8a745308ef17ccaa",
+  "rollout_analyze.py": "59e2ed4076a2bfd7754075080fb0cb472443e2a45f8c2211343d7613ca07e2f3",
+  "rollout_bigdata.py": "81b598e431eb854c01990db3a2f4b31213272a5f4703e4b9b504126b8a7ccba2"
+ },
+ "script_repo_paths": "results/devin2/scripts/ same filenames",
+ "seeds": {
+  "torch": "default global (no explicit seed \u2014 documented limitation); batch sampling torch.randint unseeded",
+  "data_order": "deterministic"
+ },
+ "split_ids": {
+  "source": "corpus/TRUNC_MANIFEST.json",
+  "train_rows": 16640,
+  "val_rows": 4608,
+  "val_docs": [
+   "doc001",
+   "doc007",
+   "doc011",
+   "doc017",
+   "doc023",
+   "doc029"
+  ],
+  "note": "document-level split, no row leakage; doc029/023 also val"
+ },
+ "input_hashes": {
+  "layer0_experts": "8a91a9f20b25326e350a261078f99c66fb36f9d648fe94ca3b140eb560636e37",
+  "layer1_experts": "179c09aaa4531bae9aef6f8b716eeeadeed66f530ad0d067f078e78314b51e0e",
+  "layer2_experts": "1dc4161bac256170e6c9a140b26bb82cfa666bbc2b41b6cb0bfafae124c3c70a",
+  "teacher_out_L0": "2bac5876fbbcb87f27ebcc1db5322390df58dffb828b5a44e99e209d2a67dab5",
+  "teacher_out_L1": "24f3ea1a5acae62ef63f26ecb04935e4058883885bce63612ef0fb83f67c7716",
+  "teacher_out_L2": "1d1789d3d5ed9bd01b0f18f853496b0c04f20e79250b7d2522facff0517a7e33"
+ },
+ "weight_hashes": {
+  "rollout_bank16_randominit": "f43bbfcab9a1de167c7b02c25a74948a01f54f08ff14f9ea6b72dd9e2a5b1ea9",
+  "rollout_bank16_frozenrouter": "f02270246a94e9e51ab8f862110af47c760fd44ee31acf23c781f3e5200d71d2",
+  "rollout_dense2048_rollout": "f2c491331514a7e372f4cbd7baaa1782ef9a5179bf9c74b24c4dac3816bceace",
+  "rollout_bank16_rollout": "745ee7f5bd84613f923b8a960d49a21f5a84e8070735e6a15f33a92282da0fc9"
+ },
+ "environment": {
+  "gpu": "T4 15GB driver 580.196.07",
+  "torch": "cuda fp32 training",
+  "captures": "llama.cpp build-cpu llama-imatrix QWEN_CAP_DIR hooks, BF16 unsloth GGUF shards"
+ },
+ "byte_arithmetic_corrected": {
+  "bank16_q4.5_per_layer": 28311552,
+  "bank16_fp16_per_layer": 100663296,
+  "dense2048_fp16": 25165824,
+  "dense8192_q4.5": 28311552,
+  "dense8192_fp16": 100663296,
+  "note": "bank16-fp16-trained vs dense2048-fp16 was NOT byte-matched (28.3 vs 25.2 analytic but 4x param asymmetry); param-and-byte-equal comparator is dense8192@q4.5 \u2014 controls in progress; router+residual bytes small but nonzero (~150KB/layer)",
+  "q4.5bpw_assumption": "4.5 bits/weight incl scales \u2014 analytic, exact-packed quality UNTESTED for both architectures; fp16 training compute used throughout"
+ },
+ "eval_logs": "rollout_*.log in work dir; key metrics copied to STUDENT_ROLLOUT_PILOT.json; per-doc in rollout_perdoc.json",
+ "limitations": [
+  "no explicit seeds \u2014 rerun bitwise variance expected",
+  "frozen-attention rollout approximation",
+  "analytic byte accounting",
+  "captures 768-token trunc docs only for base runs"
+ ]
+}

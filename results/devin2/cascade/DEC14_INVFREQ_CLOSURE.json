@@ -1,0 +1,45 @@
+{
+ "schema": "qwen4-boom.inverse-freqtier-closure.v1",
+ "date": "2026-12-14",
+ "worker": "devin2",
+ "lane": "inverse frequency mixed precision (hot-q2/cold-q3/q4) \u2014 active-traffic frontier screen",
+ "decision": "FAIL-CLOSED \u2014 pre-registered kill triggered on BOTH conditions",
+ "measurements": {
+  "uniform_references": {
+   "q2": {
+    "err": 0.6702,
+    "active_MB": 11245
+   },
+   "q3": {
+    "err": 0.2338,
+    "active_MB": 15085
+   },
+   "q4": {
+    "err": 0.0994,
+    "active_MB": 19747
+   }
+  },
+  "arms": {
+   "hot25q2_cold75q3": {
+    "err": 0.5679,
+    "active_MB": 13023
+   },
+   "hot50q2_cold50q3": {
+    "err": 0.6588,
+    "active_MB": 11840
+   },
+   "hot25q2_cold75q4": {
+    "err": 0.5511,
+    "active_MB": 15182
+   }
+  },
+  "method": "layer0 mixture-weighted direct output relerr vs BF16 exact, rtn groupwise emulation, exact ggml bit ratios; active bytes = LRU miss bytes layer0 stream cache1500 total; raw artifact DEC14_INVFREQ_RAW.json"
+ },
+ "kill_conditions": {
+  "error_closer_to_uniform_q2": "YES \u2014 all arms err 0.55-0.66 vs uniform q2 0.67 and uniform q3 0.234; hot25q2cold75q3 at 0.568 is 87% of the way to uniform q2 error",
+  "dominates_uniform_q3": "NO \u2014 hot25q2cold75q4 is strictly dominated (MORE bytes 15182>15085 AND 2.4x error); hot25q2cold75q3 trades 13.7% byte saving for 2.43x error \u2014 quality-per-active-byte 2.1x worse than uniform q3"
+ },
+ "structural_explanation": "asymmetric concentration kills the lane both ways: hot 25% experts carry 72.9% of mixture quality mass (quantizing them q2 \u2248 quantizing everything), but traffic is NOT equally concentrated \u2014 LRU misses spread across all experts in the small-cache regime (prior lane finding), so byte saving caps at ~14%. Quality concentration >> traffic concentration = inverse allocation can never pay",
+ "symmetry_note": "this closes the LAST mixed-precision frequency allocation direction: hot-highbits was package-only/fail-closed (H20), hot-lowbits now fail-closed \u2014 frequency-tiered mixed precision dead in both directions for both package and traffic objectives",
+ "status": "FAIL-CLOSED \u2014 no downstream conversion proposed, no training"
+}

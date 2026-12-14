@@ -1,0 +1,43 @@
+{
+ "artifact": "streamed_expert_upload_sync_contract.json",
+ "created_utc": "2026-12-13T11:59:56Z",
+ "lane": "correctness contract for pipelining streamed expert uploads (audit only, no implementation)",
+ "evidence_basis": "pinned llama.cpp-qwen4boom tree inspection: src/llama-moe-cache.cpp lines 909-1100, ggml-vulkan.cpp set_tensor_2d_async line 15345+, deferred_memcpy 6907",
+ "current_mechanism": {
+  "fill_path": "per chunk: read_streamed_experts(sync fread into stream_stage) -> ggml_backend_tensor_set_async(bank) -> ggml_backend_synchronize(backend) per chunk",
+  "stream_stage": "single reusable host buffer, size stream_stage_size, bounded; expert larger than stage = hard error",
+  "vulkan_paths": {
+   "pinned_host": "ggml_vk_buffer_write_2d_async returns true: direct DMA from host memory enqueued on transfer queue (async_use_transfer_queue) or compute queue, NO implicit sync - host memory must stay valid+unmodified until GPU copy completes",
+   "unpinned_host_fallback": "copy staged through ctx->sync_staging via deferred in_memcpys executed at submit, then ggml_vk_synchronize(ctx) inside set_tensor_2d_async - internally fully synchronous, host source reusable on return"
+  },
+  "slot_map": "host-side slot_map mutated per fill cycle and uploaded async; comment in tree: 'the next copy synchronizes the backend before it changes the slot map again'"
+ },
+ "correctness_contract": {
+  "C1_host_buffer_reuse": "stream_stage (or any host source) must not be rewritten or freed until the async copy reading it has completed on GPU. Current per-chunk synchronize satisfies this trivially. Pipelined designs must synchronize on buffer REUSE granularity, not per upload: with N stage buffers, reuse of buffer i requires completion of the copy that consumed buffer i. Minimum N=2 for overlap.",
+  "C2_compute_hazard": "expert bank writes for layer L must be complete (or ordered-before via queue sync) before any compute graph node reads bank L. Current design trivially satisfies because fills finish synchronously before graph execution. Pipelining fill(L+1) with compute(L) is hazard-free ONLY because banks are per-layer disjoint; the eviction of a slot in ANY layer whose previous content may still be read by in-flight compute(L) is a WAR hazard requiring either (a) eviction only of layers strictly ahead of the compute frontier by >=1 full layer, or (b) event/semaphore chaining per bank.",
+  "C3_cross_queue": "when async_use_transfer_queue selects the transfer context, completion ordering into the compute queue is handled inside ggml-vk submission semaphores ONLY for submissions routed through the ggml-vk graph execution; bare tensor_set_async copies ordered before a LATER compute graph rely on ggml_vk_sync_buffers/semaphore chaining at graph submit. Any pipelined implementation must verify the transfer->compute dependency is recorded for the consuming graph, otherwise explicit ggml_backend_synchronize or event wait is mandatory before compute.",
+  "C4_slot_map_race": "host slot_map memory is read by async DMA at execution time, not call time. Mutating slot_map host memory before the previous slot_map copy completes is a data race. Pipelined design must either double-buffer slot_map host memory or synchronize before mutation. The existing comment documents this invariant; it is a correctness requirement not a style note.",
+  "C5_slot_map_vs_data_ordering": "the slot_map upload must be ordered AFTER completion of the expert data uploads it describes; otherwise compute can observe a slot mapping to not-yet-uploaded data. Current ordering satisfied via shared queue + synchronize. Pipeline must preserve: data copies -> barrier/event -> slot_map copy -> compute.",
+  "C6_memory_ordering_host": "fread into stream_stage then async DMA read of the same memory: no additional host fence needed beyond pthread/stdio ordering on same thread; but if read and upload are split across threads in future, release/acquire or mutex ordering on the stage buffer is mandatory."
+ },
+ "fail_closed_edges": {
+  "E1_read_failure": "read_streamed_experts throws -> GGML_ABORT at fill site: process death, not recoverable. Acceptable fail-closed but means partial slot_map never published - consistent because abort precedes slot_map upload. Any future graceful path MUST NOT publish slot_map entries for partially filled slots.",
+  "E2_oversized_expert": "expert_size > stream_stage_size throws at fill; also validated at init line 491 - fail-closed at both layers.",
+  "E3_eviction_in_flight": "evicting a slot whose async upload is still in flight, or whose previous contents are still being read by in-flight compute, is undefined. Current synchronous design cannot hit this. Pipelined design must treat eviction-of-inflight-slot as a hard error (fail-closed) rather than silently ordering around it, unless explicit event chaining proves otherwise.",
+  "E4_error_mid_multiupload": "exception between data copies and slot_map upload leaves bank contents partial but slot_map unmodified - consistent state (misses re-filled next pass). Must be preserved.",
+  "E5_cleanup": "stream_stage free at destruction must follow a final backend synchronize if any async copy could still reference it; current synchronous-per-chunk design trivially safe. Pipeline must sync-before-free.",
+  "E6_zero_size_and_range": "size==0 early-return in vulkan set path; expert range validated against tensor payload bounds - integer overflow checks present (offset arithmetic)."
+ },
+ "memory_overhead_guidance": {
+  "double_buffer_cost": "2x stream_stage_size host RAM additional vs current. stream_stage_size is bounded by llama_moe_cache_stream_stage_bytes(); pinned variants additionally consume page-locked RAM which counts fully against the 2GiB RAM gate.",
+  "pinned_staging": "pinned host memory on Vulkan reduces copy overhead but is accounted as non-pageable RAM; under RAM<=2GiB total attributable, pinned staging should stay small (order 8-32MiB) and MUST be included in the exact memory ledger. VRAM impact: bank allocations already counted; double buffering device-side banks is NOT required and would be unacceptable under VRAM 6GiB.",
+  "acceptable_overhead": "host staging <=2x current stage size; zero additional device memory; any design requiring device-side double banks violates VRAM budget at production expert sizes."
+ },
+ "cache1024_telemetry_note": "owner cache1024/c512 target results not yet available to this lane; when they arrive, attribute: (a) pinned staging pages to RAM gate, (b) stream_stage host buffers to RAM, (c) banks to VRAM ledger already published, (d) any page-cache residency of the streamed GGUF file to the RAM-attribution ledger per file-backed accounting rules. No new attribution categories anticipated beyond existing ledger structure.",
+ "boundaries": [
+  "audit only - no implementation, no profiling; speed worker owns double-buffer/pinned implementation",
+  "no target-hardware claims; linux cloud inspection only",
+  "does not reopen shared-KV or ring work"
+ ],
+ "status": "COMPLETE"
+}

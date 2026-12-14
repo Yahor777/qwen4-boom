@@ -1,0 +1,116 @@
+{
+  "schema": "qwen4boom.qsa-memory-object-handoff.v1",
+  "created_utc": "2026-12-12T17:09:25Z",
+  "worker_role": "devin3",
+  "session_id": "8d85b703a7e7472f9e37da15bb1ce364",
+  "branch_or_worktree": "devin/boom-worker-qsa-memoryobj-1797093000 /home/ubuntu/repos/qwen4-boom-lazygraph-1797088828",
+  "base_model": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+  "teacher": "Qwen4-35B-A3B BF16",
+  "hypothesis": "The compact QSA layout can be represented as raw indexer rows indexed by global cache cell plus a separate compact pooled-row arena indexed by stable pool IDs, avoiding the current double-width row reservation while supporting non-contiguous cells, multiple sequences, rollback and order-mode position shifts.",
+  "status": "INCONCLUSIVE",
+  "decision": "NEEDS_RUNTIME",
+  "artifacts": {
+    "memory_object": "runtime/boom_final/tools/qsa_compact_memory_object.py",
+    "measurement_tool": "runtime/boom_final/tools/measure_qsa_memory_object.py",
+    "measurement": "results/boom_final/qsa_memory_object_1797093000/qsa_memory_object_measurement.json",
+    "integration_interface": "runtime/boom_final/qsa_compact_kv_interface.json",
+    "tests": "tests/test_qsa_memory_object.py"
+  },
+  "hashes": {
+    "runtime/boom_final/tools/qsa_compact_memory_object.py": "0063fcf18a9874243cd92fe47890e08e0f6d61c85952dc60c251685ca773c887",
+    "runtime/boom_final/tools/measure_qsa_memory_object.py": "3ed1de3bc641da23b65fcdfa4931dee11a900e28e1a17a36185f8740f30d0170",
+    "runtime/boom_final/qsa_compact_kv_interface.json": "78d11a3843a0b1c5f5522896579f6a422bdaea36a76a4495798cc85dfd7ac27e",
+    "results/boom_final/qsa_memory_object_1797093000/qsa_memory_object_measurement.json": "55b537e20f82b758ee4a64a2e5ee5d0dab668e4dc16e199a092a3df33a7aaa6f"
+  },
+  "train_val_test": "no training or teacher evaluation; deterministic synthetic f16 indexer rows; combined bounded-runtime pytest 23/23 pass on cloud Linux CPU",
+  "metrics": {
+    "analytical": {
+      "raw_indexer_bytes": 20971520,
+      "compact_pooled_bytes": 5268480,
+      "compact_total_data_bytes": 26240000,
+      "legacy_double_width_indexer_bytes": 41943040,
+      "logical_saving_vs_legacy_bytes": 15703040,
+      "pool_capacity_rows_per_layer": 2058,
+      "capacity_cells": 8192,
+      "n_seq_max": 10
+    },
+    "measured": {
+      "pytest": "23/23 passed",
+      "measurement_status": "PASS_CPU_MEMORY_OBJECT_CONTROL_NOT_RUNTIME_INTEGRATION",
+      "rss_delta_bytes": 27013120,
+      "rss_delta_over_analytical_total_bytes": 773120,
+      "functional_probe_exact": true,
+      "noncontiguous_cell_pooling": "exact in unit tests",
+      "rollback_reuse": "exact stable raw prefix, zero/free invalid pool rows and deterministic row reuse in unit tests",
+      "position_shift": "order-mode mapping and packed bytes unchanged in unit tests",
+      "corruption_injection": "raw and pooled corruption detected with exact location in unit tests"
+    }
+  },
+  "byte_ledger": {
+    "row_bytes": 256,
+    "qsa_layers": 10,
+    "kpool": 4,
+    "raw_addressing": "cell*256 per layer",
+    "pooled_addressing": "stable compact pool row*256 per layer",
+    "unified_capacity_formula": "capacity_cells/kpool+n_seq_max pooled rows per layer",
+    "reference_boundary": "indexer layout only; BF16 23040 B/token and owner q4 7200 B/token remain distinct total KV/indexer references outside this object"
+  },
+  "execution_cost": {
+    "cloud_vm_cpu_only": true,
+    "measurement_capacity_cells": 8192,
+    "measurement_layers": 10,
+    "no_cuda_vulkan_downloads": true
+  },
+  "commands": {
+    "tests": "python3 -m pytest tests/test_boom_bounded_runtime.py tests/test_resident_streaming.py tests/test_qsa_memory_object.py -q",
+    "measurement": "python3 runtime/boom_final/tools/measure_qsa_memory_object.py --output results/boom_final/qsa_memory_object_1797093000/qsa_memory_object_measurement.json"
+  },
+  "limitations": [
+    "CPU Python memory-object control only; no ggml tensor split, backend graph change, CUDA/Vulkan kernel, Windows/RX570 execution or real checkpoint token control.",
+    "Pool rebuild is deliberately simple and exact for tests, not the incremental production algorithm; llama.cpp already has incremental kpool_layout logic to reuse.",
+    "Multi-stream non-unified capacity is documented in the interface but not stress-tested here.",
+    "Recurrent state, K/V quantization, batching, concurrent request allocator behavior and rollback snapshots are outside this indexer memory object.",
+    "CRC32 is diagnostic-only, not proposed runtime overhead."
+  ],
+  "runtime_binaries": [
+    {
+      "path": "runtime/boom_final/tools/qsa_compact_memory_object.py",
+      "sha256": "0063fcf18a9874243cd92fe47890e08e0f6d61c85952dc60c251685ca773c887"
+    },
+    {
+      "path": "runtime/boom_final/tools/measure_qsa_memory_object.py",
+      "sha256": "3ed1de3bc641da23b65fcdfa4931dee11a900e28e1a17a36185f8740f30d0170"
+    }
+  ],
+  "build_flags": {
+    "language": "Python 3/numpy CPU control",
+    "no_downloads": true,
+    "no_cuda_vulkan": true
+  },
+  "guard_enforcement_mechanism": "not exercised; no local Windows execution in this task",
+  "guard_proven_before_full_model": true,
+  "ram_attribution_method_including_file_backed_resident_cache": "Linux CPU VmRSS delta around explicit fixed Python arenas faulted page-by-page; no mmap/file-backed cache used",
+  "vram_budget_method": "not applicable/not measured in CPU prototype",
+  "ssd_physical_counter_method": "not applicable; no disk I/O in prototype",
+  "cpu_affinity_physical_core_method": "not constrained in cloud unit test; no strict core claim",
+  "stop_thresholds": "not applicable; small bounded allocations only",
+  "telemetry_schema": "qwen4boom.qsa-memory-object-measurement.v1",
+  "failure_injection_results": {
+    "raw_corruption": "detected exact layer/cell",
+    "pooled_corruption": "detected exact sequence/first-rank/row",
+    "out_of_range": "fail closed",
+    "occupied_cell": "fail closed",
+    "duplicate_position_or_cell": "fail closed",
+    "incomplete_pool_read": "fail closed"
+  },
+  "unsupported_or_unenforceable_limits": [
+    "VRAM",
+    "physical SSD",
+    "Windows/RX570",
+    "physical core topology",
+    "full model context memory",
+    "10 concurrent runtime requests",
+    "backend kernel correctness",
+    "real checkpoint token exactness"
+  ]
+}

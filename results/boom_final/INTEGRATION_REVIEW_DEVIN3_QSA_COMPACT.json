@@ -1,0 +1,29 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T17:00:20Z",
+  "worker": "devin3",
+  "source_session": "8d85b703a7e7472f9e37da15bb1ce364",
+  "source_pr": "https://github.com/Yahor777/qwen4-boom/pull/59",
+  "source_commit": "3c6d2e0390764955844c9d449a9809b1a198283f",
+  "artifact": "compact QSA/KV distinct raw-token and pooled-complete-block slot layout prototype",
+  "decision": "ACCEPTED_CPU_LAYOUT_CONTROL_NEEDS_RUNTIME",
+  "coordinator_validation": {
+    "pytest": "21 passed: tests/test_resident_streaming.py tests/test_boom_bounded_runtime.py",
+    "measurement_repro": "PASS_CPU_LAYOUT_CONTROL_NOT_RUNTIME_INTEGRATION at 8192 tokens x10 layers",
+    "reviewed_scope": "7 files, 596 insertions; Python/numpy prototype and machine-readable interface only"
+  },
+  "positive_evidence": [
+    "exact raw/pooled mapping, rollback and shift invariants tested",
+    "failure injection covers corruption, overflow and incomplete-pool fail-closed behavior",
+    "logical data saving 15,728,640 B and measured child RSS delta saving 15,245,312 B at the small control scale",
+    "asymptotic indexer layout reduced analytically from 5120 to 3200 B/token/sequence across 10 QSA layers"
+  ],
+  "limitations": [
+    "no llama.cpp/ggml memory object integration",
+    "no CUDA/Vulkan kernels or Windows/RX570 execution",
+    "no real checkpoint token control, recurrent state, batching/concurrency ledger or speed evidence",
+    "CRC32 metadata is diagnostic overhead only",
+    "does not close the owner q4 7200 B/token total layout warning or BF16 KV dominance"
+  ],
+  "status": "INTEGRATED_DIAGNOSTIC_LAYOUT_CONTROL"
+}

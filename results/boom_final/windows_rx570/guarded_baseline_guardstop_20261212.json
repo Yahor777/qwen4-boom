@@ -1,0 +1,48 @@
+{
+  "schema": "qwen4boom.windows-guarded-baseline-guardstop.v1",
+  "status": "DEV_ENVELOPE_GUARD_STOP_NOT_FINAL_GATE_NOT_SPEED_MEASUREMENT",
+  "date": "2026-12-12",
+  "target": "E:/qwen4-boom-models/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+  "runtime": "E:/qwen4-boom-llama.cpp-build-avx2/bin/Release/llama-server.exe",
+  "guard": {
+    "stop_own_experiment_available_ram_gib": 5.0,
+    "owner_whole_machine_minimum_available_ram_gib": 4.0,
+    "min_e_free_gib": 40.0,
+    "gpu_process_budget_gib_development": 7.5,
+    "attributable_ram_enforcement": "NOT HARD ENFORCED by stock mmap runtime; telemetry/system safety only"
+  },
+  "runs": [
+    {
+      "label": "hybrid_nomtp_vulkan_c512",
+      "ctx": 2048,
+      "moe_cache_mib": 512,
+      "ubatch": "default",
+      "ready": true,
+      "stop_reason": "GUARD_STOP system_available 4.84 GiB < 5.00 GiB",
+      "load_seconds": 14.637008699995931,
+      "final_tokens": 0,
+      "peak_process_rss_bytes": 7291637760,
+      "peak_process_private_bytes": 4358270976,
+      "peak_gpu_process_dedicated_bytes": 2993389568
+    },
+    {
+      "label": "hybrid_nomtp_vulkan_light_c128",
+      "ctx": 1024,
+      "moe_cache_mib": 128,
+      "ubatch": 64,
+      "batch": 128,
+      "ready": true,
+      "stop_reason": "GUARD_STOP system_available 4.39 GiB < 5.00 GiB",
+      "load_seconds": 19.67884470001445,
+      "final_tokens": 0,
+      "peak_process_rss_bytes": 7788019712,
+      "peak_process_private_bytes": 3821387776,
+      "peak_gpu_process_dedicated_bytes": 2498064384,
+      "physical_disk_read_delta_system_total_bytes": 21720335360,
+      "first_request_error": "connection reset when guard terminated server"
+    }
+  ],
+  "conclusion": "Even a lighter Vulkan diagnostic with ctx1024/ubatch64/cache128MiB was stopped by the owner memory guard before any output token. Stock mmap execution cannot currently provide a safe enforceable dev-envelope baseline on this Windows machine; do not start further risky full-model local runs in this layout. Prior completed unguarded/less-guarded RX570 measurements remain diagnostics, not proof of enforceable RAM safety.",
+  "local_harness": "E:/qwen4-boom-validation/guarded_server_bench.py",
+  "boundary": "Windows system telemetry; physical disk delta is system total, not E-only attribution; PCIe traffic unavailable; strict final gates unchanged."
+}

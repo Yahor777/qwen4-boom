@@ -1,0 +1,45 @@
+{
+ "artifact": "KV_PRECISION_CONTEXT_ARITHMETIC.json",
+ "revision_2": "CORRECTED after coordinator challenge - my ratio-divided interpretation was WRONG. code-verified in pinned tree: build_attn_qsa copies Kcur/Vcur into the ordinary attention KV cache via mctx_cur->cpy_k/cpy_v and attention reads full cache through get_k/get_v; llama-kv-cache allocates K/V tensors shaped full kv_size regardless of compress_ratio (ggml_new_tensor_3d type_k n_embd_k_gqa kv_size). compress_ratio/pooling lives ONLY in the separate indexer cache (k_pool, indexer_head_size) affecting scoring/selection compute, not attention K/V residency. indexer rows are pure ADDITIVE overhead",
+ "exact_composition": "per-token = full attention K/V 20,480B f16 across 10 layers + indexer raw rows (128 dims x f16 = 256B/token/layer) + pooled rows ~1/4 of raw = ~23,680B/token f16/f16 total",
+ "bytes_tables_corrected": {
+  "f16/f16": {
+   "per_token_B": 23680,
+   "totals_GB": {
+    "512": 0.012,
+    "1024": 0.024,
+    "32768": 0.776,
+    "131072": 3.104,
+    "1000000": 23.68
+   },
+   "x10_128K_GB": 31.04
+  },
+  "q8_0/f16": {
+   "per_token_B": 17380,
+   "totals_GB": {
+    "512": 0.009,
+    "1024": 0.018,
+    "32768": 0.57,
+    "131072": 2.278,
+    "1000000": 17.38
+   },
+   "x10_128K_GB": 22.78
+  },
+  "q8_0/q8_0": {
+   "per_token_B": 12580,
+   "totals_GB": {
+    "512": 0.006,
+    "1024": 0.013,
+    "32768": 0.412,
+    "131072": 1.649,
+    "1000000": 12.58
+   },
+   "x10_128K_GB": 16.49
+  }
+ },
+ "strict_gate_verdict_final": "128K single-request lossless f16 KV total ~3.10GB - inside a 6GiB VRAM cap that must also hold dense core ~2.5-3GiB and any cache banks this is arithmetically INFEASIBLE for the strict lossless gate at production shape; even cache-bank-zero configurations collide with dense residency. q8/q8 128K ~1.65GB is the quality-gated borderline path. 1M and x10 concurrent are impossible by one-to-two orders of magnitude regardless. NET: long-context strict gate is arithmetically impossible at production memory caps for anything beyond short-diagnostic contexts; compressed-context quality validation or contract revision is the only path - same final conclusion as the original upper-bound analysis, now with exact production layout",
+ "q8_lossless": "unchanged: lossy, quality-gated only",
+ "error_note": "prior revision incorrectly treated compress_ratio as amortizing attention KV rows; corrected within hours of the mistake, no downstream artifact depended on the wrong figure (RAM audit referenced residency only qualitatively)",
+ "limitations": "indexer dims per coordinator-cited 128; pooled ratio per indexer_kpool default; cross-layer kv sharing not present in this layout",
+ "revision_3": "q8_0/f16 row corrected per coordinator: indexer cache uses the same type_k for raw k and k_pool tensors (constructor verified), so q8_0 K quantizes indexer rows too at 1.0625B/value. indexer raw+pooled q8 = 1,700B/token across 10 layers; q8_0/f16 total = 5,440+10,240+1,700 = 17,380B/token. f16/f16 unchanged 23,680 (indexer f16 3,200); q8_0/q8_0 unchanged 12,580 - internally consistent"
+}

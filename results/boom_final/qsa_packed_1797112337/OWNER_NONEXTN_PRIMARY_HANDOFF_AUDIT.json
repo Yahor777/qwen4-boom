@@ -1,0 +1,37 @@
+{
+ "artifact": "OWNER_NONEXTN_PRIMARY_HANDOFF_AUDIT.json",
+ "target": "results/boom_final/OWNER_CHATGPT_NONEXTN_HANDOFF_20261213.md at PR65 commit 169f8de7, sha256 3927c8498f59f984b791ba10eee900e2a2042f3f039ec78d70019122c692ffc3 (hash verified byte-exact)",
+ "passes": [
+  "all benchmark flags spelled correctly and exist in windows_server_benchmark.py (22 verified incl --mmproj present as add_argument and forwarded to server cmd)",
+  "mmproj path correct: manifest-nonextn.json files array includes BOTH model and mmproj kinds, so mmproj lands in E:\\qwen4-boom-nonextn-models\\ exactly as referenced at line 187",
+  "MTP addendum reference line 175 sha256 83382370345591fa52c27b4befd504d8d95dbf24a27bb61bbc9fe2cd69361c1e verified BYTE-EXACT against current PR67 addendum file",
+  "memory arithmetic exact: 6144-5787=357MiB (line 181), VRAM cap comparisons consistent (6298/6161 over 6144, line 199), cache2048 projection arithmetic correct (line 123, verified in prior audit)",
+  "MTP demotion numbers lines 171-173 consistent with coordinator repeat-stability measurements",
+  "SPEC_DISABLE_DRAFT_EXPERT_STREAM disclaimer line 75 correct per v13 rollup verification (env lives in separate streamfix patch lineage, not v13)",
+  "distinct ports per invocation 9971-9976; stale-server preflight guidance line 82 present and technically accurate (/health does not identify model)",
+  "staging logic coherent: cache1024 gate -> cache2048 -> high-cache profiles; pacing escalation bounded; no hidden MTP assumption in primary path (no spec args anywhere in nospec commands)",
+  "no stale claims detected: MTP demotion, vision over-cap facts, concurrency boundary all reflect latest measurements"
+ ],
+ "corrections_required": [
+  {
+   "id": "C1",
+   "severity": "MATERIAL",
+   "lines": "181-197",
+   "issue": "the cache3584 \"vision-memory profile\" run loads --mmproj but windows_server_benchmark.py has NO image support - all prompts are text-only (no image/mtmd codepath exists in the script). the run therefore measures mmproj-LOAD memory, never vision-ENCODE memory, and will likely UNDERSTATE the 5787MiB T4 figure which came from an actual simple-image probe. an owner passing this run could wrongly conclude vision-inclusive operation fits. correction options: (a) relabel the profile explicitly as mmproj-load memory only with a warning that actual image encoding adds activation memory and is not measured by this harness; or (b) extend the benchmark script with an image prompt path before relying on the profile; or (c) instruct a manual llama-server image probe as a separate step. as written the profile name overpromises",
+   "exact_reference": "script prompt construction uses only text messages (stream_completion messages role/user content prompt); zero image refs in script"
+  },
+  {
+   "id": "C2",
+   "severity": "minor",
+   "lines": "216",
+   "issue": "1.4GB/s repeat instructs \"fresh unused ports\" without specifying them - owner may collide with earlier ports if a stale server exists; harmless given the preflight check but specifying e.g. 9977/9978 would be foolproof"
+  },
+  {
+   "id": "C3",
+   "severity": "informational",
+   "lines": "184-197",
+   "issue": "cache3584 vision-memory profile has no fallback control run - acceptable as a candidate memory-scaling diagnostic but should be understood as profiling not A/B; no change needed if intentional"
+  }
+ ],
+ "overall": "operationally sound with ONE material correction required: C1 vision-memory profile overpromises because the harness cannot encode images. everything else passes static verification - flags, hashes, arithmetic, ports, staging, demotion framing all correct"
+}

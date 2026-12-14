@@ -1,0 +1,47 @@
+{
+  "schema": "qwen4boom.corrected-context-memory-arithmetic.v1",
+  "created_utc": "2026-12-14T09:28:01Z",
+  "status": "CORRECTS_PRE_SPRINT_OVERESTIMATE__PRODUCTION_SHAPE_STRICT_ANALYSIS",
+  "production_shape": "10 full QSA layers out of 40; K/V fp16 baseline 20480B/token plus indexer raw+pooled fp16 3200B/token; compress_ratio4 affects indexer only, not attention KV",
+  "rows": {
+    "fp16_kv_indexer": {
+      "bytes_per_token": 23680,
+      "ctx32768_decimal_GB": 0.77594624,
+      "ctx131072_decimal_GB": 3.10378496,
+      "ctx1048576_decimal_GB": 24.83027968,
+      "x10_ctx131072_decimal_GB": 31.0378496
+    },
+    "q8q8_kv_indexer": {
+      "bytes_per_token": 12580,
+      "ctx32768_decimal_GB": 0.41222144,
+      "ctx131072_decimal_GB": 1.64888576,
+      "ctx1048576_decimal_GB": 13.19108608,
+      "x10_ctx131072_decimal_GB": 16.4888576
+    },
+    "fwht4_kv_indexerq8": {
+      "bytes_per_token": 6980,
+      "ctx32768_decimal_GB": 0.22872064,
+      "ctx131072_decimal_GB": 0.91488256,
+      "ctx1048576_decimal_GB": 7.31906048,
+      "x10_ctx131072_decimal_GB": 9.1488256
+    },
+    "q8k_f16v_kv_indexer_inferred": {
+      "bytes_per_token": 18130,
+      "ctx32768_decimal_GB": 0.59408384,
+      "ctx131072_decimal_GB": 2.37633536,
+      "ctx1048576_decimal_GB": 19.01068288,
+      "x10_ctx131072_decimal_GB": 23.7633536
+    }
+  },
+  "correction": "STRICT_GATE_STATUS_20261214_V2 field q8k_f16v_kv_bytes_at_128k=8,220,835,840 is inconsistent with the code-verified production shape and should not be used. Correct q8K/f16V estimate is about 2.376e9B at 131072 positions (2.213GiB), before recurrent state/runtime overhead. Strict context still fails jointly at 1M and x10; 128K single-request memory is tight but not arithmetically impossible when combined with compressed KV and a compact resident weight artifact.",
+  "strict_conclusions": {
+    "single_128k_q8k_f16v": "memory-tight but potentially feasible only with compact resident weights and careful VRAM/RAM tiering; unproven",
+    "single_1m_even_fwht4": "FAIL: KV/indexer alone about7.319e9B before weights/runtime, exceeding combined 8GiB cap once any nonzero weights are included",
+    "x10_128k_even_fwht4": "FAIL: about9.15e9B KV/indexer for ten requests before weights/runtime",
+    "recurrent_state": "fixed-size, must remain fp16/high precision per real-model literature; not a context-scaling solution"
+  },
+  "sources": {
+    "fwht_joint_sha256": "0ab91198c0a63ed1f0fa1f8bbb7a910db01055ea05f81510fed6720e4761ab76",
+    "fwht_validated_sha256": "3d51ec1f066e27634251c1edd7e1b7738e7ce4064479e155ed3943736d17ca9d"
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T17:40:00Z",
+  "worker": "devin2",
+  "source_session": "658de5e8a9964c75a1c86004c276bc61",
+  "source_branch": "devin/boom-worker-quality-r1",
+  "source_commits": ["e5f18a6", "4933c10", "c49e20a"],
+  "artifact": "H9 progressive-width x quantization interaction pilot plus bounded QAT design",
+  "decision": "ACCEPTED_SMALL_SCOPE_NEUTRAL_INTERACTION_SIGNAL_WITH_MODEL_SUBSTITUTION_CAVEAT",
+  "validated_by_coordinator": {
+    "handoff_validator": "PASS",
+    "files": [
+      {
+        "path": "results/devin2/cascade/WIDTH_QUANT_INTERACTION.json",
+        "sha256": "addcf9dd0aeea6e8ac419b8c3bdc6f18bb61ebd77d6871770246f63c3f15695c",
+        "size_bytes": 8342
+      },
+      {
+        "path": "results/devin2/QAT_DESIGN.md",
+        "sha256": "a7c8a70fdb431ebe54db9326ca778b6bdeeea4c7fadfc798b97f138a23f4c5bc",
+        "size_bytes": 3417
+      },
+      {
+        "path": "results/devin2/quality_candidate_handoff.json",
+        "sha256": "0360ced699ed9c6090761be0e851b35e2267414943a97ab7549bfc5cba0ca87b",
+        "size_bytes": 9002
+      }
+    ]
+  },
+  "measured_evidence": {
+    "scope": "validation split only, 3 document-disjoint validation documents, 2047 scored tokens, paired logits",
+    "compressed_model_substitution": "unsloth UD-Q3_K_XL, explicitly not the q3d6-hybrid candidate",
+    "compressed_baseline_ppl": 2.5527,
+    "compressed_vs_bf16_teacher": {
+      "mean_kld": 0.0347075,
+      "final_chunk_kld": 0.02371,
+      "mean_same_top_percent": 89.21575
+    },
+    "width_on_compressed_mean": {
+      "k320_l10_kld": 0.008705,
+      "k384_l10_kld": 0.0068025,
+      "random_k320_l10_kld": 0.01496,
+      "multi4_k320_kld": 0.017095
+    },
+    "width_on_compressed_ln_ppl_ratio_mean": {
+      "k320_l10": -0.0014325,
+      "k384_l10": 0.0020275,
+      "random_k320_l10": -0.0012325,
+      "multi4_k320": 0.0027125
+    }
+  },
+  "positive_interpretation": [
+    "progressive-width noise does not amplify quantization degradation at this pilot scope",
+    "importance selection remains better than random-channel selection on the compressed model",
+    "width noise at L10 is below the existing quantization-noise scale; even 4-layer k320 is below mean compressed-vs-BF16 noise"
+  ],
+  "negative_or_limiting_evidence": [
+    "UD-Q3_K_XL is a substitute packed model, not the actual q3d6-hybrid/q3d6 candidate",
+    "channel importance uses BF16 down-projection column norms rather than exact dequantized q3 norms",
+    "same small validation pilot scope as H8; no locked test use and no broad quality proof",
+    "still no Tier B repacked layout or measured memory-traffic saving",
+    "batching saturation remains a separate blocking limitation"
+  ],
+  "coordinator_decision": "Authorize only the bounded one-layer teacher-logit-aware packed-correction pilot. Do not perform full-model conversion or large-scale QAT on this evidence alone.",
+  "status": "INTEGRATED_DIAGNOSTIC_EVIDENCE"
+}

@@ -1,0 +1,50 @@
+diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
+index e14fd2a86..000c0d2df 100644
+--- a/src/llama-graph.cpp
++++ b/src/llama-graph.cpp
+@@ -2732,6 +2732,45 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
+                 GGML_ABORT("fatal error");
+         }
+ 
++        // Experimental Qwen4 diagnostic: truncate expert hidden channels after activation.
++        // This measures the quality effect of oracle dynamic channel sparsity; it does not reduce weight traffic.
++        if (arch == LLM_ARCH_QWEN4EXP) {
++            static const std::vector<int> hidden_topk = []() {
++                std::vector<int> values(40, 0);
++                const char * env = getenv("QWEN_EXPERT_HIDDEN_TOPK");
++                if (env == nullptr) {
++                    return values;
++                }
++                const std::string spec(env);
++                if (spec.find(',') == std::string::npos) {
++                    std::fill(values.begin(), values.end(), atoi(env));
++                    return values;
++                }
++                size_t start = 0;
++                for (size_t i = 0; i < values.size() && start <= spec.size(); i++) {
++                    const size_t end = spec.find(',', start);
++                    values[i] = atoi(spec.substr(start, end == std::string::npos ? std::string::npos : end - start).c_str());
++                    if (end == std::string::npos) {
++                        break;
++                    }
++                    start = end + 1;
++                }
++                return values;
++            }();
++            const int hidden_topk_value = il < (int) hidden_topk.size() ? hidden_topk[il] : 0;
++            if (hidden_topk_value > 0 && hidden_topk_value < cur->ne[0] && cur->ne[1] > 0 && cur->ne[2] > 0) {
++                ggml_tensor * curf = ggml_cast(ctx0, cur, GGML_TYPE_F32);
++                ggml_tensor * zero = ggml_fill(ctx0, curf, 0.0f);
++                ggml_tensor * score = ggml_mul(ctx0, curf, curf);
++                ggml_tensor * picks = ggml_top_k(ctx0, score, hidden_topk_value);
++                ggml_tensor * sparse_mask = ggml_top_k_mask(ctx0, zero, picks, nullptr, nullptr, nullptr);
++                sparse_mask = ggml_clamp(ctx0, sparse_mask, -1.0f, 0.0f);
++                sparse_mask = ggml_add(ctx0, sparse_mask, ggml_fill(ctx0, sparse_mask, 1.0f));
++                cur = ggml_mul(ctx0, curf, sparse_mask);
++                cb(cur, "ffn_moe_hidden_topk", il);
++            }
++        }
++
+         // TODO: this graph-level rescaling should only be applied when the corresponding backend does not support
+         //       ggml_prec_set_src(experts, GGML_PREC_BF16, 1);
+         //       the amax op cannot be split across devices, so these architectures are denied -sm tensor [TAG_MOE_AMAX_SCALE]

@@ -1,0 +1,64 @@
+{
+  "schema": "qwen4boom.output-head-ggml-quant-eval.v1",
+  "created_utc": "2026-12-13T07:17:39Z",
+  "status": "BOUNDED_CAPTURED_STATE_SCREEN_NOT_RUNTIME_OR_BF16_PROOF",
+  "model": {
+    "path": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1"
+  },
+  "baseline_output_bytes": 349634560,
+  "data": {
+    "train_rows": 6120,
+    "validation_rows": 2040,
+    "teacher": "exact dequantized production Q5_K output head applied to real captured production hidden states; qlog used for token targets/alignment only"
+  },
+  "variants": {
+    "q3_K_freqtier8192": {
+      "bytes": 222846976,
+      "compression_ratio_vs_q5": 1.5689446016983422,
+      "weight_rel_l2": 0.1513531655073166,
+      "weight_row_cosine_mean": 0.9885465502738953,
+      "train": {
+        "kld_mean": 0.005993944127112627,
+        "kld_p50": 0.0001701140427030623,
+        "kld_p90": 0.02022295631468296,
+        "target_nll_mean": 1.467187762260437,
+        "target_ppl": 4.337021350860596,
+        "top1_target_agreement": 0.6839869022369385
+      },
+      "validation": {
+        "kld_mean": 0.013621456921100616,
+        "kld_p50": 0.0012995043070986867,
+        "kld_p90": 0.045433174818754196,
+        "target_nll_mean": 2.026365041732788,
+        "target_ppl": 7.586459159851074,
+        "top1_target_agreement": 0.625
+      },
+      "high_rows": "train_target_frequency"
+    }
+  },
+  "exact_control": {
+    "train": {
+      "kld_mean": 0.0,
+      "kld_p50": 0.0,
+      "kld_p90": 0.0,
+      "target_nll_mean": 1.4657552242279053,
+      "target_ppl": 4.330812931060791,
+      "top1_target_agreement": 0.6846405267715454
+    },
+    "validation": {
+      "kld_mean": 0.0,
+      "kld_p50": 0.0,
+      "kld_p90": 0.0,
+      "target_nll_mean": 2.0069921016693115,
+      "target_ppl": 7.440902233123779,
+      "top1_target_agreement": 0.6254901885986328
+    },
+    "note": "exact control is tautological for KLD because teacher and student use the same dequantized head; target PPL verifies capture alignment"
+  },
+  "frequency": {
+    "nonzero_train_target_rows": 1843,
+    "train_target_mass_in_high_rows": 1.0,
+    "validation_target_mass_in_high_rows": 0.6700980392156862
+  }
+}

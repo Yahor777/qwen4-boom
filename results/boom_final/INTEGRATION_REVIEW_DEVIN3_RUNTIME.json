@@ -1,0 +1,62 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T14:02:18Z",
+  "worker": "devin3_windows_runtime_guard",
+  "source_pr": "https://github.com/Yahor777/qwen4-boom/pull/56",
+  "source_branch": "devin/boom-worker-runtime-1797081096",
+  "source_head": "1b804fcb56904aca6e2509a6eee228f92c68da8c",
+  "integration_branch": "devin/integrate-runtime-staging",
+  "decision": "ACCEPT_AS_BOUNDED_IO_EVIDENCE_PACKAGE_NOT_WINDOWS_RUNTIME_PROOF",
+  "validated_by_integrator": {
+    "handoff_validator": "valid=true, zero errors/warnings",
+    "python_tests": "7/7 passed in merged staging after adding missing psutil requirement",
+    "patch_apply_check": "git apply --check passes against local pinned llama.cpp with existing qwen4exp experimental patches",
+    "full_model_or_windows_tests": "not run; worker evidence explicitly cloud Linux/synthetic only",
+    "python_tests_after_followup_merge": "7/7 passed after merging follow-up ledger-input update",
+    "guard_threshold_tests": "9/9 bounded runtime tests pass including preflight blocks for impossible system-memory and disk-free thresholds",
+    "provider_fallback_tests": "9/9 bounded runtime tests pass after fd-leak fix"
+  },
+  "integration_changes": [
+    "requirements.txt adds psutil>=5.9 because windows_resource_guard.py hard-requires it",
+    "windows_resource_guard.py extended by integrator with min-system-available and min-disk-free preflight/polling thresholds; benchmark.ps1 uses guarded development-envelope defaults",
+    "bounded_weight_provider.py fallback path closes a non-direct fd before reopening buffered, avoiding a rare fd leak when O_DIRECT is absent"
+  ],
+  "accepted_parts": [
+    "fail-closed bounded direct-I/O patch artifact and byte ledger schema",
+    "fixed reusable staging evidence on tiny synthetic GGUF",
+    "weight-provider interface and Python reference implementation",
+    "Windows guard launcher as unproven candidate mechanism",
+    "allocation/KV/QSA warnings as static or control-model evidence"
+  ],
+  "not_accepted_as_proof": [
+    "Windows Job Object enforcement",
+    "RX570/Vulkan budgets",
+    "file-backed resident/page-cache attribution",
+    "physical SSD sector attribution",
+    "physical-core topology",
+    "compact QSA runtime layout",
+    "full-model exactness or speed"
+  ],
+  "next_required_before_windows_full_model": [
+    "validate guard on Windows with synthetic small process first",
+    "prove Job Object assignment and stop behavior",
+    "measure file-backed/page-cache and physical disk attribution",
+    "only then consider guarded small/full model probes inside owner thresholds"
+  ],
+  "guard_boundary_after_integration": "Guard still does not prove file-backed cache, VRAM, physical SSD sectors, PCIe or physical-core attribution. benchmark.ps1 guard default is a development-envelope stop mechanism, not final strict-gate proof.",
+  "updated_utc": "2026-12-12T14:49:46Z",
+  "coordinator_windows_synthetic_validation": {
+    "artifact": "results/boom_final/windows_guard_synthetic_20261212/VALIDATION_SUMMARY.json",
+    "status": "PASS_SYNTHETIC_ONLY",
+    "job_object": "assigned; hard private-memory cap caused MemoryError at 119 MiB under 128 MiB limit",
+    "remaining": [
+      "race before assignment",
+      "file-backed/page cache",
+      "VRAM",
+      "physical SSD sectors",
+      "PCIe",
+      "physical core topology",
+      "full-model integration"
+    ]
+  }
+}

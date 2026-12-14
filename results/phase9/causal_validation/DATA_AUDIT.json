@@ -1,0 +1,42 @@
+{
+  "classification": "MEASURED data/provenance audit",
+  "artifact_hashes": {
+    "REFERENCE_INTEGRITY.json": "19e050c9aefabc6197ff51c63033a35bebc2fb1ae42bdd71102f4bce05cbf209",
+    "BOUNDARY_NLL_AUDIT.csv": "07519cfa7bdfdabfd18dbd2be12ec7fbec09634d158a9fc5a517139a227532b1",
+    "BF16_REPLACEMENT_COMPARISON.csv": "e7804b70fb3eea76a77231e74528a0d68d9f1a7d89ec90a24aee2684947f9c75",
+    "PLE_CAUSAL_ABLATIONS.csv": "ed40cd998e773b29b7c6ba76abaea8915f2f4a0f582513b05312522dfda0697a",
+    "PLE_INTERNAL_METRICS.csv": "614dd023036a459d9be73d8f1251d9bf22a652b2c9108e2de0fae73d3ff69783",
+    "PLE_GATE_METRICS.json": "7ea121b2d85a8838d7049da1f4aabf3b1e30f4a2335f100395a81c8111af8e17",
+    "CAUSAL_ROUTER_CHANGES.csv": "51f776c06e45b71c6b667e6b89594e2acc7b9ab945e1bc51b614a342d4b17aea",
+    "CAUSAL_ROUTER_CHANGES.npz": "754c9173590ff5d523c40f1ddf435c90b03496b54e4ceaa521a1780474d06dae",
+    "TAIL_PREDICTION.csv": "5da140b3cf70c33cf5dceabc3f13da3c3cc5730d3c89fbfbcc8017ee32a3c7d1",
+    "GENERATION_DIAGNOSTICS.csv": "272b11146f4272c5fb59e72575538ac005cf949d4a0ebd243c594c8eec7b11a4",
+    "compact_capture/layer10_expert_compact_capture.npz": "e045662a2c9514e592f64292a296ba3292775700674934030683178033fe0943",
+    "compact_capture/ple_independent_compact_capture.npz": "338b6fdfcf3f14c1168b632d4221a87a142fd1b38bf9905140fb5c5eb67f1c55",
+    "compact_capture/CAPTURE_MANIFEST.json": "17ff21dc50b9b29d99388f05226f288201a1ee93d187ed46f04922bb35899e4b"
+  },
+  "corpora": {
+    "phase8_balanced": {
+      "path": "data/phase8/independent_domains/phase8_balanced_corpus.txt",
+      "sha256": "d5f4acccc6cc9716c32de92d5e4263d50c2c84f610f44eca9849f007886d1d88",
+      "tokens": 3584,
+      "exact_32token_shingle_overlap_with_prior": "0 for all seven domains"
+    },
+    "phase6_expert_corpus": {
+      "sha256": "42885551a27d598ef42b6f5791c3e180d7ae2d2a66847ad3db82eec32142891d",
+      "note": "pre-existing research corpus reused for layer10 expert residuals/tail diagnostics; not a fresh final validation corpus"
+    }
+  },
+  "split_integrity": {
+    "ple_causal": "independent balanced documents; no selector or threshold tuning performed in Phase9",
+    "tail_prediction": "corrected leave-one-independent-document-out evaluation on reset 512-token Phase8 balanced documents; labels/threshold/coefficients fitted only on training documents; initial Phase6-domain evaluation is context-contaminated and not used as evidence",
+    "bf16_comparison": "predetermined positions; no selection by observed error"
+  },
+  "known_limitations": [
+    "one 512-token document per domain in balanced corpus",
+    "raw gate dump has two unattributed extra values",
+    "runtime ple_rows.csv has 32 leading stale rows but compact capture recomputes row IDs deterministically",
+    "expert corpus was previously used in earlier research phases",
+    "expert corpus domain documents share evaluation chunks, so QMoE tail prediction lacks a valid independent document split"
+  ]
+}

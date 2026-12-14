@@ -1,0 +1,46 @@
+{
+ "schema": "qwen4boom.cold-pager-real-indexer-correction.v1",
+ "created_utc": "2026-12-13T07:35:00Z",
+ "correction": "replaces attention-oracle shared-across-layers trace with REAL indexer_score capture (dense path, mixed-domain input, perplexity batch prefill); pool ids are exact indexer top-64 selections per position",
+ "trace_limitations": [
+  "synthetic checkpoint has ONE indexer layer - production 10-layer per-layer independence still unrepresented (but selection is now true indexer scoring, not attention oracle)",
+  "batch prefill positions share context - decode-time single-token locality may differ",
+  "scaled to 32768-pool range proportionally for 128K simulation"
+ ],
+ "measured_real_indexer": {
+  "cache_64": {
+   "packed_perlayer": 243528,
+   "naive_4k": 432939,
+   "coalesced": 2299989
+  },
+  "cache_256": {
+   "packed_perlayer": 148007,
+   "naive_4k": 263124,
+   "coalesced": 1397845
+  },
+  "no_cache": {
+   "packed_perlayer": 2862354,
+   "misses_per_token": 621
+  },
+  "units": "physical read bytes per token, zero verify errors, negative tests 4/4"
+ },
+ "oracle_vs_real": "attention-oracle predicted 54.5KB/token at cache-256; real indexer measures 148KB (2.7x worse) - real indexer selection has less temporal locality than attention mass; confirms owner suspicion the oracle trace was optimistic",
+ "budget_quantification": {
+  "budget_bytes_per_accepted": 1000000,
+  "packed_perlayer_cache64": {
+   "bytes": 243528,
+   "within_budget": true,
+   "headroom": "4.1x"
+  },
+  "packed_perlayer_cache256": {
+   "bytes": 148007,
+   "within_budget": true,
+   "headroom": "6.8x"
+  },
+  "cache_capacity_bytes": "64 pools x 43520 B = 2.78 MB; 256 pools x 43520 B = 11.1 MB - trivially small vs 2 GiB RAM budget; the binding constraint is NOT cache capacity but whether per-layer independent selection in production degrades locality below what even 256 pools capture",
+  "write_side": "pool bytes written once at creation (43520 B sequential per pool amortized over pool lifetime); with O_DIRECT no page-cache writeback; ext4 data=ordered journals metadata only not payload - journal amplification negligible for large sequential writes; NOT measured on target Windows/NTFS - derived, not measured",
+  "ssd_rate_check": "at 100 tok/s target x 243.5KB/token = 24.3 MB/s physical read - INSIDE 100 MB/s strict SSD budget with 4x headroom; at cache-256 14.8 MB/s. Caveat: single-request decode-rate locality in production unverified"
+ },
+ "no_acceptance_claim": "synthetic small-scale evidence only; production-scale per-layer independent traces required before any acceptance-relevant conclusion",
+ "ring_harness": "raw_ring_semantics_harness.cpp PASS 12/12 checks: append-only ring=pooled exact vs dense reference, in-coverage rollback re-pool exact, deep rollback fail-closed BEFORE mutation (state unchanged), shift/seq_cp/restore rejected fail-closed, ring capacity bounded exactly"
+}

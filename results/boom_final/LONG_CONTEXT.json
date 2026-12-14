@@ -1,0 +1,36 @@
+{
+  "schema": "qwen4-boom.final-long-context.v1",
+  "created_utc": "2026-12-11T19:55:04.563071Z",
+  "status": "ANALYTICAL_MEMORY_LEDGER_MEASURED_RETENTION_UNVERIFIED",
+  "architecture_source": "Qwen/Qwen4-35B-A3B config revision c93e56b88723044caa5fb44d752795e41f7a0cc8",
+  "config_facts": {
+    "max_position_embeddings": 1048576,
+    "full_attention_layers": 10,
+    "num_key_value_heads": 2,
+    "head_dim": 256,
+    "indexer_budget": 2048,
+    "indexer_compress_ratio": 4,
+    "linear_attention_layers": 30
+  },
+  "bf16_full_attention_kv_bytes_per_token": 20480,
+  "memory_ledgers": {
+    "128k": {
+      "bf16_kv_bytes": 2684354560,
+      "bf16_kv_gib": 2.5,
+      "mission_stock_kv_indexer_gib_approx": 2.578,
+      "q4kv_bf16indexer_gib_approx": 0.703
+    },
+    "1m": {
+      "bf16_kv_bytes": 21474836480,
+      "bf16_kv_gib": 20.0,
+      "mission_q4kv_bf16indexer_gib_approx": 5.625
+    }
+  },
+  "strict_cap_implication": "128K q4+indexer may fit inside 5GiB combined only before weights/workspaces/recurrent/vision and across one sequence; 1M q4+indexer alone exceeds 5GiB combined. Ten independent long-context sequences scale KV per slot unless exact shared prefix applies.",
+  "measured_retention": {
+    "CONTEXT128K": "UNVERIFIED",
+    "CONTEXT1M": "UNVERIFIED",
+    "reason": "no full retained-token needle/reasoning evaluation has been run; max_position_embeddings is not evidence"
+  },
+  "hardware_boundary": "architecture arithmetic from pinned config; not performance evidence"
+}

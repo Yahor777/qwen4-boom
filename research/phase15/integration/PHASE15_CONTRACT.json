@@ -1,0 +1,105 @@
+{
+  "schema": "qwen4boom.phase15.contract.v1",
+  "owner": "agent1_integration_real_windows_release_throughput",
+  "decimal_size_limit_bytes": 20000000000,
+  "pinned_input_revisions": {
+    "lamq_code": "42cd33945fe88e9908b16f2dfe5f41d025f16cb0",
+    "lamq_11_8_hf": "cbce1b22e6cbf9bf36058a934c7565c8da00c01b",
+    "lamq_vision_hf": "36c564cb898919db32160ede13451944d0e1500b",
+    "lamq_mtp_hf": "7cf7f0d15112f5cad4490372b5d62bc2093420af",
+    "ista_gsq_hf": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+    "unsloth_hf": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+    "llama_cpp_upstream_native_control": "3118aeab4c604f6a9bb958e0230b377101ae1357",
+    "llama_cpp_phase14_patched_runtime": "39e0748777b8a47d1cf513f5f094fe7fc27f62df + local patch sha256 82c9a69dbddff890bc8c5f0443cde547d86238acec4ee38a6c16aba256141839"
+  },
+  "backend_interface": {
+    "production_target": "llama.cpp-derived localhost OpenAI-compatible server, CPU AVX2 correctness first, Vulkan/RX570 hybrid second",
+    "api": "127.0.0.1 /v1/chat/completions, stream and nonstream, optional API key, no network at inference",
+    "parallel_contract": "one server/model load, --parallel N --cont-batching, total context N*context_per_slot, active slots must be evidenced separately from queued HTTP clients",
+    "ple_abi_required": "exact row-id/hash semantics, bounded row decode, no full BF16 materialization, no external teacher, per-tensor hashes and random row validation",
+    "lamq_abi_observed": "opgraph/qwen packed safetensors plus ple_ngram.bin/index/meta; native implementations are MLX/Swift/CUDA, no RX570 Vulkan path established"
+  },
+  "candidates": {
+    "lamq118_vision25_native_reference": {
+      "route": "A_LAMQ_NATIVE",
+      "status": "EXACT_SIZE20_ARITHMETIC_PASS__RUNTIME_WINDOWS_RX570_BLOCKED__QUALITY_UNREPRODUCED",
+      "package_bytes": 19912707120,
+      "headroom_bytes": 87292880,
+      "components": {
+        "text_repo_all_files_bytes": 19773080469,
+        "vision_2_5bpw_directory_bytes": 139626651,
+        "mtp_bytes_not_included": 373651353
+      },
+      "evidence_class": "EXACT_REMOTE_FILE_ARITHMETIC_NOT_INSTALLED_MODEL_VALIDATION"
+    },
+    "lamq118_vision40_native_reference": {
+      "route": "A_LAMQ_NATIVE",
+      "status": "EXACT_SIZE20_ARITHMETIC_PASS_WITH_ONLY_3_568_741_BYTES_HEADROOM__RUNTIME_WINDOWS_RX570_BLOCKED__QUALITY_UNREPRODUCED",
+      "package_bytes": 19996431259,
+      "headroom_bytes": 3568741,
+      "components": {
+        "text_repo_all_files_bytes": 19773080469,
+        "vision_4_0bpw_directory_bytes": 223350790,
+        "mtp_bytes_not_included": 373651353
+      },
+      "evidence_class": "EXACT_REMOTE_FILE_ARITHMETIC_NOT_INSTALLED_MODEL_VALIDATION"
+    },
+    "lamq114_vision40_mtp_native_reference": {
+      "route": "A_LAMQ_NATIVE_OLDER_VARIANT",
+      "status": "EXACT_SIZE20_ARITHMETIC_PASS__OLDER_RECIPE_AND_QUALITY_NOT_CONFLATED_WITH_11_8__RUNTIME_BLOCKED",
+      "package_bytes": 19042062800,
+      "headroom_bytes": 957937200,
+      "components": {
+        "text_repo_all_files_bytes": 18445060657,
+        "vision_4_0bpw_directory_bytes": 223350790,
+        "mtp_repo_all_files_bytes": 373651353
+      },
+      "evidence_class": "EXACT_REMOTE_FILE_ARITHMETIC_NOT_INSTALLED_MODEL_VALIDATION"
+    },
+    "boom_ready_ud_iq1s_phase14_fallback": {
+      "route": "GGUF_LLAMACPP_READY_FALLBACK",
+      "status": "RUNNABLE_CPU_VM__SIZE20_FAIL__NOT_PHASE15_COMPLIANT",
+      "package_bytes": 22175156768,
+      "headroom_bytes": -2175156768,
+      "components": {
+        "target_shard1": 9752076384,
+        "ple_shard2_iq4_nl": 11520258240,
+        "vision_mmproj_bf16": 902822144,
+        "optional_dflash2_q4_k_m_omitted_from_default": 240356608
+      },
+      "evidence_class": "MEASURED_RUNNABLE_PHASE14_CPU_VM_AND_EXACT_LOCAL_FILE_BYTES"
+    },
+    "gguf_custom_hybrid_b_target": {
+      "route": "B_GGUF_COMPATIBLE_CUSTOM_PLE",
+      "status": "TARGET_DESIGN_NO_COMPLETE_ARTIFACT_YET__SIZE_PROJECTION_ONLY",
+      "package_bytes": null,
+      "headroom_bytes": null,
+      "components": {
+        "example_gsq_iq2s_trunk_remote_shard1": 13386391840,
+        "example_unsloth_iq1s_trunk_remote_shard1": 9752076384,
+        "available_iq4nl_ple_too_large": 11520258240,
+        "lamq_packed_ple_reference": 6712925184,
+        "ista_mmproj_bf16": 902822048
+      },
+      "evidence_class": "PROJECTED_INCOMPLETE_REQUIRES_CUSTOM_PLE_FORMAT_AND_REAL_INFERENCE_INTEGRATION"
+    }
+  },
+  "acceptance_status": {
+    "RUNNABLE": "UNVERIFIED_FOR_20G_CANDIDATE__READY_FALLBACK_RUNS_OVER20",
+    "SIZE20_PASS": "ARITHMETIC_PASS_ONLY_FOR_LAMQ_NATIVE_REFERENCE__NO_VALIDATED_PC_BACKEND",
+    "QUALITY_SCREEN_PASS": "UNVERIFIED_PUBLISHER_ONLY",
+    "ORIGINAL_PARITY_PASS": "UNVERIFIED",
+    "VISION_PASS": "UNVERIFIED_PUBLISHER_ONLY",
+    "TARGET_HARDWARE_PASS": "UNVERIFIED_WINDOWS_RX570_NOT_RUN",
+    "SPEED_SINGLE_100_PASS": "UNVERIFIED_LIKELY_BLOCKED_ON_CPU_ONLY_VM",
+    "PARALLEL10_PASS": "UNVERIFIED_FOR_20G__PHASE14_READY_OVER20_PASSED_SHORT_CPU_ONLY",
+    "SPEC_EXACT_PASS": "FAIL_FOR_DFLASH2_PHASE13_PHASE14_UPSTREAM_CONTROL__DISABLED_DEFAULT"
+  },
+  "hard_boundaries": [
+    "size arithmetic is not a runnable size pass",
+    "publisher benchmark results are unreproduced",
+    "LAMQ CUDA/MLX/H100/M5 facts are not Windows/RX570 facts",
+    "Ready fallback is over20GB and therefore not a Phase15 release",
+    "DFlash2 speculative decoding remains diagnostic/off by default until exactness passes"
+  ]
+}

@@ -1,0 +1,66 @@
+graphs [(2897, '128,784,1,1'), (2897, '128,784,1,1'), (2897, '128,16,1,1'), (2897, '128,768,1,1')]
+COMPARE full49 vs batch1 keydiv None comp 2897 mis 2408
+13 MUL_MAT linear_attn_qkvz-0 shape 12288,49,1,1 12288,1,1,1 h 0x80d35b75 0xbac2a50b
+14 CONCAT node_35 shape 52,8192,1,1 4,8192,1,1 h 0x7adc4a63 0x208b78e6
+15 CPY cache_r_l0 (view) (copy of  (view)) shape 24576,1,1,1 24576,1,1,1 h 0x91d3f6ea 0x7bc51dc5
+20 SSM_CONV conv_output_raw-0 shape 8192,49,1,1 8192,1,1,1 h 0x8dda7858 0x45fb56fc
+21 UNARY conv_output_silu-0 shape 8192,49,1,1 8192,1,1,1 h 0x10dc2306 0xdaae98aa
+22 RMS_NORM node_53 shape 128,16,49,1 128,16,1,1 h 0x7a8dd450 0xa2f953f6
+23 SCALE q_conv_predelta-0 shape 128,16,49,1 128,16,1,1 h 0x447ae5ea 0x2a1a6e19
+24 RMS_NORM node_56 shape 128,16,49,1 128,16,1,1 h 0x6e5c10d 0xb47a0815
+25 SCALE k_conv_predelta-0 shape 128,16,49,1 128,16,1,1 h 0xce1e5c98 0x7d1c8403
+31 GATED_DELTA_NET node_68 shape 4096,177,1,1 4096,129,1,1 h 0x4d970f0a 0xb53f3e8d
+32 CPY cache_s_l0 (view) (copy of new_state-0) shape 524288,1,1,1 524288,1,1,1 h 0xf457498b 0xb9e177cc
+33 RMS_NORM norm-0 shape 128,32,49,1 128,32,1,1 h 0x6d8fb744 0xc9cd6e26
+34 UNARY node_77 shape 128,32,49,1 128,32,1,1 h 0x688cd632 0xd6af3db2
+35 MUL node_78 shape 128,32,49,1 128,32,1,1 h 0x400590b9 0xcdbeb4f2
+36 MUL_MAT linear_attn_out-0 shape 2048,49,1,1 2048,1,1,1 h 0x6ec432cc 0x6f9c71d9
+45 DSV4_HC_PRE hc_mixed-0 shape 2048,49,1,1 2048,1,1,1 h 0xe8ff6962 0xf9514a8c
+46 MUL_MAT ffn_moe_logits-0 shape 256,49,1,1 256,1,1,1 h 0x917d1dfd 0xff4eaf32
+47 SOFT_MAX ffn_moe_probs-0 shape 256,49,1,1 256,1,1,1 h 0xff1f4fec 0x654195b6
+48 GET_ROWS ffn_moe_weights-0 shape 1,8,49,1 1,8,1,1 h 0x4c22b1fb 0x4b22b068
+49 SUM_ROWS ffn_moe_weights_sum-0 shape 1,49,1,1 1,1,1,1 h 0xf8df678f 0xf7df65fc
+50 CLAMP ffn_moe_weights_sum_clamped-0 shape 1,49,1,1 1,1,1,1 h 0xf8df678f 0xf7df65fc
+51 DIV ffn_moe_weights_norm-0 shape 8,49,1,1 8,1,1,1 h 0x97cb7c43 0xeb979fc0
+52 MUL_MAT_ID ffn_moe_gate_up-0 shape 1024,8,49,1 1024,8,1,1 h 0x7fef3fb 0xb9538070
+53 GLU ffn_moe_swiglu-0 shape 512,8,49,1 512,8,1,1 h 0x20960bbb 0x7e7765db
+54 MUL_MAT_ID ffn_moe_down-0 shape 2048,8,49,1 2048,8,1,1 h 0x384d062e 0xdf20db13
+55 MUL ffn_moe_weighted-0 shape 2048,8,49,1 2048,8,1,1 h 0x4ac5b18f 0xc7241e4b
+56 ADD node_122 shape 2048,49,1,1 2048,1,1,1 h 0x867128a8 0x312ed6f1
+57 ADD node_123 shape 2048,49,1,1 2048,1,1,1 h 0xa9fadc41 0xa69919c2
+58 ADD node_124 shape 2048,49,1,1 2048,1,1,1 h 0x619ecaf5 0xb0cd1faa
+59 ADD node_125 shape 2048,49,1,1 2048,1,1,1 h 0x25e797fb 0x9466584d
+CONTEXT
+0 SAME GET_ROWS node_0 128,784,1,1 0x9e53f7c5 0x9e53f7c5
+1 SAME GET_ROWS model.input_embed 2048,49,1,1 0xecc1d005 0xecc1d005
+2 SAME REPEAT hc_init 2048,4,49,1 0xecc1d005 0xecc1d005
+3 SAME RMS_NORM node_8 2048,4,49,1 0xabe48ed0 0xabe48ed0
+4 SAME MUL_MAT node_12 260,49,1,1 0xcb13d703 0xcb13d703
+5 SAME SCALE node_13 260,49,1,1 0xad13d703 0xad13d703
+6 SAME UNARY node_15 256,49,1,1 0xd381cf50 0xd381cf50
+7 SAME MUL_MAT hc_gate-0 8192,49,1,1 0x4012b6bb 0x4012b6bb
+8 SAME DSV4_HC_PRE hc_mixed-0 2048,49,1,1 0xa73935f2 0xa73935f2
+9 SAME FILL cache_r_l0 (reshaped) (view) (view) 24576,1,1,1 0xf4101dc5 0xf4101dc5
+10 SAME GET_ROWS node_23 24576,1,1,1 0xf4101dc5 0xf4101dc5
+11 SAME CPY cache_r_l0 (reshaped) (view) (copy of  (view)) 24576,1,1,1 0xf4101dc5 0xf4101dc5
+12 SAME CPY cache_r_l0 (view) (copy of node_23 (view)) 24576,0,1,1 0x811c9dc5 0x811c9dc5
+13 DIFF MUL_MAT linear_attn_qkvz-0 12288,49,1,1 0x80d35b75 0xbac2a50b
+14 DIFF CONCAT node_35 52,8192,1,1 0x7adc4a63 0x208b78e6
+15 DIFF CPY cache_r_l0 (view) (copy of  (view)) 24576,1,1,1 0x91d3f6ea 0x7bc51dc5
+16 SAME FILL cache_s_l0 (reshaped) (view) (view) 524288,1,1,1 0x6abc9dc5 0x6abc9dc5
+17 SAME GET_ROWS node_42 524288,1,1,1 0x6abc9dc5 0x6abc9dc5
+18 SAME CPY cache_s_l0 (reshaped) (view) (copy of  (view)) 524288,1,1,1 0x6abc9dc5 0x6abc9dc5
+19 SAME CPY cache_s_l0 (view) (copy of node_42 (view)) 524288,0,1,1 0x811c9dc5 0x811c9dc5
+20 DIFF SSM_CONV conv_output_raw-0 8192,49,1,1 0x8dda7858 0x45fb56fc
+21 DIFF UNARY conv_output_silu-0 8192,49,1,1 0x10dc2306 0xdaae98aa
+22 DIFF RMS_NORM node_53 128,16,49,1 0x7a8dd450 0xa2f953f6
+23 DIFF SCALE q_conv_predelta-0 128,16,49,1 0x447ae5ea 0x2a1a6e19
+24 DIFF RMS_NORM node_56 128,16,49,1 0x6e5c10d 0xb47a0815
+25 DIFF SCALE k_conv_predelta-0 128,16,49,1 0xce1e5c98 0x7d1c8403
+26 SAME MUL_MAT beta_alpha-0 64,49,1,1 0x8fe40890 0x8fe40890
+27 SAME ADD node_61 32,49,1,1 0xccba7b43 0xccba7b43
+28 SAME UNARY a_softplus-0 32,49,1,1 0xe92f6d66 0xe92f6d66
+29 SAME MUL gate-0 32,49,1,1 0xa5cf0e42 0xa5cf0e42
+30 SAME UNARY beta_sigmoid-0 1,32,49,1 0x302222d6 0x302222d6
+31 DIFF GATED_DELTA_NET node_68 4096,177,1,1 0x4d970f0a 0xb53f3e8d
+32 DIFF CPY cache_s_l0 (view) (copy of new_state-0) 524288,1,1,1 0xf457498b 0xb9e177cc

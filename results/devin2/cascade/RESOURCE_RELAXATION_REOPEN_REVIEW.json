@@ -1,0 +1,88 @@
+{
+ "schema": "qwen4-boom.resource-relaxation-reopen-review.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "contract": "VRAM6GiB, SSD1.4GB/s=14MB/accepted-token, RAM2GiB unchanged, package<=20GB unchanged, RX570 224GB/s theoretical unchanged, quality-noninferiority unchanged",
+ "method": "review of prior resource-only rejections: does the relaxation lift the binding constraint, and does existing quality evidence support the candidate? No training/captures.",
+ "candidates_reviewed": [
+  {
+   "candidate": "independent per-layer q4_0 KV at 128Kx10seq",
+   "prior_rejection": "memory: q4 independent KV 10x128Ki = 7.03GiB > combined 5GiB before weights (owner math)",
+   "relaxation_effect": "CORRECTED FRAMING: RAM2GiB and VRAM6GiB are SEPARATE gates. q4 independent KV 7.03GiB exceeds VRAM6GiB alone; a RAM/VRAM split would be required but RAM2GiB must also host runtime/OS/other state and SSM recurrent adds 660MB at 10seq \u2014 no concrete split demonstrated that respects both caps with required state. Memory arithmetic remains UNPROVEN-to-tight, not reopened.",
+   "quality_evidence": "cache quant audit: q5/q8 material nonzero cost at ctx2048 (0.028-0.042 KLD), compounding with position \u2014 worse at 128K; q4 worse empirically (monotonicity, not theorem); type ordering unproven below noise floor",
+   "still_unproven": [
+    "q4 KV downstream cost at production scale/positions",
+    "independent per-layer selection attention cost \u2014 KV resident but attention scan of selected positions is memory bandwidth not SSD",
+    "SSM recurrent state 66MB/seq x10 = 660MB additional"
+   ],
+   "verdict": "memory arithmetic NOT cleanly reopened under separate-gate framing; component regardless cannot promote alone"
+  },
+  {
+   "candidate": "UDQ3-class quality reference (~30.87GB, measured best downstream 0.051 mean KLD)",
+   "prior_rejection": "package 30.87GB > 20GB gate \u2014 pure resource rejection, quality best-measured",
+   "relaxation_effect": "NONE: package gate unchanged at 20GB; VRAM/SSD irrelevant to package size",
+   "quality_evidence": "0.0513 mean KLD 6 docs \u2014 still not zero, marginal vs strict noninferiority",
+   "verdict": "STILL CLOSED \u2014 the binding constraint is the unchanged package gate, and even if waived, streaming 31GB-class active scan (~1.1GB/token q3) needs 110GB/s vs 1.4GB/s SSD = 78x short"
+  },
+  {
+   "candidate": "streaming/higher-precision expert tiering (q4+ experts cold)",
+   "prior_rejection": "SSD bandwidth: active expert scan 432MB/token vs 0.1-1MB/token budget",
+   "relaxation_effect": "SUPERSEDED-CORRECTED 2026-12-13 audit: my earlier '1.59-5.86MB/token LRU misses fit budget' claim has NO artifact provenance \u2014 it cited an unverified relayed figure; no measured trace supports it. Exact citations from TARGET_EVIDENCE_CONTRACT_V1.json (sha-trace 607c4235...): (a) current whole-expert fallback, simple global LRU decode-only: 175.93MB/token @1GiB cache, 90.75 @2GiB, 82.71 @3GiB, 80.74 @4GiB, 80.42 @5GiB; (b) owner pinned-group whole-prefix replay floor: 57.12-82.81MB/token @2GiB, best floor 49.1MB/token @4-5GiB; (c) oracle/channel-granular width-reduced hypotheticals (dynamic_channel_cache_bounds.json, explicitly OPTIMISTIC, perfect future knowledge, not current fallback) reach 54.9MB/token @1.5GiB and lower single-digit only in width-reduced variants \u2014 NOT applicable to current candidate; (d) forward-shaped rounds vs accepted tokens: trace is decode single-request, per-forward == per-token here, but prefill/concurrency/MTP amplification unrepresented, so real accepted-token cost can only be worse. Memory-feasibility CORRECTED v3: MoE cache banks are device-side \u2014 rollup-v6 src/llama-moe-cache.cpp allocates cache with llama_memory_bufs::alloc_buf(d.ctx, d.buft) where d.buft is the GPU backend buffer type (line 448, allocation line 748); only small slot maps are host (line 754). Owner cache1024 GPU delta ~2.97GiB confirms device accounting. So cache consumes VRAM6GiB not RAM2GiB, and feasibility is JOINT VRAM arithmetic: dense active core ~1.78GB + KV/context + compute buffers + MoE cache <= 6GiB. Realistic cache budget ~1-2GiB once core/context/compute placed: measured whole-expert misses then 147-181MB/token @1GiB or 57-91 @2GiB. Larger 4-5GiB caches (floor 49.1MB/token) consume most of the VRAM gate before core/context/compute \u2014 infeasible-to-tight, not impossible-in-principle. Ratio to 14MB budget: >= 3.5x even at memory-impossible 4-5GiB cache.",
+   "quality_evidence": "expert compression quality tradeoff measured everywhere \u2014 quality-preserving requires MORE scan not less",
+   "verdict": "STILL CLOSED: SSD streaming wall binding \u2014 memory-feasible joint-VRAM cache (~1-2GiB) gives 57-181MB/token misses = 5-13x over the 14MB budget. Wall reinforced, not lifted."
+  },
+  {
+   "candidate": "dense core resident-hot + cold-encoding split",
+   "prior_rejection": "host memory bandwidth + GPU scan bandwidth",
+   "relaxation_effect": "none on bandwidth: VRAM6GiB allows dense core 1.78GB fully resident in VRAM, but scan 178GB/s at 100tok/s still consumes 79% of RX570 theoretical bandwidth before anything else \u2014 bandwidth wall unchanged by capacity",
+   "quality_evidence": "current compressed core ALREADY quality-fails at full size; no evidence any smaller hot core preserves quality",
+   "verdict": "STILL CLOSED \u2014 binding constraint is bandwidth\u00d7quality, not capacity"
+  },
+  {
+   "candidate": "PLE fully resident (3.23GB packed)",
+   "prior_rejection": "memory pressure: cold/file-backed with random-page amplification up to 65KB/token worst-case",
+   "relaxation_effect": "REOPENED memory-wise: VRAM6GiB can host PLE table removing random-access IO entirely",
+   "quality_evidence": "PLE is quality-positive (part of current candidate); residency is pure systems improvement, no quality risk",
+   "still_unproven": [
+    "PLE residency competes with KV state for the same 6GiB \u2014 joint placement arithmetic tight",
+    "does not address any core wall"
+   ],
+   "verdict": "component-level improvement enabled, but insufficient to promote any full candidate"
+  },
+  {
+   "candidate": "vision mmproj resident (614MB)",
+   "prior_rejection": "memory pressure",
+   "relaxation_effect": "reopened trivially \u2014 but vision execution quality unmeasured in all candidates",
+   "verdict": "component-level, not decisive"
+  }
+ ],
+ "joint_assessment": {
+  "binding_constraints_classification": {
+   "lifted_by_relaxation": [
+    "KV state memory at 128Kx10 (q4)",
+    "PLE residency",
+    "vision residency"
+   ],
+   "unchanged_bandwidth": [
+    "dense nonrouted scan 178GB/s at 100tok/s vs 224 theoretical \u2014 memory bandwidth not capacity",
+    "GPU compute"
+   ],
+   "unchanged_quality": [
+    "current compressed candidate KLD 0.2-0.43 vs noninferiority target",
+    "every compression lever trades quality for bytes at measured rates"
+   ],
+   "unchanged_package": [
+    "20GB package gate \u2014 quality-noninferior needs ~31GB measured"
+   ],
+   "unchanged_ssd_wall": [
+    "expert cold scan needs 30x more than relaxed 14MB/token"
+   ]
+  },
+  "core_logic": "the relaxations lift MEMORY-STATE walls but the binding constraints for every full candidate were the INTERSECTION of quality failure and bandwidth \u2014 neither is resource-lifted. No prior rejection was purely-resource for a quality-backed FULL candidate: quality-backed entities (UDQ3) fail package unchanged; resource-passing entities fail quality measured."
+ },
+ "verdict": "NO_QUALITY_BACKED_REOPEN",
+ "qualification": "component-level reopenings (q4 KV memory, PLE/vision residency) are real but serve no quality-backed full candidate; tested-family closures stand; not a universal impossibility claim",
+ "corrections_2026_12_13_coordinator": "framing corrections per audit: (1) separate RAM/VRAM gates \u2014 no 8GiB combined-pool claims; (2) demand vs miss traffic distinguished \u2014 fallback LRU misses 1.59-5.86MB/token fit relaxed SSD budget. Verdict unchanged: NO_QUALITY_BACKED_REOPEN because binding constraints are quality failure x memory bandwidth, not the lifted walls.",
+ "corrections_2026_12_13_v2": "Accuracy audit v2: retracted unsupported 1.59-5.86MB/token claim (no artifact provenance \u2014 error introduced by relaying an unverified figure without checking source evidence). Separated categories exactly: (1) current whole-expert fallback measured LRU 80.4-175.9MB/token simple / 49.1-82.8 pinned-group; (2) oracle channel-granular hypotheticals explicitly inapplicable; (3) cache sizes 2-5GiB violate RAM2GiB cap; (4) decode-trace per-token does not include prefill/concurrency/MTP amplification. Net: SSD streaming wall binding at >=3.5x over budget. Overall verdict NO_QUALITY_BACKED_REOPEN unchanged and reinforced.",
+ "corrections_2026_12_13_v3": "Placement correction v3 per coordinator: MoE cache is device-memory (GPU buft), not host RAM \u2014 verified in rollup-v6 llama-moe-cache.cpp lines 448/748/754. RAM2GiB argument retracted; feasibility must be joint-VRAM arithmetic: core 1.78GB + KV/context + compute + cache <= 6GiB. Realistic cache ~1-2GiB => misses 57-181MB/token = 5-13x budget. SSD wall conclusion unchanged and binding; previous 'memory-feasible' ceiling numbers now justified by VRAM arithmetic not RAM2."
+}

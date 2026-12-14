@@ -1,0 +1,70 @@
+{
+  "schema": "qwen4boom.betelgeuse-sagittarius-audit.v1",
+  "created_utc": "2026-12-14T09:55:35Z",
+  "owner_source_message": "2026-12-14 urgent owner source update",
+  "betelgeuse": {
+    "repo": "https://github.com/Betelgeuse-AI/Betelgeuse",
+    "release": "v0.10.0",
+    "commit": "c4a4d2fb0e77171046e83e90717ae90d179ae30a",
+    "license": "MIT",
+    "reference_hardware": "RTX3060 12GB, i5-12400, 16GB single-channel DDR4, Linux x86-64 CUDA 13.3 SM86",
+    "claimed_current_numbers": {
+      "ordinary_decode_gsq_tok_s": 69.1,
+      "batched_dflash2_coding_peak_tok_s": 195.3,
+      "adaptive_prose_peak_tok_s": 149.1,
+      "basinkv_512k_8k_populated_tok_s": 128.9
+    },
+    "honest_boundaries": [
+      "NVIDIA-only validated acceleration; Windows compile/stub smoke only",
+      "512K/1M configured capacity is not populated validation",
+      "GSQ degenerates above 32K populated per docs",
+      "batched verifier is experimental and not bitwise-identical on some fixtures",
+      "reference host system has 16GB RAM and multi-GiB host residency, violating strict <=2GiB RAM",
+      "ordinary/batched numbers are CUDA kernel/host-cache results, not Vulkan/Polaris evidence"
+    ],
+    "portable_mechanism_candidates": [
+      "batched DFlash2 verification server/context logic",
+      "confidence-driven adaptive draft width",
+      "phase-aware prefill/expert streaming design",
+      "MXFP4 draft use",
+      "host-backed KV concepts"
+    ],
+    "nonportable_or_strict_blocked": [
+      "CUDA tensor-core/QSA host-store/NVFP4 implementation",
+      "multi-GiB pinned host RAM",
+      "approximate host QSA selection",
+      "Polaris gfx803 support unproven"
+    ]
+  },
+  "sagittarius_a": {
+    "repo": "https://huggingface.co/Betelgeuse-AI/sagittarius-a",
+    "revision": "94f939c574afbe8c33aee717997969d8315371c0",
+    "license": "apache-2.0",
+    "file": "Qwen4-35B-A3B-DFlash2-MXFP4.gguf",
+    "bytes": 221253280,
+    "sha256": "98f618f2a6a0483f091bf52c821af20cecca4f6077b85152c9fc5141f96dff68",
+    "verified_metadata": {
+      "architecture": "dflash",
+      "tensors": 81,
+      "tensor_type_counts": {
+        "MXFP4_type39": 49,
+        "F32_type0": 32
+      },
+      "target_layers": [
+        20,
+        24,
+        28,
+        32,
+        36
+      ],
+      "block_size": 8,
+      "selector_rank": 256,
+      "selector_top_k": 16,
+      "embedding_length": 2048
+    },
+    "comparison_to_ponzles": "same architecture/taps as ponzles Q2_KX; +56.7MB but directly associated with Betelgeuse published acceptance measurements, so it is the primary control. Ponzles Q2 remains a smaller experimental alternative with unpublished acceptance."
+  },
+  "qsa_discussion_34013": "runtime lane independently reports real CUDA+Vulkan bit-exact-tested implementation but multi-GiB pinned host RAM and Polaris gfx803 external-memory support unproven",
+  "strata_issue_9394": "runtime lane independently reports real 71-89 tok/s claim but 32GB RAM/PCIe4/CUDA/full host residency; strict blocked",
+  "cross_cutting": "no public implementation demonstrates the owner strict joint gates; even much stronger public systems use multi-GiB RAM and CUDA. Value is limited to best-practical mechanism transfer."
+}

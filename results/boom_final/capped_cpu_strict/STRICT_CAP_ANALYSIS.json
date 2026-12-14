@@ -1,0 +1,39 @@
+{
+  "schema": "qwen4boom.final.strict-cap-analysis.v1",
+  "created_utc": "2026-12-11T19:36:37.740862Z",
+  "status": "MEASURED_STRICT_CAP_IMPLEMENTATION_BOTTLENECK",
+  "hardware_boundary": "Linux Xeon CPU-only cgroup diagnostic; not RX570/Vulkan; GPU caching could change compute/cache behavior but this measured stock CPU configuration fails decisively",
+  "caps": {
+    "memory_bytes": 2147483648,
+    "io_read_bps": 100000000,
+    "io_write_bps": 100000000,
+    "cpus": "0-1 physical vCPUs, threads=2"
+  },
+  "observed": {
+    "sampler_wall_seconds": 744.4476053520002,
+    "io_read_bytes": 74311852032,
+    "io_read_effective_bps": 99821466.9477818,
+    "memory_current_peak_bytes": 2147586048,
+    "memory_file_peak_bytes": 1472311296,
+    "memory_anon_peak_bytes": 814616576,
+    "server_load_ready_internal_seconds": 144.161,
+    "prompt_progress_13_tokens_seconds": 105.04,
+    "prompt_progress_29_tokens_seconds": 221.12,
+    "request_cancelled_after_client_timeout_seconds": 600,
+    "final_server_task_n_tokens_including_prompt": 39,
+    "completed_api_response": false
+  },
+  "interpretation": {
+    "io_saturation": "average measured read rate is approximately the configured 100MB/s cap for the whole scope, showing continuous storage saturation rather than an idle/client artifact",
+    "memory_saturation": "cgroup memory.current reached the 2GiB cap and remained there; file-backed model pages dominate alongside anonymous workspace",
+    "speed_consequence": "33-token prompt plus only partial decode did not complete within 600 seconds; SPEED100 is impossible in this measured stock CPU strict-cap configuration by orders of magnitude",
+    "not_universal_impossibility_proof": "this is measured evidence for this artifact+stock llama.cpp+CPU strict-cap configuration, not a mathematical proof for every future Vulkan/cache/speculative design"
+  },
+  "active_weight_estimates": {
+    "karlex_expert_bytes_total": 11458838528,
+    "karlex_ple_tensor_bytes": 5760129024,
+    "approx_unique_expert_bytes_per_unbatched_token_top8_all40": 358088704,
+    "storage_only_upper_bound_at_100MBps_if_no_cache_reuse": 0.2792604147602489,
+    "note": "speculative batched verification/cache reuse can reduce bytes per accepted token; these are inactive in KarLex because no MTP layer exists"
+  }
+}

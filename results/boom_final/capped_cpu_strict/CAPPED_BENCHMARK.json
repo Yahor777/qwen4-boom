@@ -1,0 +1,69 @@
+{
+  "schema": "qwen4boom.final.capped-llama-benchmark.v1",
+  "status": "FAIL_OR_BLOCKED",
+  "evidence_boundary": "Linux cgroup CPU-only strict-cap diagnostic; not Windows/RX570/Vulkan evidence",
+  "caps": {
+    "memory_max_bytes": 2147483648,
+    "io_bytes_per_second_each_direction": 100000000,
+    "allowed_cpus": "0-1",
+    "threads": 2,
+    "note": "cgroup v2 memory.max includes pages charged to this scope; reused externally charged cache cannot be perfectly attributed, so cold-cache mode requests DONTNEED first"
+  },
+  "cold_cache_evictions": [
+    {
+      "path": "/home/ubuntu/models/KarLexAI__Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-KLX-IQ1_S.gguf",
+      "status": "REQUESTED_DONTNEED"
+    }
+  ],
+  "server_command": [
+    "/home/ubuntu/build-llama-qwen4/bin/llama-server",
+    "-m",
+    "/home/ubuntu/models/KarLexAI__Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-KLX-IQ1_S.gguf",
+    "-c",
+    "2048",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "9960",
+    "--parallel",
+    "1",
+    "--cont-batching",
+    "--metrics",
+    "--jinja",
+    "-t",
+    "2",
+    "-ngl",
+    "0",
+    "--lazy-mode",
+    "on",
+    "--load-mode",
+    "mmap",
+    "--reasoning-effort",
+    "off"
+  ],
+  "systemd_unit": "qwen4cap13834",
+  "result": {
+    "status": "FAIL_OR_BLOCKED",
+    "error": "TimeoutError('timed out')"
+  },
+  "peaks": {
+    "memory_current_bytes": 2147586048,
+    "memory_peak_bytes": 2147487744,
+    "anon_bytes": 814616576,
+    "file_bytes": 1472311296,
+    "kernel_bytes": 61054976,
+    "slab_bytes": 31417224,
+    "io_rbytes": 74311852032,
+    "io_wbytes": 20480
+  },
+  "io_delta_during_scope": {
+    "io_rbytes": 74311852032,
+    "io_wbytes": 20480,
+    "io_rios": 4260518,
+    "io_wios": 5
+  },
+  "sample_count": 3695,
+  "samples_csv": "/tmp/capped_qwen4_cpu/CAPPED_MEMORY_TRACE.csv",
+  "server_log": "/tmp/capped_qwen4_cpu/server_capped.log",
+  "process_exit_code": -9
+}

@@ -1,0 +1,41 @@
+{
+  "schema": "qwen4boom.indexer-topk-sparsity-correction.v1",
+  "created_utc": "2026-12-13T01:58:52Z",
+  "status": "CORRECTED_SPARSITY_ARITHMETIC",
+  "corrected_point": "qwen4exp compress_ratio=4 means metadata indexer_top_k=64 selects 16 pooled blocks x4 token positions =64 K/V positions, not 64 pools. Therefore attention-position sparsity is 4x more extreme than a pool-count comparison suggests.",
+  "rows": [
+    {
+      "context_tokens": 8192,
+      "top64_selected_positions": 64,
+      "selected_position_fraction": 0.0078125,
+      "selected_position_percent": 0.78125,
+      "top64_selected_pools": 16,
+      "pool_fraction_of_all_pools": 0.0078125
+    },
+    {
+      "context_tokens": 16384,
+      "top64_selected_positions": 64,
+      "selected_position_fraction": 0.00390625,
+      "selected_position_percent": 0.390625,
+      "top64_selected_pools": 16,
+      "pool_fraction_of_all_pools": 0.00390625
+    },
+    {
+      "context_tokens": 131072,
+      "top64_selected_positions": 64,
+      "selected_position_fraction": 0.00048828125,
+      "selected_position_percent": 0.048828125,
+      "top64_selected_pools": 16,
+      "pool_fraction_of_all_pools": 0.00048828125
+    },
+    {
+      "context_tokens": 1048576,
+      "top64_selected_positions": 64,
+      "selected_position_fraction": 6.103515625e-05,
+      "selected_position_percent": 0.006103515625,
+      "top64_selected_pools": 16,
+      "pool_fraction_of_all_pools": 6.103515625e-05
+    }
+  ],
+  "implication": "The positive ctx8K/16K needle screens were run at about 0.78%/0.39% attention-position retention, while 128K would be about 0.049% and 1M about 0.0061%. They cannot be extrapolated to gate context. The worker methodology audit direction is correct, but its stated 3% at 8K and 0.2% at 128K are pool-fraction numbers, not attention-position fractions."
+}

@@ -1,0 +1,31 @@
+{
+ "artifact": "rs_equal_ubatch_microanalysis.json",
+ "created_utc": "2026-12-13T14:45:08Z",
+ "lane": "strict `>` vs `>=` in split_equal n_keep_tail invariant - static microanalysis, no implementation",
+ "algorithm_facts": "split_equal round-robins tokens across non-overlapping seq sets capped at n_ubatch total; n_keep_tail>0 path keeps longest prefix of seqs that either FINISH (remaining==0) or retain >= n_keep_tail tokens; violators deferred back to pool (used[] correctly restored); first violator resolved alone via extend-to-completion if fits else truncate-to-remaining>=K",
+ "core_verdict": "equality appears CORRECT for the rollback invariant; strict `>` is CONSERVATIVE not architecturally necessary. No correctness counterexample found. The invariant needs only: trailing K tokens never split - and K tokens fitting EXACTLY in one ubatch satisfy it exactly.",
+ "invariant_proof_sketch": "rollback depth <= n_rs_seq = K-1; recovery requires snapshot at ubatch start + inputs of trailing K tokens in same ubatch. When ubatch length exactly K, snapshot covers positions [start, start+K) and any rollback r <= K-1 stays within coverage. Equality adds no new spanning case.",
+ "edge_cases": {
+  "exact_tail_len2": "len == K: first pass consumes all, remaining==0 -> finish-satisfies constraint, no truncation. equality optimal - this is the owner ngram-verify shape",
+  "len_K+1": "first pass consumes K, remaining 1 violates; truncate to consumed=1, remaining=K. CORRECT but degenerate: 1-token ubatch then K-token ubatch. Progress positive (1 token) - no infinite loop, but efficiency pathological. Same degeneration exists for strict inequality at len slightly above K+1 - it is inherent to the algorithm not to equality",
+  "multi_seq_capacity": "n_seqs capped by n_ubatch (line: cur_seq_set.size() > n_ubatch break) so at equality n_ubatch=K=2 max 2 seqs share; round-robin gives each floor(K/n_seqs); violators deferred with correct used[] restoration; seq0-alone resolution correct. No zero-progress: consumed_final = len-K >= 1 whenever violation active (len-c in [1,K-1] implies len >= K+1 when c=K; or extend-to-completion path handles smaller)",
+  "zero_length_progress": "NOT possible at equality in any traced case: either finish, extend-to-completion, or truncation leaving consumed = len-K >= 1. ASSERTION of termination holds. However 1-token-progress degeneration can amplify prefill chunk count severely for adversarial lengths",
+  "prefill_chunking": "long prefills with equality: fine - large len consumes n_ubatch chunks with remaining >> K until tail approaches; degeneration only in final K+epsilon window. Real cost is small. The dominating owner case is verification batches not prefill",
+  "coupled_unified_kv": "has_cpl already hard-unsupported for sequential split regardless of equality (error + empty return) - unchanged by this question",
+  "rollback_input_capture": "inputs captured per ubatch; equality ubatch of exactly K tokens captures exactly the needed window - no semantic gap identified"
+ },
+ "why_strict_conservative_is_defensible": "(a) degeneration window widens: at equality every len in (K, 2K) hits truncation path producing 1-2 token ubatches, whereas n_ubatch >= K+1 finishes len up to K+1 whole; (b) upstream may rely on n_ubatch > K implicitly elsewhere - audit needed before relaxing; (c) assert is cheap insurance for a rarely-hit config upstream, whereas owner ub2 hits it always",
+ "counterexample_search": "no correctness counterexample found in traced single/multi-seq cases. NEAREST MISS: none. The risk is performance degeneration not incorrectness, plus un-audited downstream assumptions",
+ "opt_in_diagnostic": "LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH env gate acceptable as DIAGNOSTIC with exact adversarial tests:",
+ "adversarial_tests_required": [
+  "T1 exactness bitwise: ub2 K2 len2 verify-decode vs continuous baseline, seed-pinned, incl forced-reject rollback r=1 - logits bitwise equal",
+  "T2 degeneration witness: len K+1 through len 2K-1 each - assert no infinite loop, count ubatches, verify final state exact despite multi-ubatch path",
+  "T3 multi-seq: 2 seqs interleaved len2+len3 mixtures - termination + exactness + correct deferral",
+  "T4 rollback spanning attempt r > coverage: must still fail closed exactly as strict build",
+  "T5 prefill-then-verify pipeline: long prefill chunked at equality then ngram verification loop - end-to-end bitwise vs strict build at larger ub",
+  "T6 zero-progress tripwire: instrument max ubatch count bound (e.g. 4x tokens) - test asserts termination within bound for adversarial lengths 2..64",
+  "T7 capture-semantics: verify rollback input capture tensor identity at exactly-K ubatch boundary matches strict-build capture"
+ ],
+ "caveat": "even if correct, equality ub2 provides rollback depth only for drafts sized <= n_rs_seq=1; verify that matches speed worker ngram depth target, else the entire exercise is moot for deeper drafts",
+ "status": "COMPLETE"
+}

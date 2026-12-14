@@ -1,0 +1,63 @@
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -1764,12 +1764,14 @@
+     });
+     const char * ngram_rs_env = std::getenv("LLAMA_BOOM_SPEC_NGRAM_RS");
+     const bool ngram_rs = ngram_rs_env != nullptr && ngram_rs_env[0] != '\0' && ngram_rs_env[0] != '0';
++    const char * allow_equal_env = std::getenv("LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH");
++    const bool allow_equal_ubatch = allow_equal_env != nullptr && allow_equal_env[0] != '\0' && allow_equal_env[0] != '0';
+     if (has_ngram_spec && ngram_rs && cparams.n_rs_seq > 0) {
+         const uint64_t verify_tokens = (uint64_t) cparams.n_rs_seq + 1;
+-        if ((uint64_t) cparams.n_ubatch <= verify_tokens) {
++        if ((uint64_t) cparams.n_ubatch < verify_tokens || (!allow_equal_ubatch && (uint64_t) cparams.n_ubatch == verify_tokens)) {
+             throw std::runtime_error(string_format(
+-                    "LLAMA_BOOM_SPEC_NGRAM_RS requires n_ubatch > n_rs_seq + 1 (n_ubatch = %u, n_rs_seq = %u)",
+-                    cparams.n_ubatch, cparams.n_rs_seq));
++                    "LLAMA_BOOM_SPEC_NGRAM_RS requires n_ubatch %s n_rs_seq + 1 (n_ubatch = %u, n_rs_seq = %u)",
++                    allow_equal_ubatch ? ">=" : ">", cparams.n_ubatch, cparams.n_rs_seq));
+         }
+         if ((uint64_t) cparams.n_seq_max*verify_tokens > (uint64_t) cparams.n_batch) {
+             throw std::runtime_error(string_format(
+--- a/src/llama-batch.cpp
++++ b/src/llama-batch.cpp
+@@ -9,6 +9,7 @@
+ 
+ #include <cassert>
+ #include <cstring>
++#include <cstdlib>
+ #include <algorithm>
+ #include <sstream>
+ 
+@@ -820,7 +821,12 @@
+     //   n_keep_tail tokens remaining for a future ubatch, so that the trailing n_keep_tail tokens
+     //   of each seq are never split across ubatches
+     if (n_keep_tail > 0) {
+-        GGML_ASSERT(n_ubatch > n_keep_tail);
++        uint32_t n_tail_trimmed = 0;
++        static const bool allow_equal_ubatch = []() {
++            const char * env = getenv("LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH");
++            return env != nullptr && env[0] != '\0' && env[0] != '0';
++        }();
++        GGML_ASSERT(n_ubatch > n_keep_tail || (allow_equal_ubatch && n_ubatch == n_keep_tail));
+ 
+         auto n_remaining = [&](uint32_t s) {
+             return (uint32_t) (seq_set_map[cur_seq_set[s]].size() - cur_idx[s]);
+@@ -863,6 +869,7 @@
+                     --n_used;
+ 
+                     idxs.pop_back();
++                    ++n_tail_trimmed;
+ 
+                     --cur_idx[0];
+                 }
+@@ -880,6 +887,10 @@
+         }
+ 
+         n_seqs = n_keep;
++
++        if (debug > 0 && n_tail_trimmed > 0) {
++            LLAMA_LOG_DEBUG("%s: rs tail constraint trimmed %u tokens (n_ubatch = %u, n_keep_tail = %u)\n", __func__, n_tail_trimmed, n_ubatch, n_keep_tail);
++        }
+     }
+ 
+     // concat the per-sequence-set lists

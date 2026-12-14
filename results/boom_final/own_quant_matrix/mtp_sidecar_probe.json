@@ -1,0 +1,46 @@
+{
+  "schema": "qwen4boom.mtp-sidecar-probe.v1",
+  "environment": "Linux coordinator CPU hot-cache, not RX570",
+  "target_model": {
+    "path": "/home/ubuntu/models/Qwen4-Boom-fused-q3kexperts-denseq4-pleq1-imatrix.gguf",
+    "size_bytes": 18558322304,
+    "sha256": "87eb1d0ea352f2b3f781d7674df064ee7dfdaf70a8f4418b6dbac6cab0a61ffd"
+  },
+  "draft_model": {
+    "path": "/home/ubuntu/models/qwen4-mtp-q2k-draft.gguf",
+    "size_bytes": 958574272,
+    "sha256": "29ef78e765519ed239433d29c79fcdce4013b1d303a905c122eb3aba3fe8b134",
+    "note": "separate converter --mtp sidecar quantised with q2_K experts; duplicates token embedding/output, so it is diagnostic rather than final package layout"
+  },
+  "code_prompt_probe": {
+    "prompt": "Write a concise Python implementation of quicksort with brief comments.",
+    "n_predict": 96,
+    "threads": 4,
+    "temperature": 0,
+    "spec_draft_n_max": 3,
+    "baseline_llama_simple": {
+      "decoded_tokens": 96,
+      "decode_seconds": 12.32,
+      "tokens_per_second": 7.79
+    },
+    "mtp_speculative_simple": {
+      "decoded_tokens": 97,
+      "decode_seconds": 9.927,
+      "tokens_per_second": 9.771,
+      "n_drafted": 80,
+      "n_accept": 70,
+      "acceptance_percent": 87.5
+    },
+    "speedup_vs_same_raw_completion_harness": 1.2543003851091143,
+    "exactness": "overlapping generated text matched llama-simple target output; T4 native MTP exactness was already 9/9 in Milestone 2"
+  },
+  "repetitive_count_probe": {
+    "prompt": "Write twenty lines counting from 1 to 20. Format exactly: Line N: N",
+    "mtp_tokens_per_second": 10.513,
+    "mtp_acceptance_percent": 94.34,
+    "reference_cli_tokens_per_second": 8.3,
+    "note": "different harnesses; use only as supporting evidence"
+  },
+  "package_note": "integrated NextN conversion is preferred for release because the sidecar duplicates token_embd/output; integrated MTP draft expert tensors can use q2_K because draft errors affect acceptance/speed but not target correctness",
+  "contaminated_probe_note": "k1/k2/k4 sweep files spec_mtp_code_k{1,2,4} were run while BF16 imatrix generation saturated CPU and are not controlled release measurements"
+}

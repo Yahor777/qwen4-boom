@@ -1,0 +1,46 @@
+{
+  "schema": "qwen4boom.student-rollout-integration-audit.v1",
+  "created_utc": "2026-12-13T07:34:45Z",
+  "status": "EARLY_BANK_GREATER_THAN_DENSE_CLAIM_WITHDRAWN_OR_UNPROVEN_PENDING_PARAM_EQUAL_CONTROL",
+  "owner_audit_confirmed": true,
+  "provenance_status": {
+    "scripts_now_present": [
+      "results/devin2/scripts/rollout_train.py",
+      "results/devin2/scripts/rollout_lib.py",
+      "results/devin2/scripts/rollout_bigdata.py"
+    ],
+    "provenance_artifact": "results/devin2/cascade/STUDENT_ROLLOUT_PROVENANCE.json",
+    "remaining_reproducibility_limitations": [
+      "no explicit torch seed; bitwise rerun variance expected",
+      "eval logs referenced but not fully imported",
+      "frozen-attention rollout approximation",
+      "analytic byte accounting",
+      "captures limited to 768-token trunc docs for base runs"
+    ],
+    "input_hashes_present": true,
+    "weight_hashes_present": true
+  },
+  "byte_arithmetic_correction": {
+    "bank16_q4_5_per_layer": 28311552,
+    "bank16_fp16_per_layer_correct": 100663296,
+    "contract_fp16_value_12884901": "INCORRECT; correct product 16*3*2048*512*2=100663296 B/layer",
+    "dense2048_fp16": 25165824,
+    "dense8192_q4_5": 28311552,
+    "conclusion": "dense2048-fp16 versus bank-q4.5 was not exact byte-matched and had 4x parameter asymmetry; only dense8192 q4.5 is param-and-byte-equal pending router/residual overhead accounting"
+  },
+  "current_interim_worker_update": "dense8192 control at step500 val chain relL2sq about 0.325, already parity with bank16 about0.31; learned-router 0.31 vs frozen-router0.46 shows trainable routing weights helped in that architecture, but this does not establish routing adds value if flat dense8192 matches without routing.",
+  "integration_decision": "Do not claim modularity/routing adds value and do not scale kernel/layout integration until final frozenrouter/randominit/dense8192 controls, expanded-data scaling result and complete provenance/eval logs are delivered. Current evidence is INCONCLUSIVE, not positive.",
+  "raw_worker_artifacts_retained": "STUDENT_ROLLOUT_PILOT.json and RESIDENT_BANK_STUDENT_CONTRACT.json are retained as historical worker artifacts but their positive/byte-contract wording is superseded by this audit and STUDENT_ROLLOUT_PROVENANCE.json.",
+  "strict_gate_effect": "NONE; NO_RELEASE_GO unchanged",
+  "owner_p0_rollout_code_audit_20261213": {
+    "integrated_utc": "2026-12-13T08:03:38Z",
+    "status": "SUPERSEDES_UNIVERSAL_CAPACITY_CLOSURE",
+    "confirmed_defects": [
+      "RA=zeros and RB=zeros*0.01 make both bilinear-residual gradients exactly zero, so residual-unused observations cannot reject residual hypotheses",
+      "frequency initialization used validation data; bigdata capture bookkeeping can mark duplicates/stale teacher caches done and ordinal/min-length alignment can drift",
+      "periodic validation uses first2048 of4608 rows, no seed/uncertainty; chain denominator is summed per-layer teacher energy, not true composite L2"
+    ],
+    "integration_decision": "student rollout results are bounded-config failures only. Do not treat 0.308->0.299 scaling or dense8192 0.325 vs bank16 0.308 as universal capacity/information impossibility. Direction remains negative for tested configs and NO_RELEASE_GO unchanged, but no fundamental capacity ceiling claim is integrated.",
+    "worker_correction_requested": "cheap nonzero-factor residual control plus train-only split/provenance checks; no full scaling"
+  }
+}

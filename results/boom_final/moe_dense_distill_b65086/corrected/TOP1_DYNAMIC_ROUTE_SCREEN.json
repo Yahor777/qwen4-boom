@@ -1,0 +1,52 @@
+{
+  "schema": "qwen4boom.dynamic-top1-route-screen.v1",
+  "created_utc": "2026-12-13T01:01:09Z",
+  "status": "MEASURED_TRAFFIC_POSITIVE_OPERATOR_QUALITY_NEGATIVE_NOT_A_CANDIDATE",
+  "traffic_positive": {
+    "top1_cap64_traffic40_width256q4_bytes_per_token": {
+      "layer10": 776533.3333333335,
+      "layer30": 814080.0
+    },
+    "top1_cap32_traffic40_width256q4_bytes_per_token": {
+      "layer10": 1699840.0,
+      "layer30": 2367715.5555555555
+    },
+    "same_chunk_oracle_coverage_mean": {
+      "layer10": 0.9298819082754629,
+      "layer30": 0.9070005063657407
+    },
+    "previous_chunk_coverage_mean": {
+      "layer10": 0.8237532856308412,
+      "layer30": 0.8189161068925234
+    }
+  },
+  "resource_arithmetic": {
+    "width256_q4_bytes_per_expert": 786432,
+    "full256expert_width256q4_package_bytes_40layers": 8053063680,
+    "cap64_resident_cache_bytes_40layers": 2013265920,
+    "cap32_resident_cache_bytes_40layers": 1006632960,
+    "existing_compressed_nonexpert_nonple_language_bytes": 2074440352,
+    "mmproj_bytes": 614194528,
+    "ple_packed_bytes": 3232072536,
+    "ple_logical_active_bytes_per_token_existing": 316.8,
+    "package_total_with_full256_width256q4_experts_approx": 13975000976,
+    "strict_ssd_remaining_after_cap64_expert_traffic_at100tps_bytes_per_second": "about 18.6-22.3 MB/s before direct-I/O amplification, PLE random access, context/vision, writes and runtime",
+    "memory_frontier": "cap64 expert cache alone 1.875 GiB; existing nonexpert/nonPLE language 1.932 GiB; mmproj 0.572 GiB. Sum 4.379 GiB before context/runtime. This is inside the combined RAM+VRAM 5 GiB only in an ideal split, but VRAM alone/RAM alone and compressed long-context state remain unresolved."
+  },
+  "current_model_top1_metadata_ablation": {
+    "model_sha256": "21a910c541efb43835f0844ca9fed51127c7d771ade7c8e77e5faacc7f10d555",
+    "heldout_ppl_ctx2048": 2248.0082,
+    "baseline_same_heldout_ppl": 4.2432,
+    "interpretation": "simply reducing current Qwen4 top8 MoE to top1 is catastrophic; any top1 route requires full retraining/distillation, not metadata patching"
+  },
+  "layer30_direct_distillation": {
+    "pure_learned_best_validation_rel_l2": 1.0120861530303955,
+    "pure_frozen_router_best_validation_rel_l2": 1.012197732925415,
+    "dense512_hybrid_best_validation_rel_l2": 1.0029014348983765,
+    "zero_output_reference_rel_l2": 1.0,
+    "dense512_hybrid_late_divergence_validation_rel_l2_step400": 6.204944133758545,
+    "interpretation": "best direct operator distillation is only at zero-output error scale; dense residual does not rescue it and can destabilize. This is not operator-plausible quality evidence"
+  },
+  "concurrency_warning": "cap64 cache arithmetic is for a shared/single-stream routing oracle. Ten independent active requests either share a contaminated cache with worse locality or require separate banks multiplying memory; no concurrency-positive claim",
+  "conclusion": "Temporal locality is real and brings a radically retrained top1/width256 expert-traffic oracle into the strict scale, but direct quality evidence is negative and all other gates remain unresolved. Keep as long-term architectural research lead only; do not treat as overnight candidate."
+}

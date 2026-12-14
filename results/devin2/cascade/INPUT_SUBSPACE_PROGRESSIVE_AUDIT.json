@@ -1,0 +1,36 @@
+{
+ "schema": "qwen4-boom.input-subspace-progressive-audit.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "lane": "independent replication+extension of coordinator PROGRESSIVE_INPUT_ORDER_LAYER0 (not yet in pushed PR65 tree \u2014 reconstructed from description)",
+ "method_honesty": "strict per-expert 70/30 train/test split \u2014 PCA fit on train only, all capture numbers are test generalization; layer0 BF16 original experts, top-6 frequency experts, exact activations recomputed",
+ "q1_audit_validity": {
+  "direction_confirmed": "PCA-rotated progressive computation predicts hidden channel importance far better than natural ordering: p256 capture k128 mean 0.732 vs natural 0.474, p512 0.758 vs natural 0.593",
+  "magnitude_discrepancy": "my proper train/test numbers are LOWER than coordinator's reported 0.834/0.883/0.918 \u2014 replication gets 0.73/0.76/0.77. Suspicion: coordinator capture may include train-set PCA overfitting or different capture normalization \u2014 flagged exactly, directionally valid but inflated magnitude",
+  "flatness_beyond_p512": "capture barely improves p512->p1024 (0.758->0.77) \u2014 progressive advantage saturates early, meaning most importance-prediction comes from top variance directions but the tail still matters for exact computation"
+ },
+ "q2_truncation_quality": {
+  "hidden_relL2sq": {
+   "p256": 0.303,
+   "p384": 0.235,
+   "p512": 0.188,
+   "note": "means across 6 experts; per-expert range p512 0.128-0.231"
+  },
+  "verdict": "CATASTROPHIC \u2014 truncating expert input to top-p PCA components destroys 13-29% of hidden activation energy even at p512 (25% of input dims retained!). Compare: scalar q2 total expert noise was catastrophic downstream at far smaller hidden-level error. TRUE TRUNCATION CLOSED"
+ },
+ "q3_requant_of_rotated": {
+  "penalty": "NONE \u2014 rotated weights requantize to q3 with equal/slightly-better error (0.0228 vs 0.0248 unrotated, penalty factor 0.84-0.93x). Positive incidental finding: rotation does not harm quantizability \u2014 but moot given q2 truncation failure"
+ },
+ "q4_permutation_only": {
+  "capture_p512_k128": 0.73,
+  "comparison": "nearly matches full PCA rotation capture 0.758 \u2014 permutation (exact weights preserved, zero requant cost) retains most of the progressive advantage",
+  "but": "capture improvement does not rescue the mechanism \u2014 see synthesis"
+ },
+ "synthesis": {
+  "mechanism_confusion_resolved": "capture metrics measure PREDICTION quality of partial computation; actual byte saving requires either (a) truncating input computation \u2014 CLOSED by q2 catastrophic hidden error even at p512, or (b) using prediction to skip hidden channels \u2014 same capture-deficit arithmetic as hidden-sparsity closure (predictor capture 0.73-0.83 vs oracle 0.90+ required, and oracle itself fails at budget width)",
+  "final_verdict": "INPUT-SUBSPACE/PROGRESSIVE EXPERT COMPRESSION CLOSED \u2014 truncation path catastrophic at even 4x input retention; prediction-skip path inherits the hidden-sparsity closure. The PCA ordering effect is real and interesting but does not constitute a quality-preserving byte-reduction mechanism",
+  "positive_residual": "two facts worth recording for other lanes: rotation does not hurt quantization (0.9x penalty-free), permutation captures most of the ordering advantage at zero weight cost \u2014 relevant only if a future mechanism needs cheap importance ordering, not sufficient alone"
+ },
+ "dynamic_sparsity_closure_stands": "confirmed \u2014 this lane tested a DISTINCT mechanism class and it closes for independent reasons",
+ "recommendation": "KILL input-subspace/progressive compression for byte reduction. Expert payload wall closure now covers: scalar lowbit, topk-count, cross-expert, vector quantization, hidden-channel sparsity (oracle+predictor+alignment), input-subspace truncation/progressive"
+}

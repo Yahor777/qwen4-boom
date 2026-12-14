@@ -1,0 +1,175 @@
+{
+  "schema": "qwen4boom.research-frontier-joint-ledger.v1",
+  "created_utc": "2026-12-13T02:03:14Z",
+  "status": "HYPOTHETICAL_FRONTIER_LEDGER_NOT_A_CANDIDATE",
+  "purpose": "Quantify whether any architecture combining the strongest measured/mechanistic levers even approaches simultaneous strict scale before more training or systems work. Every component has an explicit quality or implementation gap; this is not evidence of feasibility.",
+  "assumptions": {
+    "context": "128K per sequence, 10 active concurrent sequences",
+    "attention": "exact top64 cold/spilled q8 K+V, worst-case every selected position read cold; pooled-only q8 indexer resident; raw indexer ring implemented exactly",
+    "experts": "radically retrained top1 width128/q2 experts with measured layer30 LRU64 miss rate scaled from width256/q4; this quality is already negative/unproven",
+    "dense_core": "existing compressed nonexpert/nonPLE byte scale used only as an upper-bound placeholder; dense core must be resident, not streamed",
+    "ple": "packed PLE remains cold/file-backed; measured logical active bytes per token only"
+  },
+  "bytes_per_output_token_at100tps": {
+    "cold_attention_q8_reads_worst": 696320,
+    "new_kv_q8_writes": 10880,
+    "expert_cold_misses_width128q2_top1_lru64_scaled": 203520,
+    "ple_logical_active": 316.8,
+    "subtotal_before_dense_and_overhead": 911036.8,
+    "strict_budget": 1000000,
+    "remaining_before_dense_physical_amplification_runtime_vision": 88963.19999999995,
+    "cold_attention_q8_reads_if_tail_cold_max": 728960,
+    "subtotal_if_tail_cold_max": 943676.8,
+    "remaining_if_tail_cold_max": 56323.19999999995,
+    "new_kv_q8_writes_including_scales_correction": "corrected from 10240 payload-only bytes to 10880 including q8 scales: 1088 B/token-position-layer-pair across 10 full-attention layers"
+  },
+  "memory_bytes": {
+    "hypothetical_expert_cache_width128q2_cap64_40layers": 503316480,
+    "pooled_indexer_q8_1x128k": 41943040,
+    "estimated_ssm_other_state_1x128k_from_production_residual": 71298089,
+    "hypothetical_context_state_1x128k": 113241129,
+    "hypothetical_context_state_10x128k": 1132411290,
+    "existing_compressed_nonexpert_nonple_language_placeholder": 2074440352,
+    "mmproj": 614194528,
+    "ideal_weight_context_sum_before_runtime_hotple_os": 4324362650,
+    "pooled_indexer_q8_1x128k_including_scales": 44564480,
+    "hypothetical_context_state_1x128k_corrected": 115862569,
+    "hypothetical_context_state_10x128k_corrected": 1158625690,
+    "ideal_weight_context_sum_before_runtime_hotple_os_corrected": 4350577050
+  },
+  "derived_memory_gib": {
+    "expert_cache": 0.46875,
+    "context_10x128k": 1.0546401981264353,
+    "nonexpert_placeholder": 1.9319731295108795,
+    "mmproj": 0.5720132291316986,
+    "ideal_sum": 4.027376556769013,
+    "ideal_sum_corrected": 4.051790619269013
+  },
+  "bandwidth_compute": {
+    "indexer_scan_1x128k_q8_gb_s_at100tps": 4.456448,
+    "expert_memory_scan_width128q2_top1_gb_s_at100tps": 0.786432,
+    "dense_placeholder_scan_gb_s_at100tps_if_fully_active": 207.4440352,
+    "implication": "Exact active ledger separates components: 1.777 GB/token nonrouted Vulkan0-resident dense/output/router/PLE-projection weights plus 0.4325 GB/token routed expert active bytes and only about 1152 B/token token-embedding row lookup. The older 207 GB/s dense-placeholder number was a deliberately pessimistic resident-placeholder scan including sparse embedding residency; the exact nonrouted scan is 177.7 GB/s at 100 tok/s. Total logical active scan remains 220.99 GB/s, essentially all theoretical RX570 bandwidth before attention/PLE/activation/PCIe overhead.",
+    "indexer_scan_1x128k_q8_gb_s_at100tps_including_scales": 4.456448,
+    "dense_nonrouted_exact_scan_gb_s_at100tps": 177.7373696,
+    "total_logical_active_scan_gb_s_at100tps": 220.9912448,
+    "reductions_needed_for_50_70pct_rx570_theoretical": {
+      "rx570_theoretical_gb_s": 224,
+      "targets_total_scan_gb_s": {
+        "70pct": 156.8,
+        "50pct": 112.0
+      },
+      "nonrouted_dense_only_required_reduction_gb_per_token": {
+        "70pct": 0.209373696,
+        "50pct": 0.657373696
+      },
+      "nonrouted_dense_only_required_reduction_pct": {
+        "70pct": 11.78,
+        "50pct": 36.98
+      },
+      "total_active_required_reduction_gb_per_token": {
+        "70pct": 0.641912448,
+        "50pct": 1.089912448
+      },
+      "total_active_required_reduction_pct": {
+        "70pct": 29.05,
+        "50pct": 49.32
+      },
+      "caveat": "these reductions leave no bandwidth for attention retrieval, experts beyond the assumed active bytes, PLE, activations, PCIe or driver overhead"
+    }
+  },
+  "blocking_gaps": [
+    "top1 width128/q2 expert quality is not plausible: direct distillation/current ablations are negative",
+    "raw-ring indexer and cold-KV paging are not implemented; existing pager/raw-ring harnesses are P0-invalid or semantic smoke only",
+    "physical random-read amplification is fatal for naive split K/V paging; requires unimplemented pool-aligned cold layout",
+    "q8 pooled indexer quality at production scale is unvalidated",
+    "top64 quality already degrades mixed-domain KLD and gate-context sparsity is 8-16x more extreme than tested",
+    "flat exact indexer scan fails 1M and constrains 10x128K bandwidth",
+    "dense core is still too large for RX570 bandwidth; no quality-preserving compact student exists",
+    "10x concurrency shares SSD bandwidth and memory; vision/runtime/OS attribution unmeasured",
+    "cold attention/expert direct-I/O or post-read eviction required; otherwise attributable OS cache/file-backed resident pages violate the strict memory gate even when persistent tensors are logically cold",
+    "new-KV direct-I/O write amplification requires cross-layer/cross-pool journaled layout; naive per-layer 4KiB writes amplify q8 new-KV traffic about 4x",
+    "corrected cold-pager replay at equal cache payload capacity is 2218671/620996 B/token for cache640/2560 before other components, so prior 54-244KB/token cache claims must not be used in frontier arithmetic"
+  ],
+  "conclusion": "The arithmetic frontier is narrower but not absurd in LOGICAL bytes: q4/top128 or q8/top64 sparse attention plus radically retrained top1 experts can approach the byte/memory scale at 128K. It is still not a candidate because quality, physical cold-page layout, runtime implementation, dense-core bandwidth, 1M context and concurrency all remain independently unresolved. The 0.911 MB/token number must never be quoted as physical traffic. P0 correction: all published cold-pager cache-byte reductions are rejected; corrected semantic replay is much worse and the cold pager remains unimplemented/unproven.",
+  "physical_io_alignment": {
+    "status": "critical unresolved implementation detail",
+    "risk": "Naive separate K/V tensor paging reads about 512 B q8 per position per tensor. At 4 KiB SSD/block granularity this can amplify logical cold attention traffic by roughly 4-8x and immediately destroys the budget.",
+    "possible_layout": "Because QSA selects pools of 4 contiguous positions, a custom cold layout can store q8 K+V for one 4-token pool in one aligned approximately 4 KiB block per layer. Then 16 selected pools x10 layers are about 640 KiB logical+physical per token before metadata/scales. This layout is not implemented and does not solve quality/concurrency.",
+    "precision_correction": "A q8 4-token pool is 4352 B per layer (1088 B/position x4), slightly above one 4KiB page, not safely below it; a q4 pool is 2304 B. Any practical layout needs cross-pool/cross-layer packing or direct-I/O aligned blocks, otherwise amplification can erase the apparent logical-byte frontier.",
+    "independent_4k_aligned_record_correction": "4352 B q8 pool-layer payload rounds to 8192 B if independently aligned to 4KiB; top64 x10 layers therefore costs 1310720 B/token in that layout before attention tail, experts, PLE, metadata or write amplification. This exceeds the logical 696320 B/token attention component.",
+    "measured_linux_odirect_prototype": {
+      "status": "REJECTED_P0: published cache numbers are not valid usable-cache evidence",
+      "reason": "cache key omitted layer, hits did not deliver/verify payload, insertion preceded successful reads, negative tests were weak/mislabeled, exact real-indexer trace contains out-of-range rescaled IDs and published miss counts/zero errors are irreproducible from pinned source+trace",
+      "rejected_original_attention_trace_numbers_bytes_per_token": {
+        "cache64_packed_perlayer": 213541,
+        "cache256_packed_perlayer": 54491
+      },
+      "rejected_real_indexer_numbers_bytes_per_token": {
+        "cache64_packed_perlayer": 243528,
+        "cache256_packed_perlayer": 148007
+      },
+      "audit_artifact": "results/boom_final/qsa_packed_1797112337/COLD_PAGER_P0_AUDIT.json",
+      "valid_remaining_inference": "only layout alignment arithmetic and the need for cross-pool/cross-layer packing remain; no cache-byte reduction claim survives"
+    },
+    "corrected_semantic_replay_not_physical": {
+      "status": "coordinator-independent replay of exact published real-indexer trace, semantic estimate only; malformed/out-of-range preprocessing unresolved; not a new physical run",
+      "correct_layer_key_equal_payload_capacity640_bytes_per_position": 2218671,
+      "correct_layer_key_equal_payload_capacity2560_bytes_per_position": 620996,
+      "whole_pool_capacity640_bytes_per_position": 2095189,
+      "whole_pool_capacity2560_bytes_per_position": 584960,
+      "interpretation": "even idealized corrected payload caching is far worse than the rejected 54-244KB/token claims at equal cache payload capacity; production independent per-layer selection is unmeasured and may degrade further"
+    }
+  },
+  "ple_physical_io_note": {
+    "metadata_facts": "PLE heads_per_ngram=8, ngram_size=3, layers=1; logical active bytes/token about 316.8 in existing packed format.",
+    "worst_case_random_page_reads": "Production performs 16 row lookups/token. If every lookup misses and touches a distinct 4KiB page, worst-case physical amplification is 65536 B/token (6.55 MB/s at 100 tok/s), still below attention/expert walls but not zero. Measured direct-row incremental cost in the current runtime is about 8511 system-read-request bytes/token with 16 rows/token on the bounded probe; actual cache behavior is workload-dependent.",
+    "boundary": "This does not resurrect frequency-pruned PLE; rare rows still matter for quality. It only means cold full-table random access is not the dominant traffic wall."
+  },
+  "memory_bandwidth_wall": {
+    "assumption": "optimistic dual-channel DDR4 effective bandwidth on Ryzen 5 5600 approximately 40-50 GB/s; exact owner DIMM speed unverified",
+    "dense_nonexpert_scan_at_100toks_gb_s": 207.0,
+    "ratio_vs_optimistic_50gb_s": 4.14,
+    "implication": "Even if all nonexpert core weights were resident and SSD traffic were zero, scanning the current compressed nonexpert core once per token at 100 tok/s would exceed host memory bandwidth by about 4x before attention/expert/PLE compute. A strict-speed architecture therefore needs either <=0.4-0.5 GB/token total weight scan or exact multi-token amortization/batching with high accepted-token yield."
+  },
+  "traffic_precision_correction": "attention component should use 696320 B/token for pool-only q8 top64 including scales, or 728960 B/token if the <=3 tail positions are also cold; the original 655360 B/token omitted q8 scales. This adds at most 73600 B/token and does not change the qualitative frontier.",
+  "memory_precision_correction": "pooled q8 indexer rows are 136 B each including scales, not 128 B; this adds 2.62 MiB per 128K sequence across 10 layers and does not change conclusions.",
+  "alternative_frontier_scenarios": {
+    "updated_utc": "2026-12-13T03:06:58Z",
+    "attention_q4_bytes_per_position_layer": 576,
+    "attention_q8_bytes_per_position_layer": 1088,
+    "scenarios": [
+      {
+        "name": "top128_q4kv_plus_top1_width128q2_experts",
+        "cold_attention_q4_reads_worst_including_tail": 754560,
+        "new_kv_q4_writes": 5760,
+        "expert_cold_misses": 203520,
+        "ple_logical_active": 316.8,
+        "subtotal_before_dense_and_physical_amplification": 964156.8,
+        "strict_budget": 1000000,
+        "quality_boundary": "top128 shared sparse attention still has measured mixed-domain mean KLD 0.0796 and is not BF16-noninferior; q4 K+V has probe logit error up to 1.3e-4 and no broad quality proof. This is a frontier sensitivity case, not a candidate."
+      },
+      {
+        "name": "top64_q4kv_plus_top1_width128q2_experts",
+        "cold_attention_q4_reads_worst_including_tail": 385920,
+        "new_kv_q4_writes": 5760,
+        "expert_cold_misses": 203520,
+        "ple_logical_active": 316.8,
+        "subtotal_before_dense_and_physical_amplification": 595516.8,
+        "strict_budget": 1000000,
+        "quality_boundary": "top64 quality degradation is worse than top128 on mixed-domain KLD; q4 cache unvalidated broadly."
+      }
+    ],
+    "interpretation": "q4 K/V shifts the quality/traffic operating point: top128 q4 costs about the same logical bytes as top64 q8 while retaining more attention mass, but still does not solve quality, physical-read amplification, dense bandwidth or concurrency."
+  },
+  "cold_storage_ram_cache_boundary": "The memory ledger assumes cold attention/expert data can be read with direct I/O or explicitly evicted so pages do not remain attributable OS cache. Ordinary buffered file-backed paging would populate RAM/cache and violate the strict attributable-memory gate even if logical working set appears small. This is an unimplemented systems requirement, not evidence of feasibility.",
+  "cold_storage_write_alignment_boundary": "New K/V writes are only 10,880 B/token across 10 full-attention layers at q8 (7,040 B at q5, 5,760 B at q4). Naive per-layer 4KiB-aligned direct-I/O writes amplify to at least about 40,960 B/token before attention reads if K/V are coalesced per layer, and about 81,920 B/token if K and V are separate per-layer pages. A cross-layer/cross-pool journaled layout is required; it is not implemented.",
+  "updated_utc": "2026-12-13T07:30:20Z",
+  "owner_morning_audit_correction": {
+    "updated_utc": "2026-12-13T06:54:43Z",
+    "expert_1bpw_125_83mb": "conditional on all-320 full routed expert reads/token; it is not a representation-independent information-theoretic lower bound for architectures with shared, compressed, cached, or retrained expert functions",
+    "logical_vs_physical": "the 0.911 MB/token subtotal is logical traffic only, not physical SSD traffic; physical layout, read amplification, cache residency, direct-I/O and write journaling are separate",
+    "q8_independent_aligned_pool_case": "q8 K+V for one 4-token pool/layer is 4352 B; if each pool-layer record is independently rounded to a 4KiB boundary it occupies 8192 B, so top64 across 10 layers is 160 reads x8192=1310720 B/token before other components",
+    "ple_lookup_count": "production metadata/runtime formula is (ngram_size-1)*heads_per_ngram=(3-1)*8=16 row lookups/token, not 8"
+  }
+}

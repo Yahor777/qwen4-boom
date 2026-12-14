@@ -1,0 +1,42 @@
+{
+ "schema": "qwen4-boom.crosslayer-kv-stage0-analysis.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "capture_package": "kv_crosslayer_stage0_qcaps.tar.gz sha256 c12d1ddd0ae533ec14c6c68565f3363e1d93e4c5de9378b72e41ca16d94af740 (verified); used ONLY for K/V statistics per coordinator hold \u2014 QK attention metrics deferred to uniform package",
+ "kv_redundancy_confirmation": {
+  "devin3_metrics_reproduced": "same-token cosine ~0 across layers vs within-layer adjacent 0.61; independent analysis agrees",
+  "cca_note": "canonical correlation analysis degenerate at n=p (512 samples/512 dims gives spurious 1.0) \u2014 not used as evidence either way"
+ },
+ "decisive_adaptation_probe": {
+  "design": "high-capacity MLP (512->1024->512 GELU, ~1M params) trained to map owner-layer K/V to client-layer K/V on positions 0-511, evaluated on HELDOUT positions 512-1023 \u2014 the gate-relevant temporal generalization regime",
+  "results": {
+   "K_L3_to_L7": {
+    "mlp_heldout_relL2sq": 0.9458,
+    "zero_shot": 2.2686,
+    "train_loss": 0.0
+   },
+   "K_L7_to_L3": {
+    "mlp_heldout_relL2sq": 0.9176,
+    "zero_shot": 1.9382,
+    "train_loss": 0.0
+   },
+   "V_L3_to_L7": {
+    "mlp_heldout_relL2sq": 0.852,
+    "zero_shot": 2.113,
+    "train_loss": 0.0
+   }
+  },
+  "interpretation": "DECISIVE for frozen-weight adaptation path: train loss exactly 0 (perfect memorization) but heldout-position relL2sq 0.85-0.95 \u2014 NO generalization even to adjacent positions of the same sequence. Combined with Devin3 crossvalidated ridge 0.84-1.12: neither linear nor nonlinear position-independent maps exist between layers' K/V. The representations are effectively independent random projections of differing hidden states. Zero-shot substitution is worse than ablation (1.9-2.3 vs 1.0)."
+ },
+ "verdict": {
+  "zero_shot_sharing": "CLOSED \u2014 catastrophic, worse than ablation (confirming preliminary signal quantitatively)",
+  "frozen_weight_adaptation": "CLOSED \u2014 decisive: no linear (ridge) or nonlinear (MLP, 1M params) position-generalizing map exists; adaptation cannot invent layer-specific information absent from owner K/V. This is stronger than zero-shot closure: even the best possible cheap conversion is dead",
+  "trained_CLA_endtoend": "NOT FALSIFIED \u2014 but requires full-model end-to-end retraining with downstream loss through attention over long contexts: strictly more expensive than the closed bank-student direction (which at least had cheap per-layer proxies). No cheap decisive proxy exists for CLA retraining \u2014 attention quality only manifests through full forward passes at scale. Budget assessment: infeasible within program resources (free cloud T4, no giant compute)",
+  "attention_kl_metrics": "deferred to uniform qsa package \u2014 but cannot change the adaptation closure: attention-KL quantifies zero-shot damage magnitude, while the adaptation path is already closed by position-generalization failure"
+ },
+ "remaining_justified_paths": [
+  "IF cross-layer memory reduction is required for strict RAM: only quantization of per-layer independent KV (already audited \u2014 material nonzero cost) or architectural retraining outside program budget",
+  "the strict-RAM arithmetic failure of independent KV at 128Kx10seq stands as a hard wall independent of this closure"
+ ],
+ "closure_label_correction_2026_12_13": "TESTED-FAMILY CLOSURE: covers zero-shot sharing and position-independent frozen-weight mappings (linear ridge + 1M-param MLP) of post-RoPE K/V between full-attn layers 3/7/11 on one heldout capture. Does NOT cover end-to-end retrained CLA, input-dependent dynamic mapping conditioned on hidden state, or per-position correction networks."
+}

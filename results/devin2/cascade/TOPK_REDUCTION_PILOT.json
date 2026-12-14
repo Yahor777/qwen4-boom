@@ -1,0 +1,49 @@
+{
+ "schema": "qwen4-boom.topk-reduction-pilot.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "capture_audit": {
+  "inventory_artifact": "CAPTURE_TYPE_INVENTORY.json",
+  "result": "NEGATIVE CONTROL PASS \u2014 all x/tensor records in all 34 docs are typ=0 F32; zero typ=30 BF16 rows consumed; zero malformed/partial headers; X/logits row alignment exact on spot-checked docs/layers; parser bf16 defect existed in code but was never triggered. H6/H7 capture-dependent results remain VALID. Parser now fixed defensively (correct bf16 bit conversion + strict malformed rejection).",
+  "dependent_results_status": "VALID (not untrusted)"
+ },
+ "question": "topK reduction as proportional traffic lever \u2014 downstream quality cost",
+ "model": "UD-Q3_K_XL compressed substitute, injection: zero outputs of dropped expert slots + rescale kept slots by 1/sum_kept_weights (exact renormalized-topk-among-remaining semantics, no router retraining), all 40 MoE layers",
+ "traffic_exact": {
+  "note": "routed expert bytes/token scale linearly with K: baseline top8 = 432.5376 MB/token per coordinator RX570 trace; only K of 8 expert slots read per token",
+  "top8_baseline": 432.5376,
+  "top4": 216.2688,
+  "top2": 108.1344,
+  "top1": 54.0672,
+  "units": "MB/token logical demand; strict gate 1 MB/token still 54-432x away even at top1"
+ },
+ "results_vs_compressed_baseline_final_chunk": {
+  "top4": {
+   "ln_ratio": 0.1052,
+   "unc": 0.02062,
+   "kld": 0.15027,
+   "same_top": 85.29
+  },
+  "top2": {
+   "ln_ratio": 0.6536,
+   "unc": 0.05252,
+   "kld": 0.72922,
+   "same_top": 70.49
+  },
+  "top1": {
+   "ln_ratio": 3.66025,
+   "unc": 0.12194,
+   "kld": 3.76904,
+   "same_top": 27.84
+  },
+  "bottom4_control": {
+   "ln_ratio": 1.03633,
+   "unc": 0.06743,
+   "kld": 1.16751,
+   "same_top": 62.55
+  }
+ },
+ "controls_analysis": "bottom-4 control is catastrophically worse than top-4 (KLD 1.17 vs 0.15, 7.8x) \u2014 router ranking carries real signal; degradation is not mere mixture-size reduction. But even top-4 (best-case ranking) costs KLD 0.150 = 6.3x the entire quantization noise budget (0.0237) and +11% PPL.",
+ "verdict": "REJECT \u2014 topK reduction is dead as a traffic lever: top4 saves only 2x traffic (still 216x over strict gate) at catastrophic quality cost; top2/top1 worse. The last proportional lever is falsified. Combined with oracle-cache insufficiency (98x) and quant/width limits, NO measured method closes the 100x strict-gate gap while preserving quality.",
+ "inferential_limits": "validation-only 2047 tokens, compressed substitute, no router retraining (retraining could recover degradation but is a different method class requiring QAT-scale investment); effects are large enough that small-sample limits do not affect verdict"
+}

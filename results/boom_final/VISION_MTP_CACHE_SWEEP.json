@@ -1,0 +1,37 @@
+{
+  "schema": "qwen4boom.vision-mtp-cache-sweep.v1",
+  "status": "CACHE3584_VISION_CAPABLE_UNDER_6GIB_T4__CACHE4096_FAILS_VRAM_WITH_MMPROJ",
+  "shape": "integrated denseC MTP model + mmproj, Linux/T4 Vulkan, c1024, strict taskset t2, b2/ub2, parallel-read, draft-mtp nmax1, one synthetic red 64x64 image, greedy short answer",
+  "results": {
+    "cache3072": {
+      "status": "PASS",
+      "content": "red",
+      "max_process_vram_mib": 5252,
+      "headroom_to_6144_mib": 892,
+      "raw_sha256": "4fba5ace603a068b1345b948eff3b705b1a5611eedee64df8c150da8fc2aaca0"
+    },
+    "cache3584": {
+      "status": "PASS",
+      "content": "red",
+      "max_process_vram_mib": 5765,
+      "headroom_to_6144_mib": 379,
+      "raw_sha256": "64c93c15aa123f3c88d5aef34adbc61a41d81a001095b603af30f0d10e2fa935",
+      "memory_repeat": {
+        "max_process_vram_mib": 5765,
+        "VmHWM": 1262538752,
+        "VmRSS": 1262538752,
+        "RssAnon": 397156352,
+        "RssFile": 865382400,
+        "raw_sha256": "db481a7c6851d328d28f0d44f062f02fde16a51978d2be0586958792a347a883"
+      }
+    },
+    "cache4096": {
+      "status": "PASS",
+      "content": "red",
+      "max_process_vram_mib": 6275,
+      "headroom_to_6144_mib": -131,
+      "raw_sha256": "bc05c585b78e9d999a29d6075fd84ba352f5b086b6ebd765302bf6f392739629"
+    }
+  },
+  "interpretation": "Real mmproj vision execution adds about581MiB process VRAM over text-only maxima. cache3584 fits with379MiB headroom and short-probe VmHWM 1,262,538,752B, while cache4096 exceeds6GiB by131MiB. This is simple vision smoke/memory evidence only, not vision quality, long-context, concurrency or RX570 proof."
+}

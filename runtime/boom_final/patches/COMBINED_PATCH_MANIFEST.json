@@ -1,0 +1,99 @@
+{
+  "schema": "qwen4boom.combined-llama-patch-manifest.v1",
+  "updated_utc": "2026-12-13T03:50:00Z",
+  "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+  "current_patch": {
+    "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+    "sha256": "783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
+    "size_bytes": 264393,
+    "linux_incremental_build": {
+      "targets": [
+        "llama-completion",
+        "test-qsa-compact",
+        "test-qsa-memory-scaling",
+        "test-qsa-packed",
+        "test-qsa-packed-bench",
+        "test-qsa-shift",
+        "test-qsa-streaming-topk",
+        "test-qsa-rollback",
+        "test-llama-context"
+      ],
+      "status": "PASS_COMPILE_AND_CPU_SYNTHETIC_CONTROLS",
+      "scope": "packed QSA graph + rollback interface contract + rollback_max preflight API + concurrent multi-seq real-execution measurement harness; regression 12/12; not backend/target proof"
+    },
+    "windows_avx2_vulkan_build": {
+      "status": "STALE_NEEDS_REBUILD",
+      "scope": "no Windows build or RX570 validation was performed for this patch"
+    },
+    "fresh_clone_reproducibility": {
+      "artifact": "results/boom_final/patch_reproducibility_b65086/PATCH_REPRODUCIBILITY_VERIFY.json",
+      "status": "PASS_APPLY_CPU_AVX2_COMPILE_AND_PRODUCTION_SMOKE",
+      "scope": "fresh pinned clone; git apply check/apply pass; production tools and QSA tests compile; production artifact completes 8-token smoke on cloud CPU VM; not Windows/RX570/quality proof",
+      "verified_utc": "2026-12-13T04:05:55Z"
+    }
+  },
+  "previous_patch": {
+    "path": "runtime/boom_final/patches/llama_cpp_full_local_diff_59b7165.patch",
+    "sha256": "064fda21c2c6eda2647453374ef4f556e59715377f87871c8c1bc808d5f573af",
+    "size_bytes": 256935,
+    "linux_incremental_build": {
+      "targets": [
+        "llama-completion",
+        "test-qsa-compact",
+        "test-qsa-memory-scaling",
+        "test-qsa-packed",
+        "test-qsa-packed-bench",
+        "test-qsa-shift",
+        "test-qsa-streaming-topk",
+        "test-qsa-rollback",
+        "test-llama-context"
+      ],
+      "status": "PASS_COMPILE_AND_CPU_SYNTHETIC_CONTROLS",
+      "scope": "packed QSA graph + rollback interface contract + rollback_max preflight API + concurrent multi-seq real-execution measurement harness; regression 12/12; not backend/target proof"
+    },
+    "windows_avx2_vulkan_build": {
+      "status": "STALE_NEEDS_REBUILD",
+      "scope": "no Windows build or RX570 validation was performed for this patch"
+    }
+  },
+  "delta_20261212_windows_streaming_fix": [
+    "tests/test-llama-moe-stream.cpp: use _putenv_s on Windows and setenv/unsetenv elsewhere so the full Windows build does not fail on POSIX-only environment functions",
+    "src/llama-model.cpp memory_breakdown no_alloc path: skip externally streamed tensor contexts that intentionally own no backend weight buffer instead of asserting bufs.size()==1",
+    "tests/CMakeLists.txt: build test-llama-moe-stream only on non-Windows because it links non-exported llama_file/model internals and cannot link against the Windows DLL build",
+    "llama-moe-cache.cpp: streamed-expert no-slot-map errors now report n_tokens, n_expert_used, max_batch, slot-map length, cache group and group slots for layer-39 diagnosis",
+    "llama-graph.cpp: build_moe_ffn returns an empty [n_embd,0] tensor for zero-token inputs, fixing qwen4exp last-layer output-crop microbatches that otherwise make streamed MoE cache lookup fail at layer 39"
+  ],
+  "known_runtime_boundary": "Packed QSA validated on tiny synthetic random checkpoints only. Persistent KV/indexer state is identical for packed and dense (1344 B/token/layer synthetic); packed saves only transient compute memory. Derived 10-layer projection: ~17.6GB state for 10x128K and ~14.1GB for 1M \u2014 strict 2GiB RAM gate is mathematically impossible for exact layout even before weights. Quantized Q4_K qwen4exp fails end-to-end in both dense and packed (pre-existing). No CUDA/Vulkan/Windows/RX570 validation; no quality/concurrency/speed proof.",
+  "delta_20261212_decode_exception_failclosed": [
+    "llama-context.cpp: catch exceptions escaping process_ubatch during memory apply/graph input setup/compute orchestration, attempt the existing failed-ubatch memory rollback, poison the context and return -4 instead of silently reusing potentially inconsistent memory",
+    "llama-context.h: decode_memory_poisoned makes subsequent decode calls fail closed",
+    "forced_logits.cpp/paired_parity.py harness integrated in qwen4-boom for later same-checkpoint eager-vs-streamed fixed-token comparison; no heavy test run yet"
+  ],
+  "delta_20261212_direct_io_alignment_probe": [
+    "llama-mmap.cpp: on Linux probe 4096/2048/1024/512-byte direct reads instead of trusting st_blksize; measured cloud probe showed 512-byte O_DIRECT works while st_blksize was 4096",
+    "primitive enables future fine-grained expert layouts; measured random k320 pattern request bytes fell 8.17% versus hypothetical 4096-byte alignment but still save only about 7.7% expert-pair bytes in current q3_K layout"
+  ],
+  "delta_20261212_compact_qsa_ggml": [
+    "qwen4exp indexer raw keys are written as single-width rows instead of concatenating a zero pooled half",
+    "pooled keys move into separate per-layer ggml tensors addressed by stable compact pool row IDs",
+    "fixed-shape scatter padding uses bounded scratch rows after the live pooled arena, with scratch bounded by n_ubatch/kpool+n_seq_max and padded pool count",
+    "llama_qsa_compact_assign_pool_rows preserves rows by raw-member-cell tuple, deduplicates shared pools, frees removed rows deterministically and fails closed on malformed/overflow inputs",
+    "unit/context/synthetic checkpoint controls are recorded in results/boom_final/qsa_ggml_compact_1797150000/qsa_ggml_compact_measurements.json"
+  ],
+  "delta_20261212_qsa_longctx_measurement": [
+    "tests/test-qsa-memory-scaling.cpp measures exact ggml attention/recurrent/indexer tensor bytes, backend buffer bytes, scheduler compute reservation, RSS and peak RSS for 2K/8K/32K/128K/1M and 10x128K synthetic contexts",
+    "llama_kv_cache now allocates compact pooled rows only when is_indexer=true, removing a duplicate pooled arena from the attention cache; measured context bytes drop by the duplicate arena size and backend context bytes reconcile exactly with tensor sums",
+    "llama_memory_hybrid_idx passes is_indexer=true for the indexer cache",
+    "llama_kv_cache exposes get_v_storage for memory attribution probes",
+    "results/boom_final/qsa_longctx_1797150000 contains machine-readable measured cases, derived real-scale budget projections and cloud_resources"
+  ],
+  "delta_20261212_qsa_packed_runtime": [
+    "qwen4exp.cpp: packed path builds ggml_internal_qsa_select producing [n_sel,n_tokens] int32 selected cells and ggml_internal_qsa_attention consuming q/k/v + selection without dense score/mask tensors; dense control remains default-off via LLAMA_QSA_PACKED_DISABLE",
+    "ggml-cpu ops.cpp: deterministic streaming top-k (higher score first, ties lower pool id) with pool-parallel scan for small token counts and deterministic cross-thread merge; packed attention supports normal and transposed V layouts, fail-closed for quantized transposed V",
+    "ggml-cpu.c: CUSTOM op worksize accounting attributes selection/attention scratch in the ggml compute buffer instead of hidden heap vectors",
+    "test-qsa-packed.cpp: tie-order unit, direct attention values, same-checkpoint logits, rollback, copy (seq_cp), mixed two-sequence controls; test-qsa-packed-bench.cpp: dense-vs-packed prefill/decode timing",
+    "captured_kvq_compressed_screen.py: operator-level compressed-retrieval screen over runtime-captured q/k/v with exact full-attention controls, diffuse/concentrated stratification by top exact attention mass, trivial full-coverage separation, logical read ratio and RSS attribution",
+    "insertion uses a max-heap keyed by worst entry instead of O(n_top) linear worst scan; scoring uses ggml_vec_dot_f32 SIMD dot product"
+  ],
+  "canonical_source_boundary": "Use pinned upstream commit plus canonical patch on a fresh clone. The shared dirty local llama.cpp working tree is not authoritative and may omit worker patch files."
+}

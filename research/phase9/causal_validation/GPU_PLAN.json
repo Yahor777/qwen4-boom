@@ -1,0 +1,63 @@
+{
+  "created_before_gpu_execution": true,
+  "cap_s": 900.0,
+  "hardware": "NVIDIA Tesla T4 research VM; not RX570 evidence",
+  "priority_order": [
+    "reference_integrity",
+    "compact_capture_and_bf16_replacement",
+    "ple_causal_ablations",
+    "tail_prediction_cpu_only",
+    "generation_or_new_candidates_if_budget_remains"
+  ],
+  "planned_gpu_arms": [
+    {
+      "id": "exact_ple_selective_logits",
+      "purpose": "direct FP32/FP64 boundary NLL audit",
+      "conservative_wall_s": 35,
+      "required": true
+    },
+    {
+      "id": "bf16_replacement_selective_reference",
+      "purpose": "paired BF16 single-layer replacement reference logits",
+      "conservative_wall_s": 25,
+      "required": true
+    },
+    {
+      "id": "compressed_candidate_selective_logits",
+      "purpose": "paired QMoE/direct-INT4 logits at identical positions",
+      "conservative_wall_s": 50,
+      "required": true
+    },
+    {
+      "id": "ple_causal_ablations_four_arms",
+      "purpose": "exact/quantized K/V oracle matrix",
+      "conservative_wall_s": 140,
+      "required": false
+    },
+    {
+      "id": "compact_router_capture_reuse_or_refresh",
+      "purpose": "shared aligned capture; reuse valid Phase8 artifacts where possible",
+      "conservative_wall_s": 100,
+      "required": false
+    },
+    {
+      "id": "generation_diagnostic",
+      "purpose": "only after all correctness and causal work",
+      "conservative_wall_s": 180,
+      "required": false,
+      "default_if_insufficient_budget": "BLOCKED"
+    }
+  ],
+  "conservative_planned_total_s": 530,
+  "reserve_for_failed_launches_s": 120,
+  "conservative_total_with_reserve_s": 650,
+  "cpu_preparation_not_counted": true,
+  "stop_rule": "do not launch an arm when conservative_wall_s exceeds remaining cap; failed launches count toward conservative accounting",
+  "commitment": "no full BF16 checkpoint download; no mixed-rate sweep repetition; no RX570 claims",
+  "posthoc_deviations": [
+    {
+      "item": "tail_prediction_feature_projection",
+      "note": "the initial review-invalid QMoE evaluation was replaced after review; the corrected PLE tail evaluation uses a small GPU projection measured at 0.229s and is conservatively counted as 1.0s in GPU_ENVIRONMENT"
+    }
+  ]
+}

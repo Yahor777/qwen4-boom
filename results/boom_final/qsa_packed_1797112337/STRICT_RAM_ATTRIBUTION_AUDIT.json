@@ -1,0 +1,15 @@
+{
+ "artifact": "STRICT_RAM_ATTRIBUTION_AUDIT.json",
+ "revision": "CORRECTED after coordinator live smaps evidence. my inference that dense load paths mmap/buffered-touched most of the file is REFUTED: GGUF-file mappings total only ~305MB in smaps; the 14.27GB RssFile is dominated by /dev/nvidiactl 13.88GB - NVIDIA device/control mappings which are driver/VRAM-side mappings and must NOT count as host RAM under the RAM/VRAM separation unless a specific mapping is proven host-system-memory resident",
+ "corrected_attribution_model": {
+  "dev_nvidiactl": "driver device/control mappings - VRAM/driver domain, EXCLUDED from host RAM attribution per contract separation. presence in RssFile is a Linux accounting artifact of device-file mmap, exactly the trap the owner contract wording avoids by separating RAM/VRAM",
+  "true_gguf_filebacked": "~305MB resident in the dio run - THIS is the real file-backed attributable component, and its smallness is consistent with dio-uniform loading working as designed (no mass page-cache pollution). still counts toward strict RAM while resident but modest",
+  "anonymous": "~800MB anon + ~100MB heap - true host RAM: runtime/context/host buffers/driver host allocations/stage",
+  "driver_host_allocations": "inside anon/driver mappings, not separately visible in smaps - bounded by the anon totals here"
+ },
+ "linux_run_strict_ram_estimate": "host-attributable under contract = anon ~800MB + heap ~100MB + true file-backed ~305MB + misc = order 1.2GB - UNDER the 2GiB cap with modest slack in this short diagnostic; does NOT include long-context KV growth (VRAM-side in full offload) or larger runtime states",
+ "windows_comparator_unchanged": "total working set incl shareable/mapped file pages minus device/driver mappings; on Windows GPU driver mappings typically appear in driver/kernel domain not process WS - owner diagnostic RSS 744MB plausibly the right order already; private commit 4.3GB overcounts reserved-not-resident",
+ "arithmetic_verdict_revised": "<=2GiB strict RAM is arithmetically FEASIBLE at short-context owner shape IF dio-uniform loading holds (evidence now positive: only 305MB file-backed) and driver host allocations stay moderate. consequences revised: host-tier cache gets limited but real headroom (~0.5-0.8GiB contingent on measured floor, est ~150-450 extra slots not the full 512MiB scenario); mmap/lazy production loading remains contract-risky but the penalty is true-file-backed residency only, not device mappings; the hard requirement is keeping dense+expert IO unbuffered which current evidence supports",
+ "error_note": "prior version misattributed device mappings to model page cache and overestimated host-tier incompatibility; corrected same-day with coordinator smaps evidence",
+ "limitations": "smaps evidence from one short diagnostic run; Windows driver host allocation footprint still unmeasured; long-context/steady-state slack unverified"
+}

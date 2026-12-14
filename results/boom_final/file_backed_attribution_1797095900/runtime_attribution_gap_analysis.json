@@ -1,0 +1,36 @@
+{
+  "attribution_rules": {
+    "device_report": "Vulkan device-memory report is backend context, not proof that private process commit is VRAM or RAM",
+    "private_commit": "commit charge, not resident RAM by itself; may include Vulkan user-mode driver allocations but cannot identify them by MEM_PRIVATE alone",
+    "rss": "process working-set resident bytes, but does not separate private anonymous, file-backed mapped/image, or shared ownership",
+    "system_cache": "global telemetry only; unmapped page cache is not per-process attributable"
+  },
+  "measured_guard_peak": {
+    "physical_read_bytes_integral_approx": 7628012959,
+    "private_commit_bytes": 4398755840,
+    "private_commit_minus_rss_bytes": 3542843392,
+    "process_read_bytes_last_live_sample": 7640500591,
+    "rss_bytes": 855912448
+  },
+  "measured_vulkan_context": {
+    "device_context_bytes": 615882752,
+    "device_free_bytes_after_load": 5300916352,
+    "device_model_bytes": 1777373696,
+    "device_total_bytes": 8589934592,
+    "host_model_bytes": 3518137216
+  },
+  "not_final_gate": [
+    "no synchronized Windows attribution scan exists in the input artifacts",
+    "no Vulkan memory-object ownership mapping",
+    "no shared-file ownership/Pss policy for strict RAM accounting",
+    "no speed/SSD/context/concurrency/quality acceptance evidence"
+  ],
+  "required_next_measurement": {
+    "capture_requirement": "scan must be same-instant/controlled-point with runtime still alive; guard peak alone is not enough",
+    "ledger": "python runtime/boom_final/tools/runtime_attribution_ledger.py --guard <guard.json> --scan <scan.json> --output <ledger.json>",
+    "runtime_scan": "python runtime/boom_final/tools/windows_file_backed_attribution.py --pid <runtime-pid> --target-path <model.gguf> --output <scan.json>",
+    "synthetic_validation": "python runtime/boom_final/tools/windows_attribution_synthetic_validation.py --output <E:/synthetic/out.json>"
+  },
+  "schema": "qwen4boom.runtime-attribution-gap-analysis.v1",
+  "status": "INCONCLUSIVE_EXACT_ATTRIBUTION_SCAN_REQUIRED"
+}

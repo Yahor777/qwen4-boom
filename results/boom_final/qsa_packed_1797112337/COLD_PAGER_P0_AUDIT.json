@@ -1,0 +1,122 @@
+{
+  "schema": "qwen4boom.cold-pager-p0-audit.v1",
+  "created_utc": "2026-12-13T07:29:26Z",
+  "status": "P0_ORIGINAL_INVALIDATED_CORRECTED_PAYLOAD_CROSSCHECK_PASS_BOUNDED_ONLY",
+  "owner_audit_confirmed_by_coordinator": true,
+  "source": {
+    "worker_branch_at_audit": "devin/boom-worker-qsapacked-1797112337 origin f8229f0; referenced implementation commit 684d4783902bb7c8252a0d22d792ae43db064fc8",
+    "prototype_sha256": "ae44c3ae44a2bbd8210b79dc677e5eda649ecc4dc468413c880b60774c5a5fb5",
+    "real_indexer_trace_sha256": "fa68064c5ca91fbe5dcfa24eba20bb6486acb7a688faa5bf58d8dcdc188a7c40",
+    "real_indexer_measurements_sha256": "441e8f6c36daabc07e38be414fadcec6309e31e07ad48e5e68a03bc699589243"
+  },
+  "trace_parse_exact": {
+    "bytes": 130804,
+    "positions": 510,
+    "max_position": 8177,
+    "unique_pool_ids": 922,
+    "pool_id_min": 0,
+    "pool_id_max": 1019,
+    "total_entries": 31680,
+    "entries_ge_512": 4317,
+    "prototype_scaling": "p*32768/512, so every raw ID >=512 scales outside n_pools=32768; no rejection/bounds check exists",
+    "provenance_failure": "published zero verify errors and miss counts cannot be explained by the exact published source plus exact published trace without preprocessing or a different executable; exact executable/command/run hash missing"
+  },
+  "implementation_defects_confirmed": [
+    "lru.access key is pool only and omits layer; a miss for layer0 inserts the pool, then later layers falsely hit without any data delivery",
+    "hit path returns before reading or verifying payload, so cached data is never delivered or validated",
+    "insertion occurs before successful pread, poisoning cache state after failed reads",
+    "negative test 3 uses unaligned std::vector buffers with O_DIRECT and ignores return values, so two failed zero-filled reads can compare equal",
+    "negative test 4 corrupts only a local vector, not stored/read payload",
+    "end VmRSS is mislabeled as peak RSS",
+    "main returns 0 even when verification errors exist",
+    "published miss counts 26953/16381 do not match exact replay misses 24553/6855 for the same trace and stated cache keys"
+  ],
+  "coordinator_independent_semantic_replay": {
+    "meaning": "aligned requested-byte replay of the exact published trace under stated cache semantics; NOT a physical O_DIRECT run and NOT acceptance evidence",
+    "original_pool_key_lru64": {
+      "misses": 24553,
+      "aligned4608_bytes_per_position": 221844
+    },
+    "original_pool_key_lru256": {
+      "misses": 6855,
+      "aligned4608_bytes_per_position": 61937
+    },
+    "correct_layer_key_equal_payload_capacity640": {
+      "misses": 245556,
+      "aligned4608_bytes_per_position": 2218671
+    },
+    "correct_layer_key_equal_payload_capacity2560": {
+      "misses": 68730,
+      "aligned4608_bytes_per_position": 620996
+    },
+    "whole_pool_corrected_capacity640": {
+      "aligned4608_bytes_per_position": 2095189
+    },
+    "whole_pool_corrected_capacity2560": {
+      "aligned4608_bytes_per_position": 584960
+    },
+    "note": "corrected capacities multiply original pool capacities by 10 layers to preserve equal payload capacity. Replay uses the same replicated one-layer trace across layers; production independent per-layer selection may be worse and is unmeasured."
+  },
+  "raw_ring_harness_audit": {
+    "status": "semantic smoke only, not production semantics proof",
+    "confirmed_limitations": [
+      "both sequences use the same positional synthetic keys",
+      "no divergent continuation or true sequence-isolation mutation test",
+      "pooled equality tolerance 1e-6 is not bitwise",
+      "capacity is printed in final output and only weakly bounded in one check",
+      "no real runtime pager/cache integration"
+    ]
+  },
+  "integration_decision": {
+    "published_cache64_256_numbers": "REJECTED_AS_USABLE_CACHE_EVIDENCE",
+    "usable_interim_conclusion": "only layout alignment arithmetic remains valid; all cache-byte claims must be recomputed with corrected (pool,layer)-key payload-delivering implementation, checked I/O, full hit/miss verification, fault injection, exact provenance and nonzero-on-error harness",
+    "strict_release_impact": "NO_RELEASE_GO unchanged; cold pager is not a validated traffic reducer",
+    "corrected_status": "Original cold-pager results remain invalid. Corrected independent payload implementation is usable only as bounded synthetic physical O_DIRECT evidence with exact provenance; it does not establish production decode traffic, RX570/Windows behavior, quality, or strict acceptance."
+  },
+  "required_corrective_worker_evidence": [
+    "cross-layer different deterministic payload",
+    "verification of data delivered on every hit and miss",
+    "fault injection against stored/read payload",
+    "reject malformed fread counts and out-of-range pool IDs before allocation/read",
+    "stop nonzero on any verification/I/O error",
+    "correct peak RSS measurement",
+    "exact source SHA+executable SHA+trace SHA+command+run hash",
+    "real production per-layer traces if available",
+    "independent reproduction by Devin4"
+  ],
+  "coordinator_script_corrections": {
+    "build_ps1": "now requires canonical runtime tree manifest exact file-set/status/hash match in addition to reverse-apply heuristic; build output explicitly diagnostic",
+    "start_ps1": "now requires build-info pinned SHA, canonical patch SHA, exact-tree flag and matching llama-server binary SHA; prints diagnostic disk guard distinction",
+    "boundary": "script provenance validation is not physical resource or acceptance validation"
+  },
+  "updated_utc": "2026-12-13T07:43:07Z",
+  "devin4_corrected_payload_crosscheck": {
+    "artifact": "results/boom_final/cold_pager_payload_crosscheck/payload_pager_crosscheck_summary.json",
+    "worker_commit": "d42e578",
+    "source_sha256": "2a8f0192402b46864b43da711121a831d945d123e8a56efee6a7c15684658c09",
+    "executable_sha256": "6f4c65e4fad8325e1e62ac48fd3cd53ea88a5f86a98155c33df801c342a1c32b",
+    "trace_sha256": "fa68064c5ca91fbe5dcfa24eba20bb6486acb7a688faa5bf58d8dcdc188a7c40",
+    "physical_odirect": "PASS zero verify/io errors, negative tests 6/6 including cached-payload corruption and no-publish-on-failed-read",
+    "slice_pool_layer_key_bytes_per_position": {
+      "cache64": 2218671,
+      "cache256": 620996
+    },
+    "wholepool_key_bytes_per_position": {
+      "cache64": 2095189,
+      "cache256": 584960
+    },
+    "peak_rss_bytes": {
+      "slice64": 6164480,
+      "slice256": 14770176
+    },
+    "physical_logical_match": "read_bytes_delta exactly equals aligned requested bytes in all four payload runs",
+    "bounded_caveats": [
+      "synthetic generated pool file",
+      "one-indexer batch-prefill access trace",
+      "trace replicated across ten layers",
+      "cloud Linux O_DIRECT only, not Windows/RX570",
+      "not production decode or end-to-end model acceptance"
+    ],
+    "strict_speed_interpretation": "slice cache64 traffic violates 100MB/s at 100 pos/s; slice cache256/wholepool cache256 arithmetic is ~58.5-62.1MB/s before all other model traffic and cache RAM budget"
+  }
+}

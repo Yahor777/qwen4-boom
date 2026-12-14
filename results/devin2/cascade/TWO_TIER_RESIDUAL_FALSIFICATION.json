@@ -1,0 +1,57 @@
+{
+ "random_escape": {
+  "fracs": [
+   0.0,
+   0.1,
+   0.25,
+   0.5,
+   0.75,
+   1.0
+  ],
+  "val_rel_err": [
+   0.40278345346450806,
+   0.3767068386077881,
+   0.32942476868629456,
+   0.24749517440795898,
+   0.13965649902820587,
+   0.00028051569825038314
+  ]
+ },
+ "weight_priority_escape": {
+  "fracs": [
+   0.0,
+   0.1,
+   0.25,
+   0.5,
+   0.75,
+   1.0
+  ],
+  "val_rel_err": [
+   0.40278345346450806,
+   0.3587977886199951,
+   0.30065324902534485,
+   0.1991061419248581,
+   0.09010230004787445,
+   0.00028051569825038314
+  ]
+ },
+ "note": "approximate renorm scaling; error floor at p=1 is zero by construction; key point = slope: error vs escaped cold bytes",
+ "cold_slot_fraction_R64": 0.045,
+ "budget_translation": "cold escape at rate p means p*cold_demand bytes; cold demand per token at R64 = ~4.5% of 432.5MB = ~19.5MB/token. Even 25% escape (~4.9MB/token) already 5x over TOTAL strict budget before dense bytes",
+ "schema": "qwen4-boom.two-tier-residual-falsification.v1",
+ "hypothesis": "two-tier mixture: resident frequent base + input-dependent sparse cold residual correction with escape prediction",
+ "verdict": "REJECTED cheaply per owner protocol \u2014 oracle-necessary-condition fails everywhere on tradeoff curve, GPU stage skipped as instructed",
+ "analysis": {
+  "hot_set_R64_resident_bytes": 3.4603008,
+  "cold_demand_MB_per_token_R64": 19.5,
+  "tradeoff_points": "q3-floor-equivalent error (0.2) requires ~50% cold escape ~9.8MB/token = 10x TOTAL strict SSD budget before dense/PLE/KV/verification bytes; cheapest measured escape 10% already ~2x budget while error 0.36-0.38 still 2x above q3 floor",
+  "predictor_irrelevance": "causal uncertainty predictor cannot help: even ORACLE exact-escape traffic exceeds necessary condition; false-negative quality cost only worsens it. Escape prediction accuracy is not the binding constraint \u2014 physical bytes are",
+  "deeper_bind": "hot set large enough to shrink cold demand does not fit 2GiB RAM alongside resident dense ~1.2GiB; hot set that fits leaves cold demand >>1MB/token. Structural, not tuning",
+  "rare_tails": "cold slots concentrate in rare-domain rows \u2014 any escape-throttling hits tail quality first, compounding the renorm damage documented in ROUTE_REASSIGN_FALSIFICATION"
+ },
+ "evidence_chain": [
+  "ROUTE_REASSIGN_FALSIFICATION.json",
+  "BLOCK_AMORTIZATION_ORACLE.json",
+  "H14 TRAINED_BASIS_FALSIFICATION"
+ ]
+}

@@ -1,0 +1,45 @@
+{
+ "artifact": "OWNER MATH-FIRST GATE 2026-12-13 - independent validation of memory+physical IO equations, conditional budgets, bounded NO-GO analysis. Not a component win claim; joint-manifest input only",
+ "part1_owner_arithmetic_validation": {
+  "verdict": "ALL owner constants independently reproduced exactly",
+  "checks": {
+   "kv_f16_per_token_seq": "20480B = 10 layers x 2kv x 2heads x 256d x 2B; 10x128Ki = 25.0GiB exact match",
+   "kv_q8_both": "10880B/token; 10x128Ki = 13.28125GiB exact match (implies BOTH K and V q8_0, not canonical q8K/f16V which would be 15680B)",
+   "kv_q4_both": "5760B/token; 10x128Ki = 7.03125GiB exact; one-owner(CLA) 10x1Mi = 5.625GiB exact",
+   "indexer_raw_cell": "2560B/cell validated: keys SHARED across the 4 indexer heads (only queries differ per head) - my earlier 10240B upper speculation multiplied heads erroneously; CORRECTION ACCEPTED. 128Ki = 335544320B exact match; pooled (32768+129)x2560 = 84216320 exact",
+   "ssm_state": "first-principles 30 layers x inner4096 x state128 x f32 = 60.0MiB/seq + conv(k-1)xinner + dt alignment ~= owner 63.09MiB rounded - consistent; conservative 66165146B accepted",
+   "measured_vs_arithmetic": "PR65 measured 3023.4MiB/128K single window ~= attention KV 2560MiB + indexer raw 320MiB + pooled 80MiB + SSM 63MiB = ~3023MiB - arithmetic and measurement AGREE within 0.1%; my earlier 43.62GB projection is superseded: it erred on indexer head multiplication and per-seq sharing assumptions; correct 10-independent-windows extrapolation ~= 29.5GiB as owner states"
+  }
+ },
+ "part2_physical_io_validation": {
+  "indexer_scan_per_output_token": {
+   "f16_128Ki": "320MiB -> 2.14ms at RX570 70% BW (156.8GB/s) - matches owner grid 2ms class",
+   "f16_1Mi": "2560MiB -> 17.1ms EXCEEDS 10ms/token budget alone",
+   "q4keys_1Mi": "720MiB -> 4.8ms"
+  },
+  "attention_selected_read": "2048 positions x 2048B x 10 layers = 40MiB/token f16 independent of context length (topk-bounded)",
+  "owner_scan_totals_note": "owner 332982628B/output at 1Mi implies ~31.8B/position/layer effective - only reachable with pooled AND sub-q4 indexer keys AND ring-window restriction combined; f16 full-scan is 256B/position/layer (8x owner figure). Flagged as assumption-laden but directionally consistent",
+  "weight_streaming_wall": {
+   "severity": "FATAL - independent of all KV/indexer work",
+   "derivation": "35B-A3B active params/token ~= 3B x q4 0.5625B = 1.69GB per decode step if weights cold; disk budget at 100MB/s, 100tok/s target = 1MB/token. Ratio 1688x over at batch-1; amortized over perfectly-shared 10-seq batch still 169x over",
+   "residency_requirement": "total memory RAM2+VRAM3 = 5GiB vs q4 total weights ~19GB => at most ~26% of weights resident; with near-uniform expert activation over time, ~74% of active weight bytes are cold reads per step => ~1.25GB/step => 12.5s/step at 100MB/s disk => 0.08 system-tok/s. Strict gates require EITHER ~99.9% weight-read hit rate in 5GiB (information-theoretically impossible for 19GB weight footprint with uniform activation) OR activation reshaping by training",
+   "conclusion": "the binding constraint is weight streaming, stricter than every KV/indexer/scan term; no memory-layout or codec optimization of context can relax it"
+  }
+ },
+ "part3_conditional_per_cell_budget": {
+  "scenario": "strictest owner-passing grid member: 10x128Ki, one-owner q4 KV, ringed indexer, SSM on GPU",
+  "derivation": "RAM 2048MiB - 512MiB OS/runtime reserve = 1536MiB for all context state across 10x128Ki positions = 122.9B/position/seq for KV+indexer pooled+raw combined; f16 KV alone is 20480B => minimum lossless-or-exact compression factor ~167x vs f16 (or ~29x vs one-owner q4 576B+indexer) - far beyond any entropy bound of near-random rotated KV data",
+  "codec_note": "rotated/quantized KV activations are high-entropy; lossless coding of f16 KV empirically yields <1.2x on similar data; cross-layer delta coding is the only family with large-factor potential but is exactly what stage0 cheap sharing already FAILED to validate quality-wise. KV captures are not on this VM (/tmp wipe; originals on coordinator VM) - measurement protocol delegated separately; NOTE the outcome cannot change the verdict because the weight-streaming wall is binding independently"
+ },
+ "part4_verdict": {
+  "bounded_no_go": "STRICT simultaneous gates (2GiB RAM incl page cache, 3GiB VRAM, 2 cores, 100MB/s disk, 100+tok/s, 10 concurrent, 128K-1M) are impossible for the current 35B-A3B q4-class package by arithmetic alone, independent of implementation quality",
+  "dominant_term": "cold weight streaming 169x-1688x over disk budget; secondary term KV retention 167x over conditional per-cell budget at 10x128Ki even before quality gates",
+  "exact_required_architecture_changes": [
+   "active weight footprint per decode step must become memory-resident within ~4-5GiB total: either a drastically smaller dense-active model (<=~6-8B params q4 total, fully resident) derived by retraining, or expertactivation-constrained retraining such that per-step unique expert bytes fit resident cache with measured hit-rate evidence",
+   "context state must become output-independent or windowed: total KV+indexer bytes per position across all layers <= ~123B/position/seq at 10x128Ki (or fewer resident positions via exact sparse eviction with quality evidence - currently broken per ring negative)",
+   "scan cost per output token must stay within ~2-5ms at 156GB/s: implies pooled+quantized indexer keys with restricted scan windows, validated bitwise or quality-bounded"
+  ],
+  "no_go_scope": "applies to strict simultaneous gates on target hardware; does not invalidate individual research artifacts (measurement methodology, pager/ring negatives, capture protocols) which remain correct as diagnostics",
+  "per_owner_instruction": "no more tiny repeated optimizations proposed; ring/CLA not resurrected; no quality-invalid implementation continued"
+ }
+}

@@ -1,0 +1,86 @@
+{
+ "schema": "qwen4-boom.router-topk-reduction-frontier.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "router_semantics_verified_in_source": {
+  "file": "llama-integration/src/llama-graph.cpp build_moe_ffn + models/qwen4exp.cpp:1298-1306",
+  "chain": "softmax over ALL 256 expert logits -> ggml_argsort_top_k(selection_probs, n_expert_used) -> weights = softmax probs at selected indices -> norm_w=true renormalize by sum of kept weights -> expert_weights_scale applied",
+  "topk_source": "hparams.n_expert_used(il) read from gguf kv qwen4exp.expert_used_count (scalar UINT32=8 in production, per-layer array form supported by loader but not present)",
+  "runtime_override": "--override-kv qwen4exp.expert_used_count=int:K confirmed functional in v9 binary \u2014 no gguf surgery needed"
+ },
+ "override_validation_chain": {
+  "k8_control": {
+   "mean_kld": 0.20128466666666664,
+   "note": "EXACT bit-identical reproduction of production baseline 0.20128 \u2014 override mechanism sound"
+  },
+  "graduated_response": "k6 +0.046 / k4 +0.347 / k2 +2.009 \u2014 monotone graduated degradation proves execution actually altered (not silently ignored)",
+  "k6_also_cross_validated_by_inplace_metadata_patch": "diag gguf sha256 ad590a7f1630c0aad44bd5c611d35f6125d24f696eddf5d1b000d47697ccb267 (patched 8->6 at offset 917, deleted after hash)"
+ },
+ "results": {
+  "baseline_top8": {
+   "mean_kld": 0.20128466666666664
+  },
+  "top6": {
+   "mean_kld": 0.24701983333333336,
+   "mean_delta": 0.04574,
+   "per_domain_delta": {
+    "english": 0.08149,
+    "json_tool": 0.00403,
+    "math": 0.00319,
+    "polish": 0.08689,
+    "python_code": 0.05259,
+    "russian": 0.04623
+   },
+   "scan_saving_logical": "25% expert bytes"
+  },
+  "top4": {
+   "mean_kld": 0.5483421666666667,
+   "mean_delta": 0.34706,
+   "per_domain_delta": {
+    "english": 0.4345,
+    "json_tool": 0.0258,
+    "math": 0.04816,
+    "polish": 0.69585,
+    "python_code": 0.35538,
+    "russian": 0.52266
+   },
+   "scan_saving_logical": "50% expert bytes"
+  },
+  "top2_stress": {
+   "mean_kld": 2.2099284999999997,
+   "mean_delta": 2.00864,
+   "per_domain_delta": {
+    "english": 1.7226,
+    "json_tool": 0.40246,
+    "math": 0.52472,
+    "polish": 4.07637,
+    "python_code": 1.91135,
+    "russian": 3.41435
+   },
+   "scan_saving_logical": "75% expert bytes"
+  }
+ },
+ "byte_scaling_exact": {
+  "logical_expert_bytes_per_token": {
+   "top8": 432.5376,
+   "top6": 324.4032,
+   "top4": 216.2688,
+   "top2": 108.1344,
+   "units": "MB/token DEMAND (8 slots x 54.0672MB per slot per forward, from coordinator RX570 trace)"
+  },
+  "cache_hit_physical_separation": "logical demand != physical SSD bytes: physical traffic = unique-expert misses per token, depends on cache size and request interleaving. At memory-feasible 1-2GiB VRAM-resident cache (80.4-175.9MB/token measured fallback LRU), topk reduction scales MISS traffic sublinearly \u2014 hot experts stay cached regardless of k; marginal saving applies mostly to cold tail. Exact physical saving requires trace simulation per k \u2014 NOT measured here, flagged as open",
+  "no_quality_neutral_claim": "even before cache accounting, k6 already fails quality (+0.046 mean, english +0.081 polish +0.087)"
+ },
+ "router_mass_structure_from_captures": {
+  "scope_limit": "layers 0-2 only (capture availability), 25856 rows",
+  "finding": "softmax mass nearly uniform: top4 experts carry only 5.0-6.4% of total 256-expert mass, top6 6.6-8.1% \u2014 renormalized mixture weights of experts 5-8 are ~40% of the top8 mixture, explaining catastrophic k4 and material k6 cost",
+  "layer_heterogeneity": "weak within layers 0-2 (5.0% vs 6.4%) \u2014 no evidence of strong per-layer concentration differences that would enable selective reduction"
+ },
+ "layer_selective_assessment": {
+  "metadata_blocker": "production gguf carries SCALAR expert_used_count; per-layer array form is loader-supported but no array-override syntax verified in --override-kv, and injecting array kv requires gguf surgery beyond metadata-only diagnostics",
+  "evidence_against_value": "even if per-layer were expressible: router concentration heterogeneity is weak (captured layers), and cost scales with total dropped mass \u2014 halving affected layers halves byte saving while keeping proportional damage; no free-lunch structure visible",
+  "verdict": "NOT PURSUED \u2014 bounded evidence does not justify surgery cost"
+ },
+ "final_verdict": "ROUTER TOPK REDUCTION CLOSED as quality-preserving lever: k6 (mildest useful, 25% logical byte saving) already +0.046 mean KLD with worst polish +0.087 \u2014 NOT quality-neutral; k4/k2 catastrophic/extreme. Confirms and extends 2026-12-12 pilot (substitute model) onto production substrate with rigorous harness. Combined with expert lowbit closure: expert SSD bytes cannot be reduced by either requantization OR activation-count reduction while preserving quality",
+ "eval_determinism": "bit-deterministic harness, jitter exactly zero (validated); all deltas systematic"
+}

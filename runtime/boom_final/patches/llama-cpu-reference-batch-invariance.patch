@@ -1,0 +1,59 @@
+diff --git a/ggml/src/ggml-cpu/ops.cpp b/ggml/src/ggml-cpu/ops.cpp
+index d960e94c4..667c7238e 100644
+--- a/ggml/src/ggml-cpu/ops.cpp
++++ b/ggml/src/ggml-cpu/ops.cpp
+@@ -9691,7 +9691,8 @@ static void ggml_compute_forward_flash_attn_ext_f16(
+         const int64_t dr = (nr + nchunk - 1) / nchunk;
+ 
+         static constexpr int64_t Q_TILE_SZ  = ggml_fa_tile_config::Q;
+-        bool use_tiled = !use_ref &&
++        static const bool disable_tiled_fa_env = getenv("GGML_CPU_DISABLE_TILED_FA") != nullptr;
++        bool use_tiled = !use_ref && !disable_tiled_fa_env &&
+                                (q->type == GGML_TYPE_F32 &&
+                                 kv_is_f32_or_f16 &&
+                                 k->type == v->type &&
+diff --git a/ggml/src/ggml-cpu/tiled/tiled.cpp b/ggml/src/ggml-cpu/tiled/tiled.cpp
+index 15a17939c..00cb3c2c5 100644
+--- a/ggml/src/ggml-cpu/tiled/tiled.cpp
++++ b/ggml/src/ggml-cpu/tiled/tiled.cpp
+@@ -1210,7 +1210,8 @@ bool ggml_compute_forward_mul_mat_tiled(
+         const struct ggml_compute_params * params,
+               struct ggml_tensor * dst) {
+     // --use-ref means bail out and go back to vec_dot reference impl
+-    if (params->use_ref) {
++    static const bool disable_tiled_mm_env = getenv("GGML_CPU_DISABLE_TILED_MM") != nullptr;
++    if (params->use_ref || disable_tiled_mm_env) {
+         return false;
+     }
+     if (!ggml_tiled_supported(dst->src[0], dst->src[1])) {
+@@ -1231,7 +1232,8 @@ bool ggml_compute_forward_mul_mat_id_tiled(
+         int64_t                            cne1,
+         const int32_t *                    expert_rows,
+         char *                             scratch) {
+-    if (params->use_ref) {
++    static const bool disable_tiled_mmid_env = getenv("GGML_CPU_DISABLE_TILED_MMID") != nullptr;
++    if (params->use_ref || disable_tiled_mmid_env) {
+         return false;
+     }
+     if (!ggml_tiled_supported(dst->src[0], dst->src[1])) {
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 8de28ed38..eeb87cb25 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -487,6 +487,16 @@ llama_context::llama_context(
+         if (backend_cpu == nullptr) {
+             throw std::runtime_error("failed to initialize CPU backend");
+         }
++        if (const char * use_ref_env = getenv("GGML_CPU_USE_REF")) {
++            if (use_ref_env[0] != '\0' && use_ref_env[0] != '0') {
++                auto * reg = ggml_backend_dev_backend_reg(ggml_backend_get_device(backend_cpu));
++                auto * set_use_ref_fn = (decltype(ggml_backend_cpu_set_use_ref) *) ggml_backend_reg_get_proc_address(reg, "ggml_backend_cpu_set_use_ref");
++                if (set_use_ref_fn) {
++                    set_use_ref_fn(backend_cpu, true);
++                    LLAMA_LOG_INFO("%s: using reference CPU kernels\n", __func__);
++                }
++            }
++        }
+         backends.emplace_back(backend_cpu);
+ 
+         // create a list of the set_n_threads functions in the backends

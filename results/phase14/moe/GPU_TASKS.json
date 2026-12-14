@@ -1,0 +1,40 @@
+{
+  "schema": "qwen4boom.gpu_tasks.v2",
+  "phase": 14,
+  "owner_request": "Agent4 (T4 GPU)",
+  "capture_schema": "research/phase14/moe/CAPTURE_SCHEMA.md",
+  "jobs": [
+    {
+      "id": "capture_all40",
+      "priority": 1,
+      "kind": "capture",
+      "blocking": "data-driven expert selection all 40 layers; replacement of UNVERIFIED stride on 36 layers",
+      "spec": "per CAPTURE_SCHEMA.md; full BF16 teacher forward on canonical corpus incl protected domains math/code/RU/PL/long-context; document-indivisible rows; store x, topk_ids, topk_probs, router_logits(fp16 ok), moe_out fp16, row_meta",
+      "est_gpu_hours": 3,
+      "output": "captures/layer{L}.npz or shards + manifest sha256"
+    },
+    {
+      "id": "downstream_kld_lamq_vs_gsqprune",
+      "priority": 2,
+      "kind": "downstream_eval",
+      "blocking": "encoding family decision for compact track",
+      "spec": "replace layer-10 experts in full BF16 teacher with (a) LAMQ 11.8GB decoded experts 228.1MB, (b) GSQ-RCO IQ2_S k224 prune 236.7MB, (c) GSQ k192 202.9MB, (d) reference BF16; measure downstream KLD/PPL on validation+test docs of canonical corpus, same teacher, same prompts; local relL2 already measured (0.283/0.253/0.266) and must NOT be the decision metric",
+      "artifacts_input": "decoded LAMQ fp32 tensors reproducible via experiments/phase14/lamq_decode + decode_any.py; GSQ qraw in pack_frontier outputs",
+      "est_gpu_hours": 2
+    },
+    {
+      "id": "downstream_kld_frontier_all",
+      "priority": 3,
+      "kind": "downstream_eval",
+      "spec": "after capture_all40: downstream KLD for non-uniform allocation candidates at 10/12/15/18GB total profiles; per-layer substitution sensitivity sweep layers 0/10/20/39 first",
+      "est_gpu_hours": 4
+    },
+    {
+      "id": "aqlm_encode_pilot_l10",
+      "priority": 4,
+      "kind": "encode",
+      "spec": "carried from phase13 GPU_TASKS: AQLM encode layer-10 experts at byte-equal 228MB budget; compare local relL2 vs LAMQ rtr2/3 0.283 and GSQ 0.253; encoding-only, no fine-tune",
+      "est_gpu_hours": 2
+    }
+  ]
+}

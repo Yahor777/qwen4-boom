@@ -1,0 +1,26 @@
+{
+  "schema": "qwen4boom.moe_candidate.phase13.v1",
+  "main_candidate": {
+    "name": "gsqrco-iq2s-nonuniform-prune",
+    "weights": "production GSQ-RCO IQ2_S GGUF, zero-copy expert pruning, per-layer k from LAYER_ALLOCATION",
+    "packed_bytes_experts": "see PACKED_MANIFEST (building)",
+    "layer10_reference_quality": "prune k128 on production IQ2_S val 0.342 (phase13 measured); naive-imatrix fallback k128 0.42",
+    "selection": "measured influence for layers 0/10/20/39; uniform stride UNVERIFIED for others (captures needed)"
+  },
+  "control_candidate": {
+    "name": "gsqrco-iq2s-k96-uniform",
+    "note": "uniform k96 control, 3.78GB experts"
+  },
+  "frontier_key_result": "at equal bytes pruning to k128 with 2.5bpw quant dominates deeper quantization: IQ2_S_k128 0.42 < IQ2_XXS_k128 0.52 < IQ1_M_k192 0.60 (naive); production GSQ pruning better still",
+  "byte_gap_analysis": {
+    "budget": 4269091232,
+    "best_packed_est": "~4.25GB",
+    "local_quality_cost": "val relL2 0.34-0.42 vs 0.25 quant-only floor \u2014 downstream quality loss certain, magnitude requires Agent4"
+  },
+  "not_done": [
+    "downstream KLD/PPL",
+    "verified selection for 36/40 layers",
+    "AQLM encoding (GPU task specced)",
+    "learning-curve-scale recovery test"
+  ]
+}

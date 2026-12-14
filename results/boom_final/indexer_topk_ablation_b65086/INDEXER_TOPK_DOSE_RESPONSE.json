@@ -1,0 +1,53 @@
+{
+  "schema": "qwen4boom.indexer-topk-dose-response.v1",
+  "created_utc": "2026-12-13T02:31:01Z",
+  "status": "MEASURED_QUALITY_TRAFFIC_TRADEOFF_SCREEN",
+  "rows": [
+    {
+      "indexer_top_k_positions": 64,
+      "selected_positions_including_tail": 67,
+      "ctx2048_position_fraction": 0.03271484375,
+      "mixedheldout_mean_kld": 0.126316,
+      "median_kld": 0.019872,
+      "top1_agreement": 0.89247,
+      "mixedheldout_ppl": 4.133165,
+      "cold_q8kv_bytes_per_token_including_scales_if_all_cold": 728960,
+      "cold_q8kv_mb_per_token_at100tps": 0.72896
+    },
+    {
+      "indexer_top_k_positions": 128,
+      "selected_positions_including_tail": 131,
+      "ctx2048_position_fraction": 0.06396484375,
+      "mixedheldout_mean_kld": 0.07955159991979599,
+      "median_kld": 0.011228700168430805,
+      "top1_agreement": 0.9071359038352966,
+      "mixedheldout_ppl": 3.9891,
+      "cold_q8kv_bytes_per_token_including_scales_if_all_cold": 1425280,
+      "cold_q8kv_mb_per_token_at100tps": 1.42528
+    },
+    {
+      "indexer_top_k_positions": 256,
+      "selected_positions_including_tail": 259,
+      "ctx2048_position_fraction": 0.12646484375,
+      "mixedheldout_mean_kld": 0.05355687811970711,
+      "median_kld": 0.007295627146959305,
+      "top1_agreement": 0.9266862273216248,
+      "mixedheldout_ppl": 3.9599,
+      "cold_q8kv_bytes_per_token_including_scales_if_all_cold": 2817920,
+      "cold_q8kv_mb_per_token_at100tps": 2.81792
+    },
+    {
+      "indexer_top_k_positions": 512,
+      "selected_positions_including_tail": 515,
+      "ctx2048_position_fraction": 0.25146484375,
+      "mixedheldout_mean_kld": 0.038454506546258926,
+      "median_kld": 0.004847816191613674,
+      "top1_agreement": 0.9374389052391052,
+      "mixedheldout_ppl": 3.983,
+      "cold_q8kv_bytes_per_token_including_scales_if_all_cold": 5603200,
+      "cold_q8kv_mb_per_token_at100tps": 5.6032
+    }
+  ],
+  "interpretation": "Increasing indexer top_k from64 to512 reduces mean mixed-heldout KLD only from0.126 to0.038 while increasing worst-case cold q8 K/V traffic from0.729MB to5.603MB per output token. Thus top64 is the only measured point near the strict 1MB/token traffic scale, but it is not quality-preserving; top128+ already exceed the single-request traffic budget before indexer scan, experts, dense core, amplification and concurrency.",
+  "boundary": "metadata-only ablations on quantized fallback at ctx2048; KLD measures divergence from top2048 same quantized runtime, not BF16 noninferiority. Traffic is selected attention K/V only, not indexer scan or other model traffic."
+}

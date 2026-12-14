@@ -1,0 +1,86 @@
+{
+ "schema": "qwen4-boom.state-realignment-falsification.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "verdict": "CLOSED cheaply \u2014 residual-stream state realignment dead: drift is 98-99.6% input-dependent (static bias corrects <=6%) and input-dependent component is high-rank (top8 SV mass 3-15%). Same unstructured-noise character as weights: no exploitable correction structure exists anywhere in the system",
+ "drift_measurements_paired_captures": {
+  "0": {
+   "rel_drift_mean": 0.05112844333052635,
+   "rel_drift_p90": 0.05720558017492294,
+   "cos_mean": 0.9986833930015564,
+   "cos_min": 0.9969751834869385
+  },
+  "5": {
+   "rel_drift_mean": 0.09664452075958252,
+   "rel_drift_p90": 0.13352420926094055,
+   "cos_mean": 0.9948754906654358,
+   "cos_min": 0.9253512024879456
+  },
+  "10": {
+   "rel_drift_mean": 0.1316400170326233,
+   "rel_drift_p90": 0.17381756007671356,
+   "cos_mean": 0.9907060861587524,
+   "cos_min": 0.8929900527000427
+  },
+  "20": {
+   "rel_drift_mean": 0.19884468615055084,
+   "rel_drift_p90": 0.2669541835784912,
+   "cos_mean": 0.9781564474105835,
+   "cos_min": 0.6235724687576294
+  },
+  "30": {
+   "rel_drift_mean": 0.219620943069458,
+   "rel_drift_p90": 0.307239294052124,
+   "cos_mean": 0.9722053408622742,
+   "cos_min": 0.3695947229862213
+  },
+  "39": {
+   "rel_drift_mean": 0.22115808725357056,
+   "rel_drift_p90": 0.3190750181674957,
+   "cos_mean": 0.9726455211639404,
+   "cos_min": 0.8283172249794006
+  }
+ },
+ "decomposition": {
+  "0": {
+   "systematic_frac": 0.06573371901446365,
+   "input_dependent_frac": 0.9342662116343923,
+   "top1_sv": 9.976375579833984,
+   "top8_sv_mass": 0.1454990655183792
+  },
+  "10": {
+   "systematic_frac": 0.012623981113350405,
+   "input_dependent_frac": 0.9873759894194204,
+   "top1_sv": 4.352666854858398,
+   "top8_sv_mass": 0.03468446806073189
+  },
+  "20": {
+   "systematic_frac": 0.013639691562161556,
+   "input_dependent_frac": 0.9863603374482612,
+   "top1_sv": 6.438314914703369,
+   "top8_sv_mass": 0.06528464704751968
+  },
+  "30": {
+   "systematic_frac": 0.004271489771181706,
+   "input_dependent_frac": 0.9957285900622875,
+   "top1_sv": 3.9051623344421387,
+   "top8_sv_mass": 0.030312715098261833
+  },
+  "39": {
+   "systematic_frac": 0.02293196992425039,
+   "input_dependent_frac": 0.9770680618111031,
+   "top1_sv": 7.89307975769043,
+   "top8_sv_mass": 0.06003261357545853
+  }
+ },
+ "interpretation": [
+  "drift compounds with depth: 5% L0 \u2192 22% L39 relative, tail tokens cosine down to 0.37 at L30 \u2014 compression noise compounds severely",
+  "BUT correctable fraction negligible: systematic mean-shift 0.4-6.6% of drift variance",
+  "input-dependent residual has no low-rank structure \u2014 per-state nonlinear correction would need full model retraining (excluded multi-day scope and no credible strict-gate route anyway)",
+  "completes the exclusion: weight-space corrections (H10/H18), calibration (H21/H22), allocation (H20), state-space correction (this) \u2014 quantization noise is unstructured, input-dependent, high-rank in every measurable projection"
+ ],
+ "evidence": {
+  "scripts": "drift_screen.py drift_decomp.py in results/devin2/scripts",
+  "captures": "paired teacher/student x captures docs 002-005"
+ }
+}

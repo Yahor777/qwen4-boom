@@ -1,0 +1,60 @@
+{
+ "artifact": "corrected pager re-evaluation under NEW contract (VRAM 6GiB, 14MB/accepted-token physical IO) using actual fallback trace stream_smoke20_pdh/moe_cache_trace.mct sha607c4235... - supersedes KarLex-misprovenanced interpretation",
+ "trace_facts_owner_provided": {
+  "records": 2774,
+  "tail": "32B incomplete",
+  "runs": "two complete single-row runs 31/30",
+  "expert_bytes": 1351680,
+  "run1_unique_experts": 1853,
+  "run1_unique_bytes": 2504663040,
+  "cold_compulsory_mb_per_round": 80.796
+ },
+ "per_token_logical_misses_mb": {
+  "assumption": "round ~= 31 tokens (run1 rows); owner-provided per-round figures divided by 31",
+  "cold_compulsory": 2.61,
+  "cache_1GiB_LRU": 5.86,
+  "cache_1GiB_pinned": 4.74,
+  "cache_2GiB_LRU": 1.84,
+  "cache_2GiB_pinned": 2.67,
+  "cache_3GiB_LRU": 1.59,
+  "cache_3GiB_pinned": 2.12,
+  "cache_4GiB_LRU": 1.58,
+  "cache_5GiB_LRU": 1.58
+ },
+ "budget_evaluation": {
+  "new_physical_budget_mb_per_accepted_token": 14,
+  "verdict": "ALL cache sizes >=1GiB pass the logical-miss budget with 2.4x-8.8x headroom under this trace; even cold compulsory 2.61MB/token passes. EXPERT STREAMING IS NO LONGER THE BINDING WALL under the new 14MB budget - this materially revises my earlier weight-streaming NO-GO arithmetic which assumed the old 1MB/token budget",
+  "caveats_honest": [
+   "trace is short (31-token single-row runs), single-request, decode-focused - prefill and 10-concurrent diversified routing unrepresented",
+   "logical misses not physical: contiguous 1.35MB expert reads have low page amplification so logical~physical is plausible but unmeasured",
+   "not production ClassLRU implementation proof",
+   "amplification from verification passes (MTP rescans) multiplies per-accepted-token cost proportionally to scans-per-accepted-token"
+  ]
+ },
+ "memory_ledger_vram6GiB": {
+  "components_bytes": {
+   "expert_cache_necessary_bound": 3225362304,
+   "dense_core_active_packed": 1777373696,
+   "kv_q4_independent_10x128Ki": 7550000000.0,
+   "kv_q4_oneowner_10x128Ki": 755000000.0,
+   "kv_q4_independent_1Mix1": 6040000000.0,
+   "kv_q4_oneowner_1Mix1": 604000000.0,
+   "indexer_q4_ring_pooled_10x128Ki": 237000000.0,
+   "ssm_states_10seq_gpu": 661651460,
+   "compute_buffer_ub1_1Mi": 708428431.36,
+   "compute_buffer_ub512_1Mi": 2109032366.08,
+   "compute_buffer_ub1_32Ki": 22250782.72
+  },
+  "scenario_10x128Ki_ledger": "expert cache 3.0GiB + dense core 1.66GiB + one-owner q4 KV 0.70GiB + indexer 0.22GiB + ssm 0.62GiB = 6.20GiB BEFORE compute buffer (0.02-0.63GiB depending ubatch) - marginal-to-over 6GiB cap even with quality-blocked one-owner CLA assumption; independent KV impossible (7.03GiB alone)",
+  "scenario_1Mix1_ledger": "expert 3.0 + core 1.66 + one-owner KV 0.56 + indexer ~1.4GiB(pooled L/4 rows) + ssm 0.06 = over 6GiB without compute buffer; requires smaller expert cache or compressed indexer",
+  "hot_vs_cold_split": "must be resident-hot: dense core weights, expert cache working set, active KV window/selection state, SSM states, compute scratch; can be cold-compact-encoded: pooled indexer rows, non-window KV (IF exact retrieval quality path existed - it does not), PLE table rows (already file-backed viable)"
+ },
+ "binding_walls_under_new_contract": [
+  "measured nonmatmul critical path ~8ms/token (Devin4 calibrated) vs 10ms gate - compute/latency not bytes",
+  "quality-blocked structures: CLA one-owner and ring exactness both independently negative",
+  "KV memory at concurrency even q4 one-owner marginal",
+  "10x1Mi nothing passes memory"
+ ],
+ "revision_of_prior_nogo": "mathfirst_gate_validation weight-streaming wall section SUPERSEDED IN PART: derived from old 1MB/token budget; under 14MB and actual fallback trace the expert-streaming term is no longer independently fatal. The compute/nonmatmul and quality-blocked-structure walls stand unchanged; overall strict simultaneous acceptance still unproven and memory at 10x128Ki remains marginal-negative",
+ "SUPERSEDED": "CORRECTED by pager_reevaluation_newcontract_v2.json: per-token division by 31 was invalid - MCT1 decode round is already one token/layer pass; owner figures are already per-token magnitudes. The positive expert-streaming shift is RETRACTED"
+}

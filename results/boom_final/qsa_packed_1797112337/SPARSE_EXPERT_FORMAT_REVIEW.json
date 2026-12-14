@@ -1,0 +1,36 @@
+{
+ "artifact": "SPARSE_EXPERT_FORMAT_REVIEW.json",
+ "scope": "implementability of sparse expert weight formats for pinned Vulkan/runtime target; focus on streamed SSD bytes not compute; no implementation, no quality claims",
+ "structural_advantage_vs_hidden_channel": "pruning compresses the SAME contiguous expert payload - reduced bytes per expert with contiguity fully preserved, no scatter, no IOPS amplification, no cache-granularity conflict. the hidden-channel failure mode does not apply to any of these scenarios; the questions are purely metadata overhead, kernel feasibility and shape invariants",
+ "scenario_a_2x4": {
+  "verdict": "CONDITIONAL GO - real but moderate saving, high kernel cost",
+  "byte_math": "compressed storage: values 50% + 2bit index per group of 4. composed with q3 values: per original weight ~(3.44+2)/2 = 2.72 bits = 21% saving vs dense q3 (NOT 50% - index tax). with q2 values ~(2.56+2)/2 = 2.28b = ~24% vs dense q2. packed contiguously - streaming fine",
+  "kernels": "NO hardware sparse path on RX570-class GCN (sparse tensor cores are NVIDIA-only); must implement custom dequant+mm_id shader expanding 2:4 on the fly - pure bit manipulation, feasible but new kernel family est 300-500 lines Vulkan + cpu fallback; cpu AVX2 expansion extra",
+  "metadata": "indices interleaved per group - no separate seek regions, contiguity preserved",
+  "honest_value": "21-24% saving on top of quant is small compared to factorization (2-5x); worth it ONLY as a multiplier on an already-viable factorized shape, never sufficient alone"
+ },
+ "scenario_b_unstructured50": {
+  "verdict": "NO-GO arithmetic dead end",
+  "byte_math": "at q3 value width 3.44b, column indices within 2048-wide rows cost 11 bits minimum per nonzero. per original weight: 0.5 x (3.44+11) = 7.2 bits - MORE than dense q3 3.44b. even with block-CSR delta tricks indices dominate values at 3-bit width; sparse formats pay only at fp16 value width which defeats quantization. dead on arrival for quantized experts"
+ },
+ "scenario_c_block_clustered75": {
+  "verdict": "SPLIT - uniform pattern collapses to narrow-dense (GO, zero new kernels); irregular per-expert pattern NO-GO",
+  "key_insight": "offline REPACKING pruned weights into dense smaller tensors is always possible when the sparsity pattern is uniform across experts in a layer: dropping input columns or output rows at 75% IS dimension reduction - mathematically identical to narrow dense shapes, expressible with EXISTING k-quants subject to the same 256-alignment (e.g. input columns 2048->512, hidden rows 512->128 both aligned). no sparse format needed at all",
+  "irregular_case": "if quality pruning produces DIFFERENT surviving sets per expert (likely for unstructured-importance pruning), tensors become ragged: uniform 3D expert tensor invariant broken -> mm_id single-shape dispatch impossible; needs per-expert shape tables, variable cache slot sizes, variable payload streaming layout - deep surgery across loader/cache/bank/kernels est >>1000 lines plus cache redesign. NO-GO at current evidence",
+  "metadata": "for the repacked uniform case metadata is zero - shape change only",
+  "composability": "block-pruned narrow dense composes multiplicatively with q3/q2 values trivially since it IS dense quant"
+ },
+ "ranking": [
+  "1. uniform block prune + offline dense repack = GO (zero kernels, subsumes into factorization/dimension-reduction family, subject to same alignment constraints)",
+  "2. 2:4 compressed custom format = CONDITIONAL multiplier only, 21-24%, high kernel cost, revisit only after factorization validated",
+  "3. unstructured 50% = NO-GO metadata-exceeds-values at 3-bit",
+  "4. irregular per-expert sparsity = NO-GO breaks uniform-shape invariant, surgery too deep"
+ ],
+ "cross_cutting": "all sparse directions share one runtime truth: bytes reduce only when the stored payload shrinks contiguously; any format requiring gather/scatter at read time re-imports the hidden-channel IOPS failure - repacked dense is the only safe form",
+ "validation_matrix_minimal": [
+  "1. arithmetic re-verification of byte ledger per chosen shape",
+  "2. for uniform repack: standard quant roundtrip - no new validation needed beyond existing fixture",
+  "3. for 2:4 (if ever): cpu/vulkan dequant bitwise equality, mm_id mixed-shape test, RX570 owner validation mandatory"
+ ],
+ "limitations": "static design review; pruning patterns themselves are quality-lane products; no quality claims made or implied"
+}

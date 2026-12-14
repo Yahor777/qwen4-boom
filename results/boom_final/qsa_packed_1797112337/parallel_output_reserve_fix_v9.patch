@@ -1,0 +1,26 @@
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 25e2611..c9b025b 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -516,7 +516,7 @@ llama_context::llama_context(
+ 
+         // graph outputs buffer
+         {
+-            if (output_reserve(params.n_seq_max) < params.n_seq_max) {
++            if (output_reserve(params.n_seq_max) < std::min<int64_t>(params.n_seq_max, params.n_batch)) {
+                 throw std::runtime_error("failed to reserve initial output buffer");
+             }
+ 
+@@ -2703,7 +2703,11 @@ uint32_t llama_context::output_reserve(int32_t n_outputs) {
+     const auto & hparams = model.hparams;
+     const auto & vocab   = model.vocab;
+ 
+-    const int64_t n_outputs_max = std::max<int64_t>(n_outputs, n_seq_max());
++    // outputs are compact rows, one per output token of the batch - a single decode call can never
++    // produce more outputs than it has tokens, so cap the reservation at n_batch. sizing by n_seq_max
++    // alone rejects valid small-batch serving shapes where slots outnumber batch tokens (outputs are
++    // serialized across decode calls in that case, not simultaneous)
++    const int64_t n_outputs_max = std::min<int64_t>(std::max<int64_t>(n_outputs, n_seq_max()), (int64_t) cparams.n_batch);
+ 
+     const auto n_batch    = cparams.n_batch;
+     const auto n_vocab    = vocab.n_tokens();

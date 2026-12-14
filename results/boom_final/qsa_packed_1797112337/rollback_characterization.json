@@ -1,0 +1,21 @@
+{
+  "corrected_detail": "seq_rm partial rollback can return true via recurrent per-token snapshot rollback (rs ring bounded by last ubatch snapshots), yet post-rollback seq_pos_max still reports the pre-rollback position 31 and the M-RoPE batch-init consistency check X < Y rejects redecode at rolled-back positions. Rollback+redecode is therefore unusable end-to-end; whether the stale position comes from attention/indexer/recurrent tracking is unresolved. Behavior is identical in dense and packed. Straight-through inference, whole-sequence copy and mixed multi-sequence decoding are unaffected and validated.",
+  "dense_vs_packed": "the rollback limitation is identical in dense and packed paths \u2014 not packed-specific",
+  "evidence": {
+    "batch_error": "the last position stored in the memory module of the context for sequence 0 is X = 31, tokens have starting position Y = 16, for M-RoPE it is required that X < Y",
+    "rollbackself_artifact": "rollbackself dense=0 packed=0 is an artifact of comparing stale pre-rollback logits with identical straight-through logits \u2014 NOT evidence of correct redecode",
+    "test_behavior": "test-qsa-packed overall ok=false even though all dense-vs-packed close flags pass; the original rollback/copy comparisons therefore reflect stale pre-rollback logits and do not validate redecode correctness"
+  },
+  "finding": "qwen4exp partial rollback is unsupported and fails closed: llama_memory_seq_rm(seq, 16, -1) returns false because the recurrent delta-net cache refuses partial state erasure (state is not preserved per token); attention/indexer cells are left unchanged; subsequent redecode at lower positions is rejected by the M-RoPE batch-init consistency check X < Y. No silent corruption: memory stays consistent.",
+  "generated_utc": "2026-12-12T23:00:00Z",
+  "implications": [
+    "straight-through inference unaffected",
+    "speculative-decoding rewind / partial rollback features cannot work on this hybrid recurrent architecture unless recurrent per-token state checkpoints (rs_idx mechanism) are wired and validated for qwen4exp",
+    "pooled-row rollback/recompute logic in compact QSA cannot be validated end-to-end until recurrent rollback works; unit-level pooled recompute is separately validated bitwise in test-qsa-shift"
+  ],
+  "open_question": "whether recurrent checkpoint rollback (n_rs_seq ring) can support partial rollback for qwen4exp delta-net layers; llama-memory-recurrent explicitly documents that models like Mamba or RWKV cannot have state partially erased",
+  "schema": "qwen4boom.rollback-characterization.v1",
+  "supersede_note": "minimal repro resolved the mechanism: rollback works bitwise-exactly within last-ubatch snapshot coverage; cross-ubatch fails closed; MTP speculative rollback is supported configuration; earlier alarm narrowed",
+  "superseded_by": "results/boom_final/qsa_packed_1797112337/rollback_interface_contract.json",
+  "test_adjustment": "test-qsa-packed now reports rollback rows as informational and judges verdict on tie/attention/straight-through/copy/mixed controls; F32 verdict OK; rollback error-handling rows: rollbackfailclosed=0 consistent=0"
+}

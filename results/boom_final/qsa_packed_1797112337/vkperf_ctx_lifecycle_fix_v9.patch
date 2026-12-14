@@ -1,0 +1,21 @@
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ perf-logger init in ggml_backend_vk_graph_compute @@
+-        GGML_ASSERT(ctx->compute_ctx.expired());
+-        compute_ctx = ggml_vk_get_compute_ctx(ctx);
+-        ctx->query_idx = 0;
++        if (!ctx->compute_ctx.expired()) {
++            // async memory/streaming writes can leave a live compute context across graph
++            // boundaries. close and drain it so timestamp instrumentation starts clean; the
++            // recorded upload work is submitted before the initial timestamp and excluded
++            // from graph timings. perf-logger diagnostic path only, no effect on normal runtime
++            vk_context stale = ctx->compute_ctx.lock();
++            ggml_vk_ctx_end(stale);
++            ggml_vk_submit(stale, {});
++            ctx->submit_pending = true;
++            ggml_vk_synchronize(ctx);
++            ctx->compute_ctx.reset();
++        }
++        GGML_ASSERT(ctx->compute_ctx.expired());
++        compute_ctx = ggml_vk_get_compute_ctx(ctx);
++        ctx->query_idx = 0;

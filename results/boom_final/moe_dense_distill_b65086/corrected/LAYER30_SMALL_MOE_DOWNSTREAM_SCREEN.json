@@ -1,0 +1,242 @@
+{
+  "schema": "qwen4boom.layer30-small-moe-downstream-screen.v1",
+  "created_utc": "2026-12-13T00:37:32Z",
+  "status": "MEASURED_SINGLE_LAYER_TEACHER_FORCED_SCREEN_NEGATIVE_FOR_WIDTH256_SUBSET_FAMILY",
+  "target_validity": {
+    "correct_orientation_reconstruction_rel_l2": 0.0047811223194003105,
+    "derived_target_vs_captured_moe_rel_l2": 0.0049698809161782265,
+    "wrong_orientation_reconstruction_rel_l2": 0.524003267288208,
+    "artifact": "LAYER30_TARGET_ORIENTATION_VALIDATION.json"
+  },
+  "operator_validation": {
+    "oracle_exact_width512_subset_rel_l2": 0.6608296036720276,
+    "oracle_importance_width256_subset_rel_l2": 0.7713238000869751,
+    "zero_step_initial_student_validation_rel_l2": 0.8107804656028748,
+    "trained400_final_validation_rel_l2": 0.8705730438232422,
+    "patched_initial_gguf_operator_rel_l2": 0.8123073577880859,
+    "patched_final400_gguf_operator_rel_l2": 0.8785355687141418,
+    "patched_initial_norm_ratio": 0.770868182182312,
+    "patched_final400_norm_ratio": 0.6848453879356384,
+    "artifact": "LAYER30_ORACLE_SUBSET_FLOOR.json"
+  },
+  "routing_coverage": {
+    "train_frequency_mass64": 0.6642049153645834,
+    "validation_slot_coverage64": 0.5373738606770834,
+    "quarter_top64_overlap_matrix": [
+      [
+        64,
+        41,
+        34,
+        28
+      ],
+      [
+        41,
+        64,
+        28,
+        30
+      ],
+      [
+        34,
+        28,
+        64,
+        43
+      ],
+      [
+        28,
+        30,
+        43,
+        64
+      ]
+    ],
+    "quarter_mass64": [
+      0.6457700376157407,
+      0.7269965277777778,
+      0.7552445023148148,
+      0.9524468315972222
+    ],
+    "interpretation": "expert frequency is strongly segment/domain dependent; top64 overlap between distant train quarters falls to 28-43/64, so static frequency-pruned expert banks do not generalize across documents"
+  },
+  "downstream_heldout": {
+    "config": "mixed_activation_heldout.txt, ctx2048, 3 chunks, same production runtime; positive mean nll delta = worse than baseline",
+    "paired_vs_baseline": {
+      "l30alpha000": {
+        "mean_nll_delta_vs_base": 0.04339785964968675,
+        "se_pair": 0.02060063541201483,
+        "t": 2.106627236574265,
+        "final_ppl": 4.4314,
+        "chunk_nll_deltas": [
+          0.07700587576640427,
+          0.04723445423902506,
+          0.005953248943630918
+        ]
+      },
+      "l30alpha050": {
+        "mean_nll_delta_vs_base": 0.01001286343196169,
+        "se_pair": 0.006161312802665038,
+        "t": 1.6251185019580061,
+        "final_ppl": 4.2859,
+        "chunk_nll_deltas": [
+          0.018069844990456607,
+          0.0140589693907196,
+          -0.002090224085291137
+        ],
+        "fraction_ablation_damage_remaining": 0.23072251748788639
+      },
+      "l30alpha0685": {
+        "mean_nll_delta_vs_base": 0.0032704757219259584,
+        "se_pair": 0.0047584431441252475,
+        "t": 0.6872995269395354,
+        "final_ppl": 4.2571,
+        "chunk_nll_deltas": [
+          0.01053671221929875,
+          0.004959922535388017,
+          -0.0056852075889088916
+        ],
+        "fraction_ablation_damage_remaining": 0.07536029998542947
+      },
+      "l30alpha0771": {
+        "mean_nll_delta_vs_base": 0.0032234942795867916,
+        "se_pair": 0.004144004077070826,
+        "t": 0.7778694759068159,
+        "final_ppl": 4.256899999999999,
+        "chunk_nll_deltas": [
+          0.008638277857005772,
+          0.00595010639956417,
+          -0.004917901417809567
+        ],
+        "fraction_ablation_damage_remaining": 0.07427772488337588
+      },
+      "l30patch_final": {
+        "mean_nll_delta_vs_base": 0.016872318553795857,
+        "se_pair": 0.02057200785546992,
+        "t": 0.8201590565361199,
+        "final_ppl": 4.315400000000001,
+        "chunk_nll_deltas": [
+          0.05800572849855623,
+          -0.002885398560971808,
+          -0.004503374276196848
+        ],
+        "fraction_ablation_damage_remaining": 0.38878227382620795
+      },
+      "l30patch_initial": {
+        "mean_nll_delta_vs_base": 0.03282631318041784,
+        "se_pair": 0.016050884471732092,
+        "t": 2.0451404555449693,
+        "final_ppl": 4.3848,
+        "chunk_nll_deltas": [
+          0.05936133843324831,
+          0.035205269903296976,
+          0.0039123312047082415
+        ],
+        "fraction_ablation_damage_remaining": 0.7564039665872043
+      }
+    },
+    "student_vs_norm_matched_alpha": {
+      "l30patch_final_vs_l30alpha0685": {
+        "mean_nll_delta_positive_student_worse": 0.0136018428318699,
+        "se_pair": 0.0171329259727956,
+        "t": 0.7939007530568621,
+        "chunk_nll_deltas": [
+          0.04746901627925748,
+          -0.007845321096359825,
+          0.001181833312712044
+        ]
+      },
+      "l30patch_initial_vs_l30alpha0771": {
+        "mean_nll_delta_positive_student_worse": 0.02960281890083105,
+        "se_pair": 0.01209466696105414,
+        "t": 2.4475927279481655,
+        "chunk_nll_deltas": [
+          0.05072306057624254,
+          0.029255163503732806,
+          0.008830232622517808
+        ]
+      }
+    },
+    "model_sha256": {
+      "baseline": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+      "patch_final400": "70cd71b594b5a0af39586247af72e04c5723ec5757e4b6f04a866af8c376b322",
+      "patch_initial": "a216eadf17568edc18346e19a7d14223972ee97584f228ca15acbd20e5fc7d87",
+      "alpha000": "5b30b778ea98415fc6fd8be3bf519932a4a58cce3c1c55cb41b5301508cb5206",
+      "alpha050": "ab3dac847b91635ea6ae69b4710ad56e983b0a74f290b0b30cd25373560fe64d",
+      "alpha0685": "35b75c1b2217ab803699bdfee8d4d7c0560ab887f6e4fb904b7042e0f2546aab",
+      "alpha0771": "597cc464579533b861bee379bbfc3b24571e6d535b9430382290c872cbfe2dff"
+    }
+  },
+  "downstream_train_calibration_diagnostic": {
+    "config": "mixed_activation_calib_large.txt, ctx512, 8 chunks; training/capture corpus overlap makes this a diagnostic, not validation",
+    "paired_vs_baseline": {
+      "l30alpha000": {
+        "mean_nll_delta_vs_base": 0.052910885582262646,
+        "se_pair": 0.022419149733357065,
+        "t": 2.360075480629734,
+        "final_ppl": 6.6071,
+        "chunk_nll_deltas": [
+          0.19119543327446475,
+          0.05886566960099904,
+          0.08162534572469715,
+          -0.00335604951301427,
+          0.019322435038393593,
+          -0.0002462105477736287,
+          0.020678166732421843,
+          0.055202294347912684
+        ]
+      },
+      "l30alpha050": {
+        "mean_nll_delta_vs_base": 0.001004824838323426,
+        "se_pair": 0.008488732481863104,
+        "t": 0.11837159911333281,
+        "final_ppl": 6.2729,
+        "chunk_nll_deltas": [
+          0.05351463538736656,
+          -0.00992791960985473,
+          -0.0003084118548444259,
+          -0.028513129534966097,
+          2.4711240875774365e-07,
+          -0.0010999660429114044,
+          -0.014012617408319272,
+          0.008385760657708019
+        ]
+      },
+      "l30patch_final": {
+        "mean_nll_delta_vs_base": -0.00246049749466537,
+        "se_pair": 0.008561125165676987,
+        "t": -0.2874035184685682,
+        "final_ppl": 6.2512,
+        "chunk_nll_deltas": [
+          0.0010490726781324788,
+          0.014992984776645901,
+          0.016749461646513808,
+          -0.028967711360043502,
+          -0.02135778516026754,
+          -0.03568822014026196,
+          0.0007213706966524569,
+          0.0328168469053054
+        ]
+      },
+      "l30patch_initial": {
+        "mean_nll_delta_vs_base": 0.03337853702440374,
+        "se_pair": 0.007320409429032327,
+        "t": 4.559654394742781,
+        "final_ppl": 6.4793,
+        "chunk_nll_deltas": [
+          0.013365689874307307,
+          0.03136052826877078,
+          0.0445249474365812,
+          0.06926297176224949,
+          0.03776352953083162,
+          0.0014103908317100178,
+          0.026306458437558078,
+          0.04303378005322145
+        ]
+      }
+    }
+  },
+  "methodological_notes": [
+    "single-layer patch keeps upstream layers teacher/original, so teacher-state exposure bias is controlled for this sensitivity test; no multi-layer composition claim",
+    "checkpoint filename ending learned_best.pt for layer30 was regenerated at zero steps after discovering that the 400-step run never improved validation and therefore did not restore initial state; finalstep400 checkpoint is preserved separately as moe_subset_l30_n64_w256_top8_importance_finalstep400_overfit.pt",
+    "same-shape GGUF patches are operator-effect screens, not compression artifacts: package size and architecture unchanged",
+    "heldout screen has only 3 independent chunks, but directionally consistent paired evidence is unfavorable"
+  ],
+  "conclusion": "Width256/top8 static subset-MoE is falsified as a quality-preserving deployable replacement at layer30. Oracle exact-width256 subset already has validation relL2 0.771; validation expert coverage is only 53.7%; training overfits rather than improving validation; downstream student patches are worse than norm-matched teacher-direction scaling controls. No strict-gate or near-BF16 quality claim."
+}

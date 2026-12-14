@@ -1,0 +1,53 @@
+{
+  "schema": "qwen4boom.dflash2-dmtp-streaming-closure.v1",
+  "created_utc": "2026-12-14T02:47:37Z",
+  "status": "MEASURED_FAIL_CLOSED_FOR_STREAMING_TARGET_NOT_RUNTIME_OR_EXACTNESS_IMPOSSIBLE",
+  "method": "correct-template long-form English, denseC splithead integrated target, cache3072MiB, Linux/T4 Vulkan diagnostic, exact-target verification, width7 fixed with LLAMA_SERVER_SPEC_ADAPTIVE=0; not RX570 evidence",
+  "artifacts": {
+    "fixed_width_probe": {
+      "path": "/home/ubuntu/repos/qwen4-boom/results/boom_final/dflash2_probe/raw/integrated_longwarm_cache3072_longen_nmax7fixed/streaming_integrated_mtp_probe.json",
+      "sha256": "88a5a6d33000ea1106085745ebe0394a1e9be75417fd96a7cb178a9bc4485715"
+    },
+    "adaptive_width_probe": {
+      "path": "/home/ubuntu/repos/qwen4-boom/results/boom_final/dflash2_probe/raw/integrated_longwarm_cache3072_longen_nmax7ub16/streaming_integrated_mtp_probe.json",
+      "sha256": "a5432b81480a36147bab8178107d8788811b844a6ac7f89f33645cecbbeb571f"
+    }
+  },
+  "adaptive_speculation_confound": {
+    "server_default": "LLAMA_SERVER_SPEC_ADAPTIVE is enabled when unset and reduces spec_n_max_cur when accepted/generated < 0.40",
+    "consequence": "earlier nmax7 runs were not fixed width; adaptive nmax7 generated only 596 draft tokens over two repeats? see artifact; fixed width generated 596 per repeat"
+  },
+  "fixed_width_longen": {
+    "draft_rounds_per_repeat": 87,
+    "draft_tokens_per_repeat": 596,
+    "mean_generated_width": 6.850574712643678,
+    "accepted_draft_tokens_per_repeat": 103,
+    "accepted_output_tokens_per_repeat": 192,
+    "mean_output_tokens_per_round_including_bonus": 2.206896551724138,
+    "draft_mean_len_server": 2.18,
+    "repeat1_decode_tps": 1.6914092382182622,
+    "nospec_warm_reference_decode_tps": 3.67,
+    "repeat1_read_bytes": 29739197440,
+    "read_bytes_per_output": 154891653.33333334,
+    "nospec_reference_read_bytes_per_output": 79245760.0,
+    "stream_read_bytes_per_speculative_cycle": 341829855.6321839,
+    "single_token_byte_cost_reference": 79245760.0,
+    "width7_byte_cost_in_single_token_units": 4.313541262424437,
+    "width7_time_cost_in_single_token_units": 4.730138525451042
+  },
+  "dmtp_idealized_upper_bound_before_mtp_overhead": {
+    "publisher_al5_05_time_ratio_vs_nospec": 1.0676220099745297,
+    "publisher_al5_05_estimated_read_mb_per_output": 67.68908032320473,
+    "publisher_al5_05_byte_ratio_vs_nospec": 0.8541665866187004,
+    "required_al_for_1p5x_time": 7.0952077881765625,
+    "required_al_for_2x_time": 9.460277050902084,
+    "strict_14mb_required_al": 24.41641825944171
+  },
+  "decision": "Do not implement plain-DFlash adaptation, DMTP runtime port, teacher-forced disentanglement, or draft training for the compressed streaming target. Exactness/runtime feasibility was demonstrated for plain DFlash2 after the splithead lm-head patch, but width verification activates overlapping-but-distinct expert unions and costs too much stream bytes/time. Even the publisher-best AL5.05 is only marginal before MTP overhead and must also beat existing width1 MTP. This closure applies to width-inflating speculative schemes on the streaming target, not to width1 native MTP or resident-memory targets.",
+  "positive_residue": [
+    "denseC splithead exact-target plain DFlash2 initialization and exactness validated",
+    "correct Qwen4 chat template materially changes acceptance methodology; raw completion probes are OOD",
+    "adaptive speculation server default must be controlled in all future width measurements",
+    "xsxun DMTP artifact/hash/format audited; non-fused implementation is feasible but economically rejected"
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "schema": "qwen4boom.densec-nonextn-strip-verification.v1",
+  "created_utc": "2026-12-13T20:44:29Z",
+  "integrated": "/home/ubuntu/models/Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf",
+  "stripped": "/home/ubuntu/models/Qwen4-Boom-denseC-splithead-noNextn.gguf",
+  "removed_count": 29,
+  "removed_all_blk40": true,
+  "missing_in_integrated": [],
+  "tensor_count_integrated": 872,
+  "tensor_count_stripped": 843,
+  "payloads": {
+    "checked": 843,
+    "mismatches": [],
+    "sha256_mismatch_names": []
+  },
+  "status": "PASS_PAYLOADS_BYTE_IDENTICAL",
+  "removed_names": [
+    "blk.40.attn_k.weight",
+    "blk.40.attn_k_norm.weight",
+    "blk.40.attn_output.weight",
+    "blk.40.attn_q.weight",
+    "blk.40.attn_q_norm.weight",
+    "blk.40.attn_v.weight",
+    "blk.40.ffn_down_exps.weight",
+    "blk.40.ffn_down_shexp.weight",
+    "blk.40.ffn_gate_inp.weight",
+    "blk.40.ffn_gate_inp_shexp.weight",
+    "blk.40.ffn_gate_shexp.weight",
+    "blk.40.ffn_gate_up_exps.weight",
+    "blk.40.ffn_up_shexp.weight",
+    "blk.40.hc_attn_down_inject.weight",
+    "blk.40.hc_attn_norm.weight",
+    "blk.40.hc_attn_up.weight",
+    "blk.40.hc_ffn_down_inject.weight",
+    "blk.40.hc_ffn_norm.weight",
+    "blk.40.hc_ffn_up.weight",
+    "blk.40.indexer.k_norm.weight",
+    "blk.40.indexer.k_proj.weight",
+    "blk.40.indexer.q_norm.weight",
+    "blk.40.indexer.q_proj.weight",
+    "blk.40.nextn.eh_proj.weight",
+    "blk.40.nextn.enorm.weight",
+    "blk.40.nextn.hc_head_down.weight",
+    "blk.40.nextn.hc_head_norm.weight",
+    "blk.40.nextn.hc_head_up.weight",
+    "blk.40.nextn.hnorm.weight"
+  ],
+  "gguf": {
+    "integrated_sha256": "57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471",
+    "integrated_bytes": 19200874912,
+    "stripped_sha256": "2ca8a3056541c30efaf3bc8089b895c48b25a59f90cd842f761c71e8ce9d01ed",
+    "stripped_bytes": 18895140416,
+    "package_bytes_with_mmproj": 19509334944,
+    "package_headroom_under_20e9_bytes": 490665056,
+    "metadata_after_strip": {
+      "block_count": 40,
+      "nextn_predict_layers": 0
+    }
+  },
+  "runtime_smoke": {
+    "server": "/tmp/build-v9joint-vulkan/bin/llama-server",
+    "config": "cache1024MiB,c1024,b2,ub2,ngl all,t2,lazy-mode on,load-mode dio,cmoe,parallel1",
+    "load_status": "PASS model loaded and completion endpoint returned output",
+    "deterministic_prompt": "What is the capital of France? Answer briefly.",
+    "deterministic_sampling": "seed=1 temperature=0 top_k=1 top_p=1 n_predict=6",
+    "integrated_nospec_tokens": [
+      271,
+      760,
+      6511,
+      314,
+      9338,
+      369
+    ],
+    "stripped_tokens": [
+      271,
+      760,
+      6511,
+      314,
+      9338,
+      369
+    ],
+    "exact_first_six_token_match": true,
+    "content": "\\n\\nThe capital of France is",
+    "boundary": "short exact smoke only; not free-running quality, long-context, concurrency or owner-RX570 evidence"
+  },
+  "runtime_memory_boundary": "noNextn gives zero runtime memory saving versus integrated under nospec because blk40 tensors were already TENSOR_SKIPped; saving is package bytes only. See STRIP_NEXTN_AUDIT.json."
+}

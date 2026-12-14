@@ -1,0 +1,51 @@
+{
+  "schema": "qwen4boom.speculative-accepted-token-ceiling.v1",
+  "created_utc": "2026-12-13T20:31:53Z",
+  "status": "ANALYTICAL_CEILING_FROM_MEASURED_ARTIFACTS_NOT_NEW_SPEED_PROOF",
+  "inputs": {
+    "cache3072_decode_bytes_per_output_measured": 75.089,
+    "cache1024_decode_bytes_per_output_measured": 161.605,
+    "strict_physical_io_budget_mb_per_accepted_at_100toks": 14.0,
+    "multi_token_expert_coalescing_ratios_vs_k1": {
+      "K2": "0.7348-0.8364 across measured traces",
+      "K4": "0.6186-0.6780",
+      "K8": "0.4909-0.5215"
+    },
+    "integrated_mtp_cache3072_quick_probe": {
+      "nmax2_accepted_output_tokens": 32,
+      "target_decode_batches_ratio_vs_nospec": 0.5714285714,
+      "implied_accepted_outputs_per_target_batch": 1.75,
+      "process_read_bytes_per_output_ratio_vs_nospec": 1.1269868327,
+      "exact_tokens": true
+    }
+  },
+  "model": {
+    "definition": "If verification width is K positions, unique expert bytes per scan scale as K*r_K times a one-token scan. If y accepted output tokens are produced per scan, bytes per accepted output scale as K*r_K/y relative to nospec. In the idealized maximum y=K, the ratio is only r_K.",
+    "validation_against_nmax2_probe": "K~3 and measured/imperfect y=1.75. The measured byte ratio 1.127 implies scan byte growth about 1.97x, or per-position ratio r~0.657, consistent with interpolation of measured K2/K4 coalescing."
+  },
+  "ceilings": [
+    {
+      "width": "K3/nmax2",
+      "perfect_acceptance_ratio_vs_nospec": "~0.62-0.70",
+      "cache3072_decode_mb_per_accepted": "~46.6-52.6",
+      "max_byte_reduction": "about1.4-1.6x"
+    },
+    {
+      "width": "K8/nmax7",
+      "perfect_acceptance_ratio_vs_nospec": "~0.49-0.52",
+      "cache3072_decode_mb_per_accepted": "~36.8-39.2",
+      "max_byte_reduction": "about1.9-2.0x"
+    }
+  ],
+  "strict_budget_arithmetic": {
+    "required_ratio_vs_cache3072_decode": 0.1864,
+    "required_ratio_vs_cache1024_decode": 0.0866,
+    "conclusion": "Even mathematically perfect acceptance at measured practical widths does not reach 14MB/accepted token. Speculative decoding is a real quality-safe multiplier but not a standalone strict-gate solution."
+  },
+  "speed_caveat": [
+    "These are byte ceilings, not latency predictions. Rejected draft positions still consume compute and verification width can increase kernel/launch time.",
+    "Integrated MTP measured exact but speed/byte-negative at current acceptance; better draft acceptance is necessary before any positive production claim.",
+    "Batching may improve memory reuse in kernels, but arithmetic per accepted token does not vanish; measured end-to-end validation is required."
+  ],
+  "decision": "Do not canonicalize current MTP. Prioritize accepted-token economics only as a multiplier after exact byte/cache/runtime levers; do not claim strict feasibility from speculative decoding alone."
+}

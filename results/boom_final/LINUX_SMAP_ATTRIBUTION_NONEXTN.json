@@ -1,0 +1,20 @@
+{
+  "schema": "qwen4boom.linux-smap-attribution-nonextn.v1",
+  "created_utc": "2026-12-13T21:03:33Z",
+  "status": "COORDINATOR_DIRECT_MEASUREMENT__CHALLENGES_STRICT_RAM_AUDIT_INFERENCE",
+  "process_config": "Linux/T4/Vulkan noNextn server, c1024,b2,ub2,ngl all,t2,lazy-mode on,load-mode dio,cmoe cache1024",
+  "status_bytes": {
+    "VmRSS": 15544258560,
+    "RssAnon": 928010240,
+    "RssFile": 14616248320
+  },
+  "top_mappings_kib": {
+    "/dev/nvidiactl": 13883816,
+    "[anon]": 800504,
+    "model_gguf_file": 305508,
+    "heap": 99320
+  },
+  "interpretation": "RssFile growth is dominated by NVIDIA device/control mappings, not by GGUF model-file page cache. Counting all RssFile as host RAM would double-count or misattribute VRAM/driver mappings. Strict RAM attribution must separate /dev/nvidiactl/device mappings, true GGUF file-backed residency, anonymous host memory and driver host allocations.",
+  "owner_comparator": "Windows total working set remains closer than private commit, but device-mapped memory must not be double-counted as both RAM and VRAM; exact owner measurement needs shareable/file breakdown plus GPU attribution.",
+  "limitations": "single Linux/T4 diagnostic process; Windows/WDDM behavior differs and remains unmeasured"
+}

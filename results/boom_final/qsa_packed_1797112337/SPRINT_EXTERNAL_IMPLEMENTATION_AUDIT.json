@@ -1,0 +1,47 @@
+{
+ "artifact": "SPRINT_EXTERNAL_IMPLEMENTATION_AUDIT",
+ "date_utc": "2026-12-14",
+ "audit_target": "implementation mechanisms and memory/traffic semantics, not marketing numbers",
+ "items": {
+  "betelgeuse_v0_10_0": {
+   "url": "https://github.com/Betelgeuse-AI/Betelgeuse/releases/tag/v0.10.0",
+   "license": "MIT (ggml authors), llama.cpp fork",
+   "primary_product": "native Inkling 2 Mini engine (different model family), CUDA SM86-only validated",
+   "qwen4_relevance": "docs/betelgeuse-512k.md: REAL Qwen4-35B-A3B host-store QSA path exists: RAM-first historical KV + optional NVMe overflow, NVFP4/Q4_0 row format, adaptive DFlash2 draft, expert cache phase handoff",
+   "measured_numbers_theirs": {
+    "decode_16k_tok_s": "18-31 depending on config",
+    "prefill_64k_populated": "1529 tok/s layer-streamed NVFP4 (SM86 tensor cores)",
+    "indexer_selection_agreement": "82-88% exact rows, Jaccard 0.9993 vs FP32 reference - APPROXIMATE selection confirmed in production-grade implementation, consistent with our indexer-fragility finding",
+    "populated_512k": "NOT QUALIFIED - allocation-only at scale, honestly documented"
+   },
+   "memory_semantics": "--kv-host-mib 3072 (3 GiB host KV) + --moe-cache-mib 2800 (2.8 GiB expert cache) + 25 layers CPU experts + weights: host RAM usage far exceeds strict 2 GiB gate; target hardware 16GB+ RAM assumed",
+   "portability_verdict": "NOT PORTABLE to Polaris/Vulkan as-is: tensor-core scoring (CUDA), NVFP4 NVIDIA-only format, CUDA graphs, cudaHostRegisterMapped; Windows builds compile-only GGUF without native engine; llama-kv-cache.cpp carries CUDA dependencies",
+   "transferable_value": "architecture documentation in research/qwen4/q3.* series (layer-streamed prefill, phase-aware ubatch, selector synchronization exposure) is a useful design reference; kernels are not",
+   "evidence": "cloned /tmp/betel-audit master 957ba27 + docs inspection 2026-12-14"
+  },
+  "llamacpp_discussion_34013": {
+   "url": "https://github.com/ggml-org/llama.cpp/discussions/34013",
+   "title": "Sparse Host-RAM KV Cache with Zero-Split GPU-LRU for Qwen4 QSA (512K-1M Context on Consumer VRAM, CUDA & Vulkan)",
+   "implementation_reality": "REAL working code: deterministic ggml-cpu reference + 7 test-backend-ops bit-exact unit tests passing CUDA0/1, Vulkan0/1 (NVIDIA), Vulkan2 (AMD RADV); needle-in-haystack 3/3 PASS at 214,105 tokens populated - genuine retrieval validation, not allocation",
+   "vulkan_portability": "Vulkan path uses VK_EXT_external_memory_host import; validated on AMD RADV (unspecified GPU - NOT Polaris-verified; gfx803 support plausible but unproven)",
+   "memory_semantics": "host KV 4.16 GiB at 512K q8_0/q4_0; RssAnon ~5.43-5.57 GiB (pinned non-swappable) - EXCEEDS strict 2 GiB RAM gate by itself, before weights/experts/PLE; consistent with our independent arithmetic that exact long-context KV cannot fit the RAM gate",
+   "decode_speeds": "51-58 tok/s at 1M/512K on 2x RTX 2080 Ti 22GiB + Ryzen 9800X3D - hardware far exceeds RX570/5600; still below 100 tok/s gate",
+   "kv_format": "q8_0/q4_0 ggml quants, indexer q4_0 - notably does NOT use FWHT/TurboQuant-style rotation compression; q8 indexer matches our selection-safety finding",
+   "honest_tradeoff_documented": "below 64K stock wins; RAM-KV targets 256K-1M where VRAM KV forces MoE spills",
+   "relation_to_fwht_findings": "confirms architecture pattern (GPU indexer + host KV + GPU working-set LRU) is implementable and needle-validated at scale; our fwht4 attention compression would stack multiplicatively on their q8/q4 KV budget IF quality gate holds - 2-3x further host-RAM reduction potential"
+  },
+  "strata_issue_9394": {
+   "url": "https://github.com/Niko1221/Strata/issues/9394",
+   "claim": "RTX 3060 Laptop 6GB Windows: 71-89 tok/s decode, 55-62K context sustained",
+   "mechanism_verification": "host-resident experts + GPU expert cache (hit rates 67-78%) + PCIe 4.0 x16 23-24 GB/s H2D streaming + DFlash2 speculation 84-93% acceptance + 32GB DDR4 RAM + Gen4 NVMe - EVERY strict budget violated: RAM 32GB vs 2GB, PCIe bandwidth 23GB/s vs owner ~4GB/s ceiling, CPU 6C/12T vs 2 cores, model 15.54GB+11.52GB=27GB vs 20GB package gate",
+   "independent_mtp_confirmation": "in-file blk.40 MTP regressed 54.4->39.4 tok/s by starving GPU expert cache (77.7->67.2% hits) - INDEPENDENT external confirmation of our width-family closure: MTP/speculation harmful on bandwidth-bound streaming targets",
+   "verdict": "real measurement, real mechanisms, but NOT evidence of strict-gate feasibility - it is evidence of what unlimited-RAM+PCIe4+CUDA hardware achieves"
+  }
+ },
+ "cross_cutting_conclusions": [
+  "all three external implementations confirm our independent arithmetic: exact/quantized long-context KV costs multiple GiB host RAM at 512K-1M - no external implementation escapes the memory wall either",
+  "no external implementation reaches 100 tok/s even on hardware 3-10x more powerful than the target - the strict gate set is not achieved anywhere publicly as of 2026-12-14",
+  "approximate indexer selection (82-88% exact rows) is the industry norm in working implementations - our q8-indexer selection-safety finding suggests headroom for exactness improvement, but compressed indexer keys remain disqualified",
+  "MTP/small-draft speculation negative on bandwidth-bound targets now confirmed by 3 independent sources (our measurements, Betelgeuse docs, Strata benchmark)"
+ ]
+}

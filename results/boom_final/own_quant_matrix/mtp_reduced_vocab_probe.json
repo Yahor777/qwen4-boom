@@ -1,0 +1,72 @@
+{
+  "schema": "qwen4boom.mtp-reduced-vocab-probe.v1",
+  "status": "MEASURED_CPU_LINUX_PARENT_NOT_RX570",
+  "created_utc": "2026-12-12T01:26:12Z",
+  "runtime_patch": "runtime/boom_final/patches/llama-qwen4exp-reduced-vocab.patch",
+  "conversion_tool": "runtime/boom_final/tools/make_reduced_vocab_mtp_gguf.py",
+  "exactness": "ctrl_full.out, ctrl_rv32.out and ctrl_rv64.out are byte-identical (392 bytes each) for the controlled deterministic code prompt",
+  "controlled_prompt": "Write a concise Python implementation of quicksort with brief comments.",
+  "measurements": [
+    {
+      "label": "full_vocab_output_iq1_emb_q2k",
+      "draft": "qwen4-mtp-q2k-outiq1-embq2k-draft.gguf",
+      "size_bytes": 589074336,
+      "draft_n_max": 3,
+      "decoded_tokens": 97,
+      "decode_seconds": 9.408,
+      "tokens_per_second": 10.311,
+      "n_drafted": 78,
+      "n_accept": 71,
+      "acceptance_percent": 91.026
+    },
+    {
+      "label": "reduced32k_output_iq1_emb_q2k",
+      "draft": "qwen4-mtp-rv32k-q2k-outiq1-embq2k-draft.gguf",
+      "size_bytes": 503115744,
+      "draft_n_max": 3,
+      "decoded_tokens": 97,
+      "decode_seconds": 8.447,
+      "tokens_per_second": 11.483,
+      "n_drafted": 82,
+      "n_accept": 69,
+      "acceptance_percent": 84.146
+    },
+    {
+      "label": "reduced64k_output_iq1_emb_q2k",
+      "draft": "qwen4-mtp-rv64k-q2k-outiq1-embq2k-draft.gguf",
+      "size_bytes": 516485088,
+      "draft_n_max": 3,
+      "decoded_tokens": 97,
+      "decode_seconds": 9.39,
+      "tokens_per_second": 10.33,
+      "n_drafted": 82,
+      "n_accept": 69,
+      "acceptance_percent": 84.146
+    },
+    {
+      "label": "full_vocab_k4",
+      "draft_n_max": 4,
+      "tokens_per_second": 8.131,
+      "acceptance_percent": 81.319
+    },
+    {
+      "label": "full_vocab_k5",
+      "draft_n_max": 5,
+      "tokens_per_second": 6.208,
+      "acceptance_percent": 81.915
+    },
+    {
+      "label": "reduced32k_k4",
+      "draft_n_max": 4,
+      "tokens_per_second": 7.394,
+      "acceptance_percent": 75.789
+    },
+    {
+      "label": "reduced32k_k5",
+      "draft_n_max": 5,
+      "tokens_per_second": 8.557,
+      "acceptance_percent": 72.816
+    }
+  ],
+  "interpretation": "reduced32k is the best measured draft configuration on this probe: +11.4% decode speed versus the already output-IQ1/full-vocab control, 85.9MB smaller, exact target output preserved; draft depth 3 remains optimal. rv64k adds bytes/compute without improving acceptance on this probe."
+}

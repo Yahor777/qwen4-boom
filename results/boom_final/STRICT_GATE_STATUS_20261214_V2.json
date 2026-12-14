@@ -1,0 +1,90 @@
+{
+  "boundary": "versioned acceptance profile; measured Linux/T4 diagnostics plus exact arithmetic; no RX570/Windows target proof; best usable diagnostic is separate from strict release",
+  "candidate": "Qwen4-Boom-denseC-splithead-noNextn.gguf plus q8 mmproj diagnostic; immutable production fallback preserved separately; integrated MTP demoted to optional diagnostic",
+  "date": "2026-12-14",
+  "decision": "Publish denseC-noNextn nospec only as best usable diagnostic/evidence checkpoint. Do not claim strict release GO. MTP is exact but not owner-recommendable under bandwidth cap. Critical blockers remain fundamental IO/compute/KV memory/concurrency/quality proof.",
+  "evidence": {
+    "audit_json_sha256": "9c91b024606f2365f137293a818dc10a42330ff8848ed9af8bf1d2ee127b9195",
+    "candidate_selection_sha256": "c762bae50f696a71fce2775579e46d3a35951e25c188cde5d3e5dcb3b0f8a5a8",
+    "repeat_stability_sha256": "a642e6f771fd6370a68ad21a6857998c83eae0d18e4cd1de35e6b202ca5ed514",
+    "published_candidate_validation_sha256": "b605fdd492f90f4ceb0bea4b67bba94b866cbfc819947ba0a8f9208523fc34d7"
+  },
+  "gates": {
+    "bf16_like_quality": {
+      "detail": "quality-worker six-domain generation matrix says denseC-noNextn is diagnostically equivalent to the immutable production fallback (math/RU/PL/EN/code/JSON), but uses a conservative proxy variant and both candidates inherit production-vs-BF16 mean KLD about 0.201; no full BF16-equivalence suite or production multilingual/math/code/vision release proof. Integrated MTP exactness is backend-dependent: 5/5 exact with exact CPU controls but only 1/5 exact on strongest-controls Vulkan T4.",
+      "status": "UNPROVEN_NOT_RELEASE",
+      "candidate_usability_matrix_sha256": "05e0c1520830b63be4d35b8e34133a3c0414648af1773fa5230b5e07b3753ad8",
+      "integrated_mtp_exactness_validation_sha256": "40295c2dc3fc23b8316bb50b855f22cf154490b3d9456a84859207994ab9e7f1",
+      "published_candidate_validation": "chat-template greedy validation is usability-equivalent to fallback across six text domains and six vision cases, but this is not BF16 noninferiority or strict owner-target evidence"
+    },
+    "context_128k_to_1m": {
+      "detail": "corrected arithmetic for the 10 full-attention layers in the measured q8_0-K/f16-V shape; attention KV alone leaves no realistic room for weights/runtime/concurrency at strict long context",
+      "limit": "128Ki-1Mi real context",
+      "q8k_f16v_kv_bytes_at_128k": 2055208960,
+      "q8k_f16v_kv_bytes_at_1m": 16441671680,
+      "status": "FAIL_ARITHMETIC",
+      "unit_correction": "r20261214-final: prior values incorrectly counted all 40 layers at 62,720B/token; corrected values count 10 full-attention layers at about15,680B/token"
+    },
+    "offline": {
+      "detail": "local GGUF/runtime only",
+      "status": "PASS_BY_CONSTRUCTION"
+    },
+    "physical_cpu_cores": {
+      "limit": 2,
+      "measured_shape": "taskset 2 logical CPUs / t2 diagnostics",
+      "status": "SHAPE_COMPATIBLE_DIAGNOSTIC_ONLY"
+    },
+    "physical_io_bytes_per_accepted_token_at_100tps": {
+      "best_measured_decimal_bytes": 80387146.66666667,
+      "detail": "cache4096 full prompt+decode process-read bytes per accepted output in warmed ordered repeat trajectory; not decode-only or physical-sector proof",
+      "limit_decimal_bytes": 14000000,
+      "ratio_over_limit": 5.741939047619048,
+      "status": "FAIL"
+    },
+    "ram_bytes": {
+      "detail": "single short text diagnostic fits, but repeated vision and ten-concurrent measurements exceed 2GiB before 128K context; direct noNextn strict-shape parallel10/cache1024 probe peaked at 2,228,994,048B RSS even without vision",
+      "limit": 2147483648,
+      "parallel10_integrated_best_measured": 2697883648,
+      "repeated_vision_measured": 2574004224,
+      "single_short_text_measured": 1166774272,
+      "status": "FAIL_AS_SYSTEM",
+      "parallel10_nonextn_strict_shape_measured": 2228994048
+    },
+    "single_request_accepted_decode_tps": {
+      "best_measured": 6.999457959260597,
+      "detail": "direct denseC-noNextn cache4096 nospec fixed1.4GB/s Linux/T4 math/code n48, 3 repeats/case; exact token/content hashes match integrated nospec control",
+      "limit": 100,
+      "ratio_to_target": 14.286820576969895,
+      "status": "FAIL"
+    },
+    "ten_concurrent_independent_requests": {
+      "detail": "strict-shape v13 startup/output-reserve probe passes 10/10 independent short requests, but performance is far below strict: 94 accepted completion tokens in 97.214s wall (0.967 aggregate accepted tok/s end-to-end); RSS peak 2,228,994,048B exceeds2GiB; VRAM3225MiB at cache1024/no vision. This validates functionality only, not release.",
+      "status": "FAIL_PERFORMANCE_AND_RAM__FUNCTIONAL_STARTUP_PASS",
+      "strict_shape_probe_sha256": "edb0825a4456cd7ef197088024efef2c7346a630ce3900714c4dc98ce602a6c6",
+      "strict_shape_completed_requests": 10,
+      "strict_shape_wall_seconds": 97.21433067799808,
+      "strict_shape_accepted_completion_tokens": 94,
+      "strict_shape_aggregate_accepted_tps_end_to_end": 0.9669356291857333,
+      "strict_shape_peak_rss_bytes": 2228994048,
+      "strict_shape_peak_vram_mib": 3225
+    },
+    "vram_bytes": {
+      "cache3584_q8mmproj_simple_vision_mib": 5787.0,
+      "cache4096_q8mmproj_simple_vision_mib": 6298.0,
+      "cache4096_text_nospec_mib": 5644.0,
+      "detail": "short cache3584 vision diagnostic fits, but normal GPU-mmproj cache4096 vision exceeds6GiB and production long-context/concurrency is unproven",
+      "limit": 6442450944,
+      "status": "FAIL_AS_SYSTEM"
+    }
+  },
+  "package": {
+    "complete_package_bytes": 19509334944,
+    "limit": 20000000000,
+    "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+    "model_bytes": 18895140416,
+    "model_sha256": "2ca8a3056541c30efaf3bc8089b895c48b25a59f90cd842f761c71e8ce9d01ed",
+    "status": "PASS_PACKAGE_ONLY"
+  },
+  "schema": "qwen4-boom.strict-gate-status.v2",
+  "status": "STRICT_RELEASE_NOT_GO"
+}

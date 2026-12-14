@@ -1,0 +1,39 @@
+{
+  "schema": "qwen4boom.dynamic-top1-small-moe-arithmetic.v1",
+  "created_utc": "2026-12-13T00:54:15Z",
+  "status": "ANALYTIC_ORACLE_DESIGN_BOUNDARY_NOT_QUALITY_PROOF",
+  "measured_routing_inputs": {
+    "top1_cap64_traffic40_width256q4_bytes_per_token": {
+      "layer10": 776533.3333333335,
+      "layer30": 814080.0
+    },
+    "top1_cap32_traffic40_width256q4_bytes_per_token": {
+      "layer10": 1699840.0,
+      "layer30": 2367715.5555555555
+    },
+    "same_chunk_oracle_coverage_mean": {
+      "layer10": 0.9298819082754629,
+      "layer30": 0.9070005063657407
+    },
+    "previous_chunk_coverage_mean": {
+      "layer10": 0.8237532856308412,
+      "layer30": 0.8189161068925234
+    }
+  },
+  "byte_arithmetic": {
+    "width256_q4_bytes_per_expert": 786432,
+    "full256expert_width256q4_package_bytes_40layers": 8053063680,
+    "cap64_resident_cache_bytes_40layers": 2013265920,
+    "cap32_resident_cache_bytes_40layers": 1006632960,
+    "existing_compressed_nonexpert_nonple_language_bytes": 2074440352,
+    "mmproj_bytes": 614194528,
+    "ple_packed_bytes": 3232072536,
+    "ple_logical_active_bytes_per_token_existing": 316.8,
+    "package_total_with_full256_width256q4_experts_approx": 13975000976,
+    "strict_ssd_remaining_after_cap64_expert_traffic_at100tps_bytes_per_second": "about 18.6-22.3 MB/s before direct-I/O amplification, PLE random access, context/vision, writes and runtime",
+    "memory_frontier": "cap64 expert cache alone 1.875 GiB; existing nonexpert/nonPLE language 1.932 GiB; mmproj 0.572 GiB. Sum 4.379 GiB before context/runtime. This is inside the combined RAM+VRAM 5 GiB only in an ideal split, but VRAM alone/RAM alone and compressed long-context state remain unresolved."
+  },
+  "critical_negative": "top1/width256 operator distillation is not currently plausible: layer30 validation relL2 after 100 steps is about 1.012 (zero-output scale) despite train 0.767; hybrid dense512 test is running. No quality claim.",
+  "interpretation": "Temporal locality is the first measured mechanism that brings expert traffic into strict scale, but only for a radically retrained top1 architecture. It does not solve quality, full-function memory, PLE physical amplification, compute, or compressed long-context state.",
+  "boundary": "LRU oracle from captured teacher routing at layers10/30 only; traffic projection assumes similar behavior across 40 layers and excludes batching/concurrency. Not a candidate."
+}

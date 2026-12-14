@@ -1,0 +1,37 @@
+{
+  "private_committed_bytes": 5939200,
+  "mapped_committed_bytes": 4202496,
+  "image_committed_bytes": 22257664,
+  "resident_mapped_or_image_bytes": 9572352,
+  "resident_private_bytes": 5558272,
+  "query_errors": 0,
+  "target_resident_mapped_or_image_bytes": 8192,
+  "target_committed_mapped_or_image_bytes": 1048576,
+  "target_mapping_regions": 1,
+  "target_path": "E:\\qwen4-boom-assistant\\fileattrib_control.bin",
+  "supported_api_inputs": [
+    "VirtualQuery/MEMORY_BASIC_INFORMATION Type separates MEM_PRIVATE from MEM_MAPPED/MEM_IMAGE",
+    "kernel32 K32QueryWorkingSetEx/PSAPI_WORKING_SET_EX_INFORMATION detects resident valid pages in the process working set",
+    "K32GetMappedFileNameW can associate MEM_MAPPED regions with a file object when access and naming permit"
+  ],
+  "attribution_boundary": "resident MEM_PRIVATE is private process memory; resident MEM_MAPPED/MEM_IMAGE is file-backed candidate memory; nonresident system cache remains global/non-attributable",
+  "uncertainties_requiring_windows_validation": [
+    "exact bit layout and share-count semantics of PSAPI_WORKING_SET_EX_INFORMATION on the target Windows version",
+    "GetMappedFileNameW device-path normalization and access failure modes",
+    "large pages, AWE/locked pages, image section sharing and memory-mapped pagefile-backed sections"
+  ],
+  "child_pid": 21580,
+  "psutil_rss_bytes": 15163392,
+  "expected_minimum_resident_mapped_bytes": 8192,
+  "validation_status": "PASS_WINDOWS_WORKING_SET_PROTOTYPE_SCAN",
+  "module_contract_status_at_scan_time": "UNVALIDATED_WINDOWS_PROTOTYPE_NOT_EXECUTED_ON_WINDOWS",
+  "status": "PASS_WINDOWS_SYNTHETIC_TARGET_ATTRIBUTION_AFTER_COORDINATOR_FIX",
+  "coordinator_fix": "use kernel32.K32QueryWorkingSetEx instead of nonexistent psapi.K32QueryWorkingSetEx; add K32GetMappedFileNameW target-path normalization/filtering",
+  "validated_exactness": "two touched 4096-byte pages in a 1 MiB file mapping produced exactly target_resident_mapped_or_image_bytes=8192 with zero query errors",
+  "remaining_limitations": [
+    "scan is page-by-page and may be slow on multi-GB lazy model mappings",
+    "share-count semantics not yet used",
+    "Vulkan driver/private commit attribution outside scope",
+    "not yet measured on live llama.cpp model process"
+  ]
+}

@@ -1,0 +1,663 @@
+diff --git a/ggml/src/ggml-cpu/ggml-cpu.cpp b/ggml/src/ggml-cpu/ggml-cpu.cpp
+index c251c6b..1ebaf4f 100644
+--- a/ggml/src/ggml-cpu/ggml-cpu.cpp
++++ b/ggml/src/ggml-cpu/ggml-cpu.cpp
+@@ -448,6 +448,10 @@ static bool ggml_backend_cpu_device_supports_op(ggml_backend_dev_t dev, const st
+             const char * id = ggml_internal_op_id(op);
+             return id == NULL || ggml_cpu_internal_op_supported(id);
+         }
++        case GGML_OP_MAP_CUSTOM1:
++        case GGML_OP_MAP_CUSTOM2:
++        case GGML_OP_MAP_CUSTOM3:
++            return op->type == GGML_TYPE_F32;
+         case GGML_OP_CPY:
+         case GGML_OP_SET_ROWS:
+             return
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 4485e44..84fc101 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -23,6 +23,8 @@
+ #include <string>
+ #include <unordered_map>
+ 
++extern "C" void llama_qwen4exp_set_positions(const llama_pos * pos, const int32_t * n_seq_id, llama_seq_id ** seq_id, uint32_t n_tokens, uint32_t n_pos);
++
+ //
+ // llama_context
+ //
+@@ -1875,6 +1877,7 @@ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, ll
+         //LLAMA_LOG_INFO("graph set inputs time: %.3f ms\n", (ggml_time_us() - t_start_us)/1000.0);
+     }
+ 
++    llama_qwen4exp_set_positions(ubatch.pos, ubatch.n_seq_id, ubatch.seq_id, ubatch.n_tokens, ubatch.n_pos);
+     const auto status = graph_compute(res->get_gf(), ubatch.n_tokens > 1);
+     if (status != GGML_STATUS_SUCCESS) {
+         LLAMA_LOG_ERROR("%s: failed to compute graph, compute status: %d\n", __func__, status);
+diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
+index 215b78a..5ef870d 100644
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -5,6 +5,382 @@
+ 
+ #include <algorithm>
+ #include <cinttypes>
++#include <cmath>
++#include <cstdlib>
++#include <cstring>
++#include <fstream>
++#include <string>
++#include <vector>
++
++
++// Research-only controlled intervention hook for downstream sensitivity measurements.
++// It is enabled exclusively through environment variables and is never active by default.
++namespace {
++
++std::vector<llama_pos> g_qwen4exp_positions;
++std::vector<int32_t> g_qwen4exp_seq_ids;
++
++uint64_t qwen4exp_mix64(uint64_t x) {
++    x += 0x9e3779b97f4a7c15ULL;
++    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
++    x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
++    return x ^ (x >> 31);
++}
++
++float qwen4exp_uniform01(uint64_t x) {
++    return (float)((qwen4exp_mix64(x) >> 11) * (1.0 / 9007199254740992.0));
++}
++
++float qwen4exp_pseudo_gaussian(uint64_t seed, int32_t pos, int64_t dim) {
++    const uint64_t base = seed ^ ((uint64_t)(uint32_t)pos << 32) ^ (uint64_t)dim;
++    const float u0 = qwen4exp_uniform01(base + 0x100ULL);
++    const float u1 = qwen4exp_uniform01(base + 0x200ULL);
++    const float u2 = qwen4exp_uniform01(base + 0x300ULL);
++    const float u3 = qwen4exp_uniform01(base + 0x400ULL);
++    return (u0 + u1 + u2 + u3 - 2.0f) * 1.7320508075688772f;
++}
++
++struct qwen4exp_residual_file {
++    bool loaded = false;
++    int64_t rows = 0;
++    int64_t width = 0;
++    std::vector<float> values;
++};
++
++qwen4exp_residual_file & qwen4exp_residual_cache() {
++    static qwen4exp_residual_file cache;
++    return cache;
++}
++
++void qwen4exp_load_residuals(qwen4exp_residual_file & cache, const char * path, int64_t width) {
++    if (cache.loaded) {
++        return;
++    }
++    if (path == nullptr || path[0] == '\0') {
++        GGML_ABORT("QWEN_PERTURB_KIND=residual requires QWEN_PERTURB_FILE");
++    }
++    std::ifstream in(path, std::ios::binary);
++    if (!in) {
++        GGML_ABORT("failed to open QWEN_PERTURB_FILE");
++    }
++    in.seekg(0, std::ios::end);
++    const int64_t bytes = (int64_t)in.tellg();
++    in.seekg(0, std::ios::beg);
++    if (bytes <= 0 || bytes % ((int64_t)sizeof(float) * width) != 0) {
++        GGML_ABORT("QWEN_PERTURB_FILE size is not a multiple of width*sizeof(float)");
++    }
++    cache.rows = bytes / ((int64_t)sizeof(float) * width);
++    cache.width = width;
++    cache.values.resize((size_t)cache.rows * width);
++    in.read((char *)cache.values.data(), bytes);
++    if (!in) {
++        GGML_ABORT("failed to read QWEN_PERTURB_FILE");
++    }
++    cache.loaded = true;
++}
++
++int & qwen4exp_invocation_counter() {
++    static int invocation = 0;
++    return invocation;
++}
++
++void qwen4exp_append_stats(double mean_rel, double max_rel, int64_t n_tokens, int32_t first_pos, int32_t last_pos) {
++    int & invocation = qwen4exp_invocation_counter();
++    if (n_tokens < 128) {
++        return;
++    }
++    const char * path = getenv("QWEN_PERTURB_STATS_PATH");
++    if (path == nullptr || path[0] == '\0') {
++        invocation++;
++        return;
++    }
++    std::ofstream out(path, std::ios::app);
++    if (invocation == 0) {
++        out << "invocation,first_pos,last_pos,n_tokens,mean_relative_l2,max_relative_l2,positions_size,positions_min,positions_max\n";
++    }
++    int32_t min_pos = first_pos;
++    int32_t max_pos = last_pos;
++    for (llama_pos p : g_qwen4exp_positions) {
++        min_pos = std::min<int32_t>(min_pos, p);
++        max_pos = std::max<int32_t>(max_pos, p);
++    }
++    out << invocation++ << ',' << first_pos << ',' << last_pos << ',' << n_tokens << ','
++        << mean_rel << ',' << max_rel << ',' << g_qwen4exp_positions.size() << ',' << min_pos << ',' << max_pos << '\n';
++}
++
++
++int & qwen4exp_group_counter() {
++    static int group = 0;
++    return group;
++}
++
++int qwen4exp_update_group(int32_t first_local_pos) {
++    static bool started = false;
++    static int32_t previous_first = -1;
++    int & group = qwen4exp_group_counter();
++    if (!started) {
++        started = true;
++    } else if (first_local_pos <= previous_first) {
++        group++;
++    }
++    previous_first = first_local_pos;
++    return group;
++}
++
++int32_t qwen4exp_global_position(int32_t local_pos, int32_t seq_id) {
++    static const int32_t ctx_tokens = atoi(getenv("QWEN_PERTURB_CTX") ? getenv("QWEN_PERTURB_CTX") : "512");
++    static const int32_t n_seq = atoi(getenv("QWEN_PERTURB_NSEQ") ? getenv("QWEN_PERTURB_NSEQ") : "4");
++    const int64_t group = qwen4exp_group_counter();
++    return (int32_t)((group * n_seq + std::max(seq_id, 0)) * ctx_tokens + local_pos);
++}
++
++void qwen4exp_perturb_op(struct ggml_tensor * dst, const struct ggml_tensor * a, int ith, int nth, void *) {
++    if (ith != 0) {
++        return;
++    }
++    GGML_UNUSED(nth);
++    GGML_ASSERT(dst->type == GGML_TYPE_F32);
++    GGML_ASSERT(a->type == GGML_TYPE_F32);
++    GGML_ASSERT(ggml_is_contiguous(a));
++    GGML_ASSERT(ggml_is_contiguous(dst));
++
++    const int64_t width = a->ne[0];
++    const int64_t n_tokens = a->ne[1];
++    const size_t total = (size_t)ggml_nelements(a);
++    const float eps = (float)atof(getenv("QWEN_PERTURB_EPS") ? getenv("QWEN_PERTURB_EPS") : "0");
++    const char * kind_c = getenv("QWEN_PERTURB_KIND");
++    const std::string kind = kind_c ? kind_c : "zero";
++    const int shift = atoi(getenv("QWEN_PERTURB_SHIFT") ? getenv("QWEN_PERTURB_SHIFT") : "1021");
++    const uint64_t seed = (uint64_t)strtoull(getenv("QWEN_PERTURB_SEED") ? getenv("QWEN_PERTURB_SEED") : "20261209", nullptr, 10);
++
++    const float * src = (const float *)a->data;
++    float * out = (float *)dst->data;
++    if (out != src) {
++        memcpy(out, src, total * sizeof(float));
++    }
++    if (n_tokens >= 128) {
++        qwen4exp_update_group(g_qwen4exp_positions.empty() ? 0 : (int32_t)g_qwen4exp_positions[0]);
++    }
++    if (kind == "zero" || eps == 0.0f) {
++        qwen4exp_append_stats(0.0, 0.0, n_tokens, g_qwen4exp_positions.empty() ? 0 : g_qwen4exp_positions[0], g_qwen4exp_positions.empty() ? 0 : g_qwen4exp_positions.back());
++        return;
++    }
++
++    std::vector<float> before(src, src + total);
++    qwen4exp_residual_file * residual = nullptr;
++    if (kind == "residual") {
++        residual = &qwen4exp_residual_cache();
++        qwen4exp_load_residuals(*residual, getenv("QWEN_PERTURB_FILE"), width);
++    }
++
++    double sum_ratio = 0.0;
++    double max_ratio = 0.0;
++    int32_t first_pos = 0;
++    int32_t last_pos = 0;
++    for (int64_t col = 0; col < n_tokens; ++col) {
++        const int32_t local_pos = col < (int64_t)g_qwen4exp_positions.size() ? (int32_t)g_qwen4exp_positions[col] : (int32_t)col;
++        const int32_t seq_id = col < (int64_t)g_qwen4exp_seq_ids.size() ? g_qwen4exp_seq_ids[col] : 0;
++        const int32_t pos = qwen4exp_global_position(local_pos, seq_id);
++        if (col == 0) { first_pos = pos; }
++        last_pos = pos;
++        float * dst_col = out + col * width;
++        const float * src_col = before.data() + col * width;
++        double base_norm2 = 0.0;
++        for (int64_t d = 0; d < width; ++d) {
++            base_norm2 += (double)src_col[d] * src_col[d];
++        }
++        const double base_norm = sqrt(std::max(base_norm2, 1e-30));
++        std::vector<float> perturb(width, 0.0f);
++        if (kind == "self") {
++            for (int64_t d = 0; d < width; ++d) { perturb[d] = src_col[d]; }
++        } else if (kind == "roll") {
++            for (int64_t d = 0; d < width; ++d) { perturb[d] = src_col[(d + shift) % width]; }
++        } else if (kind == "random") {
++            for (int64_t d = 0; d < width; ++d) { perturb[d] = qwen4exp_pseudo_gaussian(seed, pos, d); }
++        } else if (kind == "residual") {
++            if (pos < 0 || pos >= residual->rows) {
++                continue;
++            }
++            const float * res = residual->values.data() + (size_t)pos * width;
++            for (int64_t d = 0; d < width; ++d) { perturb[d] = res[d]; }
++        } else {
++            GGML_ABORT("unknown QWEN_PERTURB_KIND");
++        }
++
++        double perturb_norm2 = 0.0;
++        for (int64_t d = 0; d < width; ++d) {
++            perturb_norm2 += (double)perturb[d] * perturb[d];
++        }
++        const double perturb_norm = sqrt(std::max(perturb_norm2, 1e-30));
++        double scale = eps;
++        if (kind != "residual") {
++            scale = eps * base_norm / perturb_norm;
++        }
++        double diff_norm2 = 0.0;
++        for (int64_t d = 0; d < width; ++d) {
++            const double delta = scale * (double)perturb[d];
++            dst_col[d] = (float)((double)src_col[d] + delta);
++            diff_norm2 += delta * delta;
++        }
++        const double ratio = sqrt(diff_norm2) / base_norm;
++        sum_ratio += ratio;
++        max_ratio = std::max(max_ratio, ratio);
++    }
++    qwen4exp_append_stats(sum_ratio / std::max<int64_t>(n_tokens, 1), max_ratio, n_tokens, first_pos, last_pos);
++}
++
++
++bool qwen4exp_probe_enabled(int layer) {
++    const char * list = getenv("QWEN_PROBE_LAYERS");
++    const char * mode = getenv("QWEN_PROBE_MODE");
++    if (list == nullptr || mode == nullptr || mode[0] == '\0' || mode == std::string("off")) {
++        return false;
++    }
++    const std::string wanted = std::to_string(layer);
++    const std::string items = list;
++    size_t start = 0;
++    while (start <= items.size()) {
++        const size_t end = items.find(',', start);
++        if (items.substr(start, end == std::string::npos ? end : end - start) == wanted) {
++            return true;
++        }
++        if (end == std::string::npos) {
++            break;
++        }
++        start = end + 1;
++    }
++    return false;
++}
++
++int32_t qwen4exp_probe_global_position(int32_t local_pos, int32_t seq_id) {
++    static const int32_t ctx_tokens = atoi(getenv("QWEN_PERTURB_CTX") ? getenv("QWEN_PERTURB_CTX") : "512");
++    static const int32_t n_seq = atoi(getenv("QWEN_PERTURB_NSEQ") ? getenv("QWEN_PERTURB_NSEQ") : "4");
++    const int64_t group = qwen4exp_group_counter();
++    return (int32_t)((group * n_seq + std::max(seq_id, 0)) * ctx_tokens + local_pos);
++}
++
++void qwen4exp_probe_op(struct ggml_tensor * dst, const struct ggml_tensor * a, int ith, int nth, void * userdata) {
++    if (ith != 0) {
++        return;
++    }
++    GGML_UNUSED(nth);
++    const int layer = (int)(intptr_t)userdata;
++    const char * mode_c = getenv("QWEN_PROBE_MODE");
++    const std::string mode = mode_c ? mode_c : "off";
++    const char * dir_c = getenv("QWEN_PROBE_DIR");
++    if (dir_c == nullptr || dir_c[0] == '\0') {
++        return;
++    }
++    GGML_ASSERT(a->type == GGML_TYPE_F32);
++    GGML_ASSERT(ggml_is_contiguous(a));
++    if ((float *)dst->data != (float *)a->data) {
++        memcpy(dst->data, a->data, ggml_nelements(a) * sizeof(float));
++    }
++    const int64_t width = a->ne[0] * a->ne[1];
++    const int64_t n_tokens = a->ne[2];
++    const float * values = (const float *)a->data;
++    const std::string path = std::string(dir_c) + "/probe_layer" + std::to_string(layer) + ".f32";
++
++    if (mode == "capture") {
++        static FILE * files[64] = {};
++        if (files[layer] == nullptr) {
++            files[layer] = fopen(path.c_str(), "wb");
++            if (files[layer] == nullptr) {
++                GGML_ABORT("failed to open probe capture file");
++            }
++        }
++        for (int64_t col = 0; col < n_tokens; ++col) {
++            const int32_t local_pos = col < (int64_t)g_qwen4exp_positions.size() ? (int32_t)g_qwen4exp_positions[col] : (int32_t)col;
++            const int32_t seq_id = col < (int64_t)g_qwen4exp_seq_ids.size() ? g_qwen4exp_seq_ids[col] : 0;
++            const int32_t pos = qwen4exp_probe_global_position(local_pos, seq_id);
++            if (pos < 0) { continue; }
++            if (fseek(files[layer], (long)pos * width * (long)sizeof(float), SEEK_SET) != 0) { continue; }
++            fwrite(values + col * width, sizeof(float), width, files[layer]);
++        }
++        return;
++    }
++
++    if (mode != "compare") {
++        return;
++    }
++
++    static bool loaded[64] = {};
++    static std::vector<float> reference[64];
++    static int64_t rows[64] = {};
++    if (!loaded[layer]) {
++        FILE * in = fopen(path.c_str(), "rb");
++        if (in == nullptr) {
++            GGML_ABORT("missing probe reference file");
++        }
++        fseek(in, 0, SEEK_END);
++        const long bytes = ftell(in);
++        fseek(in, 0, SEEK_SET);
++        rows[layer] = bytes / ((long)width * (long)sizeof(float));
++        reference[layer].resize((size_t)rows[layer] * width);
++        const size_t got = fread(reference[layer].data(), 1, bytes, in);
++        fclose(in);
++        if ((long)got != bytes) {
++            GGML_ABORT("failed to read probe reference file");
++        }
++        loaded[layer] = true;
++    }
++
++    const char * stats_path = getenv("QWEN_PROBE_STATS_PATH");
++    static bool stats_header_written = false;
++    std::ofstream stats;
++    if (stats_path != nullptr && stats_path[0] != '\0') {
++        stats.open(stats_path, std::ios::app);
++        if (!stats_header_written) {
++            stats << "probe_layer,invocation,global_pos,hidden_relative_l2\n";
++            stats_header_written = true;
++        }
++    }
++    const int invocation = std::max(0, qwen4exp_invocation_counter() - 1);
++    for (int64_t col = 0; col < n_tokens; ++col) {
++        const int32_t local_pos = col < (int64_t)g_qwen4exp_positions.size() ? (int32_t)g_qwen4exp_positions[col] : (int32_t)col;
++        const int32_t seq_id = col < (int64_t)g_qwen4exp_seq_ids.size() ? g_qwen4exp_seq_ids[col] : 0;
++        const int32_t pos = qwen4exp_probe_global_position(local_pos, seq_id);
++        if (pos < 0 || pos >= rows[layer]) { continue; }
++        const float * cur = values + col * width;
++        const float * ref = reference[layer].data() + (size_t)pos * width;
++        double diff2 = 0.0;
++        double ref2 = 0.0;
++        for (int64_t d = 0; d < width; ++d) {
++            const double delta = (double)cur[d] - ref[d];
++            diff2 += delta * delta;
++            ref2 += (double)ref[d] * ref[d];
++        }
++        const double rel = sqrt(diff2 / std::max(ref2, 1e-30));
++        if (stats) {
++            stats << layer << ',' << invocation << ',' << pos << ',' << rel << '\n';
++        }
++    }
++}
++
++int qwen4exp_intervention_layer() {
++    const char * value = getenv("QWEN_PERTURB_LAYER");
++    return value ? atoi(value) : -1;
++}
++
++} // namespace
++
++extern "C" void llama_qwen4exp_set_positions(const llama_pos * pos, const int32_t * n_seq_id, llama_seq_id ** seq_id, uint32_t n_tokens, uint32_t n_pos) {
++    g_qwen4exp_positions.clear();
++    g_qwen4exp_seq_ids.clear();
++    if (pos == nullptr || n_pos == 0) {
++        return;
++    }
++    g_qwen4exp_positions.reserve(n_tokens);
++    g_qwen4exp_seq_ids.reserve(n_tokens);
++    for (uint32_t i = 0; i < n_tokens; ++i) {
++        g_qwen4exp_positions.push_back(pos[i]);
++        int32_t sid = 0;
++        if (n_seq_id != nullptr && seq_id != nullptr && n_seq_id[i] > 0 && seq_id[i] != nullptr) {
++            sid = seq_id[i][0];
++        }
++        g_qwen4exp_seq_ids.push_back(sid);
++    }
++}
+ 
+ // bad metadata must be catchable: GGML_ASSERT aborts the whole process
+ static void qwen4exp_require_nonzero(const llama_model_loader & ml, llm_kv kid, uint32_t value) {
+@@ -560,6 +936,10 @@ llama_model_qwen4exp::graph::graph(const llm_graph_params & params) :
+ 
+         res_hc = build_cvec(res_hc, il);
+         cb(res_hc, "l_last", il);
++
++        if (qwen4exp_probe_enabled(il)) {
++            res_hc = ggml_map_custom1(ctx0, res_hc, qwen4exp_probe_op, 1, (void *)(intptr_t)il);
++        }
+     }
+ 
+     // the MTP head reads the hc-wide residual, before the final mixer
+@@ -1254,6 +1634,11 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_ffn(ggml_tensor * cur, co
+             nullptr, model.layers[il].ffn_gate_up_exps);
+     cb(moe_out, "ffn_moe_out", il);
+ 
++    if (il == qwen4exp_intervention_layer()) {
++        moe_out = ggml_map_custom1(ctx0, moe_out, qwen4exp_perturb_op, 1, nullptr);
++        cb(moe_out, "ffn_moe_out_perturbed", il);
++    }
++
+     // shared experts, as in the Qwen3Next reference
+     if (model.layers[il].ffn_up_shexp != nullptr) {
+         ggml_tensor * ffn_shexp =
+diff --git a/tools/imatrix/imatrix.cpp b/tools/imatrix/imatrix.cpp
+index 7abd83e..cbae974 100644
+--- a/tools/imatrix/imatrix.cpp
++++ b/tools/imatrix/imatrix.cpp
+@@ -13,6 +13,7 @@
+ #include <cmath>
+ #include <cstring>
+ #include <fstream>
++#include <filesystem>
+ #include <mutex>
+ #include <set>
+ #include <thread>
+@@ -86,6 +87,7 @@ private:
+     int32_t                                 m_n_layer_nextn = 0;
+     std::vector<char>                       m_src1_data;
+     std::vector<char>                       m_ids; // the expert ids from ggml_mul_mat_id
++    std::unordered_map<std::string, int32_t>      m_dump_counts;
+     int32_t e_chunk_size() const {
+         return m_chunk_size > 0 ? m_chunk_size : m_params.n_ctx / m_params.n_parallel;
+     }
+@@ -618,6 +620,24 @@ bool IMatrixCollector::collect_imatrix(struct ggml_tensor * t, bool ask, void *
+         m_ids.resize(ggml_nbytes(ids));
+         ggml_backend_tensor_get(ids, m_ids.data(), 0, ggml_nbytes(ids));
+ 
++        static const char * dump_dir_env_ids = getenv("QWEN_ACT_DUMP_DIR");
++        static const char * dump_name_filter_ids = getenv("QWEN_ACT_NAME_FILTER");
++        const bool dump_name_ok_ids = dump_name_filter_ids == nullptr || wname.find(dump_name_filter_ids) != std::string::npos;
++        if (dump_dir_env_ids != nullptr && dump_name_ok_ids) {
++            int32_t & ids_dump_count = m_dump_counts[wname + ".ids"];
++            if (ids_dump_count < 64) {
++                std::filesystem::create_directories(dump_dir_env_ids);
++                std::string safe = wname;
++                for (char & c : safe) { if (c == '.') { c = '_'; } }
++                const std::string base = std::string(dump_dir_env_ids) + "/" + safe + "_ids_chunk" + std::to_string(ids_dump_count);
++                std::ofstream bin(base + ".bin", std::ios::binary);
++                bin.write(m_ids.data(), (std::streamsize) m_ids.size());
++                std::ofstream meta(base + ".csv");
++                meta << "ne0,ne1,nb0,nb1\n" << ids->ne[0] << "," << ids->ne[1] << "," << ids->nb[0] << "," << ids->nb[1] << "\n";
++                ids_dump_count++;
++            }
++        }
++
+         auto & e = m_stats[wname];
+ 
+         if (e.counts.size() == 1 && n_as > 1) {
+@@ -654,6 +674,31 @@ bool IMatrixCollector::collect_imatrix(struct ggml_tensor * t, bool ask, void *
+                 float * acc = e.values.data() + ex * ne0;
+                 float * act = has_act ? e.activations.data() + ex * ne0 : nullptr; // legacy imatrix tensors do not have activation sums
+ 
++                // Research hook: optionally dump a bounded number of routed input vectors.
++                // Enabled only by environment variables; disabled by default.
++                static const char * dump_dir_env = getenv("QWEN_ACT_DUMP_DIR");
++                static const int32_t dump_max = []() {
++                    const char * v = getenv("QWEN_ACT_MAX_PER_TENSOR");
++                    return v ? atoi(v) : 0;
++                }();
++                static const char * dump_name_filter = getenv("QWEN_ACT_NAME_FILTER");
++                const bool dump_name_ok = dump_name_filter == nullptr || wname.find(dump_name_filter) != std::string::npos;
++                if (dump_dir_env != nullptr && dump_max > 0 && idx == 0 && dump_name_ok) {
++                    int32_t & dump_count = m_dump_counts[wname];
++                    if (dump_count < dump_max) {
++                        std::filesystem::create_directories(dump_dir_env);
++                        std::string safe = wname;
++                        for (char & c : safe) { if (c == '.') { c = '_'; } }
++                        const std::string base = std::string(dump_dir_env) + "/" + safe;
++                        std::ofstream bin(base + ".bin", std::ios::binary | std::ios::app);
++                        bin.write((const char *) x, ne0 * sizeof(float));
++                        std::ofstream meta(base + ".csv", std::ios::app);
++                        if (dump_count == 0) { meta << "sample,expert,slot,row\n"; }
++                        meta << dump_count << "," << ex << "," << idx << "," << row << "\n";
++                        dump_count++;
++                    }
++                }
++
+                 e.counts[ex]++;
+                 touched[ex] = 1;
+                 for (int64_t j = 0; j < ne0; ++j) { acc[j] += x[j] * x[j]; }
+diff --git a/tools/perplexity/perplexity.cpp b/tools/perplexity/perplexity.cpp
+index 079c162..06bde06 100644
+--- a/tools/perplexity/perplexity.cpp
++++ b/tools/perplexity/perplexity.cpp
+@@ -188,7 +188,15 @@ struct kl_divergence_result {
+     size_t count            = 0.0;
+ };
+ 
+-static std::pair<double, float> log_softmax(int n_vocab, const float * logits, const uint16_t * base_log_prob, int tok, kl_divergence_result & kld) {
++struct token_logit_metrics {
++    double kld = 0.0;
++    float p_diff = 0.0f;
++    float nll = 0.0f;
++    float nll_base = 0.0f;
++    int same_top = 0;
++};
++
++static token_logit_metrics log_softmax_metrics(int n_vocab, const float * logits, const uint16_t * base_log_prob, int tok, kl_divergence_result & kld) {
+     float max_logit = logits[0];
+     int imax = 0;
+     for (int i = 1; i < n_vocab; ++i) {
+@@ -248,16 +256,16 @@ static std::pair<double, float> log_softmax(int n_vocab, const float * logits, c
+     kld.sum_p_diff4 += p_diff2*p_diff2;
+     kld.max_p_diff = std::max(kld.max_p_diff, std::fabs(p_diff));
+ 
+-    return std::make_pair(sum, p_diff);
++    return {sum, p_diff, nll, nll_base, imax == imax_base ? 1 : 0};
+ }
+ 
+ static void process_logits(int n_vocab, const float * logits, const int * tokens, int n_token,
+         std::vector<std::thread> & workers, const std::vector<uint16_t> & base_log_probs, kl_divergence_result & kld,
+-        float * kld_values, float * p_diff_values) {
++        float * kld_values, float * p_diff_values, float * nll_values, float * nll_base_values, float * same_top_values) {
+     std::mutex mutex;
+     const int nv = 2*((n_vocab + 1)/2) + 4;
+     int counter = 0;
+-    auto compute = [&mutex, &counter, &base_log_probs, &kld, n_vocab, logits, tokens, n_token, nv, kld_values, p_diff_values] () {
++    auto compute = [&mutex, &counter, &base_log_probs, &kld, n_vocab, logits, tokens, n_token, nv, kld_values, p_diff_values, nll_values, nll_base_values, same_top_values] () {
+         kl_divergence_result local_kld;
+         while (true) {
+             std::unique_lock<std::mutex> lock(mutex);
+@@ -279,9 +287,12 @@ static void process_logits(int n_vocab, const float * logits, const int * tokens
+                 break;
+             }
+             lock.unlock();
+-            std::pair<double, float> v = log_softmax(n_vocab, logits + size_t(i)*n_vocab, base_log_probs.data() + size_t(i)*nv, tokens[i+1], local_kld);
+-            kld_values[i]    = (float)v.first;
+-            p_diff_values[i] = v.second;
++            token_logit_metrics v = log_softmax_metrics(n_vocab, logits + size_t(i)*n_vocab, base_log_probs.data() + size_t(i)*nv, tokens[i+1], local_kld);
++            kld_values[i]       = (float)v.kld;
++            p_diff_values[i]    = v.p_diff;
++            nll_values[i]       = v.nll;
++            nll_base_values[i]  = v.nll_base;
++            same_top_values[i]  = (float)v.same_top;
+         }
+     };
+     for (auto & w : workers) {
+@@ -1646,9 +1657,18 @@ static void multiple_choice_score(llama_context * ctx, const common_params & par
+             }
+ 
+             n_tot_answers += cur_task.log_probs.size();
+-            if (cur_task.mc1.labels[logprob_max_idx] == 1) {
++            const bool is_correct = cur_task.mc1.labels[logprob_max_idx] == 1;
++            if (is_correct) {
+                 ++n_correct;
+             }
++            if (const char * dump_path_env = getenv("MC_DUMP_PATH")) {
++                std::ofstream dump(dump_path_env, std::ios::app);
++                dump << i << ',' << logprob_max_idx << ',' << (is_correct ? 1 : 0);
++                for (const float lp : cur_task.log_probs) {
++                    dump << ',' << lp;
++                }
++                dump << "\n";
++            }
+             ++n_done;
+ 
+             // Print the accumulated accuracy mean x 100
+@@ -1742,6 +1762,9 @@ static void kl_divergence(llama_context * ctx, const common_params & params) {
+     std::vector<uint16_t> log_probs_uint16(size_t(n_ctx - 1 - n_ctx/2) * nv);
+     std::vector<float>    kld_values(size_t(n_ctx - 1 - n_ctx/2)*n_chunk);
+     std::vector<float> p_diff_values(size_t(n_ctx - 1 - n_ctx/2)*n_chunk);
++    std::vector<float>      nll_values(size_t(n_ctx - 1 - n_ctx/2)*n_chunk);
++    std::vector<float> nll_base_values(size_t(n_ctx - 1 - n_ctx/2)*n_chunk);
++    std::vector<float> same_top_values(size_t(n_ctx - 1 - n_ctx/2)*n_chunk);
+     std::vector<float> logits;
+     if (num_batches > 1) {
+         logits.reserve(size_t(n_ctx) * n_vocab);
+@@ -1770,8 +1793,11 @@ static void kl_divergence(llama_context * ctx, const common_params & params) {
+     };
+ 
+     kl_divergence_result kld;
+-    auto    kld_ptr =    kld_values.data();
+-    auto p_diff_ptr = p_diff_values.data();
++    auto       kld_ptr =       kld_values.data();
++    auto    p_diff_ptr =    p_diff_values.data();
++    auto       nll_ptr =       nll_values.data();
++    auto nll_base_ptr = nll_base_values.data();
++    auto same_top_ptr = same_top_values.data();
+ 
+     const int first = n_ctx/2;
+ 
+@@ -1851,9 +1877,12 @@ static void kl_divergence(llama_context * ctx, const common_params & params) {
+             const float * all_logits = num_batches > 1 ? logits.data() : llama_get_logits_ith(ctx, seq*n_ctx + first);
+ 
+             process_logits(n_vocab, all_logits, tokens.data() + start + seq*n_ctx + first, n_ctx - 1 - first,
+-                    workers, log_probs_uint16, kld, kld_ptr, p_diff_ptr);
+-            p_diff_ptr += n_ctx - 1 - first;
+-            kld_ptr    += n_ctx - 1 - first;
++                    workers, log_probs_uint16, kld, kld_ptr, p_diff_ptr, nll_ptr, nll_base_ptr, same_top_ptr);
++            p_diff_ptr  += n_ctx - 1 - first;
++            kld_ptr     += n_ctx - 1 - first;
++            nll_ptr     += n_ctx - 1 - first;
++            nll_base_ptr += n_ctx - 1 - first;
++            same_top_ptr += n_ctx - 1 - first;
+ 
+             LOG("%4d", i + seq + 1);
+ 
+@@ -1890,6 +1919,22 @@ static void kl_divergence(llama_context * ctx, const common_params & params) {
+ 
+     if (kld.count < 100) return; // we do not wish to do statistics on so few values
+ 
++    if (const char * dump_path_env = getenv("KLD_TOKEN_DUMP_PATH")) {
++        std::ofstream dump(dump_path_env);
++        const int per_chunk = n_ctx - 1 - first;
++        dump << "global_pos,current_token,target_token,kld,p_diff,nll,nll_base,delta_nll,same_top\n";
++        for (int chunk = 0; chunk < n_chunk; ++chunk) {
++            for (int j = 0; j < per_chunk; ++j) {
++                const int idx = chunk*per_chunk + j;
++                const int pos = chunk*n_ctx + first + j;
++                dump << pos << ',' << tokens[pos] << ',' << tokens[pos + 1] << ','
++                     << kld_values[idx] << ',' << p_diff_values[idx] << ',' << nll_values[idx] << ','
++                     << nll_base_values[idx] << ',' << (nll_values[idx] - nll_base_values[idx]) << ','
++                     << same_top_values[idx] << '\n';
++            }
++        }
++    }
++
+     std::sort(kld_values.begin(), kld_values.end());
+     std::sort(p_diff_values.begin(), p_diff_values.end());
+ 

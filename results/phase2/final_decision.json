@@ -1,0 +1,130 @@
+{
+  "schema_version": "phase2-final-v1",
+  "repository": "Yahor777/qwen4-boom",
+  "branch": "devin/phase2-functional-compression",
+  "checkpoints": {
+    "bf16_reference": {
+      "repo": "Qwen/Qwen4-35B-A3B",
+      "revision": "e45bb9529f2e6c3f4c2c91984926a3e1619f296d",
+      "downloaded": false
+    },
+    "ista_gsq_rco": {
+      "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "revision": "44ffdcf79f095f919c39039aec829d7591813fe9"
+    },
+    "unsloth": {
+      "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+      "revision": "400b9113d44de8dfb8541a690aebbeaf8f597d3b"
+    }
+  },
+  "runtime": {
+    "llama_cpp_commit": "8b8662c3707ca0b23bfb8ff69096d34e089e8b3d",
+    "cuda_build": true,
+    "cuda_version": "12.8",
+    "driver": "580.196.07"
+  },
+  "hardware_measurements": {
+    "research_gpu": "NVIDIA T4",
+    "llama_bench_pp32_tokens_per_s": 41.25,
+    "llama_bench_tg32_tokens_per_s": 13.09,
+    "target_rx570_measured": false
+  },
+  "resource_measurements": {
+    "ppl_validation_rss_max_bytes": 17146773504,
+    "ppl_heldout_rss_max_bytes": 23604736000,
+    "gpu_memory_max_bytes": 3002073088,
+    "target_ram_limit_bytes": 2147483648,
+    "target_vram_limit_bytes": 3221225472
+  },
+  "ngram": {
+    "rows": 160003584,
+    "width": 128,
+    "bf16_bytes_per_row": 256,
+    "scalar_lloyd_2bit": {
+      "bytes_per_row": 34,
+      "total_gib": 5.0665082931518555,
+      "validation_ppl": 4.5161,
+      "heldout_ppl": 7.5805,
+      "heldout_delta_pct": 1.2076,
+      "status": "confirmed_bounded"
+    },
+    "scalar_lloyd_1bit": {
+      "bytes_per_row": 18,
+      "total_gib": 2.6822690963745117,
+      "validation_ppl": 4.5926,
+      "heldout_ppl": 7.7626,
+      "heldout_delta_pct": 3.6383,
+      "status": "promising"
+    },
+    "bf16_baseline": {
+      "validation_ppl": 4.4655,
+      "heldout_ppl": 7.4901
+    },
+    "decode_tokens_per_s_xeon_avx2": {
+      "scalar2bit_lloyd": 853209.1,
+      "pq_subdim4_k256": 1906082.4
+    }
+  },
+  "core": {
+    "iq3xxs_tensor_bytes_gib": 14.460559368133545,
+    "routed_main_layers_bytes_gib": 11.27734375,
+    "routed_active_bytes_per_token_mib_uniform": 360.875
+  },
+  "expert_cache": {
+    "tokens": 512,
+    "same_layer_adjacent_overlap": 0.4596196184,
+    "lru_byte_hit": {
+      "0.5gib": 0.478,
+      "1gib": 0.6609,
+      "2gib": 0.8048,
+      "4gib": 0.9143
+    },
+    "oracle_loose_byte_hit_upper_bound": {
+      "0.5gib": 0.6975,
+      "1gib": 0.8128,
+      "2gib": 0.8989,
+      "4gib": 0.9466
+    },
+    "bandwidth_only_max_tokens_per_s_at_100mbps": {
+      "1gib_lru": 0.817,
+      "1gib_oracle": 1.48,
+      "4gib_lru": 3.233,
+      "4gib_oracle": 5.189
+    }
+  },
+  "size_scenarios_gib": {
+    "target_10_decimal_gb": 9.313225746154785,
+    "iq3xxs_core_plus_2bit_ple": 19.5270676612854,
+    "iq3xxs_core_plus_1bit_ple": 17.142828464508057,
+    "remaining_core_budget_after_2bit_ple": 4.24671745300293
+  },
+  "technology_decisions": {
+    "lowbit_ple": "GO research / CONFIRMED bounded",
+    "lossless_weight_entropy": "NO-GO",
+    "activation_aware_low_rank_experts": "NO-GO",
+    "frequency_only_expert_pruning": "INCONCLUSIVE",
+    "cooperative_expert_compression": "INCONCLUSIVE",
+    "expert_streaming_cache_100toks": "NO-GO target envelope",
+    "speculative_decoding": "INCONCLUSIVE",
+    "complete_model_10gb_original_targets": "NO-GO",
+    "phase3_original_targets": "NO-GO"
+  },
+  "best_measured_pareto": {
+    "description": "ISTA IQ3_XXS core + scalar Lloyd 2-bit PLE surrogate",
+    "logical_size_gib": 19.5270676612854,
+    "heldout_ppl": 7.5805,
+    "meets_original_targets": false
+  },
+  "commit_identifiers": {
+    "phase1": "fa07a158712f37252c4b2ab08fc3bd1d996710bb",
+    "phase2_initial": "182356b",
+    "phase2_measurements": "c0311d7"
+  },
+  "primary_caveats": [
+    "WikiText-only bounded evaluation",
+    "no code/math/multilingual/long-context evaluation",
+    "activations collected from compressed IQ3_XXS core, not BF16 reference",
+    "T4 measurements are not RX570 measurements",
+    "surrogate PPL is numerical quality only, not compressed runtime speed"
+  ]
+}

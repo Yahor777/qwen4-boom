@@ -1,0 +1,62 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T15:15:05Z",
+  "worker": "devin3_windows_runtime_guard",
+  "pr": "https://github.com/Yahor777/qwen4-boom/pull/57",
+  "source_branch": "devin/boom-worker-resident-1797084334",
+  "staging_branch": "devin/boom-resident-staging",
+  "decision": "ACCEPT_AS_BOUNDED_RESIDENT_EXECUTION_CONTRACT_AND_WINDOWS_GUARD_INFRASTRUCTURE_NOT_FULL_MODEL_PROOF",
+  "handoff_validation": {
+    "schema": "qwen4boom.worker-handoff-validation.v1",
+    "valid": true,
+    "errors": [],
+    "warnings": [],
+    "worker_role": "devin3_windows_runtime_guard",
+    "role_key": "devin3_windows_runtime_guard"
+  },
+  "coordinator_merge_validation": {
+    "linux_pytest": "25 passed: resident streaming, bounded runtime, worker handoff, expert recipe validators",
+    "windows_synthetic_suite": {
+      "status": "PASS_SYNTHETIC_WINDOWS_GUARD",
+      "suspended_assignment": "assigned_then_resumed_no_pre_assignment_execution",
+      "hard_cap_pass": true,
+      "unbuffered_aligned_io_pass": true,
+      "own_tree_job_termination": "TerminateJobObject_only_processes_in_own_job"
+    },
+    "merged_pdh_job_control": {
+      "status": "PASS_PROCESS_EXITED",
+      "suspended_assignment": "assigned_then_resumed_no_pre_assignment_execution",
+      "physical_disk_status": "active_english_pdh",
+      "integrated_physical_write_bytes_approx": 67110959,
+      "boundary": "system-wide physical disk, not per-process"
+    }
+  },
+  "positive_evidence": [
+    "lazy random-access GGUF/PLE Python execution contract with fixed slots, eviction, backpressure, fail-closed behavior and bitwise exact synthetic control",
+    "direct I/O fallback/buffered bytes zero in Linux synthetic controls",
+    "Windows suspended-before-assignment race closure now validated synthetically: assigned_then_resumed_no_pre_assignment_execution",
+    "Windows Job Object hard cap high/low contrast passes",
+    "TerminateJobObject kills only guard-owned job tree in synthetic control",
+    "PDH English counters work on localized Russian Windows and merged guard measures nonzero physical E: write traffic"
+  ],
+  "blocking_gaps": [
+    "no qwen4exp/llama.cpp graph integration: llama_moe_cache still assumes complete host expert tensor storage",
+    "Python/numpy synthetic consumer is not model architecture, quality or speed evidence",
+    "file-backed/page-cache attribution inside strict RAM budget remains unproven despite global cache telemetry",
+    "physical disk telemetry is system-wide per disk and not per-process; strict <=100 MB/s enforcement unproven",
+    "VRAM/RX570 attribution, PCIe and full strict runtime remain unproven",
+    "QSA compact slots are storage-layout controls only, not attention integration",
+    "resident streaming does not solve active dense/output/router traffic or exact MTP"
+  ],
+  "integration_constraints": [
+    "keep fallback and stock runtime separate",
+    "do not run full-model Windows inference solely on this evidence",
+    "use as foundation for bounded resident execution integration",
+    "all speed/quality claims remain blocked"
+  ],
+  "artifact_paths": {
+    "worker_handoff": "results/boom_final/resident_streaming_1797084334/windows_guard_runtime_handoff.json",
+    "windows_validation": "results/boom_final/resident_streaming_1797084334/windows_validation/windows_synthetic_guard_validation.json",
+    "merged_pdh_validation": "results/boom_final/resident_streaming_1797084334/windows_validation/pdh_merged_guard.json"
+  }
+}

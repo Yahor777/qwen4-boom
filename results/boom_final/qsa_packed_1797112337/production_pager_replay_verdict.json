@@ -1,0 +1,52 @@
+{
+ "schema": "qwen4boom.production-pager-replay-verdict.v1",
+ "created_utc": "2026-12-13T10:00:00Z",
+ "evidence_class": "PRODUCTION-scale indexer selection replay, reference-selection semantics (LLAMA_QSA_PACKED_DISABLE=1), cloud NVMe Linux - NOT target hardware, NOT strict acceptance evidence; capture sha256 5da78d29dccd0f543787d4bb1e84a7b4689611680e1bef5eeacc3da9cb08c89e (3 sequences en/ru/code, 10 indexer layers, ctx 4.5-6.8K, 31 decode positions each, 930 records validated)",
+ "production_selection_facts": {
+  "cross_layer_overlap": 0.577,
+  "meaning": "layers select substantially DIFFERENT pools - per-layer independence confirmed real, synthetic 1-layer caveat was material",
+  "consecutive_pos_same_layer_overlap": {
+   "mean": 0.797,
+   "min": 0.201,
+   "max": 0.955
+  },
+  "distinct_pools_per_layer_31pos": "932-1523 of ~1705 - high dispersion",
+  "pools_per_position_per_layer": 512,
+  "working_set_per_position": "512 x 10 layers x 4352B = 22.3 MB per token inherent attention-gather demand at production scale"
+ },
+ "replay_measured": {
+  "cap_2.78MB": {
+   "read_bytes_per_position": 137134080,
+   "hits": 0,
+   "note": "cache smaller than one position working set - total thrash"
+  },
+  "cap_11.14MB": {
+   "read_bytes_per_position": 137134080,
+   "hits": 0,
+   "note": "still below per-position working set 22.3MB - total thrash"
+  },
+  "cap_57MB": {
+   "read_bytes_per_position": 10221696,
+   "hit_rate": 0.925,
+   "p50_us": 2.5,
+   "p99_us": 141.8
+  },
+  "malformed": 0,
+  "verify_errors": 0,
+  "failed_reads": 0,
+  "exit": "nonzero-on-error semantics preserved"
+ },
+ "strict_budget_verdict": {
+  "budget": "1 MB per accepted token (100MB/s at 100tok/s strict SSD gate)",
+  "measured": "10.2 MB/position BEST case (57MB cache/seq, 3x RAM budget at 10 concurrent), 137 MB/position at owner-cited cache sizes",
+  "violation_factor": "10x-137x OVER budget",
+  "root_cause_arithmetic": "sparse attention over top-2048 positions inherently needs 22.3MB/token of K+V bytes across 10 layers; cold storage can only amortize via cache hits; production dispersion (1500 distinct pools/layer over 31 positions) thrashes any cache small enough to fit RAM budget",
+  "conclusion": "COLD PAGER DESIGN WITH PER-POOL SLICING IS INFEASIBLE AT PRODUCTION SELECTION SCALE for the strict gate - this is decisive negative evidence, not a sizing problem. Survivable alternatives require fundamental byte reduction: smaller indexer_top_k, larger kpool, quantized/q8-already-included, or RAM-resident-not-cold design"
+ },
+ "honest_positive": "within its limited scope the pager machinery itself is correct: zero verify errors at production scale, exact byte accounting, latency p50 2.5us hits; the DESIGN assumption (cold storage feasible) fails, not the implementation",
+ "caveats": [
+  "3 synthetic-but-long generated sequences, decode only 31 positions each, ctx up to 6.8K not 128K - dispersion at 128K likely WORSE (more pools)",
+  "reference-selection semantics not packed-kernel internal trace",
+  "cloud NVMe latencies not target RX570/Windows"
+ ]
+}

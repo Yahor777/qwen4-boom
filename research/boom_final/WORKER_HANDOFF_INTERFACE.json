@@ -1,0 +1,251 @@
+{
+  "schema": "qwen4-boom.worker-handoff-interface.v2",
+  "created_utc": "2026-12-12T13:15:00Z",
+  "status": "ACTIVE_COORDINATOR_CONTRACT",
+  "coordinator_session": "devin-b65086b29bd3431281d9f0fe5306f031",
+  "integration_pr": "https://github.com/Yahor777/qwen4-boom/pull/65",
+  "integration_branch": "devin/boom-final-integration-b65086",
+  "rules": {
+    "coordinator_is_only_pr55_writer": true,
+    "worker_branches_reviewed_read_only": true,
+    "negative_results_required": true,
+    "measured_and_analytical_values_must_be_separate": true,
+    "test_set_must_not_be_used_for_selection": true,
+    "strict_final_gates_are_unchanged": true,
+    "mrca_router_probabilities_must_be_top8_normalized": true,
+    "exactness_harness_requires_fixed_ids_binary_flags_checkpoint_hashes": true,
+    "array_wildcard_required_fields_supported": true,
+    "coordinator_is_only_active_integration_writer": true,
+    "frozen_pr55_not_written_by_new_coordinator": true
+  },
+  "common_artifact_envelope": {
+    "required_fields": [
+      "schema",
+      "created_utc",
+      "worker_role",
+      "session_id",
+      "branch_or_worktree",
+      "base_model",
+      "teacher",
+      "hypothesis",
+      "status",
+      "decision",
+      "artifacts",
+      "hashes",
+      "train_val_test",
+      "metrics",
+      "byte_ledger",
+      "execution_cost",
+      "commands",
+      "limitations"
+    ],
+    "status_enum": [
+      "PASS",
+      "FAIL",
+      "INCONCLUSIVE",
+      "REJECTED",
+      "BLOCKED"
+    ],
+    "decision_enum": [
+      "INTEGRATE_CANDIDATE",
+      "KEEP_AS_CONTROL",
+      "REJECT",
+      "NEEDS_DOWNSTREAM",
+      "NEEDS_RUNTIME",
+      "NEEDS_WINDOWS_GUARD"
+    ]
+  },
+  "teacher_reference": {
+    "base_model": "Qwen/Qwen4-35B-A3B",
+    "bf16_teacher_heldout_ppl": 5.4098,
+    "bf16_teacher_heldout_ppl_stderr": 0.26941,
+    "teacher_logits_path_cloud": "/home/ubuntu/models/bf16_teacher_heldout_c512_2chunks.logits",
+    "quality_exactness_boundary": "compression quality is measured against BF16 teacher; accelerator exactness is measured against the same compressed checkpoint without accelerator"
+  },
+  "worker_interfaces": {
+    "devin2_quality_compression": {
+      "handoff_file": "quality_candidate_handoff.json",
+      "required_additional_fields": [
+        "source_gguf.path",
+        "source_gguf.sha256",
+        "output_gguf.path",
+        "output_gguf.sha256",
+        "output_gguf.size_bytes",
+        "quant_recipe_file",
+        "tensor_type_overrides",
+        "imatrix.path",
+        "imatrix.sha256",
+        "imatrix_calibration_manifest",
+        "actual_packed_byte_costs_by_tensor_class",
+        "heldout_ppl.mean",
+        "heldout_ppl.stderr",
+        "paired_teacher_kld",
+        "task_results",
+        "controls.uniform",
+        "controls.random_or_reverse",
+        "failed_variants",
+        "router_probability_normalization",
+        "mrca_cache_content_hash",
+        "up_down_overlap_check",
+        "expert_recipe.path",
+        "expert_recipe.schema",
+        "expert_recipe.validation",
+        "actual_packed_byte_costs_by_layer_expert_projection"
+      ],
+      "must_not_claim": [
+        "quality parity from local layer error",
+        "lossless for approximate compression",
+        "final acceptance from cloud eval"
+      ]
+    },
+    "devin3_windows_runtime_guard": {
+      "handoff_file": "windows_guard_runtime_handoff.json",
+      "required_additional_fields": [
+        "runtime_binaries[].path",
+        "runtime_binaries[].sha256",
+        "build_flags",
+        "guard_enforcement_mechanism",
+        "guard_proven_before_full_model",
+        "ram_attribution_method_including_file_backed_resident_cache",
+        "vram_budget_method",
+        "ssd_physical_counter_method",
+        "cpu_affinity_physical_core_method",
+        "stop_thresholds",
+        "telemetry_schema",
+        "failure_injection_results",
+        "unsupported_or_unenforceable_limits"
+      ],
+      "must_not_claim": [
+        "memory safety from polling alone",
+        "dev-envelope result as final gate",
+        "stock mmap as enforceable bounded memory"
+      ]
+    },
+    "devin4_accelerator_runtime": {
+      "handoff_file": "accelerator_runtime_handoff.json",
+      "required_additional_fields": [
+        "accelerator_type",
+        "same_checkpoint_baseline.path",
+        "same_checkpoint_baseline.sha256",
+        "exactness_vs_same_checkpoint.accepted_token_ids",
+        "exactness_vs_same_checkpoint.prompts",
+        "exactness_vs_same_checkpoint.context_lengths",
+        "exactness_vs_same_checkpoint.batch_shapes",
+        "draft_acceptance.accepted",
+        "draft_acceptance.offered",
+        "output_tokens_per_target_scan",
+        "measured_speed.cold",
+        "measured_speed.warm",
+        "analytical_traffic_model.separate_from_measured",
+        "kernel_environment",
+        "runtime_patch_sha256_or_diff",
+        "long_context_exactness",
+        "concurrency_exactness",
+        "exact_binary_sha256",
+        "exact_command_flags",
+        "checkpoint_sha256",
+        "fixed_token_id_trace"
+      ],
+      "must_not_claim": [
+        "rejected drafts as output",
+        "short-context exactness as 128K proof",
+        "cloud/T4 speed as RX570 speed"
+      ],
+      "recommended_additional_fields": [
+        "batch_invariant_kernel_cost.measured",
+        "batch_invariant_kernel_cost.analytical_separate",
+        "runtime_binary_components[].sha256"
+      ]
+    }
+  },
+  "quant_manifest_minimum": {
+    "schema": "qwen4-boom.quant-manifest.v2",
+    "required": [
+      "status",
+      "candidate.path",
+      "candidate.sha256",
+      "candidate.size_bytes",
+      "package.mmproj_bytes",
+      "package.total_with_mmproj_bytes",
+      "package.budget_bytes",
+      "package.headroom_bytes",
+      "active_estimate",
+      "measured_quality",
+      "selection_split",
+      "limitations"
+    ],
+    "package_identity": "total_with_mmproj_bytes must equal candidate.size_bytes + package.mmproj_bytes; headroom must equal budget - total",
+    "quality_expectation": "heldout_ppl and paired teacher_kld are expected warnings if absent; task_results required in worker handoff even when manifest is compact",
+    "validation_tool": "runtime/boom_final/tools/validate_quant_manifest.py"
+  },
+  "runtime_manifest_minimum": {
+    "schema": "qwen4-boom.runtime-manifest.v1",
+    "fields": {
+      "binary": {
+        "path": "string",
+        "sha256": "string"
+      },
+      "source_revision": "string",
+      "local_patch_sha256": "string",
+      "environment": "object",
+      "backend": "object",
+      "guard": "object",
+      "telemetry": "object",
+      "measured": "object",
+      "analytical": "object",
+      "binary.components": "optional array of DLL/shared-library hashes for small launcher binaries"
+    },
+    "validation_tool": "runtime/boom_final/tools/validate_runtime_manifest.py"
+  },
+  "updated_utc": "2026-12-12T22:09:31Z",
+  "validation_tool": "runtime/boom_final/tools/validate_worker_handoff.py",
+  "validation_command": "python3 runtime/boom_final/tools/validate_worker_handoff.py <handoff.json>",
+  "validation_note": "Paths containing [] are validated against real arrays of objects; legacy duplicated literal keys such as runtime_binaries[].path are tolerated but not required.",
+  "expert_recipe_minimum": {
+    "schema": "qwen4-boom.expert-recipe.v1",
+    "purpose": "full or pilot per-layer/per-expert/projection compression recipe with actual packed byte costs and selection provenance",
+    "validation_tool": "runtime/boom_final/tools/validate_expert_recipe.py",
+    "full_model_requirement": "full_model true requires exactly 40 layers x 256 experts with gate/up/down projections"
+  },
+  "validation_rule": "Converted-candidate fields are mandatory only for INTEGRATE_CANDIDATE/NEEDS_RUNTIME or when output_gguf is present; pilot evidence still requires selection provenance, controls, normalization and overlap/cache/recipe fields.",
+  "coordinator_url": "https://app.devin.ai/sessions/b65086b29bd3431281d9f0fe5306f031",
+  "frozen_previous_integration": {
+    "pr55": "closed without merge",
+    "branch": "devin/boom-final-gpu",
+    "head": "5f767c56e7c689bf5b0d97101131a429f2e5fb88",
+    "status": "preserved read-only evidence base"
+  },
+  "handoff_notice": "coordinator b65086 explicitly notified all workers at safe checkpoints; no restart/reset requested. PR65 remains sole active integration line.",
+  "overnight_assignments_utc_20261212": {
+    "devin2_quality_compression": [
+      "paired reduced-forward BF16-vs-production quality matrix RU/PL/EN/code/math with explicit coverage gaps",
+      "vision/mmproj structural boundary",
+      "audit integration artifacts after publication",
+      "final machine-readable handoff by 06:00 UTC"
+    ],
+    "devin3_runtime": [
+      "maintain PR67 packed QSA branch/CI without writing integration",
+      "exact joint long-context memory ledger and reproduction manifest",
+      "CPU packed slowdown diagnostic only",
+      "final handoff by 06:00 UTC"
+    ],
+    "devin4_speed": [
+      "streamed-read fail-closed/fault injection and backend portability artifacts",
+      "one joint execution-cost ledger exact production fallback on cloud/Linux, non-target label",
+      "Windows/RX570 reproducible build/run interface requirements without owner-PC access",
+      "no packed sparse kernel after negative oracle"
+    ],
+    "coordinator": [
+      "integrate validated evidence into PR65",
+      "own CUDA/runtime diagnostic and depth/crosslayer negative screens",
+      "joint feasibility/final overnight report"
+    ]
+  },
+  "overnight_closed_not_to_repeat": [
+    "Devin2 H18-H23 quality/calibration/state-realignment lanes",
+    "representation-only expert compression as strict-traffic solution",
+    "untrained depth truncation and final affine/lowrank stitching",
+    "block-sparse expert deletion after oracle FAIL",
+    "packed QSA as persistent-state memory reduction"
+  ]
+}

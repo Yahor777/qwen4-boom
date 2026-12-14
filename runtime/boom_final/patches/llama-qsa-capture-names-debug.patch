@@ -1,0 +1,13 @@
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -1035,6 +1035,10 @@
+         v_cur = llama_mul_mat_hadamard(ctx0, v_cur, inp->self_v_rot[il]);
+     }
+ 
++    ggml_format_name(q_cur, "qsa_qcur-%d", il);
++    ggml_format_name(k_cur, "qsa_kcur-%d", il);
++    ggml_format_name(v_cur, "qsa_vcur-%d", il);
++
+     // these nodes are added to the graph together so that they are not reordered
+     // by doing so, the number of splits in the graph is reduced
+     // expand k later to enable rope fusion which directly writes into k-v cache

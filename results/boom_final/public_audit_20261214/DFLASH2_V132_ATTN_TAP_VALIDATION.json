@@ -1,0 +1,44 @@
+{
+  "schema": "qwen4boom.dflash2-attn-tap-validation.v1",
+  "created_utc": "2026-12-14T10:20:27Z",
+  "status": "MECHANISM_VALIDATED_SMALL_CPU_CONTROL__NOT_OWNER_SPEED_OR_QUALITY_PROOF",
+  "bug": "canonical v13 extracted hc_stream_mean target features for DFlash2; Betelgeuse/Sagittarius uses attention-mixed cur before the attention operator",
+  "fix": {
+    "pr65_commit": "6017923c",
+    "small_patch": "runtime/boom_final/patches/llama-v132-dflash2-attn-tap.patch",
+    "small_patch_sha256": "00981cd7025d63e2f188c25f65292ddf7272b1983c7311651679a51dc6c7d676",
+    "rollup_patch_sha256": "c94d34b55ea62bd611f7d311e6719fc05d5ded651eba438317355782bb996298",
+    "tree_manifest_sha256": "57e84430719e597d9de2fe45604125ba82ed3aed03ee8f082e74a178eccb598f",
+    "compile_validation": "CPU llama-server and llama-cli build PASS in /tmp/v132-cpu-build"
+  },
+  "positive_control": {
+    "target": "/home/ubuntu/models/TableFree-REAP66-noNextn.gguf",
+    "target_sha256": "661a855598b4135bd009ae67f482b12ae9105bea92efd048e02dd6170ef602e2",
+    "draft": "/home/ubuntu/models/Qwen4-35B-A3B-DFlash2-MXFP4-SagittariusA.gguf",
+    "draft_sha256": "98f618f2a6a0483f091bf52c821af20cecca4f6077b85152c9fc5141f96dff68",
+    "command": "llama-cli -m target -md draft --spec-type draft-dflash2 --spec-draft-n-max 7 --spec-draft-n-min 1 -c 512 -b 16 -ub 16 -t 8 -ngl 0 -ngld 0 -n 32 --temp 0 -p math_prompt -st",
+    "measurement": {
+      "draft_n": 37,
+      "draft_n_accepted": 25,
+      "acceptance_rate": 0.6756756757,
+      "generation_tok_s_cpu": 9.9,
+      "nospec_tok_s_cpu": 7.9,
+      "output_exact_match_to_nospec": true,
+      "final_answer": "42"
+    }
+  },
+  "negative_control": "same target/draft on canonical v13 wrong-feature runtime measured by speed lane: 1/15 accepted; that result is now classified as expected wrong-feature control, not DFlash2 evidence",
+  "boundaries": [
+    "CPU-only small-prompt mechanism validation",
+    "REAP66 target remains quality-degenerate overall",
+    "CPU numerical batching is not owner Vulkan batch-invariant evidence",
+    "speed on owner RX570 unmeasured",
+    "memory/strict gates unresolved"
+  ],
+  "next_required_measurements": [
+    "v13.2 Vulkan owner-shape warm nospec vs width7 accepted tok/s/rss/vram/read bytes",
+    "denseC quality-validated target control",
+    "exactness under batch-invariant Vulkan environment",
+    "MXFP4 backend placement/support audit"
+  ]
+}

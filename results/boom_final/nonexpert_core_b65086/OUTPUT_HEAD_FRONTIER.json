@@ -1,0 +1,150 @@
+{
+  "schema": "qwen4boom.output-head-frontier.v1",
+  "created_utc": "2026-12-13T07:35:25Z",
+  "status": "BOUNDED_CAPTURED_STATE_IMPLEMENTATION_ACCURATE_WEIGHT_SCREEN_NOT_RUNTIME_OR_BF16_NONINFERIORITY_PROOF",
+  "method": {
+    "teacher": "exact dequantized production Q5_K output head applied to real captured production-student hidden states; because input is teacher-forced, hidden states are independent of output-head weights within the evaluated sequences",
+    "student": "implementation-accurate ggml Q2_K/Q3_K/Q4_K dequantized output weight plus exact-Q5 high-frequency rows for tiered variants",
+    "data": "6120 train rows and 2040 heldout rows from mixed EN/RU/PL/math/code/tool-like corpus; document/disjoint heldout capture but compact sample",
+    "qlog_role": "token targets/alignment only after clipped uint16 qlog full-distribution mismatch was detected",
+    "frequency_split": "top rows by train target frequency; validation target mass in top4096 rows 0.6417, top8192 0.6701"
+  },
+  "baseline": {
+    "output_q5_bytes": 349634560,
+    "exact_validation_target_ppl": 7.440902233123779,
+    "dense_nonrouted_scan_bytes_per_token": 1777373696,
+    "total_logical_active_scan_bytes_per_token": 2209912448,
+    "output_share_of_dense_scan": 0.19671415233997028
+  },
+  "pareto_rows": [
+    {
+      "variant": "q2_K_uniform",
+      "bytes": 166871040,
+      "compression_ratio_vs_q5": 2.0952380952380953,
+      "validation_kld_mean": 0.15337693691253662,
+      "validation_kld_p50": 0.060562264174222946,
+      "validation_kld_p90": 0.4153015911579132,
+      "validation_target_ppl": 8.582377433776855,
+      "validation_top1_target_agreement": 0.5985293984413147,
+      "scan_reduction_bytes_per_token": 182763520,
+      "new_nonrouted_dense_scan_bytes_per_token": 1594610176,
+      "dense_scan_reduction_fraction": 0.10282785235952992,
+      "fraction_of_zero_overhead_70pct_rx570_dense_reduction_needed": 0.8729058305394771,
+      "weight_rel_l2": 0.3026603162288666
+    },
+    {
+      "variant": "q3_K_uniform",
+      "bytes": 218521600,
+      "compression_ratio_vs_q5": 1.6,
+      "validation_kld_mean": 0.04354413226246834,
+      "validation_kld_p50": 0.016753720119595528,
+      "validation_kld_p90": 0.11671343445777893,
+      "validation_target_ppl": 7.813204765319824,
+      "validation_top1_target_agreement": 0.6181372404098511,
+      "scan_reduction_bytes_per_token": 131112960,
+      "new_nonrouted_dense_scan_bytes_per_token": 1646260736,
+      "dense_scan_reduction_fraction": 0.07376780712748884,
+      "fraction_of_zero_overhead_70pct_rx570_dense_reduction_needed": 0.6262150523435379,
+      "weight_rel_l2": 0.1544927954673767
+    },
+    {
+      "variant": "q3_K_freqtier4096",
+      "bytes": 220684288,
+      "compression_ratio_vs_q5": 1.5843201306655779,
+      "validation_kld_mean": 0.01489854883402586,
+      "validation_kld_p50": 0.0017337864264845848,
+      "validation_kld_p90": 0.04850897192955017,
+      "validation_target_ppl": 7.593084335327148,
+      "validation_top1_target_agreement": 0.625,
+      "scan_reduction_bytes_per_token": 128950272,
+      "new_nonrouted_dense_scan_bytes_per_token": 1648423424,
+      "dense_scan_reduction_fraction": 0.07255101855631378,
+      "fraction_of_zero_overhead_70pct_rx570_dense_reduction_needed": 0.6158857318925105,
+      "weight_rel_l2": 0.1528901904821396
+    },
+    {
+      "variant": "q3_K_randtier4096",
+      "bytes": 220684288,
+      "compression_ratio_vs_q5": 1.5843201306655779,
+      "validation_kld_mean": 0.03803233802318573,
+      "validation_kld_p50": 0.015308302827179432,
+      "validation_kld_p90": 0.10235947370529175,
+      "validation_target_ppl": 7.768713474273682,
+      "validation_top1_target_agreement": 0.6181372404098511,
+      "scan_reduction_bytes_per_token": 128950272,
+      "new_nonrouted_dense_scan_bytes_per_token": 1648423424,
+      "dense_scan_reduction_fraction": 0.07255101855631378,
+      "fraction_of_zero_overhead_70pct_rx570_dense_reduction_needed": 0.6158857318925105,
+      "weight_rel_l2": 0.15321560204029083
+    },
+    {
+      "variant": "q3_K_freqtier8192",
+      "bytes": 222846976,
+      "compression_ratio_vs_q5": 1.5689446016983422,
+      "validation_kld_mean": 0.013621456921100616,
+      "validation_kld_p50": 0.0012995043070986867,
+      "validation_kld_p90": 0.045433174818754196,
+      "validation_target_ppl": 7.586459159851074,
+      "validation_top1_target_agreement": 0.625,
+      "scan_reduction_bytes_per_token": 126787584,
+      "new_nonrouted_dense_scan_bytes_per_token": 1650586112,
+      "dense_scan_reduction_fraction": 0.0713342299851387,
+      "fraction_of_zero_overhead_70pct_rx570_dense_reduction_needed": 0.6055564114414831,
+      "weight_rel_l2": 0.1513531655073166
+    },
+    {
+      "variant": "q3_K_freqtier16384",
+      "bytes": 227172352,
+      "compression_ratio_vs_q5": 1.5390717969059897,
+      "validation_kld_mean": 0.01215890608727932,
+      "validation_kld_p50": 0.0008552526705898345,
+      "validation_kld_p90": 0.041154250502586365,
+      "validation_target_ppl": 7.568976879119873,
+      "validation_top1_target_agreement": 0.6264705657958984,
+      "scan_reduction_bytes_per_token": 122462208,
+      "new_nonrouted_dense_scan_bytes_per_token": 1654911488,
+      "dense_scan_reduction_fraction": 0.06890065284278855,
+      "fraction_of_zero_overhead_70pct_rx570_dense_reduction_needed": 0.5848977705394283,
+      "weight_rel_l2": 0.1484065055847168
+    },
+    {
+      "variant": "q4_K_uniform",
+      "bytes": 286064640,
+      "compression_ratio_vs_q5": 1.2222222222222223,
+      "validation_kld_mean": 0.007767179049551487,
+      "validation_kld_p50": 0.003256955649703741,
+      "validation_kld_p90": 0.021371396258473396,
+      "validation_target_ppl": 7.477229118347168,
+      "validation_top1_target_agreement": 0.6264705657958984,
+      "scan_reduction_bytes_per_token": 63569920,
+      "new_nonrouted_dense_scan_bytes_per_token": 1713803776,
+      "dense_scan_reduction_fraction": 0.03576620951635823,
+      "fraction_of_zero_overhead_70pct_rx570_dense_reduction_needed": 0.303619419318079,
+      "weight_rel_l2": 0.07011967897415161
+    }
+  ],
+  "key_findings": [
+    "uniform Q2_K output head saves 182763520 B/token but validation KLD 0.1534: quality-insufficient",
+    "uniform Q3_K saves 131112960 B/token with validation KLD 0.0435",
+    "frequency-tiered Q3_K with exact-Q5 top4096 rows costs only 2162688 B more than uniform Q3_K yet reduces validation KLD to 0.0149 versus 0.0380 for random-tier control at equal bytes; frequency allocation effect is real in this bounded screen",
+    "larger frequency tiers show diminishing returns: H8192 KLD 0.01362 at 222846976 B; H16384 KLD 0.01216 at 227172352 B",
+    "uniform Q4_K has validation KLD 0.00777/PPL 7.477 vs exact 7.441 but saves only 63569920 B/token; Q3 frequency tiers dominate the byte/quality middle ground in this screen"
+  ],
+  "compute_memory_interpretation": {
+    "flops": "dense output GEMV FLOPs are unchanged in these variants unless runtime implements row skipping/sparse split; compression primarily reduces weight residency and memory-bandwidth scan, not arithmetic count",
+    "output_head_scan_at100tps": "Q5 output scan is 34.963456 GB/s decimal at 100 tok/s before dequant/kernel overheads; Q3 frequency H16384 scan would be 22.7172352 GB/s if implementation reads only those bytes",
+    "dense_scan_gap": "even ideal zero-overhead reduction of dense scan to 70% RX570 theoretical bandwidth requires 209373696 B/token; output Q3 H16384 supplies 122462208 B/token (58.5%) of that reduction, so additional dense-core restructuring remains mandatory"
+  },
+  "limitations": [
+    "no GGUF/runtime implementation or packed mixed-tier kernel exists",
+    "no broad BF16 teacher comparison or production end-to-end KLD/PPL yet",
+    "sample is small and implementation/logit capture noise remains unquantified for small differences",
+    "mixed-tier layout is not standard GGUF tensor layout",
+    "RX570/Vulkan performance unmeasured",
+    "strict NO_RELEASE_GO unchanged"
+  ],
+  "frequency_row_manifest": {
+    "path": "results/boom_final/nonexpert_core_b65086/OUTPUT_HEAD_FREQUENCY_ROWS.json",
+    "sha256": "8884e83d796f80f40a3291172e6f982d113652952553d4ee37c1ff65efa8b736"
+  }
+}

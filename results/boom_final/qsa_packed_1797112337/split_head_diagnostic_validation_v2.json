@@ -1,0 +1,42 @@
+{
+ "artifact": "split_head_diagnostic_validation_v2.json",
+ "scope": "cleaned v2: split-head-only runtime patch + streaming production-safe surgery (coordinator 15:59/16:01 review)",
+ "not_target_hardware_evidence": true,
+ "v1_scope_defect": "v1 patch (32859421...) contaminated with unrelated uncommitted CLA WIP hunks from working clone; NOT for integration; v2 regenerated against clean HEAD preimages in isolated worktree",
+ "runtime_v2": {
+  "patch": "split_head_runtime_v2.patch",
+  "patch_sha256": "1c2715f218e414cd1aba23a8bf66bd4ba0fecbc6fccc287d3c3513aa344e5a73",
+  "contents": "ONLY: LLM_TENSOR_OUTPUT_HI/LO enum+name+op-table entries, model.output_hi/output_lo fields, split tensor load validation (fail-closed), two mul_mat+concat output paths (2 call sites: main graph + MTP graph same construction)",
+  "cla_hunks": 0,
+  "preimage": "pinned clone HEAD 3a8cc8ecb (clean committed state)",
+  "apply_reverse": "PASS forward+reverse git apply --check on pristine copies",
+  "linux_compile": "PASS rc=0 clean worktree full configure+build (cmake, GGML_CUDA=OFF GGML_VULKAN=OFF)",
+  "vulkan_compile": "NOT TESTED - no vulkan backend on VM; compile-only not verified"
+ },
+ "surgery_streaming_v2": {
+  "path": "runtime/boom_final/tools/split_head_surgery.py",
+  "sha256": "358cb51ce441a154bead941b5af30eac608e7dbed5d2e4f104ea7a22c0273b42",
+  "memory_bound": "no full-file loads; 16MB copy chunks; lo conversion chunked 4096 rows/helper-call (~33MB f32 peak for 2048 embd); production 19GB input safe for owner RAM budget during surgery (offline one-time operation, not runtime)",
+  "equivalence": "dst output byte-IDENTICAL to v1 in-memory version on fixture (same dst sha256 ef4722be...)",
+  "production_input_not_modified": "tool reads src read-only, writes separate dst file"
+ },
+ "validation": {
+  "structural": "PASS 70 tensors, aligned offsets, non-output byte-preservation (embd sha equality) - same output as v1 since byte-identical",
+  "hi_byte_equality": "PASS hi_sha256 c9be0255... hash-verified",
+  "lo_reference_quant": "PASS quantize_row_q4_K_ref exact ggml reference, sha 67b6b8ef...",
+  "functional_v2_build": {
+   "split_model_greedy_8tok": "757672465751d66 IDENTICAL to baseline",
+   "baseline_regression": "757672465751d66 unchanged on standard model (no split path triggered)",
+   "logits_stats_from_v1_binary": "maxabs 0.0074 argmax-identical; hi-region 0.0037 < lo-region 0.0074 quant-noise ordering proves correct row mapping"
+  },
+  "fixture_output_hashes": {
+   "dst_sha256": "ef4722bebafd5dafcd9291f20c341b64695a32c3efa6fe153bcf77ed0c444dad",
+   "delta_bytes": -110528
+  }
+ },
+ "limitations": [
+  "fixture vocab128 split64/64 not production shape; production surgery run against real q5_K GGUF not yet performed (needs production file access)",
+  "Vulkan compile unverified",
+  "logits-vs-rowwise-reference indirect (no hidden-state extraction)"
+ ]
+}

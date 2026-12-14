@@ -1,0 +1,51 @@
+{
+ "schema": "qwen4-boom.package-component-ledger.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "critical_finding": "production fallback UD-Q3_K_XL = 30.87GB \u2014 EXCEEDS the 20GB complete package gate by 54% BEFORE adding mmproj vision (+0.90GB) or any runtime metadata",
+ "component_bytes": {
+  "routed_experts": {
+   "GB": 16.59,
+   "pct": 53.8,
+   "types": "IQ3_S/IQ4_XS/Q4_K mix"
+  },
+  "PLE_per_layer_token_embd": {
+   "GB": 11.52,
+   "pct": 37.3,
+   "type": "IQ4_NL single tensor",
+   "note": "second-largest component \u2014 bigger than half the expert payload; quality impact of its quantization never measured in program"
+  },
+  "attention": {
+   "GB": 1.32,
+   "pct": 4.3
+  },
+  "other": {
+   "GB": 0.58,
+   "pct": 1.9
+  },
+  "output_head": {
+   "GB": 0.42,
+   "pct": 1.4
+  },
+  "token_embd": {
+   "GB": 0.29,
+   "pct": 0.9
+  },
+  "shared_expert": {
+   "GB": 0.14,
+   "pct": 0.4
+  },
+  "mtp_blk40": {
+   "GB": 0.01,
+   "pct": 0.0,
+   "note": "near-empty \u2014 most blk40 tensors absent/skipped in this conversion"
+  }
+ },
+ "implications": [
+  "package gate arithmetic: even ZERO experts leaves PLE 11.52 + attention/dense/other 2.71 + mmproj 0.90 = 15.1GB of 20GB \u2014 experts must fit in ~5GB meaning ~3.3x below current q3 expert bytes",
+  "PLE precision is a major uns audited package lever: q4->q2 saves ~7GB package but quality cost unmeasured; PLE active-scan traffic cost also needs audit (per-token read volume of a 11.5GB tensor could itself break the traffic gate if scanned densely)",
+  "expert compression targets in prior quality work assumed wrong budget: true expert budget ~5GB not ~15-19GB \u2014 makes strict quality-preserving compression even more impossible than measured, strengthening the wall conclusion",
+  "mmproj vision exists upstream as separate artifact (mmproj-BF16 902MB) \u2014 vision evidence boundary revised: vision runtime POSSIBLE in principle if llama.cpp mtmd supports qwen4exp, but unverified and adds package bytes"
+ ],
+ "reproducibility": "gguf-reader tensor census of local UD-Q3_K_XL shards, exact n_bytes per tensor type"
+}

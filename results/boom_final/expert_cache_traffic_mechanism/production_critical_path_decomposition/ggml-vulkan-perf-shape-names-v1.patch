@@ -1,0 +1,26 @@
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -18889,8 +18889,13 @@
+     if (fusion_name) {
+         fusion_str = fusion_name + std::string(" ");
+     }
++    auto shape_suffix = [node]() {
++        std::stringstream ss;
++        ss << "(" << node->ne[0] << "," << node->ne[1] << "," << node->ne[2] << "," << node->ne[3] << ")";
++        return ss.str();
++    };
+     if (node->op == GGML_OP_UNARY) {
+-        return fusion_str + ggml_unary_op_name(ggml_get_unary_op(node));
++        return fusion_str + ggml_unary_op_name(ggml_get_unary_op(node)) + shape_suffix();
+     }
+     if (node->op == GGML_OP_MUL_MAT || node->op == GGML_OP_MUL_MAT_ID) {
+         const uint64_t m     = node->ne[0];
+@@ -18952,7 +18957,7 @@
+             " (" << node->src[0]->ne[0] << "," << node->src[0]->ne[1] << "," << node->src[0]->ne[2] << "," << node->src[0]->ne[3] << ")";
+         return name.str();
+     }
+-    return fusion_str + ggml_op_name(node->op);
++    return fusion_str + ggml_op_name(node->op) + shape_suffix();
+ }
+ 
+ ggml_backend_vk_buffer_context::~ggml_backend_vk_buffer_context() {

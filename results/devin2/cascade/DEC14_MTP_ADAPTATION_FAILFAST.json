@@ -1,0 +1,31 @@
+{
+ "schema": "qwen4-boom.mtp-draft-adaptation-failfast.v1",
+ "date": "2026-12-14",
+ "worker": "devin2",
+ "lane": "trainable MTP draft adaptation/correction \u2014 fail-fast analysis before any training",
+ "data_availability_verdict": {
+  "paired_draft_target_logits_available": false,
+  "inventory": "existing captures (capture_student 9 docs, capture/capture_big) contain ONLY per-layer MoE gate inputs x_blk, routing logits and selected expert ids. No final trunk hidden states, no draft logits, no token ids, no per-token acceptance decisions in any devin2 artifact. blk40 quant agreement screen used layer39 surrogate inputs \u2014 not exact MTP inputs.",
+  "conclusion": "draft error structure (target-in-top2/top5, domain-systematic vs diffuse) CANNOT be measured from existing local data; guessing is explicitly disallowed"
+ },
+ "ceiling_arithmetic": {
+  "width1_current_acceptance": 0.79,
+  "perfect_width1_gain": "+11-12% scan/byte amortization (coordinator oracle, accepted)",
+  "oracle_adapter_bound": "even a PERFECT draft correction caps at the same +11-12%; realistic small residual/logit adapters recover a fraction \u2014 plausibly +3-6% (inference, labeled as inference)",
+  "width2_note": "width2 frontier improvement is the real prize but compounds: token2 acceptance is conditional on token1 acceptance, so width2 economics stay fragile unless first-token acceptance is driven very high (>=90%); a small adapter raising 79->85% changes width2 little (inference, labeled as inference)"
+ },
+ "smallest_exact_instrumentation": {
+  "option_A_recommended": {
+   "what": "patch integration-runtime speculative-decode acceptance path in coordinator's EXISTING acceptance probe harness to log per-position tuples (position, draft_top5_token_ids, trunk_argmax_id, accepted_flag, case_id). The harness already computes all three quantities at every verification step \u2014 logging is ~20 lines, zero methodological risk",
+   "cost": "small patch + rerun existing 4-case probe \u2014 minutes on T4, no new artifacts, no retraining",
+   "yields": "exact answers to all three assigned questions: (1) target-in-draft-top2/top5 frequency when not accepted, (2) domain/systematic breakdown per case, (3) upper bound on adapter recoverable acceptance = fraction of failures where target in top-k for small k"
+  },
+  "option_B_devin2_offline": {
+   "what": "patch capture hook for output-input hidden states + tokenize calib text for ids + python replication of MTP draft forward (eh_proj/enorm/attention/hc_inject/MoE chain) from dequantized q2 draft tensors",
+   "cost": "19GB integrated artifact transfer (deleted for disk, bit-reproducible only by coordinator), capture patch + compile ~15min, capture run ~20min, forward replication 30-60min with HIGH subtle-mismatch risk (rotary/hc_inject exact ordering unvalidated)",
+   "verdict": "strictly worse than A in cost, exactness and risk"
+  }
+ },
+ "recommendation": "implement option A logging in coordinator harness (one probe rerun). Do NOT start adapter training unless measurement shows target-in-draft-top5 covering a large share (>=half) of the 21pp failure mass; even then validate document-disjointly and measure end-to-end accepted tok/s and bytes/accepted before integration. If failures are diffuse (target rarely in top5), kill lane decisively \u2014 no small adapter can fix a draft whose errors are high-rank.",
+ "status": "FAIL-FAST ANALYSIS COMPLETE \u2014 awaiting coordinator decision on option A instrumentation; no training started, no artifacts built"
+}

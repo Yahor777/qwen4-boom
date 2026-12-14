@@ -1,0 +1,90 @@
+{
+  "schema": "qwen4boom.stream-stats-hash-measurement-correction.v1",
+  "status": "MEASUREMENT_METHODOLOGY_CORRECTED__NOHASH_PATCH_VALIDATED",
+  "finding": "LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH was referenced by prior harnesses but had no implementation in the v9 runtime source. Whenever LLAMA_BOOM_EXPERT_STREAM_STATS_JSON was enabled, the runtime byte-by-byte FNV-hashed every streamed expert upload on the strict two-core CPU path. This made stream-stats diagnostics much slower than production and inflated CPU/overhead attribution.",
+  "patch": {
+    "path": "results/boom_final/stream_stats_nohash_fix.patch",
+    "sha256": "80c8730722a8cebd767a966741416c3bf9cd1a1d8f8d35d547b3512acfcceb3f",
+    "validation": "git apply exact and git apply -R exact; llama-server rebuild exit0"
+  },
+  "measurement_shape": "denseC noNextn, Linux/T4 Vulkan, c1024, cache3072MiB, strict taskset t2, b2/ub2, parallel-read, math+code n48 greedy nospec",
+  "densec_weighted_accepted_decode_tps": {
+    "stats_with_unconditional_hash_prior_behavior": 3.8305981798274313,
+    "stats_with_nohash_patch": 6.361865282996312,
+    "no_stats_production_shape": 6.361165087142992,
+    "nohash_over_no_stats_ratio": 1.000110073523282,
+    "unconditional_hash_over_no_stats_ratio": 0.6021849971430121
+  },
+  "no_stats_rows": [
+    {
+      "case": "math",
+      "repeat": 0,
+      "accepted_output_tokens": 48,
+      "accepted_decode_tps_server": 6.2839735502316625,
+      "accepted_end_to_end_tps": 4.3633655458011535,
+      "read_bytes_per_accepted_output": 125519093.33333333,
+      "disk_read_bytes_per_accepted_output": 125519093.33333333,
+      "target_decode_batches": 56.0,
+      "draft_tokens": 0.0,
+      "accepted_draft_tokens": 0.0
+    },
+    {
+      "case": "code",
+      "repeat": 0,
+      "accepted_output_tokens": 48,
+      "accepted_decode_tps_server": 6.4402766313489055,
+      "accepted_end_to_end_tps": 4.81343554866601,
+      "read_bytes_per_accepted_output": 104975466.66666667,
+      "disk_read_bytes_per_accepted_output": 104975466.66666667,
+      "target_decode_batches": 54.0,
+      "draft_tokens": 0.0,
+      "accepted_draft_tokens": 0.0
+    }
+  ],
+  "stats_nohash_rows": [
+    {
+      "case": "math",
+      "repeat": 0,
+      "accepted_output_tokens": 48,
+      "accepted_decode_tps_server": 6.073969560554629,
+      "accepted_end_to_end_tps": 4.242308141430398,
+      "read_bytes_per_accepted_output": 125519093.33333333,
+      "disk_read_bytes_per_accepted_output": 125519093.33333333,
+      "target_decode_batches": 56.0,
+      "draft_tokens": 0.0,
+      "accepted_draft_tokens": 0.0
+    },
+    {
+      "case": "code",
+      "repeat": 0,
+      "accepted_output_tokens": 48,
+      "accepted_decode_tps_server": 6.678410465959655,
+      "accepted_end_to_end_tps": 4.999808294849339,
+      "read_bytes_per_accepted_output": 104975466.66666667,
+      "disk_read_bytes_per_accepted_output": 104975466.66666667,
+      "target_decode_batches": 54.0,
+      "draft_tokens": 0.0,
+      "accepted_draft_tokens": 0.0
+    }
+  ],
+  "resource_no_stats": {
+    "max_process_vram_mib": 4621.0,
+    "memory_final": {
+      "VmHWM": 1032290304,
+      "VmRSS": 1032290304,
+      "RssAnon": 394010624,
+      "RssFile": 638279680,
+      "VmSwap": 0
+    },
+    "read_bytes_per_output": [
+      125519093.33333333,
+      104975466.66666667
+    ]
+  },
+  "interpretation": "Production-shaped no-stats denseC cache3072 is about 6.36 accepted tok/s on this Linux/T4 VM. The nohash diagnostic preserves traffic counters while coming within about 2% of that production-shaped speed. Prior stream-stats comparisons remain useful as same-instrumentation relative controls, but their absolute speeds, CPU use, MTP economics, host-tier economics, and vkperf overhead split must not be treated as production values.",
+  "limitations": [
+    "Linux/T4 diagnostic only, not RX570 evidence",
+    "two prompts only",
+    "hashing is diagnostic instrumentation, not a production model/runtime defect when stats output is disabled"
+  ]
+}

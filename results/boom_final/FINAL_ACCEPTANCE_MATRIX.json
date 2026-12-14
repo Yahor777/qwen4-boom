@@ -1,0 +1,238 @@
+{
+ "schema": "qwen4boom.final-acceptance-matrix.v1",
+ "created_utc": "2026-12-12T14:16:30Z",
+ "status": "NO_RELEASE_GO",
+ "profiles": {
+  "final_acceptance": "strict original simultaneous gates",
+  "development_diagnostic": "relaxed local development envelope only, not final success"
+ },
+ "gates": [
+  {
+   "gate": "model_identity",
+   "requirement": "Qwen4-35B-A3B derivative only",
+   "status": "PASS_PARTIAL",
+   "evidence": "ready_profile.json base_model; all candidates derive from Qwen4-35B-A3B",
+   "gap": "none for identity"
+  },
+  {
+   "gate": "package_bytes",
+   "requirement": "<=20,000,000,000 B complete incl vision/MTP/adapters",
+   "status": "PASS_FOR_FALLBACK_ONLY",
+   "best": "hybrid fallback 19,761,910,616 B with mmproj; densemix2 19,819,939,520 B",
+   "evidence": "canonical quant manifests",
+   "gap": "package gate alone passes, but joint profile fails"
+  },
+  {
+   "gate": "ram",
+   "requirement": "<=2 GiB attributable incl file-backed resident/cache",
+   "status": "MEASURED_ARITHMETIC_FAIL_LONG_CONTEXT",
+   "best": "streamed lazy-PLE RX570 32-token diagnostic: peak RSS 853,991,424 B; exact post-request RSS 726,544,384 B decomposed into 627,843,072 B resident private + 98,619,392 B resident mapped/image with zero unclassified; 19.15 GB model-file mapping only 64,753,664 B resident after 32 tokens, increasing by only 491,520 B from post-load; batched Windows attribution scanner mechanics separately synthetic-validated with exact 32 MiB target file match and 8 MiB touched resident control, zero query errors",
+   "evidence": "file_backed_attribution_1797095900/windows_live_llama_fileattrib_32tok.json, windows_live_llama_guard_32tok.json, and windows_attribution_synthetic_validation.json; results/boom_final/qsa_packed_1797112337/concurrency_memory_ledger.json production extrapolation",
+   "gap": "long-context/concurrent RAM is arithmetically impossible for the current dense attention-KV layout: attention KV alone 20,480B/token/seq f16 or 15,680B q8K/f16V, so even 128Kx1 exceeds 2GiB 1.7-2.0x before weights/compute and 128Kx10 exceeds 17.4-20.3x; short 32-token streamed diagnostics remain useful but cannot satisfy gate",
+   "best_measured": "32-token streamed lazy-PLE RX570 diagnostic: exact attributed resident sum 726,462,464 B (692.8 MiB) = resident private 627,843,072 B + resident file-backed 98,619,392 B, zero unclassified; 19.15 GB target model mapping only 64,753,664 B resident; guard peak RSS 853,991,424 B"
+  },
+  {
+   "gate": "vram",
+   "requirement": "<=3 GiB",
+   "status": "PARTIAL_MEASURED",
+   "best": "streamed lazy diagnostic device model+context+compute 2,932,597,604 B = 2.731 GiB with 1 GiB MoE cache; prior Vulkan cache0 process dedicated 2.904 GiB",
+   "evidence": "windows_streaming_rx570_20261212/SUMMARY.json lazy_ple_memory_breakthrough.memory_report",
+   "gap": "about 269 MiB nominal margin before unknown driver/runtime allocations; exact system-wide/device attribution and long-context/parallel memory unproven"
+  },
+  {
+   "gate": "cpu",
+   "requirement": "<=2 physical cores, SMT reported",
+   "status": "PARTIAL_MEASURED",
+   "best": "CPU topology measured: logical processors 0-3 exactly two physical cores with both SMT siblings; prior benchmarks used logical 0-3",
+   "evidence": "windows_hardware_topology_probes_20261212.json",
+   "gap": "affinity enforcement under all runtimes still needs validation; physical topology itself now confirmed"
+  },
+  {
+   "gate": "ssd",
+   "requirement": "<=100 MB/s physical SSD traffic",
+   "status": "MEASURED_FAIL",
+   "best": "measured RX570 streamed warm request: 6.844 GB physical/system-wide read integral for one 32-token request; independent attribution run: about 8.583 GB physical read integral for load plus 32 generated tokens; system cache decreased rather than increased, confirming direct-I/O disk traffic is real demand",
+   "evidence": "windows_streaming_rx570_20261212/SUMMARY.json warm_server_pdh_measurement and parallel2_measurement",
+   "gap": "no measured quality-preserving mechanism closes the roughly 100x strict routed-traffic gap: cache oracle misses 98.4 MB/token at 1 GiB; topK is catastrophic downstream; broad width costs +34/+94% teacher-KLD for only 1.14/1.33x; current-layout direct-I/O H7 reads about 92.3% of full expert bytes; correction/re-encoding classes are null; cross-expert sharing and trained low-rank/shared bases are information-theoretically rejected"
+  },
+  {
+   "gate": "speed",
+   "requirement": ">=100 accepted output tok/s single request",
+   "status": "MEASURED_FAIL",
+   "best": "streamed RX570 warm generation 2.22-2.34 tok/s; two concurrent aggregate 1.98 tok/s; prior non-streamed fallback around 5 tok/s diagnostic",
+   "evidence": "windows_streaming_rx570_20261212/SUMMARY.json warm_server_pdh_measurement and parallel2_measurement",
+   "gap": "about 45x below 100 tok/s even before strict simultaneous enforcement; disk traffic, not cache policy alone, is the measured bottleneck"
+  },
+  {
+   "gate": "quality",
+   "requirement": "near/noninferior BF16 teacher",
+   "status": "MEASURED_FAIL_OR_UNPROVEN",
+   "best": "BF16 PPL 5.4098; hybrid fallback PPL 5.8641 KLD 0.217780; independent same-runtime replication must be split: 4doc active hybrid mean KLD 0.2533 vs UD-Q3 0.0586, full6 active 0.2013 vs UD-Q3 0.0513",
+   "evidence": "CANONICAL_TEACHER_EVAL_MANIFEST.json; quant manifests",
+   "gap": "quality gap remains. UD-Q3 is about 30.87GB and therefore not a same-size control; paired same-runtime/docs numbers show active candidate worse, but absolute harmful-quality magnitude and BF16 noninferiority remain unestablished. Every tested traffic-reduction mechanism either fails quality or is structurally insufficient"
+  },
+  {
+   "gate": "context128k_1m",
+   "requirement": "128K-1M measured",
+   "status": "UNVERIFIED",
+   "best": "production allocation-time logical persistent state: 3023.4 MiB for one 128K context pool before weights/runtime; corrected projections: 3591.2 MiB if 128K total cells shared across 10 slots plus fixed recurrent state, 30234.0 MiB if ten independent populated 128K windows are required, 24313.4 MiB for 1M total cells shared across 10 slots",
+   "evidence": "coordinator_cuda_b65086/REAL_MEMORY_SCALING.json owner_morning_allocation_correction",
+   "gap": "allocation-time tiny-prompt measurements are logical allocated capacity, not populated-resident/GPU-placement proof, but even shared-context logical state exceeds strict RAM before weights/runtime; requires compressed memory/attention layout"
+  },
+  {
+   "gate": "parallel10",
+   "requirement": "10 active concurrent requests measured",
+   "status": "MEASURED_FAIL_OR_UNPROVEN",
+   "best": "10/10 short isolation requests completed in prior fallback; new streamed parallel2 measured 48/48 tokens but aggregate only 1.977 tok/s and 218.8 MB read/output token",
+   "evidence": "windows_streaming_rx570_20261212/parallel2_results.json",
+   "gap": "no traffic amortization measured at 2 concurrent requests in disk-saturated streaming layout; logical state correction: 3591.2 MiB for shared 128K total cells across 10 slots versus 30234.0 MiB for independent 128K windows, both before weights/runtime and with residency/placement unverified"
+  },
+  {
+   "gate": "vision",
+   "requirement": "functional vision and quality near teacher",
+   "status": "FUNCTIONAL_SMOKE_PASS_NOT_QUALITY_PROOF",
+   "best": "controlled Linux CPU synthetic eval PASS 6/6 with exact model/mmproj hashes; prior real synthetic image request also passed on Windows/RX570",
+   "evidence": "ready_profile.json; eval_vision_controlled.py",
+   "gap": "synthetic smoke only; no broad vision benchmark, no BF16 teacher comparison, no strict-resource vision run"
+  },
+  {
+   "gate": "offline",
+   "requirement": "offline package/download then run offline",
+   "status": "PARTIAL",
+   "best": "release boom-final-20261212-c exists publicly; manifest hash and asset metadata match; already present Windows E: fallback model+mmproj exactly match release SHA256",
+   "evidence": "results/boom_final/release_asset_verification_boom_final_20261212_c.json",
+   "gap": "full clean-directory offline assembly validation incomplete; runtime strict gates unaffected"
+  },
+  {
+   "gate": "exact_mtp",
+   "requirement": "if acceleration/MTP used, exact token IDs vs same checkpoint",
+   "status": "SMALL_CPU_EXACT_PASS_NOT_FULL_PROOF",
+   "best": "integrated and external reduced-vocab MTP exact token/content 3/3 in controlled fixedsplit/exactfull CPU runtime; rv32/rv64 nmax2/nmax3 pass",
+   "evidence": "kernel_invariance/decision.json",
+   "gap": "default kernels, long context, 10 concurrency, RX570/Vulkan and fast batch-invariant matmul unproven"
+  }
+ ],
+ "summary": "NO_RELEASE_GO: owner math-first grid exactly reproduced; arithmetic survivors exist only with quality-unproven ring/one-owner-KV/compact-expert assumptions, while independent weight-streaming and long-context memory walls make the current 35B q4-class package bounded NO-GO. No quality-backed strict candidate exists; fallback preserved.",
+ "boundary": "This matrix is a coordinated evidence index. PARTIAL means some measurement exists but the simultaneous original acceptance profile is not proven.",
+ "updated_utc": "2026-12-13T09:58:29Z",
+ "latest_measured_pivots": {
+  "external_reduced_vocab_mtp": "exact correctness fixed; speed benefit modest and language-dependent",
+  "h7_progressive_width": "local positive at k320/k384 but requires custom kernel",
+  "lazy_expert_graph": "diagnostic infrastructure integrated; graph execution unproven",
+  "fixed_split_attention": "correctness infrastructure validated; speed inconclusive",
+  "windows_live_file_backed_attribution": "32-token exact scan: RSS 690 MiB after request, model-file resident 61.8 MiB and almost flat after load, zero unclassified; direct-I/O system cache did not grow, but physical reads were 8.58 GB for load+32 tokens",
+  "topk_reduction": "REJECTED downstream: top4 halves traffic only to 216 MB/token but costs KLD 0.150/+10.5% PPL; top1 is x38 PPL. Last proportional traffic lever falsified.",
+  "structural_expert_sharing": "dead end for existing weights: experts are nearly orthogonal/random-like, mean expert 0.39% energy, no clustering/merging structure to exploit",
+  "packed_reencoding": "fast rejected: exact re-encodable superblock gain only 2.1% local improvement, correction direction closed across tested classes",
+  "capture_type_inventory": "negative control pass: all devin2 consumed capture records are F32 with zero malformed rows; BF16 parser defect never triggered",
+  "h7_current_layout_directio": "rejected as traffic reducer: current fused q3_K layout amplifies scattered sub-row reads; probed 512-byte alignment is a useful primitive but k320 still reads about 92.3% of full expert bytes in the measured pattern",
+  "private_commit_residency": "strict semantics integrated: private commit is not resident RAM and not proof of VRAM; measured 32-token resident candidate is 692.8 MiB but driver-backed commit/cache ownership remain unresolved",
+  "trained_shared_basis_h14": "final rejection: independent truncated-SVD capacity bound already catastrophic (r64 68% weight error vs q3 2.3%); trained r64 validation mixture 0.906 vs q3 floor 0.199. Quality track wrapped as measured program wall",
+  "fallback_scripts": "start.ps1 now defaults to guarded direct-I/O streamed experts (parallel1/ctx512/cache1024) instead of unsafe mmap; build.ps1 uses current combined patch. PowerShell syntax PASS for both, but no full Windows rerun performed"
+ },
+ "research_update_b65086_sparse_attention": {
+  "created_utc": "2026-12-13T02:37:38Z",
+  "effect_on_gate_status": "none; all strict gate statuses unchanged",
+  "summary": "top64 sparse indexer is a measured retrieval research lead through ctx32K but not quality-preserving and not gate-context evidence; dose-response KLD/traffic tradeoff unfavorable; q8 K+V is a compatible short-context component smoke; hypothetical frontier remains blocked by quality, implementation, memory bandwidth, 1M and concurrency."
+ },
+ "research_update_b65086_indexer_compression": {
+  "updated_utc": "2026-12-13T02:55:38Z",
+  "status": "RESEARCH_LEAD_NOT_GATE_PASS",
+  "operator_positive": "q8 indexer-key retrieval recall 0.995; one-level IVF recall/scan examples 0.961@0.178 and 0.981@0.215 in offline captures",
+  "quality_negative": "exact flat indexer mass 50.7% vs deployable shared-pool oracle64 54.5% (not the unattainable per-head oracle 71.9%); structural shared-selection loss dominates, top16 hard needle NLL 0.192 vs 0.000573 baseline",
+  "compression_negative": "PQ direct recall insufficient (0.702@16B/row, 0.834@32B/row); PCA32 only candidate-generation upper bound 95% at top64",
+  "gate_effect": "does not change any strict gate status; no downstream BF16 noninferiority, no long-context scaling, no runtime implementation or target measurement",
+  "headweight_negative": "positive head-weight search gain only +0.0029 mean test mass, inconsistent across layers"
+ },
+ "research_update_b65086_cache_compression": {
+  "updated_utc": "2026-12-13T03:46:40Z",
+  "status": "MATERIAL_QUALITY_COST_MEASURED; TYPE_RANKING_UNPROVEN; NO_FALLBACK_CHANGE",
+  "same_binary_f16_control_mean_kld": 0.0,
+  "examples_ctx2048": {
+   "q8k_f16v_mean_kld": 0.03254040330648422,
+   "q8kv_mean_kld": 0.035528719425201416,
+   "q4kv_mean_kld": 0.042433276772499084
+  },
+  "methodology_audit": "results/devin2/cascade/CACHE_QUANT_METHODOLOGY_AUDIT.json: cross-type differences are below/near corpus-chunk noise; cache cost is material relative to weight-quantization quality budget; ctx128K regime untested",
+  "runtime_boundary": "attention K and indexer raw/pool state share one type_k in pinned runtime; quantized V requires flash attention; recurrent SSM state remains hardcoded F32",
+  "memory_floor": "production recurrent+conv state about 63.1 MiB per sequence before weights/runtime/vision; cache compression alone cannot satisfy 10x128K memory gates",
+  "fallback": "keep conservative q8_0 K/f16 V diagnostic default as memory/uncertain-quality-risk tradeoff; do not describe as lossless or strict improvement",
+  "three_chunk_followup": {
+   "artifact": "results/boom_final/indexer_topk_ablation_b65086/CACHE3C_RANKING_SCREEN.json",
+   "q8k_f16v_mean_kld": 0.02788119576871395,
+   "q8kv_mean_kld": 0.028356239199638367,
+   "q5kv_mean_kld": 0.03276434540748596,
+   "q5kv_ppl": 4.2607,
+   "q8k_f16v_ppl": 4.2801,
+   "q8kv_ppl": 4.2859,
+   "conclusion": "Absolute cache quantization cost remains nonzero in every chunk; q5 is not a validated improvement despite smaller bytes; q8KV versus q8K/f16V unresolved. No fallback quality claim changes."
+  }
+ },
+ "integration_validation_b65086": {
+  "created_utc": "2026-12-13T04:12:21Z",
+  "runtime_patch_reproducibility": "PASS fresh pinned clone apply/check, CPU AVX2 compile of production tools and QSA tests, production model 8-token smoke; not Windows/RX570 proof",
+  "release_download_path": "PASS manifest hash matches download.ps1, all 14 asset URLs HTTP 200, local model/mmproj hashes match manifest; asset byte identity enforced after download by script",
+  "guard_tests": "PASS 30/30 pytest bounded-runtime/file-attribution/resident-streaming tests on Linux including non-Windows fail-closed controls",
+  "artifacts": [
+   "results/boom_final/patch_reproducibility_b65086/PATCH_REPRODUCIBILITY_VERIFY.json",
+   "results/boom_final/patch_reproducibility_b65086/RELEASE_DOWNLOAD_VERIFY.json"
+  ],
+  "strict_gate_effect": "NONE: these validations reduce packaging/reproducibility risk but do not change any strict gate status"
+ },
+ "canonical_cache_runtime_validation_b65086": {
+  "created_utc": "2026-12-13T04:32:08Z",
+  "artifact": "results/boom_final/indexer_topk_ablation_b65086/CANONICAL_CACHE_RUNTIME_VALIDATION.json",
+  "same_binary_zero_control": "bitwise-identical saved logits; mean KLD 0.0",
+  "canonical_q8k_f16v_mean_kld": 0.026504049077630043,
+  "canonical_q8kv_mean_kld": 0.025489522144198418,
+  "legacy_vs_canonical_f16_mean_kld": 0.029123470187187195,
+  "conclusion": "cache quantization is not production-lossless and carries unquantified quality risk; absolute KLD is not calibrated harmful-quality evidence and type rankings remain unresolved. start.ps1 conservative q8K/f16V default unchanged.",
+  "strict_gate_effect": "NONE"
+ },
+ "devin4_runtime_batchinvariance_final": {
+  "created_utc": "2026-12-13T05:52:37Z",
+  "worker_commit": "6971b21",
+  "handoff_artifact": "results/boom_final/pr65_runtime_integration_20261212/accelerator_runtime_handoff.json",
+  "integration_audit": "results/boom_final/pr65_runtime_integration_20261212/BATCH_INVARIANCE_INTEGRATION_AUDIT.json",
+  "bounded_positive": "CPU reference-compatible batch invariance PASS; Vulkan fixed split4 ub8/ub32 bitwise PASS for long136/EN/code/RU/math on non-target T4",
+  "bounded_negative": "tiny ub1-vs-ub4 incremental/prefill FAIL unresolved",
+  "cost_signal": "T4 TTFT/prefill mean 20.213s to 16.113s (1.254x) with identical bytes/content; no decode traffic reduction or decode claim",
+  "integration_decision": "diagnostic optional patches copied; canonical build/start unchanged; original v10 strict-apply mismatch corrected in separate compat patch",
+  "strict_gate_effect": "NONE: cloud/T4 only, no RX570 evidence, speed/SSD/memory/context/concurrency unchanged"
+ },
+ "owner_morning_audit": {
+  "updated_utc": "2026-12-13T06:59:01Z",
+  "active_placement_exact": "total logical active 2209912448 B/token; nonrouted Vulkan0 resident dense/output/router/PLE projection 1777373696 B/token; routed experts logical active 432537600 B/token; embedding row 1152 B/token",
+  "conditional_expert_floor": "125.83MB/token at ideal 1bpw is conditional on all-320 full routed expert reads/token, not universal information-theoretic lower bound",
+  "physical_layout": "research-frontier .911MB/token is logical not physical; independent 4KiB-aligned q8 pool-layer records cost 1310720 B/token for top64x10 layers; P0-invalidated cold-pager prototype numbers must not be used; corrected equal-capacity semantic replay is 2218671/620996 B/token for cache640/2560, not physical measurement",
+  "ple_exact": "16 row lookups/token by production runtime formula",
+  "decision": "NO_RELEASE_GO unchanged"
+ },
+ "owner_p0_cold_pager_audit": "COLD_PAGER_P0_AUDIT.json confirms owner audit: prior cache-byte reductions rejected; corrected payload-delivering pager required before any physical traffic claim; NO_RELEASE_GO unchanged.",
+ "owner_morning_research_updates": {
+  "output_head_frontier": "downstream-falsified for implementable uniform q3: independent GGUF-surgery paired eval adds +0.03499 mean KLD over q5 baseline, positive all 4 docs, FAIL <0.01; tiered hot/cold local improvements remain implementability/capture-identity blocked and cannot rescue integration claim",
+  "student_rollout": "corrected rerun is now a bounded positive research signal, not closure: fixed bank16+routing+nonzero-residual at matched step500 val 0.2787 vs dense8192 0.3561 (worker interim; machine-readable final pending), reversing earlier parity; still high absolute error/no downstream KLD/no universal capacity conclusion",
+  "q45_rowfast": "superseded/invalidated as integration evidence after dispatch correction; corrected generic dense q4.5 compute-only optimistic upper bound only 57.6 tok/s on cloud T4 before experts/state/PLE/RX570, custom non-GGUF layout",
+  "cold_pager_corrected_payload": "production decode replay remains negative after Astra-cross-validated divisor correction: 512 pools x10 layers x4352B =22.3MB/token inherent demand; small caches thrash at 23.59296MB/position, 57MB cache reaches 1.747MB/position (1.75x strict budget) but costs about570MB RAM at10 concurrent before writes; no cache size satisfies RAM+disk",
+  "qkv_gate_quantization": "uniform q3 arithmetic saving 100.27MB/token but local validation relL2 0.0701 upstream of recurrence; tier evidence invalid for decisions due non-byte-matched rows/fused-tensor implementability; downstream GGUF-surgery required before any value claim",
+  "production_vulkan_perf": "non-target Linux/T4 production runtime decomposition: bounded streaming 2.25 tok/s at ~0.55GiB RSS/3GiB VRAM; hostcache 13.6 tok/s but ~13.9GiB file-backed RSS; expert logical traffic 166.8MiB/token; strict gates remain unmet",
+  "ring_indexer_surgery": "measured architectural negative: expansion consumes indexer cell IDs destroyed by eviction; no cheap sentinel/layout fix; no memory-saving claim unless major position-based redesign is later proven bitwise",
+  "ssm_out_quantization": "naive uniform compression negative locally: q5 saves only 33.42MB/token at mean validation relL2 0.0438, q4 saves 64.88MB at 0.0836; no downstream evidence and not counted in candidates",
+  "ple_lookup_exactness": "production header confirms 16 PLE row lookups/token ((3-1)*8), flat packed table 3.232GB; lookup count independent of ctx/sequence and scales with n_tokens",
+  "production_concurrency_memory": "attention KV alone makes strict RAM gate arithmetically failed: 20,480B/token/seq f16 or 15,680B q8K/f16V; 128Kx1 is 1.7-2.0x over 2GiB before weights, 128Kx10 17.4-20.3x over",
+  "pr65_independent_audit": "no factual contradictions in items15-23; medium findings corrected: ring opportunity staleness removed, RAM strengthened to arithmetic fail, PLE/concurrency integrated, minor unit/provenance notes fixed",
+  "router_compression": "closed as naive integration lever: q8/q6/q4 lose top8 fidelity locally; BF16 tensor recast is bit-exact as stored weights and saves 41,943,040B but standard BF16 runtime kernel changes routing materially (layer10/30 ordered exact top8 only 39.0/21.1%, routing-vector relL2 8.93/13.87%)",
+  "scale_unary_fusion": "bounded positive non-default backend candidate: exact on bounded controls, Linux/T4 GPU-kernel median -603.854us/token (23.897->23.293ms); not RX570, not canonical, requires clean rebuild/broader validation",
+  "cold_pager_correction_provenance": "production_pager_replay_verdict.json per-position 137/10.2MB values are superseded as wrong by 5.64x divisor bug; production_pager_correction_v2.json is authoritative"
+ },
+ "owner_math_first_gate_20261213": {
+  "solver": "runtime/boom_final/tools/joint_constraint_solver.py + results/boom_final/JOINT_CONSTRAINT_SOLVER_MANIFEST.json",
+  "exact_reproduction": "155520 total; 2986 memory-primary; 2557 ideal scan; 155 at 70%/2ms; 15 at 60%/2ms; 0 at 70%/8ms; 0 for 10x1Mi even ideal; owner witness bytes/times reproduced exactly",
+  "joint_candidate_matrix": "results/boom_final/JOINT_CANDIDATE_MATRIX.json",
+  "decision": "BOUNDED_NO_GO_FOR_QUALITY_BACKED_STRICT_CANDIDATE: arithmetic survivors exist but none are quality-backed or constructed; all 155 require one shared KV owner, q4-class KV/indexer, ring and SSM-on-GPU",
+  "weight_streaming_wall": "Devin3 independent validation: about1.69GB/step cold q4 active weights vs1MB/token disk budget, 1688x batch1/169x perfect 10-seq amortized; total memory holds only about26% of 19GB q4 weights",
+  "cla": "cheap/frozen adaptation closed by position-heldout MLP relL2sq0.85-0.95; allocation-only mechanics checkpoint reduces attention KV log640->64MiB at32768 but has no quality/integration claim",
+  "minimum_changes": "memory-resident/reshaped active weights, quality-preserving sublinear or output-independent context state, calibrated execution proof and real downstream BF16 quality evidence are all required before any candidate can leave NO-GO",
+  "solver_extension_audit": "Devin3 confirms equations but identifies omitted SSD/compute/PLE/PCIe/compute-buffer terms; solver survivors are optimistic witness-only representations. With even 300MB compute-buffer overhead the owner witness exceeds 3GiB VRAM."
+ }
+}

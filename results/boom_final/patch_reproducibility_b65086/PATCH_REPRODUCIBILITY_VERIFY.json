@@ -1,0 +1,55 @@
+{
+  "schema": "qwen4boom.patch-reproducibility-verify.v1",
+  "created_utc": "2026-12-13T04:05:43Z",
+  "pinned_llama_cpp_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+  "patch_sha256": "783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
+  "patch_size_bytes": 264393,
+  "fresh_clone_git_apply_check": "PASS",
+  "fresh_clone_git_apply": "PASS",
+  "cpu_avx2_compile_targets": {
+    "status": "PASS",
+    "targets": [
+      "llama-cli",
+      "llama-server",
+      "llama-quantize",
+      "llama-speculative-simple",
+      "llama-mtmd-cli",
+      "llama-completion",
+      "test-qsa-compact",
+      "test-qsa-memory-scaling",
+      "test-qsa-packed",
+      "test-qsa-packed-bench",
+      "test-qsa-shift",
+      "test-qsa-streaming-topk",
+      "test-qsa-rollback",
+      "test-llama-context"
+    ],
+    "logs": [
+      "llama-patch-verify-build.log",
+      "llama-patch-verify-tools-build.log"
+    ]
+  },
+  "model_independent_synthetic_tests": {
+    "test-qsa-compact": "PASS",
+    "test-qsa-streaming-topk": "PASS",
+    "model_required_tests": "NOT_RUN_NO_SYNTHETIC_CHECKPOINT_ON_INTEGRATION_VM"
+  },
+  "production_smoke": {
+    "status": "PASS_PROCESS_COMPLETION_ONLY",
+    "binary": "freshly built /tmp/llama-patch-verify-build/bin/llama-completion from exact canonical patch",
+    "model": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "args": "-no-cnv --prompt \"Say OK.\" -n 8 -c 512 -t 4 -ctk q8_0 -ctv f16",
+    "generated_text": "Say OK. In the next window select \"Do not",
+    "scope": "smoke only: proves exact patched source builds and production artifact executes on cloud CPU VM; not Windows/RX570 proof, not quality proof, not speed proof"
+  },
+  "important_boundary": "The shared dirty /home/ubuntu/repos/llama.cpp working tree is not the canonical source of truth and does not itself contain every worker patch/file. The canonical reproducibility unit is the pinned upstream commit plus this patch applied to a fresh clone.",
+  "not_validated": [
+    "Windows build",
+    "Vulkan/RX570 execution",
+    "strict RAM/VRAM/SSD attribution",
+    "quality",
+    "long context",
+    "concurrency",
+    "packed synthetic tests requiring missing model checkpoint"
+  ]
+}

@@ -1,0 +1,582 @@
+diff --git a/ggml/src/ggml-vulkan/CMakeLists.txt b/ggml/src/ggml-vulkan/CMakeLists.txt
+index d8fa6ef40..314a1019d 100644
+--- a/ggml/src/ggml-vulkan/CMakeLists.txt
++++ b/ggml/src/ggml-vulkan/CMakeLists.txt
+@@ -132,6 +132,9 @@ if (Vulkan_FOUND)
+     )
+ 
+     target_link_libraries(ggml-vulkan PRIVATE Vulkan::Vulkan SPIRV-Headers::SPIRV-Headers)
++    if (WIN32)
++        target_link_libraries(ggml-vulkan PRIVATE psapi)
++    endif()
+     target_include_directories(ggml-vulkan PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+ 
+     # Workaround to the "can't dereference invalidated vector iterator" bug in clang-cl debug build
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp b/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp
+index 778d012bc..2be4f6e47 100644
+--- a/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp
+@@ -51,7 +51,7 @@ static std::vector<uint32_t> ggml_vk_find_memory_properties(const vk::PhysicalDe
+ }
+ 
+ static vk_buffer ggml_vk_create_buffer(vk_device& device, size_t size, const std::initializer_list<vk::MemoryPropertyFlags> & req_flags_list,
+-                                       void *import_ptr = nullptr) {
++                                       void *import_ptr = nullptr, const char * purpose = "generic_buffer") {
+     VK_LOG_DEBUG("ggml_vk_create_buffer(" << device->name << ", " << size << ", " << to_string(req_flags_list.begin()[0]) << ", " << to_string(req_flags_list.begin()[req_flags_list.size()-1]) << ")");
+     if (size > device->max_buffer_size) {
+         throw vk::OutOfDeviceMemoryError("Requested buffer size exceeds device buffer size limit");
+@@ -91,6 +91,9 @@ static vk_buffer ggml_vk_create_buffer(vk_device& device, size_t size, const std
+     vk::MemoryRequirements mem_req = device->device.getBufferMemoryRequirements(buf->buffer);
+ 
+     vk::PhysicalDeviceMemoryProperties mem_props = device->physical_device.getMemoryProperties();
++    vk_alloc_heap_state alloc_before;
++    vk_alloc_heap_state alloc_after;
++    uint32_t selected_memory_type = UINT32_MAX;
+ 
+     const vk::MemoryPriorityAllocateInfoEXT mem_priority_info { 1.0f };
+ 
+@@ -140,8 +143,14 @@ static vk_buffer ggml_vk_create_buffer(vk_device& device, size_t size, const std
+             import_info.handleType = vk::ExternalMemoryHandleTypeFlagBits::eHostAllocationEXT;
+             import_info.pHostPointer = import_ptr;
+             import_info.setPNext(&mem_flags_info);
++            alloc_before = ggml_vk_capture_alloc_state(device, mem_props.memoryTypes[memory_type_idx].heapIndex);
+             buf->device_memory = device->device.allocateMemory({ size, memory_type_idx, &import_info });
++            alloc_after = ggml_vk_capture_alloc_state(device, mem_props.memoryTypes[memory_type_idx].heapIndex);
++            selected_memory_type = memory_type_idx;
+         } catch (const vk::SystemError& e) {
++            alloc_after = ggml_vk_capture_alloc_state(device, mem_props.memoryTypes[memory_type_idx].heapIndex);
++            device->memory_logger->log_allocation_failure(device, size, memory_type_idx, mem_props.memoryTypes[memory_type_idx].heapIndex,
++                                                          buf->memory_property_flags, purpose, e.what(), alloc_before, alloc_after);
+         }
+     } else {
+         for (auto it = req_flags_list.begin(); it != req_flags_list.end(); it++) {
+@@ -157,11 +166,17 @@ static vk_buffer ggml_vk_create_buffer(vk_device& device, size_t size, const std
+ 
+             for (auto mtype_it = memory_type_indices.begin(); mtype_it != memory_type_indices.end(); mtype_it++) {
+                 try {
++                    alloc_before = ggml_vk_capture_alloc_state(device, mem_props.memoryTypes[*mtype_it].heapIndex);
+                     buf->device_memory = device->device.allocateMemory({ mem_req.size, *mtype_it, &mem_flags_info });
++                    alloc_after = ggml_vk_capture_alloc_state(device, mem_props.memoryTypes[*mtype_it].heapIndex);
+                     buf->memory_property_flags = mem_props.memoryTypes[*mtype_it].propertyFlags;
++                    selected_memory_type = *mtype_it;
+                     done = true;
+                     break;
+                 } catch (const vk::SystemError& e) {
++                    alloc_after = ggml_vk_capture_alloc_state(device, mem_props.memoryTypes[*mtype_it].heapIndex);
++                    device->memory_logger->log_allocation_failure(device, mem_req.size, *mtype_it, mem_props.memoryTypes[*mtype_it].heapIndex,
++                                                                  mem_props.memoryTypes[*mtype_it].propertyFlags, purpose, e.what(), alloc_before, alloc_after);
+                     // loop and retry
+                     // during last attempt throw the exception
+                     if (it + 1 == req_flags_list.end() && mtype_it + 1 == memory_type_indices.end()) {
+@@ -202,14 +217,21 @@ static vk_buffer ggml_vk_create_buffer(vk_device& device, size_t size, const std
+         buf->bda_addr = device->device.getBufferAddress(addressInfo);
+     }
+ 
+-    device->memory_logger->log_allocation(buf, size);
++    if (selected_memory_type != UINT32_MAX) {
++        buf->memory_type_index = selected_memory_type;
++        buf->memory_heap_index = mem_props.memoryTypes[selected_memory_type].heapIndex;
++    }
++    buf->allocation_size = import_ptr ? size : mem_req.size;
++    buf->allocation_purpose = purpose ? purpose : "unknown";
++    buf->allocation_imported = import_ptr != nullptr;
++    device->memory_logger->log_allocation(buf, size, alloc_before, alloc_after);
+ 
+     return buf;
+ }
+ 
+-vk_buffer ggml_vk_create_buffer_check(vk_device& device, size_t size, vk::MemoryPropertyFlags req_flags, vk::MemoryPropertyFlags fallback_flags) {
++vk_buffer ggml_vk_create_buffer_check(vk_device& device, size_t size, vk::MemoryPropertyFlags req_flags, vk::MemoryPropertyFlags fallback_flags, const char * purpose) {
+     try {
+-        return ggml_vk_create_buffer(device, size, {req_flags, fallback_flags});
++        return ggml_vk_create_buffer(device, size, {req_flags, fallback_flags}, nullptr, purpose);
+     } catch (const vk::SystemError& e) {
+         std::cerr << "ggml_vulkan: Memory allocation of size " << size << " failed." << std::endl;
+         std::cerr << "ggml_vulkan: " << e.what() << std::endl;
+@@ -217,34 +239,34 @@ vk_buffer ggml_vk_create_buffer_check(vk_device& device, size_t size, vk::Memory
+     }
+ }
+ 
+-vk_buffer ggml_vk_create_buffer_device(vk_device& device, size_t size) {
++vk_buffer ggml_vk_create_buffer_device(vk_device& device, size_t size, const char * purpose) {
+     vk_buffer buf;
+     try {
+         if (device->prefer_host_memory) {
+             buf = ggml_vk_create_buffer(device, size, {vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
+-                                                       vk::MemoryPropertyFlagBits::eDeviceLocal});
++                                                       vk::MemoryPropertyFlagBits::eDeviceLocal}, nullptr, purpose);
+         } else if (device->uma) {
+             // On UMA, prefer host-visible memory so direct tensor borrowing works.
+             // If unavailable, fall back to device-local memory.
+             buf = ggml_vk_create_buffer(device, size, {vk::MemoryPropertyFlagBits::eDeviceLocal | vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
+                                                        vk::MemoryPropertyFlagBits::eDeviceLocal,
+-                                                       vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent});
++                                                       vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent}, nullptr, purpose);
+         } else if (!device->rebar || device->disable_host_visible_vidmem) {
+             if (device->allow_sysmem_fallback) {
+                 buf = ggml_vk_create_buffer(device, size, {vk::MemoryPropertyFlagBits::eDeviceLocal,
+-                                                           vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent});
++                                                           vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent}, nullptr, purpose);
+             } else {
+-                buf = ggml_vk_create_buffer(device, size, {vk::MemoryPropertyFlagBits::eDeviceLocal});
++                buf = ggml_vk_create_buffer(device, size, {vk::MemoryPropertyFlagBits::eDeviceLocal}, nullptr, purpose);
+             }
+         } else {
+             // use rebar if available, otherwise fallback to device only visible memory
+             if (device->allow_sysmem_fallback) {
+                 buf = ggml_vk_create_buffer(device, size, {vk::MemoryPropertyFlagBits::eDeviceLocal | vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
+                                                            vk::MemoryPropertyFlagBits::eDeviceLocal,
+-                                                           vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent});
++                                                           vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent}, nullptr, purpose);
+             } else {
+                 buf = ggml_vk_create_buffer(device, size, {vk::MemoryPropertyFlagBits::eDeviceLocal | vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
+-                                                           vk::MemoryPropertyFlagBits::eDeviceLocal});
++                                                           vk::MemoryPropertyFlagBits::eDeviceLocal}, nullptr, purpose);
+             }
+         }
+     } catch (const vk::SystemError& e) {
+@@ -261,10 +283,6 @@ void ggml_vk_destroy_buffer(vk_buffer& buf) {
+         return;
+     }
+ 
+-    if (buf->device != nullptr) {
+-        buf->device->memory_logger->log_deallocation(buf);
+-    }
+-
+     buf.reset();
+ }
+ 
+@@ -306,7 +324,7 @@ void * ggml_vk_host_malloc(size_t size) {
+     try {
+         buf = ggml_vk_create_buffer(dev0, size,
+             {vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent | vk::MemoryPropertyFlagBits::eHostCached,
+-             vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent});
++             vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent}, nullptr, "pinned_host_pool");
+     } catch (vk::SystemError&) {
+         return nullptr;
+     }
+@@ -390,7 +408,7 @@ void ggml_vk_ensure_sync_staging_buffer(vk_device& device, size_t size) {
+         ggml_vk_destroy_buffer(device->sync_staging);
+         device->sync_staging = ggml_vk_create_buffer_check(device, size,
+             vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent | vk::MemoryPropertyFlagBits::eHostCached,
+-            vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
++            vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent, "sync_staging");
+     }
+ }
+ 
+@@ -400,7 +418,7 @@ void ggml_vk_ensure_sync_staging_buffer(ggml_backend_vk_context * ctx, size_t si
+         ggml_vk_destroy_buffer(ctx->sync_staging);
+         ctx->sync_staging = ggml_vk_create_buffer_check(ctx->device, size,
+             vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent | vk::MemoryPropertyFlagBits::eHostCached,
+-            vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
++            vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent, "sync_staging");
+     }
+ }
+ 
+@@ -1078,7 +1096,7 @@ vk_buffer ggml_vk_buffer_from_host_ptr(vk_device & device, void * ptr, size_t si
+ 
+     vk_buffer buf {};
+     try {
+-        buf = ggml_vk_create_buffer(device, size, { property_flags }, ptr);
++        buf = ggml_vk_create_buffer(device, size, { property_flags }, ptr, "imported_host_memory");
+     } catch (vk::SystemError& e) {
+         GGML_LOG_WARN("ggml_vulkan: Failed ggml_vk_create_buffer (%s)\n", e.what());
+     }
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-common.h b/ggml/src/ggml-vulkan/ggml-vulkan-common.h
+index 4941d47a6..39ac7c07c 100644
+--- a/ggml/src/ggml-vulkan/ggml-vulkan-common.h
++++ b/ggml/src/ggml-vulkan/ggml-vulkan-common.h
+@@ -42,8 +42,10 @@ bool ggml_vk_flash_attn_scalar_shmem_support(const vk_device& device, const vk_f
+ bool ggml_vk_flash_attn_coopmat_shmem_support(const vk_device& device, const vk_fa_tuning_params& params, uint32_t hsk, uint32_t hsv, bool f32acc, ggml_type k_type = GGML_TYPE_F16, ggml_type v_type = GGML_TYPE_F16);
+ 
+ // buffers
+-vk_buffer ggml_vk_create_buffer_check(vk_device& device, size_t size, vk::MemoryPropertyFlags req_flags, vk::MemoryPropertyFlags fallback_flags = vk::MemoryPropertyFlags(0));
+-vk_buffer ggml_vk_create_buffer_device(vk_device& device, size_t size);
++vk_buffer ggml_vk_create_buffer_check(vk_device& device, size_t size, vk::MemoryPropertyFlags req_flags, vk::MemoryPropertyFlags fallback_flags = vk::MemoryPropertyFlags(0), const char * purpose = "generic_buffer");
++vk_buffer ggml_vk_create_buffer_device(vk_device& device, size_t size, const char * purpose = "device_buffer");
++struct vk_alloc_heap_state;
++vk_alloc_heap_state ggml_vk_capture_alloc_state(const vk_device & device, uint32_t heap_index);
+ void ggml_vk_destroy_buffer(vk_buffer& buf);
+ void * ggml_vk_host_malloc(size_t size);
+ void ggml_vk_host_free(void * ptr);
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-debug.cpp b/ggml/src/ggml-vulkan/ggml-vulkan-debug.cpp
+index ae80d0d89..711eb470c 100644
+--- a/ggml/src/ggml-vulkan/ggml-vulkan-debug.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan-debug.cpp
+@@ -1,5 +1,160 @@
+ #include "ggml-vulkan-common.h"
+ 
++#ifdef _WIN32
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#include <psapi.h>
++#else
++#include <unistd.h>
++#endif
++
++static const char * ggml_vk_alloc_ledger_path() {
++    return getenv("GGML_VK_ALLOC_LEDGER");
++}
++
++static bool ggml_vk_alloc_ledger_enabled() {
++    const char * path = ggml_vk_alloc_ledger_path();
++    return path != nullptr && path[0] != 0;
++}
++
++static std::string ggml_vk_json_escape(const std::string & value) {
++    std::string out;
++    for (char c : value) {
++        switch (c) {
++            case '\\': out += "\\\\"; break;
++            case '"': out += "\""; break;
++            case '\n': out += "\n"; break;
++            case '\r': out += "\r"; break;
++            case '\t': out += "\t"; break;
++            default:
++                if ((unsigned char) c < 0x20) {
++                    char buf[8];
++                    snprintf(buf, sizeof(buf), "\\u%04x", (unsigned char) c);
++                    out += buf;
++                } else {
++                    out += c;
++                }
++        }
++    }
++    return out;
++}
++
++static void ggml_vk_process_memory(uint64_t & rss_bytes, uint64_t & commit_bytes) {
++    rss_bytes = 0;
++    commit_bytes = 0;
++#ifdef _WIN32
++    PROCESS_MEMORY_COUNTERS_EX counters = {};
++    if (GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *) &counters, sizeof(counters))) {
++        rss_bytes = counters.WorkingSetSize;
++        commit_bytes = counters.PrivateUsage;
++    }
++#elif defined(__linux__)
++    FILE * f = fopen("/proc/self/status", "r");
++    if (f) {
++        char line[256];
++        while (fgets(line, sizeof(line), f)) {
++            unsigned long long value = 0;
++            if (sscanf(line, "VmRSS: %llu kB", &value) == 1) {
++                rss_bytes = value*1024;
++            } else if (sscanf(line, "VmSize: %llu kB", &value) == 1) {
++                commit_bytes = value*1024;
++            }
++        }
++        fclose(f);
++    }
++#endif
++}
++
++vk_alloc_heap_state ggml_vk_capture_alloc_state(const vk_device & device, uint32_t heap_index) {
++    vk_alloc_heap_state state;
++    ggml_vk_process_memory(state.process_rss_bytes, state.process_commit_bytes);
++    if (!device || heap_index == UINT32_MAX) {
++        return state;
++    }
++
++    vk::PhysicalDeviceMemoryBudgetPropertiesEXT budgetprops;
++    vk::PhysicalDeviceMemoryProperties2 memprops = {};
++    const bool membudget_supported = device->idx < vk_instance.device_supports_membudget.size() && vk_instance.device_supports_membudget[device->idx];
++    if (membudget_supported) {
++        memprops.pNext = &budgetprops;
++    }
++    device->physical_device.getMemoryProperties2(&memprops);
++    if (heap_index >= memprops.memoryProperties.memoryHeapCount) {
++        return state;
++    }
++    state.valid = true;
++    state.budget_supported = membudget_supported;
++    state.budget_extension_enabled = membudget_supported;
++    state.heap_size = memprops.memoryProperties.memoryHeaps[heap_index].size;
++    if (membudget_supported && heap_index < budgetprops.heapBudget.size()) {
++        state.heap_budget = budgetprops.heapBudget[heap_index];
++        state.heap_usage = budgetprops.heapUsage[heap_index];
++    }
++    return state;
++}
++
++static uint64_t ggml_vk_time_ms() {
++    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
++}
++
++static uint64_t ggml_vk_monotonic_ms() {
++    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
++}
++
++static uint64_t ggml_vk_next_allocation_id() {
++    static uint64_t next_id = 0;
++    return ++next_id;
++}
++
++static void ggml_vk_append_heap_json(std::ostream & os, const char * prefix, const vk_alloc_heap_state & state) {
++    os << ",\"" << prefix << "\":{";
++    os << "\"valid\":" << (state.valid ? "true" : "false");
++    os << ",\"budget_supported\":" << (state.budget_supported ? "true" : "false");
++    os << ",\"budget_extension_enabled\":" << (state.budget_extension_enabled ? "true" : "false");
++    os << ",\"heap_size_bytes\":" << state.heap_size;
++    os << ",\"heap_budget_bytes\":" << state.heap_budget;
++    os << ",\"heap_usage_bytes\":" << state.heap_usage;
++    os << ",\"process_rss_bytes\":" << state.process_rss_bytes;
++    os << ",\"process_commit_bytes\":" << state.process_commit_bytes;
++    os << "}";
++}
++
++static void ggml_vk_write_alloc_event(const vk_device & device, const char * event, size_t size, size_t allocation_size,
++                                      uint32_t memory_type_index, uint32_t memory_heap_index, vk::MemoryPropertyFlags property_flags,
++                                      const char * purpose, VkBuffer buffer, const std::string & error,
++                                      const vk_alloc_heap_state & before, const vk_alloc_heap_state & after,
++                                      uint64_t allocation_time_ms, uint64_t lifetime_ms, uint64_t allocation_id, bool imported) {
++    if (!ggml_vk_alloc_ledger_enabled()) {
++        return;
++    }
++    std::ofstream out(ggml_vk_alloc_ledger_path(), std::ios::app);
++    if (!out) {
++        return;
++    }
++    out << "{\"schema\":\"qwen4boom.vk-alloc-ledger.v1\"";
++    out << ",\"time_ms\":" << ggml_vk_time_ms();
++    out << ",\"monotonic_ms\":" << ggml_vk_monotonic_ms();
++    out << ",\"allocation_id\":" << allocation_id;
++    out << ",\"imported_host_memory\":" << (imported ? "true" : "false");
++    out << ",\"event\":\"" << event << "\"";
++    out << ",\"device\":\"" << ggml_vk_json_escape(device ? device->name : std::string("unknown")) << "\"";
++    out << ",\"purpose\":\"" << ggml_vk_json_escape(purpose ? purpose : "unknown") << "\"";
++    out << ",\"requested_size_bytes\":" << size;
++    out << ",\"allocation_size_bytes\":" << allocation_size;
++    out << ",\"memory_type_index\":" << memory_type_index;
++    out << ",\"memory_heap_index\":" << memory_heap_index;
++    out << ",\"memory_property_flags\":" << static_cast<uint32_t>(property_flags);
++    out << ",\"buffer\":\"0x" << std::hex << reinterpret_cast<uintptr_t>(buffer) << std::dec << "\"";
++    out << ",\"error\":\"" << ggml_vk_json_escape(error) << "\"";
++    out << ",\"allocation_time_ms\":" << allocation_time_ms;
++    out << ",\"lifetime_ms\":" << lifetime_ms;
++    ggml_vk_append_heap_json(out, "before", before);
++    ggml_vk_append_heap_json(out, "after", after);
++    out << "}\n";
++}
++
+ bool vk_memory_logger_enabled = false;
+ 
+ bool vk_perf_logger_enabled = false;
+@@ -64,8 +219,8 @@ void ggml_backend_vk_fusion_set_enabled(void * finfo, bool enabled) {
+     device->disable_fusion = !enabled;
+ }
+ 
+-void vk_memory_logger::log_allocation(vk_buffer_ref buf_ref, size_t size) {
+-    if (!vk_memory_logger_enabled) {
++void vk_memory_logger::log_allocation(vk_buffer_ref buf_ref, size_t size, const vk_alloc_heap_state & before, const vk_alloc_heap_state & after) {
++    if (!vk_memory_logger_enabled && !ggml_vk_alloc_ledger_enabled()) {
+         return;
+     }
+     std::lock_guard<std::mutex> guard(log_mutex);
+@@ -75,26 +230,57 @@ void vk_memory_logger::log_allocation(vk_buffer_ref buf_ref, size_t size) {
+     allocations[buf->buffer] = size;
+     total_device += device ? size : 0;
+     total_host += device ? 0 : size;
++    buf->allocation_time_ms = ggml_vk_time_ms();
++    buf->allocation_id = ggml_vk_next_allocation_id();
++    ggml_vk_write_alloc_event(buf->device, "allocate_success", size, buf->allocation_size,
++                              buf->memory_type_index, buf->memory_heap_index, buf->memory_property_flags,
++                              buf->allocation_purpose.c_str(), static_cast<VkBuffer>(buf->buffer), "",
++                              before, after, buf->allocation_time_ms, 0, buf->allocation_id, buf->allocation_imported);
+     VK_LOG_MEMORY(buf->device->name << ": +" << format_size(size) << " " << type << " at " << buf->buffer << ". Total device: " << format_size(total_device) << ", total host: " << format_size(total_host));
+ }
+ 
+-void vk_memory_logger::log_deallocation(vk_buffer_ref buf_ref) {
+-    if (buf_ref.expired() || buf_ref.lock()->size == 0 || !vk_memory_logger_enabled) {
++void vk_memory_logger::log_allocation_failure(const vk_device & device, size_t size, uint32_t memory_type_index, uint32_t memory_heap_index,
++                                              vk::MemoryPropertyFlags property_flags, const char * purpose, const std::string & error,
++                                              const vk_alloc_heap_state & before, const vk_alloc_heap_state & after) {
++    if (!ggml_vk_alloc_ledger_enabled()) {
++        return;
++    }
++    std::lock_guard<std::mutex> guard(log_mutex);
++    const uint64_t allocation_id = ggml_vk_next_allocation_id();
++    ggml_vk_write_alloc_event(device, "allocate_failure", size, size, memory_type_index, memory_heap_index, property_flags,
++                              purpose, VK_NULL_HANDLE, error, before, after, 0, 0, allocation_id, false);
++}
++
++void vk_memory_logger::log_deallocation(const vk_buffer_struct & buf) {
++    if (buf.size == 0 || (!vk_memory_logger_enabled && !ggml_vk_alloc_ledger_enabled())) {
+         return;
+     }
+ 
+     std::lock_guard<std::mutex> guard(log_mutex);
+-    vk_buffer buf = buf_ref.lock();
+-    const bool device = bool(buf->memory_property_flags & vk::MemoryPropertyFlagBits::eDeviceLocal);
++    const bool device = bool(buf.memory_property_flags & vk::MemoryPropertyFlagBits::eDeviceLocal);
+     std::string type = device ? "device" : "host";
+-    auto it = allocations.find(buf->buffer);
++    auto it = allocations.find(buf.buffer);
++    const uint64_t now_ms = ggml_vk_time_ms();
++    const uint64_t lifetime_ms = buf.allocation_time_ms && now_ms >= buf.allocation_time_ms ? now_ms - buf.allocation_time_ms : 0;
++    const vk_alloc_heap_state empty_state;
++    const vk_alloc_heap_state after = ggml_vk_capture_alloc_state(buf.device, buf.memory_heap_index);
++    ggml_vk_write_alloc_event(buf.device, "deallocate", buf.size, buf.allocation_size,
++                              buf.memory_type_index, buf.memory_heap_index, buf.memory_property_flags,
++                              buf.allocation_purpose.c_str(), static_cast<VkBuffer>(buf.buffer), "",
++                              empty_state, after, buf.allocation_time_ms, lifetime_ms, buf.allocation_id, buf.allocation_imported);
+     if (it != allocations.end()) {
+         total_device -= device ? it->second : 0;
+         total_host -= device ? 0 : it->second;
+-        VK_LOG_MEMORY(buf->device->name << ": -" << format_size(it->second) << " " << type << " at " << buf->buffer << ". Total device: " << format_size(total_device) << ", total host: " << format_size(total_host));
++        VK_LOG_MEMORY(buf.device->name << ": -" << format_size(it->second) << " " << type << " at " << buf.buffer << ". Total device: " << format_size(total_device) << ", total host: " << format_size(total_host));
+         allocations.erase(it);
+     } else {
+-        VK_LOG_MEMORY("ERROR " << buf->device->name << ": Attempted to deallocate unknown " << type << " memory at " << buf->buffer);
++        VK_LOG_MEMORY("ERROR " << buf.device->name << ": Attempted to deallocate unknown " << type << " memory at " << buf.buffer);
++    }
++}
++
++void ggml_vk_log_buffer_destroyed(const vk_buffer_struct & buf) {
++    if (buf.device && buf.device->memory_logger) {
++        buf.device->memory_logger->log_deallocation(buf);
+     }
+ }
+ 
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-types.h b/ggml/src/ggml-vulkan/ggml-vulkan-types.h
+index be7d5bfba..aa30d8eaf 100644
+--- a/ggml/src/ggml-vulkan/ggml-vulkan-types.h
++++ b/ggml/src/ggml-vulkan/ggml-vulkan-types.h
+@@ -79,6 +79,7 @@ typedef struct VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT {
+ #include <unordered_map>
+ #include <shared_mutex>
+ #include <mutex>
++#include <fstream>
+ #include <future>
+ #include <condition_variable>
+ #include <thread>
+@@ -1131,6 +1132,8 @@ inline void vk_command_pool::destroy(vk::Device& device) {
+     cmd_buffers.clear();
+ }
+ 
++void ggml_vk_log_buffer_destroyed(const vk_buffer_struct & buf);
++
+ struct vk_buffer_struct {
+     vk::Buffer buffer = VK_NULL_HANDLE;
+     vk::DeviceMemory device_memory = VK_NULL_HANDLE;
+@@ -1138,6 +1141,13 @@ struct vk_buffer_struct {
+     void * ptr;
+     size_t size = 0;
+     vk::DeviceAddress bda_addr {};
++    uint32_t memory_type_index = UINT32_MAX;
++    uint32_t memory_heap_index = UINT32_MAX;
++    size_t allocation_size = 0;
++    std::string allocation_purpose;
++    uint64_t allocation_time_ms = 0;
++    uint64_t allocation_id = 0;
++    bool allocation_imported = false;
+ 
+     vk_device device;
+ 
+@@ -1151,6 +1161,7 @@ struct vk_buffer_struct {
+         device->buffer_destroy_count.fetch_add(1, std::memory_order_release);
+         device->device.freeMemory(device_memory);
+         device->device.destroyBuffer(buffer);
++        ggml_vk_log_buffer_destroyed(*this);
+     }
+ };
+ 
+@@ -1283,11 +1294,25 @@ static std::string format_size(size_t size) {
+     return oss.str();
+ }
+ 
++struct vk_alloc_heap_state {
++    bool valid = false;
++    bool budget_supported = false;
++    uint64_t heap_size = 0;
++    uint64_t heap_budget = 0;
++    uint64_t heap_usage = 0;
++    bool budget_extension_enabled = false;
++    uint64_t process_rss_bytes = 0;
++    uint64_t process_commit_bytes = 0;
++};
++
+ class vk_memory_logger {
+ public:
+     vk_memory_logger(): total_device(0), total_host(0) {}
+-    void log_allocation(vk_buffer_ref buf_ref, size_t size);
+-    void log_deallocation(vk_buffer_ref buf_ref);
++    void log_allocation(vk_buffer_ref buf_ref, size_t size, const vk_alloc_heap_state & before, const vk_alloc_heap_state & after);
++    void log_allocation_failure(const vk_device & device, size_t size, uint32_t memory_type_index, uint32_t memory_heap_index,
++                                vk::MemoryPropertyFlags property_flags, const char * purpose, const std::string & error,
++                                const vk_alloc_heap_state & before, const vk_alloc_heap_state & after);
++    void log_deallocation(const vk_buffer_struct & buf);
+ 
+ private:
+     std::map<vk::Buffer, size_t> allocations; // Track allocations
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+index f0b5442b4..475be1d62 100644
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -616,7 +616,7 @@ static void ggml_vk_init_iq_grids(vk_device & device) {
+     memcpy(grids->iq3xxs, iq3xxs_grid, sizeof(grids->iq3xxs));
+     memcpy(grids->iq3s,   iq3s_grid,   sizeof(grids->iq3s));
+ 
+-    device->iq_grid_buf = ggml_vk_create_buffer_device(device, sizeof(vk_iq_grids));
++    device->iq_grid_buf = ggml_vk_create_buffer_device(device, sizeof(vk_iq_grids), "constant_iq_grid");
+     ggml_vk_buffer_write(device->iq_grid_buf, 0, grids.get(), sizeof(vk_iq_grids));
+ }
+ 
+@@ -5191,6 +5191,9 @@ vk_device ggml_vk_get_device(size_t idx) {
+         std::vector<vk::DeviceQueueCreateInfo> device_queue_create_infos;
+         vk::DeviceCreateInfo device_create_info{};
+         std::vector<const char *> device_extensions;
++        if (idx < vk_instance.device_supports_membudget.size() && vk_instance.device_supports_membudget[idx]) {
++            device_extensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
++        }
+         vk::PhysicalDeviceFeatures device_features = device->physical_device.getFeatures();
+ 
+         VkPhysicalDeviceFeatures2 device_features2;
+@@ -14264,7 +14267,7 @@ void ggml_vk_preallocate_buffers(ggml_backend_vk_context * ctx, vk_context subct
+         if (ctx->prealloc_x != nullptr) {
+             ggml_vk_destroy_buffer(ctx->prealloc_x);
+         }
+-        ctx->prealloc_x = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_x);
++        ctx->prealloc_x = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_x, "prealloc_x");
+     }
+     if (ctx->prealloc_y == nullptr || (ctx->prealloc_size_y > 0 && ctx->prealloc_y->size < ctx->prealloc_size_y)) {
+         VK_LOG_MEMORY("ggml_vk_preallocate_buffers(y_size: " << ctx->prealloc_size_y << ")");
+@@ -14272,7 +14275,7 @@ void ggml_vk_preallocate_buffers(ggml_backend_vk_context * ctx, vk_context subct
+         if (ctx->prealloc_y != nullptr) {
+             ggml_vk_destroy_buffer(ctx->prealloc_y);
+         }
+-        ctx->prealloc_y = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_y);
++        ctx->prealloc_y = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_y, "prealloc_y");
+         ctx->prealloc_y_last_pipeline_used = nullptr;
+         ctx->prealloc_y_last_tensor_used = nullptr;
+         ctx->prealloc_y_last_k_padded = false;
+@@ -14283,7 +14286,7 @@ void ggml_vk_preallocate_buffers(ggml_backend_vk_context * ctx, vk_context subct
+         if (ctx->prealloc_split_k != nullptr) {
+             ggml_vk_destroy_buffer(ctx->prealloc_split_k);
+         }
+-        ctx->prealloc_split_k = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_split_k);
++        ctx->prealloc_split_k = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_split_k, "prealloc_split_k");
+     }
+     if (ctx->prealloc_add_rms_partials == nullptr || (ctx->prealloc_size_add_rms_partials > 0 && ctx->prealloc_add_rms_partials->size < ctx->prealloc_size_add_rms_partials)) {
+         VK_LOG_MEMORY("ggml_vk_preallocate_buffers(add_partials_size: " << ctx->prealloc_add_rms_partials << ")");
+@@ -14291,7 +14294,7 @@ void ggml_vk_preallocate_buffers(ggml_backend_vk_context * ctx, vk_context subct
+         if (ctx->prealloc_add_rms_partials != nullptr) {
+             ggml_vk_destroy_buffer(ctx->prealloc_add_rms_partials);
+         }
+-        ctx->prealloc_add_rms_partials = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_add_rms_partials);
++        ctx->prealloc_add_rms_partials = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_add_rms_partials, "prealloc_add_rms_partials");
+     }
+ }
+ 
+@@ -15218,7 +15221,8 @@ ggml_backend_buffer_t ggml_backend_vk_buffer_type_alloc_buffer(ggml_backend_buff
+ 
+     vk_buffer dev_buffer = nullptr;
+     try {
+-        dev_buffer = ggml_vk_create_buffer_device(ctx->device, size);
++        const std::string purpose = "backend_buffer:" + ctx->name;
++        dev_buffer = ggml_vk_create_buffer_device(ctx->device, size, purpose.c_str());
+     } catch (const vk::SystemError& e) {
+         return nullptr;
+     }

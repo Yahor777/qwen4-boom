@@ -1,0 +1,50 @@
+{
+  "schema": "qwen4boom.windows-resource-guard.v1",
+  "created_utc": "2026-12-12T13:52:08.022320+00:00",
+  "status": "STOPPED_BY_GUARD",
+  "label": "stop",
+  "command": [
+    "python3",
+    "-c",
+    "import time; x=bytearray(100*1024*1024); time.sleep(2)"
+  ],
+  "platform": "linux",
+  "preflight": {
+    "estimated_rss_bytes": 10000000,
+    "mem_available_bytes": 132266962944,
+    "disk_free_bytes": 514348527616,
+    "estimated_disk_write_bytes": 0,
+    "disk_required_bytes_with_10pct_reserve": 0,
+    "max_rss_bytes": 30000000,
+    "max_private_bytes": 0
+  },
+  "guard_enforcement": {
+    "windows_job_process_memory": "disabled",
+    "rss_polling_stop": true,
+    "private_polling_stop": false,
+    "disk_read_rate_polling_stop": false
+  },
+  "unsupported_or_unenforceable_limits": [
+    "polling cannot prove memory safety by itself and has a race before job assignment",
+    "VRAM has no portable hard per-process limit in this guard; telemetry only unless backend allocation fails",
+    "physical SSD sectors are not per-process attributable from psutil; read bytes are process I/O counters",
+    "CPU affinity uses logical processor IDs; physical-core topology must be verified separately"
+  ],
+  "pid": 26912,
+  "returncode": -15,
+  "wall_seconds": 3.0550284920000195,
+  "peak": {
+    "rss_bytes": 49197056,
+    "private_bytes": 49197056,
+    "read_bps": 0.0
+  },
+  "process_io_delta_last_live_sample": {
+    "read_bytes": 0
+  },
+  "stdout": "/tmp/boom-guard-final/stop_stdout.log",
+  "stderr": "/tmp/boom-guard-final/stop_stderr.log",
+  "samples": "/tmp/boom-guard-final/stop_samples.csv",
+  "child_cwd_created_by_guard": "/tmp/boom-guard-final/stop_26911_guard_tmp",
+  "stop_reason": "rss_exceeded",
+  "guard_json": "/tmp/boom-guard-final/stop_guard.json"
+}

@@ -1,0 +1,36 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T17:52:00Z",
+  "worker": "devin3",
+  "source_session": "8d85b703a7e7472f9e37da15bb1ce364",
+  "source_pr": "https://github.com/Yahor777/qwen4-boom/pull/60",
+  "source_commit": "4a239ff",
+  "artifact": "compact QSA memory-object integration prototype",
+  "decision": "ACCEPTED_CPU_MEMORY_OBJECT_CONTRACT_NOT_RUNTIME_INTEGRATION",
+  "validated_by_coordinator": {
+    "handoff_validator": "PASS valid=true on qsa_memory_object_handoff.json",
+    "measurement_reproduction": {
+      "command": "python3 runtime/boom_final/tools/measure_qsa_memory_object.py --output /tmp/qsaobj.json",
+      "status": "PASS_CPU_MEMORY_OBJECT_CONTROL_NOT_RUNTIME_INTEGRATION",
+      "functional_probe_exact": true,
+      "analytical_total_data_bytes": 26240000,
+      "logical_saving_vs_legacy_bytes": 15703040,
+      "rss_delta_bytes": 26648576,
+      "rss_delta_over_analytical_total_bytes": 408576
+    },
+    "note": "worker-reported 23/23 pytest covers the combined bounded-runtime suite in the worker environment; this coordinator VM does not currently have pytest installed, so independent validation used the deterministic measurement reproduction and handoff validator"
+  },
+  "positive_evidence": [
+    "raw rows are indexed by global unified-cache cells while pooled rows use stable compact row IDs",
+    "non-contiguous cell pooling, multi-sequence mapping, rollback/free-row reuse and order-mode position shift are covered by exact controls",
+    "corruption/overflow behavior is fail-closed in the prototype",
+    "fixed arena logical saving is 15,703,040 B versus the double-width legacy indexer model at 8192 cells x 10 layers"
+  ],
+  "limitations": [
+    "CPU Python control only; no ggml tensor split, backend graph change, CUDA/Vulkan kernel, Windows/RX570 execution or real checkpoint token control",
+    "pool rebuild is exact but simple, not a production incremental algorithm",
+    "indexer memory object only; recurrent state, K/V quantization, batching, concurrent allocator behavior and rollback snapshots remain outside",
+    "no speed or strict-gate evidence"
+  ],
+  "integration_status": "INTEGRATED_AS_DIAGNOSTIC_INFRASTRUCTURE_INTO_PR55"
+}

@@ -1,0 +1,90 @@
+{
+ "schema": "qwen4-boom.output-head-downstream-verification.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "question": "decisive downstream verification of uniform q3_K output head vs q5_K baseline (owner/coordinator audit protocol)",
+ "method": {
+  "surgery": "in-place GGUF patch: output.weight tensor replaced with q5_K(requantize(dequant(q3_K(fp32)))) \u2014 information content exactly uniform q3_K, runtime/unpacking identical to q5 baseline. No reconversion, no other tensor touched.",
+  "patched_tensor_sha256": "3032444b8f7c19fdec85bdba8e2c8ea30eccbe77d8babc94fd39b1ded52d3336",
+  "tensor_nbytes_exact_match": 349634560,
+  "eval": "paired KLD vs bf16 teacher logits (tails_rt, pinned integration runtime 59b716523), same 4 val docs, ctx256 t8 ngl0 \u2014 only output.weight differs between arms",
+  "limitations": [
+   "ctx256 not long-context",
+   "single seed runtime deterministic decode",
+   "q3 uniform arm only; freqtier arms not implementable as single ggml tensor (OH2)",
+   "delta is ON TOP of already-failing candidate (0.2-0.43 baseline KLD), interactions possible"
+  ]
+ },
+ "results_mean_kld": {
+  "doc001_english": {
+   "baseline_q5": 0.426233,
+   "q3sim": 0.457323,
+   "delta": 0.03109,
+   "se_base": 0.043753,
+   "se_q3": 0.041406
+  },
+  "doc007_json": {
+   "baseline_q5": 0.010407,
+   "q3sim": 0.028181,
+   "delta": 0.017774,
+   "se_base": 0.001857,
+   "se_q3": 0.002887
+  },
+  "doc017_polish": {
+   "baseline_q5": 0.359268,
+   "q3sim": 0.407373,
+   "delta": 0.048105,
+   "se_base": 0.048274,
+   "se_q3": 0.049909
+  },
+  "doc029_russian": {
+   "baseline_q5": 0.217345,
+   "q3sim": 0.260324,
+   "delta": 0.042979,
+   "se_base": 0.026952,
+   "se_q3": 0.028619
+  }
+ },
+ "mean_delta": 0.034987,
+ "interpretation": {
+  "verdict": "uniform q3 output head costs +0.035 mean downstream KLD on top of q5 baseline \u2014 positive in ALL 4 docs, largest on natural language (polish +0.048, russian +0.043), smallest on json (+0.018)",
+  "vs_decision_rule": "FAILS the <0.01 KLD delta decision rule from OUTPUT_HEAD_METHODOLOGY_AUDIT",
+  "local_vs_downstream": "coordinator local matrix KLD for uniform q3 was 0.0435; realized downstream ~0.035 mean \u2014 output-head quantization error propagates downstream at roughly full strength, NO absorption/masking by downstream layers",
+  "implication_for_freqtier": "freqtier4096 local 0.0149 vs uniform-q3 local 0.0435 \u2014 even perfect frequency targeting saves at most ~0.03 downstream KLD vs uniform q3, and cold-row damage concentrates in tails/rare tokens unmeasured by mean KLD; freqtier remains implementability-blocked (OH2) regardless",
+  "composition_note": "delta measured on already-damaged candidate; on a hypothetical clean model the cost could differ (interaction untested)"
+ },
+ "q4_arm_2026_12_13": {
+  "method": "identical surgery protocol, q5_K(requant(dequant(q4_K))) \u2014 information content exactly uniform q4_K",
+  "patched_tensor_sha256": "1f6bc5e24ce14c8cd5068d0faff5577a47a0acb4b2ceb34f480f3dbae1d93f97",
+  "results_mean_kld": {
+   "doc001_english": {
+    "baseline_q5": 0.426233,
+    "q4sim": 0.43999,
+    "delta": 0.013757,
+    "se": 0.043854
+   },
+   "doc007_json": {
+    "baseline_q5": 0.010407,
+    "q4sim": 0.017997,
+    "delta": 0.00759,
+    "se": 0.00247
+   },
+   "doc017_polish": {
+    "baseline_q5": 0.359268,
+    "q4sim": 0.365557,
+    "delta": 0.006289,
+    "se": 0.049167
+   },
+   "doc029_russian": {
+    "baseline_q5": 0.217345,
+    "q4sim": 0.225469,
+    "delta": 0.008124,
+    "se": 0.027235
+   }
+  },
+  "mean_delta": 0.00894,
+  "q3_vs_q4": "q4 mean downstream cost +0.0089 vs q3 +0.0350 \u2014 ratio 0.26 consistent with local KLD ratio 0.0078/0.0435=0.18, propagation strength confirmed again",
+  "verdict_vs_decision_rule": "MARGINAL: mean delta 0.0089 passes <0.01 rule but doc001 english +0.0138 exceeds it individually; all deltas positive. Uncertainty: per-doc SEs large for natural language (paired design tighter than unpaired SE suggests, but no doc-bootstrap). Decision depends on total quality budget \u2014 q4 head is implementable TODAY (uniform type per ggml tensor constraint satisfied), saves 63.57MB/token scan per coordinator",
+  "frontier_note": "this establishes the first measured downstream cost/byte point of the program for the output head: uniform q4 = +0.009 mean KLD for 63.57MB/token scan reduction; uniform q3 = +0.035 for ~100MB \u2014 q3 dominated"
+ }
+}

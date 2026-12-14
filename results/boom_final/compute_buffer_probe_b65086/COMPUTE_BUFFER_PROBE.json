@@ -1,0 +1,127 @@
+{
+ "schema": "qwen4boom.compute-buffer-probe.v1",
+ "created_utc": "2026-12-13T10:06:07Z",
+ "status": "PASS_MEASURED_CLOUD_CPU_DIAGNOSTIC__NOT_RX570",
+ "model": "/home/ubuntu/models/boom-final-20261212-c/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+ "binary": "/home/ubuntu/build-llama-qwen4-cpu/bin/llama-completion canonical coordinator CPU build",
+ "command_shape": "llama-completion -f prompt.txt -n 1 --seed 1 -c {ctx} -t 4 -st -v under /usr/bin/time -v",
+ "measurements": [
+  {
+   "context": 4096,
+   "compute_buffer_mib": 526.3138,
+   "attention_kv_buffer_mib": 80.0,
+   "indexer_kv_buffer_mib": 12.81,
+   "recurrent_rs_buffer_mib": 63.09,
+   "maximum_rss_kib": 19467116,
+   "stderr_file": "c4096.stderr",
+   "stderr_sha256": "4bb9a9af4cf8d3ab97947e250c515d23cfc406e866d2a3552f90e8001a6df5ac",
+   "rc": 0,
+   "batch": 2048,
+   "ubatch": 512
+  },
+  {
+   "context": 32768,
+   "compute_buffer_mib": 518.2708,
+   "attention_kv_buffer_mib": 640.0,
+   "indexer_kv_buffer_mib": 100.31,
+   "recurrent_rs_buffer_mib": 63.09,
+   "maximum_rss_kib": 20134308,
+   "stderr_file": "c32768.stderr",
+   "stderr_sha256": "719515fc227c91c83b3412502c39e1073bfc27af09f706f43b248482a5fa2036",
+   "rc": 0,
+   "batch": 2048,
+   "ubatch": 512
+  },
+  {
+   "context": 131072,
+   "compute_buffer_mib": 545.5521,
+   "attention_kv_buffer_mib": 2560.0,
+   "indexer_kv_buffer_mib": 400.31,
+   "recurrent_rs_buffer_mib": 63.09,
+   "maximum_rss_kib": 22406540,
+   "stderr_file": "c131072.stderr",
+   "stderr_sha256": "3375e59d9360f3572371865bbef5f90c66336d5723eaaced2337eec1026ae8fb",
+   "rc": 0,
+   "batch": 2048,
+   "ubatch": 512
+  },
+  {
+   "context": 1048576,
+   "batch": 2048,
+   "ubatch": 512,
+   "compute_buffer_mib": 2011.3333,
+   "attention_kv_buffer_mib": 20480.0,
+   "indexer_kv_buffer_mib": 3200.31,
+   "recurrent_rs_buffer_mib": 63.09,
+   "maximum_rss_kib": 43722392,
+   "stderr_file": "c1048576.stderr",
+   "stderr_sha256": "0ebaa4bd66fa496516865906286cd8c241e6604715237781118dd42ba90be6a7",
+   "rc": 0
+  },
+  {
+   "context": 32768,
+   "batch": 1,
+   "ubatch": 1,
+   "compute_buffer_mib": 21.2207,
+   "attention_kv_buffer_mib": 640.0,
+   "indexer_kv_buffer_mib": 100.0,
+   "recurrent_rs_buffer_mib": 63.09,
+   "maximum_rss_kib": 20114116,
+   "stderr_file": "c32768_b1.stderr",
+   "stderr_sha256": "f957f6d146df238f55953ec7dd1c1126baf3a4043a3c3f900b3ff82e079fca24",
+   "rc": 0
+  },
+  {
+   "context": 1048576,
+   "batch": 1,
+   "ubatch": 1,
+   "compute_buffer_mib": 675.6114,
+   "attention_kv_buffer_mib": 20480.0,
+   "indexer_kv_buffer_mib": 3200.0,
+   "recurrent_rs_buffer_mib": 63.09,
+   "maximum_rss_kib": 43700156,
+   "stderr_file": "c1048576_b1.stderr",
+   "stderr_sha256": "5c8a273ddad60347e22b7994ef25dfaa1d01a877585260ea6f3450bd3526d9e5",
+   "rc": 0
+  },
+  {
+   "context": 4096,
+   "batch": 1,
+   "ubatch": 1,
+   "compute_buffer_mib": 2.75,
+   "attention_kv_buffer_mib": 80.0,
+   "indexer_kv_buffer_mib": 12.5,
+   "recurrent_rs_buffer_mib": 63.09,
+   "maximum_rss_kib": 19449184,
+   "stderr_file": "c4096_b1.stderr",
+   "stderr_sha256": "859bf01e254c3c94885800bb20fbf3bd89ccf03b9853ab36410a6745f733e8c0",
+   "rc": 0
+  },
+  {
+   "context": 131072,
+   "batch": 1,
+   "ubatch": 1,
+   "compute_buffer_mib": 84.5489,
+   "attention_kv_buffer_mib": 2560.0,
+   "indexer_kv_buffer_mib": 400.0,
+   "recurrent_rs_buffer_mib": 63.09,
+   "maximum_rss_kib": 22389128,
+   "stderr_file": "c131072_b1.stderr",
+   "stderr_sha256": "e82b93485b305df264a2d0c2904d5f90d0e2cc8f1200ce5b1b265b6e8e30dd14",
+   "rc": 0
+  }
+ ],
+ "interpretation": "compute buffer depends strongly on batch/ubatch and context. With default batch2048/ubatch512 it is 518-546MiB at 32-128Ki and 2011.33MiB at 1Mi. With batch/ubatch1 decode-shape reservation it is only 21.22MiB at32Ki but still675.61MiB at1Mi, showing context-dependent sparse-attention/indexer scratch scaling separate from output-logit/prefill batch memory. Measured for current production graph on CPU Linux; not a universal lower bound for redesigned compact architectures.",
+ "boundary": "single short prompt, cloud CPU diagnostic; batch/ubatch1 rows isolate decode-shape scratch but do not represent fast prefill/TTFT; not target hardware, not peak VRAM, not acceptance evidence",
+ "updated_utc": "2026-12-13T10:32:01Z",
+ "batch1_decode_shape_linear_fit": {
+  "points_mib": {
+   "4096": 2.75,
+   "32768": 21.2207,
+   "131072": 84.5489,
+   "1048576": 675.6114
+  },
+  "approximate_slope_mib_per_context_token": 0.000644,
+  "interpretation": "near-linear context-dependent scratch after removing prefill batch/output-logit memory; descriptive over four current-graph points, not asymptotic proof"
+ }
+}

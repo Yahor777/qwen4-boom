@@ -1,0 +1,46 @@
+{
+ "artifact": "MTP_SPEC_RESOURCE_CONTRACT_AUDIT.json",
+ "scope": "denseC integrated MTP cache4096 nmax1 resource/contract risk audit; code+arithmetic only, no reruns",
+ "vmhwm_plus310_attribution": {
+  "blk40_weights_resident": "291.6MiB (305,734,496B package bytes of 29 stripped tensors) - deliberate design per resident-blk40 patch to avoid repeated draft SSD traffic",
+  "mtp_draft_kv_at_c4096_x1_f16": "~8.4MB (2,048B/token x 4096)",
+  "residual_compute_draft_buffers": "~10MB unexplained remainder consistent with draft graph compute buffers",
+  "verdict": "310MB = weights dominated, arithmetic closes within noise; NOT a leak"
+ },
+ "vram_plus50_attribution": "non-expert blk40 device tensors (eh_proj/attention/norms) + draft compute buffers + nextn KV offload fraction under offload_kqv; small relative to cache4096 banks but consumes the 6GiB margin already tightened by larger banks",
+ "kv_scaling_contract_risk": {
+  "mechanism": "MTP draft context is a PLAIN attention kv cache for the nextn layer allocated at full cparams.n_ctx_seq x n_seq_max (llama-model.cpp MTP branch passes cparams.n_ctx_seq) - allocation is full-size regardless of nmax1 draft length, because the nextn layer genuinely attends the whole sequence per accepted token",
+  "per_token_bytes": "2,048 f16/f16, 1,568 q8/f16, 1,088 q8/q8 - NO indexer, plain attention",
+  "table_MB_per_config": {
+   "32K x1": {
+    "f16": 67.1,
+    "q8q8": 35.7
+   },
+   "128K x1": {
+    "f16": 268.4,
+    "q8q8": 142.6
+   },
+   "128K x10": {
+    "f16": 2684.4,
+    "q8q8": 1426.1
+   },
+   "1M x1": {
+    "f16": 2147.5,
+    "q8q8": 1140.9
+   }
+  },
+  "verdict": "spec-mode long-context concurrency is arithmetically severe: at 128K x10 the nextn KV ALONE is 1.4-2.7GB on top of trunk KV (which prior artifact already showed infeasible losslessly). spec decoding at long owner context multiplies the already-open KV wall by ~1.1x per-slot bytes - it does not change the feasibility verdict but widens the deficit"
+ },
+ "vision_interaction": "mmproj unaffected by MTP; package cap headroom after strip 184.9MB must hold vision+metadata - unchanged; runtime vision activation adds host/device peaks not measured here, orthogonal",
+ "concurrency_interaction": "x10 slots multiply nextn KV linearly per slot like trunk; no cross-slot sharing possible (per-sequence state)",
+ "memory_reduction_review": {
+  "byte_exact_candidates": "NONE evident without speed change. weights residency is deliberate (streaming draft experts would re-import SSD traffic into every draft step - the exact bottleneck this design removed); nextn KV full-size is mathematically required (attention over whole sequence); output head already shared/tied not duplicated in the 29 stripped tensors",
+  "q8_kv_for_mtp": "follows type_k/type_v automatically - already active if configured, not an additional lever",
+  "rejected": "streaming blk40 experts = speed regression by design; truncating nextn KV = incorrect drafting at long context"
+ },
+ "recommendations": [
+  "accept 310MB as irreducible cost of MTP operation - it is the price of avoiding per-draft SSD traffic",
+  "treat spec-mode long-context concurrency as quality-gated evidence problem on top of the existing KV wall, not a new blocker",
+  "no implementation action indicated"
+ ]
+}

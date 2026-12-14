@@ -1,0 +1,37 @@
+{
+ "schema": "qwen4-boom.cumulative-moe-ablation-screen.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "method": {
+  "patch": "coordinator moe_ablate_env_v1.patch sha256 951aac5e79548f557b2272a46ec52c64ec5021a95ac49809894a81d10054a3fc \u2014 LLAMA_BOOM_MOE_ABLATE_LAYERS env zeroes routed moe_out for masked layers, applied to integration tree, built clean",
+  "validation": "graded effect confirmed on doc001: no-ablation baseline ~0.426, layer5-only 0.434, layers0-9 2.729 \u2014 patch verifiably active, dose-responsive",
+  "harness": "fixed BF16-teacher paired KLD, 6 domains, production hybrid, real runtime execution (not emulation)",
+  "baseline_mean": 0.2013
+ },
+ "results_mean_kld_delta": {
+  "layer5_only": {
+   "delta": 0.0202,
+   "worst_domains": {
+    "russian": 0.0488,
+    "polish": 0.04,
+    "python_code": 0.0222
+   },
+   "note": "NOT free despite single-layer PPL scan suggesting insensitivity \u2014 paired KLD reveals real cost, concentrated in non-English domains"
+  },
+  "layers5+10": {
+   "delta": 0.0406,
+   "note": "material cost; english +0.048 polish +0.061 code +0.063 russian +0.070"
+  },
+  "layers5+10+20+30+39": {
+   "delta": 0.3868,
+   "note": "catastrophic; polish +0.894 russian +0.767 \u2014 composition is strongly superadditive in sensitive domains"
+  }
+ },
+ "byte_traffic_implications": {
+  "per_layer_expert_payload_q3": "~346MB package per layer (256 experts x 1.35MB); removing 5 layers = 1.73GB = 9% of package \u2014 yet quality already catastrophic at +0.39",
+  "traffic_share": "each layer is 1/40 = 2.5% of routed-expert reads; removing even 10 layers would cut only 25% of MoE traffic while quality collapse is total",
+  "payload_wall_context": "the expert-payload wall requires ~3x reduction of expert bytes; ablation reaches catastrophic quality failure at 5-12% of expert bytes \u2014 three orders of magnitude short in quality-adjusted terms"
+ },
+ "verdict": "FAIL-CLOSED cumulative routed-MoE ablation: single-layer insensitivity does NOT compose. Even layer5 alone costs +0.020 mean KLD (not neutral \u2014 non-English domains bear it); 2 layers +0.041; 5 layers catastrophic +0.387 with superadditive composition. No ablation configuration both preserves quality and reduces bytes meaningfully. The single-layer PPL scan was misleading for downstream quality \u2014 paired KLD is the correct instrument",
+ "positive_instrument_note": "the ablation patch is a validated dose-responsive diagnostic instrument \u2014 useful for future layer-importance mapping even though ablation-as-compression is dead"
+}

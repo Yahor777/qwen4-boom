@@ -1,0 +1,199 @@
+
+# FILE: collect_inventory.py
+#!/usr/bin/env python3
+"""Collect exact checkpoint metadata and construct a parameter/storage inventory."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+from collections import defaultdict
+from pathlib import Path
+
+from qwen4boom.hf_stream import HfStreamingCheckpoint
+
+
+def classify_tensor(name: str) -> str:
+    # Optional/subsystem ownership takes precedence over layer-internal type.
+    if name.startswith("mtp.") or ".mtp." in name or name.startswith("model.mtp"):
+        return "mtp"
+    if ".visual." in name or name.startswith("model.visual") or ".vision." in name:
+        return "vision"
+    if ".mlp.experts." in name:
+        return "routed_experts"
+    if ".mlp.shared_expert." in name or ".shared_expert_gate." in name:
+        return "shared_expert"
+    if ".mlp.gate.weight" in name:
+        return "router"
+    if ".ngram_embedding." in name or ".ple." in name:
+        return "ngram_embeddings"
+    if ".linear_attn." in name:
+        return "gated_deltanet_linear_attention"
+    if ".self_attn." in name:
+        return "full_attention"
+    if "embed_tokens.weight" in name:
+        return "token_embeddings"
+    if name.startswith("lm_head"):
+        return "output_head"
+    if "hyper_connection" in name:
+        return "hyper_connection"
+    if "norm" in name:
+        return "normalization"
+    return "other"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo", default="Qwen/Qwen4-35B-A3B")
+    parser.add_argument("--revision", default="main")
+    parser.add_argument("--cache-dir", default="data/hf_cache")
+    parser.add_argument("--out-dir", default="results")
+    args = parser.parse_args()
+
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ckpt = HfStreamingCheckpoint(args.repo, args.revision, args.cache_dir)
+    api = ckpt.api_info()
+    config = json.loads(ckpt.fetch_small_file("config.json").decode())
+    generation_config = json.loads(ckpt.fetch_small_file("generation_config.json").decode())
+    index = ckpt.index()
+    tensors = ckpt.tensors()
+
+    rows = []
+    groups: dict[str, dict[str, float]] = defaultdict(lambda: {"tensors": 0, "parameters": 0, "bytes": 0})
+    dtype_groups: dict[str, dict[str, float]] = defaultdict(lambda: {"tensors": 0, "parameters": 0, "bytes": 0})
+    files: dict[str, dict[str, float]] = defaultdict(lambda: {"tensors": 0, "parameters": 0, "bytes": 0})
+    for name, info in sorted(tensors.items()):
+        category = classify_tensor(name)
+        row = {
+            "name": name,
+            "category": category,
+            "file": info.file,
+            "dtype": info.dtype,
+            "shape": "x".join(map(str, info.shape)),
+            "numel": info.numel,
+            "bytes": info.nbytes,
+            "data_offset_start": info.data_offsets[0],
+            "data_offset_end": info.data_offsets[1],
+        }
+        rows.append(row)
+        for group in (groups[category], dtype_groups[info.dtype], files[info.file]):
+            group["tensors"] += 1
+            group["parameters"] += info.numel
+            group["bytes"] += info.nbytes
+
+    csv_path = out_dir / "tensor_inventory.csv"
+    with csv_path.open("w", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(rows[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+    total_params = sum(x.numel for x in tensors.values())
+    total_bytes = sum(x.nbytes for x in tensors.values())
+    summary = {
+        "repository": args.repo,
+        "requested_revision": args.revision,
+        "checkpoint_revision_sha": api.get("sha"),
+        "last_modified": api.get("lastModified"),
+        "config": config,
+        "generation_config": generation_config,
+        "index_metadata": index.get("metadata", {}),
+        "tensor_count": len(tensors),
+        "parameter_count": total_params,
+        "parameter_count_billion": total_params / 1e9,
+        "checkpoint_payload_bytes": total_bytes,
+        "checkpoint_payload_gib": total_bytes / 2**30,
+        "index_total_size_bytes": index.get("metadata", {}).get("total_size"),
+        "by_category": dict(sorted(groups.items())),
+        "by_dtype": dict(sorted(dtype_groups.items())),
+        "by_file": dict(sorted(files.items())),
+        "unclassified_tensors": [r["name"] for r in rows if r["category"] == "other"],
+    }
+    (out_dir / "model_inventory.json").write_text(json.dumps(summary, indent=2, sort_keys=True))
+    print(json.dumps({
+        "tensors": len(tensors),
+        "parameters_billion": round(total_params / 1e9, 4),
+        "payload_gib": round(total_bytes / 2**30, 3),
+        "categories": {k: round(v["bytes"] / 2**30, 3) for k, v in sorted(groups.items())},
+        "unclassified": len(summary["unclassified_tensors"]),
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
+
+
+# FILE: compression_audit.py
+#!/usr/bin/env python3
+"""Run a bounded exact-lossless compression audit on representative tensor bytes."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from qwen4boom.compression import (
+    bf16_component_stats,
+    bitplane_stats,
+    block_dedup_stats,
+    compression_measurements,
+    delta_codec_stats,
+)
+from qwen4boom.hf_stream import HfStreamingCheckpoint
+
+SEED = 20261207
+
+
+def first_matching(names: list[str], predicate) -> str | None:
+    for name in names:
+        if predicate(name):
+            return name
+    return None
+
+
+def outermost_count_for_budget(info, target_bytes: int) -> int:
+    rows = int(np.prod(info.shape[1:], dtype=np.int64)) if len(info.shape) > 1 else 1
+    row_bytes = rows * info.itemsize
+    return max(1, min(info.shape[0], target_bytes // row_bytes))
+
+
+def add_case(cases: list[dict[str, Any]], label: str, name: str, start: int, count: int, notes: str) -> None:
+    cases.append({"label": label, "tensor": name, "start": start, "count": count, "notes": notes})
+
+
+def build_cases(ckpt: HfStreamingCheckpoint, target_bytes: int) -> list[dict[str, Any]]:
+    tensors = ckpt.tensors()
+    names = sorted(tensors)
+    cases: list[dict[str, Any]] = []
+
+    expert_specs = [
+        ("expert_gate_up_early", "model.language_model.layers.0.mlp.experts.gate_up_proj", 3),
+        ("expert_gate_up_middle", "model.language_model.layers.20.mlp.experts.gate_up_proj", 91),
+        ("expert_down_late", "model.language_model.layers.39.mlp.experts.down_proj", 140),
+    ]
+    for label, name, expert_idx in expert_specs:
+        if name in tensors:
+            add_case(cases, label, name, expert_idx, 1, "one complete routed-expert matrix selected by fixed seed")
+
+    linear_name = first_matching(names, lambda n: ".layers.0.linear_attn.in_proj_qkv.weight" in n)
+    if linear_name:
+        count = outermost_count_for_budget(tensors[linear_name], target_bytes)
+        add_case(cases, "linear_attention_in_proj_qkv_early", linear_name, 0, count, "leading contiguous output rows")
+
+    full_q = first_matching(names, lambda n: ".layers.3.self_attn.q_proj.weight" in n)
+    if full_q:
+        count = outermost_count_for_budget(tensors[full_q], target_bytes)
+        add_case(cases, "full_attention_q_proj_layer3", full_q, 0, count, "leading contiguous output rows")
+
+    for label, pattern in (("token_embeddings", "embed_tokens.weight"), ("output_head", "lm_head.weight")):
+        name = first_matching(names, lambda n, p=pattern: p in n)
+        if name:
+            count = outermost_count_for_budget(tensors[name], target_bytes)
+            add_case(cases, label,

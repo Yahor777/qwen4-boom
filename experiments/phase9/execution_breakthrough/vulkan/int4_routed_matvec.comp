@@ -1,0 +1,46 @@
+#version 450
+layout(local_size_x = 128) in;
+
+// Exact ggml q4_0 byte layout: every 18-byte block is fp16 scale followed by
+// 16 nibble bytes. Low nibbles are columns 0..15 and high nibbles 16..31.
+layout(binding = 0) readonly buffer Q4Pack { uint pack_words[]; };
+layout(binding = 1) readonly buffer Unused { uint unused[]; };
+layout(binding = 2) readonly buffer XBuf { float x[]; };
+layout(binding = 3) writeonly buffer OutBuf { float outv[]; };
+
+layout(push_constant) uniform Push {
+    uint rows;
+    uint cols;
+    uint batch;
+    uint blocks_per_row;
+} pc;
+
+uint byte_at(uint byte_index) {
+    uint word = pack_words[byte_index / 4u];
+    return (word >> ((byte_index % 4u) * 8u)) & 255u;
+}
+
+void main() {
+    uint row = gl_GlobalInvocationID.x;
+    if (row >= pc.rows || pc.batch > 8u) return;
+    float sums[8];
+    for (uint lane = 0; lane < 8u; ++lane) sums[lane] = 0.0;
+    uint row_base = row * pc.blocks_per_row * 18u;
+    for (uint b = 0; b < pc.blocks_per_row; ++b) {
+        uint base = row_base + b * 18u;
+        uint bits = byte_at(base) | (byte_at(base + 1u) << 8u);
+        float scale = unpackHalf2x16(bits | (bits << 16u)).x;
+        for (uint j = 0; j < 16u; ++j) {
+            uint qb = byte_at(base + 2u + j);
+            uint c0 = b * 32u + j;
+            uint c1 = c0 + 16u;
+            float w0 = scale * float(int(qb & 15u) - 8);
+            float w1 = scale * float(int(qb >> 4) - 8);
+            for (uint lane = 0; lane < pc.batch; ++lane) {
+                if (c0 < pc.cols) sums[lane] += w0 * x[c0 * pc.batch + lane];
+                if (c1 < pc.cols) sums[lane] += w1 * x[c1 * pc.batch + lane];
+            }
+        }
+    }
+    for (uint lane = 0; lane < pc.batch; ++lane) outv[row * pc.batch + lane] = sums[lane];
+}

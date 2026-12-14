@@ -1,0 +1,169 @@
+{
+  "schema": "qwen4boom.spec-capture-probe-summary.v1",
+  "date_utc": "2026-12-14",
+  "status": "WIDTH1_AND_WIDTH2_CAPTURE_COMPLETE__EXACTNESS_CONTROL_PASS__ADAPTER_LANE_FAIL_CLOSED_ON_ROI__NO_OWNER_INSTRUCTION_CHANGE",
+  "diagnostic_only": "Linux/T4/Vulkan acceptance-structure evidence; not RX570 proof and not a speed benchmark because capture writes JSONL inline.",
+  "patch": {
+    "path": "results/boom_final/qsa_packed_1797112337/spec_capture_v13.patch",
+    "sha256": "db1e70fea8500ea9ab3476ed380a845dec92f28b29c85fae5038660d930517fc",
+    "design_sha256": "725c836593d6e2e4ce5e2d065913f41c0ba4c38b6d0e641b80551b8dd07a43e1",
+    "validation_sha256": "41616a55f81c766423f519ee9426ec316cf0337a90828f0c5f5b012ac0c75769",
+    "schema_caveat": "verify.round is draft round + 1; join uses draft_round = verify.round - 1"
+  },
+  "build": {
+    "llama_server_sha256": "6ff2be3a144b3d4f6c10736bdaab02bf609263c82c1b5d9c19458d97d9588220",
+    "libllama_common_sha256": "3c2b219d4d570c77538f31eaa6e6fbd6086436b6be8470c756bc93a0ca1d18db",
+    "model_sha256": "57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471"
+  },
+  "exactness_control": {
+    "case": "math",
+    "capture_tokens_sha256": "bee0e3a4ab6b132088f3d42c58287a3c291abd90f705d1619c5d76202f4b5a7c",
+    "control_tokens_sha256": "bee0e3a4ab6b132088f3d42c58287a3c291abd90f705d1619c5d76202f4b5a7c",
+    "tokens_equal": true,
+    "capture_draft_stats": [
+      25,
+      19
+    ],
+    "control_draft_stats": [
+      25,
+      19
+    ]
+  },
+  "width1": {
+    "shape": "integrated q2nextn MTP nmax1/nmin1/pmin0.5, cache3584MiB, strict t2/b2/ub2, math/code/RU/EN, 48 greedy output tokens each",
+    "verify_rounds": 97,
+    "accepted_positions": 81,
+    "rejected_positions": 16,
+    "acceptance": 0.8350515463917526,
+    "mean_output_tokens_per_verify_round": 1.8350515463917525,
+    "rejection_containment": {
+      "rank2": 8,
+      "ranks2_5": 14,
+      "ranks2_10": 15,
+      "not_top10": 1
+    },
+    "oracle_static_replay_upper_bounds": {
+      "top2": {
+        "corrected_rejections": 8,
+        "oracle_acceptance_fraction_positions": 0.9175257731958762,
+        "output_per_verify_round_ratio_vs_current": 1.044943820224719
+      },
+      "top5": {
+        "corrected_rejections": 14,
+        "oracle_acceptance_fraction_positions": 0.979381443298969,
+        "output_per_verify_round_ratio_vs_current": 1.0786516853932586
+      },
+      "top10": {
+        "corrected_rejections": 15,
+        "oracle_acceptance_fraction_positions": 0.9896907216494846,
+        "output_per_verify_round_ratio_vs_current": 1.0842696629213484
+      }
+    },
+    "analysis_sha256": "653228f84ecf3c7fa55a6ec4ef9ec3639b751f1c05440e506f2fb2cbe71f9835"
+  },
+  "width2": {
+    "shape": "diagnostic nmax2/nmin1/pmin0.5 at b4/ub4 because owner b2/ub2 cannot satisfy recurrent rollback tail invariant for width2; this is not an owner-shape result",
+    "verify_rounds": 77,
+    "mean_output_tokens_per_verify_round": 2.324675324675325,
+    "depth0_acceptance": 0.8181818181818182,
+    "depth1_conditional_acceptance": 0.8666666666666667,
+    "depth1_positions": 45,
+    "depth0_rejection_containment": {
+      "rank2": 7,
+      "ranks2_5": 12,
+      "ranks2_10": 13,
+      "not_top10": 1
+    },
+    "depth1_rejection_containment": {
+      "rank2": 2,
+      "ranks2_5": 4,
+      "ranks2_10": 4,
+      "not_top10": 2
+    },
+    "static_rerank_replay_bounds": {
+      "top10_conservative_output_ratio": 1.094972067039106,
+      "top10_optimistic_output_ratio": 1.1675977653631284
+    },
+    "prior_end_to_end_cache3584_ub4_mathcode": {
+      "fixed_width1": "7.485 tok/s, 108.3MiB process read/output",
+      "fixed_width2": "6.787 tok/s, 112.5MiB/output",
+      "adaptive_width2": "7.584 tok/s, 109.8MiB/output",
+      "interpretation": "width2 increases output per verification round but the second draft/wider verification cost eats most or all end-to-end gain"
+    },
+    "analysis_sha256": "8fe86e6dcdd4919ac6bce762e7bb2ff17bdb41aefc2f2b91ff7d6b128e439da4"
+  },
+  "margin_only_rule_screen": {
+    "status": "NAIVE_TOP2_FLIP_FAIL_CLOSED_ON_CAPTURED_SAMPLE",
+    "baseline_accepted": 81,
+    "positions": 97,
+    "worst_or_best_summary": "every tested p1/margin threshold has negative net correct-position delta; false flips dominate",
+    "analysis_sha256": "dac21abdc729b9ee505b5374668d18b9da82e5b69a04cfca632098933585aef4"
+  },
+  "decision_frame": {
+    "not_closed": "small hidden-state/input-dependent MTP adapter or reranker; target corrections are usually already in draft top5/top10",
+    "closed": "probability/margin-only deterministic top2 flipping; diffuse-failure hypothesis is also not supported but sample is small",
+    "open_cost": "larger document-disjoint hidden-state capture corpus, additional hidden-state instrumentation, tiny adapter training, then end-to-end accepted-output/byte measurement; realistic gain perhaps +3-5%, oracle width1 cap +8.43% before adapter cost",
+    "preliminary_roi": "closed_low_roi",
+    "final_decision": "FAIL-CLOSED on economic ROI before training: realistic hidden-state adapter gain only single-digit, corpus/instrumentation/training cost high, false-flip constraint severe, and strict critical-path gap is >10x",
+    "final_artifact": "results/devin2/cascade/DEC14_MTP_ADAPTER_FINAL_FAILFAST.json sha256 164d57a5bfa21785a8a882a4349ba482741614c2d734680d9175c4a2538ad5fd",
+    "coordinator_caveat": "Width1 integrated MTP is measured net-positive at cache3072/3584 in matched same-model T4 diagnostics, although not at owner-first cache1024; the ROI closure relies on low single-digit upside and cost, not on a universal claim that MTP has no positive regime.",
+    "reopen_conditions": "clear owner-shape net-positive width/pmin in tok/s and bytes/output, zero-marginal-cost hidden-state corpus, and renewed ROI estimate clearing the bar"
+  },
+  "files": [
+    {
+      "path": "results/boom_final/spec_capture_probe/raw/capture_code/spec_capture_code.jsonl",
+      "bytes": 7909,
+      "sha256": "ac8809018a3613516ef0cb82cd0e213a1454f603870b0a98a9aaa61ff53068a3"
+    },
+    {
+      "path": "results/boom_final/spec_capture_probe/raw/capture_en/spec_capture_en.jsonl",
+      "bytes": 8461,
+      "sha256": "aaffeb7a6596fa3cec51f9a0eff2e28604e58423ec0a4bcca7fea2d4840263d7"
+    },
+    {
+      "path": "results/boom_final/spec_capture_probe/raw/capture_math/spec_capture_math.jsonl",
+      "bytes": 8270,
+      "sha256": "850a8381f95f8d9176659fef1983ddf4afa6e0448fb8e6adf896a9223c4be154"
+    },
+    {
+      "path": "results/boom_final/spec_capture_probe/raw/capture_ru/spec_capture_ru.jsonl",
+      "bytes": 8717,
+      "sha256": "24c994a1c35524bb09efec4410e2896ea9eec562a241a34c8a369865d901b1a4"
+    },
+    {
+      "path": "results/boom_final/spec_capture_probe/raw_width2/capture_code/spec_capture_code.jsonl",
+      "bytes": 8892,
+      "sha256": "89d06626184a858ae470f8cddc6b8016668a2cf3ac5493011f16c461a005be35"
+    },
+    {
+      "path": "results/boom_final/spec_capture_probe/raw_width2/capture_en/spec_capture_en.jsonl",
+      "bytes": 12157,
+      "sha256": "cb35cce71ed0b4e0013436fb2f306d8e595b328ba14015fa2701bd41aa4fa2f4"
+    },
+    {
+      "path": "results/boom_final/spec_capture_probe/raw_width2/capture_math/spec_capture_math.jsonl",
+      "bytes": 10765,
+      "sha256": "10dcfc74a755abe0a32dab50485207ce405ceaf70aac489ae7f94d41dcfc8a50"
+    },
+    {
+      "path": "results/boom_final/spec_capture_probe/raw_width2/capture_ru/spec_capture_ru.jsonl",
+      "bytes": 12058,
+      "sha256": "39815e01c02c6ed9e4ce5fbd5ae5b5b11bea61a58d9bc2690deabbd6ec101f2c"
+    },
+    {
+      "path": "results/boom_final/spec_capture_probe/spec_capture_analysis_width1.json",
+      "bytes": 12050,
+      "sha256": "653228f84ecf3c7fa55a6ec4ef9ec3639b751f1c05440e506f2fb2cbe71f9835"
+    },
+    {
+      "path": "results/boom_final/spec_capture_probe/spec_capture_analysis_width2.json",
+      "bytes": 13161,
+      "sha256": "8fe86e6dcdd4919ac6bce762e7bb2ff17bdb41aefc2f2b91ff7d6b128e439da4"
+    },
+    {
+      "path": "results/boom_final/spec_capture_probe/spec_capture_margin_rule_screen.json",
+      "bytes": 6458,
+      "sha256": "dac21abdc729b9ee505b5374668d18b9da82e5b69a04cfca632098933585aef4"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+ "schema": "qwen4-boom.densec-recipe-reproducibility-audit.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "subject": "densec-recipe-v1 release asset denseC_recipe_pack.tar.gz sha256 c9452119150f2f23c53a6be6fc422fe2d78176db54b829212e1775e2c8686662",
+ "audit_method": "logical/static verification only \u2014 no rewrite rerun",
+ "findings": {
+  "spec_coverage_exact": {
+   "hc_down_inject (hc_attn+hc_ffn)": "80/80 production tensors covered, layers 0-39 complete, zero missing",
+   "shared_expert projections": "120/120 covered (ffn_gate/up/down_shexp per layer 0-39)",
+   "router ffn_gate_inp": "40/40 covered",
+   "attn_q": "10/10 covered (layers 3,7,...,39 \u2014 matches production sparse placement)",
+   "verdict": "spec covers exactly the intended classes with complete layer coverage"
+  },
+  "no_accidental_rewrites": {
+   "output_weight": "NOT in spec \u2014 zero output-head overlap",
+   "routed_experts": "NOT in spec (no *_exps tensors)",
+   "mtp_blk40": "NOT in spec and not present in production hybrid (injected later by coordinator) \u2014 disjoint by construction",
+   "ffn_gate_inp_shexp": "40 tiny f32 vectors [2048], 8,192 B each / 327,680 total \u2014 correctly untouched in BOTH spec and coordinator scan ledger; flagging because name similarity to ffn_gate_inp could confuse auditors: these are shared-expert gate scale vectors, not router weights",
+   "manifest_extras": "11 files (attnout x10, oh_tail x1) present in pack but NOT referenced by spec_C \u2014 inert extras for future use, no effect on rewrite"
+  },
+  "internal_consistency": {
+   "all 250 spec packed files present in manifest and on disk": true,
+   "packed byte sizes match ggml type-block arithmetic exactly (q4_K 144B/256, q8_0 34B/32) for all 250": true,
+   "rewrite output byte delta": "production 19,147,716,088 - artifact 18,941,933,048 = 205,783,040 exact match with coordinator arithmetic"
+  },
+  "integration_disjointness": {
+   "split_head": "disjoint \u2014 output.weight byte region untouched by denseC; rewrite recomputes all offsets consistently so subsequent surgery parses a standard gguf; operations commute in effect (dense tensor bytes identical regardless of order)",
+   "mtp_injection": "disjoint \u2014 blk.40 draft tensors added by coordinator do not exist in source or spec",
+   "vision_mmproj": "separate file entirely"
+  }
+ },
+ "audit_verdict": "PACK VALID \u2014 reproducibility artifact internally consistent, coverage exact, no accidental rewrites, integration truly disjoint",
+ "minimum_postbuild_validation_battery": {
+  "byte_level": [
+   "final artifact size == 19,815,069,440 - 614,194,528 (mmproj separate) i.e. integrated gguf 19,200,874,912 B exactly",
+   "tensor-type census diff vs production: exactly 250 tensors with changed types (80 q8->q4K, 120 q5->q4K, 40 f32->q8, 10 q6->q4K), all other tensors byte-identical including output head split segments and blk.40",
+   "dense substituted tensor payloads byte-identical to recipe pack files (sha256 spot-check or full manifest compare)",
+   "output head low segment q4_K rows == oh_tail.packed content (sha256 e9c7329af193fbcbf4bd11b05280b72b94bf614e3463ea5ccb3bb9519ce79de1) if coordinator used recipe tail; otherwise coordinator's own split-head provenance applies"
+  ],
+  "runtime_smoke": [
+   "loads in integrated runtime without error; one-token generation produces sane token (not OOV/nan)",
+   "short greedy generation ~32 tokens coherent English on a trivial prompt",
+   "KLD harness smoke: single doc (english doc001) KLD within 0.02 of production baseline 0.426 \u2014 cheap 3min check catching layout/type misreads that byte checks miss"
+  ],
+  "downstream_rerun_required": "NO full rerun required \u2014 justified by: (a) denseC portion byte-identical to already-measured artifact sha256 d94a0579...; (b) split-head real execution differs from validated diagnostic only by REMOVAL of f16 rounding noise (diagnostic strictly noisier); (c) MTP blk40 tensors affect acceptance/draft only, not target distribution. Full 6-domain rerun optional cheap insurance (~10min) if any byte-level or smoke check shows anomaly",
+  "carryover_quality_claim": "exactly this and no more: 'denseC+splithead quality measured quality-neutral (mean KLD delta -0.004, worst domain polish +0.002) on a conservative-noisier diagnostic; real artifact expected equal or marginally better, claim valid modulo MTP-draft-effects on acceptance rate which are speed-not-quality'"
+ }
+}

@@ -1,0 +1,47 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T16:44:27Z",
+  "worker": "devin2",
+  "source_session": "658de5e8a9964c75a1c86004c276bc61",
+  "source_branch": "devin/boom-worker-quality-r1",
+  "source_commit": "d20703a",
+  "artifact": "H7 progressive-width multi-layer frontier and runtime contract",
+  "decision": "ACCEPTED_STRONG_LOCAL_SINGLE_REQUEST_QUALITY_SIGNAL_NOT_DOWNSTREAM_OR_TRAFFIC_PROOF",
+  "validated_by_coordinator": {
+    "files": [
+      {
+        "path": "results/devin2/H7_RUNTIME_CONTRACT.md",
+        "sha256": "dd7bb1a9b4cfc3e804de01263bdd08e19040f4dddcabd5098306dbc57f2a75d1",
+        "size_bytes": 6143
+      },
+      {
+        "path": "results/devin2/h7_ksweep_layers02039.json",
+        "sha256": "b89035d1a4814f051c0d5defea5b81723a580b2c0408d7b7e33c67df7d54b857",
+        "size_bytes": 1576
+      },
+      {
+        "path": "results/devin2/h7_stability.json",
+        "sha256": "11879d585e6d92eebea22940dd433cd9c0129e3324e55c96d6b2cce7fc79c774",
+        "size_bytes": 910
+      }
+    ],
+    "branch_delta_reviewed": "3 evidence files only; no runtime/model conversion copied"
+  },
+  "positive_evidence": [
+    "k320 g-only progressive-width local mixture error below q3_K local quantization floor on layers 0/10/20/39",
+    "width saving is uniform across experts so routing frequency cancels in relative execution-byte savings",
+    "estimated total active-scan saving is only 4.9% at k320 because routed experts are 19.6% of q3d6 active scan"
+  ],
+  "negative_or_limiting_evidence": [
+    "downstream cascade, PPL and teacher KLD unmeasured",
+    "Tier A saves compute but not memory traffic; Tier B traffic saving needs repacked/channel-granular layout",
+    "batch union saturation measured: batch8 uses 99.2% of channels at k320, so benefit is effectively single-request only",
+    "not an exactness-preserving transformation"
+  ],
+  "integration_constraints": [
+    "do not claim RELEASE_GO or strict-gate progress from this artifact alone",
+    "runtime prototype must preserve deterministic tie-breaking and top8 normalized router semantics",
+    "any downstream conversion requires validation-split PPL/KLD versus BF16 and q3_K noise control"
+  ],
+  "status": "INTEGRATED_DIAGNOSTIC_EVIDENCE"
+}

@@ -1,0 +1,51 @@
+
+// FILE: svelte.config.js
+// Llama Chat (ui/apps/chat) imports the helpers its stories share with these (the Editorial, the state gallery), so
+// its svelte-check reads them too and looks upwards from each file for a Svelte config. Without this one it would load
+// vite.config.ts two levels up, which needs this package's own dependencies installed (see src/svelte.config.js).
+// This package's Storybook is configured in vite.config.ts and .storybook.
+export default {};
+
+
+// FILE: svelte.config.js
+// Apps in ui/apps compile these sources themselves, so their svelte-check and editors read
+// them too and look upwards from each file for a Svelte config. Without this one they would
+// load vite.config.ts a level up, which needs this package's own dependencies installed.
+// The package itself is configured in vite.config.ts.
+export default {};
+
+
+// FILE: sw.js
+// Older builds registered the service worker at ./sw.js. Their update check lands here,
+// so remove that worker and its caches; the reloaded page registers service-worker.js.
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) =>
+	e.waitUntil(
+		(async () => {
+			await self.registration.unregister();
+			for (const key of await caches.keys()) await caches.delete(key);
+			for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url);
+		})()
+	)
+);
+
+
+// FILE: nerdamer.core.js
+/*
+ * Author : Martin Donk
+ * Website : http://www.nerdamer.com
+ * Email : martin.r.donk@gmail.com
+ * Source : https://github.com/jiggzson/nerdamer
+ */
+
+// Type imports for JSDoc ======================================================
+// These typedefs provide type aliases for the interfaces defined in index.d.ts.
+// They enable proper type checking when working with the classes defined in this file.
+//
+// Usage patterns:
+// - For return types: @returns {NerdamerSymbolType}
+// - For parameters: @param {NerdamerSymbolType} symbol
+// - For variable declarations: /** @type {NerdamerSymbolType} */
+//
+// Note: When casting local class instances to interface types, use the pattern:
+//   /** @type {§

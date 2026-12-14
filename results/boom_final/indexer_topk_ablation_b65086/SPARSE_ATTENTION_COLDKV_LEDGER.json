@@ -1,0 +1,56 @@
+{
+  "schema": "qwen4boom.sparse-attention-coldkv-ledger.v1",
+  "created_utc": "2026-12-13T01:38:53Z",
+  "status": "ANALYTICAL_RESOURCE_LEDGER_PLUS_SCREEN_EVIDENCE_NOT_IMPLEMENTED_RUNTIME",
+  "production_dimensions": {
+    "full_attention_layers": 10,
+    "kv_heads": 2,
+    "head_dim": 256,
+    "bytes_per_scalar_f16": 2,
+    "indexer_topk_baseline": 2048,
+    "indexer_topk_ablation": 64,
+    "compress_ratio": 4
+  },
+  "bytes": {
+    "persistent_kv_f16_per_context_token_all_layers": 20480,
+    "selected_kv_f16_read_bytes_per_output_token_top64_all_layers_if_every_selection_cold": 1310720,
+    "selected_kv_q8_read_bytes_per_output_token_top64_all_layers_if_every_selection_cold": 655360,
+    "new_kv_f16_write_bytes_per_output_token_all_layers": 20480,
+    "new_kv_q8_write_bytes_per_output_token_all_layers": 10240,
+    "strict_physical_read_write_budget_per_output_token_at100tps": 1000000
+  },
+  "interpretation": {
+    "positive": "If indexer top64 remains quality-sufficient, cold/spilled sparse KV is within strict traffic scale: worst-case q8 K+V reads are 655360 B/token before indexer/dense/expert traffic, and hits in the causal tail reduce this further. This bypasses the oracle union-growth objection because correctness no longer depends on keeping the union resident.",
+    "negative": "Updated evidence: top64 is not free. Median distribution divergence is small but mean KLD and tail divergence material; hard-needle degradation grows at ctx16K. Cold q8 attention reads are within the nominal single-request 1MB/token scale only before indexer scan/residency, dense/expert/PLE bytes, writes, and concurrency. This ledger does not overcome those independent blockers.",
+    "dose_response": "top64 preserves hard-needle retrieval at moderate ctx8K almost exactly, top16 is already severely degraded but not catastrophic, and top4 is catastrophic. This validates that the needle screen is sensitive to indexer retrieval, while also showing that top64 sits near a sharp quality/sparsity threshold rather than being free."
+  },
+  "measured_screen_evidence": {
+    "ctx2048_heldout_ppl_baseline2048": 4.2432,
+    "ctx2048_heldout_ppl_top64": 4.297,
+    "ctx8192_calib_ppl_baseline2048": 3.5016,
+    "ctx8192_calib_ppl_top64": 3.602,
+    "easy_needle_mean_answer_digit_nll_baseline": 0.00022723252574602764,
+    "easy_needle_mean_answer_digit_nll_top64": 0.000534601757923762,
+    "hard_needle": "RUNNING_OR_UNVERIFIED at ledger creation",
+    "hard_needle_ctx8192_mean_answer_digit_nll_baseline": 0.0005730984111626942,
+    "hard_needle_ctx8192_mean_answer_digit_nll_top64": 0.0006675916413466136,
+    "hard_needle_ctx16384_mean_answer_digit_nll_baseline": 0.0012437698741753897,
+    "hard_needle_ctx16384_mean_answer_digit_nll_top64": 0.002126284192005793,
+    "mixedheldout_ctx2048_mean_kld_baseline_to_top64": 0.126316,
+    "mixedheldout_ctx2048_same_top_probability_fraction": 0.89247,
+    "top1_control": "invalid because compress_ratio 4 must divide budget; replaced by running top4 control",
+    "hard_needle_ctx8192_mean_answer_digit_nll_top16": 0.19200346873452265,
+    "hard_needle_ctx8192_mean_answer_digit_nll_top4": 4.331924984200547,
+    "hard_needle_ctx8192_ppl_baseline": 2.5063,
+    "hard_needle_ctx8192_ppl_top64": 2.5443,
+    "hard_needle_ctx8192_ppl_top16": 3.1037,
+    "hard_needle_ctx8192_ppl_top4": 9.4743
+  },
+  "boundary": "analytical byte ledger with measured metadata-ablation screens; not a runnable sparse-KV implementation or final quality proof",
+  "traffic_precision_correction": {
+    "q8_block_scale_overhead": "q8_0 stores a 2-byte scale per 32 values. Production per-position per-layer K+V q8 bytes are 1088 rather than 1024, a 6.25% overhead.",
+    "pool_only_top64_cold_bytes_per_token": 696320,
+    "top64_plus_tail67_positions_cold_bytes_per_token": 728960,
+    "interpretation": "The earlier 655360 B/token ledger omitted q8 scales and tail positions. The correction does not change the verdict: selected attention cold traffic remains within single-request 1 MB/token scale, but leaves less headroom before alignment/amplification."
+  }
+}

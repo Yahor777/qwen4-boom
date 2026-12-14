@@ -1,0 +1,334 @@
+{
+  "schema": "qwen4-boom.expert-overlap.v1",
+  "method": "top8 routed expert IDs captured from ffn_moe_argsort for 8 decode scans after fixed 768-token prefill; decode rows use fixed varied generated-token sequence unless labelled same",
+  "byte_model": {
+    "q3k_routed_experts_all_slots_bytes": 13841203200,
+    "per_expert_bytes": 1351680,
+    "active_moe_layers_in_graph": 39,
+    "batch1_top8_routed_bytes": 421724160,
+    "formula": "unique_union_experts_per_layer averaged over layers/scans * per_expert_bytes * active_moe_layers"
+  },
+  "measured_routed_unique_bytes": {
+    "varied_b2": {
+      "bytes_per_scan": 685977600.0,
+      "ratio_to_batch1": 1.626602564102564,
+      "scan_time_ratio_to_batch1": 1.6519426251370655,
+      "effective_routed_gb_per_s_at_scan_median": 6.153203627458895
+    },
+    "varied_b3": {
+      "bytes_per_scan": 869806080.0,
+      "ratio_to_batch1": 2.0625,
+      "scan_time_ratio_to_batch1": 2.216118898734552,
+      "effective_routed_gb_per_s_at_scan_median": 5.81588344243332
+    },
+    "batch1_disjoint_bound": {
+      "bytes_per_scan": 421724160,
+      "ratio_to_batch1": 1.0,
+      "scan_time_ratio_to_batch1": 1.0,
+      "effective_routed_gb_per_s_at_scan_median": 6.249061434964289
+    }
+  },
+  "scan_cost_comparison": {
+    "scan_median_ms": {
+      "batch1": 67.486,
+      "batch2": 111.483,
+      "batch3": 149.557
+    },
+    "note": "batch1 uses disjoint worst-case 8 unique experts per layer by construction; batch2/3 use measured varied-token unique unions"
+  },
+  "overlap": {
+    "varied_b2": {
+      "batch": 2,
+      "layers": 39,
+      "decode_rows": 624,
+      "union_mean": 13.012820512820513,
+      "union_min": 9,
+      "union_max": 16,
+      "unique_ratio_mean": 0.813301282051282,
+      "pair_intersection_mean": 2.9871794871794872,
+      "pair_intersection_min": 0,
+      "pair_intersection_max": 7,
+      "pair_hist": {
+        "0": 30,
+        "1": 40,
+        "2": 67,
+        "3": 43,
+        "4": 63,
+        "5": 42,
+        "6": 22,
+        "7": 5
+      },
+      "per_scan": [
+        {
+          "scan": 0,
+          "union_mean": 12.025641025641026,
+          "unique_ratio": 0.7516025641025641,
+          "pair_intersection_mean": 3.9743589743589745
+        },
+        {
+          "scan": 1,
+          "union_mean": 12.615384615384615,
+          "unique_ratio": 0.7884615384615384,
+          "pair_intersection_mean": 3.3846153846153846
+        },
+        {
+          "scan": 2,
+          "union_mean": 12.692307692307692,
+          "unique_ratio": 0.7932692307692307,
+          "pair_intersection_mean": 3.3076923076923075
+        },
+        {
+          "scan": 3,
+          "union_mean": 13.41025641025641,
+          "unique_ratio": 0.8381410256410257,
+          "pair_intersection_mean": 2.58974358974359
+        },
+        {
+          "scan": 4,
+          "union_mean": 13.692307692307692,
+          "unique_ratio": 0.8557692307692307,
+          "pair_intersection_mean": 2.3076923076923075
+        },
+        {
+          "scan": 5,
+          "union_mean": 14.41025641025641,
+          "unique_ratio": 0.9006410256410257,
+          "pair_intersection_mean": 1.5897435897435896
+        },
+        {
+          "scan": 6,
+          "union_mean": 13.820512820512821,
+          "unique_ratio": 0.8637820512820513,
+          "pair_intersection_mean": 2.1794871794871793
+        },
+        {
+          "scan": 7,
+          "union_mean": 11.435897435897436,
+          "unique_ratio": 0.7147435897435898,
+          "pair_intersection_mean": 4.564102564102564
+        }
+      ]
+    },
+    "varied_b3": {
+      "batch": 3,
+      "layers": 39,
+      "decode_rows": 936,
+      "union_mean": 16.5,
+      "union_min": 10,
+      "union_max": 24,
+      "unique_ratio_mean": 0.6875,
+      "pair_intersection_mean": 3.1303418803418803,
+      "pair_intersection_min": 0,
+      "pair_intersection_max": 8,
+      "pair_hist": {
+        "0": 65,
+        "1": 109,
+        "2": 164,
+        "3": 212,
+        "4": 168,
+        "5": 138,
+        "6": 67,
+        "7": 11,
+        "8": 2
+      },
+      "per_scan": [
+        {
+          "scan": 0,
+          "union_mean": 15.41025641025641,
+          "unique_ratio": 0.6420940170940171,
+          "pair_intersection_mean": 3.606837606837607
+        },
+        {
+          "scan": 1,
+          "union_mean": 16.307692307692307,
+          "unique_ratio": 0.6794871794871795,
+          "pair_intersection_mean": 3.2735042735042734
+        },
+        {
+          "scan": 2,
+          "union_mean": 16.153846153846153,
+          "unique_ratio": 0.6730769230769231,
+          "pair_intersection_mean": 3.2393162393162394
+        },
+        {
+          "scan": 3,
+          "union_mean": 19.025641025641026,
+          "unique_ratio": 0.7927350427350427,
+          "pair_intersection_mean": 1.9230769230769231
+        },
+        {
+          "scan": 4,
+          "union_mean": 17.897435897435898,
+          "unique_ratio": 0.7457264957264957,
+          "pair_intersection_mean": 2.4871794871794872
+        },
+        {
+          "scan": 5,
+          "union_mean": 15.717948717948717,
+          "unique_ratio": 0.6549145299145299,
+          "pair_intersection_mean": 3.5128205128205128
+        },
+        {
+          "scan": 6,
+          "union_mean": 15.35897435897436,
+          "unique_ratio": 0.6399572649572649,
+          "pair_intersection_mean": 3.7094017094017095
+        },
+        {
+          "scan": 7,
+          "union_mean": 16.128205128205128,
+          "unique_ratio": 0.6720085470085471,
+          "pair_intersection_mean": 3.2905982905982905
+        }
+      ]
+    },
+    "same_b2": {
+      "batch": 2,
+      "layers": 39,
+      "decode_rows": 624,
+      "union_mean": 9.557692307692308,
+      "union_min": 8,
+      "union_max": 14,
+      "unique_ratio_mean": 0.5973557692307693,
+      "pair_intersection_mean": 6.4423076923076925,
+      "pair_intersection_min": 2,
+      "pair_intersection_max": 8,
+      "pair_hist": {
+        "2": 2,
+        "3": 5,
+        "4": 15,
+        "5": 38,
+        "6": 83,
+        "7": 109,
+        "8": 60
+      },
+      "per_scan": [
+        {
+          "scan": 0,
+          "union_mean": 11.051282051282051,
+          "unique_ratio": 0.6907051282051282,
+          "pair_intersection_mean": 4.948717948717949
+        },
+        {
+          "scan": 1,
+          "union_mean": 9.974358974358974,
+          "unique_ratio": 0.6233974358974359,
+          "pair_intersection_mean": 6.0256410256410255
+        },
+        {
+          "scan": 2,
+          "union_mean": 9,
+          "unique_ratio": 0.5625,
+          "pair_intersection_mean": 7
+        },
+        {
+          "scan": 3,
+          "union_mean": 8.923076923076923,
+          "unique_ratio": 0.5576923076923077,
+          "pair_intersection_mean": 7.076923076923077
+        },
+        {
+          "scan": 4,
+          "union_mean": 9.435897435897436,
+          "unique_ratio": 0.5897435897435898,
+          "pair_intersection_mean": 6.564102564102564
+        },
+        {
+          "scan": 5,
+          "union_mean": 9.743589743589743,
+          "unique_ratio": 0.6089743589743589,
+          "pair_intersection_mean": 6.256410256410256
+        },
+        {
+          "scan": 6,
+          "union_mean": 9.102564102564102,
+          "unique_ratio": 0.5689102564102564,
+          "pair_intersection_mean": 6.897435897435898
+        },
+        {
+          "scan": 7,
+          "union_mean": 9.23076923076923,
+          "unique_ratio": 0.5769230769230769,
+          "pair_intersection_mean": 6.769230769230769
+        }
+      ]
+    },
+    "same_b3": {
+      "batch": 3,
+      "layers": 39,
+      "decode_rows": 936,
+      "union_mean": 10.310897435897436,
+      "union_min": 8,
+      "union_max": 16,
+      "unique_ratio_mean": 0.42962072649572647,
+      "pair_intersection_mean": 6.535256410256411,
+      "pair_intersection_min": 2,
+      "pair_intersection_max": 8,
+      "pair_hist": {
+        "2": 6,
+        "3": 15,
+        "4": 45,
+        "5": 86,
+        "6": 233,
+        "7": 356,
+        "8": 195
+      },
+      "per_scan": [
+        {
+          "scan": 0,
+          "union_mean": 13.153846153846153,
+          "unique_ratio": 0.548076923076923,
+          "pair_intersection_mean": 4.803418803418803
+        },
+        {
+          "scan": 1,
+          "union_mean": 10.153846153846153,
+          "unique_ratio": 0.4230769230769231,
+          "pair_intersection_mean": 6.641025641025641
+        },
+        {
+          "scan": 2,
+          "union_mean": 9.564102564102564,
+          "unique_ratio": 0.3985042735042735,
+          "pair_intersection_mean": 6.9914529914529915
+        },
+        {
+          "scan": 3,
+          "union_mean": 10.820512820512821,
+          "unique_ratio": 0.45085470085470086,
+          "pair_intersection_mean": 6.264957264957265
+        },
+        {
+          "scan": 4,
+          "union_mean": 9.76923076923077,
+          "unique_ratio": 0.40705128205128205,
+          "pair_intersection_mean": 6.837606837606837
+        },
+        {
+          "scan": 5,
+          "union_mean": 9.871794871794872,
+          "unique_ratio": 0.4113247863247863,
+          "pair_intersection_mean": 6.803418803418803
+        },
+        {
+          "scan": 6,
+          "union_mean": 9.538461538461538,
+          "unique_ratio": 0.3974358974358974,
+          "pair_intersection_mean": 7
+        },
+        {
+          "scan": 7,
+          "union_mean": 9.615384615384615,
+          "unique_ratio": 0.40064102564102566,
+          "pair_intersection_mean": 6.94017094017094
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "synthetic decode tokens after a fixed prefill, not real integrated MTP draft distributions",
+    "prefill expert traffic excluded",
+    "layer39 absent from runtime argsort trace although checkpoint has 40 router tensors; byte model uses the 39 observed active MoE layers",
+    "CPU cloud diagnostic only"
+  ]
+}

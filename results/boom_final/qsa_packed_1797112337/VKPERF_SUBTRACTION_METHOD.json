@@ -1,0 +1,14 @@
+{
+ "artifact": "VKPERF_SUBTRACTION_METHOD.json",
+ "scope": "zero-new-instrumentation decode-only attribution method + fixture demonstration; production-shape execution spec for coordinator VM (artifact/binaries absent locally, no 18.8GB download per constraints)",
+ "method": "run identical prompt+seed with n_predict=48 (long) and n_predict=1 (short), same binaries/shape/env with GGML_VK_PERF_LOGGER=1; vkperf prints PER-GRAPH-COMPUTE tables (verified: repeated Vulkan Timings sections); summing all rows per log gives total kernel time; subtracting short from long cancels prompt exactly and yields 47-decode-token kernel-only delta. decode wall delta from server eval timing lines. overhead residual = wall delta - kernel delta = barrier/dispatch gaps + cpu runtime + io wait (io separable via stream stats read ns already in harness)",
+ "tool": "results/boom_final/qsa_packed_1797112337/vkperf_subtract.py - exact subtraction/aggregation implementation, committed",
+ "fixture_demonstration": {
+  "file": "vkperf_subtraction_demo_fixture.json",
+  "shape_caveat": "SYNTHETIC topk2048 fixture dims (256/768/1024) NOT production (2048/8192-class) - demonstrates mechanism only",
+  "result": "decode wall 9.15ms/output, kernel 2.26ms, overhead residual 6.89ms = 75.3% of decode wall is NON-KERNEL time at this tiny shape; per-op table in companion json. interprets as: at small shapes dispatch/barrier/cpu dominate massively - consistent with the launch-bound hypothesis from the submission semantics review"
+ },
+ "production_spec": "on coordinator VM with existing binaries+artifact: GGML_VK_PERF_LOGGER=1 plus the exact harness env from production_critical_path_decomposition (taskset -c 0,1 -b2 -ub2 etc), prompt fixed, n=48 vs n=1, cache1024 default first; run vkperf_subtract.py on the two server logs. cost ~2 minutes of runtime, no new code. cache3072 second if cheap. expected decode-only table production-shaped",
+ "interpretation_guide": "overhead_ms_per_output minus stream-read-ms-per-output (already measured ~0 in hot-cache or large in cold) = pure barrier/dispatch/cpu component - THAT number decides fusion-vs-barrier investment; if it is small, kernel levers are the whole story and ranking shifts back toward dense mm geometry",
+ "limitations": "fixture demonstration not evidence for production shape; production table requires the spec execution; perf timestamp overhead perturbs timings slightly (diagnostic-grade)"
+}

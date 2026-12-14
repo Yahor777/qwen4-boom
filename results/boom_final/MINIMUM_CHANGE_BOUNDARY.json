@@ -1,0 +1,106 @@
+{
+ "schema": "qwen4boom.minimum-change-boundary.v1",
+ "created_utc": "2026-12-13T10:09:38Z",
+ "status": "BOUNDED_NO_GO_MINIMUM_CHANGE_ANALYSIS__NOT_A_RELAXATION_REQUEST",
+ "baseline_decision": "No quality-backed strict candidate exists. These are minimum measured/arithmetic changes required before a future candidate can even enter promotion evaluation; original gates remain unchanged.",
+ "quantified_boundaries": {
+  "weight_streaming_current_artifact": {
+   "measured_expert_streaming_bytes_per_token": "166.8MiB logical expert reads in production cloud/T4 run; exactly 17.4902GB/s logical at100tok/s before dense/PLE using decimal GB (unit correction); old v0 comparison only. Under v1 this old cold/full-demand figure is not directly comparable with short-trace LRU misses, but expert streaming remains binding even at49MB/token logical floor vs14MB/token budget.",
+   "strict_physical_budget_bytes_per_output_at100toks": 1000000,
+   "minimum_traffic_reduction_factor_for_expert_stream_alone": 174.90247680000002,
+   "cold_q4_active_weight_estimate": "Devin3 validation about1.69GB/step; 1688x batch1 or169x perfect 10-sequence amortized over budget",
+   "required_change": "active weights must be resident or routing must be reshaped so the small resident subset is actually reused; paging/cache tuning is insufficient"
+  },
+  "memory_context": {
+   "current_dense_attention_kv_10x128Ki": {
+    "f16_gib": 25.0,
+    "q8_both_gib": 13.28125,
+    "q4_both_gib": 7.03125
+   },
+   "solver_10x1Mi_minimum": {
+    "gpu_bytes": 8953690055,
+    "gpu_gib": 8.338773674331605,
+    "gpu_over_vram_factor": 2.7795912247772017,
+    "host_bytes": 1905349532,
+    "host_gib": 1.774495031684637,
+    "note": "minimum inside owner grid assumptions; not a universal lower bound"
+   },
+   "required_change": "quality-preserving sublinear/hierarchical or output-independent context state; ring requires position-based exact redesign before quality evaluation and cheap CLA conversion is closed"
+  },
+  "compute_buffer_memory": {
+   "measured_current_cpu_graph_mib": {
+    "ctx4096": 526.3138,
+    "ctx32768": 518.2708,
+    "ctx131072": 545.5521
+   },
+   "survivors_if_545.5521MiB_same_shape_overhead": {
+    "70pct_2ms_other": 0,
+    "60pct_2ms_other": 0
+   },
+   "minimum_additional_vram_bytes_for_best_70pct_memory_config": 29838641,
+   "minimum_additional_vram_mib": 28.456345558166504,
+   "boundary": "applies only if same-shape graph overhead carries over; redesigned compact execution may reduce it, so this is not universal proof",
+   "batch_context_scaling_measured_current_cpu_graph": {
+    "batch2048_ubatch512_mib": {
+     "ctx32768": 518.2708,
+     "ctx131072": 545.5521,
+     "ctx1048576": 2011.3333
+    },
+    "batch1_ubatch1_mib": {
+     "ctx32768": 21.2207,
+     "ctx1048576": 675.6114
+    },
+    "meaning": "decode-shape scratch grows strongly with context even without prefill/output batch memory; 1Mi scratch alone is about22.5% of the whole 3GiB VRAM cap before any weights/cache"
+   }
+  },
+  "execution_time": {
+   "best_70pct_scan_excluding_owner_2ms_other_ns": {
+    "10x128Ki": 5704786,
+    "1x1Mi": 6758043
+   },
+   "remaining_unmodeled_time_budget_ns": {
+    "10x128Ki": 4295214,
+    "1x1Mi": 3241957
+   },
+   "best_60pct_scan_excluding_owner_2ms_other_ns": {
+    "10x128Ki": 6655583,
+    "1x1Mi": 7884383
+   },
+   "remaining_unmodeled_time_budget_ns_60pct": {
+    "10x128Ki": 3344417,
+    "1x1Mi": 2115617
+   },
+   "why_70pct_8ms_is_zero": "best 60% survivor already needs up to 7.884ms scan before other, leaving only2.116ms; an 8ms other term is impossible under the serial model",
+   "current_production_anchor": "cloud/T4 hostcache GPU kernel time about23.8ms/token even before strict memory/disk penalties; scale/unary+GDN fusion savings are bounded sub-ms improvements, not order-of-magnitude closure",
+   "calibrated_nonmatmul_boundary": {
+    "measured_current_cloud_t4_nonmatmul_ms": 7.993776,
+    "after_validated_direct_fusion_estimate_ms": 7.485968,
+    "witness_total_ms_if_replacing_fixed_other_after_fusion": {
+     "10x128Ki": 14.386983,
+     "1x1Mi": 15.44024
+    },
+    "solver_survivors_after_fusion_estimate": "0 for all tested bandwidth/other profiles under serial conservative accounting",
+    "boundary": "transfer of current-production nonmatmul coefficients to hypothetical compact survivors is conditional; not universal proof"
+   }
+  },
+  "accepted_yield": {
+   "minimum_yield_required_even_ideal_70pct_mean": 0.9438639858064514,
+   "minimum_yield_required_even_ideal_60pct_mean": 0.9946154266666667,
+   "meaning": "if speculative decoding/MTP is used, rejected drafts divide accepted-token throughput; these are ideal-scan-only thresholds before real overheads"
+  },
+  "quality": {
+   "state": "elimination complete for cheap/frozen survivor-family assumptions; no cheap promotion probe exists",
+   "required_change": "full end-to-end retraining/construction plus BF16-paired downstream multilingual/math/code/reasoning/vision evaluation of one exact configuration"
+  }
+ },
+ "minimum_algorithmic_change_set": [
+  "resident-active or locality-reshaped weight representation; not pager tuning",
+  "quality-preserving context memory whose bytes grow sublinearly or are independently bounded at 1Mi; exact position-aware sparse semantics if ring/selection is kept",
+  "operator/execution design that reduces scan+nonmatmul+launch+PCIe below the residual budgets above in one configuration",
+  "measured accepted-token yield included end-to-end",
+  "downstream quality evidence for the exact same artifact/config"
+ ],
+ "explicit_nonclaim": "This artifact does not say relaxing gates is acceptable and does not prove a future architecture impossible. It only bounds why current/tested families cannot pass.",
+ "updated_utc": "2026-12-13T10:58:41Z",
+ "contract_v1_update_note": "This artifact was produced under the superseded v0 3GiB/100MB/s profile. It is preserved as versioned evidence; TARGET_EVIDENCE_CONTRACT_V1.json and JOINT_MATRIX_CONTRACT_V1.json are the v1 references."
+}

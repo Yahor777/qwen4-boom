@@ -1,0 +1,38 @@
+{
+ "schema": "qwen4-boom.frequency-tiered-mixed-precision-screen.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "method": {
+  "mixture_error": "exact BF16 layer0 mixture emulation with renormalized top8 weights (semantics-audited), production-like q3 baseline floor measured first, cold tiers quantized q2 groupwise, hot stay q3",
+  "cold_definition": "mixture-mass-ranked coldest 25/50/75% of 256 experts \u2014 mass includes both count and router weight",
+  "cache_simulation": "LRU simulation over real captured routing trace (layer0, 25856 positions), cache sizes 750/1500 experts total (2GiB/1GiB budget spread across 40 layers = 18/37 experts per layer), honest q3/q2 byte sizes"
+ },
+ "quality_results": {
+  "q3_production_floor_mixture_err": 0.2338,
+  "cold25_delta_over_floor": 0.0014,
+  "cold50_delta_over_floor": 0.0132,
+  "cold75_delta_over_floor": 0.1066,
+  "cold_mass_shares": {
+   "cold25": 0.0075,
+   "cold50": 0.0643,
+   "cold75": 0.2711
+  },
+  "note": "cold25/cold50 quality-plausible (small deltas over production floor); cold75 fails"
+ },
+ "package_compression": {
+  "expert_bytes_per_expert_q3": 1351680,
+  "q2": 1007616,
+  "per_cold_saving_frac": 0.2545,
+  "package_saving_cold25_MB": 886,
+  "package_saving_cold50_MB": 1772,
+  "package_frac": "cold25 4.6% / cold50 9.2% of 19.1GB package \u2014 real but does not combine with anything to reach the expert-payload wall"
+ },
+ "miss_weighted_traffic_decisive": {
+  "cold25_saving": "1.4-1.7%",
+  "cold50_saving": "6.5-7.5%",
+  "threshold": "15-20% required",
+  "why_so_low": "with realistic small cache (2GiB total RAM budget = 18-37 experts per layer of 256), misses spread across ALL experts including hot ones \u2014 hot activations miss constantly too, so cold-tier traffic is a small share of total miss traffic. Tiering only helps when cold experts dominate misses, which requires large caches the RAM budget forbids",
+  "larger_cache_check": "even at 1500-expert cache saving only reaches 1.7%/7.5%"
+ },
+ "verdict": "FAIL-CLOSED frequency-tiered mixed precision: quality-plausible tiers (cold25/cold50) yield miss-weighted SSD traffic savings of 1.4-7.5%, far below the 15-20% threshold; package compression alone (886-1772MB) is real but does not address the dominant streaming bottleneck and does not reach the expert-payload wall in combination with any surviving mechanism. Root cause structural: in the small-cache regime forced by the 2GiB RAM budget, miss traffic is spread across all experts, so cold-only quantization touches a minor share of the traffic"
+}

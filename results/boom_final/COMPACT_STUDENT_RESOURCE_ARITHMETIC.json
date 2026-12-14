@@ -1,0 +1,79 @@
+{
+  "schema": "qwen4boom.compact-student-resource-arithmetic.v1",
+  "created_utc": "2026-12-12T23:04:24Z",
+  "status": "ANALYTIC_DESIGN_BOUNDARY_NOT_MEASURED_TARGET_PROOF",
+  "hardware_assumptions": {
+    "rx570_theoretical_memory_bandwidth_bytes_per_second": 224000000000,
+    "rx570_fp32_peak_flops_approx": 5095000000000,
+    "note": "public Polaris RX570 class specification; exact owner card clocks/backend utilization unmeasured. Treat as optimistic upper bound, not target measurement."
+  },
+  "strict_derived_budgets_at_100_accepted_tokens_per_second": {
+    "physical_ssd_bytes_per_accepted_token": 1000000,
+    "theoretical_rx570_memory_scan_bytes_per_trunk_token_at_100_percent_bandwidth": 2240000000,
+    "plausible_scan_bytes_per_trunk_token_at_70_percent_bandwidth": 1568000000,
+    "plausible_scan_bytes_per_trunk_token_at_50_percent_bandwidth": 1120000000
+  },
+  "current_fallback": {
+    "logical_active_weight_bytes_per_token": 2209911612.8,
+    "theoretical_max_tokens_per_second_from_scan_alone_at_224gbps": 101.37,
+    "interpretation": "Even if all active fallback weights were resident in VRAM with zero streaming and zero KV/activation overhead, the current active-byte scan consumes essentially the entire theoretical RX570 memory bandwidth at 100 tok/s. Realistic utilization, dequant overhead, KV/state, vision and driver work make strict speed impossible for this topology. MTP verification could amortize weight scans across multiple drafted positions only if acceptance is high and rollback/exactness holds."
+  },
+  "prefix_derivative_reference_points": {
+    "prefix8_analytic_active_scan_bytes_per_token_upper_no_mtp": 727181824,
+    "prefix8_file_bytes": 6969796384,
+    "prefix8_nonple_resident_candidate_bytes": 3726764544,
+    "prefix8_ple_packed_bytes": 3232072536,
+    "prefix8_zero_training_ppl_mixed_ctx512": 105908.3452,
+    "prefix32_zero_training_ppl_mixed_ctx512": 11973.2199,
+    "teacher_full40_mixed_ppl_same_chunks": 3.9487,
+    "interpretation": "Depth-reduced derivatives have scan volumes in a physically interesting range, but their resident footprint still exceeds VRAM because PLE/experts were copied without architectural redesign, and zero-training quality is catastrophic. They are substrates for distillation research, not candidates."
+  },
+  "design_implications": {
+    "active_scan_target": "A strict-speed derivative likely needs <=1.1-1.6 GB/token effective scan before multi-token amortization, or <=2.24 GB/token with perfect bandwidth plus high-acceptance MTP.",
+    "resident_capacity_target": "All per-token weights plus compressed context/vision/runtime state must fit the same <=3 GiB VRAM and <=2 GiB RAM joint ledger. Package size alone is insufficient.",
+    "state_target": "Exact production persistent state measured at 3023.4 MiB for one 128K sequence already exceeds total RAM; exact dense-KV long context is architecturally closed.",
+    "quality_risk": "No evidence yet that a <=3 GiB resident student can be near/nonninferior to Qwen4-35B-A3B BF16. Teacher-logit distillation of architecturally small blocks is the open experiment, not a validated solution."
+  },
+  "falsified_nonpaths": [
+    "representation-only compression of the existing 320 routed expert reads/token",
+    "packed QSA as persistent-memory reduction",
+    "zero-training depth truncation and affine/lowrank stitching",
+    "simple dense SwiGLU replacement of conditional routed MoE at current screen quality"
+  ],
+  "small_moe_subset_arithmetic": {
+    "n64_width256_q4": {
+      "expert_params_per_layer": 100663296,
+      "expert_q4_bytes_per_layer": 50331648,
+      "router_fp16_bytes_per_layer": 262144,
+      "package_bytes_40_layers_experts_plus_router": 2024407040,
+      "active_expert_bytes_per_token_40_layers_top8": 251658240,
+      "active_router_bytes_per_token_40_layers_approx": 10485760,
+      "dense512_residual_q4_bytes_per_token_40_layers_if_used": 62914560,
+      "active_total_with_dense512_bytes_per_token_approx": 325058560,
+      "scan_rate_at_100_tokens_per_second_bytes_per_second": 32505856000,
+      "interpretation": "If the bank is resident, SSD steady-state is not the binding term; memory bandwidth/compute are theoretically plausible but package plus embeddings/PLE/context still violate strict memory/package gates. If any original fallback experts are read for uncovered routing mass, those bytes must be added frequency-weighted."
+    },
+    "topk4_variant": "active expert scan halves to 125829120 B/token before dense/router; quality under test, no positive evidence yet"
+  },
+  "small_moe_operator_status": {
+    "corrected_layer10_best_validation_rel_l2": 0.6194763779640198,
+    "independent_methodology_threshold_warning": "Devin2 audit: quality-preserving replacement plausibly requires rel_l2 below about 0.05-0.1 before compounding/exposure bias; 0.619 is closer to ablation than a viable gate-path.",
+    "interpretation": "width256 subset family is currently capability research/falsified as quality-preserving deployable replacement, not a strict-gate path",
+    "layer30_oracle_exact_width512_subset_validation_rel_l2": 0.6608296036720276,
+    "layer30_oracle_importance_width256_subset_validation_rel_l2": 0.7713238000869751,
+    "layer30_zero_step_initial_student_validation_rel_l2": 0.8107804656028748,
+    "layer30_trained400_final_validation_rel_l2": 0.8705730438232422,
+    "layer30_validation_slot_coverage64": 0.5373738606770834,
+    "layer30_train_frequency_mass64": 0.6642049153645834,
+    "layer30_distant_train_quarter_top64_overlap": "28-43 of 64",
+    "layer30_downstream_heldout_summary": "student patches are worse than norm-matched teacher-direction alpha controls; initial retains 75.6% of full-ablation mean damage, final400 38.9%, while norm-matched alpha controls retain only about 7.4-7.5%",
+    "layer30_conclusion": "measured single-layer teacher-forced screen falsifies width256/top8 static subset-MoE as a quality-preserving deployable replacement; do not scale this family without a fundamentally different routing/coverage mechanism"
+  },
+  "updated_utc": "2026-12-13T01:01:45Z",
+  "dynamic_top1_oracle": {
+    "measured_traffic_positive": "LRU64 width256/q4 top1 expert traffic projection 0.777-0.814 MB/token at layers10/30, the first measured strict-scale expert-traffic mechanism",
+    "quality_negative": "current top1 metadata ablation heldout PPL 2248 vs 4.243; direct layer30 distilled top1 width256 best validation relL2 1.003-1.012 (zero-output scale)",
+    "memory_concurrency_negative": "cap64 cache alone 2.013GB before nonexpert/context/vision; 10 independent sequences invalidate single-stream oracle or multiply cache memory",
+    "status": "long-term research lead only, not compact-student validation"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "schema": "qwen4boom.reap66-surgery-independent-validation.v1",
+  "created_utc": "2026-12-14T09:58:10Z",
+  "status": "STRUCTURAL_ORDERING_VALIDATED__QUALITY_LOSS_NOT_EXPLAINED_BY_PERMUTATION",
+  "method": [
+    "parsed full tensor inventory of released TableFree-REAP66-noNextn.gguf and first32MiB GGUF header/data range of public anik REAP25 artifact",
+    "compared names/dims/types and F32 router rows for blk0/blk1",
+    "TableFree router values are distilled, so exact byte equality is not expected; cosine/identity matching is the relevant check"
+  ],
+  "inventory": {
+    "anik_tensor_count": 881,
+    "tablefree_reap66_tensor_count": 875,
+    "common_count": 875,
+    "anik_only": [
+      "blk.1.ple_conv1d.weight",
+      "blk.1.ple_key.weight",
+      "blk.1.ple_norm_conv.weight",
+      "blk.1.ple_norm_key.weight",
+      "blk.1.ple_norm_query.weight",
+      "blk.1.ple_value.weight"
+    ],
+    "ours_only": []
+  },
+  "router_same_index_cosine": {
+    "blk0": {
+      "min": 0.99960136,
+      "mean": 0.9998592,
+      "max": 0.99998504
+    },
+    "blk1": {
+      "min": 0.99974424,
+      "mean": 0.99982685,
+      "max": 0.99996406
+    }
+  },
+  "router_best_match": "first rows are identity in both layers; mean best-match cosine equals mean diagonal cosine, so no evidence of row permutation",
+  "type_differences": "expected because anik control uses UD Q4_K_XL-family quant types and TableFree uses distinct distilled Q3/IQ types; dims are aligned",
+  "conclusion": "byte-level expert/router surgery and kept-first-then-restored ordering are structurally correct. Degenerate generation/PPL 4.82 is therefore most likely genuine pruning plus base-distribution mismatch, not a simple ordering bug.",
+  "artifacts": {
+    "tablefree_reap66_sha256": "661a855598b4135bd009ae67f482b12ae9105bea92efd048e02dd6170ef602e2",
+    "anik_model_sha256": "305687461b4e3a2e46366f9572cdda525fea23d0d64f6996acb9d7f14f9f99e5",
+    "anik_revision": "0a46d34cc304f70bb6bd837fa38135f3e6c6749a"
+  }
+}

@@ -1,0 +1,132 @@
+{
+ "schema": "qwen4-boom.oracle-hidden-sparsity-plus-xexpert-screen.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "oracle_hidden_topk_frontier": {
+  "mechanism": "QWEN_EXPERT_HIDDEN_TOPK env diagnostic in v9 binary (llama-graph.cpp:2744): post-activation exact-magnitude oracle zeroing of all but top-k hidden channels per expert, uniform all 40 MoE layers; ORACLE \u2014 measures quality ceiling only, does not itself reduce weight traffic",
+  "harness": "fixed BF16-teacher paired KLD, production q3d6 substrate, bit-deterministic",
+  "baseline_mean": 0.20128466666666664,
+  "results": {
+   "k384_25pct_sparse": {
+    "mean": 0.19873466666666664,
+    "delta": -0.00255,
+    "per_domain_delta": {
+     "english": -0.00992,
+     "json_tool": -0.00127,
+     "math": 0.00078,
+     "polish": 0.02318,
+     "python_code": -0.01791,
+     "russian": -0.01014
+    },
+    "verdict": "QUALITY-NEUTRAL"
+   },
+   "k256_50pct_sparse": {
+    "mean": 0.2069093333333333,
+    "delta": 0.00562,
+    "per_domain_delta": {
+     "english": -0.00491,
+     "json_tool": -0.00091,
+     "math": 0.00456,
+     "polish": 0.01425,
+     "python_code": 0.00748,
+     "russian": 0.01328
+    },
+    "verdict": "NEAR-NEUTRAL \u2014 small real cost +0.0056 mean; worst polish +0.0143, russian +0.0133; json/python negative"
+   },
+   "k128_75pct_sparse": {
+    "mean": 0.2633318333333334,
+    "delta": 0.06205,
+    "per_domain_delta": {
+     "english": 0.0911,
+     "json_tool": 0.01131,
+     "math": 0.01359,
+     "polish": 0.08621,
+     "python_code": 0.08314,
+     "russian": 0.08693
+    },
+    "verdict": "MATERIAL COST +0.062 \u2014 degradation onset"
+   }
+  },
+  "interpretation": "oracle does NOT collapse at 25-50% sparsity \u2014 hidden activations are genuinely sparse-compatible. Per coordinator framing this JUSTIFIES the predictor research question (input-conditioned channel selection to skip gate/up/down row reads). Traffic truth: realized byte saving requires skipping weight row reads at runtime \u2014 oracle alone saves nothing; ceiling is proportional in gate/up and partial in down projection",
+  "critical_honesty_note": "even perfect-oracle quality at k256 says nothing about predictor accuracy sufficiency \u2014 small channel-selection errors could cost far more than magnitude-oracle truncation; that is the open research risk"
+ },
+ "cross_expert_structure_screen": {
+  "provenance": "BF16 original experts layer0 (sha256-verified pilot extraction), captures layer0 1500 rows mixture-weighted exact outputs",
+  "part1_redundancy": {
+   "gate_cos_mean": 0.00081,
+   "gate_cos_p95": 0.00282,
+   "gate_cos_max": 0.01155,
+   "gate_relL2_mean": 1.41438,
+   "gate_relL2_min": 1.28745,
+   "up_cos_mean": 1e-05,
+   "up_cos_p95": 0.00169,
+   "up_cos_max": 0.00408,
+   "up_relL2_mean": 1.41459,
+   "up_relL2_min": 1.29276,
+   "down_cos_mean": -0.0,
+   "down_cos_p95": 0.00172,
+   "down_cos_max": 0.00469,
+   "down_relL2_mean": 1.4146,
+   "down_relL2_min": 1.30909,
+   "gate_cross_expert_sv_top8_frac": 0.0357,
+   "gate_cross_expert_sv_top32_frac": 0.1382,
+   "gate_cross_expert_sv_top128_frac": 0.5258
+  },
+  "part1_reading": "experts essentially ORTHOGONAL: cosine mean 0.0008 max 0.0116, relL2 mean 1.414=sqrt2 exact orthogonality, closest pair relL2 1.29; cross-expert covariance spectrum flat (top32/256 = 13.8%, top128 = 52.6%) \u2014 NO cluster structure exists",
+  "part2_aliasing": {
+   "alias_2x": {
+    "k_clusters": 128,
+    "actweighted_rel_err_mean": 0.7679,
+    "p90": 0.9565,
+    "max": 0.9992
+   },
+   "alias_4x": {
+    "k_clusters": 64,
+    "actweighted_rel_err_mean": 0.9671,
+    "p90": 0.9975,
+    "max": 1.0019
+   },
+   "alias_8x": {
+    "k_clusters": 32,
+    "actweighted_rel_err_mean": 0.9973,
+    "p90": 1.0006,
+    "max": 1.0027
+   }
+  },
+  "part2_reading": "aliasing to centroids catastrophic even at 2x (activation-weighted rel err 0.77 mean); 4x/8x total destruction (0.97/1.00). KILL confirmed at function level not just weight level",
+  "part3_vector_quantization": {
+   "pq_d4_k1024": {
+    "bits_per_weight": 2.5,
+    "weight_relL2sq": 0.05965,
+    "codebook_overhead_frac_est": 0.0061
+   },
+   "pq_d8_k1024": {
+    "bits_per_weight": 1.25,
+    "weight_relL2sq": 0.24983,
+    "codebook_overhead_frac_est": 0.0122
+   },
+   "pq_d8_k256": {
+    "bits_per_weight": 1.0,
+    "weight_relL2sq": 0.33747,
+    "codebook_overhead_frac_est": 0.003
+   },
+   "pq_d16_k1024": {
+    "bits_per_weight": 0.625,
+    "weight_relL2sq": 0.50729,
+    "codebook_overhead_frac_est": 0.0244
+   },
+   "scalar_q2K_reference": {
+    "bits_per_weight": 2.5625,
+    "weight_relL2sq": 0.09597
+   }
+  },
+  "part3_reading": "PQ d4/k1024 at 2.5bit achieves weight relL2sq 0.0597 vs scalar q2_K 0.0960 at 2.5625bit \u2014 vector structure IS ~1.6x better in weight space at parity. BUT scalar q2 downstream was catastrophic +0.275 at relL2sq 0.096; linear scaling inference suggests PQ-best ~+0.17 \u2014 still catastrophic. INFERENCE not measurement, labeled as such"
+ },
+ "mechanism_ranking": [
+  "1. oracle hidden-channel sparsity \u2014 PASSES quality gate at 25-50% sparsity, ONLY surviving payload-reduction mechanism; continue to predictor-feasibility research question",
+  "2. vector/product quantization \u2014 better than scalar q2 in weight space but insufficient margin vs catastrophic downstream threshold; KILL unless nonlinear downstream tolerance proven otherwise (inference-labeled)",
+  "3. cross-expert aliasing/clustering \u2014 KILLED decisively, no redundancy exists to exploit"
+ ],
+ "recommendation": "CONTINUE hidden-sparsity predictor feasibility (smallest cheap test: train-free input-conditioned heuristic or tiny predictor on captured activations, measure channel-selection recall vs oracle, THEN downstream if recall high); KILL cross-expert compression and PQ-for-experts. No downstream diagnostic built for aliasing/PQ per pre-registered threshold failure",
+ "no_full_rewrites": "honored \u2014 zero 19GB rewrites in this lane; oracle evals ran on unmodified production model with env var only"
+}

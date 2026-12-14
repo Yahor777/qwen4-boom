@@ -1,0 +1,1 @@
+Standalone shader sources for the local RX570 microbenchmark. They are small traffic/compute controls, not production ggml kernels. `qsa_f16_indexer.comp` requires shader 16-bit storage and explicit float16 arithmetic support; failure to compile or run on gfx803 is a required negative result, not something to hide.

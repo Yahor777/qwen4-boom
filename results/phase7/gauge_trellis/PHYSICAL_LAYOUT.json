@@ -1,0 +1,454 @@
+{
+  "layouts": {
+    "qmoe1_entropy_control": {
+      "dense_reconstruction_at_inference": false,
+      "implementation": "Phase 6 scalar affine symbols with context-separated Huffman block accounting",
+      "included": [
+        "entropy payload",
+        "Huffman metadata",
+        "group scales/mins",
+        "header",
+        "padding"
+      ],
+      "widthmap": "zero because the control uses uniform 1-bit groups"
+    },
+    "scalar_row_group_affine": {
+      "dense_reconstruction_at_inference": false,
+      "padding": "each projection payload independently rounded up to a whole byte",
+      "payload": "row-local groups of 256 input positions, affine integer codes bitpacked at 1 or 2 bits per weight",
+      "scale_min": "one BF16 scale and one BF16 zero/min per group, 32 bits total per group",
+      "widthmap": "1 bit per output row for mixed q1/q2 controls; zero for uniform controls"
+    },
+    "trellis1_upstream_ldlq": {
+      "dense_reconstruction_at_inference": false,
+      "evaluation_note": "dense matrices reconstructed only to evaluate heldout functional error; candidate representation is states/scales/rotations",
+      "implementation": "LookAtMyQuant opgraph RowTrellisCode L=12 k=1 T=256 width=16 look=8 with input-only randomized Hadamard incoherence, calibration covariance LDLQ, and FP16 per-row scales",
+      "scale_overhead": "FP16 row scales represented inside upstream Net.rate_bits accounting and rounded before evaluation",
+      "shared_table_bytes": 34542,
+      "shared_table_raw_payload_bytes": 32768,
+      "state_overhead": "fixed-start row trellis: k bits per entry, no per-row start-state payload in upstream rate accounting",
+      "table_overhead": "4096-entry FP64 trellis table is format constant; excluded from per-expert bits; raw payload 32,768 bytes, pinned serialized artifact 34,542 bytes",
+      "transform_overhead": "randomized Hadamard input transforms are represented by saved seeds (one shared 64-bit seed for gate/up, one for down); each projection also carries a fixed 32-byte container header"
+    }
+  },
+  "measured_joint_layouts": {
+    "qmoe1_downrms": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 446546,
+      "mean_bpw": 1.135625203450521,
+      "min_bytes": 446546,
+      "row_count": 16
+    },
+    "qmoe1_identity": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 446546,
+      "mean_bpw": 1.135625203450521,
+      "min_bytes": 446546,
+      "row_count": 16
+    },
+    "qmoe1_joint": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 446546,
+      "mean_bpw": 1.135625203450521,
+      "min_bytes": 446546,
+      "row_count": 16
+    },
+    "qmoe1_joint_perm": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 446546,
+      "mean_bpw": 1.135625203450521,
+      "min_bytes": 446546,
+      "row_count": 16
+    },
+    "qmoe1_perm_sens": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 446546,
+      "mean_bpw": 1.135625203450521,
+      "min_bytes": 446546,
+      "row_count": 16
+    },
+    "qmoe1_sensitivity": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 446546,
+      "mean_bpw": 1.135625203450521,
+      "min_bytes": 446546,
+      "row_count": 16
+    },
+    "reparam_downrms_bf16rounded": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 6291456,
+      "mean_bpw": 16.0,
+      "min_bytes": 6291456,
+      "row_count": 16
+    },
+    "reparam_downrms_exact_fp32": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 12582912,
+      "mean_bpw": 32.0,
+      "min_bytes": 12582912,
+      "row_count": 16
+    },
+    "reparam_identity_bf16rounded": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 6291456,
+      "mean_bpw": 16.0,
+      "min_bytes": 6291456,
+      "row_count": 16
+    },
+    "reparam_identity_exact_fp32": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 12582912,
+      "mean_bpw": 32.0,
+      "min_bytes": 12582912,
+      "row_count": 16
+    },
+    "reparam_joint_bf16rounded": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 6291456,
+      "mean_bpw": 16.0,
+      "min_bytes": 6291456,
+      "row_count": 16
+    },
+    "reparam_joint_exact_fp32": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 12582912,
+      "mean_bpw": 32.0,
+      "min_bytes": 12582912,
+      "row_count": 16
+    },
+    "reparam_joint_perm_bf16rounded": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 6291456,
+      "mean_bpw": 16.0,
+      "min_bytes": 6291456,
+      "row_count": 16
+    },
+    "reparam_joint_perm_exact_fp32": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 12582912,
+      "mean_bpw": 32.0,
+      "min_bytes": 12582912,
+      "row_count": 16
+    },
+    "reparam_perm_sens_bf16rounded": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 6291456,
+      "mean_bpw": 16.0,
+      "min_bytes": 6291456,
+      "row_count": 16
+    },
+    "reparam_perm_sens_exact_fp32": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 12582912,
+      "mean_bpw": 32.0,
+      "min_bytes": 12582912,
+      "row_count": 16
+    },
+    "reparam_sensitivity_bf16rounded": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 6291456,
+      "mean_bpw": 16.0,
+      "min_bytes": 6291456,
+      "row_count": 16
+    },
+    "reparam_sensitivity_exact_fp32": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 12582912,
+      "mean_bpw": 32.0,
+      "min_bytes": 12582912,
+      "row_count": 16
+    },
+    "scalar1_downrms": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 442368,
+      "mean_bpw": 1.125,
+      "min_bytes": 442368,
+      "row_count": 16
+    },
+    "scalar1_identity": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 442368,
+      "mean_bpw": 1.125,
+      "min_bytes": 442368,
+      "row_count": 16
+    },
+    "scalar1_joint": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 442368,
+      "mean_bpw": 1.125,
+      "min_bytes": 442368,
+      "row_count": 16
+    },
+    "scalar1_joint_perm": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 442368,
+      "mean_bpw": 1.125,
+      "min_bytes": 442368,
+      "row_count": 16
+    },
+    "scalar1_perm_sens": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 442368,
+      "mean_bpw": 1.125,
+      "min_bytes": 442368,
+      "row_count": 16
+    },
+    "scalar1_sensitivity": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 442368,
+      "mean_bpw": 1.125,
+      "min_bytes": 442368,
+      "row_count": 16
+    },
+    "scalar2_identity": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 835584,
+      "mean_bpw": 2.125,
+      "min_bytes": 835584,
+      "row_count": 16
+    },
+    "scalar2_joint": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 835584,
+      "mean_bpw": 2.125,
+      "min_bytes": 835584,
+      "row_count": 16
+    },
+    "scalar_mixed15_identity": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 590208,
+      "mean_bpw": 1.5009765625,
+      "min_bytes": 590208,
+      "row_count": 16
+    },
+    "scalar_mixed15_joint": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 590208,
+      "mean_bpw": 1.5009765625,
+      "min_bytes": 590208,
+      "row_count": 16
+    },
+    "scalar_mixed20_identity": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 786816,
+      "mean_bpw": 2.0009765625,
+      "min_bytes": 786816,
+      "row_count": 16
+    },
+    "scalar_mixed20_joint": {
+      "expert_count": 16,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 786816,
+      "mean_bpw": 2.0009765625,
+      "min_bytes": 786816,
+      "row_count": 16
+    },
+    "trellis1_upstream_ldlq_identity": {
+      "expert_count": 4,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 399472,
+      "mean_bpw": 1.0159098307291667,
+      "min_bytes": 399472,
+      "row_count": 4
+    },
+    "trellis1_upstream_ldlq_joint": {
+      "expert_count": 4,
+      "layers": [
+        0,
+        10,
+        20,
+        39
+      ],
+      "max_bytes": 399472,
+      "mean_bpw": 1.0159098307291667,
+      "min_bytes": 399472,
+      "row_count": 4
+    }
+  },
+  "original_expert_parameters": 3145728,
+  "units": "decimal bytes and bits per original BF16 parameter"
+}

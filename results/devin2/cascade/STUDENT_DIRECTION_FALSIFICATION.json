@@ -1,0 +1,159 @@
+{
+ "schema": "qwen4-boom.student-direction-falsification.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "status": "AMENDED after owner P0 source audit \u2014 conclusions weakened to tested-configurations-only",
+ "experiment_family": "compressed student replacing routed MoE in 3 adjacent layers (0-2), end-to-end rollout training per owner morning priority; captures teacher BF16, document-level split, controls uniform",
+ "positive_facts": [
+  "student chains do reduce composite error vs ablation: best val chain relL2sq ~0.30 vs 1.0",
+  "training is stable, rollout mechanics work, learned router weights beat frozen (0.31 vs 0.37-0.46)"
+ ],
+ "fatal_evidence": {
+  "E1_modularity_null": "dense8192 param-and-byte-equal comparator reaches 0.325 vs bank16 0.308 \u2014 modular routing architecture gives nothing over flat dense at equal params/bytes; difference within overfitting noise. early bank>dense2048 result was confounded by 4x param asymmetry",
+  "E2_exposure_bias_null": "teacherforced training \u2261 rollout training (0.31 both) \u2014 end-to-end adaptation gives nothing; binding constraint is not training distribution",
+  "E3_data_scaling_null": "2.7x training data (44544 vs 16640 rows, expanded full-length captures) improves best val only 0.308\u21920.299 \u2014 log-linear slope hopeless; closing gap to even 0.10 would need orders of magnitude more data than exists; inverse test consistent (half data costs only +0.05)",
+  "E4_routing_mimicry_dead": "oracle top16-frequency bank with teacher routing renormalized is WORSE than ablation (relL2sq 1.2-3.0); routing too dispersed (top16=26% selections) \u2014 no compressed-expert-library semantics possible",
+  "E5_generalization_regime": "train chain 0.02 vs val 0.30 \u2014 pure memorization regime; heavy val tails (p90 0.95); natural-language val docs worst (english 0.68) reproducing program-wide rare-tail pattern",
+  "E6_absolute_level_insufficient": "even best 0.30 relL2sq = ~55% relative composite error per 3-layer window; compounding over 40 layers makes downstream quality catastrophic regardless of architecture"
+ },
+ "conclusion": "no compressed student architecture at gate-compatible bytes (~28MB/layer, 98% reduction) can recover sufficient composite function. The failure is not architectural (E1), not training-methodological (E2), not data-volume (E3) \u2014 it is the fundamental capacity/information ceiling of the byte budget, consistent with the independent traffic-floor and package-floor proofs. Direction CLOSED for strict-gate purposes; recommend no further scaling investment",
+ "positive_residual": "methodology contributions: rollout-chain harness, uniform-control comparison protocol, frequency/dispersion measurements, oracle falsification technique \u2014 reusable for any future student research at relaxed gates",
+ "evidence_boundary": "3-layer window with frozen attention, not full-model; analytic byte accounting; fp16 training; q4.5 packing quality untested for either architecture (but irrelevant given functional ceiling)",
+ "cloud_resources": {
+  "gpu_util_mean_pct": 90,
+  "gpu_mem_peak_mib": 6323,
+  "capture_cpu_hours": "~3h x 28 threads",
+  "disk_free_gb": 66,
+  "ram_free_gb": 120
+ },
+ "provenance": "STUDENT_ROLLOUT_PROVENANCE.json + rollout_summary.json + per-doc tails rollout_perdoc.json; scripts in results/devin2/scripts/",
+ "amendments_p0_audit": {
+  "A1_residual_invalid": "CRITICAL: RA=zeros and RB=zeros*0.01(=zeros) \u2014 both factors zero, gradient exactly zero forever under Adam; 'residual unused' was implementation defect NOT evidence. E1/E2 conclusions involving residual contribution retracted; corrected rerun (nonzero RB seeded, zero RA) in progress",
+  "A2_freqinit_leakage": "freqinit used train+val routing statistics (heldout leakage); corrected to train-only in rerun. randominit unaffected. bigdata init also included val rows",
+  "A3_bigdata_integrity": "bigdata appended any done dir as train without dedup/membership verification; overlapping truncated prefixes included \u2014 '2.7x rows' is not 2.7x independent rows; teacher cache accepted without data hash. Data-scaling comparison integrity weakened",
+  "A4_row_alignment": "load_layer_rows: enumerate-directory index mapping fragile, min-length silent truncation, no exact position/ID alignment verification across layers, L0 split indices used for all layers",
+  "A5_statistical_rigor": "periodic eval on 2040/4608 val rows, unequal steps, no seeds, no uncertainty quantification: 0.308 vs 0.325 CANNOT demonstrate modularity equivalence; single data-scaling comparison does not disprove scaling. E1/E3 downgraded from 'null' to 'unsupported in tested configurations'",
+  "A6_chain_metric": "chain denominator is sum of individual teacher energies not squared norm of summed output; frozen-attention approximation; no downstream KLD \u2014 metric is a proxy screen, not downstream evidence"
+ },
+ "conclusion_amended": "tested compressed-student configurations at ~28MB/layer perform poorly (best val chain relL2sq ~0.30 = ~55% composite error) and no tested lever (modularity, rollout training, 2.7x data) improved them materially; this is evidence about TESTED CONFIGURATIONS, not proof of universal impossibility or fundamental capacity ceiling. Residual-path defect repair, train-only statistics and seeded controlled reruns in progress; even optimistic outcomes would leave absolute quality far from gate needs, but the strong-form closure claims E1/E3 are retracted",
+ "correction_2026_12_13_v2_owner_p0_reruns": {
+  "fixes_applied": {
+   "residual_init": "RA zeros + RB seeded nonzero (H^-0.5, seed 1234) \u2014 gradient verified flowing (RA grad norm 478 at init step); original had BOTH factors exactly zero = structurally dead gradients forever, 'residual unused' was implementation defect not evidence",
+   "freqinit_train_only": "bank init now restricted to train rows only (tr_mask), val leakage removed",
+   "seeds": "torch.manual_seed(42) all runs",
+   "eval": "full 4608-row val for periodic eval"
+  },
+  "corrected_results_val_chain_relL2sq": {
+   "bank16_fixed": {
+    "step500": 0.2787,
+    "step1000": 0.2905,
+    "step1500": 0.3019,
+    "step2000": 0.315,
+    "step2500": 0.3271,
+    "step2999": 0.337,
+    "best": 0.2787
+   },
+   "dense8192_fixed": {
+    "step500": 0.3561,
+    "step1000": 0.3849,
+    "step1500": 0.4,
+    "step2000": 0.4098,
+    "best_so_far": 0.3561
+   }
+  },
+  "matched_step_comparison": {
+   "delta_bank_minus_dense": {
+    "step500": -0.077,
+    "step1000": -0.094,
+    "step1500": -0.098,
+    "step2000": -0.095
+   },
+   "verdict": "REVERSED vs broken runs: bank16+routing+live-residual robustly beats byte-and-param-matched dense8192 by 0.08-0.10 relL2sq at EVERY matched step (consistent direction across 4 independent evals). Original parity conclusion was an artifact of the dead-residual defect.",
+   "caveats": [
+    "single seed per config \u2014 no rerun variance estimate",
+    "DenseStudent lacks the always-on residual: comparison is owner-spec 'bank+routing+residual vs plain dense at same bytes', residual is part of the bank design not a free lunch (131K extra params, negligible bytes)",
+    "both configs overfit after step500 \u2014 data still binding",
+    "absolute level still far from any usable quality: best 0.279 means ~53% composite relative error over 3 layers"
+   ]
+  },
+  "retracted_statements": [
+   "modularity null / dense parity \u2014 was artifact",
+   "residual unused as evidence \u2014 was implementation defect"
+  ],
+  "still_valid": [
+   "teacherforced \u2261 rollout null",
+   "oracle routing mimicry dead",
+   "memorization regime",
+   "absolute quality insufficient for gates in tested configurations",
+   "conclusions cover TESTED CONFIGURATIONS only, not universal impossibility"
+  ],
+  "next_decisive_cheap_test": "bank16-fixed retrain on bigdata cache (2.7x train rows, already captured) \u2014 if data scaling now helps meaningfully with live residual, direction viability reassessed; if flat, closure stands strengthened"
+ },
+ "scaling_test_2026_12_13_bigdata2": {
+  "config": "bank16+k4+r16 rollout, fixed residual (live), train-only freqinit, seed 42 \u2014 identical hyperparams to corrected small-data rerun",
+  "data": {
+   "total_rows": 97792,
+   "train_rows": 88576,
+   "val_rows": 4608,
+   "big_docs": [
+    "doc003",
+    "doc021",
+    "doc032",
+    "doc033"
+   ],
+   "integrity": "dedup superseded truncated rows, train-membership assert, cross-layer per-doc alignment assert, fresh teacher cache with rowhash"
+  },
+  "curve_val_chain_relL2sq": {
+   "step0": 1.2192,
+   "step500": 0.3059,
+   "step1000": 0.2545,
+   "step1500": 0.2389,
+   "step2000": 0.2337,
+   "step2500": 0.2309,
+   "step2999": 0.2301
+  },
+  "comparison_best_val": {
+   "bigdata2_fixed": 0.2301,
+   "smalldata_fixed": 0.2787,
+   "smalldata_broken": 0.308
+  },
+  "findings": {
+   "F1_data_scaling_now_works": "with live residual, 5.3x train data improves best val 0.2787 -> 0.2301 AND removes the overfitting wall (small-data run degraded after step500; bigdata2 improves monotonically through step2999, train loss 197 vs 27 = far less memorization). REVERSES earlier 'data scaling null' \u2014 that conclusion was confounded by the dead-residual defect.",
+   "F2_plateau_forming": "step2500->2999 improvement only 0.0008 \u2014 plateau near 0.23 for this data size/architecture; whether more steps or more data move it further is untested (continuation run cheap and queued as option)",
+   "F3_absolute_level": "0.2301 relL2sq = ~48% composite relative error over 3 layers \u2014 still far from gate-usable quality; direction is REHABILITATED AS RESEARCH PATH, not validated as quality path",
+   "F4_architecture_verdict_updated": "bank+routing+live-residual beats byte-and-param-matched dense by 0.08-0.10 at all matched steps AND scales with data \u2014 modular residual architecture is the correct substrate; dense comparator lacks residual by design (owner spec)"
+  },
+  "retracted": [
+   "data scaling null",
+   "modularity null/dense parity",
+   "direction closed"
+  ],
+  "still_valid": [
+   "teacherforced \u2261 rollout null",
+   "oracle routing mimicry dead (compressed-expert-library impossible)",
+   "tested configurations remain far from gates",
+   "no universal impossibility claim \u2014 these are bounded tested configs"
+  ],
+  "next_decisive_cheap": [
+   "continuation training to 6-9k steps from saved weights (~35min) tests step-count vs plateau",
+   "captures for doc030/doc002 already running complete the big-doc pool for a further data scaling point",
+   "downstream KLD measurement of trained student insertion remains missing \u2014 chain relL2 is proxy"
+  ]
+ },
+ "final_scaling_curve_2026_12_13": {
+  "points_best_val_chain_relL2sq": {
+   "16.6K_train_3000steps": 0.2787,
+   "88.5K_train_4bigdocs_3000steps": 0.2301,
+   "110K_train_6bigdocs_3000steps_fresh": 0.228,
+   "110K_train_6000steps_continuation": 0.2168
+  },
+  "interpretation": {
+   "data_scaling": "16.6K->88.5K rows: -0.049 (large); 88.5K->110K: -0.002 (marginal) \u2014 data returns strongly diminishing",
+   "step_scaling": "3000->6000 steps at 110K rows: -0.011 \u2014 compute returns diminishing",
+   "asymptote_estimate": "~0.20-0.21 for this architecture/bytes with realistic budget extensions; train chain 0.134 at end means capacity AND data jointly binding \u2014 no single lever left",
+   "downstream_extrapolation": "best 0.217 composite over 3 layers ~ per-layer 0.10-0.12 relL2sq compounding over 40 layers \u2014 fatal for downstream quality; student direction at 28MB/layer definitively mapped and CLOSED as gate-quality path, validated as negative-result research map with correct architecture identification",
+   "perdoc_tails": "english val mean 0.484 p90 0.912 (worst), russian 0.253, python_code 0.230, polish 0.222, json 0.145, math 0.101 \u2014 tails on natural language fatal even at best mean"
+  },
+  "status": "FINAL \u2014 direction mapped definitively within tested budget; not a universal impossibility claim"
+ }
+}

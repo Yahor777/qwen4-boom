@@ -1,0 +1,94 @@
+=== PART 1: LAMQ mobile no-MTP vs native MTP (steps 1, 2, 4, 8) ===
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+Loaded mobile model (stock) in 7.77s, nv_vram=3101 MiB
+[no_mtp] p1_math: dec=1.4292 tok/s, out=4, vram=3727MiB, text='391'
+[no_mtp] p2_code: dec=1.228 tok/s, out=32, vram=3727MiB, text='## Reversing a String in Python\n\n```python\nreversed_string = s[::-1]\n```\n\n### How It Works\n\nThe **slice notation'
+[no_mtp] p3_multi: dec=1.2564 tok/s, out=23, vram=3729MiB, text='**Польский:** szybka kwantyzacja\n\n**Английский:** fast quantization'
+Loaded native MTP drafter in 0.11s, nv_vram=3921 MiB
+[mtp_s1] p1_math: exact=True, dec=0.0821 tok/s, prop=2, acc_d=1, rej_d=1, tpc=1.50, vram=4021MiB
+[mtp_s1] p2_code: exact=True, dec=1.2217 tok/s, prop=18, acc_d=13, rej_d=5, tpc=1.72, vram=4021MiB
+[mtp_s1] p3_multi: exact=True, dec=1.509 tok/s, prop=12, acc_d=10, rej_d=2, tpc=1.83, vram=4021MiB
+[mtp_s2] p1_math: exact=True, dec=0.0533 tok/s, prop=2, acc_d=2, rej_d=0, tpc=3.00, vram=4001MiB
+[mtp_s2] p2_code: exact=True, dec=1.4923 tok/s, prop=26, acc_d=17, rej_d=9, tpc=2.38, vram=4025MiB
+[mtp_s2] p3_multi: exact=True, dec=1.7489 tok/s, prop=18, acc_d=13, rej_d=5, tpc=2.44, vram=4023MiB
+[mtp_s4] p1_math: exact=True, dec=0.0347 tok/s, prop=4, acc_d=2, rej_d=2, tpc=3.00, vram=4001MiB
+[mtp_s4] p2_code: exact=False, dec=1.2785 tok/s, prop=44, acc_d=20, rej_d=24, tpc=2.82, vram=4023MiB
+[mtp_s4] p3_multi: exact=True, dec=1.4302 tok/s, prop=28, acc_d=15, rej_d=13, tpc=3.14, vram=4023MiB
+[W1211 19:12:17.711702563 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 1916796928 bytes (free: 1064435712, total: 15636037632).
+[mtp_s8] p1_math: exact=True, dec=0.7377 tok/s, prop=8, acc_d=2, rej_d=6, tpc=3.00, vram=10165MiB
+[W1211 19:12:28.600509431 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 1916796928 bytes (free: 1521614848, total: 15636037632).
+[W1211 19:12:53.979572915 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 1916796928 bytes (free: 1498546176, total: 15636037632).
+[mtp_s8] p2_code: exact=False, dec=0.9013 tok/s, prop=56, acc_d=17, rej_d=39, tpc=4.43, vram=10189MiB
+[W1211 19:13:10.339769245 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 1916796928 bytes (free: 1521614848, total: 15636037632).
+[W1211 19:13:22.190086202 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 1916796928 bytes (free: 1498546176, total: 15636037632).
+[mtp_s8] p3_multi: exact=True, dec=0.9204 tok/s, prop=48, acc_d=16, rej_d=32, tpc=3.67, vram=10191MiB
+=== PART 2: Router modes (balanced, fast) ===
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+Loaded router_mode=balanced in 3.97s
+[router=balanced] p1_math: dec=1.5845 tok/s, exact_vs_stock=True, vram=3741MiB, text='391'
+[router=balanced] p2_code: dec=1.2843 tok/s, exact_vs_stock=False, vram=3741MiB, text='```python\ns[::-1]\n```\n\n**How it works:** Slicing with a step of `-1` and omitted start/end indices walks the sequence'
+[router=balanced] p3_multi: dec=1.3006 tok/s, exact_vs_stock=False, vram=3743MiB, text='**Polski:** szybka kwantyzacja\n\n**English:** fast quantization\n\n*Uwaga:* jeśli chodzi o proces cyfrowy'
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+Loaded router_mode=fast in 3.92s
+[router=fast] p1_math: dec=1.7904 tok/s, exact_vs_stock=False, vram=3743MiB, text='17 × 23 = 391'
+[router=fast] p2_code: dec=1.4894 tok/s, exact_vs_stock=False, vram=3743MiB, text='## One-liner to reverse a string\n\n```python\ns[::-1]\n```\n\n### How it works\n\nThe slice notation `s[start:stop'
+[router=fast] p3_multi: dec=1.5475 tok/s, exact_vs_stock=False, vram=3743MiB, text='**English:** fast quantization\n**Polish:** szybka kwantyzacja\n\n*Примечание:* «квантизация» (quant'
+=== PART 3: KV modes (bf16, q8_0, q4_0) ===
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+[kv=bf16] p2_code: dec=1.2112 tok/s, exact_vs_stock=True, vram=3741MiB
+[transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+Traceback (most recent call last):
+  File "/tmp/run_lamq_m2.py", line 204, in <module>
+    r = run_one(model, tok, pid, ptxt, drafter=None, draft_steps=None)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/run_lamq_m2.py", line 64, in run_one
+    for chunk in stream_qwen4_cuda(
+                 ^^^^^^^^^^^^^^^^^^
+  File "/home/ubuntu/repos/lookatmyquant/runtime_cuda/qwen4/model.py", line 2634, in stream_qwen4_cuda
+    logits, h_cur = model.prefill(
+                    ^^^^^^^^^^^^^^
+  File "/home/ubuntu/.venvs/qwen4-gpu/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ubuntu/repos/lookatmyquant/runtime_cuda/qwen4/model.py", line 2230, in prefill
+    logits, hidden = self.forward(
+                     ^^^^^^^^^^^^^
+  File "/home/ubuntu/.venvs/qwen4-gpu/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ubuntu/repos/lookatmyquant/runtime_cuda/qwen4/model.py", line 2158, in forward
+    logits, h_final = self._run_core_body(
+                      ^^^^^^^^^^^^^^^^^^^^
+  File "/home/ubuntu/repos/lookatmyquant/runtime_cuda/qwen4/model.py", line 1997, in _run_core_body
+    h = L.forward_pass1(
+        ^^^^^^^^^^^^^^^^
+  File "/home/ubuntu/repos/lookatmyquant/runtime_cuda/qwen4/model.py", line 1772, in forward_pass1
+    a_out = self._run_full_attn_common(
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ubuntu/repos/lookatmyquant/runtime_cuda/qwen4/model.py", line 1739, in _run_full_attn_common
+    attn_out = attend(
+               ^^^^^^^
+  File "/home/ubuntu/repos/lookatmyquant/runtime_cuda/qwen4/attention.py", line 268, in attend
+    pieces.append(_dense_attention(dense_q, *prefix, dense_pos, gs, mode_id,
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ubuntu/repos/lookatmyquant/runtime_cuda/qwen4/attention.py", line 134, in _dense_attention
+    return triton_kernels.qwen4_dense_quant_attn_fwd(q, k, v, ks, vs, pos, scale, mode_id, **ring)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ubuntu/repos/lookatmyquant/runtime_cuda/qwen4/triton_kernels.py", line 1584, in qwen4_dense_quant_attn_fwd
+    return _qsa_launch(q, k_buf, v_buf, k_scale, v_scale, None, pos_t, scale, 1, kv_mode_id,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ubuntu/repos/lookatmyquant/runtime_cuda/qwen4/triton_kernels.py", line 1500, in _qsa_launch
+    _q4_qsa_attn_kernel[(batch_heads, T)](*args, out, BLOCK_N=_QSA_BLOCK_N, **meta)
+  File "/home/ubuntu/.venvs/qwen4-gpu/lib/python3.12/site-packages/triton/runtime/jit.py", line 374, in <lambda>
+    return lambda *args, **kwargs: self.run(grid=grid, warmup=False, *args, **kwargs)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ubuntu/.venvs/qwen4-gpu/lib/python3.12/site-packages/triton/runtime/jit.py", line 778, in run
+    launch_metadata = kernel.launch_metadata(grid, stream, *bound_args.values())
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ubuntu/.venvs/qwen4-gpu/lib/python3.12/site-packages/triton/compiler/compiler.py", line 496, in launch_metadata
+    self._init_handles()
+  File "/home/ubuntu/.venvs/qwen4-gpu/lib/python3.12/site-packages/triton/compiler/compiler.py", line 468, in _init_handles
+    raise_(OutOfResources(self.metadata.shared, max_shared, "shared memory"))
+  File "/home/ubuntu/.venvs/qwen4-gpu/lib/python3.12/site-packages/triton/compiler/compiler.py", line 460, in raise_
+    raise err
+triton.runtime.errors.OutOfResources: out of resource: shared memory, Required: 81920, Hardware limit: 65536. Reducing block sizes or `num_stages` may help.

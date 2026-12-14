@@ -1,0 +1,22 @@
+{
+ "artifact": "PARALLEL_EXPERT_READ_REVIEW.json",
+ "scope": "canonical opt-in safety review of LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ implementation in v9 tree; bounded review, no integration",
+ "verdict": "MECHANICALLY SOUND for canonical opt-in with ONE ordering fix recommended; default-off already correct",
+ "findings": {
+  "accounting": "VERIFIED CLEAN - worker read goes through llama_file::read_raw_unsafe -> llama_boom_read_chunk/read_file low-level helpers which call ggml_boom_pace_read_request and stats.account_syscall. pacing is in the thread-agnostic low-level path, so helper-thread reads are both byte-accounted and rate-paced centrally. no duplicate accounting: each job read exactly once (primary by decode thread, secondary by worker); byte budget is global mutex-paced across both threads which is correct semantics (device-rate contract is global)",
+  "registry": "per-file counters registered in global llama_file_io_registry; parallel_file clone registers its own counters; shutdown aggregation correct after join. NOTE: runtime ledger periodic writes (1s throttle) read plain-u64 counters concurrent with active writer threads - benign torn reads on x86-64 aligned u64, diagnostic-grade only; for canonical rigor make counters atomic or accept documented tearing",
+  "thread_lifecycle": "worker lazily created at first read batch, state machine 0/1/2 single-task, cv-signalled; destructor sets stop + notify + join before stats write - no orphan thread, no use-after-free since impl outlives worker. exit path verified against graceful SIGTERM chain",
+  "synchronization": "submit/wait correct under mutex; submit-while-busy throws (fail-closed). single decode thread per context + one worker = at most one in-flight task; no cross-context sharing (one cache per context)",
+  "failure_modes": "worker exceptions caught and propagated as error string through wait_parallel_read - decode fails closed, no std::terminate. eof/read errors throw. direct-io open of clone is fail-closed at init (throws if unbuffered open fails)",
+  "one_ordering_bug": {
+   "severity": "low-but-real",
+   "detail": "upload_stream_copy_job for the FIRST job executes BEFORE wait_parallel_read for the second. if that upload throws, wait is skipped, worker state stays 2 forever; subsequent submit throws busy - cascaded fail-closed noise on an already-dead decode. smallest fix: move wait_parallel_read before the first upload, or scope-guard the wait. ~4 lines reordered, zero behavior change in the non-throw path"
+  },
+  "dependencies": "parallel read REQUIRES pipeline+pinned stage (init throws otherwise) and 4 pinned stage buffers instead of 2 - host RAM cost ~2x stream_stage_buffer_size; check headroom under RAM contract on target shape; VRAM unaffected (host buffers)",
+  "cpu_cost": "helper_cpu_ns and helper_wall_ns tracked separately in stats json - exactly the attribution needed to evaluate 2-core cost from speed worker repeat runs; no additional instrumentation needed",
+  "speculative_mtp": "expert streaming only active in target context; draft contexts have zero cache (established prior lane). parallel read inherits this - no interaction; MTP pivot makes it moot regardless",
+  "bytes_exactness": "bytes/token unchanged confirmed by design: same coalesced payload reads, just overlapping in time; consistent with speed worker measured bytes-invariance"
+ },
+ "smallest_patch_recommendation": "reorder wait_parallel_read before first upload (or RAII guard); optionally atomic counters. both trivial when canonicalizing AFTER speed worker repeat-variance + 2-core validation passes. do not canonicalize before that evidence",
+ "limitations": "static review of v9 tree as patched locally; no Windows target validation (helper threading primitives are std::thread - portable); pinned stage host RAM cost not measured on target"
+}

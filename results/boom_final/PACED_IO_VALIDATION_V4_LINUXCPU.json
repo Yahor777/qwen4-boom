@@ -1,0 +1,90 @@
+{
+  "schema": "qwen4boom.paced-io-validation.v4",
+  "created_utc": "2026-12-13T11:49:12Z",
+  "status": "PASS_LINUX_CPU_COMPILE_AND_UNIT_CONTROLS_NOT_WINDOWS_RX570_TARGET_EVIDENCE",
+  "patch": {
+    "path": "runtime/boom_final/patches/llama-pr65-paced-read-v4.patch",
+    "sha256": "bcc3328109fccde9c55029c218d09c7b64693c4b683fb3c1a8ea78e2db16d3d1",
+    "bytes": 17188
+  },
+  "manifest": {
+    "path": "runtime/boom_final/patches/PACED_READ_RUNTIME_TREE_MANIFEST_V4.json",
+    "sha256": "912db921873f5a8d7e8b78b03e3834366265b48aebc982db1ce593a2302a9825",
+    "bytes": 11151,
+    "files": 54
+  },
+  "base": {
+    "upstream": "https://github.com/ggml-org/llama.cpp",
+    "pinned_sha": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+    "canonical_patch_sha256": "783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
+    "prior_additive_patch_sha256": "700ae1b51a39298310a8097ceb251f9e0095d948bae92e9d07005a99a1560866"
+  },
+  "apply_validation": {
+    "method": "fresh pinned clone + canonical patch + v3 additive patch + git apply --check/apply v4; compared all five touched files byte-for-byte with reference tree",
+    "result": "PASS"
+  },
+  "compile_validation": {
+    "platform": "Linux x86_64 CPU-only cloud control",
+    "command": "cmake --build /tmp/llama-v4build --parallel 8 --target llama-server llama-cli",
+    "result": "PASS"
+  },
+  "unit_controls": {
+    "shared_library_gguf_plus_llama_file": {
+      "command": "LLAMA_BOOM_IO_MAX_BPS=10000000 LLAMA_BOOM_IO_RATE_LEDGER=/tmp/ggufledger.json /tmp/test_gguf_io",
+      "result": "PASS",
+      "gguf_read_request_bytes": 1048576,
+      "gguf_read_returned_bytes": 723869,
+      "gguf_read_syscalls": 1,
+      "paced_read_bytes": 1049088,
+      "paced_read_requests": 2,
+      "interpretation": "one GGUF metadata fill and one 512-byte llama_file direct read are charged to one process-wide pacer/counter namespace"
+    },
+    "gguf_parse_equivalence": {
+      "v3_summary": "nkv=22 nt=0 off=723869 hash=7c86150e22166a5f",
+      "v4_unpaced_summary": "nkv=22 nt=0 off=723869 hash=7c86150e22166a5f",
+      "v4_paced_summary": "nkv=22 nt=0 off=723869 hash=7c86150e22166a5f",
+      "result": "PASS"
+    },
+    "eof_alignment_control": {
+      "command": "LLAMA_BOOM_IO_MAX_BPS=1000000 /tmp/test_io_ledger_eof_v4",
+      "result": "PASS",
+      "logical_read_bytes": 8520,
+      "system_read_request_bytes": 8888,
+      "system_read_returned_bytes": 8520,
+      "alignment_padding_bytes": 184,
+      "read_syscalls": 2,
+      "paced_read_bytes": 8888,
+      "paced_read_requests": 2
+    },
+    "alias_control": {
+      "command": "unset LLAMA_BOOM_IO_MAX_BPS; LLAMA_BOOM_READ_BPS=1000000 /tmp/test_io_ledger_v4",
+      "result": "PASS",
+      "configured_rate_bps": 1000000,
+      "paced_read_bytes": 8192
+    },
+    "invalid_rate_control": {
+      "inputs": [
+        "abc",
+        "500000"
+      ],
+      "observed": "process terminates with invalid argument before successful reads in unit harness",
+      "result": "FAIL_CLOSED_PASS"
+    }
+  },
+  "design_notes": [
+    "central implementation lives in ggml-base so GGUF metadata parsing and llama_file users share one pacer and counters in one process",
+    "paced GGUF file reads use a bounded 1MiB cache window per reader and charge the actual physical read syscall request length, avoiding hundreds of thousands of tiny paced requests during metadata parsing",
+    "unpaced GGUF behavior retains the original fread path for canonical behavior; ledger fields then reflect logical fread calls, not kernel syscalls",
+    "mmap/page-fault traffic remains outside this ledger and PDH remains required for physical-device proof",
+    "Windows RX570/Vulkan behavior is unverified until owner target run"
+  ],
+  "strict_gates": {
+    "single_request_100_accepted_tok_s": "UNVERIFIED",
+    "ram_2gib": "UNVERIFIED",
+    "vram_6gib": "UNVERIFIED",
+    "ssd_1p4gbs": "UNVERIFIED",
+    "quality": "UNVERIFIED",
+    "long_context": "UNVERIFIED",
+    "concurrent10": "UNVERIFIED"
+  }
+}

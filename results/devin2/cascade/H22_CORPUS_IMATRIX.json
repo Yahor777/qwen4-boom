@@ -1,0 +1,19 @@
+{
+ "schema": "qwen4-boom.h22-corpus-imatrix-falsification.v1",
+ "date": "2026-12-12",
+ "worker": "devin2",
+ "verdict": "CLOSED \u2014 final open quality thread exhausted: domain-matched calibration corpus provides NO benefit over narrow corpus (0.1471 vs 0.1477); imatrix itself matters (\u221220% vs none) but production still beats all local variants (0.130). No calibration path exceeds production; at best expensive parity",
+ "measurements_student_states_val_L10": {
+  "domain_matched_tensor_imatrix": 0.1471,
+  "english_only_control": 0.1477,
+  "no_imatrix_control": 0.183,
+  "production_udq3xl": 0.1303
+ },
+ "readings": [
+  "domain-matching of calibration corpus is irrelevant at this scale \u2014 corpus-specific activation statistics barely differ across these domains for importance weighting",
+  "residual production gap attributable to corpus scale/pipeline (production imatrix collected over far more tokens), but closing it yields only parity \u2014 zero headroom",
+  "quality-at-fixed-package beyond production requires fundamentally better quantization METHODS (measured dead: lowrank/gptq/corrections) \u2014 none exist in evidence"
+ ],
+ "exact_dtypes": "iq3_s gate/up + q4_K down whole-tensor [256*out,in] production-faithful layout; packed bytes uniform per type verified",
+ "reproducibility": "h22_corpus_imatrix.py h22_eval.py pilot/l10/h22/status.json"
+}

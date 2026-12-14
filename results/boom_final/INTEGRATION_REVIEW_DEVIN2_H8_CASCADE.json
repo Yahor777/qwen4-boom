@@ -1,0 +1,78 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T17:16:00Z",
+  "worker": "devin2",
+  "source_session": "658de5e8a9964c75a1c86004c276bc61",
+  "source_branch": "devin/boom-worker-quality-r1",
+  "source_commits": ["204e294", "794f648"],
+  "artifact": "H8 downstream cascade validation of H7 progressive width by mutation injection in real BF16 forward",
+  "decision": "ACCEPTED_SMALL_SCOPE_POSITIVE_DOWNSTREAM_SIGNAL_NOT_COMPRESSED_TARGET_INTERACTION_OR_RUNTIME_PROOF",
+  "validated_by_coordinator": {
+    "handoff_validator": "PASS",
+    "files": [
+      {
+        "path": "results/devin2/cascade/WIDTH_CASCADE_VALIDATION.json",
+        "sha256": "0d8db485f68a931f7b709ce9bdd196fb4c7c2143ece12b97901bcf026736aa91",
+        "size_bytes": 16847
+      },
+      {
+        "path": "results/devin2/cascade/WIDTH_CASCADE_README.md",
+        "sha256": "10300b02697d7f54bc41af96574ee8f8c35774c509eaac068023fbcba02ec203",
+        "size_bytes": 2937
+      },
+      {
+        "path": "results/devin2/cascade/width_hook.patch",
+        "sha256": "097d89d1becf45be2dbaec6bcd7c37138b2f31afe33080bd31077436ce6c75a4",
+        "size_bytes": 14936
+      },
+      {
+        "path": "results/devin2/quality_candidate_handoff.json",
+        "sha256": "8c45662f65a48a959bf66e2c591e945484740168728633c2bd8b2d3b996ec9ef",
+        "size_bytes": 8349
+      }
+    ]
+  },
+  "measured_positive_evidence": {
+    "scope": "validation split only; 3 document-disjoint validation documents; 2047 scored tokens; CPU BF16 runtime",
+    "selection_mechanism": "importance selection lower KLD than random-channel negative control at same k/byte cost",
+    "k320_l10_mean_over_chunks": {
+      "ln_ppl_ratio": -0.0020175,
+      "ln_ppl_ratio_uncertainty_mean": 0.0082525,
+      "teacher_kld": 0.00929
+    },
+    "k384_l10_mean_over_chunks": {
+      "ln_ppl_ratio": 0.00421,
+      "ln_ppl_ratio_uncertainty_mean": 0.0070825,
+      "teacher_kld": 0.0082575
+    },
+    "random_k320_l10_mean_over_chunks": {
+      "ln_ppl_ratio": 0.0142975,
+      "teacher_kld": 0.02254
+    },
+    "multi_k320_l0_l10_l20_l39_mean_over_chunks": {
+      "ln_ppl_ratio": 0.0066175,
+      "teacher_kld": 0.02485
+    }
+  },
+  "negative_or_limiting_evidence": [
+    "injection emulates width error in BF16 forward; it does not measure interaction with the actual q3/q2/PLE compressed target",
+    "q3_K downstream quantization-noise control was not measured",
+    "only 3 validation documents / 2047 scored tokens; no locked test use, but small scope limits strength",
+    "single-layer behavior is heterogeneous: L0 and L20 show larger degradation than L10/L39",
+    "multi-layer k320 mean KLD 0.02485 exceeds the worker's final-chunk-oriented operational threshold even though final-chunk verdict is PASS_WITH_CAVEATS",
+    "Tier B runtime/layout traffic proof is still absent and batching saturates channel unions"
+  ],
+  "coordinator_interpretation": [
+    "The selection rule carries real downstream signal rather than being a local-metric artifact.",
+    "k320/k384 at L10 are approximately PPL-neutral within the small pilot uncertainty.",
+    "This does not justify all-layer k320 deployment. Layer-selective or k384 use is the credible direction.",
+    "Next required quality evidence is compressed-target interaction before broad teacher-logit-aware QAT or conversion."
+  ],
+  "integration_constraints": [
+    "do not use locked/final test to choose k or layers",
+    "do not call this near-BF16 quality proof",
+    "do not claim memory-traffic reduction until a repacked/channel-granular implementation is measured",
+    "treat all values as validation-split pilot measurements, not final acceptance"
+  ],
+  "status": "INTEGRATED_DIAGNOSTIC_EVIDENCE"
+}

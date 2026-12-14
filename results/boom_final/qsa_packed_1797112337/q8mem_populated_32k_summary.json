@@ -1,0 +1,25 @@
+{
+ "measured_utc": "2026-12-13T05:45:00Z",
+ "model": "qwen4exp-moe-topk2048.gguf synthetic small-scale",
+ "ctx_tokens": 32768,
+ "method": "process VmRSS delta vs 64-token baseline same weights, 1 seq populated, CPU backend, cloud VM \u2014 NOT target hardware",
+ "results": {
+  "f16/f16": {
+   "rss_delta_bytes": 48361472,
+   "reduction_vs_f16_pct": 0.0
+  },
+  "q8_0/f16": {
+   "rss_delta_bytes": 35840000,
+   "reduction_vs_f16_pct": 25.9
+  },
+  "q8_0/q8_0": {
+   "rss_delta_bytes": 27938816,
+   "reduction_vs_f16_pct": 42.2
+  }
+ },
+ "interpretation": "measured populated-state RSS reduction at 32K: q8_0 K-only -26.0% observed vs -29% predicted from tensor-size ledger; q8_0 K+V -42% observed vs -46% predicted. Confirms tensor-size ledger predictions hold in real runtime; small deltas because synthetic model state is small-scale. Not a strict-gate proof.",
+ "labels": {
+  "measured": "rss_delta_bytes per config",
+  "derived": "reduction percentages"
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "artifact": "POLARIS_RX570_PORTABILITY_AUDIT_V133",
+ "date_utc": "2026-12-14",
+ "target": "gfx803 Polaris10 RX570 8GB on Windows AMD proprietary driver, Ryzen 5 5600 Zen3 AVX2",
+ "binary_audited": {
+  "release_asset": "boom-v133-windows-ci-20261214/qwen4-boom-v133diag-windows-x64-vulkan-avx2.zip",
+  "sha256": "5a4f13d2cfa5755d1c33b5a3f31a7932dbeaf6b057befc0dc8fc12b26834364a",
+  "release_asset_byte_match_ci": true,
+  "provenance": "input-hash-exact pinned 59b716523 + rollup 8efaebbe"
+ },
+ "release_asset_verification": "PASS - downloaded release asset sha256 byte-identical to CI artifact and published .sha256 sidecar (three-way match)",
+ "method": "static audit of canonical v13.3 tree ggml-vulkan device/feature/extension logic; no RX570 execution exists anywhere",
+ "verdict": "PASS-WITH-RISKS: no static correctness blocker found for launch on gfx803; AMD_GCN is a first-class supported architecture in this ggml-vulkan tree; performance-shaping features degrade gracefully",
+ "findings": {
+  "architecture_support": "PASS - ggml-vulkan explicitly detects and tunes AMD_GCN (dedicated warptile/mmqid configs, rm_kq adjustments); absence of VK_EXT_subgroup_size_control itself classifies device as AMD_GCN, so even minimal drivers are handled; fixed wave64 subgroup is the expected GCN shape",
+  "cuda_only_paths": "PASS none - binary is Vulkan+CPU only; no CUDA compiled in",
+  "hard_extension_requirements": "PASS none found - VK_KHR_shader_integer_dot_product, VK_KHR_shader_float16_int8, VK_KHR_cooperative_matrix, VK_EXT_shader_float8, VK_KHR_shader_bfloat16, VK_EXT_shader_64bit_indexing are ALL optional capability probes with fallback shader variants; correctness does not depend on any extension beyond Vulkan 1.0-core-class features",
+  "integer_dot_product": "RISK-PERF - gfx803 has no hardware int8 dot; if Windows driver does not expose/emulate it, MMQ quantized-matmul falls back to MMVQ paths - significant throughput loss possible in prefill-heavy phases, decode is memory-bound so impact smaller; not a correctness issue",
+  "fp16_compute": "RISK-PERF - Polaris fp16 support partial (storage yes, packed math limited); ggml falls back to fp32 shaders if shaderFloat16 absent - speed impact, not correctness",
+  "external_memory_host": "RISK-BANDWIDTH - VK_EXT_external_memory_host presence on Windows AMD proprietary driver for Polaris is UNVERIFIED; host-import failure is graceful (staging fallback with log warning) but doubles PCIe traffic on host-resident streaming paths, which are already the dominant wall; owner must check ggml_vulkan log for 'host memory import failed, using staging'",
+  "subgroup": "PASS - GCN fixed wave64 expected and tuned; no wave32 dependency",
+  "windows_driver_version": "RISK-OPERATIONAL - RX570 Windows driver is legacy-branch Adrenalin (Vulkan ~1.3.x); ggml needs no modern version for correctness, but the legacy branch freezes the extension set - reinforces the external_memory_host and integer-dot uncertainties",
+  "cpu_side": "PASS - binary built GGML_NATIVE=OFF GGML_AVX2=ON GGML_BMI2=ON; Zen3 supports both; denseC quant types Q4_K/Q6_K/Q3_K/Q8_0 are mainline mature paths in both Vulkan and CPU backends; type30 packed PLE is CPU-side by design",
+  "env_vars": "stock GGML_VK_* optional tuning only; none required for correctness; v13 launch-critical vars are the documented runtime ones (QWEN capture vars are validation-only, LLAMA_FWHT_KV_ROUNDTRIP/LLAMA_INDEXER_Q8 must remain UNSET for normal runs - they are validation hooks only present in local research builds, NOT in CI binaries)"
+ },
+ "launch_recommendations_denseC_width4": [
+  "use the v13.3 CI zip exactly as published; verify sha256 before first run (three-way match confirmed)",
+  "first run: watch stderr for 'host memory import failed' - its presence/absence determines whether zero-copy streaming is active on this driver",
+  "width4 denseC nospec remains primary recommendation; Sagittarius DFlash2 optional diagnostic now that acceptance fix is validated (47.8% smoke) - but bandwidth-cap pacing must still prove it does not regress like MTP did",
+  "do not set any LLAMA_FWHT/INDEXER env vars on the owner machine - those hooks exist only in research builds"
+ ],
+ "fwht_integration": "explicitly OUT of this sprint per coordinator instruction; documented as future work: attention fwht4 is e2e-validated perplexity-neutral, Vulkan shader compiles; integration cost est 1-2 weeks after the expert streaming wall is addressed",
+ "bottom_line": "statically launchable on RX570 with no correctness blocker; the open questions are performance-shaping (dot product, fp16, host-import) and can only be resolved by owner execution with the documented log checks",
+ "env_vars_final": {
+  "audit": "all LLAMA_BOOM_* and GGML_VK_* env vars in the v13.3 tree are opt-in with safe defaults (verified in source): none required for correctness",
+  "key_semantics": {
+   "LLAMA_BOOM_STREAM_EXPERTS": "default false; opt-in enables expert streaming path - whether owner launch profile uses it is defined by the handoff launch commands, not required by the model format",
+   "LLAMA_BOOM_IO_MAX_BPS/READ_BPS": "optional bandwidth pacing cap for strict-gate simulation experiments",
+   "LLAMA_BOOM_IO_LEDGER/RATE_LEDGER/STAGE_BYTES/STATS_JSON": "optional diagnostics attribution outputs",
+   "LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH": "MTP/speculative-only escape hatch - not needed for denseC width4 nospec primary path",
+   "GGML_VK_DISABLE_*": "optional overrides; owner needs none by default"
+  },
+  "necessity_verdict": "no env var is necessary for a correct default denseC launch; sufficiency of handoff launch commands confirmed consistent with defaults"
+ }
+}

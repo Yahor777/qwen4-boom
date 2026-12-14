@@ -1,3 +1,13 @@
+# Qwen4-Boom — current status: PARTIAL / NO_RELEASE_GO
+
+The current integration branch is `devin/boom-final-gpu` and the user-facing reproduction instructions are in `research/boom_final/REPRODUCE.md`. The best fallback package is release `boom-final-20261212-c` (19,761,910,616 model bytes including mmproj). It is runnable only as a guarded direct-I/O streamed-expert diagnostic through `start.ps1`; legacy `smoke.ps1`, `run.ps1`, and `validate_strict_rx570.ps1` are fail-closed by default because they are incomplete or unsafe launch paths.
+
+This is not a final accepted model: strict RAM/VRAM/SSD/CPU/speed/quality/context/concurrency gates are not jointly met. The measured speed on RX570 streamed diagnostics is only about 2.2-2.3 tok/s, far below 100 accepted output tok/s. Quality is close but not near/noninferior to the BF16 teacher, and long context plus ten active concurrent requests remain unproven under strict memory. See `results/boom_final/RELEASE_DECISION.md`, `results/boom_final/FINAL_STATUS_REPORT_RU.md`, and `results/boom_final/FINAL_ACCEPTANCE_MATRIX.json` for the current evidence boundary.
+
+The remainder of this file is primarily an archived Phase 1 compression-research summary. It is useful as negative evidence about weak compression hypotheses, but its hardware notes and quick-start instructions are not the current final runtime procedure.
+
+---
+
 # Qwen4-Boom — Phase 1: Extreme Neural Compression Research
 
 This repository contains a reproducible Phase 1 research toolkit for investigating whether `Qwen/Qwen4-35B-A3B` can be represented much more compactly without hidden quality loss.

@@ -1,0 +1,66 @@
+{
+  "schema": "qwen4boom.active-reduction-opportunities.v1",
+  "created_utc": "2026-12-12T13:58:25Z",
+  "status": "ANALYTICAL_PRIORITIZATION_NOT_QUALITY_PROOF",
+  "basis": "results/boom_final/ACTIVE_BYTE_LEDGER_SUMMARY.json densemix2/integrated/q3d6 static tensor ledger",
+  "opportunities": [
+    {
+      "id": "router_lower_precision",
+      "active_mib_per_token_current": 80.0,
+      "estimated_savings_mib_per_token": {
+        "q8_0": 58.7,
+        "q4_k": 68.7
+      },
+      "risk": "router F32 is deliberately unquantized upstream; even small numerical changes can flip top8 expert routing and nonlinearly alter outputs",
+      "required_evidence": "route-flip rate plus downstream PPL/KLD/tasks on fresh documented BF16 calibration; not selectable by local screen alone",
+      "owner_track": "Devin2 quality compression"
+    },
+    {
+      "id": "output_head_lower_precision",
+      "active_mib_per_token_current": 333.438,
+      "estimated_savings_mib_per_token": {
+        "q4_k_about": 60.6,
+        "q3_k_about": 125.1
+      },
+      "risk": "full-vocab output head directly determines logits and MTP draft cost; degradation can dominate all savings",
+      "required_evidence": "teacher KLD/tasks plus exactness impact; compare reduced-vocab draft separately",
+      "owner_track": "Devin2 quality compression + Devin4 MTP traffic"
+    },
+    {
+      "id": "dense_mixed_precision_qat_recovery",
+      "active_mib_per_token_current": "densemix2 saves 224.512 MiB/token vs integrated and 320.137 vs q3d6",
+      "risk": "densemix2 already shows teacher KLD regression 0.241962 vs 0.221005 integrated despite better PPL; raw transplant is not sufficient",
+      "required_evidence": "BF16 logit-aware QAT/packed residual corrections with same-byte controls",
+      "owner_track": "Devin2 quality compression"
+    },
+    {
+      "id": "reduced_vocab_mtp_draft",
+      "active_mib_per_token_current": "integrated full-vocab MTP draft pays output head for every draft token; analytical draft token cost previously 412,621,824 B",
+      "risk": "reduced-vocab external draft previously failed strict exactness 0/3 under default execution; kernel invariance remains unresolved",
+      "required_evidence": "fixed-ID exactness matrix under controlled kernels, then measured acceptance/speed",
+      "owner_track": "Devin4 accelerator runtime"
+    },
+    {
+      "id": "kv_indexer_compressed_offload",
+      "active_mib_per_token_current": "not part of weight scan; BF16 upper reference 23,040 B/token/sequence and owner q4 warning 7,200 B/token/sequence",
+      "risk": "long-context memory scales per sequence and can exceed strict RAM/VRAM before weights; wrong layout breaks quality or concurrency",
+      "required_evidence": "actual runtime allocation map, compressed/offloaded placement, long-context quality and concurrency measurements",
+      "owner_track": "Devin3 bounded runtime"
+    },
+    {
+      "id": "ple_row_layout",
+      "active_mib_per_token_current": "PLE dense projections 40.156 MiB/token; sparse logical rows only hundreds of bytes but physical random-read amplification unmeasured",
+      "risk": "packed PLE reduces package/resident bytes but random row access can cause page amplification; projections remain active regardless",
+      "required_evidence": "physical read amplification measurement and layout/ordering controls",
+      "owner_track": "Devin3 bounded runtime"
+    }
+  ],
+  "not_opportunities_now": [
+    "K3Pack allocator: exact codec but equal-byte local quality worse than Q3_K; rejected unless fresh BF16 evidence reverses it",
+    "ordinary expert cache tuning: oracle misses remain far above strict SSD budget",
+    "homogeneous IQ1/IQ2 PTQ: measured downstream quality failure",
+    "broad q3_K dense backbone compression: measured heldout PPL 8.8612/KLD 0.533147, rejected quality",
+    "raw IQ1 output-head compression: measured heldout PPL 7.7430, rejected quality"
+  ],
+  "updated_utc": "2026-12-12T15:22:06Z"
+}

@@ -1,0 +1,318 @@
+{
+ "schema": "qwen4boom.joint-matrix-contract-v1.v1",
+ "created_utc": "2026-12-13T10:55:27Z",
+ "status": "OLD_VS_NEW_RESOURCE_MATRIX_AND_DECISIVE_BUILD_PATH__NO_RELEASE_GO",
+ "acceptance_profiles": {
+  "v0_original_3gib_100MBps": {
+   "vram_cap_bytes": 3221225472,
+   "physical_io_bytes_per_accepted_token_at_100toks": 1000000,
+   "physical_io_bytes_per_second": 100000000
+  },
+  "v1_20261213_6gib_1400MBps_provisional": {
+   "vram_cap_bytes": 6442450944,
+   "physical_io_bytes_per_accepted_token_at_100toks": 14000000,
+   "physical_io_bytes_per_second": 1400000000
+  }
+ },
+ "solver_grid_comparison": {
+  "v0_original": {
+   "memory_primary_pass_count": 2986,
+   "scan_pass_counts_conditioned_on_memory_primary": {
+    "ideal_scan_only": 2557,
+    "70pct_2ms_other": 155,
+    "60pct_2ms_other": 15,
+    "70pct_8ms_other": 0
+   },
+   "ten_x_1mi_memory_pass_count": 0,
+   "ten_x_1mi_ideal_scan_pass_count": 0
+  },
+  "v1_contract": {
+   "memory_primary_pass_count": 46744,
+   "scan_pass_counts_conditioned_on_memory_primary": {
+    "ideal_scan_only": 33609,
+    "70pct_2ms_other": 2026,
+    "60pct_2ms_other": 96,
+    "70pct_8ms_other": 0
+   },
+   "ten_x_1mi_memory_pass_count": 0,
+   "ten_x_1mi_ideal_scan_pass_count": 0
+  },
+  "compute_buffer_sensitivity_v1": {
+   "0MiB": {
+    "70pct_2ms_other": 2026,
+    "60pct_2ms_other": 96
+   },
+   "300MiB": {
+    "70pct_2ms_other": 1917,
+    "60pct_2ms_other": 94
+   },
+   "545.5521MiB": {
+    "70pct_2ms_other": 1717,
+    "60pct_2ms_other": 89
+   },
+   "675.6114MiB": {
+    "70pct_2ms_other": 1572,
+    "60pct_2ms_other": 80
+   },
+   "800MiB": {
+    "70pct_2ms_other": 1495,
+    "60pct_2ms_other": 76
+   },
+   "2011.3333MiB": {
+    "70pct_2ms_other": 716,
+    "60pct_2ms_other": 54
+   }
+  },
+  "survivor_distribution_v1_70pct_2ms": {
+   "core_pct": [
+    [
+     40,
+     1188
+    ],
+    [
+     45,
+     743
+    ],
+    [
+     50,
+     95
+    ]
+   ],
+   "bank": [
+    [
+     4,
+     511
+    ],
+    [
+     8,
+     552
+    ],
+    [
+     16,
+     521
+    ],
+    [
+     32,
+     442
+    ]
+   ],
+   "width": [
+    [
+     128,
+     1029
+    ],
+    [
+     256,
+     666
+    ],
+    [
+     512,
+     331
+    ]
+   ],
+   "top_k": [
+    [
+     1,
+     866
+    ],
+    [
+     2,
+     641
+    ],
+    [
+     4,
+     387
+    ],
+    [
+     8,
+     132
+    ]
+   ],
+   "expert_block32_bytes": [
+    [
+     10,
+     1002
+    ],
+    [
+     18,
+     676
+    ],
+    [
+     34,
+     348
+    ]
+   ],
+   "kv_owners": [
+    [
+     1,
+     1104
+    ],
+    [
+     2,
+     743
+    ],
+    [
+     5,
+     179
+    ]
+   ],
+   "kv_block32_bytes": [
+    [
+     18,
+     1012
+    ],
+    [
+     34,
+     708
+    ],
+    [
+     64,
+     306
+    ]
+   ],
+   "index_block32_bytes": [
+    [
+     18,
+     1864
+    ],
+    [
+     34,
+     162
+    ]
+   ],
+   "ring": [
+    [
+     false,
+     888
+    ],
+    [
+     true,
+     1138
+    ]
+   ],
+   "ssm_gpu": [
+    [
+     true,
+     2026
+    ]
+   ]
+  },
+  "quality_relevant_subsets_v1_70pct_2ms": {
+   "no_ring": 888,
+   "owners_at_least2": 922,
+   "top8": 132,
+   "q8_experts": 348,
+   "width512": 331,
+   "core50": 95,
+   "core100": 0
+  },
+  "interpretation": "6GiB greatly expands arithmetic survivors and even leaves survivors after measured compute-buffer sensitivity, but these are still hypothetical resident representations, not constructed quality-backed models. 10x1Mi remains zero."
+ },
+ "actual_existing_weight_candidate": {
+  "model": "production fallback q3d6 hybrid PLE noNextn, unchanged weights",
+  "package_bytes": 19761910616,
+  "target_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+  "practical_memory_projection": {
+   "old_windows_dedicated_peak_gib_cache0": 2.90419,
+   "measured_global_gpu_baseline_gib_bytes_derived": 1.4156723022460938,
+   "projection_formula": "cache0 dedicated peak + cache allocation + pre-run global GPU baseline; additive short-context diagnostic only",
+   "cache2048": {
+    "process_projected_gib": 4.90419,
+    "global_projected_gib": 6.319862302246094,
+    "estimated_device_free_gib_on_8gib_rx570": 1.6801376977539064,
+    "margin_above_512mib_headroom_gib": 1.1801376977539064
+   },
+   "cache3077": {
+    "process_projected_gib": 5.9090728125,
+    "global_projected_gib": 7.324745114746094,
+    "estimated_device_free_gib_on_8gib_rx570": 0.6752548852539064,
+    "margin_above_512mib_headroom_gib": 0.17525488525390642
+   },
+   "recommendation": "default diagnostic cache1024MiB because it is the only prior actual RX570 streamed-generation configuration; use2048MiB and3077MiB only as subsequent memory-risk probes after canonical paced-I/O telemetry, because even3GiB does not close the expert-miss floor",
+   "boundary": "projection assumes dedicated peak scales additively with cache allocation and unchanged short-context compute; not full system-wide attribution or long-context proof",
+   "cache1024": {
+    "process_projected_gib": 3.90419,
+    "global_projected_gib": 5.319862302246094,
+    "estimated_device_free_gib_on_8gib_rx570": 2.6801376977539064,
+    "margin_above_512mib_headroom_gib": 2.1801376977539064,
+    "evidence": "only prior actual RX570 streamed-generation cache configuration"
+   }
+  },
+  "why_this_is_best_runnable_path": "it uses existing verified weights and the only prior actual RX570 streamed-generation memory placement (cache1024MiB); larger caches are optional probes, not the decisive first path, because they do not close the expert-miss floor",
+  "known_failures_unresolved": [
+   "startup/decode physical I/O currently uncontrolled and exceeded1.4GB/s before tokens",
+   "expert logical miss floor remains about49MB/token even at3-5GiB cache on short trace, about3.5x over14MB before amplification",
+   "measured nonmatmul critical path leaves little/no timing margin",
+   "RAM/context memory at128Ki-1Mi and10 concurrent remains failed/marginal",
+   "BF16 near-noninferior quality already fails/unproven"
+  ],
+  "measured_short_diagnostic_success": {
+   "artifact": "results/boom_final/OWNER_PACER_TARGET_EVIDENCE_V1.json",
+   "cache_mib": 1024,
+   "actual_output_tokens": 6,
+   "accepted_or_predicted_per_second": 2.03147,
+   "physical_ssd_peak_bps": 648376479,
+   "gpu_delta_bytes": 2969415680,
+   "rss_bytes": 744017920,
+   "private_commit_bytes": 4300607488,
+   "interpretation": "best practical reproducible candidate is now runnable in short diagnostic mode on actual RX570; speed remains about49.23x below100tok/s and RAM/context/quality/concurrency gates are not proven",
+   "boundary": "owner isolated prior compiled DLL, not yet canonical PR65 rebuild; no vision; short context; partial telemetry"
+  }
+ },
+ "worker_quality_resource_reopen": {
+  "artifact": "results/devin2/cascade/RESOURCE_RELAXATION_REOPEN_REVIEW.json",
+  "sha256": "e2ac9f1374883db606fc321d88879011d05a2322159a19e9cb6e34a8575373d6",
+  "verdict": "NO_QUALITY_BACKED_REOPEN; no quality-backed full candidate was rejected purely by old resource gates"
+ },
+ "decisive_build_test_path": [
+  {
+   "step": 1,
+   "action": "integrate canonical additive paced-I/O patch with exact manifest; preserve owner cache1024 diagnostic result and do not overwrite working local runtime",
+   "blocker": "coordinator patch prepared; allocator ledger and cloud compile validation pending"
+  },
+  {
+   "step": 2,
+   "action": "rebuild pinned Windows/Vulkan runtime in a fresh E: source/build path with exact provenance; do not modify the working isolated DLL or model weights",
+   "command_hint": "build.ps1 -LlamaCppDir E:\\qwen4-boom-llama.cpp-paced-v1 -BuildDir E:\\qwen4-boom-build-paced-v1 -Clean"
+  },
+  {
+   "step": 3,
+   "action": "run cache1024 first with c512,b2,ub2,q8K/f16V,dio,streamed experts,800MB/s then1.4GB/s paced reads, guard enabled, affinity0-3,no unguarded mode",
+   "success_output": "server produces short real completion; collect guard samples, io ledger, RSS/private/GPU/PDH"
+  },
+  {
+   "step": 4,
+   "action": "matched A/B canonical-vs-owner runtime and paced-vs-unpaced/800-vs1400MBps at same prompt/seeds; then optional cache2048/3077 only after memory telemetry",
+   "decision": "keep only optimizations that improve accepted-token speed or memory without quality regression"
+  },
+  {
+   "step": 5,
+   "action": "instrument allocator/placement ledger before any claim about whether further cache or long context fits: allocation purpose,size,memory type,heap budget/usage,commit/RSS,lifetime"
+  }
+ ],
+ "explicit_nonclaims": [
+  "no target generation has completed under v1 yet",
+  "no quality improvement is claimed",
+  "3077MiB cache is a diagnostic conservative setting, not proof of sufficiency",
+  "1.4GB/s SSD cap is provisional and must be calibrated separately",
+  "no candidate is RELEASE_GO",
+  "2048/3077MiB caches are memory-risk probes, not evidence of a better practical default"
+ ],
+ "worker_runtime_pager_v3": {
+  "artifact": "results/boom_final/qsa_packed_1797112337/pager_reevaluation_newcontract_v3.json",
+  "sha256": "8598a0172f6c47994ad4783a4ed9c4fd584ba287b14c3652e47fa889ebd20c8a"
+ },
+ "updated_utc": "2026-12-13T11:13:20Z",
+ "owner_longer_trace_cache_policy_evidence": {
+  "artifact": "results/boom_final/OWNER_PACER_TARGET_EVIDENCE_V1.json",
+  "first_trace_lru_warm_mb_per_forward_round": {
+   "2GiB": 75.57,
+   "3GiB": 47.99,
+   "4GiB": 30.27,
+   "5GiB": 19.95,
+   "6GiB": 13.41
+  },
+  "interpretation": "6GiB expert cache approaches14MB per forward-shaped round on one heldout trace, but a6GiB cache alone consumes the entire VRAM gate before dense core/compute; at4GiB traffic remains about30MB/round and disk-only under47 rounds/s before compute/yield. This strengthens rather than weakens the need for source-byte reduction or accepted amortization.",
+  "boundary": "forward-shaped rounds are not accepted tokens; traces/policies differ from the short fallback trace and are not physical I/O proof"
+ }
+}

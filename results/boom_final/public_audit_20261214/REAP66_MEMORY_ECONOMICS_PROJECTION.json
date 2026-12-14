@@ -1,0 +1,38 @@
+{
+  "schema": "qwen4boom.reap66-memory-economics-projection.v1",
+  "created_utc": "2026-12-14T09:19:24Z",
+  "status": "STATIC_PROJECTION_PENDING_QUALITY_AND_RUNTIME_MEASUREMENT_NOT_RELEASE_GO",
+  "model_file_projected_bytes": 5726052864,
+  "adapter_bytes": 648826304,
+  "bf16_mmproj_bytes": 902822112,
+  "complete_package_projected_bytes": 7277701280,
+  "complete_package_gib": 6.7778874933719635,
+  "all_routed_expert_bytes_after_reap66": 3240787968,
+  "all_routed_expert_gib": 3.018218994140625,
+  "memory_interpretation": {
+    "model_file_gib": 5.3328022956848145,
+    "adapter_gib": 0.6042665839195251,
+    "combined_model_plus_adapter_gib": 5.93706887960434,
+    "strict_vram_cap_gib": 6.0,
+    "strict_ram_cap_gib": 2.0,
+    "combined_cap_decimal_bytes": 8589934592,
+    "headroom_before_runtime_kv_vision_bytes": 2215055424,
+    "headroom_before_runtime_kv_after_bf16_vision_bytes": 1312233312
+  },
+  "critical_point": "Because all 2640 routed experts total only 3.018GiB, a 3328MiB (minimum exact bytes 3090.656MiB before allocator/cache overhead) expert cache can hold every expert after warmup. This is categorically different from full-density TableFree/denseC: steady-state expert SSD misses can approach zero if the runtime keeps the cache resident. It does not reduce active compute/weight bandwidth per token.",
+  "strict_blockers_even_if_warm_traffic_zero": [
+    "active logical compressed weight bytes/token unchanged at about2.52GB before overhead",
+    "BF16-like broad-domain quality unproven and prior pruning literature warns deep pruning loses to quantization at equal bytes",
+    "128K KV/indexer memory still requires compression/tiering; 1M and 10 independent concurrent requests remain impossible under strict caps",
+    "adapter transfer from anik Qwen4 base to TableFree distilled base is unvalidated"
+  ],
+  "measurement_requirements": [
+    "cold vs warm process-read bytes/accepted token",
+    "cache3328/3584 hit rate and steady-state traffic",
+    "no-adapter vs zero-shot adapter quality screen",
+    "RSS/VmHWM/VRAM including adapter",
+    "generation degeneration check"
+  ],
+  "cache_needed_for_all_experts_mib_minimum": 3090.65625,
+  "cache_recommended_mib_for_test": 3328
+}

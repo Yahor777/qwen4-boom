@@ -1,0 +1,55 @@
+{
+ "schema": "devin-coordinator.anik16-dflash-helper-audit.v1",
+ "created_utc": "2026-12-14T11:55:38Z",
+ "source": {
+  "repo": "https://huggingface.co/anik-jha/Qwen4-35B-A3B-16GB-GGUF",
+  "revision": "6a2056d3cc1dee2f8c9c43be7d8b9d5fb217b9f2",
+  "lastModified": "2026-12-13T23:50:21Z",
+  "license": "apache-2.0",
+  "manifest_sha256_file": "MANIFEST.sha256 downloaded and matched helper hash"
+ },
+ "model_artifact": {
+  "file": "Qwen4-35B-A3B-16GB-REAP50-UD-Q4_K_XL.gguf",
+  "bytes": 13387799680,
+  "publisher_manifest_sha256": "5a4bdb64e62db088b5063a0ce897b7fba02bf1f6d414748d02b2215deff25a91",
+  "mechanism": "REAP50: keep 128/256 routed experts/layer selected on 3,096,263 tokens (code35%, general30%, coding-agent17%, function-calling17%); unsloth UD-Q4_K_XL kept tensors byte-identical; layer40 dropped; external 11.52GB ngram table still required",
+  "selection_file_sha256": "76ccd0bf06b0f2cf701613b5f7c55af59ea60a7dfa70c1057aad65c33e28debc",
+  "selection_caveat": "keep arrays are sorted numeric expert IDs, not rank order; they cannot be truncated to produce principled REAP96/104 subsets",
+  "publisher_claims": "DGX Spark 32K q8 13.05GiB process GPU, 92.7tok/s greedy width5 with BF16 helper, coding eval near unpruned; NVIDIA/shared-memory, coding-heavy, text-only, not RX570 evidence",
+  "strict_relevance": "not directly usable: external PLE table, 13GB model, host memory ~11.3GB and no vision/mmproj all violate owner caps; selection file is reusable for TableFree-REAP128 frontier experiment"
+ },
+ "dflash_helper": {
+  "file": "Qwen4-35B-A3B-DFlash2-helper-BF16.gguf",
+  "bytes": 801484960,
+  "sha256": "25dd9aaee54d4120e9d1e78792ad9c93ff10325068c48fe3b593f49646bb5b9f",
+  "source": "RadixArk/Qwen4-35B-A3B-Dflash2 revision 162f0a55c9d0649a91eaf7d4514df15f6c5c95c8, Apache-2.0, converted by anik with stock converter plus one-line set_vocab fix",
+  "architecture_comparison": "exactly same 81-tensor/5-block DFlash shape as Sagittarius MXFP4 and ponzles Q2_KX; only dtypes/layout/order differ, so it is a high-precision reference not a larger architecture"
+ },
+ "coordinator_reap66_control": {
+  "hardware": "Tesla T4/Vulkan cloud, not RX570; resident REAP66 degenerate target, exact controls plus GGML_VK_BATCH_INVARIANT_MM_GROUPED=1, width4 fixed, ctx512, n64, same math prompt/seed",
+  "bf16_helper": {
+   "warm_predicted_tps": [
+    25.3286,
+    25.56,
+    25.5102
+   ],
+   "draft_accepted": 38,
+   "draft_generated": 96,
+   "acceptance": 0.39583,
+   "mean_len": 2.58
+  },
+  "sagittarius_mxfp4": {
+   "warm_predicted_tps": [
+    26.769,
+    26.7763,
+    26.5697
+   ],
+   "draft_accepted": 42,
+   "draft_generated": 82,
+   "acceptance": 0.5122,
+   "mean_len": 3.0
+  },
+  "verdict": "Sagittarius dominates the high-precision RadixArk BF16 helper on this degenerate resident REAP66 control: higher acceptance, longer mean accepted length, slightly higher speed and 3.6x smaller file. No quantization of BF16 is justified unless a bounded nondegenerate denseC RU/EN control shows a material reversal."
+ },
+ "action": "speedworker asked to run exactly one denseC RU+EN width4 BF16 control after grouped gates; otherwise BF16 path closed."
+}

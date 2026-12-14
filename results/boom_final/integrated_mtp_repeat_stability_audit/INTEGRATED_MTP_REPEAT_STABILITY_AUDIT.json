@@ -1,0 +1,85 @@
+{
+  "schema": "qwen4boom.integrated-mtp-repeat-stability-audit.v1",
+  "status": "PASS_WITH_CAVEATS__NO_FATAL_ARITHMETIC_OR_CONFIG_ERROR__UNPACED_POSITIVE_NOT_OWNER_RECOMMENDABLE_AFTER_PACED_DELTA",
+  "audited_commit": "c1cbe6bd4c6a75cf4ecd89a85576a109d5e54f8d",
+  "audited_inputs": {
+    "summary_json_sha256": "78a7474139137e02dadca5597964ad1253f55bb4cc10bf4ddc018a3be7ab9b2e",
+    "analyze_script_sha256": "fe98bd861e508f63bb1560b9b663dea7b4912e14a0df8c654e8236198880a323",
+    "cache3584_nospec_raw_sha256": "0e216c2c95bcc78bd4be8b01d3ae173217415299d69bf71086b7a7c5c141031c",
+    "cache3584_nmax1_raw_sha256": "8d41bbc211b05b27e29db003a426aaf0e255173a693886069af424cadcbf1e93",
+    "cache4096_nospec_raw_sha256": "c36f5a1f7e813423ce052fa1d00a237bc5cac8ea65639a5cc3545cdc426a543b",
+    "cache4096_nmax1_raw_sha256": "f30e141b79e00aa458fc52c950d58d9440fe23eefb3d1954a03ca13f56b1123e",
+    "densec_nonextn_cache4096_raw_sha256": "46ebfb7d11c53ff7eab44656d3c14cbd04f53a798a22f2767c67437ad2c8cfd0",
+    "densec_nonextn_cache4096_vision_sha256": "ae6ef6507ec8ccd39a7147569aa64216a5f098c1b2b9544dd49c51ecf40b9c7b"
+  },
+  "passes": [
+    "Summary arithmetic is internally correct: decode uses n/predicted_ms rather than llama-server printed predicted_per_second (which is lower by exactly 47/48), end-to-end uses n/request_wall_seconds, and bytes divide process_read_bytes_delta by accepted output tokens. Aggregate mean/min/max/sample-stdev and paired ratios reproduce exactly.",
+    "The analyzer byte-reproduces INTEGRATED_MTP_REPEAT_STABILITY.json sha256 78a7474139137e02dadca5597964ad1253f55bb4cc10bf4ddc018a3be7ab9b2e when run from the same repository-relative layout.",
+    "Keyed by case+repeat, all six math/code rows at cache3584 and all six at cache4096 have identical token and content hashes between nospec and nmax1. This is greedy exactness only.",
+    "Server commands are identical except for the intentional speculative arguments. nmax1 includes exactly --spec-draft-ngl all --spec-type draft-mtp --spec-draft-n-max 1 --spec-draft-n-min 1 --spec-draft-p-min 0.5. Environment dictionaries are identical.",
+    "No expert-stream stats JSON files exist, no stats env is recorded, and the harness enables stats only with --stream-stats. This supports the no-stream-stats/no-upload-hashing claim, though the outer invocation itself is not preserved.",
+    "denseC-noNextn nospec has exactly the same per-row process-read byte sequence and exactly the same greedy token/content hashes as integrated nospec cache4096. Vision memory arithmetic is correct: 6144-6298=-154MiB."
+  ],
+  "corrections_and_caveats": [
+    {
+      "id": "cache_warming_order_not_independent",
+      "severity": "major methodology caveat",
+      "finding": "Rows are not independent stationary repeats. Each process runs math0,code0,math1,code1,math2,code2 in one server with persistent expert cache. The first row is cold and later rows are warmed/cross-warmed. MTP itself changes byte traffic and cache evolution. Identical ordering mitigates but does not eliminate interaction.",
+      "evidence": "cache4096 mean decode ratio is 1.0738 for math rows but 1.1798 for code rows; cache3584 mean is 0.9512 for math but 1.0492 for code, cancelling to near-unity. The artifact does not report this domain/order dependence."
+    },
+    {
+      "id": "separate_process_pairing_not_interleaved",
+      "severity": "major methodology caveat",
+      "finding": "nospec and nmax1 are separate server processes, apparently run sequentially, with no preserved start timestamps, arm execution order, randomization, or interleaving. Time-dependent GPU/system state can therefore correlate with arm. All-six-positive cache4096 ratios are strong evidence within this exact trajectory, but not causal proof outside it."
+    },
+    {
+      "id": "read_bytes_are_request_lifetime_not_decode_only",
+      "severity": "interpretation caveat",
+      "finding": "read_bytes_per_accepted_output includes prompt-processing plus decode expert traffic for each request and is affected by warm-cache state. It is valid as an end-to-end request-workload comparison, but not a decode-only or strict physical-sector byte/token measurement."
+    },
+    {
+      "id": "pmin05_not_comparable_to_pmin0",
+      "severity": "provenance caveat",
+      "finding": "The repeat-stability nmax1 shape uses --spec-draft-p-min 0.5, whereas several earlier worker probes used pmin0.0. Results must not be mixed as the same speculative shape even though both are width1."
+    },
+    {
+      "id": "memory_cost_and_sampling_caveats",
+      "severity": "resource caveat",
+      "finding": "nmax1 costs about +50MiB sampled process VRAM and +314MiB VmHWM versus nospec at both cache sizes. VRAM is sampled nvidia-smi process attribution, may miss transient peaks, and is not full device/driver attribution. The denseC-noNextn vision JSON does not even retain gpu_samples, so 6298MiB is a coarse sampled value; being already above 6144MiB still supports FAIL, but exact peak is unproven."
+    },
+    {
+      "id": "vision_shape_not_apples_to_apples",
+      "severity": "minor caveat",
+      "finding": "The vision memory probe uses --mmproj plus --jinja, -ctk q8_0, -ctv f16 and a synthetic single image; it proves this vision-shaped cache4096 configuration exceeds the 6GiB process-attribution gate, not a like-for-like delta versus the text command or broad vision quality."
+    },
+    {
+      "id": "exactness_scope_limited",
+      "severity": "scope caveat",
+      "finding": "Exactness evidence is greedy temperature0/top_k1 math+code, n48 only. It is not sampling-distribution preservation, multilingual/long-context/vision exactness, or ten-request concurrency evidence."
+    },
+    {
+      "id": "runtime_and_outer_invocation_provenance_incomplete",
+      "severity": "reproducibility caveat",
+      "finding": "Artifacts record /tmp/build-v13-vulkan/bin/llama-server but no binary hash. They also do not preserve the outer harness command proving --stream-stats was omitted or taskset affinity was applied. The server command itself is preserved and correct."
+    },
+    {
+      "id": "exactness_comparison_fragile",
+      "severity": "minor script issue",
+      "finding": "analyze_repeat_stability.py zips rows rather than keying by case+repeat. In these artifacts ordering is identical so the result is correct, but the script would silently mis-pair reordered rows. Raw per-process exact_tokens_vs_nospec=false is expected because the baseline lives in a separate process artifact, but can confuse consumers."
+    }
+  ],
+  "coordinator_supplied_paced_delta_not_yet_integrated_at_audited_commit": {
+    "status": "COORDINATOR_SUPPLIED_NUMBERS_ONLY_RAW_FILES_ABSENT_AT_C1CBE6BD",
+    "cache4096_fixed_1400MBs_decode_ratio_mean": 0.942354,
+    "cache4096_fixed_1400MBs_end_to_end_ratio_mean": 0.913548,
+    "cache4096_fixed_1400MBs_bytes_per_accepted_ratio_mean": 1.039317,
+    "nospec_decode_mean_tok_s": 7.269291,
+    "nmax1_decode_mean_tok_s": 6.8505,
+    "supplied_raw_hashes": {
+      "nospec": "f06b7d756d5915dd35091addaae752eaf8d9427409d2d36069b69e5e33fd7507",
+      "nmax1": "87a0f21b15f5c4f11871631d3d27c0fe4df62550fac71032cba9e180bb1658e7"
+    },
+    "audit_boundary": "These raw artifacts were not present in commit c1cbe6bd, so their arithmetic/config/exactness could not be independently audited here. If accurate, they supersede the unpaced cache4096 positive for owner-bandwidth recommendations."
+  },
+  "bottom_line": "No fatal arithmetic, exactness, command, or no-stats error was found in the unpaced repeat-stability artifact. The qualitative results are valid only within a cache-warmed ordered-sequence separate-process T4 diagnostic. Unpaced cache4096 positivity is credible inside that boundary, but the coordinator-supplied paced1.4GB/s delta means integrated MTP width1 is not owner-recommendable under the bandwidth cap. denseC/noNextn nospec is the correct primary candidate direction, with the caveat that noNextn paced owner-shape confirmation is still absent; identical unpaced byte sequences and removal of unused NextN make it the cleaner candidate, not yet a proven owner win."
+}

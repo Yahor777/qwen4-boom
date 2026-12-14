@@ -1,0 +1,32 @@
+{
+ "artifact": "INTEGRATED_MTP_RESIDENT_BLK40_V9.json",
+ "scope": "integrated-MTP streamed-expert context compatibility - critical blocker fix; options A/B/C evaluation",
+ "chosen": "OPTION C implemented as primary (coordinator-endorsed production shape)",
+ "patch": {
+  "file": "integrated_mtp_resident_blk40_v9.patch",
+  "sha256_full": "8a122ee71770aafa1ffe732ba55fcc6980f59267fe8d1d64c5076a090fcd1c57",
+  "mechanism": "(1) qwen4exp.cpp: MTP block (il >= n_layer) expert tensors are no longer created TENSOR_EXTERNAL and never registered as streamed sources - they load resident; trunk layers 0-39 unchanged. (2) llama-context.cpp: zero-cache throw becomes usage-aware - MTP-type contexts permitted exactly when no expert_sources entry belongs to layers >= n_layer, fail-closed otherwise; non-MTP contexts unchanged",
+  "validation": "apply/reverse round-trip EXACT; full compile PASS zero errors (Vulkan-enabled llama-cli+llama-server); baseline fixture generation byte-identical",
+  "limitations": "integrated-artifact end-to-end speculative streaming launch not executed on this VM (no 19GB artifact) - the exact failing launch from coordinator probe should now pass context creation; verify with T-suite on coordinator VM"
+ },
+ "options_evaluation": {
+  "A_share_cache_via_ctx_other": {
+   "verdict": "viable but inferior",
+   "reasoning": "same-model weight pointers make cache keys valid and single-threaded sequential speculative execution removes race risk; target cache already spans all 41 layers. BUT: eviction pressure from draft experts pollutes trunk cache working set; lifetime dependency draft<-target is fragile at shutdown ordering; needs env gate + borrow plumbing in 6 use sites. design retained in working notes, not shipped - superseded by C"
+  },
+  "B_small_layer40_cache": {
+   "verdict": "rejected",
+   "reasoning": "cache is model-wide by construction (slots sized per model layers); a second cache duplicates control plane and either wastes VRAM (same size) or requires invasive layer-filtered construction; no benefit over C since layer-40 expert total is only ~264MB"
+  },
+  "C_resident_blk40": {
+   "verdict": "CHOSEN",
+   "reasoning": "single MTP layer, ~264MB total experts at q2k - resident cost bounded and paid once at load; eliminates repeated draft-expert SSD traffic entirely (every draft step would otherwise stream up to 264MB); trunk streaming unchanged; nospec unaffected because load_mtp false skips blk40 tensors entirely. cost accounting: +264MB device/host residency in speculative mode only - honestly charged against VRAM/RAM budgets; still far below external-sidecar residency (~589-959MB) and needs no second file"
+  }
+ },
+ "correctness_notes": [
+  "fail-closed preserved: if a future model variant DOES mark MTP-layer experts external, zero-cache MTP ctx creation throws exactly as before",
+  "nospec target streaming byte-identical by construction - registration logic for il < n_layer untouched",
+  "memory filter consistency: MTP ctx uses only il >= n_layer attention/indexer - exactly the layer set whose experts are now resident"
+ ],
+ "composition": "textually disjoint from rs_equal_ubatch_relax_v9.patch (llama-batch.cpp) and v11 (ggml-vulkan.cpp); semantic stack: v11 numerics + relax batching + resident blk40 = the owner-shape measurement configuration"
+}

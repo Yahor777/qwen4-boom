@@ -1,0 +1,156 @@
+{
+  "schema": "qwen4boom.joint-candidate-ledger.v1",
+  "created_utc": "2026-12-12T22:30:14Z",
+  "status": "FAIL_NO_RELEASE_GO_SINGLE_CONFIGURATION_LEDGER",
+  "candidate": {
+    "language_gguf": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
+    "language_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
+    "language_bytes": 19147716088,
+    "mmproj": "mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+    "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+    "mmproj_bytes": 614194528,
+    "package_total_bytes": 19761910616
+  },
+  "rules": "All values below refer to this same fallback artifact unless explicitly marked diagnostic. Cloud T4/Linux measurements are not target proof. Accepted-output-token accounting only; rejected drafts excluded.",
+  "gates": {
+    "package_bytes": {
+      "limit": 20000000000,
+      "measured_bytes": 19761910616,
+      "status": "PASS_BYTES_ONLY",
+      "headroom_bytes": 238089384
+    },
+    "offline": {
+      "status": "PASS_BY_CONSTRUCTION_FOR_LOCAL_PACKAGE",
+      "boundary": "runtime binary/source provisioning not separately packaged here"
+    },
+    "quality_near_bf16": {
+      "status": "FAIL_MEASURED_PAIRED_TEACHER_GAP_INDEPENDENTLY_REPLICATED",
+      "active_candidate_measured_ppl_ctx2048_mixed": 2.6476,
+      "ready_profile_heldout_ppl": 5.8641,
+      "bf16_teacher_heldout_ppl": 5.4098,
+      "teacher_kld_mean_2chunk": 0.21778,
+      "teacher_same_top_percent_2chunk": 85.098,
+      "karlex_legacy_teacher_kld_mean": 0.303424,
+      "boundary": "runtime/boom_final/ready_profile.json contains exact active-artifact paired BF16-teacher measurements. They show a real quality gap, so near/noninferior BF16 is not passed. Separate local mixed-corpus PPL 2.6476 is not comparable to the ready-profile heldout PPL because corpus/context differ.",
+      "domain_tail_evidence": "Devin2 reduced-vs-reduced paired matrix shows 24x downstream heterogeneity; Polish/Russian/code tails worst. Coverage gap: no dedicated reasoning document.",
+      "independent_replication": {
+        "artifact": "results/devin2/cascade/ACTIVE_CANDIDATE_REPLICATION.json",
+        "active_hybrid_teacher_kld_mean": 0.2533,
+        "ud_q3_control_same_runtime_kld_mean": 0.0586,
+        "active_over_ud_q3_factor": 4.3,
+        "domain_kld": {
+          "english": 0.426,
+          "json_tool": 0.01,
+          "polish": 0.359,
+          "russian": 0.217
+        },
+        "runtime_boundary": "stock pinned runtime cannot load artifact; patched required runtime used for both candidate and BF16 teacher; trunk layers 0-39 execute indexer/QSA/hc in both runtimes, only blk.40 MTP unused"
+      }
+    },
+    "speed_single_request": {
+      "required_accepted_tokens_per_second": 100,
+      "owner_rx570_streamed_warm_tokens_per_second": "2.22-2.34 diagnostic",
+      "cloud_t4_max_tokens_per_second": 44.3,
+      "cloud_t4_config": "ngl all, n-cpu-moe 4, RSS ~19.6GB, VRAM peak ~14.0GiB; not target legal",
+      "status": "FAIL",
+      "required_speedup_vs_best_cloud_diagnostic": 2.26,
+      "required_speedup_vs_rx570_streamed": "42.7-45.0x",
+      "owner_rx570_hybrid_single_generation_tokens_per_second": 4.3,
+      "owner_rx570_hybrid_single_prompt_tokens_per_second": 10.7,
+      "owner_rx570_hybrid_boundary": "short greedy AVX2 smoke on exact active artifact, warm cache diagnostic; not strict same-configuration gate",
+      "required_speedup_vs_rx570_hybrid_smoke": 23.3
+    },
+    "ram_attributable": {
+      "limit_bytes": 2147483648,
+      "windows_streamed_tiny_resident_candidate_bytes": 726807347,
+      "windows_boundary": "32-token diagnostic only, not synchronized full attribution incl cache/driver/context/concurrency",
+      "cloud_t4_peak_rss_bytes": 19637907456,
+      "exact_longctx_state_projection_bytes_1x128k": 1761937920,
+      "exact_longctx_state_projection_bytes_10x128k": 17616435200,
+      "status": "FAIL_MEASURED_TARGET_SHORT_AND_PROOF_LEVEL_LONG_CONTEXT",
+      "note": "Even one exact 128K request needs 3023 MiB persistent state before weights/runtime, exceeding 2GiB RAM alone; Windows short-context server RSS was 11.6-12.3GiB unguarded diagnostic.",
+      "windows_hybrid_server_peak_rss_bytes_short_ctx2048": 13228683264,
+      "windows_hybrid_parallel10_ctx2048_peak_rss_bytes": 12503523328,
+      "measured_real_persistent_state_bytes_1x128k": 3170264678,
+      "measured_real_persistent_state_mib_1x128k": 3023.4,
+      "projected_real_persistent_state_bytes_10x128k": 31702646780,
+      "projected_real_persistent_state_bytes_1x1m_singleseq": 24939708416,
+      "real_state_measurement": "REAL_MEMORY_SCALING.json: full attention K+V 2560 MiB + indexer 400.31 MiB + recurrent 63.09 MiB at 1x131072 total context before weights/runtime",
+      "q8_cache_update": {
+        "status": "BEST_PARTIAL_MEMORY_LEVER_NOT_STRICT_GO",
+        "production_validation_artifact": "results/boom_final/cache_q8_production_validation/PRODUCTION_Q8K_VALIDATION.json",
+        "production_q8k_f16v_ppl_heldout_ctx2048": 4.2801,
+        "production_f16_baseline_same_chunks_ppl": 4.2432,
+        "paired_mean_nll_delta": 0.008658672237389734,
+        "paired_se": 0.008862233883586167,
+        "synthetic_memory_probe": "32K populated VmRSS delta 48.4MB f16/f16 -> 35.8MB q8 K-only; rollback bitwise-exact under q8 K in synthetic probe",
+        "runtime_cli": "-ctk q8_0 -ctv f16; qwen4exp key/value length 256 is divisible by q8_0 block 32; asymmetric K/V restriction does not apply to qwen4exp",
+        "boundary": "production validation is short heldout PPL only; SSM recurrent state remains F32 and strict memory wall remains impossible"
+      },
+      "real_state_byte_rounding_note": "bytes are approximate conversions from runtime-reported MiB rounded to 0.01; previous byte value was inconsistent with the measured MiB total"
+    },
+    "vram": {
+      "limit_bytes": 3221225472,
+      "owner_streamed_lazy_nominal_bytes": 2933916058,
+      "status": "UNVERIFIED_LIKELY_FAIL_WITH_CONTEXT_CONCURRENCY",
+      "boundary": "guarded diagnostic process counter near but below 3GiB before any output token; strict complete driver/system attribution unresolved; stopped by RAM guard",
+      "windows_guarded_vulkan_peak_process_dedicated_bytes": 2993389568
+    },
+    "physical_cpu_cores": {
+      "limit": 2,
+      "status": "UNVERIFIED",
+      "note": "cloud diagnostics used 4 threads and 32-vCPU host; owner strict topology enforcement not yet rerun on final artifact",
+      "windows_hybrid_topology": "AVX2 hybrid smoke used -t4 without strict one-thread-per-core enforcement; separate KarLex matrix enforced affinity but is legacy artifact"
+    },
+    "physical_ssd": {
+      "limit_bytes_per_second": 100000000,
+      "budget_bytes_per_accepted_token_at_100tps": 1000000,
+      "fallback_logical_active_weight_bytes_per_token": 2209911612.8,
+      "fallback_logical_over_budget_factor": 2209.9,
+      "representation_independent_expert_floor_bytes_per_token_at_1bpw": 125830000,
+      "representation_independent_over_budget_factor": 125.83,
+      "status": "FAIL_PROOF_LEVEL_FOR_FULL_STREAMING_TOPOLOGY"
+    },
+    "context_128k_1m": {
+      "status": "FAIL",
+      "measured_or_projected_exact_state": "packed/dense persistent state identical; 1344 B/token/layer synthetic; derived 10-sparse-layer projection ~1.762GB at 1x128K, ~17.616GB at 10x128K, ~14.093GB at 1M before weights/runtime",
+      "measured_real_exact_state": "REAL_MEMORY_SCALING.json: 1x128K 3023.4 MiB per sequence before weights/runtime; 1x1M estimated 23776 MiB; packed QSA changes transient compute memory but not this persistent-state requirement"
+    },
+    "concurrent_10_active": {
+      "status": "FAIL",
+      "prior_evidence": "10/10 short sentinel completed only aggregate ~2.749 tok/s; streamed parallel2 aggregate ~1.977 tok/s; memory scales with sequences",
+      "boundary": "not a strict active concurrency proof",
+      "owner_rx570_hybrid_parallel10": "10/10 sentinel requests completed at aggregate 2.74875 accepted output tok/s end-to-end, per-request avg 0.2769 tok/s, peak RSS 12503523328 B at only 2048 ctx/slot; not a speed/concurrency pass",
+      "projected_state_10x128k_mib": 30230
+    },
+    "vision": {
+      "status": "UNVERIFIED",
+      "positive": "separate mmproj artifact exists locally and controlled synthetic vision smoke passed previously",
+      "negative": "vision runtime/quality against BF16 not validated; Devin2 reports no vision tensors in BF16 language shards and reduced-forward caveats"
+    },
+    "rollback_mtp_interface": {
+      "status": "SUPPORTED_WITHIN_UBATCH_NOT_SPEED_PROOF",
+      "evidence": "Devin3 rollback root-cause: within-last-ubatch rollback/redecode bitwise exact; cross-ubatch fail-closed. MTP requires n_ubatch >= draft len + 1; acceptance/speed still unproven."
+    }
+  },
+  "overall": "FAIL: package and offline byte constraints are the only passes; speed, SSD traffic, long-context memory, quality and concurrency are failed or unverified under one joint configuration. No fake READY label.",
+  "sources": [
+    "results/boom_final/JOINT_FEASIBILITY.json",
+    "results/boom_final/PRODUCTION_FALLBACK_PACKAGE_CENSUS.json",
+    "results/devin2/cascade/REPRESENTATION_TRAFFIC_FLOOR.json",
+    "results/boom_final/qsa_packed_1797112337/qsa_joint_longctx_memory_ledger.json",
+    "results/boom_final/qsa_packed_1797112337/rollback_interface_contract.json",
+    "results/boom_final/coordinator_cuda_b65086/CUDA_CONFIG_SCREEN.json",
+    "results/boom_final/coordinator_cuda_b65086/REAL_MEMORY_SCALING.json",
+    "results/boom_final/windows_rx570/RX570_SPEED_RESOURCE_SUMMARY.json",
+    "results/boom_final/windows_rx570/hybrid_final_PARALLEL_ISOLATION.json"
+  ],
+  "updated_utc": "2026-12-13T02:37:50Z",
+  "research_update_b65086_sparse_attention": {
+    "created_utc": "2026-12-13T02:37:50Z",
+    "status": "does not improve fallback or change FAIL",
+    "q8kv": "production q8 K+V short smoke PPL 3.9752 vs f16 3.9831; top64 needle q8 K+V digit NLL 0.000628 vs f16-cache top64 0.000668. Component-compatible but not broad/longctx proof.",
+    "sparse_attention": "top64 preserves synthetic needle retrieval through ctx32K but mixed-domain quality degrades; no integration into fallback because it is metadata ablation with no memory/runtime implementation and no BF16-noninferiority evidence.",
+    "frontier_ledger": "results/boom_final/RESEARCH_FRONTIER_JOINT_LEDGER.json is hypothetical, not candidate."
+  }
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "qwen4boom.packed-exactness-boundary.v1",
+ "created_utc": "2026-12-13T02:55:00Z",
+ "within_topk_coverage": {
+  "result": "bitwise-exact or near-exact dense-vs-packed parity at small shapes where pool<=topk",
+  "evidence": "test-qsa-packed logits max_abs 1.25e-6 F32; rollback bitwise 128/128 both modes F32 and Q4"
+ },
+ "beyond_topk_oversubscribed": {
+  "measured_logit_divergence": {
+   "2048ctx+12decode_max_abs": 0.000117,
+   "4096ctx+10decode_max_abs": 0.00132
+  },
+  "interpretation": "both dense and packed implement the same sparse top-k selection semantic, so divergence is implementation-level, growing with oversubscription ratio",
+  "candidate_causes": [
+   "tie/ordering differences between ggml_top_k scatter path and packed heap selection",
+   "fp reduction ordering amplified at selection boundary"
+  ],
+  "score_gap_analysis": {
+   "adjacent_top_score_gap_median": 0.000215,
+   "p10": 3.5e-05,
+   "fp32_reduction_noise_est": "~1e-6-1e-7",
+   "conclusion": "raw score gaps are 100-1000x larger than fp32 reduction noise, so pure numeric amplification is NOT sufficient explanation; selection-set comparison is the decisive open test"
+  },
+  "caveat": "synthetic random-weight diffuse attention; trained concentrated attention would be far more robust to boundary effects",
+  "decisive_next_step": "dump and compare selected cell-index sets in dense vs packed modes for identical input; if sets equal, divergence is numerics-only; if different, tie/ordering logic divergence"
+ },
+ "honest_bottom_line": "packed QSA correctness validated exactly within topk coverage; beyond topk coverage selection-fidelity divergence is measured but root cause open; no quality claim either way",
+ "RESOLVED_root_cause": {
+  "per_step_boundary_evidence": "dense-vs-packed parity exact ~1.5e-8 for every decode step while selection is a no-op (pool within topk+tail capacity), sharp transition to 6e-5..7e-5 at the first step where selection actually discards pooled blocks (ctx2032 run, transition at querypos 2051)",
+  "tie_analysis": "min adjacent score gap and discard-boundary gap are EXACTLY 0.0 in captured runtime tensors: exact fp ties are rampant in the synthetic periodic-vocab-128 input; tied blocks have bitwise-identical scores",
+  "conclusion": "selection divergence is tie-ordering between ggml_top_k scatter path and packed heap selection; BOTH implementations compute valid top-k attention. Not a correctness bug. With natural trained-model inputs exact fp ties are measure-zero, so divergence reduces to fp reduction-order noise",
+  "implication_for_quality_validation": "synthetic periodic-input logits divergence beyond topk cannot distinguish implementation defect from tie-ordering; exactness validation must use inputs without exact ties or compare selected-set validity rather than bitwise logits",
+  "validation_recipe": "within topk coverage bitwise/near-exact controls remain valid regression; beyond topk use tie-free inputs",
+  "tie_mechanism_refined": "ties are ReLU-zero structural, not duplicate keys: indexer keys/queries verified bitwise-distinct across positions, but lightning indexer rectifies negative head dots to exactly 0.0, so large numbers of blocks share exactly-zero scores; zero-score keys still carry softmax weight exp(0)=1 each, so arbitrary tie-breaking among them produces macroscopic logit divergence. this is inherent to random-weight diffuse attention: trained concentrated indexer has measure-zero ties. consequence: exact packed-vs-dense validation beyond topk is impossible in principle with random weights; validation boundary is within-coverage exactness (proven 1.5e-8) plus this tie-ordering characterization"
+ }
+}

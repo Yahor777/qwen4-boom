@@ -1,0 +1,54 @@
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -6,8 +6,9 @@
+ #include <algorithm>
+ #include <cinttypes>
+ #include <cmath>
+ #include <cstring>
++#include <cstdlib>
+ 
+ // bad metadata must be catchable: GGML_ASSERT aborts the whole process
+ static void qwen4exp_require_nonzero(const llama_model_loader & ml, llm_kv kid, uint32_t value) {
+     if (value == 0) {
+@@ -15,8 +16,28 @@
+     }
+ }
+ 
+ // get_arr() copies a short array as-is, leaving a zero tail the n-gram hash silently drops
++static uint64_t qwen4exp_moe_ablate_mask() {
++    const char * env = getenv("LLAMA_BOOM_MOE_ABLATE_LAYERS");
++    if (env == nullptr || env[0] == '\0') {
++        return 0;
++    }
++    if (strcmp(env, "all") == 0) {
++        return ~0ULL;
++    }
++    uint64_t mask = 0;
++    char buf[1024];
++    snprintf(buf, sizeof(buf), "%s", env);
++    for (char * tok = strtok(buf, ","); tok != nullptr; tok = strtok(nullptr, ",")) {
++        const long il = strtol(tok, nullptr, 10);
++        if (il >= 0 && il < 64) {
++            mask |= 1ULL << il;
++        }
++    }
++    return mask;
++}
++
+ static void qwen4exp_require_arr_len(llama_model_loader & ml, llm_kv kid, uint32_t n_min) {
+     uint32_t n_arr = 0;
+     ml.get_arr_n(kid, n_arr, true);
+     if (n_arr < n_min) {
+@@ -1364,8 +1385,12 @@
+             LLM_FFN_SILU, true,
+             hparams.expert_weights_scale,
+             LLAMA_EXPERT_GATING_FUNC_TYPE_SOFTMAX, il,
+             nullptr, model.layers[il].ffn_gate_up_exps);
++    static const uint64_t moe_ablate_mask = qwen4exp_moe_ablate_mask();
++    if ((moe_ablate_mask >> il) & 1) {
++        moe_out = ggml_scale(ctx0, moe_out, 0.0f);
++    }
+     cb(moe_out, "ffn_moe_out", il);
+ 
+     // shared experts, as in the Qwen3Next reference
+     if (model.layers[il].ffn_up_shexp != nullptr) {

@@ -1,0 +1,79 @@
+{
+ "artifact": "independent audit of PR65 integration report/matrix at HEAD d73c500ccac2a4832eda817e165628c2811f3496",
+ "auditor": "worker session (independent, no integration changes)",
+ "scope": "factual contradictions, arithmetic/unit errors, overstated claims, provenance; items 15-23 + cold pager/ring/PLE/concurrency integration",
+ "findings": [
+  {
+   "id": "A1",
+   "severity": "info",
+   "type": "verified-accurate",
+   "ref": "FINAL_OVERNIGHT_REPORT.md item 19 + matrix owner_morning_research_updates.cold_pager_corrected_payload",
+   "detail": "cold pager decisive-negative integration matches worker verified evidence exactly: cross-layer overlap 57.7%, 932-1523 pools/layer, 22.3MB/token inherent demand arithmetic correct (512x10x4352=22,282,240B), 137MB/position thrash, 57MB cache 92.5% hits/10.2MB-position/10x budget. No overstatement."
+  },
+  {
+   "id": "A2",
+   "severity": "info",
+   "type": "verified-accurate",
+   "ref": "item 18 production capture",
+   "detail": "capture metadata matches worker-validated extraction: 930 records, sha256 5da78d29..., boundaries honestly labeled"
+  },
+  {
+   "id": "A3",
+   "severity": "minor",
+   "type": "unit-inconsistency",
+   "ref": "FINAL_OVERNIGHT_REPORT.md item 20",
+   "detail": "5.836GiB/35 tokens stated as 166.8MiB/token - correct only if 5.836 is decimal GB (5836/35=166.7); if truly GiB, value is 170.7MiB/token. Unit mixing GiB/GB in one arithmetic chain; propagated 16.7GiB/s figure inherits ambiguity. Materially irrelevant to verdict (both 100x over budget)."
+  },
+  {
+   "id": "A4",
+   "severity": "minor",
+   "type": "unit-inconsistency",
+   "ref": "item 15",
+   "detail": "\"\u044d\u043a\u043e\u043d\u043e\u043c\u0438\u0442 122.46MB/token vs Q5 but only 58.89MB vs implementable Q4\" - inconsistent /token suffix within one comparison; both are scan-traffic-per-token quantities but the second omits the unit; arithmetic itself consistent (349.63-227.17=122.46; 286.06-227.17=58.89)"
+  },
+  {
+   "id": "A5",
+   "severity": "medium",
+   "type": "staleness-not-yet-contradiction",
+   "ref": "sparse-context screen item 7 (line 144) + matrix summary",
+   "detail": "ring framed as \"exact-memory opportunity, moderate multi-day refactor\" - written before measured ring root-cause negative (09:55 UTC, after HEAD 08:41 UTC). Measured result: eviction causes architectural data loss in member expansion (positions vs indexer cell ids); exactness NOT preserved by design as assumed; effort framing \"moderate multi-day\" understated given expansion redesign now required. Not a factual contradiction at time of writing, but matrix now propagates an invalidated opportunity framing"
+  },
+  {
+   "id": "A6",
+   "severity": "medium",
+   "type": "missing-integration",
+   "ref": "matrix/report globally",
+   "detail": "three newest worker results absent (expected - postdate HEAD): (a) ring architectural negative ring_eviction_rootcause.json; (b) PLE exact production semantics: 16 lookups/token, packed rows 18/36B, logical 288-576B/token, table 3.23GB non-resident; (c) production concurrency arithmetic: attention KV 20,480B/token f16 -> strict RAM gate fails even single 128K seq 2.0x and 128Kx10 20.3x - this last one is materially stronger than current matrix framing which treats RAM as unverified rather than arithmetically-failed"
+  },
+  {
+   "id": "A7",
+   "severity": "medium",
+   "type": "understated-gate-status",
+   "ref": "FINAL_ACCEPTANCE_MATRIX.json gates.ram / summary",
+   "detail": "summary says RAM gate \"fails or remains unverified\" - worker production arithmetic now makes this decisive: fails by arithmetic even at 128Kx1 (2.0x f16/1.7x q8K) BEFORE weights; not merely unverified. Matrix should be strengthened from unverified to arithmetically-failed when integrated"
+  },
+  {
+   "id": "A8",
+   "severity": "info",
+   "type": "verified-consistent",
+   "ref": "cache_compression memory_floor 63.1MiB/seq",
+   "detail": "arithmetic checks: 30 recurrent layers x inner4096 x state128 x 4B f32 = 62.9MB + conv ~consistent"
+  },
+  {
+   "id": "A9",
+   "severity": "info",
+   "type": "verified-consistent",
+   "ref": "sparse item 6 pooled scan traffic",
+   "detail": "84MB at 128K consistent with pooled-only scan arithmetic (131072/4 pools x 128 x 2B x 10 layers = 83.9MB)"
+  },
+  {
+   "id": "A10",
+   "severity": "minor",
+   "type": "provenance-note",
+   "ref": "item 20 units defect correction",
+   "detail": "report honestly corrects worker JSON defect (0.041946 vs 42 tok/s) inline rather than propagating - good provenance practice, but the corrected value is not re-pinned to a fixed artifact hash in the report text"
+  }
+ ],
+ "overall": "integration quality high: no factual contradictions found in items 15-23; arithmetic verified consistent where checkable; honest boundary labeling throughout. Main audit output: (1) ring opportunity framing now invalidated by post-HEAD measured negative; (2) RAM gate should be strengthened from unverified to arithmetically-failed at production dims; (3) minor unit inconsistencies GiB/GB and /token suffix; (4) PLE/concurrency integration pending",
+ "no_contradictions_found": true
+}

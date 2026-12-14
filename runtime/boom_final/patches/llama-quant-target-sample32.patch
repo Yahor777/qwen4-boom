@@ -1,0 +1,6 @@
+--- a/src/llama-quant.cpp
++++ b/src/llama-quant.cpp
+@@
+-            const int64_t min_r = (has_acts ? 512 : 256) * (int64_t)k_scale;
++            // research-only speedup: 32 deterministic rows per expert slice is enough for a first same-byte screen
++            const int64_t min_r = (int64_t) ((has_acts ? 32.0f : 32.0f) * k_scale);

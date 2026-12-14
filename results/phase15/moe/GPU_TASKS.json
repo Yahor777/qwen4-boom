@@ -1,0 +1,30 @@
+{
+  "schema": "qwen4boom.gpu_tasks.v3",
+  "phase": 15,
+  "owner_request": "Agent4 (GPU queue)",
+  "jobs": [
+    {
+      "id": "downstream_kld_backbone_decision",
+      "priority": 1,
+      "kind": "downstream_eval",
+      "blocking": "primary backbone choice for Boom-20G",
+      "spec": "full-model downstream KLD/PPL vs BF16 teacher (same prompts/domains/splits): (a) all256 GSQ-RCO IQ2_S backbone as-is, (b) LAMQ-11.8 published backbone decoded, both with SAME PLE replacement/control. Individual expert-tier interventions first if full too expensive: substitute layer 10/20 experts in BF16 teacher. Publish exact conditions; local relL2 already measured and NOT the decision metric",
+      "est_gpu_hours": 3
+    },
+    {
+      "id": "ple_compressed_downstream",
+      "priority": 1,
+      "kind": "downstream_eval",
+      "blocking": "PLE is the quality-critical compressed component (6.88GB LAMQ-compressed or Agent3 candidate)",
+      "spec": "downstream KLD of compressed PLE variants vs BF16 table control within full candidate backbone; decode of LAMQ ple_ngram.bin format needs Agent3 inventory first",
+      "est_gpu_hours": 2
+    },
+    {
+      "id": "capture_all40_optional",
+      "priority": 3,
+      "kind": "capture",
+      "spec": "phase14 CAPTURE_SCHEMA still valid but NOT critical path: all256 baseline needs no selection/pruning data. Only needed if joint budget forces mild pruning or heterogeneous reallocation",
+      "est_gpu_hours": 3
+    }
+  ]
+}

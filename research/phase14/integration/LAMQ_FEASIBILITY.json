@@ -1,0 +1,36 @@
+{
+  "schema": "qwen4boom.phase14.lamq_feasibility.v1",
+  "status": "STUDIED_NOT_SELECTED_FOR_WINDOWS_RX570_READY",
+  "source": {
+    "repo": "https://github.com/ShinMegamiBoson/lookatmyquant",
+    "pinned_commit": "42cd33945fe88e9908b16f2dfe5f41d025f16cb0",
+    "pyproject_version": "0.7.0",
+    "license": "MIT",
+    "license_sha256": "53a036a2b7c1150de8bef1e88237a8d9bafd0f65e62109060819f4fa523d5c25"
+  },
+  "hf_pins": {
+    "qwen4_11_8gb": {
+      "repo": "shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-11.8GB",
+      "revision": "cbce1b22e6cbf9bf36058a934c7565c8da00c01b",
+      "listed_total_bytes": 19773078899
+    },
+    "vision": {
+      "repo": "shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-vision",
+      "revision": "36c564cb898919db32160ede13451944d0e1500b",
+      "listed_total_bytes": 1563254390
+    },
+    "mtp": {
+      "repo": "shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-mtp",
+      "revision": "7cf7f0d15112f5cad4490372b5d62bc2093420af",
+      "listed_total_bytes": 373649834
+    }
+  },
+  "publisher_claims_boundary": "publisher 1419-completion xhigh scores and M5 Max/H100 throughput are UNREPRODUCED here; H100/M5 are not RX570 evidence",
+  "portability_findings": [
+    "documented runtimes are Apple MLX/Swift and NVIDIA CUDA/Triton/native; no RX570 Vulkan backend was found",
+    "runtime_cuda README says CUDA supports single-sequence text generation; runtime_cuda/server.py serializes model execution behind self.lock",
+    "native CUDA engine documents Ampere SM80+ requirements for important paths; RX570 is not CUDA hardware",
+    "vision and rtr3 MTP bundles exist with real packed safetensors, but porting them requires a separate format/runtime conformance implementation"
+  ],
+  "decision": "do not block Windows Ready baseline on LAMQ; keep LAMQ as a separate research candidate only after a portable reference comparison exists"
+}

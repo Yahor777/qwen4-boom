@@ -1,0 +1,69 @@
+{
+  "classification": "MEASURED controlled surrogate reference-format audit; not full BF16 model evidence",
+  "positions_preregistered": [
+    256,
+    300,
+    509,
+    510,
+    768,
+    812,
+    1021,
+    1022,
+    1280,
+    1324,
+    1533,
+    1534,
+    1792,
+    1836,
+    2045,
+    2046,
+    2304,
+    2348,
+    2557,
+    2558,
+    2816,
+    2860,
+    3069,
+    3070,
+    3328,
+    3372,
+    3581,
+    3582
+  ],
+  "rows_audited": 28,
+  "gpu_run": {
+    "wall_s": 38.13546538352966,
+    "peak_vram_mib": 3080
+  },
+  "artifact_hashes": {
+    "corpus_sha256": "d5f4acccc6cc9716c32de92d5e4263d50c2c84f610f44eca9849f007886d1d88",
+    "reference_sha256": "bc6a0db7d3aaad30b184f3b6da21bc3bb56e99a3ac430abca43d44b75dc6ace0",
+    "selected_logits_sha256": "0ea029992d137e2c59984fffadf8a0a769dda50fd92805d0b4d320cb6af87b4e",
+    "token_dump_sha256": "c2b313732a23fd967139175d45277e8b9f19b9e620abc46a1ff1b653804a7303"
+  },
+  "token_alignment": {
+    "selected_positions_exact": true,
+    "scored_window": "local positions 256..510 inclusive in independently reset 512-token chunks",
+    "chunk_reset": "llama perplexity clears KV before every chunk; tokenizer metadata has add_bos_token=false in this controlled run, so no BOS token is inserted",
+    "boundary_positions": "local position 510 predicts final token 511; in this corpus token 511 of every chunk is the artificial single-token section marker '\u00a7' (id 17317)"
+  },
+  "fp64_validation": {
+    "max_cpp_fp64_abs_nll_diff": 4.708603886527385e-05,
+    "stable_logsumexp": true
+  },
+  "stored_reference_format": {
+    "format": "uint16 quantized log-probabilities with two float32 header values per position; logits below max_logit-16 are assigned code zero",
+    "boundary_clipped_rows": 7,
+    "boundary_rows": 7,
+    "nonboundary_clipped_rows": 0,
+    "nonboundary_rows": 21,
+    "max_stored_decode_abs_diff": 4.3328857422864075e-05
+  },
+  "nll_metrics_exact_control": {
+    "full_mean_delta_nll": 0.03302372162034174,
+    "valid_content_mean_delta_nll_excluding_local510": 5.304231214889051e-07,
+    "excluded_boundary_positions": 7,
+    "scored_positions": 1785
+  },
+  "conclusion": "systematic positive delta-NLL at local position 510 is a measurement artifact combining artificial out-of-distribution boundary targets with uint16 reference tail clipping at approximately 16 nats; KLD/top1 remain much less affected because the clipped target tail is excluded/truncated in the reference comparison path"
+}

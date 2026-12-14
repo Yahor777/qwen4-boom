@@ -1,0 +1,54 @@
+{
+ "schema": "qwen4-boom.tensor-census-lossless-audit.v1",
+ "date": "2026-12-13",
+ "worker": "devin2",
+ "artifact": "active_candidate/hybrid_joined.gguf 19,136,714,072 tensor bytes",
+ "census": {
+  "routed_experts_Q3K": "13.841GB (72%) \u2014 30 layers x [gate_up 230.7MB + down 115.3MB] fused layout already",
+  "per_layer_token_embd_packed_I8": "3.232GB (16%) \u2014 lookup-only per token (40 rows x 2048 B = 80KB/token scan), negligible speed cost, large memory/package cost",
+  "output_Q5K": "0.350GB",
+  "token_embd_IQ4NL": "0.286GB",
+  "attention": "0.809GB",
+  "recurrent_ssm": "0.215GB"
+ },
+ "lossless_entropy_coding_test": {
+  "method": "zlib-9 and lzma-6 on 4MB mid-sample per tensor, real bytes",
+  "results": {
+   "output.weight": {
+    "zlib": 1.0003,
+    "lzma": 1.0001
+   },
+   "token_embd.weight": {
+    "zlib": 0.9788,
+    "lzma": 0.9848
+   },
+   "gate_up_exps": {
+    "zlib": 1.0003,
+    "lzma": 1.0001
+   },
+   "down_exps": {
+    "zlib": 1.0003,
+    "lzma": 1.0001
+   },
+   "PLE_packed": {
+    "zlib": 0.9903,
+    "lzma": 0.9983
+   }
+  },
+  "verdict": "DEAD \u2014 quantized tensors are entropy-saturated by design; best case 2% on token_embd (5.7MB), 1% PLE (32MB). No meaningful lossless package/RAM savings exist at byte level."
+ },
+ "lossless_compute_skip_review": {
+  "already_present": [
+   "topk MoE routing (8/256 experts scanned)",
+   "sparse attention top64",
+   "fused gate_up layout",
+   "I8 packed PLE"
+  ],
+  "remaining_scan": "dense nonrouted core 1.777GB/token \u2014 irreducible without quality loss; SSD miss floor under joint-VRAM arithmetic (cache device-side per rollup-v6, VRAM6 must also host core/KV/compute; realistic cache 1-2GiB): whole-expert misses 57-181MB/token = 7.7-24.6 tok/s memory-feasible ceiling; absolute best-case 28.6 tok/s only at memory-infeasible 4-5GiB cache (49.1MB/token floor)",
+  "weight_tying": "output.weight vs token_embd.weight are distinct trained tensors \u2014 tying is lossy, not reversible",
+  "verdict": "no lossless compute skip or reversible packing found beyond what the current design already implements; measured, not assumed"
+ },
+ "conclusion": "quality-preserving speed opportunities exhausted at byte/layout level; remaining levers are all quality-costly. Regression harness delivered for runtime iteration.",
+ "accuracy_note_2026_12_13": "28.6 tok/s ceiling is an OPTIMISTIC upper bound using memory-infeasible cache; memory-feasible ceiling is 15-24 tok/s. See RESOURCE_RELAXATION_REOPEN_REVIEW.json corrections v2.",
+ "accuracy_note_2026_12_13_v3": "cache placement is device-side VRAM not host RAM (rollup-v6 llama-moe-cache.cpp:448/748/754); memory-feasible ceiling justified by joint-VRAM arithmetic: 7.7-24.6 tok/s at realistic 1-2GiB cache."
+}

@@ -1,0 +1,85 @@
+{
+  "schema": "qwen4boom.integration-review.v1",
+  "created_utc": "2026-12-12T17:20:00Z",
+  "worker": "devin4",
+  "source_session": "1c076b68861a4585abd183f47bd92d83",
+  "source_branch": "devin/boom-worker-speed-20261212-1407",
+  "source_commits": ["e71128c", "659703c"],
+  "artifact": "small-batch batch-invariant matmul negative result and routed-expert overlap measurement",
+  "decision": "ACCEPTED_MEASURED_NEGATIVE_AND_PIVOT_EVIDENCE_NO_SPEED_KERNEL_ENABLEMENT",
+  "validated_by_coordinator": {
+    "handoff_validator": "PASS",
+    "files": [
+      {
+        "path": "results/boom_final/expert_overlap/DECISION.md",
+        "sha256": "e242636cef418f7c993ac79725ad04c9716120f4053feafdce993eef434652f9",
+        "size_bytes": 4574
+      },
+      {
+        "path": "results/boom_final/expert_overlap/expert_overlap_analysis.json",
+        "sha256": "93d2438f48e69cae51703cbdaab5d6d1445f05cc42acb045d07a33eea136a06f",
+        "size_bytes": 9855
+      },
+      {
+        "path": "results/boom_final/smallbatch_matmul/DECISION.md",
+        "sha256": "aae2da893b05bfa9573b31ed80371ce9b2576d8ff1676ee5561686c283909a8e",
+        "size_bytes": 5569
+      },
+      {
+        "path": "results/boom_final/smallbatch_matmul/smallbatch_matmul.json",
+        "sha256": "3ed8219cb852ad9db1f18fdb85cbde89eeb49c57def58c6b7b78555fad5f3729",
+        "size_bytes": 1610
+      },
+      {
+        "path": "results/boom_final/smallbatch_matmul/accelerator_runtime_handoff.json",
+        "sha256": "04513f7cd631aee0b83aabd8aa4cf4f1557f6596f7b77926a0367b98f8115494",
+        "size_bytes": 9020
+      }
+    ]
+  },
+  "measured_evidence": {
+    "environment": "cloud AVX2/Xeon diagnostic, not RX570 acceptance",
+    "scan_median_ms_current_exact_fixedsplit_config": {
+      "batch1": 67.486,
+      "batch2": 111.483,
+      "batch3": 149.557
+    },
+    "smallbatch_padded_gemm_ms": {
+      "batch2": 120.218,
+      "batch3": 151.755
+    },
+    "force_tiled_dynamic_rows_ms": {
+      "batch1": 202.471,
+      "batch2": 257.429,
+      "batch3": 304.943
+    },
+    "varied_token_unique_routed_bytes": {
+      "batch1_bytes_per_scan": 421724160,
+      "batch2_bytes_per_scan": 685977600,
+      "batch2_ratio_to_batch1": 1.626602564102564,
+      "batch2_scan_time_ratio": 1.6519426251370655,
+      "batch3_bytes_per_scan": 869806080,
+      "batch3_ratio_to_batch1": 2.0625,
+      "batch3_scan_time_ratio": 2.216118898734552
+    },
+    "exactness_controls": "both rejected speed prototypes were bitwise exact in fixed short replay controls, but this does not make them speed candidates"
+  },
+  "negative_or_limiting_evidence": [
+    "smallbatch padded GEMM is slower than current exact fixedsplit config at batch2/batch3",
+    "tiled dynamic rows greatly improve force-tiled padded16 but remain 1.7-3.0x slower than current exact config",
+    "unique routed-expert compulsory traffic closely tracks scan scaling; generic kernel optimization cannot remove reads of unique experts",
+    "varied-token input is synthetic and real reduced-vocab draft distributions may differ, but same-token control is explicitly more optimistic",
+    "no RX570/Vulkan measurement"
+  ],
+  "coordinator_interpretation": [
+    "Do not prioritize more generic tiled MM/MMID padding/reuse work as the main speed lever.",
+    "Exact MTP economics now depend primarily on reducing active expert bytes, increasing useful overlap/acceptance, using adaptive draft length, or changing execution layout.",
+    "Correct fast batch-invariant kernels still matter, but they are not sufficient for >=100 tok/s under current active-byte layout."
+  ],
+  "integration_constraints": [
+    "keep GGML_CPU_REPACK_GEMM_SMALL_BATCH and GGML_CPU_TILED_DYNAMIC_ROWS off by default",
+    "do not cite these prototypes as speed progress",
+    "future kernel claims must first separate compulsory unique expert traffic from residual kernel overhead"
+  ],
+  "status": "INTEGRATED_DIAGNOSTIC_EVIDENCE"
+}

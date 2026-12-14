@@ -1,0 +1,244 @@
+{
+  "complete_decode_records": 2480,
+  "complete_decode_sweeps": 62,
+  "compressed_vector_bank": {
+    "fp16_bytes_per_expert_layer": 9216,
+    "fp16_total_bytes": 94371840,
+    "note": "vector gathers are resident-memory traffic, not SSD traffic; they are reported separately and not added to physical disk bytes"
+  },
+  "decode_record_count_nids8": 2501,
+  "dropped_partial_or_prompt_tail_records": 21,
+  "expert_pair_bytes": 1351680,
+  "interpretation_limit": "large reductions indicate potential sensitivity only. Quality, changed routing, generation drift, dispatch overhead, vector quantization, post-requantization, cache warm state, and end-to-end speed remain unproven.",
+  "method": [
+    "only complete consecutive layer0..39 decode sweeps with n_ids==8 are replayed",
+    "cache starts cold because prompt/partial records are excluded; this is conservative for miss traffic but not a steady-state proof",
+    "for km<8 only the first km descending routing-priority IDs require full expert reads; remaining positions are assumed replaced by compressed vectors",
+    "routing sequence and token sequence are fixed even though hidden-state modulation would change them in a real compressed model",
+    "ClassLRU half-life128 replay, homogeneous expert pair bytes 1351680, cpu_share0 immediate-admission idealization",
+    "capacity subtracts one terminal slot; fp16 vector-resident scenario deducts the vector bank from the same cache/VRAM budget"
+  ],
+  "results": [
+    {
+      "cache_mib": 1024,
+      "effective_cache_bytes": 1073741824,
+      "km": {
+        "1": {
+          "full_expert_miss_mb_per_token": 15.609723870967741,
+          "hit_rate": 0.7112903225806452,
+          "hits": 1764,
+          "misses": 716,
+          "resident_vector_gather_mb_per_token": 2.58048
+        },
+        "2": {
+          "full_expert_miss_mb_per_token": 28.276273548387096,
+          "hit_rate": 0.738508064516129,
+          "hits": 3663,
+          "misses": 1297,
+          "resident_vector_gather_mb_per_token": 2.21184
+        },
+        "4": {
+          "full_expert_miss_mb_per_token": 58.44925935483871,
+          "hit_rate": 0.7297379032258065,
+          "hits": 7239,
+          "misses": 2681,
+          "resident_vector_gather_mb_per_token": 1.47456
+        },
+        "8": {
+          "full_expert_miss_mb_per_token": 165.88601806451612,
+          "hit_rate": 0.6164818548387097,
+          "hits": 12231,
+          "misses": 7609,
+          "resident_vector_gather_mb_per_token": 0.0
+        }
+      },
+      "slots": 793,
+      "vector_capacity_charge": "no_vector_capacity_charge"
+    },
+    {
+      "cache_mib": 1024,
+      "effective_cache_bytes": 979369984,
+      "km": {
+        "1": {
+          "full_expert_miss_mb_per_token": 15.609723870967741,
+          "hit_rate": 0.7112903225806452,
+          "hits": 1764,
+          "misses": 716,
+          "resident_vector_gather_mb_per_token": 2.58048
+        },
+        "2": {
+          "full_expert_miss_mb_per_token": 28.73410064516129,
+          "hit_rate": 0.7342741935483871,
+          "hits": 3642,
+          "misses": 1318,
+          "resident_vector_gather_mb_per_token": 2.21184
+        },
+        "4": {
+          "full_expert_miss_mb_per_token": 60.36777290322581,
+          "hit_rate": 0.7208669354838709,
+          "hits": 7151,
+          "misses": 2769,
+          "resident_vector_gather_mb_per_token": 1.47456
+        },
+        "8": {
+          "full_expert_miss_mb_per_token": 176.37243870967743,
+          "hit_rate": 0.5922379032258065,
+          "hits": 11750,
+          "misses": 8090,
+          "resident_vector_gather_mb_per_token": 0.0
+        }
+      },
+      "slots": 723,
+      "vector_capacity_charge": "fp16_vectors_resident_within_same_vram_budget"
+    },
+    {
+      "cache_mib": 2048,
+      "effective_cache_bytes": 2147483648,
+      "km": {
+        "1": {
+          "full_expert_miss_mb_per_token": 15.609723870967741,
+          "hit_rate": 0.7112903225806452,
+          "hits": 1764,
+          "misses": 716,
+          "resident_vector_gather_mb_per_token": 2.58048
+        },
+        "2": {
+          "full_expert_miss_mb_per_token": 27.68763870967742,
+          "hit_rate": 0.7439516129032258,
+          "hits": 3690,
+          "misses": 1270,
+          "resident_vector_gather_mb_per_token": 2.21184
+        },
+        "4": {
+          "full_expert_miss_mb_per_token": 47.853832258064514,
+          "hit_rate": 0.7787298387096774,
+          "hits": 7725,
+          "misses": 2195,
+          "resident_vector_gather_mb_per_token": 1.47456
+        },
+        "8": {
+          "full_expert_miss_mb_per_token": 101.85562838709677,
+          "hit_rate": 0.7645161290322581,
+          "hits": 15168,
+          "misses": 4672,
+          "resident_vector_gather_mb_per_token": 0.0
+        }
+      },
+      "slots": 1587,
+      "vector_capacity_charge": "no_vector_capacity_charge"
+    },
+    {
+      "cache_mib": 2048,
+      "effective_cache_bytes": 2053111808,
+      "km": {
+        "1": {
+          "full_expert_miss_mb_per_token": 15.609723870967741,
+          "hit_rate": 0.7112903225806452,
+          "hits": 1764,
+          "misses": 716,
+          "resident_vector_gather_mb_per_token": 2.58048
+        },
+        "2": {
+          "full_expert_miss_mb_per_token": 27.68763870967742,
+          "hit_rate": 0.7439516129032258,
+          "hits": 3690,
+          "misses": 1270,
+          "resident_vector_gather_mb_per_token": 2.21184
+        },
+        "4": {
+          "full_expert_miss_mb_per_token": 47.94103741935484,
+          "hit_rate": 0.7783266129032258,
+          "hits": 7721,
+          "misses": 2199,
+          "resident_vector_gather_mb_per_token": 1.47456
+        },
+        "8": {
+          "full_expert_miss_mb_per_token": 104.60259096774193,
+          "hit_rate": 0.7581653225806452,
+          "hits": 15042,
+          "misses": 4798,
+          "resident_vector_gather_mb_per_token": 0.0
+        }
+      },
+      "slots": 1517,
+      "vector_capacity_charge": "fp16_vectors_resident_within_same_vram_budget"
+    },
+    {
+      "cache_mib": 3072,
+      "effective_cache_bytes": 3221225472,
+      "km": {
+        "1": {
+          "full_expert_miss_mb_per_token": 15.609723870967741,
+          "hit_rate": 0.7112903225806452,
+          "hits": 1764,
+          "misses": 716,
+          "resident_vector_gather_mb_per_token": 2.58048
+        },
+        "2": {
+          "full_expert_miss_mb_per_token": 27.68763870967742,
+          "hit_rate": 0.7439516129032258,
+          "hits": 3690,
+          "misses": 1270,
+          "resident_vector_gather_mb_per_token": 2.21184
+        },
+        "4": {
+          "full_expert_miss_mb_per_token": 47.396005161290326,
+          "hit_rate": 0.7808467741935484,
+          "hits": 7746,
+          "misses": 2174,
+          "resident_vector_gather_mb_per_token": 1.47456
+        },
+        "8": {
+          "full_expert_miss_mb_per_token": 85.83168,
+          "hit_rate": 0.8015625,
+          "hits": 15903,
+          "misses": 3937,
+          "resident_vector_gather_mb_per_token": 0.0
+        }
+      },
+      "slots": 2382,
+      "vector_capacity_charge": "no_vector_capacity_charge"
+    },
+    {
+      "cache_mib": 3072,
+      "effective_cache_bytes": 3126853632,
+      "km": {
+        "1": {
+          "full_expert_miss_mb_per_token": 15.609723870967741,
+          "hit_rate": 0.7112903225806452,
+          "hits": 1764,
+          "misses": 716,
+          "resident_vector_gather_mb_per_token": 2.58048
+        },
+        "2": {
+          "full_expert_miss_mb_per_token": 27.68763870967742,
+          "hit_rate": 0.7439516129032258,
+          "hits": 3690,
+          "misses": 1270,
+          "resident_vector_gather_mb_per_token": 2.21184
+        },
+        "4": {
+          "full_expert_miss_mb_per_token": 47.396005161290326,
+          "hit_rate": 0.7808467741935484,
+          "hits": 7746,
+          "misses": 2174,
+          "resident_vector_gather_mb_per_token": 1.47456
+        },
+        "8": {
+          "full_expert_miss_mb_per_token": 87.66298838709677,
+          "hit_rate": 0.7973286290322581,
+          "hits": 15819,
+          "misses": 4021,
+          "resident_vector_gather_mb_per_token": 0.0
+        }
+      },
+      "slots": 2312,
+      "vector_capacity_charge": "fp16_vectors_resident_within_same_vram_budget"
+    }
+  ],
+  "schema": "qwen4boom.compressed-experts-traffic-sensitivity.v2",
+  "status": "SWEEP_AWARE_FIRST_ORDER_ID_ONLY_SENSITIVITY_NOT_QUALITY_OR_STRICT_PROOF",
+  "trace": "/home/ubuntu/repos/qwen4-boom/results/boom_final/windows_streaming_rx570_20261212/pdh_server_moe_cache_trace.mct",
+  "trace_scope": "owner RX570/q3d6 homogeneous MCT1 trace; pdh_server and warm_server files are byte-identical copies, so this is one independent short target trace",
+  "trace_sha256": "607c42358522ff47a60df4a6d1c263ecb47acaa5f69cddf57aae83e21980a38c"
+}
