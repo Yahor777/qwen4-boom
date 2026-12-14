@@ -1,0 +1,39 @@
+{
+ "schema": "qwen4-boom.dmtp-provenance-review.v1",
+ "date": "2026-12-14",
+ "worker": "devin2",
+ "lane": "DMTP (MTP-T1 + DFlash2-block) hybrid draft \u2014 provenance critique + implications",
+ "claims_summary": {
+  "source": "xsxun/Qwen4-35B-A3B-DMTP-gguf README, conversion of Piggy12/Qwen4-35B-A3B-dmtp, DMTP arXiv:2611.37561",
+  "architecture": "native MTP proposes T1, then parallel DFlash2-style draft conditioned on last token+T1+MTP predictive representation drafts full 8-slot block [A,T1,MASKx6]",
+  "validation_claim": "meanlen 5.05 greedy math on **IQ3_S quantized target** \u2014 per-position 0.949/0.846/0.718/0.538/0.410/0.308/0.282; plain DFlash2 sidecar 4.38 and MTP-only 2.94 on SAME target; F16 vs Q8 draft identical",
+  "domain_variance": "server traffic: repetitive/structured 0.85-0.88 acceptance (len~7), open-ended chat 0.23-0.36 (len 2.6-3.5), math-style 4.6"
+ },
+ "critical_assessment": {
+  "positives": [
+   "validation measured DIRECTLY on quantized target (IQ3_S) \u2014 transfers to q3d6 far better than BF16-target numbers; the KL-sensitivity concern is already priced into the 5.05 claim",
+   "meanlen 5.05 vs byte breakeven ~2.6-2.8 \u2014 even with domain degradation to ~3.5-4 mixed, margin exists",
+   "structural logic sound: native MTP conditions on trunk hidden state (high-quality free information) giving T1 acceptance 0.949 vs plain draft's blind first position \u2014 explains 5.05 vs 4.38 gap",
+   "F16=Q8 draft claim reduces quant-swap uncertainty"
+  ],
+  "risks": [
+   "self-reported single-vendor numbers, no independent reproduction; 5.05 is ONE greedy math prompt \u2014 domain variance data shows open-ended chat len only 2.6-3.5 (near breakeven!)",
+   "target was IQ3_S unsloth-class quantization, NOT q3d6/MRCA hybrid \u2014 our target's exact agreement unknown; MTP block quantization noise explicitly flagged in their own limitations",
+   "OUR integrated MTP is q2_K nextn \u2014 much heavier quantized than their target's MTP presumably; T1 quality is the anchor of the whole chain \u2014 q2 noise may degrade T1 acceptance below 0.949 (our measured width1 T1 acceptance was 0.835 on OOD template, correct-template untested for MTP-alone)",
+   "runtime port NOT trivial: requires extended dflash metadata (hyper-connections, attention output gate, MTP T1 residual, consecutive masks, post-HC-mix feature taps) + draft-dmtp speculative driver \u2014 CONFIRMED ABSENT from both pinned trees (grep: no draft-dmtp/dmtp anywhere); port means importing xsxun/publisher fork code of unknown quality/divergence \u2014 bounded but real integration cost, and must not break existing boom patches",
+   "package: q8 392.8MB draft + must also keep integrated MTP in target (already there) \u2014 but does DMTP draft REPLACE or ADD to DFlash2? it is a single draft artifact replacing both roles; headroom ~490MB minus 393 = tight but fits IF no other growth (needs exact package ledger)"
+  ]
+ },
+ "key_strategic_implications": {
+  "blk40_upgrade_reversal": "earlier blk40 q2->q3 upgrade was fail-closed FOR MTP-ONLY width1 use \u2014 that verdict does NOT transfer to DMTP context, where T1 anchors the entire block and T1 quality multiplies through acceptance chain. If DMTP port proceeds, blk40 upgrade economics must be RE-EVALUATED in DMTP context (inference, flagged)",
+  "vs_training_adaptation": "if runtime port is feasible and claims reproduce even partially (len 3.5-4.5 mixed), training our own adaptation is unnecessary \u2014 DMTP already IS the target-aware hybrid architecture. Adaptation lane stays closed unless DMTP reproduction fails for target-specific reasons",
+  "width_note": "their nmax7 matches trained 8-slot block; our measured width-cost inflation argues for testing nmax3/4/7 sweep on owner shape rather than assuming 7"
+ },
+ "bounded_verification_plan": [
+  "V1 port-feasibility audit (FIRST, cheap): locate publisher llama.cpp fork with draft-dmtp driver, diff size/quality assessment vs pinned integration tree \u2014 decides cost before any download",
+  "V2 smoke+exactness: load q3d6 integrated target + DMTP q8 draft, exactness PASS control",
+  "V3 reproduction: correct-template four-domain nmax3/4 AL measurement vs the 5.05/4.6/2.6-3.5 reference bands \u2014 kill if pooled AL <2.8",
+  "V4 end-to-end owner-shape: tok/s + bytes/accepted incl. draft residency cost (392MB q8 in VRAM/RAM budget arithmetic vs 6GB cap)"
+ ],
+ "status": "REVIEW COMPLETE \u2014 genuinely promising candidate with real porting cost; recommend V1 audit before any commitment; no training, no download"
+}
