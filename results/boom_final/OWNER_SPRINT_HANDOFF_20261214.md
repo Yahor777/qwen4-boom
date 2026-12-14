@@ -7,7 +7,7 @@ Cloud Linux/T4/Vulkan measurements in this handoff are mechanism and engineering
 ## 1. Bottom line at this checkpoint
 
 1. **Best quality-validated practical artifact remains denseC-splithead-noNextn nospec.** It is complete with vision below the 20GB decimal cap and is the safest artifact for the owner to run, but it is slow and streams too many bytes.
-2. **Best measured single-stream speed mechanism is official reduced-vocab MTP width2 on a resident pruned target.** On degenerate REAP66/T4 it was exact 8/8 and improved warm accepted decode from `27.79` to `37.70 tok/s` (+35.7%) with zero warm process reads. This is a research diagnostic, not a usable model yet, because the target quality is bad.
+2. **Best measured single-stream speed mechanism is official reduced-vocab MTP width2 only on a fully resident pruned target.** On degenerate REAP66/T4 it was exact 8/8 and improved warm accepted decode from `27.79` to `37.70 tok/s` (+35.7%) with zero warm process reads. It is rejected for cache-incomplete REAP128 because it increases expert-union traffic and is not robustly speed-positive there.
 3. **Foreign-selection REAP128 is coherent but not acceptable quality.** It is a major improvement over degenerate REAP66 and may be useful as a fallback research artifact, but multilingual/factual damage is real and traffic is still `22-33MB`/accepted token warm in a 4GiB memory-pressure control.
 4. **Native TableFree REAP selection is the key remaining quality experiment.** Foreign-vs-native top128 overlap is only about 75%, confirming base mismatch. Expanded native capture/scoring is running; do not treat foreign REAP128 as final until that experiment is resolved.
 5. **Strict release remains impossible in this sprint.** True128K memory, 10-way concurrency memory/compute, 100 tok/s, SSD traffic, and quality do not jointly pass.
@@ -210,6 +210,8 @@ Quality/traffic boundary:
 
 Foreign REAP128 is therefore a fallback research artifact, not the final best-quality candidate. Native selection is required because foreign-vs-native top128 overlap is only about 75%.
 
+Measured foreign-REAP128 MTP width2 integration is negative: exact 8/8, but warm repeat `13.52` vs `14.33` accepted tok/s nospec (-5.6%) and traffic worsened to `30.60` vs `24.71MB`/accepted warm (`33.92` vs `29.15MB` first-pass). This closes speculative drafting for cache-incomplete REAP128 in this sprint; probe sha256 `979494ec70ecd0e5f1d5ebdc1e8ce5e3c56b92ae3ae567fcea2a6b77353c0218`.
+
 ### Official MTP width2 on resident REAP66
 
 Measured grouped exact resident diagnostic:
@@ -265,7 +267,7 @@ FWHT4 attention K/V compression passed production-tensor e2e validation at ctx40
 
 ## 11. Immediate decision tree
 
-- If native REAP128 quality is coherent and better than foreign REAP128, measure its traffic and exactly one official-MTP width2 control; it may become the new best practical artifact.
+- If native REAP128 quality is coherent and better than foreign REAP128, measure its nospec traffic and generation; do not repeat the already negative cache-incomplete REAP128 MTP width2 integration unless the expert-cache residency regime materially changes.
 - If native REAP128 fails stability or quality, keep denseC-noNextn nospec as the owner-usable artifact and preserve foreign REAP128/REAP66+MTP only as experimental diagnostics.
 - Do not reopen width3+ MTP, width7 DFlash2, BF16 draft, OceanZ, ponzles, or DFlash2 concurrency. They are measured closed for this sprint.
 

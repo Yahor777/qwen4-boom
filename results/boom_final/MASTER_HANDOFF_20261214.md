@@ -126,7 +126,9 @@ Results:
 - validation batch shapes exact 2/2 at b8/b32; repeated long prompt exact 2/2; seed2000 exact 4/4; actual ctx131072 exact 1/1 but VRAM `8903MiB` width2 vs `8183MiB` nospec.
 - width1 concurrency exact 10/10 and drafts mechanically function under multi-seq batching (~9-15 accepted of 16-22 generated/request), but wall `23.86s` vs `12.58s` nospec; per-request mean 1.94 accepted tok/s not summed; VRAM6202MiB, VmHWM3.96GB; probe `80e68c3deef16ce2540bec3ede67b62b576fe176f0eb7876355c1220ef6bf22f`.
 
-Conclusion: official reduced-vocab MTP width2 is the best measured single-stream speculative diagnostic. Width sweep closed at 2. It does not solve concurrency, true-context memory, or target quality.
+Conclusion: official reduced-vocab MTP width2 is the best measured single-stream speculative diagnostic only when the target expert working set is fully resident. Width sweep closed at 2. It does not solve concurrency, true-context memory, or target quality.
+
+For cache-incomplete foreign REAP128 the same mechanism is rejected: exact 8/8 but warm repeat `13.52` vs `14.33` accepted tok/s nospec (-5.6%); process/disk reads worsen to `30.60` vs `24.71MB`/accepted warm and `33.92` vs `29.15MB` first-pass, far above the strict 14MB budget. Summed measured reads also increased. Probe sha256 `979494ec70ecd0e5f1d5ebdc1e8ce5e3c56b92ae3ae567fcea2a6b77353c0218`. Ledger caveat: per-arm GGUF ledger is invalid for the external-draft arm because loading the draft resets/overwrites the global ledger; row-level process/disk counters are primary evidence.
 
 ### C. Pruned target quality/recovery hypothesis
 
@@ -196,9 +198,9 @@ Closed as duplicate/negative for this sprint:
 ## 9. Open items at the time of writing
 
 1. Native REAP128 expanded capture/scoring/artifact is the decisive quality experiment.
-2. Foreign REAP128 + official MTP width2 traffic/speed control is running; it tests whether speculation increases expert-union traffic under partial cache residency.
-3. If native REAP128 passes quality screens, run bounded traffic and one MTP width2 integration control before naming it best practical artifact.
-4. Final owner handoff must update any stale hashes and incorporate the native/REAP128-MTP outcomes.
+2. Foreign REAP128 + official MTP width2 is measured and rejected because speculation increases expert-union traffic under partial cache residency without robust speed gain.
+3. If native REAP128 passes quality screens, run bounded nospec traffic and generation first; do not repeat the negative cache-incomplete MTP control unless cache residency materially changes.
+4. Final owner handoff must update any stale hashes and incorporate the native-selection outcome.
 
 ## 10. Coordination/provenance
 
