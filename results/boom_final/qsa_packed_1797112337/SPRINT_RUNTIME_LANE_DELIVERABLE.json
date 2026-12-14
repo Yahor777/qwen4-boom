@@ -78,5 +78,31 @@
   ]
  },
  "deliverable_status": "FINAL - includes e2e validation results",
- "revision": 2
+ "revision": 3,
+ "indexer_saturation_finding": {
+  "claim": "e2e joint indexer-q8 validation is STRUCTURALLY UNINFORMATIVE at CPU-feasible context sizes: at ctx<=2048 positions every position is selected regardless of indexer scoring (topk 2048 saturation), so indexer quantization cannot affect outputs; idxq8==base bit-identical across all 18 chunks is the expected saturation signature, confirmed with op engagement logging (q8op: type=0 ne0=128 nb0=4 dim_ok=1)",
+  "implication": "indexer q8 selection-safety rests on the overlap analysis (0.989-0.995 ratio-scaled) alone; informative e2e indexer validation requires contexts where pools>topk (8192+ positions) - CPU-infeasible in sprint window, needs GPU or multi-hour budget",
+  "fwht4_attention_pass_unaffected": "attention fwht4 differs from base in every chunk (real effect) while remaining perplexity-neutral - the pass is genuine engagement, not saturation"
+ },
+ "windows_ci_status": {
+  "v13_1_release": {
+   "status": "delivered earlier",
+   "zip_sha256": "2666f4f9ff3f011abbf300288ca7793098ae716d920f8fc93a94887116a60916",
+   "run": 49248351102
+  },
+  "v13_2_diag": {
+   "status": "SUCCESS verified",
+   "zip_sha256": "3d2ea30f71ccedec0980d562f04ca8adaeb2a4e596cc54112eaaa8ac322738e2",
+   "run": 49262628184,
+   "canonical_ref": "6017923c",
+   "patch_sha_prefix": "c94d34b55ea62bd6",
+   "binaries": 17
+  },
+  "v13_3_diag": {
+   "status": "CI in progress",
+   "run": 49266322766,
+   "canonical_ref": "deff92ba"
+  },
+  "note": "free windows-2025 GitHub-hosted runners, public repo; input-hash-exact provenance; v13.1 release assets untouched"
+ }
 }
