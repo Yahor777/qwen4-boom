@@ -73,10 +73,13 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
   --extra-server-arg=--spec-type --extra-server-arg=draft-mtp `
   --extra-server-arg=--spec-draft-n-max --extra-server-arg=1 `
   --extra-server-arg=--spec-draft-n-min --extra-server-arg=1 `
-  --extra-server-arg=--spec-draft-p-min --extra-server-arg=0.5
+  --extra-server-arg=--spec-draft-p-min --extra-server-arg=0.5 `
+  --extra-server-arg=--spec-draft-ngl --extra-server-arg=all
 ```
 
-nospec control (same model, same everything, NO spec args, port 9974): identical command minus the five `--extra-server-arg` pairs, `--output ...\nospec_cache1024_800.json`, `--io-rate-ledger ...\nospec_cache1024_800.io.json`, `--port 9974`.
+`--spec-draft-ngl all` is included for exact provenance: all reference integrated-MTP probes pass it, and the canonical default is `auto` (-1), which is not proven identical to the measured shape. Do not omit it even though it is likely a no-op for integrated blk40 MTP at `--gpu-layers 99`.
+
+nospec control (same model, same everything, NO spec args, port 9974): identical command minus the six `--extra-server-arg` pairs, `--output ...\nospec_cache1024_800.json`, `--io-rate-ledger ...\nospec_cache1024_800.io.json`, `--port 9974`.
 
 Expectation framing: cache1024 MTP is an exactness/diagnostic control, NOT a reliable speed signal either way - one-repeat Linux/T4 owner-shape probes at pmin0.5 (~0.988x) and pmin0 (~1.061x) are mutually sign-inconsistent with identical process-read byte profiles, i.e. noise-prone. First clearly positive repeated T4 point was cache3072. Do not discard the arm on cache1024 speed alone; DO discard on any inexact output or guard violation.
 
@@ -91,6 +94,10 @@ Only if measured VRAM headroom permits AND the vision requirement is decided fir
 - Text-only cache3584/4096 may proceed if projected VRAM stays comfortably below 6GiB with margin for driver variance.
 - If vision will be used: integrated MTP with normal GPU mmproj offload exceeded the cap at cache4096 on Linux/T4 (6294MiB) but fit cache3072 (5252MiB) and cache3584 (5765MiB). Do not attempt vision-inclusive cache4096 on the owner machine except as a deliberate memory-tradeoff experiment with `--extra-server-arg=--no-mmproj-offload`, which trades VRAM for RAM (VmHWM 1.843GB single-image, 2.574GB repeated six-image on T4 — violates strict 2GiB RAM). Never as first run.
 - 1.4GB/s pacing arm: after the 800MB/s pair at a given cache size completes within guards, the same pair may be repeated with `--io-max-bps 1400000000` and distinct filenames. Do not run unbounded jobs.
+
+## Warmup semantics
+
+The benchmark script does not pass `--no-warmup`, so the server default warmup (enabled) applies. This is justified for the A/B rather than a defect: both arms run identical warmup, generation throughput is measured per-request after startup, and startup-seconds comparisons against Linux/T4 probes are not meaningful on the owner machine anyway. If exact probe reproduction of the startup-seconds metric is ever required, add `--extra-server-arg=--no-warmup` to BOTH arms, never one.
 
 ## Hard rules
 
