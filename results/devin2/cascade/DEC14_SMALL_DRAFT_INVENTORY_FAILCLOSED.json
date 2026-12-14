@@ -1,0 +1,40 @@
+{
+ "schema": "qwen4-boom.small-dense-draft-inventory.v1",
+ "date": "2026-12-14",
+ "worker": "devin2",
+ "lane": "small dense draft-model speculative decoding \u2014 inventory + fail-fast",
+ "step1_tokenizer_compatibility": {
+  "qwen4_vocab": {
+   "entries": 248044,
+   "source": "Qwen/Qwen4-35B-A3B tokenizer-compat/vocab.json sha16 af00aa80af1c7596"
+  },
+  "qwen3_vocab": {
+   "entries": 151643,
+   "sha16": "ca10d7e9fb3ed185"
+  },
+  "qwen25_vocab": {
+   "entries": 151643,
+   "sha16": "ca10d7e9fb3ed185",
+   "note": "byte-identical to qwen3 vocab"
+  },
+  "compatibility_verdict": "INCOMPATIBLE \u2014 only 281/151643 ids match in overlap range; merge ordering differs from id ~280 onward; Qwen4 uses entirely different larger tokenizer",
+  "why_disqualifying": "exact speculative verification compares target-vocab token ids; a draft emitting different tokenization cannot be verified without detokenize-realign round trips that destroy the speed benefit and break exactness"
+ },
+ "step1_model_inventory": {
+  "qwen4_family_models": [
+   "Qwen/Qwen4-35B-A3B",
+   "Qwen/Qwen4-35B-A3B-FP8"
+  ],
+  "verdict": "NO small dense Qwen4-family model exists at all \u2014 35B-A3B is the smallest/only Qwen4. No compatible base model to finetune; any small draft requires training a tokenizer-compatible transformer FROM SCRATCH or embedding-surgery on a qwen3 small model (248k vocab embedding+head replacement corrupts initialization; embedding+head alone at 248046x2048-ish is itself large relative to a 0.5-2B draft)",
+  "no_download_performed": true
+ },
+ "step3_arithmetic_even_if_compatible": {
+  "width1_mtp_baseline": "7.485 tok/s, 108.3 MiB/output (fixed cache3584 ub4 shape)",
+  "measured_width_cost_scaling": "width2 output/round +26.7% but cost/round +32% (261 vs 198 MiB/round derived) \u2014 verification streaming cost grows with width because positions activate overlapping-but-distinct expert unions",
+  "deep_spec_extrapolation": "width4 chain cost ~390 MiB/round at realistic acceptance (a~0.7 -> output/round ~2.5) yields ~130-155 MiB/output \u2014 WORSE than width1 baseline; favorable only if width-marginal verification cost is small, which measured width2 contradicts (inference from 2 points, labeled inference)",
+  "structural_note": "standalone dense draft is strictly worse conditioned than integrated MTP for same cost: MTP reads trunk hidden state for free, dense draft must reprocess full context through its own layers \u2014 at small scales the draft reprocessing cost is minor, but the acceptance ceiling at given size is lower (inference)"
+ },
+ "decision": "FAIL-CLOSED at inventory step per assignment rule \u2014 no compatible existing model exists, and even-if-compatible arithmetic is unfavorable-leaning in the measured streaming regime",
+ "residual_open_path": "only a from-scratch/embedding-surgery small-draft training program remains; cost is large (tokenizer-compatible transformer training, capture corpus, validation) against unfavorable-leaning width-scaling economics and single-digit-to-2x uncertain upside. Recommend NOT opening unless owner-shape measurement first shows verification streaming cost is width-insensitive (decisive cheap measurement: width1 vs width2 vs width4 bytes/round decomposition on owner shape with a placeholder draft)",
+ "status": "FAIL-CLOSED \u2014 no download, no training, inventory-complete verdict"
+}
