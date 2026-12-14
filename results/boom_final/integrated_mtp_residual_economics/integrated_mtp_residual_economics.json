@@ -1,0 +1,430 @@
+{
+  "accepted_output_economics": {
+    "cache4096_byte_reduction_required_to_14MB": 7.532437333333334,
+    "cache4096_byte_reduction_required_to_strict_1MB_at_100toks": 105.45412266666668,
+    "cache4096_fixed1400_speedup_required_to_100toks": 13.801035416666666,
+    "hostcache_lower_interference_kernel_floor": {
+      "matmul_ms_per_target_token": 15.846257,
+      "nonmatmul_ms_per_target_token": 7.9937759999999995,
+      "optimistic_impossible_zero_nonmatmul_toks_ceiling": 87.80018826061492,
+      "optimistic_matmul_only_ms_per_accepted_output_divide_by_mean_len": 11.38949721875,
+      "optimistic_total_ms_per_accepted_output_divide_by_mean_len": 17.13502371875,
+      "total_ms_per_target_token": 23.840033
+    },
+    "matmul_scan_roofline": {
+      "current_layout_memory_scan_ms_at_200gibps": 10.290701389312744,
+      "matmul_roofline_ms_per_accepted_output_optimistic_mean_len": 7.396441623568535,
+      "max_kernel_layout_upside_ms_per_accepted_output_optimistic_mean_len": 3.993055595181465,
+      "max_kernel_layout_upside_ms_per_target_token_if_200gibps_attained": 5.5555556106872555,
+      "measured_hostcache_matmul_ms_per_target_token": 15.846257
+    },
+    "provisional_14MB_budget_bytes_per_accepted_output": 14.0,
+    "strict_decode_budget_ms_per_accepted_output_at_100toks": 10.0,
+    "strict_ssd_bytes_per_accepted_output_at_100toks_and_100MBs": 1.0,
+    "validated_nonmatmul_fusion": {
+      "direct_ms_per_accepted_output_optimistic_mean_len": 0.36498699999999995,
+      "direct_ms_per_target_token": 0.5078079999999999,
+      "optimistic_diagnostic_ms_per_accepted_output_mean_len": 0.565984718749999,
+      "optimistic_diagnostic_ms_per_target_token": 0.7874569999999985
+    }
+  },
+  "densec_cache3072_nospec_vulkan_kernel_proxy_ms_per_target_output": {
+    "attention_or_ssm_output_projection": 3.3778125,
+    "attention_qkv_flash_kv": 6.9508093749999995,
+    "dense_projection_unresolved": 0.514809375,
+    "elementwise_copy_runtime": 12.749257999999998,
+    "gated_delta_net_and_conv": 2.9147562500000004,
+    "hc_path": 5.4585884375000004,
+    "optimistic_category_ms_per_accepted_output_divide_by_measured_mean_len": {
+      "attention_or_ssm_output_projection": 2.427802734375,
+      "attention_qkv_flash_kv": 4.99589423828125,
+      "dense_projection_unresolved": 0.37001923828125,
+      "elementwise_copy_runtime": 9.163529187499998,
+      "gated_delta_net_and_conv": 2.0949810546875005,
+      "hc_path": 3.9233604394531256,
+      "output_head": 2.2009441210937504,
+      "ple_or_indexer_bf16": 0.19966425781250002,
+      "routed_expert_matmul": 8.539895507812501,
+      "router_projection_and_topk": 1.332513984375,
+      "shared_expert_matmul": 1.711639111328125
+    },
+    "optimistic_ms_per_accepted_output_divide_by_measured_mean_len": 36.96024387500001,
+    "output_head": 3.0621831250000007,
+    "ple_or_indexer_bf16": 0.27779375,
+    "profile_total": 51.42294800000001,
+    "routed_expert_matmul": 11.88159375,
+    "router_projection_and_topk": 1.8539325,
+    "shared_expert_matmul": 2.3814109375,
+    "sum": 51.422948000000005
+  },
+  "integrated_mtp_byte_inflation_cache4096": {
+    "densec_integrated_mtp_cache4096_process_read_mb_per_accepted_output": 105.45412266666668,
+    "densec_integrated_mtp_process_read_mb_per_decode_cycle": 146.71877936231886,
+    "densec_nospec_cache4096_process_read_mb_per_output": 96.929376,
+    "integrated_per_accepted_over_nospec_ratio": 1.0879480196660574,
+    "integrated_per_cycle_over_nospec_per_token_ratio": 1.513666809970167,
+    "note": "Byte comparison is exact for these recorded workloads but pacing differs; bytes are independent of pacing in these controls. Nospec run is unpaced corrected stats-nohash cache4096."
+  },
+  "method": "Existing exact ledgers/logs only. Stream counters are lifetime prompt+decode, so decode-phase attribution is represented as explicit brackets, not falsely exact. Kernel-stage values come from the only existing denseC same-model Vulkan profile: cache3072 nospec, profiler-perturbed, then are not claimed as integrated-MTP measurements.",
+  "minimal_instrumentation_needed": [
+    "phase-tagged expert-stream counters (prompt/decode and ideally target/draft forward) or exact n1/n48 subtraction for denseC integrated MTP cache3584/cache4096",
+    "GGML_VK_PERF profile of the exact integrated-MTP production graph at cache3584/cache4096, separating width1 and width2 verification batches and draft blk40 forward",
+    "per-op batch-invariant kernel attribution for q3_K MUL_MAT_ID, q4/q5/q6 MMV, HC/GDN/attention, plus a non-perf unprofiled paired control",
+    "optional GPU/PCIe timestamp correlation for pinned upload event sync vs actual copy engine transfer"
+  ],
+  "model": {
+    "bytes": 19200874912,
+    "path": "/home/ubuntu/models/Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf",
+    "sha256": "57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471"
+  },
+  "not_recommended_or_closed": {
+    "integrated_mtp_as_byte_lever": "Not supported: cache4096 integrated width1 has 105.454MB/accepted vs denseC nospec 96.929MB/output; per decode cycle inflation is 146.719/96.929=1.514x while outputs/cycle are 1.391x.",
+    "parallel_read_or_stage_scheduling": "Already closed: parallel-read is exact and gives about 1.06-1.25x decode depending cache/pacing, but no further >10% scheduling win was found; stage-size/read-depth/host-tier/speculative prefetch remain closed."
+  },
+  "runs": {
+    "cache3584_unpaced_paralleloff": {
+      "accepted_decode_tok_s": 6.605931548511553,
+      "cache_mib": 3584,
+      "decode_ms_per_accepted_output": 151.37910416666668,
+      "decode_phase_bracket_ms_per_accepted_output": {
+        "combined_stream_wait_min": 68.62713071875001,
+        "direct_io_read_wait_min": 64.32111814583334,
+        "residual_after_stream_max_possible": 82.75197344791667,
+        "residual_after_stream_min_possible": 0.6440151145833397
+      },
+      "disk_read_mb_per_accepted_output": 114.55671466666668,
+      "draft_acceptance_rate": 0.7884615384615384,
+      "draft_accepted_tokens": 41,
+      "draft_generated_tokens": 52,
+      "lifecycle_prompt_plus_decode_ms_per_accepted_output": 233.4870625,
+      "max_process_gpu_mib": 5184.0,
+      "paced_wait_ms_per_accepted_output": 0.0,
+      "pacing": "unpaced",
+      "parallel_read": true,
+      "process_cpu_ms_per_accepted_output": 67.5,
+      "process_read_mb_per_accepted_output": 114.55671466666668,
+      "prompt_ms_per_accepted_output": 82.10795833333333,
+      "rss_anon_final_bytes": 414121984,
+      "rss_file_final_bytes": 920616960,
+      "source_summary": "scheduling_unpaced",
+      "stream_effective_read_mb_per_main_wait_second": 781.7463768289654,
+      "stream_lifetime_ms_per_accepted_output": {
+        "combined_stream_counter": 150.73508905208334,
+        "direct_expert_io_read_wait": 146.42907647916667,
+        "pinned_upload_event_sync": 3.366237791666667,
+        "pinned_upload_submit_cpu": 0.93977478125
+      },
+      "vmrss_final_bytes": 1334738944
+    },
+    "cache3584_unpaced_parallelon": {
+      "accepted_decode_tok_s": 7.206933430306627,
+      "cache_mib": 3584,
+      "decode_ms_per_accepted_output": 138.75527083333333,
+      "decode_phase_bracket_ms_per_accepted_output": {
+        "combined_stream_wait_min": 59.60932617708332,
+        "direct_io_read_wait_min": 50.43406290624998,
+        "residual_after_stream_max_possible": 79.14594465625001,
+        "residual_after_stream_min_possible": 12.517205072916667
+      },
+      "disk_read_mb_per_accepted_output": 114.55671466666668,
+      "draft_acceptance_rate": 0.7884615384615384,
+      "draft_accepted_tokens": 41,
+      "draft_generated_tokens": 52,
+      "lifecycle_prompt_plus_decode_ms_per_accepted_output": 205.38401041666668,
+      "max_process_gpu_mib": 5184.0,
+      "paced_wait_ms_per_accepted_output": 0.0,
+      "pacing": "unpaced",
+      "parallel_read": true,
+      "process_cpu_ms_per_accepted_output": 74.375,
+      "process_read_mb_per_accepted_output": 114.55671466666668,
+      "prompt_ms_per_accepted_output": 66.62873958333334,
+      "rss_anon_final_bytes": 414121984,
+      "rss_file_final_bytes": 922595328,
+      "source_summary": "scheduling_unpaced",
+      "stream_effective_read_mb_per_main_wait_second": 977.8546008257916,
+      "stream_lifetime_ms_per_accepted_output": {
+        "combined_stream_counter": 126.23806576041666,
+        "direct_expert_io_read_wait": 117.06280248958332,
+        "pinned_upload_event_sync": 8.0068970625,
+        "pinned_upload_submit_cpu": 1.1683662083333333
+      },
+      "vmrss_final_bytes": 1336717312
+    },
+    "densec_integrated_mtp_nmax1_cache3584_paced1400m": {
+      "accepted_decode_tok_s": 6.891212519610345,
+      "accepted_outputs": 96,
+      "accepted_outputs_per_decode_cycle": 1.391304347826087,
+      "cache_mib": 3584,
+      "decode_ms_per_accepted_output": 145.11234375,
+      "decode_ms_per_target_decode_cycle": 201.8954347826087,
+      "decode_phase_bracket_ms_per_accepted_output": {
+        "combined_stream_wait_min": 60.13019116666666,
+        "direct_io_read_wait_min": 51.78750407291665,
+        "residual_after_stream_max_possible": 84.98215258333335,
+        "residual_after_stream_min_possible": 8.512131750000009
+      },
+      "disk_read_mb_per_accepted_output": 114.55671466666668,
+      "draft_acceptance_rate": 0.7884615384615384,
+      "draft_accepted_tokens": 41,
+      "draft_generated_tokens": 52,
+      "lifecycle_prompt_plus_decode_ms_per_accepted_output": 221.58236458333334,
+      "max_process_gpu_mib": 5184.0,
+      "paced_wait_ms_per_accepted_output": 34.41564963541666,
+      "pacing": "fixed1400MBs",
+      "parallel_read": true,
+      "process_cpu_ms_per_accepted_output": 74.79166666666667,
+      "process_read_mb_per_accepted_output": 114.55671466666668,
+      "process_read_mb_per_target_decode_cycle": 159.38325518840583,
+      "prompt_ms_per_accepted_output": 76.47002083333334,
+      "rss_anon_final_bytes": 414310400,
+      "rss_file_final_bytes": 922648576,
+      "source_summary": "pacer3584",
+      "stream_effective_read_mb_per_main_wait_second": 892.5043585838125,
+      "stream_lifetime_ms_per_accepted_output": {
+        "combined_stream_counter": 136.600212,
+        "direct_expert_io_read_wait": 128.25752490624998,
+        "pinned_upload_event_sync": 7.232668791666666,
+        "pinned_upload_submit_cpu": 1.1100183020833334
+      },
+      "target_decode_cycles": 69.0,
+      "vmrss_final_bytes": 1336958976
+    },
+    "densec_integrated_mtp_nmax1_cache3584_paced800m": {
+      "accepted_decode_tok_s": 5.9070848776104325,
+      "cache_mib": 3584,
+      "decode_ms_per_accepted_output": 169.2882395833333,
+      "decode_phase_bracket_ms_per_accepted_output": {
+        "combined_stream_wait_min": 77.89891439583336,
+        "direct_io_read_wait_min": 69.05670680208335,
+        "residual_after_stream_max_possible": 91.38932518749995,
+        "residual_after_stream_min_possible": 1.268887687499955
+      },
+      "disk_read_mb_per_accepted_output": 114.55671466666668,
+      "draft_acceptance_rate": 0.7884615384615384,
+      "draft_accepted_tokens": 41,
+      "draft_generated_tokens": 52,
+      "lifecycle_prompt_plus_decode_ms_per_accepted_output": 259.4086770833333,
+      "max_process_gpu_mib": 5184.0,
+      "paced_wait_ms_per_accepted_output": 70.08667734375,
+      "pacing": "fixed800MBs",
+      "parallel_read": true,
+      "process_cpu_ms_per_accepted_output": 78.02083333333333,
+      "process_read_mb_per_accepted_output": 114.55671466666668,
+      "prompt_ms_per_accepted_output": 90.1204375,
+      "rss_anon_final_bytes": 417239040,
+      "rss_file_final_bytes": 922656768,
+      "source_summary": "pacer3584",
+      "stream_effective_read_mb_per_main_wait_second": 719.1384196638198,
+      "stream_lifetime_ms_per_accepted_output": {
+        "combined_stream_counter": 168.01935189583335,
+        "direct_expert_io_read_wait": 159.17714430208335,
+        "pinned_upload_event_sync": 7.550856645833334,
+        "pinned_upload_submit_cpu": 1.2913509479166667
+      },
+      "vmrss_final_bytes": 1339895808
+    },
+    "densec_integrated_mtp_nmax1_cache3584_pipeline_paralleloff": {
+      "accepted_decode_tok_s": 6.493313240136252,
+      "cache_mib": 3584,
+      "decode_ms_per_accepted_output": 154.00458333333333,
+      "decode_phase_bracket_ms_per_accepted_output": {
+        "combined_stream_wait_min": 67.44556478124998,
+        "direct_io_read_wait_min": 62.51673663541665,
+        "residual_after_stream_max_possible": 86.55901855208334,
+        "residual_after_stream_min_possible": 3.403393552083344
+      },
+      "disk_read_mb_per_accepted_output": 114.55671466666668,
+      "draft_acceptance_rate": 0.7884615384615384,
+      "draft_accepted_tokens": 41,
+      "draft_generated_tokens": 52,
+      "lifecycle_prompt_plus_decode_ms_per_accepted_output": 237.16020833333334,
+      "max_process_gpu_mib": 5184.0,
+      "paced_wait_ms_per_accepted_output": 0.034327875,
+      "pacing": "unpaced",
+      "parallel_read": false,
+      "process_cpu_ms_per_accepted_output": 72.39583333333334,
+      "process_read_mb_per_accepted_output": 114.55671466666668,
+      "prompt_ms_per_accepted_output": 83.155625,
+      "rss_anon_final_bytes": 414162944,
+      "rss_file_final_bytes": 920567808,
+      "source_summary": "parallel3584",
+      "stream_effective_read_mb_per_main_wait_second": 785.8072644314797,
+      "stream_lifetime_ms_per_accepted_output": {
+        "combined_stream_counter": 150.60118978124999,
+        "direct_expert_io_read_wait": 145.67236163541665,
+        "pinned_upload_event_sync": 3.7245025729166668,
+        "pinned_upload_submit_cpu": 1.2043255729166666
+      },
+      "vmrss_final_bytes": 1334730752
+    },
+    "densec_integrated_mtp_nmax1_cache3584_pipeline_parallelon": {
+      "accepted_decode_tok_s": 6.894959741335585,
+      "cache_mib": 3584,
+      "decode_ms_per_accepted_output": 145.03347916666667,
+      "decode_phase_bracket_ms_per_accepted_output": {
+        "combined_stream_wait_min": 61.46457033333333,
+        "direct_io_read_wait_min": 53.006572395833345,
+        "residual_after_stream_max_possible": 83.56890883333334,
+        "residual_after_stream_min_possible": 10.068471333333349
+      },
+      "disk_read_mb_per_accepted_output": 114.55671466666668,
+      "draft_acceptance_rate": 0.7884615384615384,
+      "draft_accepted_tokens": 41,
+      "draft_generated_tokens": 52,
+      "lifecycle_prompt_plus_decode_ms_per_accepted_output": 218.53391666666664,
+      "max_process_gpu_mib": 5184.0,
+      "paced_wait_ms_per_accepted_output": 34.249353239583336,
+      "pacing": "unpaced",
+      "parallel_read": true,
+      "process_cpu_ms_per_accepted_output": 75.20833333333333,
+      "process_read_mb_per_accepted_output": 114.55671466666668,
+      "prompt_ms_per_accepted_output": 73.50043749999999,
+      "rss_anon_final_bytes": 417218560,
+      "rss_file_final_bytes": 922730496,
+      "source_summary": "parallel3584",
+      "stream_effective_read_mb_per_main_wait_second": 904.8542060574797,
+      "stream_lifetime_ms_per_accepted_output": {
+        "combined_stream_counter": 134.96500783333332,
+        "direct_expert_io_read_wait": 126.50700989583333,
+        "pinned_upload_event_sync": 7.2599587083333335,
+        "pinned_upload_submit_cpu": 1.1980392291666666
+      },
+      "vmrss_final_bytes": 1339949056
+    },
+    "densec_integrated_mtp_nmax1_cache4096_paced1400m": {
+      "accepted_decode_tok_s": 7.245833155332398,
+      "accepted_outputs": 96,
+      "accepted_outputs_per_decode_cycle": 1.391304347826087,
+      "cache_mib": 4096,
+      "decode_ms_per_accepted_output": 138.01035416666664,
+      "decode_ms_per_target_decode_cycle": 192.01440579710143,
+      "decode_phase_bracket_ms_per_accepted_output": {
+        "combined_stream_wait_min": 56.2646585625,
+        "direct_io_read_wait_min": 48.25754315625001,
+        "residual_after_stream_max_possible": 81.74569560416664,
+        "residual_after_stream_min_possible": 8.144935187499982
+      },
+      "disk_read_mb_per_accepted_output": 105.45412266666668,
+      "draft_acceptance_rate": 0.7884615384615384,
+      "draft_accepted_tokens": 41,
+      "draft_generated_tokens": 52,
+      "lifecycle_prompt_plus_decode_ms_per_accepted_output": 211.6111145833333,
+      "max_process_gpu_mib": 5694.0,
+      "paced_wait_ms_per_accepted_output": 30.90010546875,
+      "pacing": "fixed1400MBs",
+      "parallel_read": true,
+      "process_cpu_ms_per_accepted_output": 72.70833333333333,
+      "process_read_mb_per_accepted_output": 105.45412266666668,
+      "process_read_mb_per_target_decode_cycle": 146.71877936231886,
+      "prompt_ms_per_accepted_output": 73.60076041666666,
+      "rss_anon_final_bytes": 414167040,
+      "rss_file_final_bytes": 922673152,
+      "source_summary": "pacer4096",
+      "stream_effective_read_mb_per_main_wait_second": 864.7315522240688,
+      "stream_lifetime_ms_per_accepted_output": {
+        "combined_stream_counter": 129.86541897916666,
+        "direct_expert_io_read_wait": 121.85830357291667,
+        "pinned_upload_event_sync": 6.997175020833333,
+        "pinned_upload_submit_cpu": 1.0099403854166666
+      },
+      "target_decode_cycles": 69.0,
+      "vmrss_final_bytes": 1336840192
+    },
+    "densec_integrated_mtp_nmax1_cache4096_paced800m": {
+      "accepted_decode_tok_s": 6.350168534134372,
+      "cache_mib": 4096,
+      "decode_ms_per_accepted_output": 157.47613541666666,
+      "decode_phase_bracket_ms_per_accepted_output": {
+        "combined_stream_wait_min": 66.93456113541666,
+        "direct_io_read_wait_min": 58.27298437499999,
+        "residual_after_stream_max_possible": 90.54157428125,
+        "residual_after_stream_min_possible": 0.7860013645833419
+      },
+      "disk_read_mb_per_accepted_output": 105.45412266666668,
+      "draft_acceptance_rate": 0.7884615384615384,
+      "draft_accepted_tokens": 41,
+      "draft_generated_tokens": 52,
+      "lifecycle_prompt_plus_decode_ms_per_accepted_output": 247.23170833333333,
+      "max_process_gpu_mib": 5694.0,
+      "paced_wait_ms_per_accepted_output": 62.30348435416667,
+      "pacing": "fixed800MBs",
+      "parallel_read": true,
+      "process_cpu_ms_per_accepted_output": 78.43749999999999,
+      "process_read_mb_per_accepted_output": 105.45412266666668,
+      "prompt_ms_per_accepted_output": 89.75557291666667,
+      "rss_anon_final_bytes": 414224384,
+      "rss_file_final_bytes": 922669056,
+      "source_summary": "pacer4096",
+      "stream_effective_read_mb_per_main_wait_second": 711.8539957960675,
+      "stream_lifetime_ms_per_accepted_output": {
+        "combined_stream_counter": 156.69013405208332,
+        "direct_expert_io_read_wait": 148.02855729166666,
+        "pinned_upload_event_sync": 7.377678395833333,
+        "pinned_upload_submit_cpu": 1.2838983645833333
+      },
+      "vmrss_final_bytes": 1336893440
+    }
+  },
+  "schema": "qwen4boom.integrated-mtp-residual-economics.v1",
+  "source_sha256": {
+    "results/boom_final/densec_integrated_mtp_pacer_cache3584/integrated_mtp_pacer_cache3584_summary.json": "e349f8025aac1ae9972e05262c53427e97311126b2273b63ecdc17778509d074",
+    "results/boom_final/densec_integrated_mtp_pacer_cache4096/integrated_mtp_pacer_cache4096_summary.json": "d4d1d89aca6e445f7df02586c11e6b13e4a8911ddc6ab7b55d6bb8c78ccdb4fe",
+    "results/boom_final/densec_integrated_mtp_parallel_control_cache3584/integrated_mtp_parallel_control_cache3584_summary.json": "e99b195ca54aaffbf2ff3ad45f47882fdedcebb267d493015f4faedece0641a2",
+    "results/boom_final/densec_joint_cache3072_critical_path/densec_cache3072_comparison_summary.json": "4cdc9873feadb82b88baaac2f08b8e92c64cb84666e5ae4b14c54a35e1f0f4e5",
+    "results/boom_final/densec_ownerfallback_cache4096_critical_path/raw/densec_cache4096_parallel_t2b2ub2_corrected/streaming_external_mtp_probe.json": "2a413a3938b1d1db62bb9639dbb05d27994ec98c8066f75c6080196e926fa096",
+    "results/boom_final/expert_stream_scheduling/expert_stream_scheduling_summary.json": "2ff39a0bfb00567151ac8b8446d74b3a88fb223d9790d051008164647cd22c9d",
+    "results/boom_final/nonmatmul_critical_path_ceiling/nonmatmul_ceiling_summary.json": "befce6d586893853d0c14f7a1a40b9ebaf4740e5fd36684d02ced3a414cb80c7",
+    "results/boom_final/production_vulkan_perf/compact_representation_execution_requirements.json": "777e407971dfb187a2e380e14650f636adb33021684564603533a014037df093",
+    "results/boom_final/production_vulkan_perf/dense_runtime_roofline.json": "0f9560b4b5faff029eae76c702af27243d66566cd2d207741b2a026e543763de"
+  },
+  "status": "ANALYSIS_ONLY_EXISTING_LOGS__DECODE_PHASE_KERNEL_SPLIT_INCOMPLETE__T4_LINUX_NOT_RX570",
+  "top_exact_kernel_runtime_levers": [
+    {
+      "evidence": "Hostcache fallback decomposition: matmul 15.846ms/target token, of which expert 4.124ms and nonexpert 11.722ms. Current-layout memory scan at 200GiB/s is 10.291ms/token. denseC cache3072 streaming profile puts routed expert matmul at 11.882ms/target output, but this is profiler/I-O contaminated.",
+      "evidence_gaps": [
+        "no GGML_VK_PERF integrated-MTP width1/width2 profile",
+        "no clean separation of streaming interference from shader cost",
+        "batch-invariant accumulation-order constraints not yet mapped kernel-by-kernel",
+        "denseC split-head/HC tensors differ from fallback roofline"
+      ],
+      "expected_upside": "First-order upper envelope about 4.0ms/accepted output if 200GiB/s scan were attained for all matmul and width-1 MTP mean length 1.391 amortized without draft/width cost. This is not a proven exact implementable delta.",
+      "lever": "exact width-aware matmul scan/kernel-layout optimization across routed expert q3_K and dense/HC/attention/output MMV kernels",
+      "quantitative_upper_evidence_ms_per_accepted_output": {
+        "combined_matmul_scan_roofline_upside_if_200gibps": 3.993055595181465,
+        "dense_nonexpert_hostcache_scan_gap_to_200gibps": 2.4765852074861527,
+        "routed_expert_hostcache_scan_gap_to_200gibps": 1.5164703876953123
+      },
+      "rank": 1
+    },
+    {
+      "evidence": "Only exact measured mechanisms are HC scale/unary fusion 0.283ms/token direct and GDN q/k scale fusion 0.225ms/token direct. denseC cache3072 profiler has 12.749ms/target output elementwise/copy/runtime, but most of that class is not removable because it includes required state/cache writes and dependent kernels.",
+      "evidence_gaps": [
+        "integrated-MTP batch-width effect on fusion counts",
+        "sampling-distribution validation incomplete",
+        "copy/setrows/getrows removable share not measured"
+      ],
+      "expected_upside": "0.365ms/accepted direct validated estimate, 0.566ms/accepted optimistic diagnostic upper after mean-length amortization; necessary but far insufficient.",
+      "lever": "exact nonmatmul fusion/copy/launch elimination in elementwise/HC/GDN glue",
+      "quantitative_upper_evidence_ms_per_accepted_output": {
+        "densec_streaming_elementwise_copy_proxy_cost": 9.163529187499998,
+        "optimistic_diagnostic_upper": 0.565984718749999,
+        "validated_direct_category_upside": 0.36498699999999995
+      },
+      "rank": 2
+    },
+    {
+      "evidence": "Existing long-context attribution: attention/indexer GET_ROWS median 1.006720ms/token at ctx32k; recurrent-side stays about 0.18-0.23ms/token.",
+      "evidence_gaps": [
+        "no exact elimination A/B",
+        "sequence-edit/shared-cell/multi-seq/write-order semantics unproven",
+        "128k-1M behavior extrapolated not measured"
+      ],
+      "expected_upside": "At most about 0.724ms/accepted at ctx32k if the entire attention/indexer gather aggregate were removed, which is impossible because pooled keys still must be read. Short-context math+code upside is much smaller.",
+      "lever": "long-context QSA/indexer layout or indirect addressing to reduce GET_ROWS gathers",
+      "quantitative_upper_evidence_ms_per_accepted_output": {
+        "ctx32k_attention_indexer_getrows_cost_upper": 0.7235800000000001
+      },
+      "rank": 3
+    }
+  ]
+}
