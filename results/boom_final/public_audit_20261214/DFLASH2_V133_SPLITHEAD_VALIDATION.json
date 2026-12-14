@@ -1,0 +1,42 @@
+{
+  "schema": "qwen4boom.dflash2-splithead-validation.v1",
+  "created_utc": "2026-12-14T10:34:37Z",
+  "status": "SPLITHEAD_COMPATIBILITY_VALIDATED_SMALL_CPU_CONTROL__NOT_OWNER_SPEED_PROOF",
+  "bug": "DFlash draft graph required one monolithic target output projection, while denseC splithead has output_hi/output_lo and no output.weight",
+  "fix": {
+    "pr65_commit": "deff92ba",
+    "small_patch": "runtime/boom_final/patches/llama-v133-dflash-splithead.patch",
+    "small_patch_sha256": "feb762549858496934bd29cf65c24088c9ea5f17148850e8b63624685040ef42",
+    "rollup_patch_sha256": "8efaebbea02654846ef24e4f2e65d9922b66623901a7f79ed52adb55020347cc",
+    "tree_manifest_sha256": "7c18057431023f99d585be8ee0fae8e2f9667dce8bcd8899397f2009915a6c62",
+    "compile_validation": "CPU llama-server and llama-cli build PASS"
+  },
+  "positive_control": {
+    "target": "/home/ubuntu/models/Qwen4-Boom-denseC-splithead-noNextn.gguf",
+    "target_sha256": "2ca8a3056541c30efaf3bc8089b895c48b25a59f90cd842f761c71e8ce9d01ed",
+    "draft": "/home/ubuntu/models/Qwen4-35B-A3B-DFlash2-MXFP4-SagittariusA.gguf",
+    "draft_sha256": "98f618f2a6a0483f091bf52c821af20cecca4f6077b85152c9fc5141f96dff68",
+    "measurement": {
+      "draft_n": 46,
+      "draft_n_accepted": 22,
+      "acceptance_rate": 0.4782608696,
+      "generation_tok_s_cpu": 11.6,
+      "nospec_tok_s_cpu": 14.2,
+      "output_prefix_exact_match_to_nospec": true,
+      "prompt": "math 17+25 greedy, 32 tokens"
+    },
+    "interpretation": "mechanically compatible and meaningful acceptance; CPU speculative is slower because draft+verify costs dominate CPU. Owner/Vulkan speed requires separate measurement."
+  },
+  "prior_densec_blocker": "canonical v13.2 aborted at src/models/dflash.cpp:276 DFlash draft requires target output projection before generation",
+  "boundaries": [
+    "small CPU single-prompt control",
+    "CPU numerics not Vulkan batch-invariant proof",
+    "draft acceptance is domain-dependent",
+    "denseC remains streaming/memory strict-failing without further mechanisms"
+  ],
+  "next_required_measurements": [
+    "v13.3 Vulkan owner-shape denseC warm nospec vs width4/width7 accepted tokens/s, bytes/accepted, RSS/VRAM, exactness",
+    "compare coding/math/prose because acceptance is domain-dependent",
+    "publish v13.3 Windows diagnostic binary after CI"
+  ]
+}
