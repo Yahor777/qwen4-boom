@@ -78,7 +78,7 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
 
 nospec control (same model, same everything, NO spec args, port 9974): identical command minus the five `--extra-server-arg` pairs, `--output ...\nospec_cache1024_800.json`, `--io-rate-ledger ...\nospec_cache1024_800.io.json`, `--port 9974`.
 
-Expectation framing: cache1024 MTP is an exactness/diagnostic control, NOT an expected win (Linux/T4 owner-shape probe: ~0.988x decode there). First positive T4 point was cache3072. Do not discard the arm on cache1024 speed alone; DO discard on any inexact output or guard violation.
+Expectation framing: cache1024 MTP is an exactness/diagnostic control, NOT a reliable speed signal either way - one-repeat Linux/T4 owner-shape probes at pmin0.5 (~0.988x) and pmin0 (~1.061x) are mutually sign-inconsistent with identical process-read byte profiles, i.e. noise-prone. First clearly positive repeated T4 point was cache3072. Do not discard the arm on cache1024 speed alone; DO discard on any inexact output or guard violation.
 
 ## Stage 2 — cache2048 (only after stage-1 memory/headroom is measured clean)
 
