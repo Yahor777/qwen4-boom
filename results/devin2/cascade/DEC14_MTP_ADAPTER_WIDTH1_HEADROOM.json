@@ -1,0 +1,42 @@
+{
+ "schema": "qwen4-boom.mtp-draft-adapter-headroom-width1.v1",
+ "date": "2026-12-14",
+ "worker": "devin2",
+ "input_artifact": "spec_capture_analysis_width1.json sha256 653228f84ecf3c7fa55a6ec4ef9ec3639b751f1c05440e506f2fb2cbe71f9835",
+ "rank_margin_structure": {
+  "rejections": 16,
+  "positions": 97,
+  "acceptance": 0.835,
+  "rank2_dominance": "8/16 rejections are rank2 \u2014 target is draft's second choice; rank2+rank3 = 11/16. Ideal adapter target IF false-flips controlled",
+  "margins": "mean draft top1 prob at rejection 0.649-0.817 per case \u2014 substantial wrong-answer mass, NOT razor-edge ties; pure temperature/calibration rescaling cannot reorder, input-dependent correction required",
+  "sharp_wrong": "math 2/6 rejections with top1 prob >=0.9 \u2014 hardest systematic calibration errors; only math shows sharp-wrong, other cases zero",
+  "domain": "math worst acceptance 0.76 (6 rej), code best 0.917 (2 rej), en/ru 0.833. Math-only sharp-wrong cluster suggests domain-systematic component (numeric/symbolic continuations) \u2014 adapter features must capture it or math stays broken"
+ },
+ "oracle_bounds_static_replay": {
+  "top2": "+4.49% output/round",
+  "top5": "+7.87%",
+  "top10": "+8.43%",
+  "note": "static replay overstates: fixing one rejection changes subsequent context (artifact caveat accepted)"
+ },
+ "adapter_economics_arithmetic": {
+  "symmetry": "correcting a rejection gains ~1 accepted token/round; false-flipping a correct top1 loses ~1 \u2014 magnitudes roughly symmetric",
+  "base_rates": "81 correct vs 16 wrong positions: even 90% recall on rejections (14.4 fixed) with 10% false-flip on corrects (8.1 broken) nets only ~+6 positions/97 ~ +5-6% before adapter compute cost",
+  "precision_requirement": "adapter needs precision much greater than recall; the binding metric is false-flip rate on currently-accepted positions, NOT rerank accuracy on rejections",
+  "sample_size_warning": "97 positions, 16 rejections, ONE prompt per case, 48 tokens \u2014 far too small to train or document-disjointly validate any adapter; larger capture corpus is a prerequisite cost"
+ },
+ "minimal_training_spec": {
+  "features": "draft pre-logit hidden state at draft position + draft top10 logit/prob vector + (in integrated setup) trunk hidden state \u2014 all already resident, no extra payload reads",
+  "labels": "trunk correction id as target (teacher-forced); pairwise ranking loss (correction above wrong top1) or cross-entropy on topk-restricted simplex",
+  "shape": "tiny: low-rank linear or 1-layer MLP on hidden state plus logit-bias correction; must add negligible compute/bytes on draft path",
+  "validation": "document-disjoint; decisive metric end-to-end accepted output/round and bytes/accepted with adapter cost included, never offline rerank accuracy alone"
+ },
+ "preregistered_failfast_decision_rule": {
+  "after_width2_depth1_arrives": [
+   "KILL if width2 depth0+depth1 joint economics dominate width1+adapter even at oracle-rank5 correction (compare output/round bounds directly)",
+   "KILL if adapter oracle bound (~+8% max, realistic +3-5%) is smaller than width2 gain already measured without any training",
+   "CONTINUE to bounded training-data capture only if width1+adapter realistic gain exceeds width2-no-training gain AND capture corpus cost stays bounded",
+   "KILL immediately if sharp-wrong diffuse structure appears in width2 depth1 (systematic miscalibration compounding at depth)"
+  ]
+ },
+ "status": "WIDTH1 ANALYSIS COMPLETE \u2014 awaiting width2 depth0/depth1 captures for final fail-fast decision; no training started"
+}
