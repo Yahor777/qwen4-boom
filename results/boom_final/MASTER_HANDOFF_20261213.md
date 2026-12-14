@@ -661,3 +661,13 @@ Fallback concurrency boundary added to `CONCURRENCY10_INTEGRATED_MTP_FRONTIER.js
 ## 2026-12-14 01:31 UTC — dynamic speculation on/off oracle ceiling closes lane
 
 Runtime worker stopped before implementation after coordinator computed the oracle bound from exact four-case external-q2 evidence: static pmin0.5 aggregate decode `7.100 tok/s`, nospec `7.064 tok/s`, and even a perfect domain oracle choosing spec only where beneficial would reach only `7.200 tok/s` (`+1.41%` over static). Any real probing/hysteresis implementation is strictly below that oracle and within noise. Dynamic speculation on/off is therefore fail-closed/deprioritized with no patch and no owner-instruction change. Updated width artifact sha256 `da03bb72a5a56ead3a21a02bf5765d8cff39a256eaf8c1b923ee68e6df791541`.
+
+
+## 2026-12-14 01:52 UTC — finite-horizon cache oracle closes hidden-state predictor investment
+
+Before training any hidden-state next-expert predictor, coordinator ran an exact finite-horizon Belady oracle replay on the existing nospec math/code trace: `results/boom_final/expert_cache_traffic_mechanism/finite_belady_cache_replay.json` sha256 `7101eeeb851bd0d813aaf4c573f2f0af22e6920f56f285715df51a398b508927`.
+
+Decode misses at slots793: current CRF/LRU `7311`; exact full next-pass horizon `6799` (`-7.0%`); exact next-two-pass horizon `6412` (`-12.3%`); full-future Belady reference `4294` (`-41.3%`). At slots2382: baseline `3432`; next1 `3212` (`-6.4%`); next2 `3136` (`-8.6%`); full Belady `2091`. Thus even perfect short-horizon knowledge captures only a small fraction of the oracle gap, and a real hidden-state predictor would be worse. Hidden-state next-expert predictor training is fail-closed before investment. Cache-policy improvement is not a viable critical-path lever under the strict byte/speed gates.
+
+
+Supplementary worker probe `results/devin2/cascade/DEC14_EXPERT_PRED_OVERLAP.json` sha256 `0d027e39256965171da5570fbe2264156665c27bb2f38f08dea0b1ee934c8ef0`: ridge hidden-state probe mean overlap@8 `0.4734` vs persistence `0.3944`, with strong layer dependence. This confirms routing is partially predictable, but the finite-horizon Belady bound above makes the lane fail-closed regardless; no training/runtime investment followed.
