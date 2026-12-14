@@ -54,6 +54,16 @@ Expand-Archive -Force E:\qwen4-boom-v134\runtime.zip E:\qwen4-boom-v134\runtime
 
 Expected last hash: `30728c5ddd7674b7d16a1ff9c933352f8e8bf5acb6f01e79cedd9e8ebf9d803a`.
 
+For `start.ps1` provenance validation with the prebuilt zip, also download the additive build-info sidecar:
+
+```powershell
+Invoke-WebRequest `
+  -Uri https://github.com/Yahor777/qwen4-boom/releases/download/boom-v134-windows-ci-20261214/QWEN4_BOOM_BUILD_INFO_V134_PREBUILT.json `
+  -OutFile E:\qwen4-boom-v134\runtime\qwen4-boom-build-info.json
+$h=(Get-FileHash -Algorithm SHA256 E:\qwen4-boom-v134\runtime\qwen4-boom-build-info.json).Hash.ToLowerInvariant()
+if ($h -ne 'ccbffe31b9c71724c698b49cd971b42de8249bb1caf47d83671f227cbe30db11') { throw "build-info hash mismatch: $h" }
+```
+
 Static Polaris/RX570 audit: PASS-with-risks. No static correctness blocker was found; correctness uses Vulkan-1.0-core-class paths with graceful fallback. Performance risks are integer-dot absence on gfx803, partial fp16 compute, and unverified Windows AMD support for `VK_EXT_external_memory_host`. Watch stderr for host-memory-import fallback messages. This is compile/hash/static evidence, not owner execution proof.
 
 ## 4. Download model and optional drafts
@@ -68,6 +78,19 @@ powershell -ExecutionPolicy Bypass -File .\download.ps1 `
   -ManifestAssetName manifest-nonextn.json `
   -ManifestSha256 d3dda2d5736f5cbf95c4d77545362f147a781cb216c7efa12db781858d632ffb
 ```
+
+After denseC has downloaded, the guarded interactive API server can be launched with the denseC-noNextn profile:
+
+```powershell
+cd E:\qwen4-boom-assistant\repo  # adjust to the qwen4-boom checkout
+powershell -ExecutionPolicy Bypass -File .\start.ps1 `
+  -ProfilePath .\runtime\boom_final\ready_profile_densec_nonextn.json `
+  -BuildDir E:\qwen4-boom-v134\runtime `
+  -WeightsRoot E:\qwen4-boom-nonextn-models `
+  -ExpertStreamPipeline -ExpertStreamParallelRead
+```
+
+This verifies the exact v13.4 binary/build-info and exact denseC/q8-mmproj hashes before starting. It serves the local OpenAI-compatible API with the guarded `--no-webui` default; use `-NoVision` only for text-only debugging. For a first low-memory run keep the default cache1024/context512 shape.
 
 Optional Sagittarius-A DFlash2 draft, pinned external source:
 

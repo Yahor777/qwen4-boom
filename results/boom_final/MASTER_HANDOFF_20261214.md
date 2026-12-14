@@ -16,6 +16,8 @@ Cloud Linux/T4/Vulkan measurements are mechanism diagnostics only. They are not 
 | v13.3 Windows zip | 22,251,867 | `5a4f13d2cfa5755d1c33b5a3f31a7932dbeaf6b057befc0dc8fc12b26834364a` | prior diagnostic binary |
 | v13.4 Windows zip | 22,226,537 | `991411f2d1b7a004ebd6986e5f25f75cb9c6f61123d96e7497d3c61f48942e66` | current diagnostic binary |
 | v13.4 inner `llama-server.exe` | see zip | `30728c5ddd7674b7d16a1ff9c933352f8e8bf5acb6f01e79cedd9e8ebf9d803a` | byte-verified CI output |
+| v13.4 prebuilt build-info sidecar | 1,984 | `ccbffe31b9c71724c698b49cd971b42de8249bb1caf47d83671f227cbe30db11` | additive release asset enabling `start.ps1` provenance validation |
+| denseC-noNextn interactive profile | 4,751 | `99408692daa3b7e02d02e724f23eafc956b978364e6e0432a489724115a4e5f3` | `runtime/boom_final/ready_profile_densec_nonextn.json`, guarded diagnostic launch profile |
 
 ## 2. New sprint model/draft artifacts
 
