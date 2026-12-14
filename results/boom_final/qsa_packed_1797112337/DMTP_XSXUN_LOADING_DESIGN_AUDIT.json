@@ -1,0 +1,18 @@
+{
+ "artifact": "DMTP_XSXUN_LOADING_DESIGN_AUDIT.json",
+ "scope": "minimal semantic changes to load xsxun DMTP GGUF format in v13 + simplified non-fused-MTP orchestration feasibility; design audit only. license constraint noted: IdioticRemi series is design-reference only, no verbatim copying",
+ "format_gap_semantics": {
+  "hc_split_tensors": "MINIMAL/RESOLVED-BY-PATTERN: qwen4exp loader already implements dual-mode hc wiring - create_merged falls back to separate hc_attn_down [8192,256] + hc_attn_inject [8192,4] when fused down_inject absent (qwen4exp.cpp:300-318). the xsxun split format is exactly the pre-existing fallback layout - porting this dual-mode pattern into the draft arch is mechanical, zero new semantics",
+  "hc_semantics_caution": "exact detail to preserve in draft port: fused path computes lo+inject in ONE matmul pre-silu and inject skips silu, split path computes inject as separate matmul on xn (qwen4exp.cpp:446-490) - numerically equivalent only if the converter trained with the matching layout; must follow xsxun layout semantics not assume interchangeability",
+  "mtp_prefix_tensors": "NEW tensor types needed: mtp_prefix_norm/down/up implementing E(T1) += W_up W_down RMSNorm(h_MTP) rank-256 without SiLU - ~3 tensor definitions + arch enum entries + one graph application site; no SiLU per README (differs from hc inject path)",
+  "metadata_keys": "dflash.mtp_t1_* and dflash.clip_mlp_output keys - loader additions trivial (pattern exists for other dflash keys)"
+ },
+ "non_fused_orchestration": {
+  "verdict": "FEASIBLE and recommended as first iteration: run the EXISTING integrated draft_mtp width-1 pass to produce T1 (its h_nextn rows already expose the MTP hidden via llama_get_embeddings_nextn machinery), then build the dflash block batch [A, T1, MASK x6] with the T1-row embedding overridden by E(T1)+residual, then run essentially the existing dflash2 block driver with consecutive-mask layout",
+  "mechanics_evidence": "per-row embedding override plumbing already exists in the dflash inject path (batch_inject/add_embd_row usage in process()); consecutive layout is a batch-construction variation not new machinery; verification path untouched",
+  "cost": "one extra small MTP decode pass per verify round - cheap relative to target verification; fusion (single joint graph) is a later optimization not a correctness requirement",
+  "simplification_note": "the shim can literally compose the existing draft_mtp and draft_dflash2 impls with a coordinator struct - the genuinely new code is: T1 capture + h_MTP row extraction + residual application + consecutive block layout, est 200-350 lines driver-only once arch tensors load"
+ },
+ "remaining_arch_gaps": "draft-side hc/gate/qknorm/mrope/swa/clip still needed per prior review - unchanged; this audit only de-risks the xsxun-specific format deltas",
+ "critical_probe_confound_ack": "adaptive-spec-on-by-default means prior width measurements were uncontrolled - fixed-width numbers pending; economics verdicts must wait for fixed-width data before implementation investment decision"
+}
