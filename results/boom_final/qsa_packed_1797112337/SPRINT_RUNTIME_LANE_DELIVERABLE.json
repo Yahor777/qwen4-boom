@@ -58,5 +58,25 @@
   "runtime/boom_final/fwhtkv/ - fwht validate harness + extraction + gates (production-reusable, qcap ingestion)",
   ".github/workflows/windows-v13-build.yml - permanent free-CI binary pipeline, canonical_ref parametric",
   "capture methodology: canonical v13 + capture-hook CPU build + sha-verified production GGUF - any future compression candidate can be real-gated in <1h"
- ]
+ ],
+ "fwht_mechanism_final": {
+  "status": "E2E-VALIDATED near-neutral at 4 bits on production weights (see FWHT_E2E_VALIDATION.json sha-prefix 5f13728d727877f5)",
+  "e2e_ppl_ctx1024_18chunks": {
+   "base": 9.592,
+   "fwht4": 9.615,
+   "fwht3": 9.7971
+  },
+  "validated_architecture": "indexer keys q8/uncompressed + attention K/V fwht4 rotated Lloyd-Max + recurrent state fp16",
+  "attention_kv_bytes_per_token_all_layers_fwht4": "10 attn layers x 2 kv heads x 256 dim x 2 (K+V) x (0.5B idx + scale overhead) ~= 5,360 B/token vs fp16 20,480 B/token = 3.8x reduction of attention KV traffic/capacity",
+  "portability": "Vulkan 1.0 core shader compiles to SPIR-V (fwht_attn_score.comp); no FWHT in hot loop; AVX2 trivially implementable",
+  "integration_cost_estimate_v13": "1-2 weeks: KV cache layout change (rotated compressed storage), query rotation at attention entry (one FWHT per head per token), Vulkan/CPU kernel wiring, concurrency/allocator integration - NOT started by design (traffic wall makes strict gates fail regardless)",
+  "honest_open_risks": [
+   "compounding at 128K-1M unmeasured",
+   "indexer q8 e2e untested jointly",
+   "no Vulkan execution evidence",
+   "selection-indexer q8 integration cost nonzero"
+  ]
+ },
+ "deliverable_status": "FINAL - includes e2e validation results",
+ "revision": 2
 }

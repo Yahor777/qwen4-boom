@@ -1,0 +1,81 @@
+# FWHT-KV e2e validation hook for canonical v13 qwen4exp.cpp (sprint 2026-12-14)
+# Apply INSIDE src/models/qwen4exp.cpp:
+#   1. insert the helper block below immediately before `static void qwen4exp_require_nonzero`
+#   2. insert the wiring block immediately before `ggml_build_forward_expand(gf, mctx_cur->cpy_k(ctx0, k_cur, k_idxs, il));`
+# Enable with env LLAMA_FWHT_KV_ROUNDTRIP=4 (or 3); disabled (exact passthrough) when unset.
+# Custom op is single-task CPU; validation-only (never for production perf).
+# --- helper block ---
+// FWHT-KV roundtrip validation hook (sprint e2e quality gate, CPU custom op).
+// Enabled by LLAMA_FWHT_KV_ROUNDTRIP=3|4 (bits). Quantize+dequantize attention
+// K/V vectors in place before cache write, emulating fwht-compressed storage.
+#include <cmath>
+static void fwht_vec(float * x, int n) {
+    for (int h = 1; h < n; h *= 2)
+        for (int i = 0; i < n; i += 2*h)
+            for (int j = i; j < i+h; j++) {
+                float aa = x[j], b = x[j+h];
+                x[j] = aa + b; x[j+h] = aa - b;
+            }
+    float sc = 1.0f/sqrtf((float)n);
+    for (int i = 0; i < n; i++) x[i] *= sc;
+}
+static const float FWHT_LM3[8]  = {-2.15194570f,-1.34390928f,-0.75600528f,-0.24509418f,0.24509418f,0.75600528f,1.34390928f,2.15194570f};
+static const float FWHT_LM4[16] = {-2.73257611f,-2.06900201f,-1.61803086f,-1.25621657f,-0.94232780f,-0.65674936f,-0.38804214f,-0.12839293f,0.12839293f,0.38804214f,0.65674936f,0.94232780f,1.25621657f,1.61803086f,2.06900201f,2.73257611f};
+
+static int fwht_roundtrip_bits() {
+    static int bits = -1;
+    if (bits < 0) {
+        const char * e = getenv("LLAMA_FWHT_KV_ROUNDTRIP");
+        bits = e != nullptr ? atoi(e) : 0;
+        if (bits != 3 && bits != 4) bits = 0;
+    }
+    return bits;
+}
+
+static void fwht_roundtrip_op(struct ggml_tensor * dst, const struct ggml_tensor * a, int ith, int nth, void * userdata) {
+    (void) userdata;
+    if (ith != 0) return;
+    const int bits = fwht_roundtrip_bits();
+    if (bits == 0) return;
+    if (a->type != GGML_TYPE_F32) return;
+    const int64_t dim = a->ne[0];
+    if (dim % 128 != 0 || dim > 4096 || a->nb[0] != sizeof(float)) return;
+    if (dst == nullptr || dst->data == nullptr) return;
+    const float * cbq = bits == 3 ? FWHT_LM3 : FWHT_LM4;
+    const int ncb = bits == 3 ? 8 : 16;
+    const int64_t nv = a->ne[1] * a->ne[2] * a->ne[3];
+    std::vector<float> rot(128), tmp(128);
+    for (int64_t v = 0; v < nv; v++) {
+        int64_t i1 = v % a->ne[1];
+        int64_t i2 = (v / a->ne[1]) % a->ne[2];
+        int64_t i3 = v / (a->ne[1] * a->ne[2]);
+        const float * src = (const float *)((const char *)a->data + i1*a->nb[1] + i2*a->nb[2] + i3*a->nb[3]);
+        float * out = (float *)((char *)dst->data + i1*dst->nb[1] + i2*dst->nb[2] + i3*dst->nb[3]);
+        if (dst->nb[0] != sizeof(float)) return;
+        for (int blk = 0; blk < dim/128; blk++) {
+            const float * x = src + blk*128;
+            float * o = out + blk*128;
+            for (int i = 0; i < 128; i++) rot[i] = x[i];
+            fwht_vec(rot.data(), 128);
+            double n2 = 0;
+            for (int i = 0; i < 128; i++) n2 += (double)rot[i]*rot[i];
+            float scale = sqrtf((float)n2)/sqrtf(128.0f) + 1e-12f;
+            for (int i = 0; i < 128; i++) {
+                float z = rot[i]/scale;
+                int best = 0; float bd = 1e30f;
+                for (int c = 0; c < ncb; c++) { float d = fabsf(z - cbq[c]); if (d < bd) { bd = d; best = c; } }
+                tmp[i] = cbq[best]*scale;
+            }
+            fwht_vec(tmp.data(), 128);
+            for (int i = 0; i < 128; i++) o[i] = tmp[i];
+        }
+    }
+}
+
+--- wiring block ---
+        if (fwht_roundtrip_bits() != 0) {
+            k_cur = ggml_map_custom1(ctx0, k_cur, fwht_roundtrip_op, 1, nullptr);
+            v_cur = ggml_map_custom1(ctx0, v_cur, fwht_roundtrip_op, 1, nullptr);
+            ggml_build_forward_expand(gf, k_cur);
+            ggml_build_forward_expand(gf, v_cur);
+        }
