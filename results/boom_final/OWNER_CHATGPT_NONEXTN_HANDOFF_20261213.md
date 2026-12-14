@@ -116,6 +116,48 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
 
 Only after both cache1024/800 MB/s runs finish within guard limits, repeat the same pair with `--io-max-bps 1400000000` and distinct output filenames. Do not run unbounded 1800-second jobs. Do not test cache2048 until cache1024 memory/headroom is proven.
 
+## cache2048 next step now justified by owner cache1024 headroom
+
+Owner cache1024 measurement already provides the required headroom proof for one bounded cache2048 step: measured device delta `2,969,415,680B` (`2.765GiB`). A 1024MiB larger expert cache adds exactly `1,073,741,824B` of device-resident cache capacity, projecting about `4,043,157,504B` (`3.765GiB`) before other variation. This is `2,399,293,440B` (`2.234GiB`) below the `6GiB` model-VRAM cap. This arithmetic does not prove Windows driver behavior, vision, long context, or concurrency; it only justifies the next short single-request diagnostic.
+
+Use the same environment variables and settings as cache1024. Run candidate first, then fallback, each bounded to 3 prompts x 1 repeat x 64 tokens at 800MB/s. Stop if the guard trips, process VRAM exceeds expectation materially, generation is broken, or physical disk pacing exceeds the cap.
+
+Candidate cache2048:
+
+```powershell
+python .\runtime\boom_final\tools\windows_server_benchmark.py `
+  --server-exe E:\qwen4-boom-llama.cpp-build-v13\bin\Release\llama-server.exe `
+  --model E:\qwen4-boom-nonextn-models\Qwen4-Boom-denseC-splithead-noNextn.gguf `
+  --output E:\qwen4-boom-assistant\nonextn-ab\candidate_cache2048_800.json `
+  --port 9971 --threads 4 --affinity 0,1,2,3 --context 512 `
+  --max-tokens 64 --repeats 1 --gpu-layers 99 `
+  --moe-cache-mib 2048 --moe-cache-cpu-share 0.0 `
+  --load-mode dio --stream-experts --batch 2 --micro-batch 2 `
+  --cache-type-k q8_0 --cache-type-v f16 `
+  --io-max-bps 800000000 --io-stage-bytes 8388608 `
+  --io-rate-ledger E:\qwen4-boom-assistant\nonextn-ab\candidate_cache2048_800.io.json `
+  --request-timeout 420
+```
+
+Fallback cache2048 control:
+
+```powershell
+python .\runtime\boom_final\tools\windows_server_benchmark.py `
+  --server-exe E:\qwen4-boom-llama.cpp-build-v13\bin\Release\llama-server.exe `
+  --model E:\qwen4-boom-models\Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf `
+  --output E:\qwen4-boom-assistant\nonextn-ab\fallback_cache2048_800.json `
+  --port 9971 --threads 4 --affinity 0,1,2,3 --context 512 `
+  --max-tokens 64 --repeats 1 --gpu-layers 99 `
+  --moe-cache-mib 2048 --moe-cache-cpu-share 0.0 `
+  --load-mode dio --stream-experts --batch 2 --micro-batch 2 `
+  --cache-type-k q8_0 --cache-type-v f16 `
+  --io-max-bps 800000000 --io-stage-bytes 8388608 `
+  --io-rate-ledger E:\qwen4-boom-assistant\nonextn-ab\fallback_cache2048_800.io.json `
+  --request-timeout 420
+```
+
+Decision rule: cache2048 is useful only if accepted end-to-end/decode speed improves or stays equal while bytes/output falls or stays equal, with exact same prompt outputs and guard-compliant memory. If it is neutral/worse, keep cache1024 as the owner baseline. Do not jump to cache3072/3584 unless cache2048 passes and measured VRAM still has clear headroom; cache3072/3584 are primarily relevant to the optional integrated-MTP arm and vision-inclusive memory must be measured separately.
+
 KV note from the quality oracle: q8_0K/f16V is quality-neutral in the bounded teacher-forced comparison and remains the recommended first owner diagnostic. q8_0/q8_0 saves about47% attention KV bytes versus f16/f16 but has a minor Polish-tail quality caveat and does not solve strict128K memory arithmetic; treat it only as a later memory-gated experimental arm, not the first A/B.
 
 
