@@ -1,0 +1,157 @@
+{
+ "artifact": "DEC14_TABLEFREE_OWNERSHAPE_ECON",
+ "created_utc": "2026-12-14T09:10:14.856760Z",
+ "lane": "sprint — TableFree owner-shape runtime/traffic economics (coordinator assignment 09:25)",
+ "environment": {
+  "warning": "cloud Linux/T4 Vulkan — NOT RX570 evidence; cross-machine comparison to coordinator control is indicative only, machine-controlled fallback comparison included",
+  "runtime": "exact v13 chain (59b716523+canonical+rollup-v13), Vulkan strongest documented exact controls",
+  "cgroup": "memory.max 3221225472 (3GiB) simulating owner memory pressure; process placed in cgroup before load so all page-ins charged",
+  "disk": "cloud NVMe, drop_caches before pressure runs"
+ },
+ "shape": {
+  "threads": 2,
+  "b": 2,
+  "ub": 2,
+  "cache_k": "q8_0",
+  "cache_v": "f16",
+  "spec": "none (MTP tensors present, unused)",
+  "ngl": 17,
+  "model_sha256": "840186e806863f2d87a79c09ab6dba44976e35d8f3bc1677cb15e3a72d4b3be6"
+ },
+ "results": {
+  "tablefree_c4096_pressure": {
+   "tag": "tf_c4096_pressure",
+   "pid": 6527,
+   "e2e_s": 630.014,
+   "completion_tokens": 256,
+   "e2e_tok_s": 0.40634,
+   "server_predicted_per_second": 0.43680181202247037,
+   "server_prompt_per_second": 0.6276195677497468,
+   "timings": {
+    "cache_n": 13,
+    "prompt_n": 29,
+    "prompt_ms": 46206.335,
+    "prompt_per_token_ms": 1593.3218965517242,
+    "prompt_per_second": 0.6276195677497468,
+    "predicted_n": 256,
+    "predicted_ms": 583788.787,
+    "predicted_per_token_ms": 2289.367792156863,
+    "predicted_per_second": 0.43680181202247037
+   },
+   "process_read_bytes": 646681919488,
+   "majflt_delta": 341657,
+   "majflt_bytes": 1399427072,
+   "majflt_mb_per_accepted": 5.466512,
+   "read_mb_per_accepted": 2526.101248,
+   "VmRSS_kb": 2316984,
+   "VmHWM_kb": 3527712,
+   "vram_mib": 5786
+  },
+  "tablefree_c1024_pressure": {
+   "tag": "tf_c1024_pressure",
+   "pid": 8107,
+   "e2e_s": 334.225,
+   "completion_tokens": 128,
+   "e2e_tok_s": 0.382976,
+   "server_predicted_per_second": 0.44302854691419224,
+   "server_prompt_per_second": 0.6099331654166297,
+   "timings": {
+    "cache_n": 13,
+    "prompt_n": 29,
+    "prompt_ms": 47546.193,
+    "prompt_per_token_ms": 1639.5238965517242,
+    "prompt_per_second": 0.6099331654166297,
+    "predicted_n": 128,
+    "predicted_ms": 286663.243,
+    "predicted_per_token_ms": 2257.1908897637795,
+    "predicted_per_second": 0.44302854691419224
+   },
+   "process_read_bytes": 343019515904,
+   "majflt_delta": 183250,
+   "majflt_bytes": 750592000,
+   "majflt_mb_per_accepted": 5.864,
+   "read_mb_per_accepted": 2679.839968,
+   "VmRSS_kb": 2216060,
+   "VmHWM_kb": 3526476,
+   "vram_mib": 5763
+  },
+  "tablefree_c4096_warm_no_pressure": {
+   "server_predicted_per_second": 3.9765,
+   "note": "measured before pressure enforcement; upper bound only, unreachable on owner machine"
+  },
+  "fallback_c1024_pressure_machine_controlled": {
+   "tag": "fb_c1024_pressure",
+   "pid": 9749,
+   "e2e_s": 176.259,
+   "completion_tokens": 128,
+   "e2e_tok_s": 0.726203,
+   "server_predicted_per_second": 0.893113109174695,
+   "server_prompt_per_second": 0.8520231215571104,
+   "timings": {
+    "cache_n": 13,
+    "prompt_n": 29,
+    "prompt_ms": 34036.635,
+    "prompt_per_token_ms": 1173.6770689655173,
+    "prompt_per_second": 0.8520231215571104,
+    "predicted_n": 128,
+    "predicted_ms": 142199.234,
+    "predicted_per_token_ms": 1119.6790078740157,
+    "predicted_per_second": 0.893113109174695
+   },
+   "process_read_bytes": 159238488064,
+   "majflt_delta": 116911,
+   "majflt_bytes": 478867456,
+   "majflt_mb_per_accepted": 3.741152,
+   "read_mb_per_accepted": 1244.050688,
+   "VmRSS_kb": 2259572,
+   "VmHWM_kb": 3449184,
+   "vram_mib": 6492
+  },
+  "vision_memory": {
+   "vision_memory": {
+    "VmRSS_before_kb": 2227492,
+    "VmRSS_after_kb": 2282648,
+    "VmHWM_kb": 3497624,
+    "vram_before_mib": 6873,
+    "vram_after_mib": 6889,
+    "answer": "Red",
+    "cgroup_limit_bytes": 3221225472
+   }
+  }
+ },
+ "analysis": {
+  "streaming_catastrophe": "TableFree under 3GiB memory pressure: 2526-2680 MB process-read per accepted token, decode collapse 3.98->0.44 tok/s. SSD saturated ~1.03GB/s sustained during decode. At owner SSD budget 14MB/accepted this is ~180x over budget; even ideal single-pass streaming (~1.47GB/token for 3.5B active q3 params) is 105x over budget. STRICT SSD GATE FAILS STRUCTURALLY — full 256-expert routing reads too many distinct expert bytes per token with near-zero cross-token cache reuse at 3GiB.",
+  "machine_controlled_comparison": {
+   "tablefree": {
+    "decode_tps": 0.443,
+    "read_mb_per_accepted": 2680
+   },
+   "fallback_hybrid": {
+    "decode_tps": 0.893,
+    "read_mb_per_accepted": 1244
+   },
+   "note": "same machine/shape/cgroup: fallback 2.0x faster decode AND 2.15x less streaming than TableFree. TableFree full-density expert routing is fundamentally worse for memory-constrained streaming than pruned/quantized fallback despite smaller package."
+  },
+  "cache1024_vs_4096": "no meaningful difference (0.443 vs 0.437 tps, 2680 vs 2526 MB/token) — KV cache size irrelevant, streaming dominated by expert bytes",
+  "vision": "mmproj-BF16 loads and answers correctly ('Red'); adds ~1.1GiB VRAM at ngl17 (6889 MiB total — over 6GiB owner gate at this offload; owner must reduce ngl further, worsening streaming); RSS vision encode +55MB transient",
+  "vs_denseC_control": {
+   "denseC_noNextn_coordinator_control": "decode 6.999458 tok/s, process-read 80.387MB/accepted, VRAM 5644MiB cache4096",
+   "caveat": "coordinator control measured in different session/machine — but 33x streaming gap and 16x decode gap far exceed plausible machine variance; denseC pruned architecture fundamentally streaming-friendlier"
+  }
+ },
+ "verdict": {
+  "replace_denseC_noNextn_as_practical_owner_diagnostic": "NO — decisive. denseC-noNextn remains primary practical diagnostic: 80MB/accepted vs 2526-2680 (31-33x better streaming), ~7 vs 0.44-3.98 tok/s. TableFree's smaller package (16.42 vs 19.51e9) does not compensate catastrophic runtime economics on memory-constrained owner hardware.",
+  "noNextn_stripping_tablefree": "UNNECESSARY — package already passes 20e9 cap with 3.58e9 headroom; MTP tensors cost ~1-2% package and are inert at runtime when speculation disabled; stripping adds surgery risk for negligible gain",
+  "tablefree_niche": "package-compliant offline archival + vision-capable quality-equivalent weights for memory-unconstrained environments; quality reproduction stands (PPL/generation/vision/trivia all equivalent-to-fallback)",
+  "strict_gates": "unchanged structural conclusion: 100 tok/s impossible by 25-225x at owner shape for ANY full-expert-density artifact; streaming gate impossible by >100x without pruning"
+ },
+ "exact_commands": [
+  "llama-server -m wolle-one-checkpoint-Q3_K_XL.gguf --port 8080 -c {1024,4096} -t 2 -b 2 -ub 2 -ngl 17 --cache-type-k q8_0 --cache-type-v f16 (in cgroup memory.max=3221225472, GGML_VK_BATCH_INVARIANT_MM=1 GGML_VK_FORCE_MUL_MAT_VEC_ID=1 GGML_VK_FA_FIXED_SPLIT_K=4)"
+ ],
+ "measurement_limitations": [
+  "T4 not RX570",
+  "read_bytes counts block-layer reads incl mmap readahead amplification (realistic, owner similar)",
+  "single seed single prompt shape",
+  "cross-machine denseC control comparison caveat"
+ ]
+}
