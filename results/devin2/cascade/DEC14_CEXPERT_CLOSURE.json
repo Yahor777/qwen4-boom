@@ -42,6 +42,7 @@
   "4. structural inadequacy confirmed as pre-caveated: elementwise input scaling cannot emulate additive contributions of dropped experts through nonlinear SwiGLU"
  ],
  "scope_of_closure": "closes cheap posthoc/vector-only compressed-experts use AND the static foldable approximation for Qwen4-class uniform-routing MoE; does NOT close full-SFT end-to-end adaptation family (paper results likely include full-model SFT \u2014 provenance caveat), which is outside bounded budget and quality-changing regardless",
- "byte_math_note": "even had quality passed, byte saving is bounded by aux expert drop: aux mass ~38% at k4 means most traffic remains \u2014 combined with ce vector storage 90MiB fp16 package cost, ROI was marginal even in the success case",
- "status": "FINAL \u2014 lane closed, no downstream run, no runtime implementation"
+ "byte_math_note": "CORRECTED \u2014 see byte_math_correction",
+ "status": "FINAL \u2014 lane closed, no downstream run, no runtime implementation",
+ "byte_math_correction": "coordinator correction for the record: byte traffic does NOT scale with routing mass \u2014 full expert slices cost per-expert bytes independent of weight; k4 halves full-expert demand before cache effects (owner trace: full top8 176MB/token -> k4 60MB at cache1024 with vector capacity charged). ROI would NOT have been marginal on traffic; quality was the sole decisive killer"
 }
