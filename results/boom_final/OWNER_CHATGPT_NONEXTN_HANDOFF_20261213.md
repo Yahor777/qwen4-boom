@@ -79,6 +79,8 @@ $env:LLAMA_SERVER_SPEC_ADAPTIVE='0'
 
 Run candidate and fallback with identical settings. No MTP flag. No vision in this first test. Bounded: 3 prompts x 1 repeat x 64 tokens, timeout 420 seconds.
 
+Before every invocation verify that no stale server remains: `Get-Process llama-server -ErrorAction SilentlyContinue` must be empty. Do not kill an unrelated owner process; if a benchmark child remains, stop that exact process before measuring. `/health` does not identify which model is loaded, so a stale server can silently invalidate the A/B. Ports below are distinct per invocation.
+
 Candidate:
 
 ```powershell
@@ -104,7 +106,7 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
   --server-exe E:\qwen4-boom-llama.cpp-build-v13\bin\Release\llama-server.exe `
   --model E:\qwen4-boom-models\Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf `
   --output E:\qwen4-boom-assistant\nonextn-ab\fallback_cache1024_800.json `
-  --port 9971 --threads 4 --affinity 0,1,2,3 --context 512 `
+  --port 9972 --threads 4 --affinity 0,1,2,3 --context 512 `
   --max-tokens 64 --repeats 1 --gpu-layers 99 `
   --moe-cache-mib 1024 --moe-cache-cpu-share 0.0 `
   --load-mode dio --stream-experts --batch 2 --micro-batch 2 `
@@ -129,7 +131,7 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
   --server-exe E:\qwen4-boom-llama.cpp-build-v13\bin\Release\llama-server.exe `
   --model E:\qwen4-boom-nonextn-models\Qwen4-Boom-denseC-splithead-noNextn.gguf `
   --output E:\qwen4-boom-assistant\nonextn-ab\candidate_cache2048_800.json `
-  --port 9971 --threads 4 --affinity 0,1,2,3 --context 512 `
+  --port 9973 --threads 4 --affinity 0,1,2,3 --context 512 `
   --max-tokens 64 --repeats 1 --gpu-layers 99 `
   --moe-cache-mib 2048 --moe-cache-cpu-share 0.0 `
   --load-mode dio --stream-experts --batch 2 --micro-batch 2 `
@@ -146,7 +148,7 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
   --server-exe E:\qwen4-boom-llama.cpp-build-v13\bin\Release\llama-server.exe `
   --model E:\qwen4-boom-models\Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf `
   --output E:\qwen4-boom-assistant\nonextn-ab\fallback_cache2048_800.json `
-  --port 9971 --threads 4 --affinity 0,1,2,3 --context 512 `
+  --port 9974 --threads 4 --affinity 0,1,2,3 --context 512 `
   --max-tokens 64 --repeats 1 --gpu-layers 99 `
   --moe-cache-mib 2048 --moe-cache-cpu-share 0.0 `
   --load-mode dio --stream-experts --batch 2 --micro-batch 2 `
