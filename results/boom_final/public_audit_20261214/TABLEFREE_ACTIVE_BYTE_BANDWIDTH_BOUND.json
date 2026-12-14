@@ -5,12 +5,13 @@
   "method": "tensor-exact GGUF byte accounting. Excludes token embedding lookup table because one row is read per token; includes output projection, attention/recurrent/router/shared expert matrices, and 8 routed experts per layer for 40 layers. Norms/biases included but small. This is logical compressed-weight bytes touched per independent autoregressive token before KV/runtime overhead.",
   "logical_weight_bytes_per_token": {
     "routed_experts_8x40": 392822784,
-    "nonexpert_trunk_and_output_excluding_embedding_table": 2130171392,
-    "total_estimate": 2522994176
+    "nonexpert_trunk_and_output_excluding_embedding_table": 2130346496,
+    "total_estimate": 2523169280
   },
   "rx570_theoretical_bandwidth_bytes_per_second": 224000000000,
-  "ideal_zero_overhead_single_token_bandwidth_ceiling_tok_s": 88.79,
+  "ideal_zero_overhead_single_token_bandwidth_ceiling_tok_s": 88.78,
   "strict_target_tok_s": 100,
   "boundary": "This is an optimistic bandwidth-only ceiling for one-token-at-a-time exact decoding. It ignores dequantization compute, KV traffic, runtime overhead, imperfect memory efficiency, vision, and concurrency. Speculative width does not solve it unless accepted length nearly equals verification width because verification cost grows with width. Therefore strict 100tok/s is not credibly reachable for full Qwen4 active-density on RX570 merely through scheduling/cache improvements.",
-  "implication": "REAP66 reduces resident/package bytes and can eliminate streaming, but does not reduce per-token active expert bytes or nonexpert bytes; it is a best-practical speed/memory experiment, not a strict 100tok/s solution. Lower active-weight bytes require lower-bit active weights or reduced active architecture, with quality risk."
+  "implication": "REAP66 reduces resident/package bytes and can eliminate streaming, but does not reduce per-token active expert bytes or nonexpert bytes; it is a best-practical speed/memory experiment, not a strict 100tok/s solution. Lower active-weight bytes require lower-bit active weights or reduced active architecture, with quality risk.",
+  "correction": "nonexpert byte total corrected by 175,104B at integration audit: active nonexpert tensor total 2,547,524,096 minus token embedding table 417,177,600 = 2,130,346,496B. Conclusion unchanged."
 }
