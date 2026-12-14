@@ -1,0 +1,51 @@
+{
+ "artifact": "STREAM_PIPELINE_WINDOWS_PRODUCTION_AUDIT.json",
+ "scope": "static correctness/production-suitability audit of expert-stream pinned/pipeline/parallel-read for Windows Vulkan/RX570 canonical-default decision; no new measurements",
+ "findings": [
+  {
+   "area": "silent pinned fallback",
+   "verdict": "FAIL-RISK",
+   "detail": "ggml_backend_vk_host_buffer_type_alloc_buffer silently falls back to a plain CPU buffer when pinned allocation fails (ggml-vulkan.cpp:15276-15284). moe-cache checks only non-null base - an unpinned stage passes startup unnoticed, degrading the zero-copy design to staging+memcpy paths with no signal. on Windows WDDM pinned allocation failure is a REAL scenario (page-lock cost/limits under memory pressure). minimal safety patch: after alloc, verify buffer buft is the vk host buft (or compare free_buffer identity) and fail-closed when LLAMA_BOOM direct-io fail-closed semantics are on - ~10 lines",
+   "severity": "high for canonical default, benign for opt-in diagnostic"
+  },
+  {
+   "area": "event lifetime/reuse",
+   "verdict": "PASS",
+   "detail": "events recorded after each upload on the backend, sync_stream_stage_for_reuse waits before rewriting a stage, destructor drains all events before freeing; reuse window correct because upload source (stage) is never rewritten before its event completes. depth-scaling patch preserves invariant via same per-stage events"
+  },
+  {
+   "area": "vulkan async tensor_set semantics",
+   "verdict": "PASS-with-note",
+   "detail": "set_tensor_2d_async writes either direct from pinned importable host memory or through sync staging buffer + copyBuffer - both order-correct in queue; the staging fallback memcpy happens on the submitting thread inside ensure_sync path, correct but synchronous - consistent with the pinned-degradation finding above"
+  },
+  {
+   "area": "direct-io alignment windows",
+   "verdict": "PASS",
+   "detail": "FILE_FLAG_NO_BUFFERING path exists in llama-mmap.cpp with read_alignment reporting; read plan aligns offsets/sizes/buffer pointers to the file alignment within the stage; Vulkan pinned base alignment (minMemoryMapAlignment) plus in-buffer aligned offset arithmetic covers sector alignment - logic verified in prepare_streamed_expert_read_pinned"
+  },
+  {
+   "area": "pinned memory accounting",
+   "verdict": "PASS-with-note",
+   "detail": "stage buffers count as host RAM attributable (pinned Vulkan allocations are host memory): 4x1MiB default pipeline, depth8 worst case 8x stage. stage default 1MiB BUT production expert ~1.35MB means LLAMA_BOOM_EXPERT_STREAM_STAGE_BYTES must be set explicitly or startup fail-closes (good failure mode, but canonical default must ship correct stage sizing guidance); total pinned footprint stays single-digit MB - negligible against 2GiB"
+  },
+  {
+   "area": "wddm behavior",
+   "verdict": "CAUTION",
+   "detail": "WDDM page-locked host allocations are expensive and can fail under memory pressure or fragmentation; amounts here are small (few MB) so risk is low, but the silent-fallback finding is exactly the failure mode that would hide it. no evidence of WDDM-specific functional incorrectness in the Vulkan pinned path itself"
+  },
+  {
+   "area": "helper thread affinity/2-core",
+   "verdict": "PASS-with-note",
+   "detail": "helper threads inherit process affinity and share the 2 cores; io-wait dominated, helper cpu ns tracked in stats; depth4 falsified on other grounds (event sync amplification) so canonical depth stays 2 - no attribution concern at depth2"
+  },
+  {
+   "area": "failure fallbacks",
+   "verdict": "FAIL-RISK-for-canonical",
+   "detail": "read/copy errors propagate to GGML_ABORT - process death rather than degradation to non-streamed operation. acceptable for opt-in diagnostic, not for canonical owner default. minimal hardening: not trivial since experts are external-only weights (no fallback compute path exists without the stream) - so abort IS the correct failure semantics; the real canonical-readiness requirement is error diagnosability (which file/offset/expert), currently partially present in error strings"
+  }
+ ],
+ "overall": "functionally correct design with PASS on core invariants; TWO concrete gaps before canonical-default consideration: (1) silent pinned fallback needs a ~10-line verify-and-fail-closed patch, (2) canonical stage-size default/documentation must match production expert size. everything else is Windows-cautious-but-sound. recommend: implement only the pinned-verification micro-patch, keep opt-in until owner-hardware smoke validates WDDM behavior",
+ "minimal_patch_recommendation": {
+  "pinned_verify": "in the stage allocation loop: after alloc, confirm the returned buffer is actually backed by the vk host buft (e.g. buffer->buft == host_buft and not the cpu fallback); if not, treat as allocation failure under existing fail-closed rules. ~10 lines, zero runtime cost, exactness-neutral"
+ }
+}
