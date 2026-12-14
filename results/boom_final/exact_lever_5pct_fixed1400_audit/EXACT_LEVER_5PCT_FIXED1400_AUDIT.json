@@ -1,0 +1,92 @@
+{
+  "schema": "qwen4boom.exact-lever-5pct-fixed1400-audit.v1",
+  "status": "LANE_CLOSED__NO_REMAINING_EXACT_LEVER_PLAUSIBLY_EXCEEDS_5_PERCENT_E2E_AT_FIXED_1400MBPS",
+  "method": "existing measurements/artifacts only; no new probes, no implementation",
+  "fixed1400_reference": {
+    "integrated_nospec_paced1400": {
+      "decode_tps": 7.213426169794184,
+      "end_to_end_tps": 5.231977270284359,
+      "decode_ms_per_output": 138.63037847222222,
+      "end_to_end_ms_per_output": 191.13232881947323,
+      "raw_sha256": "f06b7d756d5915dd35091addaae752eaf8d9427409d2d36069b69e5e33fd7507",
+      "five_percent_of_end_to_end_ms": 9.556616440973661,
+      "five_percent_of_decode_ms": 6.931518923611112
+    },
+    "densec_nonextn_nospec_paced1400": {
+      "decode_tps": 6.910886517964225,
+      "end_to_end_tps": 4.9461364919408055,
+      "decode_ms_per_output": 144.69923611111113,
+      "end_to_end_ms_per_output": 202.17800330205037,
+      "raw_sha256": "fec3d57fb7cf7ff9e38d195a2635d72d088033fce29ba0241b21a16950db23f2",
+      "five_percent_of_end_to_end_ms": 10.108900165102519,
+      "five_percent_of_decode_ms": 7.234961805555557
+    }
+  },
+  "required_ms_per_output_for_5pct_e2e": {
+    "using_densec_nonextn_paced_reference": 10.108900165102519,
+    "using_integrated_nospec_paced_reference": 9.556616440973661,
+    "minimum_across_references": 9.556616440973661,
+    "decode_side_reference_minimum": 6.931518923611112
+  },
+  "levers": [
+    {
+      "lever": "parallel-read over canonical pipeline",
+      "measured_evidence": "fixed1.4GB/s cache3584 exact control: decode 1.061855x, end-to-end 1.084785x, bytes exactly unchanged",
+      "max_plausible_e2e_gain_pct": 8.4785,
+      "classification": "PROVEN_GT_5_PERCENT_BUT_ALREADY_CANONICAL_NOT_REMAINING_UPSIDE"
+    },
+    {
+      "lever": "integrated MTP width1",
+      "measured_evidence": "paced cache4096 decode ratio 0.942354, end-to-end ratio 0.913548, bytes/accepted ratio 1.039317",
+      "max_plausible_e2e_gain_pct": -8.6452,
+      "classification": "FAIL_NEGATIVE_UNDER_CAP"
+    },
+    {
+      "lever": "async host-tier",
+      "measured_evidence": "cache1024 fixed1.4GB/s end-to-end 0.999302x with CPU 1.851x; cache3584 integrated MTP end-to-end 0.967938x, zero hits, bytes unchanged, CPU 1.583x",
+      "max_plausible_e2e_gain_pct": 0.0,
+      "classification": "FAIL_CLOSED_MEASURED"
+    },
+    {
+      "lever": "v14 HC/GDN exact fusion",
+      "measured_evidence": "exact/bytes/RAM/VRAM pass, but adjacent reverse control v14/v13 decode 0.9910x and cache4096 e2e ratio 1.00188x; prior direct fusion estimate 0.365 ms/accepted, optimistic diagnostic 0.566 ms/accepted",
+      "max_ms_per_output": 0.566,
+      "max_plausible_e2e_gain_pct": 0.27995132544384954,
+      "classification": "EXACT_BUT_SPEED_UNPROVEN_FAR_BELOW_5_PERCENT"
+    },
+    {
+      "lever": "matmul scan/kernel-layout optimization",
+      "measured_evidence": "existing roofline upper envelope 3.993055595 ms/accepted output if 200GiB/s attained; implementation not started and upside is an upper envelope, not measured",
+      "max_ms_per_output": 3.993055595,
+      "max_plausible_e2e_gain_pct": 1.9750197992777907,
+      "classification": "THEORETICAL_UPPER_ENVELOPE_BELOW_5_PERCENT"
+    },
+    {
+      "lever": "additional I/O scheduling/read-depth/stage-size",
+      "measured_evidence": "read-depth4 exact but slower; scheduling lane closed after canonical pipeline+parallel, with no additional exact scheduling win >10% and no distinct stage-size evidence",
+      "max_plausible_e2e_gain_pct": 0.0,
+      "classification": "CLOSED_NO_REMAINING_MEASURED_UPSIDE"
+    },
+    {
+      "lever": "QSA long-context gather/layout redesign",
+      "measured_evidence": "attention GET_ROWS aggregate 1.006720 ms/token at ctx32k is a cost upper envelope, not measured elimination; short owner shape lower",
+      "max_ms_per_output": 1.00672,
+      "max_plausible_e2e_gain_pct": 0.4979374529166648,
+      "classification": "UNPROVEN_AND_BELOW_5_PERCENT"
+    },
+    {
+      "lever": "compressed/predictive experts",
+      "measured_evidence": "audit valid only as first-order sensitivity, not exact replay or strict ceiling; implementation explicitly out of scope/forbidden in this lane",
+      "max_plausible_e2e_gain_pct": null,
+      "classification": "NOT_AN_EXACT_VALIDATED_LEVER"
+    },
+    {
+      "lever": "denseC noNextn packaging itself",
+      "measured_evidence": "removes unused NextN package bytes but per-row process-read bytes are exactly identical in unpaced/paced nospec controls",
+      "max_plausible_e2e_gain_pct": 0.0,
+      "classification": "PACKAGE_HYGIENE_NOT_THROUGHPUT_LEVER"
+    }
+  ],
+  "bottom_line": "The only measured exact >5% end-to-end lever at fixed1.4GB/s is parallel-read over pipeline-off, but canonical production already enables pipeline+parallel-read, so it is not remaining upside. Every remaining exact candidate is measured neutral/negative or has an upper envelope below the 5% end-to-end threshold. Byte-dominance means further large wins must reduce exact per-output bytes, but compressed/predictive expert mechanisms are not exact-validated and are outside this lane. Therefore implementation is correctly held and the speed-lever lane is closed pending a byte-exact model/traffic innovation.",
+  "boundary": "Linux/T4 diagnostics and fixed1.4GB/s owner-shaped proxy only; not RX570/Windows proof. End-to-end thresholds use prompt+decode wall time; even using the smaller decode-only 5% threshold does not change the conclusion."
+}
