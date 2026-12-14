@@ -67,7 +67,7 @@ def validate_shapes(layer, z, rank):
             raise ValueError(f"layer {layer} {key} contains non-finite values")
 
 
-def add_pair(writer, prefix, a_native, b_native):
+def add_pair(writer, prefix, a_native, b_native, dtype):
     """Add one pair in llama.cpp's GGUF LoRA layout.
 
     a_native is (experts, rank, input); GGUFWriter reverses numpy dimensions,
@@ -75,8 +75,9 @@ def add_pair(writer, prefix, a_native, b_native):
     b_native is (experts, rank, output); transpose the last two numpy axes so
     GGUFWriter produces GGUF ne=[rank, output, experts].
     """
-    a = np.ascontiguousarray(a_native, dtype="<f4")
-    b = np.ascontiguousarray(np.transpose(b_native, (0, 2, 1)), dtype="<f4")
+    npdtype = "<f2" if dtype == "f16" else "<f4"
+    a = np.ascontiguousarray(a_native, dtype=npdtype)
+    b = np.ascontiguousarray(np.transpose(b_native, (0, 2, 1)), dtype=npdtype)
     writer.add_tensor(prefix + ".lora_a", a)
     writer.add_tensor(prefix + ".lora_b", b)
 
@@ -91,6 +92,7 @@ def main(argv=None):
     ap.add_argument("--file-template", default="prooffit_L{layer}_lora.pt")
     ap.add_argument("--allow-missing", action="store_true", default=True)
     ap.add_argument("--require-all", action="store_true")
+    ap.add_argument("--dtype", choices=["f32", "f16"], default="f32")
     ap.add_argument("--json-out")
     args = ap.parse_args(argv)
 
@@ -127,9 +129,9 @@ def main(argv=None):
     tensor_count = 0
     for layer in sorted(loaded):
         z = loaded[layer]
-        add_pair(writer, f"blk.{layer}.ffn_down_exps.weight", z["Ad"], z["Bd"])
-        add_pair(writer, f"blk.{layer}.ffn_gate_exps.weight", z["Ag"], z["Bg"])
-        add_pair(writer, f"blk.{layer}.ffn_up_exps.weight", z["Au"], z["Bu"])
+        add_pair(writer, f"blk.{layer}.ffn_down_exps.weight", z["Ad"], z["Bd"], args.dtype)
+        add_pair(writer, f"blk.{layer}.ffn_gate_exps.weight", z["Ag"], z["Bg"], args.dtype)
+        add_pair(writer, f"blk.{layer}.ffn_up_exps.weight", z["Au"], z["Bu"], args.dtype)
         tensor_count += 6
 
     writer.write_header_to_file()
@@ -158,6 +160,7 @@ def main(argv=None):
         "sha256": sha256_file(args.out),
         "rank": args.rank,
         "alpha": args.alpha,
+        "dtype": args.dtype,
         "layers_written": sorted(loaded),
         "layers_missing": missing,
         "tensor_count": tensor_count,
