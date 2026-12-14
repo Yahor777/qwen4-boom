@@ -23,8 +23,36 @@
   "unfolded_path": "800+ lines: kernel/graph surgery in mul_mat_id fused path, aggregation ops, stream scheduler coupling, new tensor metadata, cache payload format change - high risk, negative economics, REJECTED"
  },
  "go_no_go": {
-  "naive_runtime": "NO-GO unconditionally (economics, independent of oracle)",
-  "folded_conversion": "conditional GO - requires (1) oracle positive INCLUDING post-requantization quality (not just fp32 ce compensation), (2) compression ratio large enough that requantized expert bytes meaningfully shrink streaming reads, (3) quality holds within downstream noise. if oracle positive, implementation is conversion-only and cheap. the runtime never needs to know compressed experts exist"
+  "exact_official_method": "NO-GO for this runtime: structural conflict with fused-gate_up streaming economics on a memory-wall-bound target; cost is kernel surgery plus traffic multiplication plus serial router dependency, all in the wrong direction for the byte constraint. this holds independent of quality oracle outcome",
+  "approximation_path": "the ONLY survivable variant is the explicitly-non-exact frozen/static-rescaling approximation (conversion-foldable, zero runtime cost) - but it is no longer the official method, its quality is unproven, and it must be re-evaluated by the oracle as a distinct technique. recommend oracle explicitly test the frozen-approximation variant if the lane continues at all",
+  "prior_conditional_go_withdrawn": true
  },
- "key_uncertainty": "exact compression representation in He et al (shared-base/low-rank vs pure bitwidth) determines whether folding is shape-preserving; if compression is structural (rank/truncation) rather than bitwidth, tensor shapes change and cache slot/layout arithmetic must be redone - but the folding principle still eliminates all runtime ce machinery"
+ "key_uncertainty": "exact compression representation in He et al (shared-base/low-rank vs pure bitwidth) determines whether folding is shape-preserving; if compression is structural (rank/truncation) rather than bitwidth, tensor shapes change and cache slot/layout arithmetic must be redone - but the folding principle still eliminates all runtime ce machinery",
+ "critical_correction": {
+  "prior_claim_retracted": "the conversion-time folding claim is NOT valid for official compressed experts. ce vectors are token-dependent mixtures of auxiliary compressed experts: ce1(t) = sum_{a in aux(t)} alpha_a(t) c1_a. folding each c1_a into static matrices produces a BANK of auxiliary-dependent matrices Wg diag(c1_a) and the token-dependent combination sum_a alpha_a(t) Wg diag(c1_a) x still requires either (a) dynamic weighted weight-matrix construction per token (weight-materialization traffic exceeding the savings), or (b) one expert-shaped matmul per auxiliary in the mixture (compute/reads multiplied by mixture width). the linearity identity holds but does not collapse the token dependence. folding is only valid if the routing mixture is fixed or ce is token-independent - neither matches the official method. prior audit conclusion withdrawn where it claimed zero-runtime conversion-only path",
+  "what_survives": "the unfuse/dual-input analysis, serial router->scaling->matmul dependency against stream overlap, package/memory arithmetic, and aggregation mechanics remain valid"
+ },
+ "amended_analysis": {
+  "structural_core_problem": "compressed experts inserts a token-dependent diagonal rescaling INSIDE the expert matmul operand, mixing over an auxiliary routing decision. this is fundamentally incompatible with static weight tensors in three ways: (1) per-token input scaling x.c(t) differs across experts AND tokens - the shared-input mul_mat_id structure breaks; (2) the auxiliary mixture adds a second routing decision whose weights must be finalized before expert compute - serializing router->aux-router->scaling->matmul against the streaming overlap critical path; (3) ce2 rescaling inside the intermediate (pre-down) cannot be absorbed by input scaling at all and requires either dynamic down-matrix weighting or per-mixture-component down matmuls",
+  "exact_implementation_costs": "exact implementation requires: unfused or dual-input expert kernels (Vulkan hot-path surgery), per-token auxiliary aggregation chain, dynamic per-token-per-expert input scaling multiplying effective input traffic, intermediate ce2 rescaling op in the expert inner loop, second auxiliary router evaluation - est. 800+ lines high-risk kernel/graph work, all traffic-multiplying on a memory-wall-bound workload",
+  "approximation_options_explicitly_nonexact": [
+   {
+    "option": "freeze auxiliary routing mixture statistics to a single average ce vector per expert at conversion",
+    "cost": "loses token-dependence - deviates from official method; becomes a static diagonal rescaling which IS foldable but is no longer compressed experts, it is a fixed weight correction. must be labeled a distinct approximation and re-oracled",
+    "status": "non-exact approximation"
+   },
+   {
+    "option": "top-1 auxiliary only (hard assignment)",
+    "cost": "still token-dependent per token via expert assignment - does not restore foldability",
+    "status": "insufficient"
+   },
+   {
+    "option": "fold auxiliary-mean ce into weights and treat residual as noise",
+    "cost": "same as freeze option, quality unknowable without oracle",
+    "status": "non-exact approximation"
+   }
+  ],
+  "package_memory_arithmetic": "unchanged: unfolded ce vectors ~94-189MB package (fp16/fp32); bank-of-matrices folding would multiply expert weight storage by mixture width - catastrophic, rejected"
+ },
+ "overall": "AMENDED: exact official compressed experts is NO-GO for the canonical streamed runtime independent of oracle (structural kernel/traffic/scheduling conflict on memory-wall target). conversion-time folding as originally claimed is INVALID for token-dependent mixtures. only a explicitly-non-exact frozen-static-rescaling approximation survives as a conversion-only cheap variant, requiring separate oracle validation as a distinct method"
 }
