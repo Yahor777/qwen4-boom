@@ -633,3 +633,10 @@ A direct ub4/b4 integrated-MTP pmin0.5 probe was exact and had essentially uncha
 A controlled six-case synthetic suite (`VISION_MMPROJ_QUALITY_SUITE.json` sha256 `b9bdd3c2e77645b5f86b16771e5d6a5ea2fff8e8710dcfd9cbb9c6af0696df6c`) compared q8 vs q3-requant mmproj under cache4096 integrated-MTP CPU-offload. Both passed 6/6 simple color/shape/OCR/spatial cases with equivalent contents. This is a lower-bound screen only, not comprehensive vision-quality proof.
 
 Important resource correction: repeated use raised VmHWM to `2.574GB` for q8 CPU mmproj and `2.430GB` for q3 CPU mmproj, versus `1.843GB`/`1.699GB` in the earlier single-red probe. Thus CPU-offload cache4096 vision is **not** strict 2GiB RAM feasible in this repeated-use diagnostic even before long context or concurrency. It remains best-usable diagnostic evidence only; q3 mmproj saves about `144MB` RAM/package but is not a release replacement.
+
+
+## 2026-12-14 00:25 UTC — ten-request concurrency frontier measured
+
+Controlled warm steady-state concurrency artifact: `results/boom_final/CONCURRENCY10_INTEGRATED_MTP_FRONTIER.json` sha256 `ac4a0d3c60923726981fcd593a6a6ae91aba3bf0e136c013891b55701dbfe00a`. Ten distinct numeric+explanation requests (32 max tokens each) all returned correct numeric answers under integrated cache3584 MTP, but this is a formulaic high-acceptance diagnostic and Linux/T4 only.
+
+Measured totals for 320 final accepted completion tokens: parallel ub2 `93.66s` / `3.42` aggregate tok/s / `2.688GB` VmHWM / `5855MiB` VRAM; parallel ub4 `75.92s` / `4.22` / `2.698GB` / `5859MiB`; parallel ub8 `81.71s` / `3.92` / `3.416GB` / `5859MiB`; sequential ub2 control `66.31s` / `4.83` / `3.303GB` / `5855MiB`. Process reads were `105.8-140.4MiB` per output token. Thus concurrency is functional but not a scaling win at this shape and fails strict RAM/VRAM headroom before long context or vision. ub4 is the least-bad parallel diagnostic; it is not an owner default change.
