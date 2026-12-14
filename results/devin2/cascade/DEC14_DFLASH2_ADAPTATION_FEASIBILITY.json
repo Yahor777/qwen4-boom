@@ -1,0 +1,38 @@
+{
+ "schema": "qwen4-boom.dflash2-adaptation-feasibility.v1",
+ "date": "2026-12-14",
+ "worker": "devin2",
+ "lane": "DFlash2 adaptation feasibility \u2014 mismatch decomposition analysis, no training",
+ "observed_gap": "AL2.19 measured (q3d6 target + q4 draft) vs 4.664 published (BF16 target, pooled greedy, width8); width inflation already makes lane speed/byte-negative at AL2.19 (0.943 vs 1.471 tok/s cache1024; 359.7 vs 248.3 MiB/output)",
+ "mismatch_hypotheses_ranked": {
+  "H1_target_quantization_structural": "draft trained to match BF16 target greedy paths; q3d6 target diverges (production KLD 0.201). STRUCTURAL: even perfect draft weights cannot agree with a target whose greedy choices differ from BF16. Magnitude unknown \u2014 THE key unknown",
+  "H2_draft_q4_quantization": "Q4_K_M draft vs original BF16 draft weights \u2014 direct weight-level error, measurable exactly offline (RadixArk original exists on HF, small download)",
+  "H3_hc_feature_shift": "draft conditions on quantized-trunk hidden states; input distribution shifted vs BF16 training-time features \u2014 compounding input-side shift, NOT separable from H1 by weight inspection",
+  "H4_domain": "probes so far math-only vs pooled benchmark average \u2014 AL2.19 may be pessimistic or optimistic per domain; four-domain probe in progress by coordinator",
+  "H5_selector_lmhead": "selector/lm_head component drift \u2014 submodule of H2/H1, no independent evidence"
+ },
+ "critical_structural_argument": "H1 bounds everything: acceptance at block position k is conditional agreement between draft proposal and target greedy choice GIVEN TARGET'S OWN PREFIX. If q3d6 greedy conditional distribution differs from BF16's beyond small margin, NO weight-level fix to the draft closes the gap \u2014 the draft must be realigned to the quantized target's distribution, which is a finetuning objective change, not calibration",
+ "smallest_exact_disentangling_measurement": {
+  "design": "teacher-forced conditional agreement measurement on SAME prompts/continuations twice: (a) target tokens = q3d6 greedy continuation, (b) target tokens = BF16 greedy continuation (BF16 GGUF exists locally on devin2 VM \u2014 zero download). For each block position k: feed exact target prefix, draft proposes, compare draft token vs target token. Implied AL computable per domain per target-variant",
+  "decision_logic": [
+   "if AL(BF16-target) ~4+ and AL(q3d6-target) ~2.2 -> H1/H3 structural mismatch CONFIRMED dominant; weight-level fixes useless, only distribution realignment can help",
+   "if AL(BF16-target) also ~2.2-3 -> H2/H4 dominant (draft quantization or implementation/domain) \u2014 cheap fixes possible: test fp16 draft conversion, check domain variance",
+   "if both high but end-to-end low -> runtime implementation bug in block verification, not model quality"
+  ],
+  "cost": "bounded: BF16 teacher-forced verification is one forward per block on few hundred tokens per domain; draft forwards cheap; hours not days; NO training",
+  "prerequisite": "draft must run teacher-forced outside spec pipeline OR harness instrumentation logging per-position proposals \u2014 runtime worker scope, same capture pattern as width1/width2 probes"
+ },
+ "realignment_options_ranked_by_cost": {
+  "R0_none": "if H2 dominant \u2014 just use fp16/bf16 draft conversion (byte cost +120-240MB package, draft resident so runtime cost small; fits cap headroom ~490MB)",
+  "R1_logit_level": "bias/calibration correction on draft output logits distilled from quantized-target outputs \u2014 small, but CANNOT fix structural distribution shift if H1 dominant (inference)",
+  "R2_lora_finetune": "LoRA on quantized-target teacher-forced data \u2014 moderate cost; CRITICAL BLOCKER RISK: DFlash2 is a block-DIFFUSION draft \u2014 its training objective (masked block denoising) is nonstandard; LoRA finetuning pipeline must replicate diffusion loss, not vanilla CE. Check RadixArk training code availability BEFORE committing; if unavailable/closed, R2 cost explodes to reimplementing diffusion training",
+  "R3_full_retrain": "closed by assignment"
+ },
+ "width_economics_warning": "even if adaptation lifts AL to ~3.5-4, note cache3072 nmax3 already negative at AL2.19 and width inflation: the streaming verification cost scaling (M3 measurement still missing!) decides whether ANY acceptance level is profitable. Recommend M3 width-decomposition measurement BEFORE investing in adaptation \u2014 if width cost scales badly, adaptation is pointless regardless of success",
+ "recommended_sequence": [
+  "M3 width-cost decomposition (cheap, decisive, independent)",
+  "disentangling teacher-forced measurement (decisive for H1 vs H2)",
+  "only then realignment decision"
+ ],
+ "status": "ANALYSIS COMPLETE \u2014 no training, awaiting coordinator allocation"
+}
