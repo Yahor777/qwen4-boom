@@ -1,0 +1,75 @@
+{
+  "boundary": "status uses measured Linux/T4 diagnostics plus exact arithmetic; no RX570/Windows target proof is claimed",
+  "candidate": "Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf plus mmproj diagnostic; immutable production fallback preserved separately",
+  "date": "2026-12-14",
+  "decision": "Publish q2nextn integrated MTP only as best usable diagnostic/evidence checkpoint. Do not claim strict release GO. No further draft quantization rewrite is justified; critical blockers are fundamental IO/compute/KV memory and concurrency, not a single remaining runtime flag.",
+  "gates": {
+    "bf16_like_quality": {
+      "detail": "practical generation probes found no compression-specific failure in limited samples, q8K/f16V quality-neutral in bounded probe, but no full BF16-equivalence suite or vision/multilingual release proof",
+      "status": "UNPROVEN_NOT_RELEASE"
+    },
+    "context_128k_to_1m": {
+      "detail": "40 layers x 2 KV heads x 256 head_dim; q8_0 uses 34 bytes per 32 values. Even symmetric q8 K+V is ~5.704GB decimal at 128K before weights/runtime/concurrency; the owner q8K/f16V shape is larger.",
+      "f16_kv_bytes_at_128k": 10737418240,
+      "limit": "128Ki-1Mi real context",
+      "q8_kv_bytes_at_128k": 5704253440,
+      "q8_kv_bytes_at_1m": 45634027520,
+      "q8k_f16v_kv_bytes_at_128k": 8220835840,
+      "q8k_f16v_kv_bytes_at_1m": 65766686720,
+      "status": "FAIL_ARITHMETIC"
+    },
+    "offline": {
+      "detail": "local GGUF/runtime only",
+      "status": "PASS_BY_CONSTRUCTION"
+    },
+    "package_bytes": {
+      "detail": "integrated MTP GGUF 19,200,874,912B + q8 mmproj 614,194,528B",
+      "limit": 20000000000,
+      "measured": 19815069440,
+      "status": "PASS_PACKAGE_ONLY"
+    },
+    "physical_cpu_cores": {
+      "limit": 2,
+      "measured_shape": "taskset 2 logical CPUs / t2 diagnostics",
+      "status": "SHAPE_COMPATIBLE_DIAGNOSTIC_ONLY"
+    },
+    "physical_io_bytes_per_accepted_token_at_100tps": {
+      "best_measured_decimal_bytes": 110576662.12932268,
+      "detail": "cache4096 process read bytes/output; cache3584 is higher. This is a byte quantity, not a hypothetical bandwidth claim.",
+      "limit_decimal_bytes": 14000000,
+      "ratio_over_limit": 7.8983330092373345,
+      "status": "FAIL"
+    },
+    "ram_bytes": {
+      "detail": "single short text diagnostic fits, but repeated vision and ten-concurrent measurements exceed 2GiB before 128K context",
+      "limit": 2147483648,
+      "parallel10_fallback_partial_measured": 2310512640,
+      "parallel10_integrated_best_measured": 2697883648,
+      "repeated_vision_measured": 2574004224,
+      "single_short_text_measured": 1336840192,
+      "status": "FAIL_AS_SYSTEM"
+    },
+    "single_request_accepted_decode_tps": {
+      "best_measured": 7.245833155332398,
+      "detail": "cache4096 text Linux/T4 fixed 1.4GB/s, math/code n48; owner RX570 diagnostic was 2.03147 tok/s",
+      "limit": 100,
+      "ratio_to_target": 13.801035416666666,
+      "status": "FAIL"
+    },
+    "ten_concurrent_independent_requests": {
+      "detail": "functional 10/10 short diagnostic but parallel ub4 only 4.215 aggregate accepted tok/s, VmHWM2.698GB, VRAM5859MiB; fallback also timed out and exceeded2GiB",
+      "status": "FAIL"
+    },
+    "vram_bytes": {
+      "cache4096_cpu_mmproj_single_image_mib": 5691,
+      "cache4096_gpu_mmproj_single_image_mib": 6294,
+      "cache4096_text_mib": 5694,
+      "detail": "some short diagnostics fit, but normal GPU-mmproj cache4096 vision exceeds 6GiB and concurrency leaves little headroom before long context",
+      "limit": 6442450944,
+      "parallel10_integrated_mib": 5859,
+      "status": "FAIL_AS_SYSTEM"
+    }
+  },
+  "schema": "qwen4-boom.strict-gate-status.v1",
+  "status": "STRICT_RELEASE_NOT_GO"
+}

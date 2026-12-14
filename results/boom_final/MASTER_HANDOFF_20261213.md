@@ -656,3 +656,8 @@ Exact four-case math/code/RU/EN cache3584 pmin0.5 probes: q2 baseline accepted `
 Recipe review records the important reproduction gotcha: `llama-quantize --tensor-type` uses regex search, so the output override must be anchored as `^output\.weight$`; a bare `output.weight` also matches `blk.40.attn_output.weight`.
 
 Fallback concurrency boundary added to `CONCURRENCY10_INTEGRATED_MTP_FRONTIER.json` sha256 `9e03869abc9b851b54840c54196bda55dd642fd2338f6cf2eabb9ca40b76ec70`: production fallback cache1024 parallel10 timed out under the bounded probe and still reached `2.311GB` VmHWM, so strict ten-concurrent RAM failure is not specific to integrated MTP.
+
+
+## 2026-12-14 01:31 UTC — dynamic speculation on/off oracle ceiling closes lane
+
+Runtime worker stopped before implementation after coordinator computed the oracle bound from exact four-case external-q2 evidence: static pmin0.5 aggregate decode `7.100 tok/s`, nospec `7.064 tok/s`, and even a perfect domain oracle choosing spec only where beneficial would reach only `7.200 tok/s` (`+1.41%` over static). Any real probing/hysteresis implementation is strictly below that oracle and within noise. Dynamic speculation on/off is therefore fail-closed/deprioritized with no patch and no owner-instruction change. Updated width artifact sha256 `da03bb72a5a56ead3a21a02bf5765d8cff39a256eaf8c1b923ee68e6df791541`.
