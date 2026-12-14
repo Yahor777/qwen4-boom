@@ -1,0 +1,98 @@
+{
+ "artifact": "DEC14_REAP66_SURGERY_REPRO",
+ "created_utc": "2026-12-14T09:34:16.265186Z",
+ "lane": "sprint — TableFree+REAP66 surgery reproduction (coordinator 10:01 + cold/warm addition 10:18)",
+ "inputs": {
+  "base": {
+   "file": "wolle-one-checkpoint-Q3_K_XL.gguf",
+   "sha256": "840186e806863f2d87a79c09ab6dba44976e35d8f3bc1677cb15e3a72d4b3be6"
+  },
+  "prune_script": {
+   "path": "runtime/boom_final/tools/prune_qwen4_experts_gguf.py",
+   "sha256": "7283fa87e1f1c4a2b708fcc3ff3405efb53d96c042c3c0e7d71d66666301f3f3",
+   "source": "integration PR65",
+   "reviewed": "byte-level deterministic surgery, read-only input mmap, no network — safe"
+  },
+  "selections": "anik-jha selections/qwen4-reap25-plus2.json (kept64+restored2 per layer, order preserved)",
+  "adapter": {
+   "file": "recovery-adapter/Qwen4-35B-A3B-10GB-REAP25-adapter.gguf",
+   "bytes": 648826304,
+   "sha256": "1fe0c465af66d3dfc77ddecab7574069a181d523c61b4c0643af2b05ce6a0707",
+   "rev": "0a46d34cc304f70bb6bd837fa38135f3e6c6749a",
+   "structure": "rank-8 expert-LoRA, lora_a/lora_b per gate/up/down per expert, dims already (…,8,66) — matches kept+restored 66-ordering"
+  }
+ },
+ "surgery_output": {
+  "file": "TableFree-REAP66-noNextn.gguf",
+  "bytes": 5737056448,
+  "tensors": 875,
+  "rewritten_expert_router": 160,
+  "removed_nextn_tensors": 30,
+  "experts_per_layer": 66,
+  "loads_in_v13": true
+ },
+ "package": {
+  "model_plus_bf16_mmproj_bytes": 6639878560,
+  "vs_20e9_cap": "PASS 3x headroom",
+  "note": "smallest known vision-capable true-Qwen4 package"
+ },
+ "quality_results": {
+  "ppl_screen": {
+   "armA_no_adapter": 4.8213,
+   "armB_with_adapter": 4.8363,
+   "err": 0.237,
+   "tablefree_unpruned": 2.5151,
+   "fallback": 2.5198,
+   "verdict": "adapter zero-shot transfer QUALITY-NEUTRAL (statistically identical) — no recovery toward unpruned; pruning cost +2.3 PPL on screen corpus"
+  },
+  "generation": {
+   "armA": "degenerate repetition loop",
+   "armB": "degenerate different loop (differs from A — adapter IS applied, v13 expert-LoRA functional)",
+   "presence_penalty_1_5": "looping reduced, reasoning more coherent but fails to complete correct answer within 300 tokens",
+   "note": "publisher artifact itself documents presence-penalty 1.5 + redraw anti-repetition crutches — degeneracy partially inherent to family"
+  },
+  "adapter_analysis": "rank-8 expert-LoRA loads and applies in v13 (build_lora_mm_id supports exps tensors); zero-shot transfer to TableFree base fails — likely trained against anik Q4_K_XL-derived pruned artifact with different base distribution"
+ },
+ "traffic_economics_owner_shape": {
+  "method": "cgroup memory.max 4GiB (fits all 2640 experts ~3.02GiB routed bytes), ngl17, t2 b2 ub2 q8_0K/f16V, drop_caches cold, exact v13 Vulkan",
+  "cold": {
+   "decode_tps": 4.151,
+   "read_mb_per_accepted": 1.514,
+   "e2e_tps": 3.486
+  },
+  "warm_repeat": {
+   "decode_tps": 3.828,
+   "read_mb_per_accepted": 0.0,
+   "note": "ZERO steady-state streaming — all routed experts cached"
+  },
+  "memory": {
+   "VmHWM_mb": 4470,
+   "vram_mib": 2837
+  },
+  "comparison_tablefree_unpruned": {
+   "decode_tps": 0.443,
+   "read_mb_per_accepted": 2680
+  },
+  "comparison_fallback": {
+   "decode_tps": 0.893,
+   "read_mb_per_accepted": 1244
+  },
+  "ssd_gate_analysis": "cold 1.51MB/token PASSES 14MB/accepted budget 9x; warm zero. decode 4.15tps at 2 threads cloud — SSD no longer binding constraint; compute-bound. STRICT SSD+memory gates simultaneously satisfiable ONLY by this artifact class",
+  "throughput_gate": "100tok/s still fails 24x at 2-core cloud measurement — compute-bound scaling on owner Zen3 uncertain, T4-offload-dependent"
+ },
+ "strategic_implication": {
+  "joint_bound_status": "traffic half SOLVED structurally: pruning to cache-fitting expert count eliminates streaming (coordinator prediction confirmed). Quality half UNSOLVED: prune-only loses +2.3 PPL and degenerates; zero-shot foreign adapter neutral",
+  "only_unfalsified_path": "trained recovery adapter against ACTUAL TableFree-REAP66 base (anik evidence: recovery works when adapter trained against own base — LCB 87 vs 65). Options: backprop training (hours-days T4, uncertain) or least-squares layerwise regression on fresh activation captures (cheaper, needs all-40-layer captures not yet existing)",
+  "recommendation": "sprint-viable next step if owner/coordinator approve: capture activations on TableFree-REAP66 (unpruned teacher) across multilingual corpus, fit least-squares or few-step-gradient rank-8 corrections per layer, measure heldout recovery. Est 1-3h cloud"
+ },
+ "limitations": [
+  "PPL screen 3 chunks concatenated-domain corpus",
+  "generation single seed",
+  "T4 not RX570",
+  "adapter ordering assumed correct per script design — not independently verified against publisher artifact internals",
+  "presence-penalty test single prompt"
+ ],
+ "exact_hashes": {
+  "output_gguf_sha256": "661a855598b4135bd009ae67f482b12ae9105bea92efd048e02dd6170ef602e2"
+ }
+}
