@@ -1630,7 +1630,7 @@
     "exactness": "8/8 exact token IDs vs nospec",
     "acceptance": "math25/139 draft tokens, code51/87, RU42/105, EN48/92; repeats identical in this bounded probe",
     "speed": "all-rows mean13.50 vs13.65 accepted tok/s nospec; first-pass mean13.48 vs12.97 (+3.9%) but warm-repeat mean13.52 vs14.33 (-5.6%); mixed by domain and not a robust speed win",
-    "bytes": "mean process/disk reads32.26 vs26.93 MB per accepted output overall; first-pass mean33.92 vs29.15 (+16.3%), warm-repeat mean30.60 vs24.71 (+23.9%); summed measured reads13.024GB vs11.195GB for the first 384 accepted tokens and11.752GB vs9.488GB for the repeated 384 accepted tokens; all far above the strict14,000,000B/output budget",
+    "bytes": "mean process and whole-device disk reads32.26 vs26.93 MB per accepted output overall; first-pass mean33.92 vs29.15 (+16.3%), warm-repeat mean30.60 vs24.71 (+23.9%); process-attributed and whole-device diskstats deltas agreed exactly on every row; summed measured reads13.024GB vs11.195GB for the first 384 accepted tokens and11.752GB vs9.488GB for the repeated 384 accepted tokens; all far above the strict14,000,000B/output budget",
     "memory_bytes": {
       "process_vram_peak_mib": 5762,
       "nospec_process_vram_peak_mib": 5419,
@@ -1639,7 +1639,7 @@
       "RssAnon": 1016877056,
       "nospec_RssAnon": 880738304
     },
-    "ledger_caveat": "per-arm GGUF I/O ledger is not valid for the speculative arm because loading the external draft resets/overwrites the global ledger (nmax2 ledger shows only499MB and external_deferred0); row-level process/disk counters are the primary measurement here",
+    "ledger_caveat": "per-arm GGUF I/O ledger is not valid for the speculative arm because loading the external draft resets/overwrites the global ledger (nmax2 ledger shows only499MB and external_deferred0); row-level process and whole-device disk counters are the primary measurement here",
     "decision": "do not integrate MTP width2 with cache-incomplete foreign REAP128: exactness holds, but the wider speculative expert union increases traffic and removes the resident-regime speed gain; foreign REAP128 remains a fallback/control, not quality validation"
   }
 }
