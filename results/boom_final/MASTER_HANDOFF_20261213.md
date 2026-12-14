@@ -836,3 +836,5 @@ Speed boundary for the quality exactness artifact: its Vulkan 26-31tok/s rows us
 Owner handoff concurrency section corrected to the direct strict-shape noNextn probe; current handoff sha256 `e4dab350fbd0fd8366a8b0d8640c71eee94cc7668c1bda0aed8c01732a29e664`.
 
 Final owner vision probe validation rerun with exact shipped `--expect-substring blue` harness: PASS, expected substring found, peak process GPU memory unchanged at 6,068,109,312B=5787MiB; validation artifact sha256 `407994388b2b189d0948e7d909ab1b75282b6d489b2f1bd403f7d04cc23e0217`.
+
+Runtime audit of the pre-push handoff confirmed the two material decision-rule flaws already corrected by coordinator: impossible candidate-vs-fallback exact-output requirement and overbroad inexact-output stop rule. Current corrected owner handoff sha256 `2fe88188b8fdfcec0f37a69b011395abc830563f1896ab5ebd57d0f30e801ddb`; runtime is doing the final confirmation pass on this revision.

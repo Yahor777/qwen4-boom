@@ -160,7 +160,7 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
   --request-timeout 420
 ```
 
-Decision rule: cache2048 is useful only if accepted end-to-end/decode speed improves or stays equal while bytes/output falls or stays equal, with exact same prompt outputs and guard-compliant memory. If it is neutral/worse, keep cache1024 as the owner baseline. If cache2048 passes and measured VRAM still has clear headroom, proceed to the high-cache noNextn profiles below: cache3584 is the vision-memory profile and cache4096 is text-only; measure vision-inclusive memory separately.
+Decision rule: cache2048 is useful only if accepted end-to-end/decode speed improves or stays equal while bytes/output falls or stays equal, with sane prompt outputs and guard-compliant memory. Exact hash equality between candidate and fallback is **not** required because the weights differ; record hashes and semantic correctness instead. Exact equality is required only when comparing the same model/profile across repeated runs or when evaluating an exactness claim. If it is neutral/worse, keep cache1024 as the owner baseline. If cache2048 passes and measured VRAM still has clear headroom, proceed to the high-cache noNextn profiles below: cache3584 is the vision-memory profile and cache4096 is text-only; measure vision-inclusive memory separately.
 
 KV note from the quality oracle: q8_0K/f16V is quality-neutral in the bounded teacher-forced comparison and remains the recommended first owner diagnostic. q8_0/q8_0 saves about47% attention KV bytes versus f16/f16 but has a minor Polish-tail quality caveat and does not solve strict128K memory arithmetic; treat it only as a later memory-gated experimental arm, not the first A/B.
 
@@ -237,7 +237,7 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
   --request-timeout 420
 ```
 
-3. Keep `--io-max-bps 800000000` first, then repeat only the useful profile at `--io-max-bps 1400000000` with distinct output/ledger filenames and fresh unused ports. Stop on guard violations, stale-server suspicion, inexact outputs, or memory above projection.
+3. Keep `--io-max-bps 800000000` first, then repeat only the useful profile at `--io-max-bps 1400000000` with distinct output/ledger filenames and fresh unused ports. Stop on guard violations, stale-server suspicion, broken generation, or memory above projection.
 
 ## Concurrency diagnostic boundary
 
@@ -251,5 +251,5 @@ Do not interpret the diagnostic as release evidence:
 
 - cloud/T4/Linux measurements are not RX570/Windows proof;
 - q8_0 K / f16 V is a short owner diagnostic setting, not production-lossless quality evidence;
-- no strict 100 tok/s, <=2GiB RAM, <=6GiB VRAM, long-context, production-shape concurrency, vision-quality or BF16-noninferiority claim exists; Linux/T4 simple red/blue vision smoke and a b16 10-request concurrency smoke passed. v13 includes the output-reserve fix intended to permit b2/parallel10 startup, but owner-shaped concurrency still requires explicit validation and these are not owner-target gates;
+- no strict 100 tok/s, <=2GiB RAM, <=6GiB VRAM, long-context, production-shape concurrency, vision-quality or BF16-noninferiority claim exists; Linux/T4 simple red/blue vision smoke and the strict-shape v13 `parallel10/b2/ub2` functional probe passed, but concurrency performance/RAM remain far from gate and these are not owner-target measurements;
 - production still stores full attention K/V rows; compress_ratio4 affects indexer scoring/selection rather than eliminating those rows. Lossless KV+indexer memory is about 2.89GiB at 128K for one request and far beyond cap at 1M or 10x concurrency, so no strict long-context claim exists; exact startup/owner measurements are still required.
