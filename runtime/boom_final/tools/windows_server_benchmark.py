@@ -157,6 +157,11 @@ def main():
     ap.add_argument('--model',required=True)
     ap.add_argument('--output',required=True)
     ap.add_argument('--mmproj')
+    ap.add_argument('--draft-model')
+    ap.add_argument('--spec-type',default='draft-dflash2')
+    ap.add_argument('--spec-draft-n-max',type=int,default=4)
+    ap.add_argument('--spec-draft-n-min',type=int,default=1)
+    ap.add_argument('--spec-draft-ngl')
     ap.add_argument('--port',type=int,default=9971)
     ap.add_argument('--threads',type=int,default=4)
     ap.add_argument('--affinity',default='0,1,2,3')
@@ -208,6 +213,10 @@ def main():
          '--lazy-mode','on','--load-mode','dio' if args.load_mode=='direct_io' else args.load_mode,'--reasoning','off',
          '-b',str(args.batch),'-ub',str(args.micro_batch),'-ctk',args.cache_type_k,'-ctv',args.cache_type_v,'--fit','off','--no-webui']
     if args.mmproj: cmd += ['--mmproj',args.mmproj]
+    if args.draft_model:
+        cmd += ['--spec-draft-model',args.draft_model,'--spec-type',args.spec_type,
+                '--spec-draft-n-max',str(args.spec_draft_n_max),'--spec-draft-n-min',str(args.spec_draft_n_min)]
+        if args.spec_draft_ngl is not None: cmd += ['--spec-draft-ngl',str(args.spec_draft_ngl)]
     if not args.cpu_only:
         if not args.stream_experts:
             cmd += ['-cmoe']
@@ -270,6 +279,8 @@ def main():
                 'decode_after_ttft_tps_mean':mean(m['accepted_output_tokens_per_second_after_ttft'] for m in valid),
                 'server_prompt_tps_mean':mean(m.get('server_timings',{}).get('prompt_per_second') for m in valid),
                 'server_predicted_tps_mean':mean(m.get('server_timings',{}).get('predicted_per_second') for m in valid),
+                'draft_n_total':sum(int(m.get('server_timings',{}).get('draft_n') or 0) for m in valid),
+                'draft_n_accepted_total':sum(int(m.get('server_timings',{}).get('draft_n_accepted') or 0) for m in valid),
                 'ttft_seconds_mean':mean(m['ttft_seconds'] for m in valid),
                 'process_io_read_bytes_mean_per_request':mean(reads),
                 'process_io_read_bytes_max_per_request':max(reads) if reads else None,
