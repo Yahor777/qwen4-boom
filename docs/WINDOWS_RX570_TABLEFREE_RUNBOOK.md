@@ -54,3 +54,9 @@ llama-server.exe -m wolle-one-checkpoint-Q3_K_XL.gguf ^
 | BF16-like quality | PARTIAL — PPL screen equal to fallback, trivia easy-facts intact, long-tail regression expected | evidence in DEC14_TABLEFREE_REPRODUCTION_VERDICT.json |
 | offline | PASS | gguf local |
 
+
+## 6. Experimental low-memory variant: TableFree-REAP66-noNextn (quality-lossy diagnostic)
+
+- File: `TableFree-REAP66-noNextn.gguf` — 5,737,056,448 B, sha256 `661a855598b4135bd009ae67f482b12ae9105bea92efd048e02dd6170ef602e2` (local build artifact, reproducible: prune script sha256 7283fa87... + selections json + verified TableFree base; not yet published)
+- Cloud-measured owner-shape economics (cgroup 4GiB, T4 Vulkan): cold decode 4.15 tok/s at 1.5MB/accepted-token streaming (passes 14MB SSD budget), warm steady-state ZERO streaming, VmHWM 4.5GB, VRAM 2.8GB partial offload. This is the only artifact class that can satisfy memory+SSD gates simultaneously.
+- WARNING: quality currently fails — PPL 4.82 vs 2.52 unpruned, degenerate repetition without a trained recovery adapter. The anik-jha adapter does NOT transfer zero-shot. Do not ship to owner as working model; diagnostic only.
