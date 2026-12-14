@@ -240,7 +240,7 @@ python .\runtime\boom_final\tools\windows_simple_vision_probe.py `
   --port 9981 --threads 4 --affinity 0,1,2,3 --context 1024 `
   --max-tokens 64 --moe-cache-mib 3584 --moe-cache-cpu-share 0.0 `
   --batch 2 --micro-batch 2 --cache-type-k q8_0 --cache-type-v f16 `
-  --io-max-bps 8000000 --io-stage-bytes 8388608 `
+  --io-max-bps 800000000 --io-stage-bytes 8388608 `
   --io-rate-ledger E:\qwen4-boom-assistant\sprint-v134-ab\densec_visionprobe.io.json `
   --request-timeout 300
 ```
@@ -260,6 +260,20 @@ python .\runtime\boom_final\tools\windows_simple_vision_probe.py `
 | BF16-like quality | denseC/fallback usability-equivalent in bounded screens but BF16 noninferiority not proven; REAP66 fails; foreign REAP128 is coherent but multilingual/factual-damaged |
 | vision | real mtmd smoke passed in cloud for denseC/TableFree family; owner RX570 validation pending |
 | offline | PASS for local artifacts |
+
+
+### Long-context KV arithmetic independent of implementation
+
+Qwen4 has 10 full-attention layers in 40 text blocks (`full_attention_interval=4`), with `num_key_value_heads=2` and `head_dim=256`. For one token in one full-attention layer there are `2*256=512` K values and 512 V values. Approximate cache bytes per token across all 10 full layers:
+
+| cache format | bytes/token, 10 full layers | ctx131072 KV | ctx1048576 KV |
+|---|---:|---:|---:|
+| q8_0 K + f16 V, current measured shape | ~15,680 | ~1,960MiB | ~15.31GiB |
+| q8_0 K + q8_0 V | ~10,880 | ~1,360MiB | ~10.63GiB |
+| idealized 4-bit K+V without overhead | ~5,120 | ~640MiB | ~5.00GiB |
+| estimated 4-bit K+V with scale metadata | ~5,760 | ~720MiB | ~5.63GiB |
+
+This arithmetic is not a promise that 4-bit/FWHT preserves BF16-like quality. It establishes two constraints: (1) even ideal 4-bit exact-per-token KV for 1M is about5GiB before nonexpert weights, routed expert weights, linear-attention state, indexer state, compute buffers and fragmentation, so the simultaneous <=6GiB VRAM plus <=2GiB RAM gates leave no realistic room for a BF16-like quality-preserving resident implementation — moving KV from VRAM to host RAM does not create memory, it only moves the same attributable bytes; and (2) at128K, 4-bit class compression is necessary but not sufficient because the measured compact REAP66 process already uses `8183MiB` VRAM nospec before concurrency.
 
 ## 10. Research result that must not be confused with delivery
 

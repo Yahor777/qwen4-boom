@@ -31,7 +31,7 @@ Cloud Linux/T4/Vulkan measurements are mechanism diagnostics only. They are not 
 | rank8 fitted adapter f32 | 648,826,336 | `7a5e50c5381b935a5f34e98167df17515a3aa9e30fa53ad5937c0796a931766f` | experimental recovery negative/insufficient |
 | rank8 fitted adapter f16 | 324,423,136 | `c480323b11148e0b914becc320783c8eac28d347cff76d6fe633fea26cbcfed9` | experimental recovery negative/insufficient |
 
-REAP128 was uploaded in six verified release parts. Owner reconstruction script: `download_reap128.ps1` sha256 `8784a8c42a90d1dc19d32424f48b2b79fe49904a78986234264b5b5a1b843d0e` (hash before any later correction; use the file in PR65 as authoritative current content). It downloads six parts, verifies each part hash, concatenates in order, verifies total size/hash, and refuses to overwrite mismatched files.
+REAP128 was uploaded in six verified release parts. Owner reconstruction script: `download_reap128.ps1` sha256 `8784a8c42a90d1dc19d32424f48b2b79fe49904a78986234264b5b5a1b843d0e` at this checkpoint. It downloads six parts, verifies each part hash, concatenates in order, verifies total size/hash, and refuses to overwrite mismatched files.
 
 MTP download script: `download_mtp.ps1` sha256 `fbf8281a805f371a2b8ab5856b054856d0c493fdc233d558c760df9dea49d498`. Corrected MTP manifest r2 asset `qwen4-mtp-width2-diagnostic-manifest-r2.json` sha256 `796ca90f820b6685f2a561bbc85aad0d8583179be031d0ecc5a48bbea7fb7cd8`; r1 is superseded because it mislabeled decimal GB as GiB.
 
@@ -144,6 +144,20 @@ Results:
 - native ranking at 4.6k tokens/layer was unstable: split-half Spearman mean `0.667` (min `0.49`), top128 half-overlap ~76%, so no artifact was built under the stability guard.
 
 Current unresolved decisive experiment: expanded native capture/scoring and native REAP128 artifact if stability passes. Foreign REAP128 is not final quality.
+
+
+### Long-context KV arithmetic independent of implementation
+
+Qwen4 has 10 full-attention layers in 40 text blocks (`full_attention_interval=4`), with `num_key_value_heads=2` and `head_dim=256`. For one token in one full-attention layer there are `2*256=512` K values and 512 V values. Approximate cache bytes per token across all 10 full layers:
+
+| cache format | bytes/token, 10 full layers | ctx131072 KV | ctx1048576 KV |
+|---|---:|---:|---:|
+| q8_0 K + f16 V, current measured shape | ~15,680 | ~1,960MiB | ~15.31GiB |
+| q8_0 K + q8_0 V | ~10,880 | ~1,360MiB | ~10.63GiB |
+| idealized 4-bit K+V without overhead | ~5,120 | ~640MiB | ~5.00GiB |
+| estimated 4-bit K+V with scale metadata | ~5,760 | ~720MiB | ~5.63GiB |
+
+This arithmetic is not a promise that 4-bit/FWHT preserves BF16-like quality. It establishes two constraints: (1) even ideal 4-bit exact-per-token KV for 1M is about5GiB before nonexpert weights, routed expert weights, linear-attention state, indexer state, compute buffers and fragmentation, so the simultaneous <=6GiB VRAM plus <=2GiB RAM gates leave no realistic room for a BF16-like quality-preserving resident implementation — moving KV from VRAM to host RAM does not create memory, it only moves the same attributable bytes; and (2) at128K, 4-bit class compression is necessary but not sufficient because the measured compact REAP66 process already uses `8183MiB` VRAM nospec before concurrency.
 
 ### D. Context-memory compression hypothesis
 
