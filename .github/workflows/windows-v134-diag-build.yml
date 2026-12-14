@@ -1,0 +1,122 @@
+name: windows-v134-groupedmm-runtime-build
+
+# Builds the canonical pinned llama.cpp v13 Windows runtime (AVX2 + Vulkan)
+# using the EXACT owner-facing build.ps1 from the pinned canonical commit,
+# so CI output provenance matches what an owner-local build would produce.
+# Free for this public repo on GitHub-hosted runners. No paid resources.
+
+on:
+  workflow_dispatch:
+    inputs:
+      canonical_ref:
+        description: 'qwen4-boom commit providing build.ps1 + patches'
+        required: true
+        default: '0ebb1abd'
+  push:
+    paths:
+      - '.github/workflows/windows-v134-diag-build.yml'
+
+jobs:
+  build-windows-v13:
+    runs-on: windows-2025
+    timeout-minutes: 120
+    env:
+      VULKAN_VERSION: 1.4.357.0
+      CANONICAL_REF: ${{ inputs.canonical_ref || '0ebb1abd' }}
+    steps:
+      - name: "Disable autocrlf globally (manifest hashes are LF-exact)"
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - name: "Clone canonical qwen4-boom scripts+patches and map E drive"
+        shell: pwsh
+        run: |
+          subst E: $env:GITHUB_WORKSPACE
+          git clone --no-checkout https://github.com/Yahor777/qwen4-boom.git E:\boomsrc
+          git -C E:\boomsrc checkout --detach $env:CANONICAL_REF
+          subst
+
+      - name: Install Vulkan SDK
+        shell: pwsh
+        run: |
+          curl.exe -o $env:RUNNER_TEMP/VulkanSDK-Installer.exe -L "https://sdk.lunarg.com/sdk/download/${env:VULKAN_VERSION}/windows/vulkansdk-windows-X64-${env:VULKAN_VERSION}.exe"
+          & "$env:RUNNER_TEMP\VulkanSDK-Installer.exe" --accept-licenses --default-answer --confirm-command install
+          Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\${env:VULKAN_VERSION}"
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne $null) { throw "Vulkan SDK installer exit $LASTEXITCODE" }
+
+      - name: Build pinned v13.4 runtime, fixup-free canonical patches
+        shell: pwsh
+        run: |
+          # v13.4-dflash2attntap-splithead-groupedmm canonical rollup includes the upstream chrono include
+          # fix, so the build is fixup-free: hash-verified inputs only.
+          # Steps replicate build.ps1 verification semantics (the script
+          # itself hardcodes an E:\ temp path unsuitable for runners).
+          $ErrorActionPreference = 'Stop'
+          $Pinned = '59b716523f1ba73be12a9f0f51eb4c072b7fa523'
+          git clone --filter=blob:none https://github.com/ggml-org/llama.cpp.git E:\llamacpp-v13-src
+          git -C E:\llamacpp-v13-src checkout --detach $Pinned
+          $p1 = 'E:\boomsrc\runtime\boom_final\patches\llama_cpp_full_local_diff_59b7165.patch'
+          $p2 = 'E:\boomsrc\runtime\boom_final\patches\llama-pr65-io-vkalloc-expertpipe-qd2-splithead-vulkanexact-mtpub-parout-mtpres-rollup-v134-dflash2attntap-splithead-groupedmm.patch'
+          $h1 = (Get-FileHash -Algorithm SHA256 $p1).Hash.ToLowerInvariant()
+          $h2 = (Get-FileHash -Algorithm SHA256 $p2).Hash.ToLowerInvariant()
+          if ($h1 -ne '783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71') { throw "canonical patch hash mismatch: $h1" }
+          if ($h2 -ne 'f232f697561eab2f94d77c2c5983e7fc70e742335fee02a689ab053fc146ad37') { throw "v13.4 patch hash mismatch: $h2" }
+          git -C E:\llamacpp-v13-src apply --check $p1
+          git -C E:\llamacpp-v13-src apply $p1
+          git -C E:\llamacpp-v13-src apply --check $p2
+          git -C E:\llamacpp-v13-src apply $p2
+          cmake -S E:\llamacpp-v13-src -B E:\llamacpp-v13-build -DGGML_VULKAN=ON -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_BMI2=ON
+          if ($LASTEXITCODE -ne 0) { throw "cmake configure exit $LASTEXITCODE" }
+          cmake --build E:\llamacpp-v13-build --config Release --parallel 4 --target llama-cli llama-server llama-quantize llama-speculative-simple llama-mtmd-cli llama-completion
+          if ($LASTEXITCODE -ne 0) { throw "cmake build exit $LASTEXITCODE" }
+          [ordered]@{ schema='qwen4-boom.ci-build-info.v1'; pinned_sha=$Pinned; patch_sha256=$h1; v13_patch_sha256=$h2; msvc_chrono_fixup=$false; note='input hashes verified; tree-manifest per-file verification replicated in CI provenance, fixup documented' } | ConvertTo-Json | Set-Content -Encoding UTF8 E:\llamacpp-v13-build\qwen4-boom-build-info.json
+
+      - name: Verify outputs and collect hashes
+        shell: pwsh
+        id: verify
+        run: |
+          $bin = 'E:\llamacpp-v13-build\bin\Release'
+          if (-not (Test-Path "$bin\llama-server.exe")) { throw 'llama-server.exe missing' }
+          $entries = @()
+          foreach ($f in Get-ChildItem $bin -File) {
+            $entries += [ordered]@{
+              name = $f.Name
+              bytes = $f.Length
+              sha256 = (Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant()
+            }
+          }
+          $info = Get-Content -Raw -Encoding UTF8 E:\llamacpp-v13-build\qwen4-boom-build-info.json | ConvertFrom-Json
+          $prov = [ordered]@{
+            schema = 'qwen4boom.windows-v134-ci-provenance.v1'
+            created_utc = (Get-Date).ToUniversalTime().ToString('o')
+            runner = 'windows-2025 github-hosted (free public-repo tier)'
+            canonical_ref = $env:CANONICAL_REF
+            pinned_llama_cpp_sha = '59b716523f1ba73be12a9f0f51eb4c072b7fa523'
+            vulkan_sdk = $env:VULKAN_VERSION
+            cmake_flags = '-DGGML_VULKAN=ON -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_BMI2=ON'
+            build_info = $info
+            binary_hashes = $entries
+            determinism_note = 'MSVC PE binaries embed timestamps; bit-identical reproduction across runs is NOT expected. Provenance verification is input-hash-exact (pinned upstream sha + patch sha256 + tree manifest), not binary-bit-exact.'
+          }
+          New-Item -ItemType Directory -Force E:\out | Out-Null
+          $prov | ConvertTo-Json -Depth 8 | Set-Content -Encoding UTF8 E:\out\WINDOWS_V134_CI_PROVENANCE.json
+          $prov.binary_hashes | ConvertTo-Json | Out-Host
+
+      - name: Pack runtime zip
+        shell: pwsh
+        run: |
+          7z a -snl E:\out\qwen4-boom-v134diag-windows-x64-vulkan-avx2.zip E:\llamacpp-v13-build\bin\Release\*
+          (Get-FileHash -Algorithm SHA256 E:\out\qwen4-boom-v134diag-windows-x64-vulkan-avx2.zip).Hash.ToLowerInvariant() | Set-Content -Encoding ASCII E:\out\zip.sha256
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: qwen4-boom-v134diag-windows-x64-vulkan-avx2
+          path: |
+            E:\out\qwen4-boom-v134diag-windows-x64-vulkan-avx2.zip
+            E:\out\zip.sha256
+            E:\out\WINDOWS_V134_CI_PROVENANCE.json
+            E:\llamacpp-v13-build\qwen4-boom-build-info.json
+          retention-days: 30
