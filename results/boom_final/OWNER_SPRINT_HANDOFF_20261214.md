@@ -127,6 +127,8 @@ Before every invocation: `Get-Process llama-server -ErrorAction SilentlyContinue
 
 Use `-b 16 -ub 16` for both arms. Width2/ubatch2 can assert during DFlash2 draft initialization; batch width here is a server batching parameter, not an owner CPU-core cap.
 
+The commands below deliberately use `--moe-cache-mib 1024` as the safer first owner memory shape. The quoted cloud denseC `6.999tok/s`/`80.387MB` control was cache4096, so do not compare absolute cache1024 owner numbers against that cloud number; compare nospec vs width4 within the same owner run. If cache1024 completes with clear VRAM/RAM headroom, a second cache2048/cache4096 probe can be run explicitly.
+
 Arm A, nospec control:
 
 ```powershell
@@ -277,7 +279,7 @@ python .\runtime\boom_final\tools\windows_simple_vision_probe.py `
 | complete package <=20e9 B | PASS for denseC-noNextn package `19,509,334,944B` incl vision; REAP66/REAP128 are far below cap |
 | >=100 accepted tok/s single request | FAIL/NOT CLOSE: denseC owner-shape remains single-digit; best degenerate-target T4 diagnostic is `37.70 tok/s`, not RX570 and not quality-valid |
 | model VRAM <=6GiB | short-context compact resident controls around `5.5GiB` are promising; actual ctx131072 compact REAP66 measured `8183MiB` nospec and `8903MiB` MTP width2, so strict long-context FAIL |
-| RAM <=2GiB attributable | single-stream resident diagnostics around `1.86GB` VmHWM are close/promising; 10-way ctx2048 already about `3.4-4.0GB`, FAIL |
+| RAM <=2GiB attributable | single-stream width2 diagnostic VmHWM `1.737GiB` is close/promising; 10-way ctx2048 is workload-history dependent but already `2.1-4.0GB` VmHWM, FAIL |
 | SSD <=14MB/accepted output | FAIL denseC `80-110MB`; FAIL foreign REAP128 warm `22-33MB`; PASS only warm REAP66-class traffic, whose quality fails |
 | 2 physical CPU cores | owner harness uses logical `0,1,2,3` interpreted as two physical cores plus SMT |
 | true 128K-1M context | NOT GO: memory arithmetic and measured actual128K VRAM fail; 1M is further out of reach |
@@ -312,4 +314,4 @@ FWHT4 attention K/V compression passed production-tensor e2e validation at ctx40
 - Q2_K requantization is closed as strictly dominated: `7,275,770,048B`, PPL `5.2795` vs REAP128-Q3 `3.7598` and REAP66-Q3 `4.8213`; it is worse than REAP66 quality at larger size. This was a pessimistic Q3→Q2 requant lower bound, not native Q2, but even ideal native Q2 cannot plausibly close the gap for quality-first use.
 - Do not reopen width3+ MTP, width7 DFlash2, BF16 draft, OceanZ, ponzles, or DFlash2 concurrency. They are measured closed for this sprint.
 
-Strict release remains **NOT_GO**. The correct owner experiment now is denseC v13.4 nospec vs width4 exact-output A/B, while native REAP128 selection/recovery is resolved.
+Strict release remains **NOT_GO**. The correct owner experiment now is denseC v13.4 nospec vs width4 exact-output A/B; native REAP128 selection is closed negative, so there is no remaining pruning shortcut to wait for.
