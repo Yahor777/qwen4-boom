@@ -1,0 +1,37 @@
+{
+ "schema": "qwen4-boom.dflash2-lane-assessment.v1",
+ "date": "2026-12-14",
+ "worker": "devin2",
+ "lane": "DFlash2 block-diffusion draft \u2014 critical assessment + bounded measurement plan",
+ "artifact_facts": {
+  "gguf": "/home/ubuntu/models/dflash2/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf (coordinator VM) sha256 a03cca1d7211e663fd032689fe8c128c7d7e8cb47f19632747875fa75cee0cac, 240,356,608 B",
+  "arch": "dflash, tokenizer pre qwen4 (CORRECT tokenizer family \u2014 248k vocab), eos 248046, 5 layers hidden 2048",
+  "runtime_support": "dflash2.cpp + dflash hparams present in BOTH pinned trees (llama.cpp build-cpu AND llama-integration) \u2014 architecture compatibility plausible, not yet smoke-tested on owner-shape runtime"
+ },
+ "provenance_critique": {
+  "radixark_4.664": "pooled greedy acceptance length across GSM8K/MATH/AIME/HumanEval/MBPP/MT-Bench at verification width8 \u2014 measured against BF16/FP8 full target on datacenter/SGLang-class runtime",
+  "transfer_risks": [
+   "1. acceptance is agreement with the TARGET distribution: our denseC/q3d6 target diverges from BF16 teacher (production KLD 0.201 measured) \u2014 draft trained against BF16 logits will agree LESS with quantized target; degradation magnitude unmeasured, this is the single largest transfer risk",
+   "2. pooled benchmark average hides domain variance \u2014 math/code acceptance may differ strongly from MT-Bench chat; owner-relevant domains need separate measurement",
+   "3. Strix Halo unified-memory bandwidth and SGLang batching are irrelevant to 2-core/RX570/SSD-streaming shape \u2014 speed numbers non-transferable by construction, only acceptance structure is potentially transferable",
+   "4. width8 verification cost assumptions embedded in the 4.664 number (block utilization) may not match owner-shape feasible width"
+  ],
+  "positive": "greedy/temp0 matches owner probe settings; exact target verification preserves output regardless of draft quality \u2014 downside bounded to speed, never quality"
+ },
+ "required_acceptance_arithmetic": {
+  "baseline_width1_mtp": "108.3 MiB/output, 7.485 tok/s, cost/round ~198 MiB at output/round 1.835",
+  "structural_advantage": "block diffusion emits whole block per draft forward; target verification batches positions in ONE forward \u2014 expert streaming reads amortize across the block IF runtime shares expert reads across batch positions (THE open question)",
+  "breakeven": "at constant ~198-260 MiB/round verification cost, output/round must exceed ~1.9-2.4 merely to match width1 MiB/output; published 4.664 implies ~2x improvement potential (~45-58 MiB/output)",
+  "draft_cost": "240MB q4 draft read per round: if VRAM-resident (fits 6GB budget) cost is bandwidth/compute not SSD; on 2 physical cores 5-layer hidden2048 block-forward compute is non-negligible but small vs target forward (inference, labeled inference)",
+  "kill_threshold": "if quantized-target acceptance length drops below ~2.2-2.5 pooled (from 4.664 published), lane dead even with perfect streaming amortization; if width-scaling measurement shows verification streaming cost grows linearly with width (no amortization), lane dead regardless of acceptance"
+ },
+ "bounded_measurements_required": [
+  "M1 smoke: dflash2 GGUF loads + emits blocks in pinned integration runtime (cheap, coordinator VM has artifact)",
+  "M2 DECISIVE quality-proxy: teacher-forced/greedy block acceptance of DFlash2 vs quantized denseC target on heldout math/code/RU/EN \u2014 per position-in-block and per domain; compares directly against 4.664 published; document-disjoint",
+  "M3 DECISIVE cost-proxy: verification streaming bytes/round decomposition at width 1/2/4/8 on owner-shape (does batch amortize expert reads or does union-expert expansion dominate) \u2014 measurable with placeholder draft even before M2",
+  "M4 end-to-end exact-verification probe: tok/s + bytes/accepted-output at owner shape, capture-on/off exactness control",
+  "ordering note: M2 and M3 are independent and both necessary; either failing kill-closes the lane before M4"
+ ],
+ "estimated_costs": "M1 minutes; M2 hours (runtime integration of dflash draft path if not already wired); M3 minutes-hours on existing harness; no training anywhere in lane",
+ "status": "ASSESSMENT COMPLETE \u2014 lane genuinely promising unlike small-dense (structural streaming amortization + correct tokenizer + artifact exists); awaiting coordinator decision on M1-M3 allocation"
+}
