@@ -1,87 +1,82 @@
-# ADDENDUM v2: DMTP AL5.05 with exact nmax7 full-width anchor
+# FINAL: DMTP speculative lane measured FAIL-CLOSED
 
 ## Статус
 
-**INCONCLUSIVE, leaning marginal/negative for the current production shape.** Public DFlash2 metadata/loader uses `block_size=8`; therefore the existing cache3072 `nmax7` run is already the exact full-width verification shape relevant to DMTP width7, not an extrapolated width. This addendum replaces the earlier nmax3->width8 extrapolation with that measured anchor. No implementation or probes were run.
+**FAIL-CLOSED for this streaming target due measured ROI/economics.** This is not a claim that exact speculative execution or a DFlash/DMTP runtime is impossible. It is a measured negative economic decision for the current streaming target. No further implementation work is recommended or performed.
 
-## Measured anchors
+## Decisive fixed-width measurement
 
-Correct-template cache3072 nmax3, exact PASS:
+Coordinator-supplied correct-template longen cache3072 measurement, `LLAMA_SERVER_SPEC_ADAPTIVE=0`, denseC integrated target, fixed nmax7:
 
-| domain | nospec tok/s | plain tok/s | plain speed ratio | plain AL | inferred effective width3 cost |
-|---|---:|---:|---:|---:|---:|
-| math | 2.19 | 2.56 | 1.1689x | 2.67 | 2.2841x |
-| code | 2.58 | 2.41 | 0.9341x | 2.56 | 2.7406x |
-| en | 2.75 | 2.48 | 0.9018x | 2.47 | 2.7389x |
-
-Raw-template cache3072 math width-scaling pair:
-
-| shape | value |
+| measurement | value |
 |---|---:|
-| nospec | `3.02 tok/s` |
-| nmax3 | `AL2.19`, `2.26 tok/s` |
-| nmax7 | `1.83 tok/s`, AL not supplied |
-| cache1024 nmax7 contrast | `0.943 tok/s` vs nospec `1.471 tok/s` = `0.6411x` |
+| generated draft tokens / verification rounds | `596/87 = 6.85` mean width |
+| plain DFlash acceptance length | `2.18` |
+| plain warm throughput | `1.691 tok/s` |
+| nospec warm throughput | `3.67 tok/s` |
+| plain speed ratio | `0.4608x` |
+| plain read bytes | `29.739 GB/192 = 154.9 MB/output` |
+| nospec read bytes | `79.2 MB/output` |
+| plain bytes/output ratio | `1.9558x` |
+| warm read per verification cycle | `341.8 MB` |
+| byte cost per cycle vs single-token baseline | `4.3157x` |
+| time cost per cycle vs single-token baseline | `4.7313x` |
 
-The raw pair is useful for width-cost scaling because the fixed-width DFlash draft forward cost is the same at nmax3 and nmax7. It is not the corrected-template run, so it is not merged with the exact-PASS quality interpretation.
+Thus fixed full-width plain DFlash2 is decisively negative in both time and bytes on this streaming target.
 
-Derived exact width anchor:
+## Ideal DMTP AL5.05 ceiling
 
-```text
-r3 = 2.26/3.02 = 0.748344
-C3 = AL3/r3 = 2.19/0.748344 = 2.92646
-T7/T3 = (AL7/AL3) * (2.26/1.83)
-      = (AL7/AL3) * 1.234973
-```
-
-If deeper verification does not reduce acceptance length (`AL7/AL3 >= 1`), total width7 cycle cost lower bound is:
-
-```text
-C7_lower = 2.92646 * 1.234973 = 3.61410
-```
-
-True `C7` is `3.61410 * (AL7/AL3)`. Since nmax7 AL was not supplied, the acceptance-gain scenarios below are cost-inference scenarios, not claims that acceptance causes cost.
-
-## DMTP AL5.05 screen at exact width7 anchor
-
-Model:
+Use the untrusted external DMTP claim `AL5.05` as if it transferred exactly, before any native-MTP first-token overhead:
 
 ```text
-r_dmtp = 5.05 / (C7 + f_extra)
+time speedup <= 5.05 / 4.7313 = 1.0674x nospec
+               ~= 3.917 tok/s from warm nospec 3.67 tok/s
+
+byte reduction <= 5.05 / 4.3157 = 1.1702x
+bytes/output   ~= 341.8 / 5.05 = 67.68 MB/output
+               = 0.8546x nospec bytes
 ```
 
-`f_extra` is additional native-MTP first-token cost per block, normalized to one nospec token cycle. Zero-extra rows:
+Native-MTP first-token cost makes the time side worse:
 
-| assumed `AL7/AL3` | inferred `C7` | DMTP vs nospec | est. tok/s | vs plain nmax3 | vs plain nmax7 | max extra cost to match nospec |
-|---:|---:|---:|---:|---:|---:|---:|
-| 1.0 | 3.614 | 1.397x | 4.22 | 1.867x | 2.306x | 1.436 |
-| 1.2 | 4.337 | 1.164x | 3.52 | 1.556x | 1.922x | 0.713 |
-| 1.5 | 5.421 | 0.932x | 2.81 | 1.245x | 1.537x | -0.371 |
-| 2.0 | 7.228 | 0.699x | 2.11 | 0.934x | 1.153x | -2.178 |
+| extra cost per block, normalized | DMTP vs nospec | estimated tok/s |
+|---:|---:|---:|
+| 0.00 | 1.067x | 3.92 |
+| 0.05 | 1.056x | 3.88 |
+| 0.10 | 1.045x | 3.84 |
+| 0.20 | 1.024x | 3.76 |
+| 0.50 | 0.965x | 3.54 |
 
-Critical threshold:
+Even the zero-overhead ideal is only marginal against nospec and is below the existing width1 MTP production reference (`7.485 tok/s` in the prior cache3584 ub4 mathcode shape). The matrixes are not identical, but the incumbent requirement is clear: DMTP must beat width1 MTP, not merely fixed nmax7 or nospec. No evidence supports that.
 
-```text
-AL7/AL3 < 5.05/3.61410 = 1.3973
-```
+Required acceptance length at the measured width cost:
 
-If actual `AL7/AL3` exceeds `1.3973`, then even zero-extra-cost DMTP cannot match nospec under this measured width-cost scaling. Positive DMTP economics therefore require the low inferred-cost branch; they are not established by the acceptance claim alone.
+| target | required AL before overhead |
+|---|---:|
+| 1.5x time speedup | `7.097` |
+| 2x time speedup | `9.463` |
+| strict `14 MB/output` at `341.8 MB/cycle` | `24.414` |
 
-As a non-transferable illustration only, the old upstream CPU width8 diagnostic had mean length about `2.625`; relative to raw `AL3=2.19` this is gain `1.199`, close to the `1.2` row. In that branch DMTP is only `1.164x` nospec before native-MTP cost, or about `1.138x` at `f_extra=0.10`. This is not production evidence, but it shows that even a favorable interpretation may be marginal rather than breakthrough.
+A width7/8 DMTP design cannot plausibly satisfy the 2x or strict-byte requirements, and realistic open-ended target divergence makes even `AL5.05` uncertain.
 
-## Cold-start vs steady-state uncertainty
+## Adaptive-width caveat
 
-Both harness rows are cold-cache and only 48 output tokens. This matters in opposite directions:
+Prior nmax7 width-cost inference was invalid because `LLAMA_SERVER_SPEC_ADAPTIVE` is enabled by default and reduced generated draft width to about `2.45/round`. The decisive result above explicitly disabled it.
 
-- cold frequency-cache warmup can overstate steady-state read bytes;
-- the same cold-cache traffic can also overstate measured cycle cost and understate steady-state speed;
-- therefore the exact nmax7 width-cost anchor is a bounded cold-start measurement, not a steady-state production measurement.
+Adaptive width remains a separate possible policy: it can reduce harmful width when acceptance is low, but it also sacrifices the wide-block premise needed for high AL. Preliminary adaptive warm data supplied by coordinator:
 
-The exact nmax7 read-byte delta was not supplied in the coordinator anchor, so no exact byte decomposition is claimed. The old byte proxy is retained only to show scale: using cache3072 reference nospec `104.341064 MiB/output`, DMTP AL5.05 would be `21.46 MiB/output` under optimistic saturated byte cost, `25.47` under linear uncertain width byte scaling, and `144.63` under disjoint width7 expert unions. Even the optimistic proxy remains above strict `13.35144 MiB/output`; cold-start warmup makes these unsuitable for steady-state byte conclusions.
+| adaptive preliminary | value |
+|---|---:|
+| throughput | `2.65 tok/s` vs nospec `3.67` = `0.7221x` |
+| AL | `1.98` |
+| bytes | `18.56 GB/192 = 96.67 MB/output` |
+| bytes vs nospec | `1.2205x` |
+
+This is not full-width evidence and is only preliminary, but it does not rescue the economics: speed remained negative and bytes were worse than nospec in that bounded row.
 
 ## Decision
 
-The exact nmax7 anchor removes the need for speculative width extrapolation, but does not remove uncertainty because nmax7 AL and exact byte delta are missing. `AL5.05` can overcome the measured width inflation only in the low inferred-cost branch; at plausible acceptance-gain branches around `1.5x` it is already below nospec even before native-MTP first-token cost. The correct next measurement is the planned repeated/long-generation correct-template warm-cache matrix with exact cycle time, AL and read bytes at nmax3/nmax7. DMTP remains **not implementation-ready**, and exactness is unproven for DMTP.
+**FAIL-CLOSED for this streaming target.** The reason is measured ROI/economics: fixed full-width verification costs about `4.73x` time and `4.32x` bytes per cycle, while even ideal untrusted `AL5.05` yields only `1.07x` time or `1.17x` byte reduction before native-MTP overhead. It must also beat existing width1 MTP and preserve exactness; neither is shown. No further DMTP/DFlash implementation work should be spent on this streaming target unless a fundamentally lower wide-verification byte/time cost is first measured.
 
 ## Reproduction
 

@@ -5,123 +5,92 @@ from pathlib import Path
 
 OUT = Path(__file__).with_name("dmtp_al505_cache3072_addendum.json")
 
-DMTP_AL = 5.05
-EXTRA_MTP_COST_RATIOS = [0.0, 0.05, 0.10, 0.20]
-AL_GAIN_SCENARIOS = [1.0, 1.2, 1.5, 2.0]
-CACHE3072_REFERENCE_BYTES_MIB = 104.341064
-
-CORRECT_TEMPLATE_NMAX3 = [
-    {"domain": "math", "plain_al": 2.67, "plain_tps": 2.56, "nospec_tps": 2.19},
-    {"domain": "code", "plain_al": 2.56, "plain_tps": 2.41, "nospec_tps": 2.58},
-    {"domain": "en", "plain_al": 2.47, "plain_tps": 2.48, "nospec_tps": 2.75},
-]
-
-RAW_WIDTH_ANCHOR = {
-    "domain": "math",
-    "cache": 3072,
-    "nospec_tps": 3.02,
-    "nmax3_al": 2.19,
-    "nmax3_tps": 2.26,
-    "nmax7_tps": 1.83,
-    "nmax7_al": None,
-    "template": "raw/uncorrected for the width-scaling pair; nmax7 AL and exact byte delta were not supplied",
+FIXED = {
+    "shape": "correct-template longen cache3072, LLAMA_SERVER_SPEC_ADAPTIVE=0, denseC integrated target, fixed nmax7",
+    "draft_tokens": 596,
+    "verification_rounds": 87,
+    "mean_generated_draft_width": 596 / 87,
+    "plain_al": 2.18,
+    "plain_warm_tps": 1.691,
+    "nospec_warm_tps": 3.67,
+    "plain_read_gb_decimal_per_192_outputs": 29.739,
+    "plain_read_mb_decimal_per_output": 154.9,
+    "nospec_read_mb_decimal_per_output": 79.2,
+    "plain_read_mb_decimal_per_cycle": 341.8,
 }
-CACHE1024_CONTRAST = {"nospec_tps": 1.471, "nmax7_tps": 0.943}
+DMTP_AL_CLAIM = 5.05
+EXTRA_COSTS = [0.0, 0.05, 0.10, 0.20, 0.50]
 
-plain_rows = []
-for row in CORRECT_TEMPLATE_NMAX3:
-    ratio = row["plain_tps"] / row["nospec_tps"]
-    plain_rows.append({
-        **row,
-        "plain_speed_ratio_vs_nospec": ratio,
-        "effective_width3_cycle_cost_ratio": row["plain_al"] / ratio,
+plain_speed_ratio = FIXED["plain_warm_tps"] / FIXED["nospec_warm_tps"]
+time_cost = FIXED["plain_al"] / plain_speed_ratio
+byte_cost_per_cycle = FIXED["plain_read_mb_decimal_per_cycle"] / FIXED["nospec_read_mb_decimal_per_output"]
+plain_byte_ratio = FIXED["plain_read_mb_decimal_per_output"] / FIXED["nospec_read_mb_decimal_per_output"]
+
+time_rows = []
+for extra in EXTRA_COSTS:
+    ratio = DMTP_AL_CLAIM / (time_cost + extra)
+    time_rows.append({
+        "extra_native_mtp_first_token_cost_ratio": extra,
+        "dmtp_speed_ratio_vs_nospec": ratio,
+        "dmtp_estimated_tps_using_warm_nospec": ratio * FIXED["nospec_warm_tps"],
+        "dmtp_speed_ratio_vs_fixed_plain_nmax7": (ratio * FIXED["nospec_warm_tps"]) / FIXED["plain_warm_tps"],
     })
 
-raw_r3 = RAW_WIDTH_ANCHOR["nmax3_tps"] / RAW_WIDTH_ANCHOR["nospec_tps"]
-raw_c3 = RAW_WIDTH_ANCHOR["nmax3_al"] / raw_r3
-# If AL7/AL3 >= 1, then T7/T3 = (AL7/AL3) * (S3/S7) >= S3/S7.
-width7_cycle_time_inflation_lower = RAW_WIDTH_ANCHOR["nmax3_tps"] / RAW_WIDTH_ANCHOR["nmax7_tps"]
-width7_cost_lower = raw_c3 * width7_cycle_time_inflation_lower
-
-width7_rows = []
-for gain in AL_GAIN_SCENARIOS:
-    c7 = width7_cost_lower * gain
-    extra_rows = []
-    for extra in EXTRA_MTP_COST_RATIOS:
-        ratio = DMTP_AL / (c7 + extra)
-        tps = ratio * RAW_WIDTH_ANCHOR["nospec_tps"]
-        extra_rows.append({
-            "extra_native_mtp_first_token_cost_ratio": extra,
-            "dmtp_speed_ratio_vs_raw_nospec": ratio,
-            "dmtp_estimated_tps_using_raw_math_nospec": tps,
-            "dmtp_speed_ratio_vs_plain_nmax3_raw": tps / RAW_WIDTH_ANCHOR["nmax3_tps"],
-            "dmtp_speed_ratio_vs_plain_nmax7_raw": tps / RAW_WIDTH_ANCHOR["nmax7_tps"],
-        })
-    width7_rows.append({
-        "assumed_al7_over_al3_gain": gain,
-        "width7_effective_cost_ratio": c7,
-        "zero_extra_dmtp_speed_ratio_vs_raw_nospec": extra_rows[0]["dmtp_speed_ratio_vs_raw_nospec"],
-        "zero_extra_dmtp_estimated_tps": extra_rows[0]["dmtp_estimated_tps_using_raw_math_nospec"],
-        "zero_extra_dmtp_speed_ratio_vs_plain_nmax3_raw": extra_rows[0]["dmtp_speed_ratio_vs_plain_nmax3_raw"],
-        "zero_extra_dmtp_speed_ratio_vs_plain_nmax7_raw": extra_rows[0]["dmtp_speed_ratio_vs_plain_nmax7_raw"],
-        "max_extra_cost_to_match_raw_nospec": DMTP_AL - c7,
-        "extra_cost_rows": extra_rows,
-    })
-
-# Byte proxy retained only as a cold/steady-state uncertainty illustration.  It is not an exact nmax7 measurement.
-BYTE_W2_LOWER = 112.5 / 108.3
-BYTE_PENALTY_W2 = BYTE_W2_LOWER - 1.0
-byte_proxy = {
-    "cache3072_reference_nospec_mib_per_output": CACHE3072_REFERENCE_BYTES_MIB,
-    "optimistic_saturated_width7_cost": BYTE_W2_LOWER,
-    "linear_width7_cost_uncertain": 1.0 + 6.0 * BYTE_PENALTY_W2,
-    "pessimistic_disjoint_width7_cost": 7.0,
-    "optimistic_dmtp_al505_mib_per_output": CACHE3072_REFERENCE_BYTES_MIB * BYTE_W2_LOWER / DMTP_AL,
-    "linear_dmtp_al505_mib_per_output": CACHE3072_REFERENCE_BYTES_MIB * (1.0 + 6.0 * BYTE_PENALTY_W2) / DMTP_AL,
-    "pessimistic_dmtp_al505_mib_per_output": CACHE3072_REFERENCE_BYTES_MIB * 7.0 / DMTP_AL,
-}
+ideal_dmtp_bytes_mb = FIXED["plain_read_mb_decimal_per_cycle"] / DMTP_AL_CLAIM
 
 out = {
-    "schema": "qwen4boom.dmtp-al505-cache3072-addendum.v2",
+    "schema": "qwen4boom.dmtp-al505-cache3072-addendum.v3-final",
     "generated_utc": datetime.now(timezone.utc).isoformat(),
-    "status": "INCONCLUSIVE__EXACT_NMAX7_FULL_WIDTH_ANCHOR_REPLACES_EXTRAPOLATION__DMTP_POSITIVE_ONLY_FOR_LOW_WIDTH7_ACCEPTANCE_GAIN_OR_COST_SATURATION__COLD_CACHE_BYTES_NOT_STEADY_STATE",
+    "status": "FAIL_CLOSED_FOR_THIS_STREAMING_TARGET__MEASURED_ROI_ECONOMICS_NEGATIVE__NOT_AN_EXACTNESS_OR_RUNTIME_IMPOSSIBILITY_CLAIM",
     "inputs": {
-        "correct_template_cache3072_nmax3_exact_pass": CORRECT_TEMPLATE_NMAX3,
-        "raw_cache3072_width_anchor": RAW_WIDTH_ANCHOR,
-        "cache1024_nmax7_contrast": CACHE1024_CONTRAST,
-        "dmtp_sidecar_claimed_al_width7or8_untrusted": DMTP_AL,
-        "metadata_correction": "public DFlash2 q4 metadata/loader reports block_size=8, so existing nmax7 is the exact full-width verification shape relevant to DMTP width7 rather than an extrapolated width",
+        "fixed_width_measurement": FIXED,
+        "dmtp_sidecar_claimed_al_untrusted": DMTP_AL_CLAIM,
+        "adaptive_width_preliminary_not_full_width_evidence": {
+            "warm_tps": 2.65,
+            "nospec_warm_tps": 3.67,
+            "al": 1.98,
+            "read_gb_decimal_per_192_outputs": 18.56,
+            "read_mb_decimal_per_output": 18.56 * 1000 / 192,
+            "note": "LLAMA_SERVER_SPEC_ADAPTIVE default reduced draft width; not fixed-width evidence",
+        },
+        "strict_byte_gate_mb_decimal_per_output": 14.0,
     },
-    "derived_width_anchor": {
-        "raw_nmax3_speed_ratio_vs_nospec": raw_r3,
-        "raw_nmax3_effective_cycle_cost": raw_c3,
-        "nmax7_vs_nmax3_cycle_time_inflation_lower_bound": width7_cycle_time_inflation_lower,
-        "nmax7_effective_cost_lower_bound": width7_cost_lower,
-        "lower_bound_assumption": "AL7/AL3 >= 1; if deeper verification accepts more tokens, true width7 cost is higher by the same gain factor",
-        "cache1024_nmax7_speed_ratio_vs_nospec": CACHE1024_CONTRAST["nmax7_tps"] / CACHE1024_CONTRAST["nospec_tps"],
+    "derived_fixed_width_measurements": {
+        "plain_fixed_nmax7_speed_ratio_vs_nospec": plain_speed_ratio,
+        "plain_fixed_nmax7_time_cost_per_cycle_vs_single_token": time_cost,
+        "plain_fixed_nmax7_read_byte_cost_per_cycle_vs_single_token": byte_cost_per_cycle,
+        "plain_fixed_nmax7_bytes_per_output_ratio_vs_nospec": plain_byte_ratio,
     },
-    "correct_template_nmax3_rows": plain_rows,
-    "dmtp_width7_anchor_rows": width7_rows,
-    "critical_acceptance_gain_threshold": {
-        "max_al7_over_al3_gain_for_zero_extra_dmtp_to_match_nospec": DMTP_AL / width7_cost_lower,
-        "meaning": "if actual AL7/AL3 exceeds this factor, even zero-extra-cost DMTP cannot match nospec under the measured width-cost lower-bound scaling",
+    "ideal_dmtp_al505_before_native_mtp_overhead": {
+        "speed_ratio_vs_nospec": DMTP_AL_CLAIM / time_cost,
+        "estimated_tps_using_warm_nospec": FIXED["nospec_warm_tps"] * DMTP_AL_CLAIM / time_cost,
+        "bytes_reduction_ratio_vs_nospec": DMTP_AL_CLAIM / byte_cost_per_cycle,
+        "estimated_mb_decimal_per_output": ideal_dmtp_bytes_mb,
+        "bytes_ratio_vs_nospec": ideal_dmtp_bytes_mb / FIXED["nospec_read_mb_decimal_per_output"],
+        "speed_ratio_vs_fixed_plain_nmax7": (FIXED["nospec_warm_tps"] * DMTP_AL_CLAIM / time_cost) / FIXED["plain_warm_tps"],
     },
-    "byte_proxy_not_exact": {
-        **byte_proxy,
-        "cold_start_vs_steady_state_warning": "the underlying harness rows are cold-cache and only 48 output tokens; frequency-cache warmup likely overstates steady-state bytes, and the exact nmax7 read-byte delta was not supplied in the coordinator anchor",
+    "native_mtp_overhead_speed_rows": time_rows,
+    "required_acceptance_lengths": {
+        "for_1p5x_time_speedup_zero_extra": 1.5 * time_cost,
+        "for_2x_time_speedup_zero_extra": 2.0 * time_cost,
+        "for_strict_14mb_output_at_measured_cycle_bytes": FIXED["plain_read_mb_decimal_per_cycle"] / 14.0,
     },
-    "summary": {
-        "plain_correct_template_interpretation": "math positive but code/en negative; exact PASS does not make plain DFlash economically strong",
-        "dmtp_positive_condition": "claimed AL5.05 beats nospec under the exact width7 lower-bound cost only when the true width7 acceptance gain over nmax3 is modest enough that C7 remains below 5.05 before native-MTP cost",
-        "dmtp_negative_condition": "if AL7/AL3 is around 1.5, zero-extra DMTP is already only about 0.93x nospec; at gain 2.0 about 0.70x",
+    "adaptive_width_caveat": {
+        "summary": "adaptive width is a separate policy and may avoid worst fixed-width cost by reducing width, but preliminary adaptive data is not full-width evidence and still does not establish positive ROI",
+        "preliminary_adaptive_speed_ratio_vs_nospec": 2.65 / 3.67,
+        "preliminary_adaptive_bytes_ratio_vs_nospec": (18.56 * 1000 / 192) / 79.2,
+    },
+    "decision": {
+        "result": "FAIL_CLOSED_FOR_THIS_STREAMING_TARGET",
+        "reason": "even ideal untrusted DMTP AL5.05 gives only about 1.07x time or 1.17x bytes before native-MTP overhead, while realistic open-ended AL/target divergence and the need to beat existing width1 MTP make practical ROI negative",
+        "not_claimed": "this is not a claim that exact speculative execution or a DFlash/DMTP runtime is impossible",
     },
     "limitations": [
-        "arithmetic update only; no implementation or probes",
-        "nmax7 AL and exact read-byte delta were not supplied, so width7 cost is a lower bound plus acceptance-gain scenarios, not a complete measurement decomposition",
-        "raw width-scaling pair uses raw/uncorrected template; correct-template nmax3 rows are separate evidence and should not be treated as the same run",
-        "cold-cache 48-token harness rows can overstate steady-state bytes because frequency-cache warmup is included",
-        "DMTP AL5.05 is an external quantized IQ3_S claim and exactness/runtime integration are unproven",
-        "native MTP first-token cost is parameterized, not measured",
+        "coordinator-supplied single fixed-width warm repeat; no additional probes run here",
+        "DMTP AL5.05 is external/untrusted and target divergence may lower it",
+        "native MTP first-token cost is parameterized only for time; byte overhead is not measured",
+        "adaptive-width preliminary result is not fixed-width evidence",
+        "T4/Linux/cloud measurements are not RX570 proof",
     ],
 }
 
