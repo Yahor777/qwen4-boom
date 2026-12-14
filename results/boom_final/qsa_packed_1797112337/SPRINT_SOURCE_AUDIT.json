@@ -1,0 +1,51 @@
+{
+ "artifact": "SPRINT_SOURCE_AUDIT.json",
+ "date": "2026-12-14",
+ "deadline_cet": "16:45",
+ "sources": {
+  "ninfer": {
+   "url": "https://github.com/iosub/qwen4-ninfer-all/blob/master/docs/qwen4-35b-a3b.md",
+   "license": "Apache-2.0",
+   "repo_pushed": "2026-12-08",
+   "verdict": "CUDA/RTX-ONLY engine (Volta through Blackwell) - NOT portable to Polaris/Vulkan; GGUF artifacts require the NInfer engine, unusable in llama.cpp/v13. design facts extracted: QSA attends at most 2048 selected positions per layer regardless of context; Gated DeltaNet fixed recurrent state; indexer scan of pooled keys is the only context-growing cost; INT8 KV near-free; sparse KV streams from pinned host memory with a device-resident window; host experts cost only 15-18% decode vs device at 65K context",
+   "portable_mechanisms": [
+    "bounded per-layer sparse selection (already our QSA design - no duplication)",
+    "KV streaming from pinned host with device window (analogous to our expert streaming)",
+    "INT8 KV viability"
+   ],
+   "not_portable": [
+    "all CUDA kernels",
+    "NVFP4 formats",
+    "the engine itself",
+    "the GGUF artifacts"
+   ]
+  },
+  "turboquant": {
+   "url": "https://github.com/openalchemy/llama.cpp/blob/main/TURBOQUANT.md",
+   "paper": "https://arxiv.org/abs/2504.19874 (Zandieh et al ICLR 2026)",
+   "license": "MIT",
+   "verdict": "mechanism PORTABLE though kernels are CUDA-only: FWHT rotation is pure add/subtract vector math implementable in AVX2/Vulkan; self-inverse so decode is the same op; per-128-block one fp16 norm + packed 3/2-bit Lloyd-Max indices; requires head_dim multiple of 128; measured prompt 1.24x gen 1.47x speedup vs fp16 KV on RTX5080; CPU fallback exists in-fork",
+   "key_properties": [
+    "rotation spreads magnitudes near-uniformly making scalar quantization near-optimal",
+    "exact deterministic arithmetic",
+    "dense compressed KV - no tokens dropped, not retrieval substitution"
+   ]
+  },
+  "joint_kv_recurrent_quant": {
+   "url": "https://arxiv.org/abs/2611.38968",
+   "verdict": "DIRECTLY ACTIONABLE for Qwen4 hybrids: 4-bit KV costs at most 0.03 nats in Gated DeltaNet hybrids; 4-bit recurrent STATE costs ~1 nat - state must stay high precision; errors weakly super-additive so budgets allocate independently",
+   "implication": "quantize QSA KV aggressively (3-4 bit); keep Gated DeltaNet recurrent state fp16/bf16; indexer keys a separate decision"
+  },
+  "hybridkv": {
+   "url": "https://arxiv.org/abs/2604.05887",
+   "verdict": "token/head/layer-level KV EVICTION for multimodal models - lossy token dropping conflicts with the validated-retrieval contract; not selected"
+  }
+ },
+ "selected_mechanism": {
+  "name": "FWHT-rotation scalar-quantized QSA KV cache (TurboQuant-style), recurrent state and indexer keys high precision",
+  "rationale": "only mechanism simultaneously: portable to AVX2/Polaris-Vulkan (pure vector math), exact deterministic arithmetic, two independent quality evidence sources (TurboQuant validation + joint-quant paper 0.03 nats at 4-bit in exactly Gated DeltaNet hybrids), attacks the dominant context-scaling memory, no duplication of closed lanes",
+  "memory_projection": "lossless KV+indexer at 128K ~2.89GiB per request; 3-bit KV cuts the K/V portion ~4-5x; sub-GiB 128K KV becomes plausible; 1M still needs sparse residency/paging design",
+  "validation_gate": "CPU prototype: roundtrip MSE/cosine distortion + attention-score error vs fp16 on realistic KV; must pass near-neutral before any v13 integration"
+ },
+ "not_duplicated": "existing QSA packed lane untouched - this is KV-cache representation, orthogonal to packed selection"
+}
