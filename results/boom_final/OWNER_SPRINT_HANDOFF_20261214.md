@@ -96,7 +96,7 @@ Expected MTP draft:
 - size `510,283,552` bytes
 - sha256 `83845ca1760d14ee8e32fa7e12fabc40d99d6168b5281351c595b255382137d1`
 - derived from `Qwen/Qwen4-35B-A3B` revision `c93e56b88723044caa5fb44d752795e41f7a0cc8` (`Update MTP weights (1207)`), Apache-2.0
-- release manifest `qwen4-mtp-width2-diagnostic-manifest.json`, sha256 `aa80554f6bf930a742114c1fac8489a7026d6ddac510c23c7355ec120bced72d`
+- corrected release manifest r2 `qwen4-mtp-width2-diagnostic-manifest-r2.json`, sha256 `796ca90f820b6685f2a561bbc85aad0d8583179be031d0ecc5a48bbea7fb7cd8` (r1 is superseded because it mislabeled decimal GB as GiB)
 
 Draft tokens are proposals only. The target model verifies them; rejected draft tokens are never output.
 
@@ -218,7 +218,7 @@ Measured grouped exact resident diagnostic:
 - warm mean `37.70` vs `27.79` accepted decode tok/s nospec (+35.7%)
 - math `36.79`, code `39.54`, RU `35.50`, EN `38.98`
 - warm process reads exactly `0`
-- process VRAM peak `5509MiB`, VmHWM `1.864GB`
+- process VRAM peak `5509MiB`, VmHWM `1,864,704,000B` (`1.737GiB`)
 - probe sha256 `67ee2a6dc07b18db2ee6312673b9f5dcf51a0738a4fa9207329072f7f6a8b6d4`
 
 This is the best measured single-stream speculative diagnostic. It is blocked by target quality, not by draft mechanics. It is not a concurrency solution: width1 remained mechanically correct under 10-way batching, but verification made the compute-bound batch slower and memory failed.
