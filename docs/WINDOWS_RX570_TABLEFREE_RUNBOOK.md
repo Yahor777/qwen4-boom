@@ -60,3 +60,22 @@ llama-server.exe -m wolle-one-checkpoint-Q3_K_XL.gguf ^
 - File: `TableFree-REAP66-noNextn.gguf` — 5,737,056,448 B, sha256 `661a855598b4135bd009ae67f482b12ae9105bea92efd048e02dd6170ef602e2` (local build artifact, reproducible: prune script sha256 7283fa87... + selections json + verified TableFree base; not yet published)
 - Cloud-measured owner-shape economics (cgroup 4GiB, T4 Vulkan): cold decode 4.15 tok/s at 1.5MB/accepted-token streaming (passes 14MB SSD budget), warm steady-state ZERO streaming, VmHWM 4.5GB, VRAM 2.8GB partial offload. This is the only artifact class that can satisfy memory+SSD gates simultaneously.
 - WARNING: quality currently fails — PPL 4.82 vs 2.52 unpruned, degenerate repetition without a trained recovery adapter. The anik-jha adapter does NOT transfer zero-shot. Do not ship to owner as working model; diagnostic only.
+
+
+## 6. Experimental: TableFree-REAP128-noNextn (quality-coherent, traffic-failing, NOT release)
+
+Status 2026-12-14: experimental diagnostic only. Download from release `boom-reap66-experimental-20261214` (6 parts, join with copy /b on Windows or cat on Linux; verify full sha256 `17b26a7b9fa62d7ca475e8c95fd14db9532849801f3eda1173537a2ce2440e19`, size 8,801,749,184 B).
+
+Measured on cloud T4 (NOT RX570 evidence), owner-shape simulation cgroup memory.max=4G, `-cmoe --moe-cache-mib 3328 -ngl 99`:
+- PPL val_screen seed42: 3.7598 (vs unpruned TableFree 2.5151; vs REAP66 4.8213)
+- generation: coherent non-degenerate, math/json/code correct; multilingual/factual damaged (pl -> wrong language, ru factual failures)
+- vision with mmproj-BF16: 4/5 pass
+- traffic: cold 79.6 MB/accepted token; warm 33.3 then 22.6 MB/token falling; decode 7.8-13.8 tok/s
+- SSD budget 14 MB/token: FAIL even warm. RAM-resident full cache impossible because 128x40=5120 experts do not fit 3328 MiB cache.
+- MTP width2 speculative: REJECTED by speed lane (warm speed -5.6%, traffic worsens ~30.6 vs 24.7 MB/accepted).
+
+Windows run (after joining parts):
+```
+llama-server.exe -m TableFree-REAP128-noNextn.gguf --mmproj mmproj-BF16.gguf -c 4096 -ngl 99 -cmoe --moe-cache-mib 3328 -b 2 -ub 2 --port 8080
+```
+Expect: RX570 8GB VRAM pressure near limit (measured 5899 MiB cloud), streaming-heavy decode. This artifact demonstrates the prune-quality frontier, not a shippable model.
