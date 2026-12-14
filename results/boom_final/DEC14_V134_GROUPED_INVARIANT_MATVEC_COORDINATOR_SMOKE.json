@@ -1,0 +1,46 @@
+{
+ "artifact": "DEC14_V134_GROUPED_INVARIANT_MATVEC_COORDINATOR_SMOKE",
+ "created_utc": "2026-12-14T11:43:38Z",
+ "lane": "coordinator original runtime optimization \u2014 initial smoke only",
+ "patch": {
+  "path": "runtime/boom_final/patches/llama-pr65-io-vkalloc-expertpipe-qd2-splithead-vulkanexact-mtpub-parout-mtpres-rollup-v134-dflash2attntap-splithead-groupedmm.patch",
+  "sha256": "f232f697561eab2f94d77c2c5983e7fc70e742335fee02a689ab053fc146ad37",
+  "manifest_sha256": "3c540ee6b781ebc0534b4b38fcfaadd75b42310abc3658bec1fcc430fe94b568",
+  "canonical_base": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+  "git_apply_check": "PASS",
+  "local_vulkan_compile": "PASS"
+ },
+ "mechanism": {
+  "env": "GGML_VK_BATCH_INVARIANT_MM=1 plus opt-in GGML_VK_BATCH_INVARIANT_MM_GROUPED=1",
+  "change": "use existing multi-column matvec shader for batch_n<=8 instead of serialized per-column dispatches, while keeping q8 activation quantization disabled under batch-invariant mode",
+  "correctness_hypothesis": "shader computes each token column independently with the same reduction order while reusing matrix rows across columns",
+  "critical_stride_detail": "the full-stride override is used only for serialized descriptor-offset dispatch and is skipped in grouped mode"
+ },
+ "local_smoke": {
+  "hardware": "Tesla T4/Vulkan cloud, not RX570 evidence",
+  "target": "TableFree-REAP66-noNextn.gguf sha256 661a855598b4135bd009ae67f482b12ae9105bea92efd048e02dd6170ef602e2",
+  "draft": "Sagittarius-A MXFP4 sha256 98f618f2a6a0483f091bf52c821af20cecca4f6077b85152c9fc5141f96dff68",
+  "shape": "width4, ctx512, b16/ub16, t2, ngl99, seed42, temp0/topk1",
+  "output": "math prompt generated the same text including correct 42 in serial and grouped modes",
+  "warm_generation_tps": {
+   "serial_runs": [
+    24.2,
+    21.4
+   ],
+   "grouped_runs": [
+    32.6,
+    32.6
+   ],
+   "approx_grouped_gain_vs_mean_serial": "+43%"
+  },
+  "cold_warning": "first grouped run measured 4.0t/s but was cold/IO/noise dominated and contradicted by repeated warm controls; not used as evidence"
+ },
+ "verdict": "PROMISING MECHANISM SMOKE ONLY \u2014 not validated for integration. Required gates remain denseC RU exactness, resident REAP66 exactness/speed matrix, batch shapes/long prompts.",
+ "limitations": [
+  "single math prompt",
+  "degenerate REAP66 target",
+  "short generation",
+  "T4/Vulkan not RX570",
+  "denseC test not run locally because full ngl99 did not fit T4 memory"
+ ]
+}
