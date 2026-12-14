@@ -1,6 +1,6 @@
 # Qwen4-Boom master handoff — 2026-12-14 sprint
 
-This is the authoritative sprint evidence ledger. Status at the time of writing: **strict RELEASE_GO is false**. The best practical artifact remains denseC-splithead-noNextn nospec; the best measured single-stream speed mechanism is official reduced-vocab MTP width2 on a resident pruned target. Native TableFree REAP128 selection is the key unresolved quality experiment. Do not overwrite the immutable fallback or published releases.
+This is the authoritative sprint evidence ledger. Final sprint status: **strict RELEASE_GO is false**. The best practical artifact remains denseC-splithead-noNextn nospec; the best measured single-stream speed mechanism is official reduced-vocab MTP width2 on a fully resident pruned target. Native TableFree REAP128 selection is closed as a structural negative, and all sprint compression axes tested here are closed or dominated. Do not overwrite the immutable fallback or published releases.
 
 Cloud Linux/T4/Vulkan measurements are mechanism diagnostics only. They are not RX570/Windows evidence. All rates below are accepted final output tokens unless explicitly marked draft/rejected. Physical SSD, process reads, RSS/private commit/VmHWM, VRAM, logical bytes and compute are separate quantities.
 
