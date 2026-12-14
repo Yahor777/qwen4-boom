@@ -25,7 +25,7 @@ def main():
     for tensor in reader.tensors:
         ndim = len(tensor.shape)
         if ndim == 2:
-            rows.append(f'{tensor.name} {args.type}\n')
+            rows.append(f'{tensor.name}={args.type}\n')
         else:
             skipped.append((tensor.name, list(tensor.shape)))
     if not rows:
