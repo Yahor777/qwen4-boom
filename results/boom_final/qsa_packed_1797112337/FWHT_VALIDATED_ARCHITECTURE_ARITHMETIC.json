@@ -1,0 +1,31 @@
+{
+ "artifact": "FWHT_VALIDATED_ARCHITECTURE_ARITHMETIC.json",
+ "created_utc": "2026-12-14T09:03:34Z",
+ "architecture": "VALIDATED tiering from real-capture gates: indexer keys fp16/q8 (selection noise disqualifies compression) + attention K/V fwht4 (operator-near-neutral cos 0.999) + recurrent state fp16 (paper: 4-bit state ~1 nat)",
+ "per_token_bytes": {
+  "attention_kv_fwht4": 5280,
+  "indexer_fp16": 3200,
+  "total": 8480,
+  "vs_fp16_baseline": {
+   "fp16": 23680,
+   "ratio": 2.79
+  },
+  "vs_q8q8": {
+   "q8q8": 12580,
+   "ratio": 1.48,
+   "note": "q8q8 never quality-validated on this model; fwht4 hybrid is both smaller AND operator-validated"
+  }
+ },
+ "context_totals_GB": {
+  "32768": 0.278,
+  "131072": 1.111,
+  "262144": 2.223,
+  "1048576": 8.892
+ },
+ "strict_gate_position": "unchanged fundamentals: 128K = 1.11GB KV+indexer fits 6GiB VRAM jointly with dense core only with careful tiering; 1M = 8.48GB impossible in memory caps - SSD-cold tier mandatory; x10 concurrent impossible; expert streaming 79MB/token traffic wall dominates all of this",
+ "evidence": {
+  "indexer_gate": "FWHT_REAL_CAPTURE_GATE.json 7223076b29d586cc",
+  "attention_gate": "FWHT_ATTENTION_GATE.json 0a463e264906dc65",
+  "memory": "FWHT_JOINT_MEMORY_ARITHMETIC.json 0ab91198c0a63ed1"
+ }
+}
