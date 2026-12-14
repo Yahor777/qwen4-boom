@@ -645,3 +645,14 @@ Measured totals for 320 final accepted completion tokens: parallel ub2 `93.66s` 
 ## 2026-12-14 00:38 UTC — four-case external-q2 pmin boundary
 
 Extended exact external-q2 probes across math/code/RU/EN now provide a broader acceptance baseline for the upcoming q3 draft comparison: pmin0.5 accepted `74/95` draft tokens (`74/192` accepted per final output token) with aggregate decode `7.100 tok/s`; pmin0.65 accepted `70/85` (`70/192`) with aggregate decode `7.015 tok/s` and more target decode batches (`147` vs `143`). Both were exact vs nospec. pmin0.65 slightly lowered average read bytes (`95.3 -> 94.0MiB/output`) but did not improve accepted-token economics, so fixed `pmin0.5` remains the owner diagnostic default. Width artifact sha256 `3478e7a67e524811e441fe0ec33cf58a0160abe470d830a9cc649a8953680fc4`.
+
+
+## 2026-12-14 00:58 UTC — higher-bit blk40 draft upgrade fail-closed
+
+Controlled external-draft artifact: `results/boom_final/mtp_width_scaling/MTP_DRAFT_QUANT_UPGRADE_PROBE.json` sha256 `160854fa371d6889c3383bc6d0496b4d017dcebd413ec9e7afbf6804b18a55f2`; worker recipe manifest `DEC14_DRAFT_MANIFEST.md` sha256 `8d6408c560c5b607408b873b2a68cda85c203d21b35324813c020212f2b19830`.
+
+Exact four-case math/code/RU/EN cache3584 pmin0.5 probes: q2 baseline accepted `74/95` drafts (`74/192` per final output), aggregate decode `7.100 tok/s`, target batches `143`; both-q3 accepted `75/95`, decode `6.200 tok/s`, batches `142`; asymmetric down-q3/gate-up-q2 accepted `75/93`, decode `5.891 tok/s`, batches `142`. All outputs exact vs nospec. Thus higher-bit blk40 draft quality is not worth even the smaller asymmetric resident/package cost: acceptance yield improves by only one token across 192 final outputs while draft cost makes end-to-end speed worse. **No integrated 19GB rewrite.** Draft acceptance quality is no longer the critical-path lever; verification/SSD/compute cost dominates.
+
+Recipe review records the important reproduction gotcha: `llama-quantize --tensor-type` uses regex search, so the output override must be anchored as `^output\.weight$`; a bare `output.weight` also matches `blk.40.attn_output.weight`.
+
+Fallback concurrency boundary added to `CONCURRENCY10_INTEGRATED_MTP_FRONTIER.json` sha256 `9e03869abc9b851b54840c54196bda55dd642fd2338f6cf2eabb9ca40b76ec70`: production fallback cache1024 parallel10 timed out under the bounded probe and still reached `2.311GB` VmHWM, so strict ten-concurrent RAM failure is not specific to integrated MTP.
