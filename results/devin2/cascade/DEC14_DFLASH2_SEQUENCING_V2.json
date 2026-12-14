@@ -1,0 +1,25 @@
+{
+ "schema": "qwen4-boom.dflash2-adaptation-sequencing-v2.v1",
+ "date": "2026-12-14",
+ "worker": "devin2",
+ "supersedes": "DEC14_DFLASH2_ADAPTATION_FEASIBILITY.json sequencing section",
+ "integrated_evidence": {
+  "publisher_kl_dependence": "foobarbif explicitly documents acceptance depending on target KL divergence from BF16 (draft trained against BF16): B70-Pro higher-fidelity target lifts Math 62.7->71.0%, Explain 27.0->30.1, Agentic 34.6->36.8. INDEPENDENTLY CONFIRMS structural target-mismatch mechanism (H1) \u2014 and quantifies sensitivity: acceptance is a strong function of target fidelity",
+  "implication_for_q3d6": "q3d6 target is far below B70-Pro fidelity; structural deficit may be large. BUT q3d6 has KLD 0.201 vs BF16 while publisher's lower-fidelity baseline in that comparison is unknown \u2014 no direct mapping, labeled inference",
+  "width_guidance": "publisher recommends nmax3/4 on 256-expert top8 MoE because wider verification activates more distinct routed experts \u2014 consistent with measured M3 cost inflation (nmax7 168.6 vs baseline 122.1 MiB/output); width cap 3-4 adopted",
+  "pmin": "publisher says pmin=0 because block emitted in one parallel pass \u2014 advice is for resident 32GB target, not streaming; one bounded pmin test still required, not assumed",
+  "draft_quant_ladder": "Q8 411MiB near-BF16 claimed, Q4 229MiB \u2014 cheap A/B for H2",
+  "template_correction": "CRITICAL: raw /completion prompt is out-of-distribution; correct chat template matches training/eval distribution \u2014 AL2.19 may materially underestimate realistic use. This confound is ZERO COST and must be resolved before interpreting any acceptance number",
+  "m3_result": "cache3072 exact PASS: baseline 3.086tok/s/122.1MiBout; nmax3 AL2.19/2.308/150.3; nmax7 AL2.19/1.872/168.6 \u2014 extra width pure cost when deep acceptance collapses; width economics confirmed binding"
+ },
+ "updated_sequencing": {
+  "S1_template_AB": "zero cost, coordinator running \u2014 until correct-template AL measured, ALL existing acceptance numbers are lower bounds with unknown slack; no other measurement should be interpreted before this",
+  "S2_q8_draft_AB": "cheap (411MiB draft, fits package+VRAM), directly tests H2 draft-quantization; if AL jumps materially with q8, H2 confirmed and fix is +180MB package cost \u2014 evaluate against headroom",
+  "S3_domain_split": "four-domain acceptance distribution under correct template \u2014 publisher data shows domain variance 27-71%, domain mix determines realistic pooled AL",
+  "S4_decision_point": "if correct-template + q8 AL reaches ~3+ pooled at nmax3/4: lane may turn positive WITHOUT any training \u2014 run end-to-end owner-shape probe. If AL stays ~2.2: structural H1 confirmed by elimination (template+q4 confounds removed), and the BF16-vs-q3d6 disentangler becomes nearly redundant \u2014 remaining question shifts directly to realignment ROI",
+  "S5_disentangler_deprioritized": "BF16-vs-q3d6 teacher-forced disentangler no longer first: publisher evidence already confirms H1 mechanism externally, and S1-S3 remove the cheap confounds that made it necessary. Run only if S4 outcome ambiguous",
+  "S6_realignment_gate": "any finetune decision requires (a) final AL after S1-S3, (b) RadixArk diffusion training code availability check, (c) honest ROI vs width-capped streaming economics: even AL4.664 published-level at nmax3/4 must re-prove profitability end-to-end because verification cost inflation caps the gain"
+ },
+ "breakeven_reminder": "at cache3072 baseline 122.1 MiB/output: nmax3 cost/round inflation means AL must exceed ~2.6-2.8 just to break even on bytes (rough interpolation of measured points, labeled inference); speed breakeven harder due to draft+verify compute on 2 cores",
+ "status": "SEQUENCING UPDATED \u2014 waiting for coordinator template A/B + q8 results; no disentangler start, no training"
+}
