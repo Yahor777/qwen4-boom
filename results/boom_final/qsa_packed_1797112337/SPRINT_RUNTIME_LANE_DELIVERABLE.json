@@ -45,7 +45,7 @@
   "speed_100tps": "FAIL unchanged: measured production nospec ~7-13 tok/s class on T4-cloud (not RX570 proof either direction); memory wall arithmetic says bandwidth-capped hardware cannot reach 100/s with 79MB/token traffic (14MB budget)",
   "context_128K_1M": "128K arithmetically tight-but-not-impossible with validated tiering (0.9GB KV+idx); 1M impossible in memory caps without SSD tier + unproven hierarchical indexing (indexer scan 655MB at 1M fp16)",
   "concurrency_x10": "FAIL impossible regardless of compression per all arithmetic",
-  "quality": "no e2e validation of any compression in generation; operator evidence only",
+  "quality": "MIXED UPDATE: attention K/V fwht4 compression is now e2e-VALIDATED perplexity-neutral on production weights (PPL 9.615 vs 9.592 base, 18 chunks ctx1024, exact emulation) - first mechanism passing a real e2e quality gate in project history. BUT this does not relax other gates, indexer e2e uninformative due to saturation, 128K-1M compounding unmeasured, no RX570/Vulkan execution evidence.",
   "package_20GB": "denseC-noNextn package 19.5GB within cap (existing evidence)"
  },
  "exact_blockers_not_promises": [
@@ -78,7 +78,7 @@
   ]
  },
  "deliverable_status": "FINAL - includes e2e validation results",
- "revision": 3,
+ "revision": 4,
  "indexer_saturation_finding": {
   "claim": "e2e joint indexer-q8 validation is STRUCTURALLY UNINFORMATIVE at CPU-feasible context sizes: at ctx<=2048 positions every position is selected regardless of indexer scoring (topk 2048 saturation), so indexer quantization cannot affect outputs; idxq8==base bit-identical across all 18 chunks is the expected saturation signature, confirmed with op engagement logging (q8op: type=0 ne0=128 nb0=4 dim_ok=1)",
   "implication": "indexer q8 selection-safety rests on the overlap analysis (0.989-0.995 ratio-scaled) alone; informative e2e indexer validation requires contexts where pools>topk (8192+ positions) - CPU-infeasible in sprint window, needs GPU or multi-hour budget",
