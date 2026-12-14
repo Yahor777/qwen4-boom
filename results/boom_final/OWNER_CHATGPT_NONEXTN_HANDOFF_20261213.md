@@ -156,7 +156,7 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
   --request-timeout 420
 ```
 
-Decision rule: cache2048 is useful only if accepted end-to-end/decode speed improves or stays equal while bytes/output falls or stays equal, with exact same prompt outputs and guard-compliant memory. If it is neutral/worse, keep cache1024 as the owner baseline. Do not jump to cache3072/3584 unless cache2048 passes and measured VRAM still has clear headroom; cache3072/3584 are primarily relevant to the optional integrated-MTP arm and vision-inclusive memory must be measured separately.
+Decision rule: cache2048 is useful only if accepted end-to-end/decode speed improves or stays equal while bytes/output falls or stays equal, with exact same prompt outputs and guard-compliant memory. If it is neutral/worse, keep cache1024 as the owner baseline. If cache2048 passes and measured VRAM still has clear headroom, proceed to the high-cache noNextn profiles below: cache3584 is the vision-memory profile and cache4096 is text-only; measure vision-inclusive memory separately.
 
 KV note from the quality oracle: q8_0K/f16V is quality-neutral in the bounded teacher-forced comparison and remains the recommended first owner diagnostic. q8_0/q8_0 saves about47% attention KV bytes versus f16/f16 but has a minor Polish-tail quality caveat and does not solve strict128K memory arithmetic; treat it only as a later memory-gated experimental arm, not the first A/B.
 
