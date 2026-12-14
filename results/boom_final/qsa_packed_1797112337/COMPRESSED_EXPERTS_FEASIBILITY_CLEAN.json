@@ -1,0 +1,37 @@
+{
+ "artifact": "COMPRESSED_EXPERTS_FEASIBILITY_CLEAN.json",
+ "status": "FINAL clean record superseding COMPRESSED_EXPERTS_FEASIBILITY_AUDIT.json; audit history preserved in the original artifact but this file is the authoritative conclusion for PR65 integration",
+ "method": "compressed experts (He et al 2025 style): per full expert 3 small vectors ce1/ce2/ce3; per token the vectors are mixtures over auxiliary routing weights ce(t)=sum alpha_a(t)c_a - token-dependent, identical across the main experts of that token; only the first km main experts are read/executed per token while remaining experts contribute only vector terms",
+ "benefit_mechanism": "km reduction: fewer FULL expert slices read per token, not smaller slices. coordinator MCT1 ceiling at owner cache1GiB: full top8 165MB/token -> k4 58MB -> k2 28MB -> k1 16MB. vector gather cost small: ~1.5MB/token at k4 fp16 across all layers. positive side effect: smaller per-token expert working set improves cache hit economics under CRF eviction",
+ "facts": [
+  "conversion-time folding of ce vectors into expert weights is INVALID: token-dependent mixtures mean folding produces a bank of auxiliary-dependent matrices and still requires dynamic weighted weight construction or per-component matmuls - folding only works for fixed/token-independent rescaling which is not the official method",
+  "input scaling x.ce(t) is identical across main experts within a token - does NOT multiply input traffic by topk",
+  "ce2 intermediate rescaling is a broadcast elementwise op across the expert dimension - cheap, no dynamic down-matrix weighting",
+  "cache build_lookup explicitly supports separate up/gate/down tensors as well as fused gate_up - offline unfusing needs no kernel surgery",
+  "auxiliary vectors are separate tiny weight banks per full expert: ~94MB fp16 total for 40x256 experts - real package cost against ~490MB headroom, but not full expert banks",
+  "router dependency for expert ids/prefetch already exists; incremental serial cost is vector gather/weighted-sum plus extra graph ops per layer"
+ ],
+ "implementation_variants": {
+  "A_exact_unfused_graph": {
+   "complexity": "moderate, est. 200-400 lines: offline unfuse conversion, two scaled input ops (x.ce1, x.ce3), broadcast ce2 elementwise, auxiliary router evaluation + per-layer vector aggregation chain",
+   "costs": "doubled matmul dispatch count, loss of fused-kernel efficiency (marginal), extra small graph ops, incremental serial dependency router->aux-mixture->scaling before expert matmul (can delay cache-miss read scheduling overlap)",
+   "expert_traffic": "falls with km - the entire benefit",
+   "verdict": "CONDITIONAL-GO candidate - feasible without kernel surgery, economics oracle+measurement dependent"
+  },
+  "B_custom_fused_dual_input_kernel": {
+   "complexity": "high, 500+ lines Vulkan mul_mat_id hot-path surgery, batch-invariance constraints",
+   "verdict": "premature - only justified after A proves economics"
+  },
+  "C_static_frozen_approximation": {
+   "complexity": "lowest, conversion-only",
+   "verdict": "explicitly NON-EXACT distinct method (freezes token dependence) - not compressed experts; would require separate oracle validation as its own technique"
+  }
+ },
+ "go_no_go": "variant A is a conditional-go candidate. gates in order: (1) oracle quality of replacing auxiliary experts with vector contributions, validated POST-requantization; (2) bounded variant-A prototype measurement of dispatch/aggregation overhead vs measured traffic savings at reduced km. variant B premature. variant C is a different non-exact method, out of scope for this lane",
+ "explicitly_not_claimed": [
+  "no claim that ce folding into static weights is valid for the official method",
+  "no claim that per-slice bytes shrink",
+  "no quality claim - entirely oracle-side",
+  "no measurement yet - feasibility/design only"
+ ]
+}
