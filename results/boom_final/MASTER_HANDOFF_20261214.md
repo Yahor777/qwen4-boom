@@ -140,10 +140,11 @@ Results:
 - REAP66 quality: PPL `4.8213` vs target `2.5151`/fallback `2.5198`; generation degenerate.
 - fitted rank8 adapter scale curve: `0.0→4.8213`, `0.1→4.4824`, `0.25→4.3646` optimum, `0.5→4.3946`, `0.75→4.4870`, `1.0→4.6946`, `2.0→9.8231`. Generation still loops. Adapter explains only about 23% of MoE error; direction/base mismatch dominates.
 - foreign REAP128 artifact: PPL `3.7598`; coherent math/code/json but multilingual/factual failures. Traffic cold `79.6MB`/accepted, warm `33.3` then `22.6MB`/accepted, warm decode up to `13.76tok/s` in 4GiB cgroup shape.
-- foreign-vs-native top128 overlap only ~75%; this confirms base mismatch between foreign REAP selection and distilled TableFree.
-- native ranking at 4.6k tokens/layer was unstable: split-half Spearman mean `0.667` (min `0.49`), top128 half-overlap ~76%, so no artifact was built under the stability guard.
+- foreign-vs-native top128 overlap only ~75%; this initially suggested base mismatch between foreign REAP selection and distilled TableFree.
+- native ranking at 4.6k tokens/layer was unstable: split-half Spearman mean `0.667` (min `0.49`), top128 half-overlap ~76%.
+- expanded native capture/scoring at 16,384 tokens/layer (3.6x data, six-domain document-disjoint train, prompt-only ctx512) did not improve stability: Spearman mean `0.662` (min `0.502`), top128 half-overlap `75.3%` (mean `96.4/128`, min `86`). This data-scale invariance is decisive for the predeclared top128 guard: expert importance is highly diffuse and context-dependent rather than merely under-sampled. No high-confidence fixed top128/256 subset exists under that guard, so no native artifact was built. This does not mathematically rule out every possible pruning method, but rank-based REAP expert-count reduction is a structurally fragile compression axis for this model family at either foreign or native selection quality.
 
-Current unresolved decisive experiment: expanded native capture/scoring and native REAP128 artifact if stability passes. Foreign REAP128 is not final quality.
+Consequence: the measured quality/traffic joint problem is unlikely to be solved by rank-based expert-count reduction alone. Plausible future directions are recovery training at scale, expert-output quantization/compression rather than expert removal, or accepting foreign REAP128 only as a documented experimental fallback.
 
 
 ### Long-context KV arithmetic independent of implementation
@@ -211,10 +212,10 @@ Closed as duplicate/negative for this sprint:
 
 ## 9. Open items at the time of writing
 
-1. Native REAP128 expanded capture/scoring/artifact is the decisive quality experiment.
+1. Native REAP128 top128 selection is closed as a structural negative under the predeclared stability guard; do not build a native top128 artifact.
 2. Foreign REAP128 + official MTP width2 is measured and rejected because speculation increases expert-union traffic under partial cache residency without robust speed gain.
-3. If native REAP128 passes quality screens, run bounded nospec traffic and generation first; do not repeat the negative cache-incomplete MTP control unless cache residency materially changes.
-4. Final owner handoff must update any stale hashes and incorporate the native-selection outcome.
+3. Remaining bounded quality-lane controls are adapter-transfer to foreign REAP128 and, if time permits, a Q2_K quantization frontier point. Neither is expected to create strict GO.
+4. Final owner handoff must update any stale hashes and incorporate these final controls.
 
 ## 10. Coordination/provenance
 
