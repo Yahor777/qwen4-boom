@@ -24,16 +24,18 @@ jobs:
       VULKAN_VERSION: 1.4.357.0
       CANONICAL_REF: ${{ inputs.canonical_ref || '6f2056d82e6a052aa6af712cd5f06a270eeb7ee6' }}
     steps:
-      - name: Checkout canonical qwen4-boom scripts+patches
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ env.CANONICAL_REF }}
-          path: boomsrc
+      - name: "Disable autocrlf globally (manifest hashes are LF-exact)"
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
 
-      - name: "Map E drive for owner-identical paths"
+      - name: "Clone canonical qwen4-boom scripts+patches and map E drive"
         shell: pwsh
         run: |
           subst E: $env:GITHUB_WORKSPACE
+          git clone --no-checkout https://github.com/Yahor777/qwen4-boom.git E:\boomsrc
+          git -C E:\boomsrc checkout --detach $env:CANONICAL_REF
           subst
 
       - name: Install Vulkan SDK
