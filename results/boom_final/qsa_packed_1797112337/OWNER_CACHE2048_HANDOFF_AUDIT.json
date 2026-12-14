@@ -1,0 +1,37 @@
+{
+ "artifact": "OWNER_CACHE2048_HANDOFF_AUDIT.json",
+ "target": "PR65 commit 1fa47192 / release asset OWNER_CHATGPT_NONEXTN_HANDOFF_20261214_CACHE2048.md (release boom-densec-joint-20261213)",
+ "scope": "static audit only; no owner PC run, no speed measurements",
+ "passes": [
+  "command syntax: all 22 flags used in handoff exist in windows_server_benchmark.py (27 defined); choices valid: --load-mode dio accepted, --stream-experts store_true, guard requires dio+cache>0 present",
+  "memory arithmetic byte-exact: 2,969,415,680 + 1,073,741,824 = 4,043,157,504 (3.765GiB); 6GiB cap margin 2,399,293,440B correct; units consistent GiB throughout",
+  "environment inheritance correct: script sets stream/io env vars itself before spawn; handoff-listed GGML_VK_*/pipeline/spec vars correctly documented as not script-set and propagate via shell inheritance",
+  "manifest static consistency PASS: downloaded manifest-nonextn.json sha256 d3dda2d5... matches handoff exactly; model size 18,895,140,416 and sha256 2ca8a305... match; package total 19,509,334,944 matches; download.ps1 -ManifestAssetName parameter exists in PR65 tree",
+  "guard semantics sound: fail-closed io enforced (LLAMA_BOOM_IO_FAIL_CLOSED set by script), bounded 3x1x64 with 420s timeout, cache2048 gated on cache1024 completion, decision rules conservative"
+ ],
+ "blocking_corrections": [
+  {
+   "id": "B1",
+   "severity": "blocking-verification",
+   "issue": "handoff enables LLAMA_BOOM_EXPERT_STREAM_PIPELINE/PARALLEL_READ but never sets LLAMA_BOOM_EXPERT_STREAM_STAGE_BYTES. Default stage is 1MiB and startup FAIL-CLOSES when one expert exceeds the stage (llama-moe-cache.cpp:606). Production q3d6 expert size is estimated ~1.3-1.4MB (>1MiB). NOTE: --io-stage-bytes 8388608 sets LLAMA_BOOM_IO_STAGE_BYTES which is the mmap read-pacing stage, a DIFFERENT mechanism - it does not size the expert stream stage. If prior owner cache3584 parallel-read runs succeeded with exactly this env list then experts fit 1MiB and this is void; otherwise the server will not start. REQUIRED ACTION: coordinator confirm exact max_expert_bytes for denseC/fallback artifacts; if >=1MiB add e.g. $env:LLAMA_BOOM_EXPERT_STREAM_STAGE_BYTES=2097152 (or exact expert size rounded up) to the handoff env block before owner execution"
+  }
+ ],
+ "nonblocking_corrections": [
+  {
+   "id": "N1",
+   "issue": "same port 9971 reused for sequential candidate/fallback runs; script has no pre-start port-occupancy check and /health does not identify the model - a hung previous server would silently produce wrong-model measurements. recommend distinct ports per run or a preflight port check",
+   "severity": "low (proc.terminate is immediate on Windows in the normal path)"
+  },
+  {
+   "id": "N2",
+   "issue": "--threads 4 --affinity 0,1,2,3: on standard Windows/AMD enumeration logical processors 0-3 are the two SMT siblings of physical cores 0-1, i.e. consistent with the 2-physical-core contract; if enumeration is non-interleaved on the owner machine it would be 4 physical cores. one-time verification recommended, not a defect",
+   "severity": "informational"
+  },
+  {
+   "id": "N3",
+   "issue": "cache2048 projection valid per-model but stated as a single number: the 2,969,415,680B cache1024 device figure belongs to whichever model was measured; fallback and denseC-noNextn differ in size/offload footprint, so the +1GiB projection must be applied to each model's own cache1024 result. the handoff sequence already produces both measurements, so this is a clarification not a flaw. assumes cache memory is preallocated and scales linearly with moe-cache-mib (consistent with slot-preallocation design, moderate confidence static)",
+   "severity": "clarification"
+  }
+ ],
+ "overall": "handoff is technically sound and internally consistent EXCEPT one blocking verification item B1 (expert stream stage env) that can make-or-break startup; everything else correct or minor. arithmetic, syntax, manifest, guard design all PASS"
+}
