@@ -1,0 +1,27 @@
+diff --git a/src/models/dflash.cpp b/src/models/dflash.cpp
+--- a/src/models/dflash.cpp
++++ b/src/models/dflash.cpp
+@@ -557,8 +557,21 @@ ggml_tensor * llama_model_dflash::graph_base::build_output(ggml_tensor * cur) {
+ }
+ 
+ ggml_tensor * llama_model_dflash::graph_base::build_logits(ggml_tensor * cur) {
+-    auto * output = get_lm_head(*this, model);
+-    cur = build_lora_mm(output, cur);
++    if (model.output) {
++        cur = build_lora_mm(model.output, cur);
++    } else {
++        GGML_ASSERT(cparams.ctx_other != nullptr);
++        const auto * model_other = llama_get_model(cparams.ctx_other);
++        if (model_other->output) {
++            cur = build_lora_mm(model_other->output, cur);
++        } else {
++            GGML_ASSERT(model_other->output_hi != nullptr && model_other->output_lo != nullptr &&
++                    "DFlash draft requires the target model's output projection");
++            cur = ggml_concat(ctx0,
++                    build_lora_mm(model_other->output_hi, cur),
++                    build_lora_mm(model_other->output_lo, cur), 0);
++        }
++    }
+ 
+     // a padded lm head (e.g. shared from the target): drop the rows past the vocabulary
+     if (!model.d2t && cur->ne[0] > (int64_t) model.vocab.n_tokens()) {

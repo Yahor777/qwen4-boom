@@ -12,6 +12,7 @@ PROMPTS = [
     ("code", "Write Python code for a function that returns the nth Fibonacci number."),
     ("ru", "Ответь по-русски: чем перплексия отличается от точности?"),
     ("en", "Explain memory bandwidth in one paragraph."),
+    ("longen", "Write a detailed technical explanation of memory bandwidth, caching, and speculative decoding in at least 250 words."),
 ]
 
 POLARISLIKE_ENV = {
@@ -66,9 +67,9 @@ def gpu_sampler(stop, rows):
             pass
         stop.wait(0.5)
 
-def post(port, payload, timeout=900):
+def post(port, payload, timeout=900, path="/completion"):
     data = json.dumps(payload).encode()
-    req = urllib.request.Request(f"http://127.0.0.1:{port}/completion", data=data,
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data,
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode())
@@ -128,7 +129,7 @@ def run_arm(args, arm, port):
     if arm["nmax"] is not None:
         if args.draft:
             cmd += ["-md", args.draft, "--spec-draft-ngl", "all"]
-        cmd += ["--spec-type", "draft-mtp",
+        cmd += ["--spec-type", args.spec_type,
                 "--spec-draft-n-max", str(arm["nmax"]), "--spec-draft-n-min", str(args.nmin),
                 "--spec-draft-p-min", str(arm["pmin"])]
     cmd += list(args.extra_server_arg or [])
@@ -146,8 +147,15 @@ def run_arm(args, arm, port):
             shutil.copyfile(ledger_path, boundary_path)
         st0 = read_status(proc.pid)
         rows = []
+        prompt_inputs = dict(PROMPTS)
+        if args.chat_template:
+            prompt_inputs = {}
+            for case, prompt in PROMPTS:
+                rendered = post(port, {"messages": [{"role": "user", "content": prompt}]}, timeout=30, path="/apply-template")
+                prompt_inputs[case] = rendered["prompt"]
         for rep in range(args.repeats):
             for pi, (case, prompt) in enumerate(PROMPTS):
+                prompt = prompt_inputs[case]
                 before = read_io(proc.pid)
                 m0 = metrics(port)
                 t0 = time.perf_counter()
@@ -220,12 +228,14 @@ def main():
     ap.add_argument("--moe-cache-cpu-share", type=float, default=0.0)
     ap.add_argument("--nmin", type=int, default=1)
     ap.add_argument("--pmin", type=float, default=0.0)
+    ap.add_argument("--spec-type", default="draft-mtp")
     ap.add_argument("--seed", type=int, default=1000)
     ap.add_argument("--io-max-bps", type=int, default=0)
     ap.add_argument("--startup-timeout", type=float, default=600)
     ap.add_argument("--request-timeout", type=float, default=900)
     ap.add_argument("--quick", action="store_true", help="math-only smoke")
-    ap.add_argument("--cases", default=None, help="comma-separated prompt cases to run: math,code,ru,en")
+    ap.add_argument("--cases", default=None, help="comma-separated prompt cases to run: math,code,ru,en,longen")
+    ap.add_argument("--chat-template", action="store_true", help="render prompts through /apply-template before /completion")
     ap.add_argument("--arms", default="nospec,nmax1,nmax2,nmax2_repeat,nmax1_repeat,nospec_repeat", help="comma-separated arm labels from the built-in matrix")
     ap.add_argument("--no-exact-controls", dest="exact_controls", action="store_false")
     ap.add_argument("--no-expert-stream-stats", dest="expert_stream_stats", action="store_false")
@@ -244,6 +254,8 @@ def main():
         {"label": "nospec", "nmax": None, "pmin": 0.0},
         {"label": "nmax1", "nmax": 1, "pmin": args.pmin},
         {"label": "nmax2", "nmax": 2, "pmin": args.pmin},
+        {"label": "nmax3", "nmax": 3, "pmin": args.pmin},
+        {"label": "nmax7", "nmax": 7, "pmin": args.pmin},
         {"label": "nmax2_repeat", "nmax": 2, "pmin": args.pmin},
         {"label": "nmax1_repeat", "nmax": 1, "pmin": args.pmin},
         {"label": "nospec_repeat", "nmax": None, "pmin": 0.0},
