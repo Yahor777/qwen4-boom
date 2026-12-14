@@ -241,7 +241,7 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
 
 ## Concurrency diagnostic boundary
 
-A warm Linux/T4 ten-request integrated-MTP diagnostic returned 10/10 correct numeric answers, but it is not strict evidence: the best parallel arm (`b4/ub4`) reached only `4.22` aggregate accepted tok/s for 320 final completion tokens, with `2.698GB` VmHWM and `5859MiB` process VRAM before long context or vision; `b8/ub8` was worse and a sequential control was faster (`4.83` aggregate tok/s). Keep owner A/B single-request `b2/ub2` unchanged. Do not present concurrency as passing the strict gate.
+The latest v13 strict-shape Linux/T4 probe validates the output-reserve fix functionally: denseC-noNextn at `parallel10/b2/ub2/cache1024` starts successfully and completes 10/10 independent short requests. It is not strict performance evidence: 94 accepted completion tokens in 97.214s wall (`0.967` aggregate accepted tok/s), RSS peak `2,228,994,048B` (over 2GiB), and VRAM peak `3225MiB` in a cache1024/no-vision shape. Keep owner A/B single-request `b2/ub2` unchanged. Do not present concurrency as passing the strict gate.
 
 ## Decision rule and hard boundaries
 
