@@ -178,7 +178,7 @@ Thus the earlier unpaced cache4096 positive does not survive the disk cap. At 80
 
 After cache1024 and cache2048 pass memory/headroom, continue the **nospec noNextn** candidate rather than MTP:
 
-1. cache3584 vision-memory profile: Linux/T4 simple vision memory for this exact noNextn+q8-mmproj shape was `5787MiB`, leaving `357MiB` under the 6GiB gate. This is not RX570 proof.
+1. cache3584 mmproj-load memory profile (**not a vision-encode test**): Linux/T4 memory from an actual simple image probe for this noNextn+q8-mmproj shape was `5787MiB`, leaving `357MiB` under the 6GiB gate. This is not RX570 proof.
 
 ```powershell
 python .\runtime\boom_final\tools\windows_server_benchmark.py `
@@ -195,6 +195,8 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
   --io-rate-ledger E:\qwen4-boom-assistant\nonextn-ab\candidate_cache3584_vision_800.io.json `
   --request-timeout 420
 ```
+
+Important limitation: the command above only measures **mmproj-load memory**. `windows_server_benchmark.py` sends text-only prompts and has no image/mtmd codepath, so it never performs vision encode. Do not interpret a passing run as proof that owner vision fits or works; the `5787MiB` figure came from a separate Linux/T4 probe that actually submitted an image. A separate image-capable owner probe is required before claiming owner vision memory/functionality.
 
 2. cache4096 text-only profile: **do not add mmproj**. Linux/T4 cache4096 nospec text used `5644MiB` process VRAM in the repeat probe. Do not use GPU-mmproj cache4096 as a vision profile: even noNextn/nospec measured `6298MiB` with q8 mmproj and `6161MiB` with diagnostic q3 mmproj, both over the6GiB gate.
 
