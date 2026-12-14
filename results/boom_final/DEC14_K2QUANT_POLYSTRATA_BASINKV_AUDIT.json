@@ -1,0 +1,30 @@
+{
+ "schema": "devin-coordinator.k2quant-polystrata-basinkv-audit.v1",
+ "created_utc": "2026-12-14T12:24:36Z",
+ "k2quant": {
+  "repo": "https://github.com/iahuang/k2quant",
+  "audited_commit": "0f8e57b118da31754c337f07aef5d4fcd47bf5bf",
+  "license": "MIT",
+  "mechanism": "KBVQ-MoE shared low-rank expert factor plus modified VPTQ vector quantization with Hessian-ordered error propagation",
+  "evidence": "Qwen1.5-MoE-A2.7B WikiText PPL 7.49 FP16 to 7.50 quantized in the table, 7.1GB vs29GB; A100 quantization kernel benchmark",
+  "sprint_verdict": "NOT sprint-integrable: no Qwen4/qwen4exp support, no GGUF/llama.cpp inference integration, no owner/Windows/Vulkan path, and quality evidence is for a different small MoE. It remains a possible post-sprint research mechanism, but prior project evidence that Qwen4 expert weights are spectrally flat/random-like makes shared factorization risky rather than a proven breakthrough."
+ },
+ "basinkv": {
+  "repo": "https://github.com/zellige-ai/basinkv",
+  "audited_commit": "f5262a7d978e392f50db947af8769dd1ac7e10c1",
+  "license": "Apache-2.0",
+  "mechanism": "fixed GPU hot KV working set, full KV in pinned host RAM/NVMe, GPU block scoring, asynchronous PCIe prefetch; llama.cpp/SGLang/vLLM integrations",
+  "evidence": "README reports Qwen4-35B-A3B 256K RULER 100% in selected llama.cpp tests; A100 77.1tok/s at22.95GiB vs67.2 stock; MI300X ROCm 89.8-90.3tok/s and -7GiB VRAM. These are CUDA/HIP datacenter/24-80GB GPU results.",
+  "target_fit": "NOT usable for owner strict gates: Vulkan explicitly unsupported/rejected, Windows CUDA experimental, no Polaris/gfx803 path, and host pinned RAM/NVMe is part of the mechanism. It is nevertheless much more mature long-context evidence than our FWHT prototype and should be treated as the public state-of-the-art reference for context-memory design."
+ },
+ "polystrata": {
+  "repo": "https://github.com/simplexai-labs/PolyStrata",
+  "audited_commit": "c0c115348faa8c2aeafbe5d6748d58d603bb1df3",
+  "license": "MIT",
+  "mechanism": "custom strata-poly CUDA/HIP/Metal engine with mmap GGUF, profile-guided VRAM expert cache, pinned host expert arena, pipelined PCIe staging, embedded MTP/DFlash2, vision, BasinKV option",
+  "evidence": "RTX3060Ti community repo reports 98.6tok/s decode at256K BasinKV and 73/77 quality, but hardware was i7-13700K, RTX3060Ti 8GB, 64GB RAM, fast NVMe, Linux CUDA; model UD-IQ4_XS is ~30GB plus shared PLE shard. This is not owner-comparable.",
+  "amd_rx570_fit": "NEGATIVE for direct use: PolyStrata docs say AMD HIP Qwen4 compiles but has not been measured on physical AMD hardware; supported HIP architectures start around gfx1030/gfx1100/gfx120x plus selected wave64 Instinct, while RX570 is gfx803 and the engine requires wave32 in the documented HIP build path. No Windows/Polaris evidence.",
+  "mechanism_relevance": "high as engineering evidence: host expert residency and PCIe overlap can reach ~100tok/s only when tens of GB of host RAM are available. This confirms, rather than contradicts, the strict-project conclusion that the 2GiB RAM cap is the central blocker."
+ },
+ "combined_verdict": "These public systems strengthen the measured decision tree: either spend large host RAM/package/SSD resources and get high NVIDIA/CUDA throughput, or fit strict memory by pruning/residency and currently lose quality. No public artifact satisfies the owner joint gates."
+}
