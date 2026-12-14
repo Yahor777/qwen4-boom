@@ -88,7 +88,7 @@ def main():
 
     out = {
         'schema': 'qwen4boom.server-benchmark-ab-compare.v1',
-        'boundary': 'A must be nospec control and B the same-model experimental arm. Accepted output tokens only; draft_n/draft_n_accepted are diagnostics, never output throughput. Physical disk counters are whole-device and include background noise.',
+        'boundary': 'A must be nospec control and B the same-model experimental arm. Accepted output tokens only; draft_n/draft_n_accepted are diagnostics, never output throughput. Process IO can miss mmap/page-cache traffic; physical disk counters are whole-device and include background noise.',
         'a': args.a,
         'b': args.b,
         'a_status': a_doc.get('status'),
