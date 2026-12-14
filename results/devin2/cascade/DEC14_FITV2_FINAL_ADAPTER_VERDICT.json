@@ -1,0 +1,54 @@
+{
+ "artifact": "DEC14_FITV2_ALLLAYER_RECOVERY_ADAPTER",
+ "timestamp_utc": "2026-12-14T12:40Z",
+ "author": "devin2-quality-lane session 658de5e8a9964c75a1c86004c276bc61",
+ "method": {
+  "captures": "identical prompts cap6_train.txt (6-domain en/json/math/pl/code/ru concat, 4608 tokens/layer, -c 512), teacher=TableFree unpruned capT, student=TableFree-REAP66-noNextn capS",
+  "training": "student-input methodology per coordinator: inputs/router ids+weights from student runtime distribution, targets recomputed teacher expert outputs at same token positions; rank-8 LoRA on gate/up/down per kept expert (66x40); Adam lr 3e-3, max 60 steps, early-stop best heldout (20% split, eval/25, patience 3); init from anik adapter tensors",
+  "export": "PR65 export_expert_lora_gguf.py sha256 bdc877adde8346c827d958e4c6fcc75860db2a1300b415537bf7d6f06b6c8503, --require-all, B transposed to (66,8,out) pre-export"
+ },
+ "layerwise_heldout": {
+  "mean_init_relL2": 1.205,
+  "mean_best_relL2": 0.92,
+  "mean_improvement_pct": 23.4,
+  "range": "15.3-38.5%",
+  "detail": "DEC14_FITV2_LAYERRESULTS.json"
+ },
+ "end_to_end_ppl_valscreen_seed42": {
+  "tablefree_unpruned_target": 2.5151,
+  "reap66_bare": 4.8213,
+  "reap66_anik_scale0.5": 4.7407,
+  "reap66_anik_scale1.0": 4.8363,
+  "reap66_fitted_f32_alpha1": "4.6946 +/- 0.23035",
+  "improvement_vs_bare_pct": -2.6,
+  "verdict": "best measured adapter but far from target; marginal not meaningful recovery"
+ },
+ "generation_degeneration_test": {
+  "config": "llama-server v13 VK, -c 2048 -t 14 -b2 -ub2 -ngl99, max_tokens 1024, temp0.6",
+  "result": "STILL DEGENERATE: 5/6 domains repetition loops. Notably math answer correct (36.00) but loops on it; pl/ru produce year-number loops. Degeneration unchanged vs bare REAP66.",
+  "artifact": "/home/ubuntu/work/devin2/fitted_gen_test.json"
+ },
+ "artifacts": {
+  "fitted-adapter-f32.gguf": {
+   "bytes": 648826336,
+   "sha256": "7a5e50c5381b935a5f34e98167df17515a3aa9e30fa53ad5937c0796a931766f"
+  },
+  "fitted-adapter-f16.gguf": {
+   "bytes": 324423136,
+   "sha256": "c480323b11148e0b914becc320783c8eac28d347cff76d6fe633fea26cbcfed9"
+  },
+  "base": "TableFree-REAP66-noNextn.gguf sha256 661a855598b4135bd009ae67f482b12ae9105bea92efd048e02dd6170ef602e2"
+ },
+ "verdict": "NEGATIVE but informative: rank-8 student-input-fitted expert-LoRA trained on 4608 tokens/layer all 40 layers reduces heldout reconstruction error 23% and end-to-end PPL 4.82->4.69 (best of all adapters/scales tested), but does NOT recover non-degenerate generation. Acceptance gate FAILED per coordinator instruction -> stop, no further training.",
+ "blockers": [
+  "residual relL2 ~0.92 means correction explains only ~23% of student-vs-teacher MoE error; rank-8 capacity and/or data scale insufficient",
+  "degeneration likely driven by compounding across depth + distributional shift outside MoE (attention/output embeddings untouched by prune) - MoE-only correction structurally cannot fix non-MoE error propagation",
+  "teacher-target reconstruction on student inputs may be inconsistent objective: student hidden states already degraded upstream, so perfect MoE match at layer k does not undo layer k-1 damage"
+ ],
+ "next_hypotheses_not_pursued": [
+  "larger rank/more data",
+  "router correction alongside expert LoRA",
+  "joint attention+moe calibration",
+  "distillation with KL on logits end-to-end instead of layerwise regression"
+ ]
+}
