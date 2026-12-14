@@ -256,7 +256,7 @@ E:\qwen4-boom-v134\runtime\llama-server.exe `
   -m E:\qwen4-boom-nonextn-models\TableFree-REAP128-noNextn.gguf `
   -c 4096 -ngl 99 -cmoe --moe-cache-mib 3328 --load-mode dio `
   -b 2 -ub 2 -t 4 --host 127.0.0.1 --port 8091 `
-  --cont-batching --jinja --reasoning off --no-webui
+  --cont-batching --jinja --reasoning off --fit off --no-webui
 ```
 
 This exact REAP128 run is nospec. Do not attach MTP or DFlash2 drafts. The q8 mmproj is not validated with REAP128 in this sprint; the 4/5 vision smoke used a BF16 mmproj on the quality worker, so vision is not part of the owner-executable package here.
