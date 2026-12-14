@@ -1,0 +1,27 @@
+{
+ "artifact": "DFLASH2_FEASIBILITY_REVIEW.json",
+ "scope": "runtime feasibility of Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf (240MB, arch dflash, 5x2048) as draft-dflash2 for denseC noNextn target; code-validated, no startup test locally (artifact absent)",
+ "q1_initialization": {
+  "verdict": "SUPPORTED structurally: draft-dflash2 impl exists with self-contained wiring - speculative.cpp:1152 automatically enables llama_set_embeddings_layer_inp on the target for the draft-declared extract layers at init, including dev-feature variant (1163-1166). CLI: -md <dflash gguf> plus --spec-type draft-dflash2 and nmax/nmin within block-1; n_draft_max = block_size-1 (15 for block16), clamps with warning if exceeded",
+  "flags": "no evidence -fa is required by the draft path itself; causal attention variant read from dflash.attention.causal metadata. backend_sampling and dev_features enabled by default in the dflash2 init options",
+  "compat": "tokenizer qwen4 + eos248046 matches target family; are_compatible token-by-token check must pass - expected yes since same vocab lineage, first real gate the startup probe answers"
+ },
+ "q2_extraction_compat": {
+  "verdict": "IMPLEMENTED and denseC-COMPATIBLE: qwen4exp.cpp:573-576 implements per-layer extraction - when embeddings_layer_inp[il] is enabled the graph exposes hc_stream_mean(res_hc) as t_layer_inp[il] (stream-collapsed n_embd representation, the hc_mixed-equivalent). extraction taps the residual stream BEFORE the output head, so denseC splithead output_lo/hi modifications are structurally orthogonal - no interaction by construction",
+  "caveat": "extraction adds 5 layers x n_embd floats per token of host/device copies per decode step - new memory traffic in the decode path, costs scale with batch width"
+ },
+ "q3_memory_arithmetic": {
+  "draft_weights": "240MB q4 - trivially device-resident in the ~1.28GB headroom at cache3072, and even cache3584 leaves ~770MB: FITS at all owner cache sizes",
+  "draft_kv": "5 layers x 2048 dim small-context KV - few MB, negligible",
+  "feature_buffers": "5 x n_embd(2048) x 4B x n_batch tokens device+host staging - at width16 verification ~656KB per step per slot, bandwidth cost not capacity",
+  "ram": "draft fully device-resident -> host cost minimal; no pressure on the strict 2GiB budget beyond small staging"
+ },
+ "q4_blockers_analysis": {
+  "ubatch_width": "STRUCTURAL ECONOMICS CONCERN not blocker: block16 verification = up to 17 tokens/slot/step -> at ub2 that is 9 serialized microbatches per verification step vs 1 for MTP width1. even at high acceptance the verification cost per step is ~9x the nospec step; breakeven requires very high accepted-per-step (rough arithmetic: acceptance must average >>2 tokens/step to beat nospec at all in kernel time, and expert-streaming bytes for width-16 unions are the deeper cost)",
+  "recurrent_rollback": "draft length 15 >> n_rs_seq+1 small-batch guarantee -> checkpoint fallback path (server-context.cpp:4971 use_ckpt logic) exercised constantly; the checkpoint copy costs KV-sized memory traffic per step on the recurrent state - bounded but real",
+  "expert_streaming": "width-16 verification unions are the DOMINANT structural risk: per-layer expert union across 16 positions is much larger than width1, and rejected positions burn traffic - same structural economics that killed nmax2, amplified. the acceptance profile of block-diffusion drafting (simultaneous block vs chain) may mitigate since acceptance is not positionally chained, but bytes-per-accepted must be measured, not assumed",
+  "parallel_expert_streaming": "no init conflict expected - independent paths, but unproven in combination"
+ },
+ "overall": "RUNTIME-FEASIBLE by code evidence: extraction, wiring, memory all check out; no hard blocker found. the open question is purely economic - width16 verification cost at ub2 plus expert-union bytes vs block-diffusion acceptance. the coordinator probe is exactly the right measurement. recommend probe capture: accepted-per-step distribution + stream bytes per accepted + microbatch timing",
+ "local_validation_note": "artifact absent on this VM - no startup test performed locally; all conclusions from pinned-tree code evidence"
+}
