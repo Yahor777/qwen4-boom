@@ -1,5 +1,7 @@
 # Owner/ChatGPT denseC-noNextn diagnostic handoff — 2026-12-13
 
+Pinned script/runtime-integration commit for this handoff: `6f2056d82e6a052aa6af712cd5f06a270eeb7ee6` in PR65. Use that exact commit for `download.ps1`, `build.ps1`, `windows_server_benchmark.py`, and `windows_simple_vision_probe.py` unless a later handoff explicitly supersedes it. Later PR65 commits may be evidence-only.
+
 Status: **best measured package/VRAM/T4-speed diagnostic candidate, not RELEASE_GO and not an owner-hardware result**. The corrected immutable-owner-fallback comparison is diagnostically positive, but owner RX570 A/B is still required. Preserve the immutable fallback release `boom-final-20261212-c` and `E:\Qwen4-Boom-Today.cmd` unchanged. Do not overwrite existing model/runtime files.
 
 ## Exact artifact
