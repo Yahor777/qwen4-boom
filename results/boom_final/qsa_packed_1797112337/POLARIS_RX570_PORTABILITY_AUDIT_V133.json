@@ -30,5 +30,16 @@
   "do not set any LLAMA_FWHT/INDEXER env vars on the owner machine - those hooks exist only in research builds"
  ],
  "fwht_integration": "explicitly OUT of this sprint per coordinator instruction; documented as future work: attention fwht4 is e2e-validated perplexity-neutral, Vulkan shader compiles; integration cost est 1-2 weeks after the expert streaming wall is addressed",
- "bottom_line": "statically launchable on RX570 with no correctness blocker; the open questions are performance-shaping (dot product, fp16, host-import) and can only be resolved by owner execution with the documented log checks"
+ "bottom_line": "statically launchable on RX570 with no correctness blocker; the open questions are performance-shaping (dot product, fp16, host-import) and can only be resolved by owner execution with the documented log checks",
+ "env_vars_final": {
+  "audit": "all LLAMA_BOOM_* and GGML_VK_* env vars in the v13.3 tree are opt-in with safe defaults (verified in source): none required for correctness",
+  "key_semantics": {
+   "LLAMA_BOOM_STREAM_EXPERTS": "default false; opt-in enables expert streaming path - whether owner launch profile uses it is defined by the handoff launch commands, not required by the model format",
+   "LLAMA_BOOM_IO_MAX_BPS/READ_BPS": "optional bandwidth pacing cap for strict-gate simulation experiments",
+   "LLAMA_BOOM_IO_LEDGER/RATE_LEDGER/STAGE_BYTES/STATS_JSON": "optional diagnostics attribution outputs",
+   "LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH": "MTP/speculative-only escape hatch - not needed for denseC width4 nospec primary path",
+   "GGML_VK_DISABLE_*": "optional overrides; owner needs none by default"
+  },
+  "necessity_verdict": "no env var is necessary for a correct default denseC launch; sufficiency of handoff launch commands confirmed consistent with defaults"
+ }
 }
