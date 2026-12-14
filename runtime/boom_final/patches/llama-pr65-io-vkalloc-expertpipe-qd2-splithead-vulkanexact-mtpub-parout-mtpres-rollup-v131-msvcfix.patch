@@ -1,0 +1,2739 @@
+--- /dev/null
++++ b/ggml/include/ggml-boom-io.h
+@@ -0,0 +1,29 @@
++#pragma once
++
++#include "ggml.h"
++
++#include <stdint.h>
++
++#define GGML_BOOM_IO_PACED_CHUNK_MAX (1024*1024)
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++struct ggml_boom_io_stats {
++    uint64_t gguf_read_request_bytes;
++    uint64_t gguf_read_returned_bytes;
++    uint64_t gguf_read_syscalls;
++    uint64_t paced_read_bytes;
++    uint64_t paced_read_requests;
++    uint64_t paced_wait_nanoseconds;
++};
++
++GGML_API uint64_t ggml_boom_io_max_bps(void);
++GGML_API void     ggml_boom_pace_read_request(uint64_t bytes);
++GGML_API void     ggml_boom_account_gguf_read(uint64_t requested, uint64_t returned);
++GGML_API void     ggml_boom_io_stats_snapshot(struct ggml_boom_io_stats * stats);
++
++#ifdef __cplusplus
++}
++#endif
+--- a/ggml/src/CMakeLists.txt
++++ b/ggml/src/CMakeLists.txt
+@@ -187,6 +187,7 @@
+             ../include/ggml.h
+             ../include/ggml-alloc.h
+             ../include/ggml-backend.h
++            ../include/ggml-boom-io.h
+             ../include/ggml-cpp.h
+             ../include/ggml-opt.h
+             ../include/gguf.h
+--- a/ggml/src/ggml-vulkan/CMakeLists.txt
++++ b/ggml/src/ggml-vulkan/CMakeLists.txt
+@@ -132,6 +132,9 @@
+     )
+ 
+     target_link_libraries(ggml-vulkan PRIVATE Vulkan::Vulkan SPIRV-Headers::SPIRV-Headers)
++    if (WIN32)
++        target_link_libraries(ggml-vulkan PRIVATE psapi)
++    endif()
+     target_include_directories(ggml-vulkan PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+ 
+     # Workaround to the "can't dereference invalidated vector iterator" bug in clang-cl debug build
+--- a/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp
+@@ -51,7 +51,7 @@
+ }
+ 
+ static vk_buffer ggml_vk_create_buffer(vk_device& device, size_t size, const std::initializer_list<vk::MemoryPropertyFlags> & req_flags_list,
+-                                       void *import_ptr = nullptr) {
++                                       void *import_ptr = nullptr, const char * purpose = "generic_buffer") {
+     VK_LOG_DEBUG("ggml_vk_create_buffer(" << device->name << ", " << size << ", " << to_string(req_flags_list.begin()[0]) << ", " << to_string(req_flags_list.begin()[req_flags_list.size()-1]) << ")");
+     if (size > device->max_buffer_size) {
+         throw vk::OutOfDeviceMemoryError("Requested buffer size exceeds device buffer size limit");
+@@ -91,6 +91,9 @@
+     vk::MemoryRequirements mem_req = device->device.getBufferMemoryRequirements(buf->buffer);
+ 
+     vk::PhysicalDeviceMemoryProperties mem_props = device->physical_device.getMemoryProperties();
++    vk_alloc_heap_state alloc_before;
++    vk_alloc_heap_state alloc_after;
++    uint32_t selected_memory_type = UINT32_MAX;
+ 
+     const vk::MemoryPriorityAllocateInfoEXT mem_priority_info { 1.0f };
+ 
+@@ -140,8 +143,14 @@
+             import_info.handleType = vk::ExternalMemoryHandleTypeFlagBits::eHostAllocationEXT;
+             import_info.pHostPointer = import_ptr;
+             import_info.setPNext(&mem_flags_info);
++            alloc_before = ggml_vk_capture_alloc_state(device, mem_props.memoryTypes[memory_type_idx].heapIndex);
+             buf->device_memory = device->device.allocateMemory({ size, memory_type_idx, &import_info });
++            alloc_after = ggml_vk_capture_alloc_state(device, mem_props.memoryTypes[memory_type_idx].heapIndex);
++            selected_memory_type = memory_type_idx;
+         } catch (const vk::SystemError& e) {
++            alloc_after = ggml_vk_capture_alloc_state(device, mem_props.memoryTypes[memory_type_idx].heapIndex);
++            device->memory_logger->log_allocation_failure(device, size, memory_type_idx, mem_props.memoryTypes[memory_type_idx].heapIndex,
++                                                          buf->memory_property_flags, purpose, e.what(), alloc_before, alloc_after);
+         }
+     } else {
+         for (auto it = req_flags_list.begin(); it != req_flags_list.end(); it++) {
+@@ -157,11 +166,17 @@
+ 
+             for (auto mtype_it = memory_type_indices.begin(); mtype_it != memory_type_indices.end(); mtype_it++) {
+                 try {
++                    alloc_before = ggml_vk_capture_alloc_state(device, mem_props.memoryTypes[*mtype_it].heapIndex);
+                     buf->device_memory = device->device.allocateMemory({ mem_req.size, *mtype_it, &mem_flags_info });
++                    alloc_after = ggml_vk_capture_alloc_state(device, mem_props.memoryTypes[*mtype_it].heapIndex);
+                     buf->memory_property_flags = mem_props.memoryTypes[*mtype_it].propertyFlags;
++                    selected_memory_type = *mtype_it;
+                     done = true;
+                     break;
+                 } catch (const vk::SystemError& e) {
++                    alloc_after = ggml_vk_capture_alloc_state(device, mem_props.memoryTypes[*mtype_it].heapIndex);
++                    device->memory_logger->log_allocation_failure(device, mem_req.size, *mtype_it, mem_props.memoryTypes[*mtype_it].heapIndex,
++                                                                  mem_props.memoryTypes[*mtype_it].propertyFlags, purpose, e.what(), alloc_before, alloc_after);
+                     // loop and retry
+                     // during last attempt throw the exception
+                     if (it + 1 == req_flags_list.end() && mtype_it + 1 == memory_type_indices.end()) {
+@@ -202,14 +217,21 @@
+         buf->bda_addr = device->device.getBufferAddress(addressInfo);
+     }
+ 
+-    device->memory_logger->log_allocation(buf, size);
++    if (selected_memory_type != UINT32_MAX) {
++        buf->memory_type_index = selected_memory_type;
++        buf->memory_heap_index = mem_props.memoryTypes[selected_memory_type].heapIndex;
++    }
++    buf->allocation_size = import_ptr ? size : mem_req.size;
++    buf->allocation_purpose = purpose ? purpose : "unknown";
++    buf->allocation_imported = import_ptr != nullptr;
++    device->memory_logger->log_allocation(buf, size, alloc_before, alloc_after);
+ 
+     return buf;
+ }
+ 
+-vk_buffer ggml_vk_create_buffer_check(vk_device& device, size_t size, vk::MemoryPropertyFlags req_flags, vk::MemoryPropertyFlags fallback_flags) {
++vk_buffer ggml_vk_create_buffer_check(vk_device& device, size_t size, vk::MemoryPropertyFlags req_flags, vk::MemoryPropertyFlags fallback_flags, const char * purpose) {
+     try {
+-        return ggml_vk_create_buffer(device, size, {req_flags, fallback_flags});
++        return ggml_vk_create_buffer(device, size, {req_flags, fallback_flags}, nullptr, purpose);
+     } catch (const vk::SystemError& e) {
+         std::cerr << "ggml_vulkan: Memory allocation of size " << size << " failed." << std::endl;
+         std::cerr << "ggml_vulkan: " << e.what() << std::endl;
+@@ -217,34 +239,34 @@
+     }
+ }
+ 
+-vk_buffer ggml_vk_create_buffer_device(vk_device& device, size_t size) {
++vk_buffer ggml_vk_create_buffer_device(vk_device& device, size_t size, const char * purpose) {
+     vk_buffer buf;
+     try {
+         if (device->prefer_host_memory) {
+             buf = ggml_vk_create_buffer(device, size, {vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
+-                                                       vk::MemoryPropertyFlagBits::eDeviceLocal});
++                                                       vk::MemoryPropertyFlagBits::eDeviceLocal}, nullptr, purpose);
+         } else if (device->uma) {
+             // On UMA, prefer host-visible memory so direct tensor borrowing works.
+             // If unavailable, fall back to device-local memory.
+             buf = ggml_vk_create_buffer(device, size, {vk::MemoryPropertyFlagBits::eDeviceLocal | vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
+                                                        vk::MemoryPropertyFlagBits::eDeviceLocal,
+-                                                       vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent});
++                                                       vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent}, nullptr, purpose);
+         } else if (!device->rebar || device->disable_host_visible_vidmem) {
+             if (device->allow_sysmem_fallback) {
+                 buf = ggml_vk_create_buffer(device, size, {vk::MemoryPropertyFlagBits::eDeviceLocal,
+-                                                           vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent});
++                                                           vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent}, nullptr, purpose);
+             } else {
+-                buf = ggml_vk_create_buffer(device, size, {vk::MemoryPropertyFlagBits::eDeviceLocal});
++                buf = ggml_vk_create_buffer(device, size, {vk::MemoryPropertyFlagBits::eDeviceLocal}, nullptr, purpose);
+             }
+         } else {
+             // use rebar if available, otherwise fallback to device only visible memory
+             if (device->allow_sysmem_fallback) {
+                 buf = ggml_vk_create_buffer(device, size, {vk::MemoryPropertyFlagBits::eDeviceLocal | vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
+                                                            vk::MemoryPropertyFlagBits::eDeviceLocal,
+-                                                           vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent});
++                                                           vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent}, nullptr, purpose);
+             } else {
+                 buf = ggml_vk_create_buffer(device, size, {vk::MemoryPropertyFlagBits::eDeviceLocal | vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
+-                                                           vk::MemoryPropertyFlagBits::eDeviceLocal});
++                                                           vk::MemoryPropertyFlagBits::eDeviceLocal}, nullptr, purpose);
+             }
+         }
+     } catch (const vk::SystemError& e) {
+@@ -261,10 +283,6 @@
+         return;
+     }
+ 
+-    if (buf->device != nullptr) {
+-        buf->device->memory_logger->log_deallocation(buf);
+-    }
+-
+     buf.reset();
+ }
+ 
+@@ -306,7 +324,7 @@
+     try {
+         buf = ggml_vk_create_buffer(dev0, size,
+             {vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent | vk::MemoryPropertyFlagBits::eHostCached,
+-             vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent});
++             vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent}, nullptr, "pinned_host_pool");
+     } catch (vk::SystemError&) {
+         return nullptr;
+     }
+@@ -390,7 +408,7 @@
+         ggml_vk_destroy_buffer(device->sync_staging);
+         device->sync_staging = ggml_vk_create_buffer_check(device, size,
+             vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent | vk::MemoryPropertyFlagBits::eHostCached,
+-            vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
++            vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent, "sync_staging");
+     }
+ }
+ 
+@@ -400,7 +418,7 @@
+         ggml_vk_destroy_buffer(ctx->sync_staging);
+         ctx->sync_staging = ggml_vk_create_buffer_check(ctx->device, size,
+             vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent | vk::MemoryPropertyFlagBits::eHostCached,
+-            vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
++            vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent, "sync_staging");
+     }
+ }
+ 
+@@ -1078,7 +1096,7 @@
+ 
+     vk_buffer buf {};
+     try {
+-        buf = ggml_vk_create_buffer(device, size, { property_flags }, ptr);
++        buf = ggml_vk_create_buffer(device, size, { property_flags }, ptr, "imported_host_memory");
+     } catch (vk::SystemError& e) {
+         GGML_LOG_WARN("ggml_vulkan: Failed ggml_vk_create_buffer (%s)\n", e.what());
+     }
+--- a/ggml/src/ggml-vulkan/ggml-vulkan-common.h
++++ b/ggml/src/ggml-vulkan/ggml-vulkan-common.h
+@@ -42,8 +42,10 @@
+ bool ggml_vk_flash_attn_coopmat_shmem_support(const vk_device& device, const vk_fa_tuning_params& params, uint32_t hsk, uint32_t hsv, bool f32acc, ggml_type k_type = GGML_TYPE_F16, ggml_type v_type = GGML_TYPE_F16);
+ 
+ // buffers
+-vk_buffer ggml_vk_create_buffer_check(vk_device& device, size_t size, vk::MemoryPropertyFlags req_flags, vk::MemoryPropertyFlags fallback_flags = vk::MemoryPropertyFlags(0));
+-vk_buffer ggml_vk_create_buffer_device(vk_device& device, size_t size);
++vk_buffer ggml_vk_create_buffer_check(vk_device& device, size_t size, vk::MemoryPropertyFlags req_flags, vk::MemoryPropertyFlags fallback_flags = vk::MemoryPropertyFlags(0), const char * purpose = "generic_buffer");
++vk_buffer ggml_vk_create_buffer_device(vk_device& device, size_t size, const char * purpose = "device_buffer");
++struct vk_alloc_heap_state;
++vk_alloc_heap_state ggml_vk_capture_alloc_state(const vk_device & device, uint32_t heap_index);
+ void ggml_vk_destroy_buffer(vk_buffer& buf);
+ void * ggml_vk_host_malloc(size_t size);
+ void ggml_vk_host_free(void * ptr);
+--- a/ggml/src/ggml-vulkan/ggml-vulkan-debug.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan-debug.cpp
+@@ -1,5 +1,160 @@
+ #include "ggml-vulkan-common.h"
+ 
++#ifdef _WIN32
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#include <psapi.h>
++#else
++#include <unistd.h>
++#endif
++
++static const char * ggml_vk_alloc_ledger_path() {
++    return getenv("GGML_VK_ALLOC_LEDGER");
++}
++
++static bool ggml_vk_alloc_ledger_enabled() {
++    const char * path = ggml_vk_alloc_ledger_path();
++    return path != nullptr && path[0] != 0;
++}
++
++static std::string ggml_vk_json_escape(const std::string & value) {
++    std::string out;
++    for (char c : value) {
++        switch (c) {
++            case '\\': out += "\\\\"; break;
++            case '"': out += "\""; break;
++            case '\n': out += "\n"; break;
++            case '\r': out += "\r"; break;
++            case '\t': out += "\t"; break;
++            default:
++                if ((unsigned char) c < 0x20) {
++                    char buf[8];
++                    snprintf(buf, sizeof(buf), "\\u%04x", (unsigned char) c);
++                    out += buf;
++                } else {
++                    out += c;
++                }
++        }
++    }
++    return out;
++}
++
++static void ggml_vk_process_memory(uint64_t & rss_bytes, uint64_t & commit_bytes) {
++    rss_bytes = 0;
++    commit_bytes = 0;
++#ifdef _WIN32
++    PROCESS_MEMORY_COUNTERS_EX counters = {};
++    if (GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *) &counters, sizeof(counters))) {
++        rss_bytes = counters.WorkingSetSize;
++        commit_bytes = counters.PrivateUsage;
++    }
++#elif defined(__linux__)
++    FILE * f = fopen("/proc/self/status", "r");
++    if (f) {
++        char line[256];
++        while (fgets(line, sizeof(line), f)) {
++            unsigned long long value = 0;
++            if (sscanf(line, "VmRSS: %llu kB", &value) == 1) {
++                rss_bytes = value*1024;
++            } else if (sscanf(line, "VmSize: %llu kB", &value) == 1) {
++                commit_bytes = value*1024;
++            }
++        }
++        fclose(f);
++    }
++#endif
++}
++
++vk_alloc_heap_state ggml_vk_capture_alloc_state(const vk_device & device, uint32_t heap_index) {
++    vk_alloc_heap_state state;
++    ggml_vk_process_memory(state.process_rss_bytes, state.process_commit_bytes);
++    if (!device || heap_index == UINT32_MAX) {
++        return state;
++    }
++
++    vk::PhysicalDeviceMemoryBudgetPropertiesEXT budgetprops;
++    vk::PhysicalDeviceMemoryProperties2 memprops = {};
++    const bool membudget_supported = device->idx < vk_instance.device_supports_membudget.size() && vk_instance.device_supports_membudget[device->idx];
++    if (membudget_supported) {
++        memprops.pNext = &budgetprops;
++    }
++    device->physical_device.getMemoryProperties2(&memprops);
++    if (heap_index >= memprops.memoryProperties.memoryHeapCount) {
++        return state;
++    }
++    state.valid = true;
++    state.budget_supported = membudget_supported;
++    state.budget_extension_enabled = membudget_supported;
++    state.heap_size = memprops.memoryProperties.memoryHeaps[heap_index].size;
++    if (membudget_supported && heap_index < budgetprops.heapBudget.size()) {
++        state.heap_budget = budgetprops.heapBudget[heap_index];
++        state.heap_usage = budgetprops.heapUsage[heap_index];
++    }
++    return state;
++}
++
++static uint64_t ggml_vk_time_ms() {
++    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
++}
++
++static uint64_t ggml_vk_monotonic_ms() {
++    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
++}
++
++static uint64_t ggml_vk_next_allocation_id() {
++    static uint64_t next_id = 0;
++    return ++next_id;
++}
++
++static void ggml_vk_append_heap_json(std::ostream & os, const char * prefix, const vk_alloc_heap_state & state) {
++    os << ",\"" << prefix << "\":{";
++    os << "\"valid\":" << (state.valid ? "true" : "false");
++    os << ",\"budget_supported\":" << (state.budget_supported ? "true" : "false");
++    os << ",\"budget_extension_enabled\":" << (state.budget_extension_enabled ? "true" : "false");
++    os << ",\"heap_size_bytes\":" << state.heap_size;
++    os << ",\"heap_budget_bytes\":" << state.heap_budget;
++    os << ",\"heap_usage_bytes\":" << state.heap_usage;
++    os << ",\"process_rss_bytes\":" << state.process_rss_bytes;
++    os << ",\"process_commit_bytes\":" << state.process_commit_bytes;
++    os << "}";
++}
++
++static void ggml_vk_write_alloc_event(const vk_device & device, const char * event, size_t size, size_t allocation_size,
++                                      uint32_t memory_type_index, uint32_t memory_heap_index, vk::MemoryPropertyFlags property_flags,
++                                      const char * purpose, VkBuffer buffer, const std::string & error,
++                                      const vk_alloc_heap_state & before, const vk_alloc_heap_state & after,
++                                      uint64_t allocation_time_ms, uint64_t lifetime_ms, uint64_t allocation_id, bool imported) {
++    if (!ggml_vk_alloc_ledger_enabled()) {
++        return;
++    }
++    std::ofstream out(ggml_vk_alloc_ledger_path(), std::ios::app);
++    if (!out) {
++        return;
++    }
++    out << "{\"schema\":\"qwen4boom.vk-alloc-ledger.v1\"";
++    out << ",\"time_ms\":" << ggml_vk_time_ms();
++    out << ",\"monotonic_ms\":" << ggml_vk_monotonic_ms();
++    out << ",\"allocation_id\":" << allocation_id;
++    out << ",\"imported_host_memory\":" << (imported ? "true" : "false");
++    out << ",\"event\":\"" << event << "\"";
++    out << ",\"device\":\"" << ggml_vk_json_escape(device ? device->name : std::string("unknown")) << "\"";
++    out << ",\"purpose\":\"" << ggml_vk_json_escape(purpose ? purpose : "unknown") << "\"";
++    out << ",\"requested_size_bytes\":" << size;
++    out << ",\"allocation_size_bytes\":" << allocation_size;
++    out << ",\"memory_type_index\":" << memory_type_index;
++    out << ",\"memory_heap_index\":" << memory_heap_index;
++    out << ",\"memory_property_flags\":" << static_cast<uint32_t>(property_flags);
++    out << ",\"buffer\":\"0x" << std::hex << reinterpret_cast<uintptr_t>(buffer) << std::dec << "\"";
++    out << ",\"error\":\"" << ggml_vk_json_escape(error) << "\"";
++    out << ",\"allocation_time_ms\":" << allocation_time_ms;
++    out << ",\"lifetime_ms\":" << lifetime_ms;
++    ggml_vk_append_heap_json(out, "before", before);
++    ggml_vk_append_heap_json(out, "after", after);
++    out << "}\n";
++}
++
+ bool vk_memory_logger_enabled = false;
+ 
+ bool vk_perf_logger_enabled = false;
+@@ -64,8 +219,8 @@
+     device->disable_fusion = !enabled;
+ }
+ 
+-void vk_memory_logger::log_allocation(vk_buffer_ref buf_ref, size_t size) {
+-    if (!vk_memory_logger_enabled) {
++void vk_memory_logger::log_allocation(vk_buffer_ref buf_ref, size_t size, const vk_alloc_heap_state & before, const vk_alloc_heap_state & after) {
++    if (!vk_memory_logger_enabled && !ggml_vk_alloc_ledger_enabled()) {
+         return;
+     }
+     std::lock_guard<std::mutex> guard(log_mutex);
+@@ -75,26 +230,57 @@
+     allocations[buf->buffer] = size;
+     total_device += device ? size : 0;
+     total_host += device ? 0 : size;
++    buf->allocation_time_ms = ggml_vk_time_ms();
++    buf->allocation_id = ggml_vk_next_allocation_id();
++    ggml_vk_write_alloc_event(buf->device, "allocate_success", size, buf->allocation_size,
++                              buf->memory_type_index, buf->memory_heap_index, buf->memory_property_flags,
++                              buf->allocation_purpose.c_str(), static_cast<VkBuffer>(buf->buffer), "",
++                              before, after, buf->allocation_time_ms, 0, buf->allocation_id, buf->allocation_imported);
+     VK_LOG_MEMORY(buf->device->name << ": +" << format_size(size) << " " << type << " at " << buf->buffer << ". Total device: " << format_size(total_device) << ", total host: " << format_size(total_host));
+ }
+ 
+-void vk_memory_logger::log_deallocation(vk_buffer_ref buf_ref) {
+-    if (buf_ref.expired() || buf_ref.lock()->size == 0 || !vk_memory_logger_enabled) {
++void vk_memory_logger::log_allocation_failure(const vk_device & device, size_t size, uint32_t memory_type_index, uint32_t memory_heap_index,
++                                              vk::MemoryPropertyFlags property_flags, const char * purpose, const std::string & error,
++                                              const vk_alloc_heap_state & before, const vk_alloc_heap_state & after) {
++    if (!ggml_vk_alloc_ledger_enabled()) {
++        return;
++    }
++    std::lock_guard<std::mutex> guard(log_mutex);
++    const uint64_t allocation_id = ggml_vk_next_allocation_id();
++    ggml_vk_write_alloc_event(device, "allocate_failure", size, size, memory_type_index, memory_heap_index, property_flags,
++                              purpose, VK_NULL_HANDLE, error, before, after, 0, 0, allocation_id, false);
++}
++
++void vk_memory_logger::log_deallocation(const vk_buffer_struct & buf) {
++    if (buf.size == 0 || (!vk_memory_logger_enabled && !ggml_vk_alloc_ledger_enabled())) {
+         return;
+     }
+ 
+     std::lock_guard<std::mutex> guard(log_mutex);
+-    vk_buffer buf = buf_ref.lock();
+-    const bool device = bool(buf->memory_property_flags & vk::MemoryPropertyFlagBits::eDeviceLocal);
++    const bool device = bool(buf.memory_property_flags & vk::MemoryPropertyFlagBits::eDeviceLocal);
+     std::string type = device ? "device" : "host";
+-    auto it = allocations.find(buf->buffer);
++    auto it = allocations.find(buf.buffer);
++    const uint64_t now_ms = ggml_vk_time_ms();
++    const uint64_t lifetime_ms = buf.allocation_time_ms && now_ms >= buf.allocation_time_ms ? now_ms - buf.allocation_time_ms : 0;
++    const vk_alloc_heap_state empty_state;
++    const vk_alloc_heap_state after = ggml_vk_capture_alloc_state(buf.device, buf.memory_heap_index);
++    ggml_vk_write_alloc_event(buf.device, "deallocate", buf.size, buf.allocation_size,
++                              buf.memory_type_index, buf.memory_heap_index, buf.memory_property_flags,
++                              buf.allocation_purpose.c_str(), static_cast<VkBuffer>(buf.buffer), "",
++                              empty_state, after, buf.allocation_time_ms, lifetime_ms, buf.allocation_id, buf.allocation_imported);
+     if (it != allocations.end()) {
+         total_device -= device ? it->second : 0;
+         total_host -= device ? 0 : it->second;
+-        VK_LOG_MEMORY(buf->device->name << ": -" << format_size(it->second) << " " << type << " at " << buf->buffer << ". Total device: " << format_size(total_device) << ", total host: " << format_size(total_host));
++        VK_LOG_MEMORY(buf.device->name << ": -" << format_size(it->second) << " " << type << " at " << buf.buffer << ". Total device: " << format_size(total_device) << ", total host: " << format_size(total_host));
+         allocations.erase(it);
+     } else {
+-        VK_LOG_MEMORY("ERROR " << buf->device->name << ": Attempted to deallocate unknown " << type << " memory at " << buf->buffer);
++        VK_LOG_MEMORY("ERROR " << buf.device->name << ": Attempted to deallocate unknown " << type << " memory at " << buf.buffer);
++    }
++}
++
++void ggml_vk_log_buffer_destroyed(const vk_buffer_struct & buf) {
++    if (buf.device && buf.device->memory_logger) {
++        buf.device->memory_logger->log_deallocation(buf);
+     }
+ }
+ 
+--- a/ggml/src/ggml-vulkan/ggml-vulkan-types.h
++++ b/ggml/src/ggml-vulkan/ggml-vulkan-types.h
+@@ -79,6 +79,7 @@
+ #include <unordered_map>
+ #include <shared_mutex>
+ #include <mutex>
++#include <fstream>
+ #include <future>
+ #include <condition_variable>
+ #include <thread>
+@@ -1131,6 +1132,8 @@
+     cmd_buffers.clear();
+ }
+ 
++void ggml_vk_log_buffer_destroyed(const vk_buffer_struct & buf);
++
+ struct vk_buffer_struct {
+     vk::Buffer buffer = VK_NULL_HANDLE;
+     vk::DeviceMemory device_memory = VK_NULL_HANDLE;
+@@ -1138,6 +1141,13 @@
+     void * ptr;
+     size_t size = 0;
+     vk::DeviceAddress bda_addr {};
++    uint32_t memory_type_index = UINT32_MAX;
++    uint32_t memory_heap_index = UINT32_MAX;
++    size_t allocation_size = 0;
++    std::string allocation_purpose;
++    uint64_t allocation_time_ms = 0;
++    uint64_t allocation_id = 0;
++    bool allocation_imported = false;
+ 
+     vk_device device;
+ 
+@@ -1151,6 +1161,7 @@
+         device->buffer_destroy_count.fetch_add(1, std::memory_order_release);
+         device->device.freeMemory(device_memory);
+         device->device.destroyBuffer(buffer);
++        ggml_vk_log_buffer_destroyed(*this);
+     }
+ };
+ 
+@@ -1283,11 +1294,25 @@
+     return oss.str();
+ }
+ 
++struct vk_alloc_heap_state {
++    bool valid = false;
++    bool budget_supported = false;
++    uint64_t heap_size = 0;
++    uint64_t heap_budget = 0;
++    uint64_t heap_usage = 0;
++    bool budget_extension_enabled = false;
++    uint64_t process_rss_bytes = 0;
++    uint64_t process_commit_bytes = 0;
++};
++
+ class vk_memory_logger {
+ public:
+     vk_memory_logger(): total_device(0), total_host(0) {}
+-    void log_allocation(vk_buffer_ref buf_ref, size_t size);
+-    void log_deallocation(vk_buffer_ref buf_ref);
++    void log_allocation(vk_buffer_ref buf_ref, size_t size, const vk_alloc_heap_state & before, const vk_alloc_heap_state & after);
++    void log_allocation_failure(const vk_device & device, size_t size, uint32_t memory_type_index, uint32_t memory_heap_index,
++                                vk::MemoryPropertyFlags property_flags, const char * purpose, const std::string & error,
++                                const vk_alloc_heap_state & before, const vk_alloc_heap_state & after);
++    void log_deallocation(const vk_buffer_struct & buf);
+ 
+ private:
+     std::map<vk::Buffer, size_t> allocations; // Track allocations
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -616,7 +616,7 @@
+     memcpy(grids->iq3xxs, iq3xxs_grid, sizeof(grids->iq3xxs));
+     memcpy(grids->iq3s,   iq3s_grid,   sizeof(grids->iq3s));
+ 
+-    device->iq_grid_buf = ggml_vk_create_buffer_device(device, sizeof(vk_iq_grids));
++    device->iq_grid_buf = ggml_vk_create_buffer_device(device, sizeof(vk_iq_grids), "constant_iq_grid");
+     ggml_vk_buffer_write(device->iq_grid_buf, 0, grids.get(), sizeof(vk_iq_grids));
+ }
+ 
+@@ -5191,6 +5191,9 @@
+         std::vector<vk::DeviceQueueCreateInfo> device_queue_create_infos;
+         vk::DeviceCreateInfo device_create_info{};
+         std::vector<const char *> device_extensions;
++        if (idx < vk_instance.device_supports_membudget.size() && vk_instance.device_supports_membudget[idx]) {
++            device_extensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
++        }
+         vk::PhysicalDeviceFeatures device_features = device->physical_device.getFeatures();
+ 
+         VkPhysicalDeviceFeatures2 device_features2;
+@@ -14264,7 +14267,7 @@
+         if (ctx->prealloc_x != nullptr) {
+             ggml_vk_destroy_buffer(ctx->prealloc_x);
+         }
+-        ctx->prealloc_x = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_x);
++        ctx->prealloc_x = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_x, "prealloc_x");
+     }
+     if (ctx->prealloc_y == nullptr || (ctx->prealloc_size_y > 0 && ctx->prealloc_y->size < ctx->prealloc_size_y)) {
+         VK_LOG_MEMORY("ggml_vk_preallocate_buffers(y_size: " << ctx->prealloc_size_y << ")");
+@@ -14272,7 +14275,7 @@
+         if (ctx->prealloc_y != nullptr) {
+             ggml_vk_destroy_buffer(ctx->prealloc_y);
+         }
+-        ctx->prealloc_y = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_y);
++        ctx->prealloc_y = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_y, "prealloc_y");
+         ctx->prealloc_y_last_pipeline_used = nullptr;
+         ctx->prealloc_y_last_tensor_used = nullptr;
+         ctx->prealloc_y_last_k_padded = false;
+@@ -14283,7 +14286,7 @@
+         if (ctx->prealloc_split_k != nullptr) {
+             ggml_vk_destroy_buffer(ctx->prealloc_split_k);
+         }
+-        ctx->prealloc_split_k = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_split_k);
++        ctx->prealloc_split_k = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_split_k, "prealloc_split_k");
+     }
+     if (ctx->prealloc_add_rms_partials == nullptr || (ctx->prealloc_size_add_rms_partials > 0 && ctx->prealloc_add_rms_partials->size < ctx->prealloc_size_add_rms_partials)) {
+         VK_LOG_MEMORY("ggml_vk_preallocate_buffers(add_partials_size: " << ctx->prealloc_add_rms_partials << ")");
+@@ -14291,7 +14294,7 @@
+         if (ctx->prealloc_add_rms_partials != nullptr) {
+             ggml_vk_destroy_buffer(ctx->prealloc_add_rms_partials);
+         }
+-        ctx->prealloc_add_rms_partials = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_add_rms_partials);
++        ctx->prealloc_add_rms_partials = ggml_vk_create_buffer_device(ctx->device, ctx->prealloc_size_add_rms_partials, "prealloc_add_rms_partials");
+     }
+ }
+ 
+@@ -15218,7 +15221,8 @@
+ 
+     vk_buffer dev_buffer = nullptr;
+     try {
+-        dev_buffer = ggml_vk_create_buffer_device(ctx->device, size);
++        const std::string purpose = "backend_buffer:" + ctx->name;
++        dev_buffer = ggml_vk_create_buffer_device(ctx->device, size, purpose.c_str());
+     } catch (const vk::SystemError& e) {
+         return nullptr;
+     }
+--- a/ggml/src/ggml.cpp
++++ b/ggml/src/ggml.cpp
+@@ -24,3 +24,132 @@
+     std::set_terminate(ggml_uncaught_exception);
+     return true;
+ }();
++
++#include "ggml-boom-io.h"
++
++#include <algorithm>
++#include <atomic>
++#include <cerrno>
++#include <chrono>
++#include <cstring>
++#include <mutex>
++#include <stdexcept>
++#include <thread>
++
++#ifdef _WIN32
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#endif
++
++namespace {
++
++std::atomic<uint64_t> gguf_read_request_bytes{0};
++std::atomic<uint64_t> gguf_read_returned_bytes{0};
++std::atomic<uint64_t> gguf_read_syscalls{0};
++std::atomic<uint64_t> paced_read_bytes{0};
++std::atomic<uint64_t> paced_read_requests{0};
++std::atomic<uint64_t> paced_wait_nanoseconds{0};
++
++class ggml_boom_read_pacer {
++    using clock = std::chrono::steady_clock;
++    using ns = std::chrono::nanoseconds;
++
++    const uint64_t rate;
++    std::mutex mutex;
++    clock::time_point next = clock::time_point::min();
++
++    static void wait_until(clock::time_point target) {
++#ifdef _WIN32
++        struct timer {
++            HANDLE h = CreateWaitableTimerExW(nullptr, nullptr, 0x2, TIMER_MODIFY_STATE | SYNCHRONIZE);
++            ~timer() { if (h) CloseHandle(h); }
++        };
++        thread_local timer wait_timer;
++        if (wait_timer.h) {
++            const auto remaining = std::chrono::duration_cast<ns>(target - clock::now()).count();
++            if (remaining <= 0) return;
++            LARGE_INTEGER due;
++            due.QuadPart = -std::max<int64_t>(1, (remaining + 99)/100);
++            if (SetWaitableTimer(wait_timer.h, &due, 0, nullptr, nullptr, FALSE) &&
++                WaitForSingleObject(wait_timer.h, INFINITE) == WAIT_OBJECT_0) return;
++        }
++#endif
++        std::this_thread::sleep_until(target);
++    }
++
++public:
++    explicit ggml_boom_read_pacer(uint64_t rate_) : rate(rate_) {
++        if (rate > 1400000000ULL || (rate && rate < 1000000ULL)) {
++            throw std::invalid_argument("invalid model read rate");
++        }
++    }
++
++    void before_read(uint64_t bytes) {
++        if (!rate || !bytes) return;
++        if (bytes > GGML_BOOM_IO_PACED_CHUNK_MAX) {
++            throw std::invalid_argument("oversized paced read");
++        }
++        std::unique_lock<std::mutex> guard(mutex);
++        auto now = clock::now();
++        const auto wait_start = now;
++        while (now < next) {
++            wait_until(next);
++            now = clock::now();
++        }
++        paced_wait_nanoseconds += std::chrono::duration_cast<ns>(now - wait_start).count();
++        const auto delay = (bytes*1000000000ULL + rate - 1)/rate;
++        next = now + ns(delay);
++        paced_read_bytes += bytes;
++        paced_read_requests += 1;
++    }
++};
++
++} // namespace
++
++uint64_t ggml_boom_io_max_bps(void) {
++    static const uint64_t rate = []() -> uint64_t {
++        const char * value = std::getenv("LLAMA_BOOM_IO_MAX_BPS");
++        if (!value || !*value) {
++            value = std::getenv("LLAMA_BOOM_READ_BPS");
++        }
++        if (!value || !*value) return 0;
++        for (const char * p = value; *p; ++p) {
++            if (*p < '0' || *p > '9') {
++                throw std::invalid_argument("invalid llama file read rate");
++            }
++        }
++        char * end = nullptr;
++        errno = 0;
++        const auto parsed = std::strtoull(value, &end, 10);
++        if (errno || !end || *end || parsed > 1400000000ULL || (parsed && parsed < 1000000ULL)) {
++            throw std::invalid_argument("llama file read rate out of range");
++        }
++        return parsed;
++    }();
++    return rate;
++}
++
++void ggml_boom_pace_read_request(uint64_t bytes) {
++    const uint64_t rate = ggml_boom_io_max_bps();
++    if (!rate || !bytes) return;
++    static ggml_boom_read_pacer pacer(rate);
++    pacer.before_read(bytes);
++}
++
++void ggml_boom_account_gguf_read(uint64_t requested, uint64_t returned) {
++    gguf_read_request_bytes += requested;
++    gguf_read_returned_bytes += returned;
++    gguf_read_syscalls += 1;
++}
++
++void ggml_boom_io_stats_snapshot(struct ggml_boom_io_stats * stats) {
++    if (!stats) return;
++    stats->gguf_read_request_bytes = gguf_read_request_bytes.load();
++    stats->gguf_read_returned_bytes = gguf_read_returned_bytes.load();
++    stats->gguf_read_syscalls = gguf_read_syscalls.load();
++    stats->paced_read_bytes = paced_read_bytes.load();
++    stats->paced_read_requests = paced_read_requests.load();
++    stats->paced_wait_nanoseconds = paced_wait_nanoseconds.load();
++}
+--- a/ggml/src/gguf.cpp
++++ b/ggml/src/gguf.cpp
+@@ -1,5 +1,6 @@
+ #include "ggml.h"
+ #include "ggml-backend.h"
++#include "ggml-boom-io.h"
+ #include "ggml-impl.h"
+ #include "gguf.h"
+ 
+@@ -10,6 +11,7 @@
+ #include <cstdlib>
+ #include <cstring>
+ #include <cerrno>
++#include <algorithm>
+ #include <map>
+ #include <new>
+ #include <stdexcept>
+@@ -21,6 +23,12 @@
+ #define GGUF_MAX_ARRAY_ELEMENTS (1024*1024*1024)
+ 
+ #ifdef _WIN32
++#    include <io.h>
++#else
++#    include <unistd.h>
++#endif
++
++#ifdef _WIN32
+ #    define gguf_ftell _ftelli64
+ #    define gguf_fseek _fseeki64
+ #else
+@@ -939,24 +947,83 @@
+ struct gguf_file_reader {
+     FILE * file;
+     uint64_t offset;
++    std::vector<uint8_t> cache;
++    uint64_t cache_offset = 0;
++    size_t cache_size = 0;
+ };
+ 
++static size_t gguf_file_read_physical(FILE * file, void * output, size_t len) {
++#ifdef _WIN32
++    const int fd = _fileno(file);
++    if (fd < 0) {
++        throw std::runtime_error("gguf file reader has invalid file descriptor");
++    }
++    const int nread = _read(fd, output, static_cast<unsigned int>(len));
++    if (nread < 0) {
++        throw std::runtime_error("gguf file read failed");
++    }
++    return static_cast<size_t>(nread);
++#else
++    const ssize_t nread = ::read(fileno(file), output, len);
++    if (nread < 0) {
++        throw std::runtime_error("gguf file read failed");
++    }
++    return static_cast<size_t>(nread);
++#endif
++}
++
+ static size_t gguf_file_reader_callback(void * userdata, void * output, uint64_t offset, size_t len) {
+     GGML_ASSERT(len > 0);
+ 
+     gguf_file_reader & reader = *static_cast<gguf_file_reader *>(userdata);
+ 
+-    if (reader.offset != offset) {
+-        if (offset > INT64_MAX || gguf_fseek(reader.file, static_cast<int64_t>(offset), SEEK_SET) != 0) {
+-            return 0;
++    if (!ggml_boom_io_max_bps()) {
++        if (reader.offset != offset) {
++            if (offset > INT64_MAX || gguf_fseek(reader.file, static_cast<int64_t>(offset), SEEK_SET) != 0) {
++                return 0;
++            }
++            reader.offset = offset;
++        }
++        const size_t nread = fread(output, 1, len, reader.file);
++        ggml_boom_account_gguf_read(len, nread);
++        reader.offset += nread;
++        return nread;
++    }
++
++    constexpr size_t cache_capacity = GGML_BOOM_IO_PACED_CHUNK_MAX;
++    if (reader.cache.empty()) {
++        reader.cache.resize(cache_capacity);
++    }
++
++    size_t total = 0;
++    while (total < len) {
++        const uint64_t pos = offset + total;
++        if (pos < reader.cache_offset || pos >= reader.cache_offset + reader.cache_size) {
++            if (pos > INT64_MAX || gguf_fseek(reader.file, static_cast<int64_t>(pos), SEEK_SET) != 0) {
++                break;
++            }
++            ggml_boom_pace_read_request(cache_capacity);
++            const size_t nread = gguf_file_read_physical(reader.file, reader.cache.data(), cache_capacity);
++            ggml_boom_account_gguf_read(cache_capacity, nread);
++            reader.cache_offset = pos;
++            reader.cache_size = nread;
++            if (nread == 0) {
++                break;
++            }
+         }
+ 
+-        reader.offset = offset;
++        const size_t cache_pos = static_cast<size_t>(pos - reader.cache_offset);
++        const size_t available = reader.cache_size - cache_pos;
++        const size_t count = std::min(len - total, available);
++        memcpy(static_cast<uint8_t *>(output) + total, reader.cache.data() + cache_pos, count);
++        total += count;
++        if (count == 0) {
++            break;
++        }
+     }
+ 
+-    const size_t nread = fread(static_cast<uint8_t *>(output), 1, len, reader.file);
+-    reader.offset += nread;
+-    return nread;
++    reader.offset = offset + total;
++    return total;
+ }
+ 
+ struct gguf_context * gguf_init_from_file_ptr(FILE * file, struct gguf_init_params params) {
+--- a/src/llama-mmap.cpp
++++ b/src/llama-mmap.cpp
+@@ -3,6 +3,7 @@
+ #include "llama-impl.h"
+ 
+ #include "ggml.h"
++#include "ggml-boom-io.h"
+ 
+ #include <cstring>
+ #include <cstdlib>
+@@ -10,7 +11,12 @@
+ #include <cerrno>
+ #include <algorithm>
+ #include <atomic>
++#include <chrono>
++#include <cinttypes>
+ #include <limits>
++#include <mutex>
++#include <string>
++#include <vector>
+ 
+ #ifdef __has_include
+     #if __has_include(<unistd.h>)
+@@ -50,6 +56,28 @@
+ 
+ // TODO: consider moving to llama-impl.h if needed in more places
+ #if defined(_WIN32)
++static size_t llama_boom_read_chunk(size_t n, size_t alignment = 1) {
++    if (!ggml_boom_io_max_bps()) return n;
++    if (!alignment || alignment > GGML_BOOM_IO_PACED_CHUNK_MAX || n % alignment)
++        throw std::invalid_argument("invalid paced read alignment");
++    return std::min<size_t>(n, GGML_BOOM_IO_PACED_CHUNK_MAX / alignment * alignment);
++}
++
++static BOOL llama_boom_read_file(HANDLE file, void * ptr, DWORD count, DWORD * got) {
++    if (!ggml_boom_io_max_bps()) return ReadFile(file, ptr, count, got, NULL);
++    static std::mutex issue_mutex;
++    BOOL result;
++    DWORD error;
++    {
++        std::lock_guard<std::mutex> guard(issue_mutex);
++        ggml_boom_pace_read_request(count);
++        result = ReadFile(file, ptr, count, got, NULL);
++        error = GetLastError();
++    }
++    SetLastError(error);
++    return result;
++}
++
+ static std::string llama_format_win_err(DWORD err) {
+     LPSTR buf;
+     size_t size = FormatMessageA(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+@@ -144,6 +172,10 @@
+     std::atomic<uint64_t> read_syscalls{0};
+     std::atomic<uint64_t> direct_read_bytes{0};
+     std::atomic<uint64_t> buffered_read_bytes{0};
++    std::atomic<uint64_t> logical_write_bytes{0};
++    std::atomic<uint64_t> system_write_request_bytes{0};
++    std::atomic<uint64_t> system_write_returned_bytes{0};
++    std::atomic<uint64_t> write_syscalls{0};
+     std::atomic<uint64_t> alignment_padding_bytes{0};
+     std::atomic<uint64_t> fallback_events{0};
+     std::atomic<uint64_t> stage_allocations{0};
+@@ -157,6 +189,10 @@
+         res.read_syscalls              = read_syscalls.load();
+         res.direct_read_bytes          = direct_read_bytes.load();
+         res.buffered_read_bytes        = buffered_read_bytes.load();
++        res.logical_write_bytes        = logical_write_bytes.load();
++        res.system_write_request_bytes = system_write_request_bytes.load();
++        res.system_write_returned_bytes = system_write_returned_bytes.load();
++        res.write_syscalls             = write_syscalls.load();
+         res.alignment_padding_bytes    = alignment_padding_bytes.load();
+         res.fallback_events            = fallback_events.load();
+         res.stage_allocations          = stage_allocations.load();
+@@ -178,8 +214,164 @@
+             buffered_read_bytes += requested;
+         }
+     }
++
++    void account_write(uint64_t requested, uint64_t returned) {
++        logical_write_bytes        += requested;
++        system_write_request_bytes += requested;
++        system_write_returned_bytes += returned;
++        write_syscalls             += 1;
++    }
++};
++
++struct llama_file_io_registry {
++    struct entry {
++        const llama_file_io_counters * counters;
++        std::string name;
++    };
++
++    std::mutex mutex;
++    std::vector<entry> active;
++    llama_file_io_stats cumulative;
++    uint64_t stage_allocated_peak = 0;
++    std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
++    std::atomic<int64_t> last_write_ms{0};
++    bool exit_registered = false;
++
++    static const char * ledger_path() {
++        const char * path = std::getenv("LLAMA_BOOM_IO_RATE_LEDGER");
++        return path && *path ? path : nullptr;
++    }
++
++    static void add_total(llama_file_io_stats & total, const llama_file_io_stats & cur) {
++        total.logical_read_bytes         += cur.logical_read_bytes;
++        total.system_read_request_bytes  += cur.system_read_request_bytes;
++        total.system_read_returned_bytes += cur.system_read_returned_bytes;
++        total.read_syscalls              += cur.read_syscalls;
++        total.direct_read_bytes          += cur.direct_read_bytes;
++        total.buffered_read_bytes        += cur.buffered_read_bytes;
++        total.logical_write_bytes        += cur.logical_write_bytes;
++        total.system_write_request_bytes += cur.system_write_request_bytes;
++        total.system_write_returned_bytes += cur.system_write_returned_bytes;
++        total.write_syscalls             += cur.write_syscalls;
++        total.alignment_padding_bytes    += cur.alignment_padding_bytes;
++        total.fallback_events            += cur.fallback_events;
++        total.stage_allocations          += cur.stage_allocations;
++        total.stage_allocated_peak_bytes  = std::max(total.stage_allocated_peak_bytes, cur.stage_allocated_peak_bytes);
++    }
++
++    void write_locked(const char * reason) {
++        const char * path = ledger_path();
++        if (!path) {
++            return;
++        }
++        llama_file_io_stats total = cumulative;
++        size_t active_count = active.size();
++        for (const auto & item : active) {
++            add_total(total, item.counters->snapshot());
++        }
++        const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - started).count();
++        ggml_boom_io_stats gguf_stats{};
++        ggml_boom_io_stats_snapshot(&gguf_stats);
++        const uint64_t accounted_request_bytes = total.system_read_request_bytes + total.system_write_request_bytes + gguf_stats.gguf_read_request_bytes;
++        FILE * out = fopen(path, "w");
++        if (!out) {
++            return;
++        }
++        const char * rate_env = std::getenv("LLAMA_BOOM_IO_MAX_BPS");
++        if (!rate_env || !*rate_env) {
++            rate_env = std::getenv("LLAMA_BOOM_READ_BPS");
++        }
++        uint64_t configured_rate = 0;
++        if (rate_env && *rate_env) {
++            char * end = nullptr;
++            const auto parsed = std::strtoull(rate_env, &end, 10);
++            if (end != rate_env && end && *end == 0) {
++                configured_rate = parsed;
++            }
++        }
++        fprintf(out, "{\n");
++        fprintf(out, "  \"schema\": \"qwen4boom.runtime-io-rate-ledger.v2\",\n");
++        fprintf(out, "  \"reason\": \"%s\",\n", reason);
++        fprintf(out, "  \"elapsed_nanoseconds\": %lld,\n", (long long) elapsed);
++        fprintf(out, "  \"configured_rate_bps\": %" PRIu64 ",\n", configured_rate);
++        fprintf(out, "  \"active_file_count\": %zu,\n", active_count);
++        fprintf(out, "  \"logical_read_bytes\": %" PRIu64 ",\n", total.logical_read_bytes);
++        fprintf(out, "  \"system_read_request_bytes\": %" PRIu64 ",\n", total.system_read_request_bytes);
++        fprintf(out, "  \"system_read_returned_bytes\": %" PRIu64 ",\n", total.system_read_returned_bytes);
++        fprintf(out, "  \"read_syscalls\": %" PRIu64 ",\n", total.read_syscalls);
++        fprintf(out, "  \"direct_read_bytes\": %" PRIu64 ",\n", total.direct_read_bytes);
++        fprintf(out, "  \"buffered_read_bytes\": %" PRIu64 ",\n", total.buffered_read_bytes);
++        fprintf(out, "  \"logical_write_bytes\": %" PRIu64 ",\n", total.logical_write_bytes);
++        fprintf(out, "  \"system_write_request_bytes\": %" PRIu64 ",\n", total.system_write_request_bytes);
++        fprintf(out, "  \"system_write_returned_bytes\": %" PRIu64 ",\n", total.system_write_returned_bytes);
++        fprintf(out, "  \"write_syscalls\": %" PRIu64 ",\n", total.write_syscalls);
++        fprintf(out, "  \"alignment_padding_bytes\": %" PRIu64 ",\n", total.alignment_padding_bytes);
++        fprintf(out, "  \"fallback_events\": %" PRIu64 ",\n", total.fallback_events);
++        fprintf(out, "  \"stage_allocations\": %" PRIu64 ",\n", total.stage_allocations);
++        fprintf(out, "  \"stage_allocated_peak_bytes\": %" PRIu64 ",\n", total.stage_allocated_peak_bytes);
++        fprintf(out, "  \"gguf_read_request_bytes\": %" PRIu64 ",\n", gguf_stats.gguf_read_request_bytes);
++        fprintf(out, "  \"gguf_read_returned_bytes\": %" PRIu64 ",\n", gguf_stats.gguf_read_returned_bytes);
++        fprintf(out, "  \"gguf_read_syscalls\": %" PRIu64 ",\n", gguf_stats.gguf_read_syscalls);
++        fprintf(out, "  \"paced_read_bytes\": %" PRIu64 ",\n", gguf_stats.paced_read_bytes);
++        fprintf(out, "  \"paced_read_requests\": %" PRIu64 ",\n", gguf_stats.paced_read_requests);
++        fprintf(out, "  \"paced_wait_nanoseconds\": %" PRIu64 ",\n", gguf_stats.paced_wait_nanoseconds);
++        fprintf(out, "  \"accounted_read_write_request_bytes\": %" PRIu64 ",\n", accounted_request_bytes);
++        fprintf(out, "  \"metadata_gguf_header_bytes_included\": true,\n");
++        fprintf(out, "  \"boundary\": \"aggregate llama_file plus gguf file-reader workload accounting at snapshot time; mmap/page-fault traffic is not included and system request bytes are not a kernel proof of physical device sectors\"\n");
++        fprintf(out, "}\n");
++        fclose(out);
++    }
++
++    void write(const char * reason) {
++        std::lock_guard<std::mutex> guard(mutex);
++        write_locked(reason);
++    }
++
++    void note_activity() {
++        if (!ledger_path()) {
++            return;
++        }
++        const auto now = std::chrono::steady_clock::now();
++        const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
++        int64_t last = last_write_ms.load(std::memory_order_relaxed);
++        if (last != 0 && now_ms - last < 1000) {
++            return;
++        }
++        if (last_write_ms.compare_exchange_strong(last, now_ms, std::memory_order_relaxed)) {
++            write("periodic");
++        }
++    }
++
++    void add_file(const llama_file_io_counters * counters, const char * name) {
++        std::lock_guard<std::mutex> guard(mutex);
++        active.push_back({counters, name ? name : ""});
++        if (!exit_registered) {
++            std::atexit([]() { instance().write("atexit"); });
++            exit_registered = true;
++        }
++    }
++
++    void remove_file(const llama_file_io_counters * counters) {
++        std::lock_guard<std::mutex> guard(mutex);
++        for (size_t i = 0; i < active.size(); ++i) {
++            if (active[i].counters == counters) {
++                add_total(cumulative, counters->snapshot());
++                active.erase(active.begin() + i);
++                return;
++            }
++        }
++    }
++
++    static llama_file_io_registry & instance() {
++        static auto * registry = new llama_file_io_registry();
++        return *registry;
++    }
+ };
+ 
++static void llama_boom_io_note_activity() {
++    llama_file_io_registry::instance().note_activity();
++}
++
+ // llama_file
+ 
+ struct llama_file::impl {
+@@ -344,10 +536,10 @@
+             const size_t read_size = std::min(len, size - read_offset);
+             size_t bytes_read = 0;
+             while (bytes_read < read_size) {
+-                const DWORD to_read = (DWORD) std::min<size_t>(read_size - bytes_read, MAXDWORD);
++                const DWORD to_read = (DWORD) llama_boom_read_chunk(std::min<size_t>(read_size - bytes_read, MAXDWORD));
+                 DWORD chunk_read = 0;
+-                BOOL result = ReadFile(fp_win32, reinterpret_cast<char *>(ptr) + bytes_read,
+-                                       to_read, &chunk_read, NULL);
++                BOOL result = llama_boom_read_file(fp_win32, reinterpret_cast<char *>(ptr) + bytes_read,
++                                       to_read, &chunk_read);
+                 stats.account_syscall(to_read, chunk_read, false);
+                 if (!result) {
+                     throw std::runtime_error(format("read error: %s", GetErrorMessageWin32(GetLastError()).c_str()));
+@@ -375,12 +567,12 @@
+         }
+ 
+         size_t bytes_read = 0;
+-        const size_t max_read_size = (size_t) MAXDWORD & ~(alignment - 1);
++        const size_t max_read_size = llama_boom_read_chunk((size_t) MAXDWORD & ~(alignment - 1), alignment);
+         while (error == ERROR_SUCCESS && bytes_read < len) {
+             const DWORD to_read = (DWORD) std::min(len - bytes_read, max_read_size);
+             DWORD chunk_read = 0;
+-            BOOL result = ReadFile(fp_win32_direct, reinterpret_cast<char *>(ptr) + bytes_read,
+-                                   to_read, &chunk_read, NULL);
++            BOOL result = llama_boom_read_file(fp_win32_direct, reinterpret_cast<char *>(ptr) + bytes_read,
++                                   to_read, &chunk_read);
+             stats.account_syscall(to_read, chunk_read, true);
+             if (!result) {
+                 error = GetLastError();
+@@ -497,12 +689,13 @@
+         return val;
+     }
+ 
+-    void write_raw(const void * ptr, size_t len) const {
++    void write_raw(const void * ptr, size_t len) {
+         size_t bytes_written = 0;
+         while (bytes_written < len) {
+             size_t chunk_size = std::min<size_t>(len - bytes_written, LLAMA_DIRECT_IO_BUFFER_SIZE);
+             DWORD chunk_written = 0;
+             BOOL result = WriteFile(fp_win32, reinterpret_cast<char const*>(ptr) + bytes_written, chunk_size, &chunk_written, NULL);
++            stats.account_write(chunk_size, chunk_written);
+             if (!result) {
+                 throw std::runtime_error(format("write error: %s", GetErrorMessageWin32(GetLastError()).c_str()));
+             }
+@@ -514,7 +707,7 @@
+         }
+     }
+ 
+-    void write_u32(uint32_t val) const {
++    void write_u32(uint32_t val) {
+         write_raw(&val, sizeof(val));
+     }
+ 
+@@ -626,20 +819,35 @@
+         errno = 0;
+         if (fd == -1) {
+             const size_t read_offset = tell();
+-            const size_t to_read = std::min(len, size - read_offset);
+-
+-            std::size_t ret = std::fread(ptr, to_read, 1, fp);
+-            stats.account_syscall(to_read, ret == 1 ? to_read : 0, false);
+-            if (ferror(fp)) {
+-                throw std::runtime_error(format("read error: %s", strerror(errno)));
+-            }
+-            if (to_read > 0 && ret != 1) {
+-                throw std::runtime_error("unexpectedly reached end of file");
++            const size_t read_size = std::min(len, size - read_offset);
++            size_t bytes_read = 0;
++            while (bytes_read < read_size) {
++                size_t to_read = read_size - bytes_read;
++                if (ggml_boom_io_max_bps()) {
++                    to_read = std::min(to_read, static_cast<size_t>(GGML_BOOM_IO_PACED_CHUNK_MAX));
++                }
++                ggml_boom_pace_read_request(to_read);
++                const size_t chunk_read = std::fread(reinterpret_cast<char *>(ptr) + bytes_read, 1, to_read, fp);
++                stats.account_syscall(to_read, chunk_read, false);
++                if (ferror(fp)) {
++                    throw std::runtime_error(format("read error: %s", strerror(errno)));
++                }
++                if (chunk_read != to_read) {
++                    throw std::runtime_error("unexpectedly reached end of file");
++                }
++                bytes_read += chunk_read;
+             }
+         } else {
+             size_t bytes_read = 0;
++            if (ggml_boom_io_max_bps() && alignment > GGML_BOOM_IO_PACED_CHUNK_MAX) {
++                throw std::invalid_argument("invalid paced read alignment");
++            }
++            const size_t paced_max = ggml_boom_io_max_bps() ?
++                GGML_BOOM_IO_PACED_CHUNK_MAX / alignment * alignment :
++                std::numeric_limits<size_t>::max();
+             while (bytes_read < len) {
+-                const size_t to_read = len - bytes_read;
++                const size_t to_read = std::min(len - bytes_read, paced_max);
++                ggml_boom_pace_read_request(to_read);
+                 ssize_t ret = ::read(fd, reinterpret_cast<char *>(ptr) + bytes_read, to_read);
+                 stats.account_syscall(to_read, ret > 0 ? (uint64_t) ret : 0, true);
+ 
+@@ -740,18 +948,19 @@
+         return ret;
+     }
+ 
+-    void write_raw(const void * ptr, size_t len) const {
++    void write_raw(const void * ptr, size_t len) {
+         if (len == 0) {
+             return;
+         }
+         errno = 0;
+         size_t ret = std::fwrite(ptr, len, 1, fp);
++        stats.account_write(len, ret == 1 ? len : 0);
+         if (ret != 1) {
+             throw std::runtime_error(format("write error: %s", strerror(errno)));
+         }
+     }
+ 
+-    void write_u32(uint32_t val) const {
++    void write_u32(uint32_t val) {
+         write_raw(&val, sizeof(val));
+     }
+ 
+@@ -817,11 +1026,17 @@
+ };
+ 
+ llama_file::llama_file(const char * fname, const char * mode, const bool use_direct_io) :
+-    pimpl(std::make_unique<impl>(fname, mode, use_direct_io)) {}
++    pimpl(std::make_unique<impl>(fname, mode, use_direct_io)) {
++    llama_file_io_registry::instance().add_file(&pimpl->stats, pimpl->fname.c_str());
++}
+ 
+-llama_file::llama_file(FILE * file) : pimpl(std::make_unique<impl>(file)) {}
++llama_file::llama_file(FILE * file) : pimpl(std::make_unique<impl>(file)) {
++    llama_file_io_registry::instance().add_file(&pimpl->stats, pimpl->fname.c_str());
++}
+ 
+-llama_file::~llama_file() = default;
++llama_file::~llama_file() {
++    llama_file_io_registry::instance().remove_file(&pimpl->stats);
++}
+ 
+ size_t llama_file::tell() const { return pimpl->tell(); }
+ size_t llama_file::size() const { return pimpl->size; }
+@@ -848,10 +1063,12 @@
+ void llama_file::read_raw(void * ptr, size_t len) {
+     pimpl->stats.account_logical(len);
+     pimpl->read_raw(ptr, len);
++    llama_boom_io_note_activity();
+ }
+ void llama_file::read_raw_unsafe(void * ptr, size_t len) {
+     pimpl->stats.account_logical(len);
+     pimpl->read_raw_unsafe(ptr, len);
++    llama_boom_io_note_activity();
+ }
+ 
+ const char * llama_file::name() const { return pimpl->fname.c_str(); }
+@@ -860,7 +1077,10 @@
+ 
+ uint32_t llama_file::read_u32() { return pimpl->read_u32(); }
+ 
+-void llama_file::write_raw(const void * ptr, size_t len) const { pimpl->write_raw(ptr, len); }
++void llama_file::write_raw(const void * ptr, size_t len) const {
++    pimpl->write_raw(ptr, len);
++    llama_boom_io_note_activity();
++}
+ void llama_file::write_u32(uint32_t val) const { pimpl->write_u32(val); }
+ 
+ // llama_mmap
+--- a/src/llama-mmap.h
++++ b/src/llama-mmap.h
+@@ -22,6 +22,10 @@
+     uint64_t read_syscalls              = 0;
+     uint64_t direct_read_bytes          = 0;
+     uint64_t buffered_read_bytes        = 0;
++    uint64_t logical_write_bytes        = 0;
++    uint64_t system_write_request_bytes = 0;
++    uint64_t system_write_returned_bytes = 0;
++    uint64_t write_syscalls             = 0;
+     uint64_t alignment_padding_bytes    = 0;
+     uint64_t fallback_events            = 0;
+     uint64_t stage_allocations          = 0;
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -14,6 +14,7 @@
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
++#include <chrono>
+ #include <mutex>
+ #include <stdexcept>
+ #include <unordered_map>
+@@ -339,6 +340,20 @@
+     return (size_t) value;
+ }
+ 
++static bool llama_moe_cache_env_flag(const char * name) {
++    const char * env = getenv(name);
++    return env != nullptr && (std::strcmp(env, "1") == 0 || std::strcmp(env, "true") == 0 || std::strcmp(env, "yes") == 0 || std::strcmp(env, "on") == 0);
++}
++
++static bool llama_moe_cache_stream_pinned_stage() {
++    return llama_moe_cache_env_flag("LLAMA_BOOM_EXPERT_STREAM_PINNED_STAGE") ||
++           llama_moe_cache_env_flag("LLAMA_BOOM_EXPERT_STREAM_PIPELINE");
++}
++
++static bool llama_moe_cache_stream_pipeline() {
++    return llama_moe_cache_env_flag("LLAMA_BOOM_EXPERT_STREAM_PIPELINE");
++}
++
+ struct llama_moe_cache::impl {
+     struct stream_file {
+         std::unique_ptr<llama_file> file;
+@@ -349,8 +364,25 @@
+     std::unordered_map<std::string, std::unique_ptr<stream_file>> stream_files;
+     std::vector<uint8_t> stream_stage;
+     size_t stream_stage_size = 0;
++    std::vector<ggml_backend_buffer_ptr> stream_stage_buffers;
++    std::vector<ggml_backend_event_ptr> stream_stage_events;
++    std::vector<uint8_t *> stream_stage_ptrs;
++    std::vector<bool> stream_stage_used;
++    size_t stream_stage_buffer_size = 0;
++    size_t stream_stage_alignment = 1;
++    size_t stream_stage_idx = 0;
++    bool stream_stage_pipeline = false;
+     uint64_t stream_read_requests = 0;
+     uint64_t stream_read_bytes = 0;
++    uint64_t stream_uploaded_bytes = 0;
++    uint64_t stream_read_ns = 0;
++    uint64_t stream_upload_submit_ns = 0;
++    uint64_t stream_hash_ns = 0;
++    uint64_t stream_backend_sync_ns = 0;
++    uint64_t stream_event_sync_ns = 0;
++    uint64_t stream_upload_fnv1a64 = 14695981039346656037ull;
++    uint64_t stream_upload_hash_bytes = 0;
++    bool stream_stats_enabled = false;
+ 
+     // a GPU with its own budget and banks, it caches the layers assigned to it
+     struct device {
+@@ -440,6 +472,8 @@
+ 
+     impl(const llama_model & model, bool no_alloc, const std::vector<ggml_backend_t> & backends, const std::vector<ggml_backend_buffer_type_t> & bufts, size_t size, float cpu_share) :
+             model(&model), n_expert_used(model.hparams.n_expert_used_max()), layers(model.layers.size()), cpu_share(std::clamp(cpu_share, 0.0f, 1.0f)) {
++        const char * stats_env = getenv("LLAMA_BOOM_EXPERT_STREAM_STATS_JSON");
++        stream_stats_enabled = stats_env != nullptr && *stats_env != 0;
+         for (size_t i = 0; i < backends.size(); ++i) {
+             const auto dev_type = ggml_backend_dev_type(ggml_backend_get_device(backends[i]));
+             if (dev_type == GGML_BACKEND_DEVICE_TYPE_GPU || dev_type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+@@ -491,7 +525,55 @@
+             if (max_expert_bytes > stream_stage_size) {
+                 throw std::runtime_error(format("expert stream stage %zu bytes is smaller than one expert (%zu bytes)", stream_stage_size, max_expert_bytes));
+             }
+-            stream_stage.resize(stream_stage_size);
++            for (const auto & [path, sf] : stream_files) {
++                stream_stage_alignment = std::max(stream_stage_alignment, sf->file->read_alignment());
++            }
++            stream_stage_pipeline = llama_moe_cache_stream_pipeline();
++            if (llama_moe_cache_stream_pinned_stage()) {
++                const size_t n_stage = stream_stage_pipeline ? 2 : 1;
++                if (devices.size() != 1) {
++                    if (stream_stage_pipeline) {
++                        throw std::runtime_error("streamed expert upload pipeline requires exactly one GPU device");
++                    }
++                    LLAMA_LOG_WARN("llama_moe_cache: pinned expert stream stage is not enabled for multiple GPU devices\n");
++                } else {
++                    ggml_backend_dev_t dev = ggml_backend_get_device(devices[0].backend);
++                    ggml_backend_buffer_type_t host_buft = ggml_backend_dev_host_buffer_type(dev);
++                    stream_stage_buffer_size = stream_stage_size + 3*stream_stage_alignment;
++                    bool ok = host_buft != nullptr;
++                    for (size_t i = 0; ok && i < n_stage; ++i) {
++                        ggml_backend_buffer_ptr buf(ggml_backend_buft_alloc_buffer(host_buft, stream_stage_buffer_size));
++                        ggml_backend_event_ptr ev(ggml_backend_event_new(dev));
++                        if (!buf || !ev || ggml_backend_buffer_get_base(buf.get()) == nullptr) {
++                            ok = false;
++                            break;
++                        }
++                        stream_stage_ptrs.push_back((uint8_t *) ggml_backend_buffer_get_base(buf.get()));
++                        stream_stage_used.push_back(false);
++                        stream_stage_buffers.push_back(std::move(buf));
++                        stream_stage_events.push_back(std::move(ev));
++                    }
++                    if (!ok) {
++                        stream_stage_buffers.clear();
++                        stream_stage_events.clear();
++                        stream_stage_ptrs.clear();
++                        stream_stage_used.clear();
++                        if (stream_stage_pipeline || llama_boom_direct_io_fail_closed()) {
++                            throw std::runtime_error(format("failed to allocate pinned expert stream stage of %zu bytes", stream_stage_buffer_size));
++                        }
++                        LLAMA_LOG_WARN("llama_moe_cache: pinned expert stream stage allocation failed, using unpinned memory\n");
++                    } else {
++                        LLAMA_LOG_INFO("llama_moe_cache: using %zu pinned expert stream stage buffer(s), %zu bytes each, pipeline %s\n",
++                                       stream_stage_buffers.size(), stream_stage_buffer_size, stream_stage_pipeline ? "on" : "off");
++                    }
++                }
++            }
++            if (stream_stage_buffers.empty()) {
++                if (stream_stage_pipeline) {
++                    throw std::runtime_error("streamed expert upload pipeline requires pinned stream stage buffers");
++                }
++                stream_stage.resize(stream_stage_size);
++            }
+         }
+ 
+         auto is_streamed_weight = [&](const ggml_tensor * t) {
+@@ -852,6 +934,8 @@
+     }
+ 
+     ~impl() {
++        sync_stream_stage_events();
++        write_stream_stats();
+         log_stats();
+         if (trace != nullptr) {
+             fclose(trace);
+@@ -937,6 +1021,119 @@
+         stream_read_bytes += bytes;
+     }
+ 
++    uint8_t * read_streamed_experts_pinned(const ggml_tensor * w, int32_t first_expert, size_t n_experts, size_t stage_idx) {
++        const auto it = model->expert_sources.find(w->name);
++        if (it == model->expert_sources.end()) {
++            throw std::runtime_error(format("no GGUF stream source for expert tensor %s", w->name));
++        }
++        const llama_model_expert_source & source = it->second;
++        const size_t expert_size = w->nb[2];
++        if (n_experts == 0 || first_expert < 0 || (size_t) first_expert + n_experts > (size_t) w->ne[2]) {
++            throw std::runtime_error(format("expert range [%d, %zu) is outside tensor %s", first_expert, (size_t) first_expert + n_experts, w->name));
++        }
++        const size_t bytes = n_experts*expert_size;
++        if (bytes > stream_stage_size || bytes/expert_size != n_experts) {
++            throw std::runtime_error(format("expert read of %zu bytes exceeds the bounded stream stage of %zu bytes", bytes, stream_stage_size));
++        }
++        const size_t offset = source.offset + (size_t) first_expert*expert_size;
++        if (offset < source.offset || offset + bytes < offset || offset + bytes > source.offset + source.nbytes) {
++            throw std::runtime_error(format("expert range of tensor %s is outside its GGUF tensor payload", w->name));
++        }
++        if (stage_idx >= stream_stage_ptrs.size()) {
++            throw std::runtime_error("invalid pinned expert stream stage index");
++        }
++
++        const auto fit = stream_files.find(source.path);
++        if (fit == stream_files.end()) {
++            throw std::runtime_error(format("streamed expert file %s is not open", source.path.c_str()));
++        }
++        stream_file & sf = *fit->second;
++        std::lock_guard<std::mutex> lock(sf.mutex);
++
++        const size_t alignment = sf.file->read_alignment();
++        if (alignment <= 1 || (alignment & (alignment - 1)) != 0 || alignment > stream_stage_alignment) {
++            throw std::runtime_error(format("streamed expert file %s has invalid unbuffered I/O alignment", source.path.c_str()));
++        }
++
++        uint8_t * base = stream_stage_ptrs[stage_idx];
++        uint8_t * aligned_ptr = (uint8_t *) (((uintptr_t) base + alignment - 1) & ~(uintptr_t) (alignment - 1));
++        const size_t aligned_offset = offset & ~(alignment - 1);
++        const size_t padding = offset - aligned_offset;
++        const size_t read_size = (padding + bytes + alignment - 1) & ~(alignment - 1);
++        if ((size_t) (aligned_ptr - base) + read_size > stream_stage_buffer_size) {
++            throw std::runtime_error(format("aligned expert read of %zu bytes exceeds the pinned stream stage of %zu bytes", read_size, stream_stage_buffer_size));
++        }
++
++        sf.file->seek(aligned_offset, SEEK_SET);
++        sf.file->read_raw_unsafe(aligned_ptr, read_size);
++        sf.file->account_alignment_padding(read_size - bytes);
++        stream_read_requests++;
++        stream_read_bytes += bytes;
++        return aligned_ptr + padding;
++    }
++
++    static uint64_t stream_clock_ns() {
++        return (uint64_t) std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
++    }
++
++    void hash_stream_upload(const uint8_t * data, size_t bytes) {
++        if (!stream_stats_enabled) {
++            return;
++        }
++        uint64_t h = stream_upload_fnv1a64;
++        for (size_t i = 0; i < bytes; ++i) {
++            h = (h ^ data[i])*1099511628211ull;
++        }
++        stream_upload_fnv1a64 = h;
++        stream_upload_hash_bytes += bytes;
++    }
++
++    void sync_stream_stage_events() {
++        for (size_t i = 0; i < stream_stage_events.size(); ++i) {
++            if (stream_stage_used[i]) {
++                const uint64_t t0 = stream_stats_enabled ? stream_clock_ns() : 0;
++                ggml_backend_event_synchronize(stream_stage_events[i].get());
++                if (stream_stats_enabled) {
++                    stream_event_sync_ns += stream_clock_ns() - t0;
++                }
++                stream_stage_used[i] = false;
++            }
++        }
++    }
++
++    void write_stream_stats() const {
++        if (!stream_stats_enabled) {
++            return;
++        }
++        const char * path = getenv("LLAMA_BOOM_EXPERT_STREAM_STATS_JSON");
++        FILE * out = fopen(path, "w");
++        if (out == nullptr) {
++            return;
++        }
++        fprintf(out, "{\n");
++        fprintf(out, "  \"schema\": \"qwen4boom.expert-stream-upload-stats.v1\",\n");
++        fprintf(out, "  \"pinned_stage\": %s,\n", stream_stage_buffers.empty() ? "false" : "true");
++        fprintf(out, "  \"pipeline\": %s,\n", stream_stage_pipeline ? "true" : "false");
++        fprintf(out, "  \"stage_buffers\": %zu,\n", stream_stage_buffers.size());
++        fprintf(out, "  \"stage_buffer_bytes\": %zu,\n", stream_stage_buffer_size);
++        fprintf(out, "  \"stream_read_requests\": %llu,\n", (unsigned long long) stream_read_requests);
++        fprintf(out, "  \"stream_read_bytes\": %llu,\n", (unsigned long long) stream_read_bytes);
++        fprintf(out, "  \"stream_uploaded_bytes\": %llu,\n", (unsigned long long) stream_uploaded_bytes);
++        fprintf(out, "  \"stream_read_ns\": %llu,\n", (unsigned long long) stream_read_ns);
++        fprintf(out, "  \"stream_upload_submit_ns\": %llu,\n", (unsigned long long) stream_upload_submit_ns);
++        fprintf(out, "  \"stream_hash_ns\": %llu,\n", (unsigned long long) stream_hash_ns);
++        fprintf(out, "  \"stream_backend_sync_ns\": %llu,\n", (unsigned long long) stream_backend_sync_ns);
++        fprintf(out, "  \"stream_event_sync_ns\": %llu,\n", (unsigned long long) stream_event_sync_ns);
++        fprintf(out, "  \"stream_upload_fnv1a64\": \"%016llx\",\n", (unsigned long long) stream_upload_fnv1a64);
++        fprintf(out, "  \"stream_upload_hash_bytes\": %llu,\n", (unsigned long long) stream_upload_hash_bytes);
++        fprintf(out, "  \"ubatch_le_8_hits\": %zu,\n", stats_small.hits);
++        fprintf(out, "  \"ubatch_le_8_misses\": %zu,\n", stats_small.misses);
++        fprintf(out, "  \"ubatch_gt_8_hits\": %zu,\n", stats_large.hits);
++        fprintf(out, "  \"ubatch_gt_8_misses\": %zu\n", stats_large.misses);
++        fprintf(out, "}\n");
++        fclose(out);
++    }
++
+     int64_t copy_experts(ggml_backend_t backend, const ggml_tensor * w, ggml_tensor * dst, int64_t e, int64_t last) {
+         const auto it = bindings.find(w);
+         if (it == bindings.end()) {
+@@ -1061,13 +1258,55 @@
+                         if (n_chunk == 0) {
+                             throw std::runtime_error(format("expert size %zu exceeds the stream stage of %zu bytes", expert_size, stream_stage_size));
+                         }
++                        const size_t chunk_bytes = n_chunk*expert_size;
++                        uint8_t * stage = nullptr;
++                        size_t stage_idx = 0;
++                        const uint64_t t_read0 = stream_stats_enabled ? stream_clock_ns() : 0;
+                         try {
+-                            read_streamed_experts(w, fills[i].expert + (int32_t) done, n_chunk, stream_stage.data());
++                            if (!stream_stage_buffers.empty()) {
++                                stage_idx = stream_stage_idx;
++                                if (stream_stage_pipeline && stream_stage_used[stage_idx]) {
++                                    const uint64_t t_sync0 = stream_stats_enabled ? stream_clock_ns() : 0;
++                                    ggml_backend_event_synchronize(stream_stage_events[stage_idx].get());
++                                    if (stream_stats_enabled) {
++                                        stream_event_sync_ns += stream_clock_ns() - t_sync0;
++                                    }
++                                    stream_stage_used[stage_idx] = false;
++                                }
++                                stage = read_streamed_experts_pinned(w, fills[i].expert + (int32_t) done, n_chunk, stage_idx);
++                            } else {
++                                read_streamed_experts(w, fills[i].expert + (int32_t) done, n_chunk, stream_stage.data());
++                                stage = stream_stage.data();
++                            }
+                         } catch (const std::exception & err) {
+                             GGML_ABORT("streamed expert read failed: %s", err.what());
+                         }
+-                        ggml_backend_tensor_set_async(backend, bank, stream_stage.data(), (fills[i].slot + (int32_t) done)*expert_size, n_chunk*expert_size);
+-                        ggml_backend_synchronize(backend);
++                        const uint64_t t_submit0 = stream_stats_enabled ? stream_clock_ns() : 0;
++                        if (stream_stats_enabled) {
++                            stream_read_ns += t_submit0 - t_read0;
++                        }
++                        hash_stream_upload(stage, chunk_bytes);
++                        const uint64_t t_hash1 = stream_stats_enabled ? stream_clock_ns() : 0;
++                        if (stream_stats_enabled) {
++                            stream_hash_ns += t_hash1 - t_submit0;
++                        }
++                        const uint64_t t_submit_start = stream_stats_enabled ? t_hash1 : 0;
++                        ggml_backend_tensor_set_async(backend, bank, stage, (fills[i].slot + (int32_t) done)*expert_size, chunk_bytes);
++                        const uint64_t t_submit1 = stream_stats_enabled ? stream_clock_ns() : 0;
++                        if (stream_stats_enabled) {
++                            stream_upload_submit_ns += t_submit1 - t_submit_start;
++                            stream_uploaded_bytes += chunk_bytes;
++                        }
++                        if (stream_stage_pipeline) {
++                            ggml_backend_event_record(stream_stage_events[stage_idx].get(), backend);
++                            stream_stage_used[stage_idx] = true;
++                            stream_stage_idx = (stream_stage_idx + 1) % stream_stage_buffers.size();
++                        } else {
++                            ggml_backend_synchronize(backend);
++                            if (stream_stats_enabled) {
++                                stream_backend_sync_ns += stream_clock_ns() - t_submit1;
++                            }
++                        }
+                         done += n_chunk;
+                     }
+                 } else {
+@@ -1092,6 +1331,10 @@
+         st.cpu    += cpu.size();
+         st.bytes  += bytes;
+ 
++        // conservative within-layer pipeline boundary: all expert data copies are complete before
++        // the slot map can expose the slots to later compute or to a later eviction plan
++        sync_stream_stage_events();
++
+         // the next copy synchronizes the backend before it changes the slot map again
+         ggml_backend_tensor_set_async(backend, dst, l.slot_map->data, 0, ggml_nbytes(l.slot_map));
+ 
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -8,6 +8,16 @@
+ 
+ #include "ggml-cpp.h"
+ 
++#ifdef _WIN32
++#ifndef WIN32_LEAN_AND_MEAN
++#define WIN32_LEAN_AND_MEAN
++#endif
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#endif
++
+ #include <algorithm>
+ #include <array>
+ #include <cmath>
+@@ -15,7 +25,10 @@
+ #include <cstdlib>
+ #include <cstring>
+ #include <chrono>
++#include <condition_variable>
++#include <ctime>
+ #include <mutex>
++#include <thread>
+ #include <stdexcept>
+ #include <unordered_map>
+ #include <vector>
+@@ -354,9 +367,14 @@
+     return llama_moe_cache_env_flag("LLAMA_BOOM_EXPERT_STREAM_PIPELINE");
+ }
+ 
++static bool llama_moe_cache_stream_parallel_read() {
++    return llama_moe_cache_env_flag("LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ");
++}
++
+ struct llama_moe_cache::impl {
+     struct stream_file {
+         std::unique_ptr<llama_file> file;
++        std::unique_ptr<llama_file> parallel_file;
+         std::mutex mutex;
+     };
+ 
+@@ -372,6 +390,21 @@
+     size_t stream_stage_alignment = 1;
+     size_t stream_stage_idx = 0;
+     bool stream_stage_pipeline = false;
++    bool stream_parallel_read = false;
++    std::thread stream_parallel_thread;
++    std::mutex stream_parallel_mutex;
++    std::condition_variable stream_parallel_cv;
++    int stream_parallel_state = 0;
++    bool stream_parallel_stop = false;
++    llama_file * stream_parallel_file = nullptr;
++    uint8_t * stream_parallel_ptr = nullptr;
++    size_t stream_parallel_offset = 0;
++    size_t stream_parallel_bytes = 0;
++    std::string stream_parallel_error;
++    uint64_t stream_parallel_tasks = 0;
++    uint64_t stream_parallel_bytes_read = 0;
++    uint64_t stream_parallel_helper_wall_ns = 0;
++    uint64_t stream_parallel_helper_cpu_ns = 0;
+     uint64_t stream_read_requests = 0;
+     uint64_t stream_read_bytes = 0;
+     uint64_t stream_uploaded_bytes = 0;
+@@ -474,6 +507,7 @@
+             model(&model), n_expert_used(model.hparams.n_expert_used_max()), layers(model.layers.size()), cpu_share(std::clamp(cpu_share, 0.0f, 1.0f)) {
+         const char * stats_env = getenv("LLAMA_BOOM_EXPERT_STREAM_STATS_JSON");
+         stream_stats_enabled = stats_env != nullptr && *stats_env != 0;
++        stream_parallel_read = llama_moe_cache_stream_parallel_read();
+         for (size_t i = 0; i < backends.size(); ++i) {
+             const auto dev_type = ggml_backend_dev_type(ggml_backend_get_device(backends[i]));
+             if (dev_type == GGML_BACKEND_DEVICE_TYPE_GPU || dev_type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+@@ -517,6 +551,12 @@
+                     if (!sf->file->has_direct_io()) {
+                         throw std::runtime_error(format("streamed expert file %s could not be opened with unbuffered I/O", source.path.c_str()));
+                     }
++                    if (stream_parallel_read) {
++                        sf->parallel_file = llama_file::open_direct_clone(source.path.c_str(), sf->file->read_alignment());
++                        if (!sf->parallel_file->has_direct_io()) {
++                            throw std::runtime_error(format("parallel streamed expert file %s could not be opened with unbuffered I/O", source.path.c_str()));
++                        }
++                    }
+                 }
+                 if (source.offset + source.nbytes < source.offset || source.offset + source.nbytes > sf->file->size()) {
+                     throw std::runtime_error(format("streamed expert tensor %s is outside its GGUF file", name.c_str()));
+@@ -529,8 +569,11 @@
+                 stream_stage_alignment = std::max(stream_stage_alignment, sf->file->read_alignment());
+             }
+             stream_stage_pipeline = llama_moe_cache_stream_pipeline();
++            if (stream_parallel_read && !stream_stage_pipeline) {
++                throw std::runtime_error("parallel expert stream reads require the expert stream upload pipeline");
++            }
+             if (llama_moe_cache_stream_pinned_stage()) {
+-                const size_t n_stage = stream_stage_pipeline ? 2 : 1;
++                const size_t n_stage = stream_stage_pipeline ? (stream_parallel_read ? 4 : 2) : 1;
+                 if (devices.size() != 1) {
+                     if (stream_stage_pipeline) {
+                         throw std::runtime_error("streamed expert upload pipeline requires exactly one GPU device");
+@@ -569,8 +612,8 @@
+                 }
+             }
+             if (stream_stage_buffers.empty()) {
+-                if (stream_stage_pipeline) {
+-                    throw std::runtime_error("streamed expert upload pipeline requires pinned stream stage buffers");
++                if (stream_stage_pipeline || stream_parallel_read) {
++                    throw std::runtime_error("streamed expert pinned/parallel read path requires pinned stream stage buffers");
+                 }
+                 stream_stage.resize(stream_stage_size);
+             }
+@@ -933,7 +976,117 @@
+         fwrite(ids.data(), sizeof(int32_t), ids.size(), trace);
+     }
+ 
++    static uint64_t parallel_thread_cpu_ns() {
++#ifdef _WIN32
++        FILETIME creation_time{}, exit_time{}, kernel_time{}, user_time{};
++        if (!GetThreadTimes(GetCurrentThread(), &creation_time, &exit_time, &kernel_time, &user_time)) {
++            return 0;
++        }
++        ULARGE_INTEGER kernel{};
++        ULARGE_INTEGER user{};
++        kernel.LowPart = kernel_time.dwLowDateTime;
++        kernel.HighPart = kernel_time.dwHighDateTime;
++        user.LowPart = user_time.dwLowDateTime;
++        user.HighPart = user_time.dwHighDateTime;
++        return (kernel.QuadPart + user.QuadPart)*100;
++#elif defined(CLOCK_THREAD_CPUTIME_ID)
++        timespec ts{};
++        if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts) != 0) {
++            return 0;
++        }
++        return (uint64_t) ts.tv_sec*1000000000ull + (uint64_t) ts.tv_nsec;
++#else
++        return 0;
++#endif
++    }
++
++    void parallel_read_worker() {
++        std::unique_lock<std::mutex> lock(stream_parallel_mutex);
++        for (;;) {
++            stream_parallel_cv.wait(lock, [this]() { return stream_parallel_stop || stream_parallel_state == 1; });
++            if (stream_parallel_stop) {
++                return;
++            }
++
++            llama_file * file = stream_parallel_file;
++            uint8_t * ptr = stream_parallel_ptr;
++            const size_t offset = stream_parallel_offset;
++            const size_t bytes = stream_parallel_bytes;
++            lock.unlock();
++
++            std::string error;
++            const uint64_t wall0 = stream_clock_ns();
++            const uint64_t cpu0 = parallel_thread_cpu_ns();
++            try {
++                file->seek(offset, SEEK_SET);
++                file->read_raw_unsafe(ptr, bytes);
++            } catch (const std::exception & err) {
++                error = err.what();
++            } catch (...) {
++                error = "unknown parallel expert read error";
++            }
++            const uint64_t cpu1 = parallel_thread_cpu_ns();
++            const uint64_t wall1 = stream_clock_ns();
++
++            lock.lock();
++            stream_parallel_helper_wall_ns += wall1 - wall0;
++            if (cpu1 >= cpu0) {
++                stream_parallel_helper_cpu_ns += cpu1 - cpu0;
++            }
++            stream_parallel_error = error;
++            stream_parallel_state = 2;
++            lock.unlock();
++            stream_parallel_cv.notify_all();
++            lock.lock();
++        }
++    }
++
++    void submit_parallel_read(llama_file * file, uint8_t * ptr, size_t offset, size_t bytes) {
++        {
++            std::lock_guard<std::mutex> lock(stream_parallel_mutex);
++            if (stream_parallel_state != 0) {
++                throw std::runtime_error("parallel expert read worker is busy");
++            }
++            stream_parallel_file = file;
++            stream_parallel_ptr = ptr;
++            stream_parallel_offset = offset;
++            stream_parallel_bytes = bytes;
++            stream_parallel_error.clear();
++            stream_parallel_tasks++;
++            stream_parallel_bytes_read += bytes;
++            stream_parallel_state = 1;
++        }
++        stream_parallel_cv.notify_one();
++    }
++
++    void wait_parallel_read() {
++        std::string error;
++        {
++            std::unique_lock<std::mutex> lock(stream_parallel_mutex);
++            stream_parallel_cv.wait(lock, [this]() { return stream_parallel_state == 2; });
++            stream_parallel_state = 0;
++            error = stream_parallel_error;
++            stream_parallel_error.clear();
++        }
++        if (!error.empty()) {
++            throw std::runtime_error(format("parallel streamed expert read failed: %s", error.c_str()));
++        }
++    }
++
++    void stop_parallel_read_worker() {
++        if (!stream_parallel_thread.joinable()) {
++            return;
++        }
++        {
++            std::lock_guard<std::mutex> lock(stream_parallel_mutex);
++            stream_parallel_stop = true;
++        }
++        stream_parallel_cv.notify_all();
++        stream_parallel_thread.join();
++    }
++
+     ~impl() {
++        stop_parallel_read_worker();
+         sync_stream_stage_events();
+         write_stream_stats();
+         log_stats();
+@@ -1021,7 +1174,26 @@
+         stream_read_bytes += bytes;
+     }
+ 
+-    uint8_t * read_streamed_experts_pinned(const ggml_tensor * w, int32_t first_expert, size_t n_experts, size_t stage_idx) {
++    struct pinned_read_plan {
++        stream_file * sf = nullptr;
++        uint8_t * data = nullptr;
++        uint8_t * aligned_ptr = nullptr;
++        size_t aligned_offset = 0;
++        size_t read_size = 0;
++        size_t padding = 0;
++        size_t bytes = 0;
++    };
++
++    struct stream_copy_job {
++        const ggml_tensor * w = nullptr;
++        int32_t first_expert = 0;
++        int32_t slot = 0;
++        size_t n_experts = 0;
++        size_t bytes = 0;
++        size_t expert_size = 0;
++    };
++
++    pinned_read_plan prepare_streamed_expert_read_pinned(const ggml_tensor * w, int32_t first_expert, size_t n_experts, size_t stage_idx) {
+         const auto it = model->expert_sources.find(w->name);
+         if (it == model->expert_sources.end()) {
+             throw std::runtime_error(format("no GGUF stream source for expert tensor %s", w->name));
+@@ -1048,28 +1220,132 @@
+             throw std::runtime_error(format("streamed expert file %s is not open", source.path.c_str()));
+         }
+         stream_file & sf = *fit->second;
+-        std::lock_guard<std::mutex> lock(sf.mutex);
+ 
+         const size_t alignment = sf.file->read_alignment();
+         if (alignment <= 1 || (alignment & (alignment - 1)) != 0 || alignment > stream_stage_alignment) {
+             throw std::runtime_error(format("streamed expert file %s has invalid unbuffered I/O alignment", source.path.c_str()));
+         }
+ 
++        pinned_read_plan plan;
++        plan.sf = &sf;
+         uint8_t * base = stream_stage_ptrs[stage_idx];
+-        uint8_t * aligned_ptr = (uint8_t *) (((uintptr_t) base + alignment - 1) & ~(uintptr_t) (alignment - 1));
+-        const size_t aligned_offset = offset & ~(alignment - 1);
+-        const size_t padding = offset - aligned_offset;
+-        const size_t read_size = (padding + bytes + alignment - 1) & ~(alignment - 1);
+-        if ((size_t) (aligned_ptr - base) + read_size > stream_stage_buffer_size) {
+-            throw std::runtime_error(format("aligned expert read of %zu bytes exceeds the pinned stream stage of %zu bytes", read_size, stream_stage_buffer_size));
+-        }
+-
+-        sf.file->seek(aligned_offset, SEEK_SET);
+-        sf.file->read_raw_unsafe(aligned_ptr, read_size);
+-        sf.file->account_alignment_padding(read_size - bytes);
++        plan.aligned_ptr = (uint8_t *) (((uintptr_t) base + alignment - 1) & ~(uintptr_t) (alignment - 1));
++        plan.aligned_offset = offset & ~(alignment - 1);
++        plan.padding = offset - plan.aligned_offset;
++        plan.read_size = (plan.padding + bytes + alignment - 1) & ~(alignment - 1);
++        plan.bytes = bytes;
++        if ((size_t) (plan.aligned_ptr - base) + plan.read_size > stream_stage_buffer_size) {
++            throw std::runtime_error(format("aligned expert read of %zu bytes exceeds the pinned stream stage of %zu bytes", plan.read_size, stream_stage_buffer_size));
++        }
++        plan.data = plan.aligned_ptr + plan.padding;
++        return plan;
++    }
++
++    void read_pinned_plan_primary(const pinned_read_plan & plan) {
++        std::lock_guard<std::mutex> lock(plan.sf->mutex);
++        plan.sf->file->seek(plan.aligned_offset, SEEK_SET);
++        plan.sf->file->read_raw_unsafe(plan.aligned_ptr, plan.read_size);
++    }
++
++    uint8_t * finish_pinned_read_plan(const pinned_read_plan & plan, bool parallel_file) {
++        llama_file * file = parallel_file ? plan.sf->parallel_file.get() : plan.sf->file.get();
++        file->account_alignment_padding(plan.read_size - plan.bytes);
+         stream_read_requests++;
+-        stream_read_bytes += bytes;
+-        return aligned_ptr + padding;
++        stream_read_bytes += plan.bytes;
++        return plan.data;
++    }
++
++    uint8_t * read_streamed_experts_pinned(const ggml_tensor * w, int32_t first_expert, size_t n_experts, size_t stage_idx) {
++        pinned_read_plan plan = prepare_streamed_expert_read_pinned(w, first_expert, n_experts, stage_idx);
++        read_pinned_plan_primary(plan);
++        return finish_pinned_read_plan(plan, false);
++    }
++
++    void sync_stream_stage_for_reuse(size_t stage_idx) {
++        if (!stream_stage_used[stage_idx]) {
++            return;
++        }
++        const uint64_t t_sync0 = stream_stats_enabled ? stream_clock_ns() : 0;
++        ggml_backend_event_synchronize(stream_stage_events[stage_idx].get());
++        if (stream_stats_enabled) {
++            stream_event_sync_ns += stream_clock_ns() - t_sync0;
++        }
++        stream_stage_used[stage_idx] = false;
++    }
++
++    void upload_stream_copy_job(ggml_backend_t backend, ggml_tensor * bank, const stream_copy_job & job, const uint8_t * stage, size_t stage_idx) {
++        const uint64_t t_hash0 = stream_stats_enabled ? stream_clock_ns() : 0;
++        hash_stream_upload(stage, job.bytes);
++        const uint64_t t_submit0 = stream_stats_enabled ? stream_clock_ns() : 0;
++        if (stream_stats_enabled) {
++            stream_hash_ns += t_submit0 - t_hash0;
++        }
++        ggml_backend_tensor_set_async(backend, bank, stage, (size_t) job.slot*job.expert_size, job.bytes);
++        const uint64_t t_submit1 = stream_stats_enabled ? stream_clock_ns() : 0;
++        if (stream_stats_enabled) {
++            stream_upload_submit_ns += t_submit1 - t_submit0;
++            stream_uploaded_bytes += job.bytes;
++        }
++        ggml_backend_event_record(stream_stage_events[stage_idx].get(), backend);
++        stream_stage_used[stage_idx] = true;
++    }
++
++    void copy_stream_jobs_parallel(ggml_backend_t backend, ggml_tensor * bank, const std::vector<stream_copy_job> & jobs) {
++        if (stream_stage_buffers.size() < 4) {
++            throw std::runtime_error("parallel expert stream reads require four pinned stream stage buffers");
++        }
++        if (!stream_parallel_thread.joinable()) {
++            stream_parallel_thread = std::thread([this]() { parallel_read_worker(); });
++        }
++
++        for (size_t j = 0; j < jobs.size(); j += 2) {
++            const bool has_second = j + 1 < jobs.size();
++            const size_t first_stage_idx = 2*((j/2) % 2);
++            const size_t second_stage_idx = first_stage_idx + 1;
++            pinned_read_plan first_plan = prepare_streamed_expert_read_pinned(jobs[j].w, jobs[j].first_expert, jobs[j].n_experts, first_stage_idx);
++            pinned_read_plan second_plan;
++            if (has_second) {
++                second_plan = prepare_streamed_expert_read_pinned(jobs[j + 1].w, jobs[j + 1].first_expert, jobs[j + 1].n_experts, second_stage_idx);
++                if (second_plan.sf->parallel_file == nullptr) {
++                    throw std::runtime_error("parallel streamed expert file is not open");
++                }
++                sync_stream_stage_for_reuse(second_stage_idx);
++                submit_parallel_read(second_plan.sf->parallel_file.get(), second_plan.aligned_ptr, second_plan.aligned_offset, second_plan.read_size);
++            }
++
++            sync_stream_stage_for_reuse(first_stage_idx);
++            std::string read_error;
++            const uint64_t t_read0 = stream_stats_enabled ? stream_clock_ns() : 0;
++            try {
++                read_pinned_plan_primary(first_plan);
++            } catch (const std::exception & err) {
++                read_error = err.what();
++            }
++            const uint64_t t_read1 = stream_stats_enabled ? stream_clock_ns() : 0;
++            if (stream_stats_enabled) {
++                stream_read_ns += t_read1 - t_read0;
++            }
++            uint8_t * first_stage = nullptr;
++            if (read_error.empty()) {
++                first_stage = finish_pinned_read_plan(first_plan, false);
++                upload_stream_copy_job(backend, bank, jobs[j], first_stage, first_stage_idx);
++            }
++
++            if (has_second) {
++                const uint64_t t_wait0 = stream_stats_enabled ? stream_clock_ns() : 0;
++                wait_parallel_read();
++                if (stream_stats_enabled) {
++                    stream_read_ns += stream_clock_ns() - t_wait0;
++                }
++            }
++            if (!read_error.empty()) {
++                throw std::runtime_error(read_error);
++            }
++            if (has_second) {
++                uint8_t * second_stage = finish_pinned_read_plan(second_plan, true);
++                upload_stream_copy_job(backend, bank, jobs[j + 1], second_stage, second_stage_idx);
++            }
++        }
+     }
+ 
+     static uint64_t stream_clock_ns() {
+@@ -1126,6 +1402,11 @@
+         fprintf(out, "  \"stream_event_sync_ns\": %llu,\n", (unsigned long long) stream_event_sync_ns);
+         fprintf(out, "  \"stream_upload_fnv1a64\": \"%016llx\",\n", (unsigned long long) stream_upload_fnv1a64);
+         fprintf(out, "  \"stream_upload_hash_bytes\": %llu,\n", (unsigned long long) stream_upload_hash_bytes);
++        fprintf(out, "  \"parallel_read\": %s,\n", stream_parallel_read ? "true" : "false");
++        fprintf(out, "  \"parallel_tasks\": %llu,\n", (unsigned long long) stream_parallel_tasks);
++        fprintf(out, "  \"parallel_bytes\": %llu,\n", (unsigned long long) stream_parallel_bytes_read);
++        fprintf(out, "  \"parallel_helper_wall_ns\": %llu,\n", (unsigned long long) stream_parallel_helper_wall_ns);
++        fprintf(out, "  \"parallel_helper_cpu_ns\": %llu,\n", (unsigned long long) stream_parallel_helper_cpu_ns);
+         fprintf(out, "  \"ubatch_le_8_hits\": %zu,\n", stats_small.hits);
+         fprintf(out, "  \"ubatch_le_8_misses\": %zu,\n", stats_small.misses);
+         fprintf(out, "  \"ubatch_gt_8_hits\": %zu,\n", stats_large.hits);
+@@ -1246,12 +1527,58 @@
+             const ggml_tensor * w    = l.experts[ip];
+             ggml_tensor       * bank = g.banks[ip];
+             const size_t expert_size = w->nb[2];
++            auto copy_scale_run = [&](int32_t expert, int32_t slot, size_t n) {
++                for (int k = 0; k < LLAMA_MOE_CACHE_SCALE_COUNT; ++k) {
++                    if (ggml_tensor * scale_bank = g.scale_banks[ip][k]) {
++                        const int64_t rows = g.scale_rows[ip][k];
++                        const size_t scale_size = rows*sizeof(float);
++                        ggml_backend_tensor_set_async(backend, scale_bank, l.scales[ip][k].data() + expert*rows, slot*scale_size, n*scale_size);
++                        bytes += n*scale_size;
++                    }
++                }
++            };
++
++            const bool is_streamed = model->expert_sources.find(w->name) != model->expert_sources.end();
++            if (is_streamed && stream_parallel_read) {
++                std::vector<stream_copy_job> jobs;
++                for (size_t i = 0; i < fills.size();) {
++                    size_t n = 1;
++                    while (i + n < fills.size() && fills[i + n].expert == fills[i].expert + (int32_t) n && fills[i + n].slot == fills[i].slot + (int32_t) n) {
++                        n++;
++                    }
++                    bytes += n*expert_size;
++                    copy_scale_run(fills[i].expert, fills[i].slot, n);
++                    for (size_t done = 0; done < n;) {
++                        const size_t n_chunk = std::min(n - done, stream_stage_size/expert_size);
++                        if (n_chunk == 0) {
++                            throw std::runtime_error(format("expert size %zu exceeds the stream stage of %zu bytes", expert_size, stream_stage_size));
++                        }
++                        stream_copy_job job;
++                        job.w = w;
++                        job.first_expert = fills[i].expert + (int32_t) done;
++                        job.slot = fills[i].slot + (int32_t) done;
++                        job.n_experts = n_chunk;
++                        job.bytes = n_chunk*expert_size;
++                        job.expert_size = expert_size;
++                        jobs.push_back(job);
++                        done += n_chunk;
++                    }
++                    i += n;
++                }
++                try {
++                    copy_stream_jobs_parallel(backend, bank, jobs);
++                } catch (const std::exception & err) {
++                    GGML_ABORT("parallel streamed expert copy failed: %s", err.what());
++                }
++                continue;
++            }
++
+             for (size_t i = 0; i < fills.size();) {
+                 size_t n = 1;
+                 while (i + n < fills.size() && fills[i + n].expert == fills[i].expert + (int32_t) n && fills[i + n].slot == fills[i].slot + (int32_t) n) {
+                     n++;
+                 }
+-                if (model->expert_sources.find(w->name) != model->expert_sources.end()) {
++                if (is_streamed) {
+                     size_t done = 0;
+                     while (done < n) {
+                         const size_t n_chunk = std::min(n - done, stream_stage_size/expert_size);
+@@ -1265,13 +1592,8 @@
+                         try {
+                             if (!stream_stage_buffers.empty()) {
+                                 stage_idx = stream_stage_idx;
+-                                if (stream_stage_pipeline && stream_stage_used[stage_idx]) {
+-                                    const uint64_t t_sync0 = stream_stats_enabled ? stream_clock_ns() : 0;
+-                                    ggml_backend_event_synchronize(stream_stage_events[stage_idx].get());
+-                                    if (stream_stats_enabled) {
+-                                        stream_event_sync_ns += stream_clock_ns() - t_sync0;
+-                                    }
+-                                    stream_stage_used[stage_idx] = false;
++                                if (stream_stage_pipeline) {
++                                    sync_stream_stage_for_reuse(stage_idx);
+                                 }
+                                 stage = read_streamed_experts_pinned(w, fills[i].expert + (int32_t) done, n_chunk, stage_idx);
+                             } else {
+@@ -1313,14 +1635,7 @@
+                     ggml_backend_tensor_set_async(backend, bank, (const uint8_t *) w->data + fills[i].expert*expert_size, fills[i].slot*expert_size, n*expert_size);
+                 }
+                 bytes += n*expert_size;
+-                for (int k = 0; k < LLAMA_MOE_CACHE_SCALE_COUNT; ++k) {
+-                    if (ggml_tensor * scale_bank = g.scale_banks[ip][k]) {
+-                        const int64_t rows = g.scale_rows[ip][k];
+-                        const size_t scale_size = rows*sizeof(float);
+-                        ggml_backend_tensor_set_async(backend, scale_bank, l.scales[ip][k].data() + fills[i].expert*rows, fills[i].slot*scale_size, n*scale_size);
+-                        bytes += n*scale_size;
+-                    }
+-                }
++                copy_scale_run(fills[i].expert, fills[i].slot, n);
+                 i += n;
+             }
+         }
+diff --git a/src/llama-mmap.cpp b/src/llama-mmap.cpp
+--- a/src/llama-mmap.cpp
++++ b/src/llama-mmap.cpp
+@@ -65,17 +65,8 @@
+ 
+ static BOOL llama_boom_read_file(HANDLE file, void * ptr, DWORD count, DWORD * got) {
+     if (!ggml_boom_io_max_bps()) return ReadFile(file, ptr, count, got, NULL);
+-    static std::mutex issue_mutex;
+-    BOOL result;
+-    DWORD error;
+-    {
+-        std::lock_guard<std::mutex> guard(issue_mutex);
+-        ggml_boom_pace_read_request(count);
+-        result = ReadFile(file, ptr, count, got, NULL);
+-        error = GetLastError();
+-    }
+-    SetLastError(error);
+-    return result;
++    ggml_boom_pace_read_request(count);
++    return ReadFile(file, ptr, count, got, NULL);
+ }
+ 
+ static std::string llama_format_win_err(DWORD err) {
+@@ -399,6 +390,16 @@
+         return ret;
+     }
+ 
++    impl(const char * fname, size_t direct_alignment, bool direct_clone) : fname(fname) {
++        GGML_UNUSED(direct_clone);
++        init_buffered_io("rb");
++        DWORD error = ERROR_SUCCESS;
++        if (!init_direct_io(error, true, direct_alignment)) {
++            throw std::runtime_error(format("failed to open independent file '%s' with unbuffered I/O: %s",
++                                            fname, GetErrorMessageWin32(error).c_str()));
++        }
++    }
++
+     impl(const char * fname, const char * mode, const bool use_direct_io = false) : fname(fname) {
+         init_buffered_io(mode);
+         if (use_direct_io && std::strcmp(mode, "rb") == 0) {
+@@ -414,15 +415,18 @@
+         }
+     }
+ 
+-    bool init_direct_io(DWORD& error) {
++    bool init_direct_io(DWORD& error, bool independent_handle = false, size_t alignment_hint = 0) {
+         error = ERROR_SUCCESS;
+         alignment = 1;
+ 
+-        fp_win32_direct = ReOpenFile(
+-            fp_win32,
+-            GENERIC_READ,
+-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+-            FILE_FLAG_NO_BUFFERING);
++        fp_win32_direct = independent_handle ?
++            CreateFileA(fname.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
++                        nullptr, OPEN_EXISTING, FILE_FLAG_NO_BUFFERING, nullptr) :
++            ReOpenFile(
++                fp_win32,
++                GENERIC_READ,
++                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
++                FILE_FLAG_NO_BUFFERING);
+ 
+         if (fp_win32_direct == INVALID_HANDLE_VALUE) {
+             error = GetLastError();
+@@ -467,7 +471,11 @@
+             return true;
+         }();
+ 
+-        if (!ok) {
++        if (ok && alignment_hint != 0 && alignment != alignment_hint) {
++            error = ERROR_INVALID_PARAMETER;
++        }
++
++        if (!ok || error != ERROR_SUCCESS) {
+             CloseHandle(fp_win32_direct);
+             fp_win32_direct = INVALID_HANDLE_VALUE;
+             alignment = 1;
+@@ -726,6 +734,36 @@
+     }
+     std::string fname;
+ #else
++    impl(const char * fname, size_t direct_alignment, bool direct_clone) : fname(fname) {
++        GGML_UNUSED(direct_clone);
++#ifdef __linux__
++        if (direct_alignment <= 1 || (direct_alignment & (direct_alignment - 1)) != 0) {
++            throw std::runtime_error(format("invalid cloned unbuffered I/O alignment %zu", direct_alignment));
++        }
++        fd = open(fname, O_RDONLY | O_DIRECT);
++        if (fd == -1) {
++            throw std::runtime_error(format("failed to open independent file '%s' with unbuffered I/O: %s", fname, strerror(errno)));
++        }
++        struct stat file_stats{};
++        if (fstat(fd, &file_stats) != 0) {
++            const int err = errno;
++            close(fd);
++            fd = -1;
++            throw std::runtime_error(format("fstat error: %s", strerror(err)));
++        }
++        size = file_stats.st_size;
++        alignment = direct_alignment;
++        if (lseek(fd, 0, SEEK_SET) == -1) {
++            const int err = errno;
++            close(fd);
++            fd = -1;
++            throw std::runtime_error(format("seek error: %s", strerror(err)));
++        }
++#else
++        throw std::runtime_error(format("independent unbuffered I/O clone of '%s' is not supported", fname));
++#endif
++    }
++
+     impl(const char * fname, const char * mode, [[maybe_unused]] const bool use_direct_io = false) : fname(fname) {
+ #ifdef __linux__
+         // Try unbuffered I/O for read only
+@@ -1030,6 +1068,15 @@
+     llama_file_io_registry::instance().add_file(&pimpl->stats, pimpl->fname.c_str());
+ }
+ 
++llama_file::llama_file(const char * fname, size_t direct_alignment, bool direct_clone) :
++    pimpl(std::make_unique<impl>(fname, direct_alignment, direct_clone)) {
++    llama_file_io_registry::instance().add_file(&pimpl->stats, pimpl->fname.c_str());
++}
++
++std::unique_ptr<llama_file> llama_file::open_direct_clone(const char * fname, size_t alignment) {
++    return std::unique_ptr<llama_file>(new llama_file(fname, alignment, true));
++}
++
+ llama_file::llama_file(FILE * file) : pimpl(std::make_unique<impl>(file)) {
+     llama_file_io_registry::instance().add_file(&pimpl->stats, pimpl->fname.c_str());
+ }
+diff --git a/src/llama-mmap.h b/src/llama-mmap.h
+--- a/src/llama-mmap.h
++++ b/src/llama-mmap.h
+@@ -45,6 +45,9 @@
+     llama_file(FILE * file);
+     ~llama_file();
+ 
++    // independent direct-I/O handle using an already validated alignment, without another alignment probe
++    static std::unique_ptr<llama_file> open_direct_clone(const char * fname, size_t alignment);
++
+     size_t tell() const;
+     size_t size() const;
+ 
+@@ -66,6 +69,8 @@
+     llama_file_io_stats io_stats() const;
+     void account_alignment_padding(uint64_t bytes);
+ private:
++    llama_file(const char * fname, size_t direct_alignment, bool direct_clone);
++
+     struct impl;
+     std::unique_ptr<impl> pimpl;
+ };
+diff --git a/src/llama-arch.cpp b/src/llama-arch.cpp
+index 7ce297e19..541da3fd5 100644
+--- a/src/llama-arch.cpp
++++ b/src/llama-arch.cpp
+@@ -551,6 +551,8 @@ static const std::map<llm_tensor, const char *> LLM_TENSOR_NAMES = {
+     { LLM_TENSOR_OUTPUT_NORM,                            "output_norm" },
+     { LLM_TENSOR_OUTPUT_NORM_LFM2,                       "token_embd_norm" }, // fix for wrong tensor name
+     { LLM_TENSOR_OUTPUT,                                 "output" },
++    { LLM_TENSOR_OUTPUT_HI,                              "output_hi" },
++    { LLM_TENSOR_OUTPUT_LO,                              "output_lo" },
+     { LLM_TENSOR_OUTPUT_RES_QUERY,                       "output_res_query" },
+     { LLM_TENSOR_ROPE_FREQS,                             "rope_freqs" },
+     { LLM_TENSOR_HRM_Z_L_INIT,                           "hrm.z_l_init" },
+@@ -991,6 +993,8 @@ static const std::map<llm_tensor, llm_tensor_info> LLM_TENSOR_INFOS = {
+     {LLM_TENSOR_TOKEN_EMBD_NORM,            {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL}},  // do the norms on the first layer (not the input layer)
+     {LLM_TENSOR_TOKEN_EMBD_PROJ,            {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_OUTPUT,                     {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
++    {LLM_TENSOR_OUTPUT_HI,                  {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
++    {LLM_TENSOR_OUTPUT_LO,                  {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_CLS,                        {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_CLS_OUT,                    {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_CLS_NORM,                   {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL}},
+diff --git a/src/llama-arch.h b/src/llama-arch.h
+index 9e7eb99aa..fc6110a7d 100644
+--- a/src/llama-arch.h
++++ b/src/llama-arch.h
+@@ -558,6 +558,8 @@ enum llm_tensor {
+     LLM_TENSOR_DENSE_2_OUT,
+     LLM_TENSOR_DENSE_3_OUT,
+     LLM_TENSOR_OUTPUT,
++    LLM_TENSOR_OUTPUT_HI,
++    LLM_TENSOR_OUTPUT_LO,
+     LLM_TENSOR_OUTPUT_NORM,
+     LLM_TENSOR_OUTPUT_NORM_LFM2, // fix for wrong tensor name
+     LLM_TENSOR_OUTPUT_RES_QUERY,
+diff --git a/src/llama-model.h b/src/llama-model.h
+index d19973666..ef8d8dd88 100644
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -860,6 +860,8 @@ struct llama_model {
+     struct ggml_tensor * output_res_query = nullptr; // inkling2: query of the final attention-residual mix
+     struct ggml_tensor * output_norm_b   = nullptr;
+     struct ggml_tensor * output          = nullptr;
++    struct ggml_tensor * output_hi       = nullptr;
++    struct ggml_tensor * output_lo       = nullptr;
+     struct ggml_tensor * output_b        = nullptr;
+     struct ggml_tensor * output_norm_enc = nullptr;
+ 
+diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
+index 78ce6038e..163b42f8c 100644
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -200,11 +200,32 @@ void llama_model_qwen4exp::load_arch_tensors(llama_model_loader & ml) {
+         d2t = create_tensor(tn(LLM_TENSOR_D2T), { n_vocab_out }, 0);
+     }
+ 
++    const bool has_split_head = ml.get_tensor_meta("output_hi.weight") != nullptr;
+     output = create_tensor(tn(LLM_TENSOR_OUTPUT, "weight"), { n_embd, n_vocab_out }, TENSOR_NOT_REQUIRED);
+-    if (output == NULL) {
++    if (output == NULL && !has_split_head) {
+         output = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD, "weight"), { n_embd, n_vocab }, TENSOR_DUPLICATED);
+     }
+ 
++    // split-head diagnostic: output_hi/output_lo replace output.weight when present
++    if (const auto * hi_meta = ml.get_tensor_meta("output_hi.weight")) {
++        const auto * lo_meta = ml.get_tensor_meta("output_lo.weight");
++        if (lo_meta == nullptr) {
++            throw std::runtime_error("split-head: output_hi.weight present without output_lo.weight");
++        }
++        if (hi_meta->ne[0] != n_embd || lo_meta->ne[0] != n_embd) {
++            throw std::runtime_error("split-head: n_embd mismatch in output_hi/output_lo");
++        }
++        if (hi_meta->ne[1] + lo_meta->ne[1] != n_vocab_out) {
++            throw std::runtime_error("split-head: output_hi+output_lo rows do not sum to n_vocab");
++        }
++        if (output != NULL && ml.get_tensor_meta("output.weight") != nullptr) {
++            throw std::runtime_error("split-head: output.weight must be absent when output_hi/output_lo are present");
++        }
++        output_hi = create_tensor(tn(LLM_TENSOR_OUTPUT_HI, "weight"), { hi_meta->ne[0], hi_meta->ne[1] }, 0);
++        output_lo = create_tensor(tn(LLM_TENSOR_OUTPUT_LO, "weight"), { lo_meta->ne[0], lo_meta->ne[1] }, 0);
++        output = NULL;
++    }
++
+     // flat [ple_head_dim, n_rows] gather target, or a row-hybrid packed byte blob
+     if (hparams.ple_n_heads > 0) {
+         const std::string packed_name = tn(LLM_TENSOR_PER_LAYER_TOKEN_EMBD, "packed").str();
+@@ -624,7 +645,7 @@ llama_model_qwen4exp::graph::graph(const llm_graph_params & params) :
+     cb(cur, "result_norm", -1);
+     res->t_embd = cur;
+ 
+-    cur = build_lora_mm(model.output, cur);
++    cur = model.output_hi ? ggml_concat(ctx0, build_lora_mm(model.output_hi, cur), build_lora_mm(model.output_lo, cur), 0) : build_lora_mm(model.output, cur);
+     cb(cur, "result_output", -1);
+     res->t_logits = cur;
+ }
+@@ -719,7 +740,7 @@ llama_model_qwen4exp::graph_mtp::graph_mtp(const llm_graph_params & params) :
+     cb(cur, "result_norm", -1);
+     res->t_embd = cur;
+ 
+-    cur = build_lora_mm(model.output, cur);
++    cur = model.output_hi ? ggml_concat(ctx0, build_lora_mm(model.output_hi, cur), build_lora_mm(model.output_lo, cur), 0) : build_lora_mm(model.output, cur);
+     if (model.d2t) {
+         const int64_t n_draft_vocab = cur->ne[0];
+         const int64_t n_outputs     = cur->ne[1];
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -4,6 +4,8 @@
+ #define GGML_COMMON_IMPL_CPP
+ #include "ggml-common.h"
+ 
++#include <cstdlib>
++
+ static vk_device_architecture get_device_architecture(const vk::PhysicalDevice& device) {
+     vk::PhysicalDeviceProperties props = device.getProperties();
+ 
+@@ -7895,6 +7897,7 @@
+ }
+ 
+ static void ggml_vk_mul_mat_vec_q_f16(ggml_backend_vk_context * ctx, vk_context& subctx, const struct ggml_cgraph * cgraph, int node_idx, bool swap_inputs = false) {
++    static const bool batch_invariant_mm = getenv("GGML_VK_BATCH_INVARIANT_MM") != nullptr;
+     ggml_tensor * dst = cgraph->nodes[node_idx];
+     const ggml_tensor * src0 = dst->src[swap_inputs ? 1 : 0];
+     const ggml_tensor * src1 = dst->src[swap_inputs ? 0 : 1];
+@@ -7926,8 +7929,8 @@
+ 
+     // batch_n indicates that we need to compute a few vector results, and this assumes
+     // ne12 and ne13 are 1. It overloads the batch_strides to hold the row strides.
+-    GGML_ASSERT(ne11 == 1 || ne12 * ne13 == 1);
+-    bool batch_n = ne11 > 1;
++    GGML_ASSERT(ne11 == 1 || ne12 * ne13 == 1 || batch_invariant_mm);
++    bool batch_n = ne11 > 1 && ne12 * ne13 == 1;
+ 
+     const bool x_non_contig = !ggml_vk_dim01_contiguous(src0);
+ 
+@@ -7937,7 +7940,7 @@
+ 
+     const ggml_type y_kernel_type = widen_bf16 ? GGML_TYPE_F32 : src1->type;
+     const bool f16_f32_kernel = y_kernel_type == GGML_TYPE_F32;
+-    bool quantize_y = ctx->device->integer_dot_signed && src1->type == GGML_TYPE_F32 && ggml_is_contiguous(src1) && !y_non_contig && (ne11 * ne10) % 4 == 0 && (swap_inputs || ggml_vk_src1_prec_allows_q8(dst)) && ggml_vk_should_use_mmvq(ctx->device, ne01, ne11, ne10, src0->type);
++    bool quantize_y = !(batch_invariant_mm && ne11 > 1) && ctx->device->integer_dot_signed && src1->type == GGML_TYPE_F32 && ggml_is_contiguous(src1) && !y_non_contig && (ne11 * ne10) % 4 == 0 && (swap_inputs || ggml_vk_src1_prec_allows_q8(dst)) && ggml_vk_should_use_mmvq(ctx->device, ne01, ne11, ne10, src0->type);
+ 
+     vk_pipeline to_fp16_vk_0 = nullptr;
+     vk_pipeline to_fp16_vk_1 = nullptr;
+@@ -7950,13 +7953,15 @@
+         to_fp16_vk_1 = ggml_vk_get_to_fp16(ctx, src1->type);
+     }
+ 
++    const uint32_t vec_num_cols = batch_invariant_mm && ne11 > 1 ? 1 : (uint32_t)ne11;
++
+     // Check for mmq first
+-    vk_pipeline dmmv = quantize_y ? ggml_vk_get_dequantize_mul_mat_vec(ctx, src0->type, GGML_TYPE_Q8_1, ne11, ne20, ne00) : nullptr;
++    vk_pipeline dmmv = quantize_y ? ggml_vk_get_dequantize_mul_mat_vec(ctx, src0->type, GGML_TYPE_Q8_1, vec_num_cols, ne20, ne00) : nullptr;
+     vk_pipeline to_q8_1 = nullptr;
+ 
+     if (dmmv == nullptr) {
+         // Fall back to f16 dequant mul mat
+-        dmmv = ggml_vk_get_dequantize_mul_mat_vec(ctx, src0->type, y_kernel_type, ne11, ne20, ne00);
++        dmmv = ggml_vk_get_dequantize_mul_mat_vec(ctx, src0->type, y_kernel_type, vec_num_cols, ne20, ne00);
+         quantize_y = false;
+     }
+ 
+@@ -8070,6 +8075,10 @@
+     uint32_t stride_batch_x = batch_n ? 0 : (qx_needs_dequant ? ne00*ne01 : ggml_vk_batch_stride(src0));
+     uint32_t stride_batch_y = batch_n ? ne10 : ((qy_needs_dequant || quantize_y) ? ne10*ne11 : ggml_vk_batch_stride(src1));
+     uint32_t stride_batch_d = batch_n ? ne20 : (ne20*ne21);
++    if (batch_invariant_mm && ne11 > 1) {
++        stride_batch_y = (qy_needs_dequant || quantize_y) ? ne10*ne11 : ggml_vk_batch_stride(src1);
++        stride_batch_d = ne20*ne21;
++    }
+ 
+     if (!ggml_vk_dim01_contiguous(src0) && !qx_needs_dequant) {
+         stride_batch_x = src0->nb[0] / ggml_type_size(src0->type);
+@@ -8118,7 +8127,8 @@
+         }
+     }
+ 
+-    ggml_pipeline_request_descriptor_sets(ctx, dmmv, CEIL_DIV(ne12 * ne13, ctx->device->properties.limits.maxComputeWorkGroupCount[1]));
++    const uint32_t descriptor_repeats = batch_invariant_mm && ne11 > 1 && !quantize_y ? (uint32_t)ne11 : 1;
++    ggml_pipeline_request_descriptor_sets(ctx, dmmv, descriptor_repeats * CEIL_DIV(ne12 * ne13, ctx->device->properties.limits.maxComputeWorkGroupCount[1]));
+ 
+     uint32_t base_work_group_y = 0;
+     while (base_work_group_y < ne12 * ne13) {
+@@ -8130,15 +8140,39 @@
+             fusion_flags, base_work_group_y,
+             (uint32_t)ne02, (uint32_t)ne12, (uint32_t)r2, (uint32_t)r3,
+         };
+-        ggml_vk_dispatch_pipeline(ctx, subctx, dmmv,
+-                                  {
+-                                    d_X,
+-                                    d_Y,
+-                                    d_D,
+-                                    d_F0,
+-                                    d_F1,
+-                                  },
+-                                  pc, { groups_x, groups_y, groups_z });
++        if (batch_invariant_mm && ne11 > 1 && !quantize_y) {
++            const uint64_t y_elem_size = f16_f32_kernel ? sizeof(float) : sizeof(ggml_fp16_t);
++            const uint64_t d_elem_size = ggml_type_size(dst->type);
++            for (uint32_t col = 0; col < ne11; col++) {
++                vk_subbuffer d_Y_col = d_Y;
++                vk_subbuffer d_D_col = d_D;
++                const uint64_t y_offset = uint64_t(col) * ne10 * y_elem_size;
++                const uint64_t d_offset = uint64_t(col) * ne20 * d_elem_size;
++                d_Y_col.offset += y_offset;
++                d_Y_col.size -= std::min(d_Y_col.size, y_offset);
++                d_D_col.offset += d_offset;
++                d_D_col.size -= std::min(d_D_col.size, d_offset);
++                ggml_vk_dispatch_pipeline(ctx, subctx, dmmv,
++                                          {
++                                            d_X,
++                                            d_Y_col,
++                                            d_D_col,
++                                            d_F0,
++                                            d_F1,
++                                          },
++                                          pc, { groups_x, groups_y, groups_z });
++            }
++        } else {
++            ggml_vk_dispatch_pipeline(ctx, subctx, dmmv,
++                                      {
++                                        d_X,
++                                        d_Y,
++                                        d_D,
++                                        d_F0,
++                                        d_F1,
++                                      },
++                                      pc, { groups_x, groups_y, groups_z });
++        }
+         base_work_group_y += groups_y;
+     }
+ 
+@@ -8593,6 +8627,10 @@
+ }
+ 
+ void ggml_vk_mul_mat(ggml_backend_vk_context * ctx, vk_context& subctx, const struct ggml_cgraph * cgraph, int node_idx) {
++    static const bool disable_split_k = getenv("GGML_VK_DISABLE_SPLIT_K") != nullptr;
++    static const bool force_tiled_dense_mm = getenv("GGML_VK_FORCE_TILED_DENSE_MM") != nullptr;
++    static const bool batch_invariant_mm = getenv("GGML_VK_BATCH_INVARIANT_MM") != nullptr;
++
+     ggml_tensor * dst = cgraph->nodes[node_idx];
+     ggml_tensor * src0 = dst->src[0];
+     ggml_tensor * src1 = dst->src[1];
+@@ -8660,12 +8698,13 @@
+         ggml_vk_mul_mat_vec_q_f16(ctx, subctx, cgraph, node_idx, true);
+     // mul_mat_vec supports batching ne12*ne13 when ne11==1, or treating ne11 as the batch size (up to four)
+     // when ne12 and ne13 are one.
+-    } else if ((dst->ne[1] == 1 || (dst->ne[1] <= ggml_vk_mul_mat_vec_max_cols(ctx->device) && src1->ne[2] * src1->ne[3] == 1)) &&
++    } else if (!force_tiled_dense_mm &&
++               (dst->ne[1] == 1 || ((dst->ne[1] <= ggml_vk_mul_mat_vec_max_cols(ctx->device) || batch_invariant_mm) && (src1->ne[2] * src1->ne[3] == 1 || batch_invariant_mm))) &&
+                (src0->type == GGML_TYPE_F32 || src0->type == GGML_TYPE_F16 || src0->type == GGML_TYPE_BF16 || src0->type == GGML_TYPE_F8_E4M3 || ggml_is_quantized(src0->type))) {
+         ggml_vk_mul_mat_vec_q_f16(ctx, subctx, cgraph, node_idx);
+         folded = ggml_vk_mat_vec_folds_weight_scale(dst->src[2]);
+     } else {
+-        ggml_vk_mul_mat_q_f16(ctx, subctx, src0, src1, dst, false);
++        ggml_vk_mul_mat_q_f16(ctx, subctx, src0, src1, dst, disable_split_k || force_tiled_dense_mm);
+     }
+ 
+     if (dst->src[2] != nullptr && !folded) {
+@@ -9276,9 +9315,10 @@
+ }
+ 
+ static bool ggml_vk_use_mul_mat_vec_id(const ggml_tensor * dst) {
++    static const bool force_vec_id = getenv("GGML_VK_FORCE_MUL_MAT_VEC_ID") != nullptr;
+     const ggml_tensor * src0 = dst->src[0];
+     const ggml_tensor * ids = dst->src[2];
+-    return ids->ne[1] <= 8 && (src0->type == GGML_TYPE_F32 || src0->type == GGML_TYPE_F16 || src0->type == GGML_TYPE_F8_E4M3 || ggml_is_quantized(src0->type));
++    return (force_vec_id || ids->ne[1] <= 8) && (src0->type == GGML_TYPE_F32 || src0->type == GGML_TYPE_F16 || src0->type == GGML_TYPE_F8_E4M3 || ggml_is_quantized(src0->type));
+ }
+ 
+ bool ggml_vk_use_mul_mat_vec_id(const struct ggml_cgraph * cgraph, int node_idx) {
+@@ -9841,7 +9881,26 @@
+         }
+     }
+ 
+-    if (!use_sparse && split_k > 1) {
++    static const bool disable_fa_split_k = getenv("GGML_VK_DISABLE_FA_SPLIT_K") != nullptr;
++    static const uint32_t fixed_fa_split_k = []() {
++        const char * value = getenv("GGML_VK_FA_FIXED_SPLIT_K");
++        return value ? (uint32_t)atoi(value) : 0;
++    }();
++    if (disable_fa_split_k) {
++        split_k = 1;
++        split_kv = KV;
++    } else if (fixed_fa_split_k > 1) {
++        if (use_sparse) {
++            split_kv = (uint32_t)n_kv_max;
++            const uint32_t total_blocks = CEIL_DIV((uint32_t)n_kv_max, Bc);
++            split_k = std::min(fixed_fa_split_k, total_blocks);
++            const uint32_t per_blocks = CEIL_DIV(total_blocks, split_k);
++            split_k = CEIL_DIV(total_blocks, per_blocks);
++        } else {
++            split_kv = ROUNDUP_POW2(std::max(1u, KV / fixed_fa_split_k), alignment);
++            split_k = CEIL_DIV(KV, split_kv);
++        }
++    } else if (!use_sparse && split_k > 1) {
+         // Try to evenly split KV into split_k chunks, but it needs to be a multiple
+         // of "align", so recompute split_k based on that.
+         split_kv = ROUNDUP_POW2(std::max(1u, KV / split_k), alignment);
+@@ -17657,6 +17716,11 @@
+         case GGML_OP_MUL_MAT:
+         case GGML_OP_MUL_MAT_ID:
+             {
++                static const bool disable_mm = getenv("GGML_VK_DISABLE_MM") != nullptr;
++                static const bool disable_dense_mm = getenv("GGML_VK_DISABLE_DENSE_MM") != nullptr;
++                if (disable_mm || (disable_dense_mm && op->op == GGML_OP_MUL_MAT)) {
++                    return false;
++                }
+                 ggml_type src0_type = op->src[0]->type;
+                 // matmul paths bind these at their raw offset
+                 for (const ggml_tensor * t : std::initializer_list<const ggml_tensor *>{op->src[0], op->src[1], ggml_get_src_scale(op, 0)}) {
+@@ -17736,6 +17800,10 @@
+             }
+         case GGML_OP_FLASH_ATTN_EXT:
+             {
++                static const bool disable_fa = getenv("GGML_VK_DISABLE_FA") != nullptr;
++                if (disable_fa) {
++                    return false;
++                }
+                 if (ggml_flash_attn_ext_has_bias(op) && !ggml_flash_attn_ext_bias_is_indexed(op)) {
+                     return false;
+                 }
+@@ -18207,6 +18275,10 @@
+             }
+         case GGML_OP_GATED_DELTA_NET:
+             {
++                static const bool disable_gdn = getenv("GGML_VK_DISABLE_GDN") != nullptr;
++                if (disable_gdn) {
++                    return false;
++                }
+                 const uint32_t S_v = op->src[2]->ne[0];
+                 if (S_v != 16 && S_v != 32 && S_v != 64 && S_v != 128) {
+                     return false;
+diff --git a/src/llama-batch.cpp b/src/llama-batch.cpp
+index b13a81a..d1c192d 100644
+--- a/src/llama-batch.cpp
++++ b/src/llama-batch.cpp
+@@ -721,6 +721,19 @@ llama_ubatch llama_batch_allocr::split_simple(uint32_t n_ubatch) {
+     return ubatch_add(idxs, idxs.size(), false);
+ }
+ 
++// opt-in diagnostic: allow n_ubatch == n_keep_tail. exact-fit ubatches still contain the whole
++// trailing n_keep_tail token run of a seq, so the recurrent rollback slot invariant is preserved;
++// equality only removes the slack the strict inequality was conservatively demanding
++static bool llama_boom_rs_allow_equal_ubatch() {
++    static const bool allow = [] {
++        const char * env = getenv("LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH");
++        return env != nullptr &&
++            (std::strcmp(env, "1") == 0 || std::strcmp(env, "true") == 0 ||
++             std::strcmp(env, "yes") == 0 || std::strcmp(env, "on") == 0);
++    }();
++    return allow;
++}
++
+ llama_ubatch llama_batch_allocr::split_equal(uint32_t n_ubatch, bool sequential, uint32_t n_keep_tail) {
+     if (sequential && has_cpl) {
+         LLAMA_LOG_ERROR("%s: sequential split is not supported when there are coupled sequences in the input batch (you may need to use the -kvu flag)\n", __func__);
+@@ -820,7 +833,7 @@ llama_ubatch llama_batch_allocr::split_equal(uint32_t n_ubatch, bool sequential,
+     //   n_keep_tail tokens remaining for a future ubatch, so that the trailing n_keep_tail tokens
+     //   of each seq are never split across ubatches
+     if (n_keep_tail > 0) {
+-        GGML_ASSERT(n_ubatch > n_keep_tail);
++        GGML_ASSERT(n_ubatch > n_keep_tail || (llama_boom_rs_allow_equal_ubatch() && n_ubatch == n_keep_tail));
+ 
+         auto n_remaining = [&](uint32_t s) {
+             return (uint32_t) (seq_set_map[cur_seq_set[s]].size() - cur_idx[s]);
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 25e2611..c9b025b 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -516,7 +516,7 @@ llama_context::llama_context(
+ 
+         // graph outputs buffer
+         {
+-            if (output_reserve(params.n_seq_max) < params.n_seq_max) {
++            if (output_reserve(params.n_seq_max) < std::min<int64_t>(params.n_seq_max, params.n_batch)) {
+                 throw std::runtime_error("failed to reserve initial output buffer");
+             }
+ 
+@@ -2703,7 +2703,11 @@ uint32_t llama_context::output_reserve(int32_t n_outputs) {
+     const auto & hparams = model.hparams;
+     const auto & vocab   = model.vocab;
+ 
+-    const int64_t n_outputs_max = std::max<int64_t>(n_outputs, n_seq_max());
++    // outputs are compact rows, one per output token of the batch - a single decode call can never
++    // produce more outputs than it has tokens, so cap the reservation at n_batch. sizing by n_seq_max
++    // alone rejects valid small-batch serving shapes where slots outnumber batch tokens (outputs are
++    // serialized across decode calls in that case, not simultaneous)
++    const int64_t n_outputs_max = std::min<int64_t>(std::max<int64_t>(n_outputs, n_seq_max()), (int64_t) cparams.n_batch);
+ 
+     const auto n_batch    = cparams.n_batch;
+     const auto n_vocab    = vocab.n_tokens();
+diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
+index 694976b..0d704da 100644
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -358,13 +358,21 @@ void llama_model_qwen4exp::load_arch_tensors(llama_model_loader & ml) {
+             return;
+         }
+ 
++        // the NextN/MTP block is a single layer whose experts are small enough to keep resident;
++        // streaming them would re-read the full ~expert set on every draft step, so only trunk
++        // layers (il < n_layer) are marked external
++        const bool mtp_block = il >= (int) hparams.n_layer();
++        const int  esf       = mtp_block ? 0 : expert_stream_flags;
++
+         layer.ffn_gate_inp  = create_tensor(tn(LLM_TENSOR_FFN_GATE_INP,  "weight", il), { n_embd, n_expert }, flags);
+-        layer.ffn_down_exps = create_tensor(tn(LLM_TENSOR_FFN_DOWN_EXPS, "weight", il), { n_ff_exp, n_embd, n_expert }, flags | expert_stream_flags);
+-        create_tensor_gate_up_exps(layer, il, n_embd, n_ff_exp, n_expert, flags | expert_stream_flags);
+-        register_streamed_expert(layer.ffn_down_exps);
+-        register_streamed_expert(layer.ffn_gate_up_exps);
+-        register_streamed_expert(layer.ffn_gate_exps);
+-        register_streamed_expert(layer.ffn_up_exps);
++        layer.ffn_down_exps = create_tensor(tn(LLM_TENSOR_FFN_DOWN_EXPS, "weight", il), { n_ff_exp, n_embd, n_expert }, flags | esf);
++        create_tensor_gate_up_exps(layer, il, n_embd, n_ff_exp, n_expert, flags | esf);
++        if (!mtp_block) {
++            register_streamed_expert(layer.ffn_down_exps);
++            register_streamed_expert(layer.ffn_gate_up_exps);
++            register_streamed_expert(layer.ffn_gate_exps);
++            register_streamed_expert(layer.ffn_up_exps);
++        }
+ 
+         layer.ffn_gate_inp_shexp = create_tensor(tn(LLM_TENSOR_FFN_GATE_INP_SHEXP, "weight", il), { n_embd }, flags);
+         layer.ffn_gate_shexp     = create_tensor(tn(LLM_TENSOR_FFN_GATE_SHEXP,     "weight", il), { n_embd, n_ff_shexp }, flags);
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 929bb0a..25e2611 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -605,7 +605,28 @@ llama_context::llama_context(
+         }
+ 
+         if (!model.expert_sources.empty() && cparams.moe_cache_size == 0) {
+-            throw std::runtime_error("streamed MoE experts require a nonzero MoE cache size");
++            // an MTP draft context uses only the NextN layers; zero cache is allowed exactly when no
++            // streamed expert source belongs to that layer set (resident MTP experts). anything else
++            // keeps failing closed
++            bool permitted = false;
++            if (cparams.ctx_type == LLAMA_CONTEXT_TYPE_MTP) {
++                permitted = true;
++                for (const auto & es : model.expert_sources) {
++                    const char * name = es.first.c_str();
++                    if (strncmp(name, "blk.", 4) != 0) {
++                        continue;
++                    }
++                    char * end = nullptr;
++                    const long il = strtol(name + 4, &end, 10);
++                    if (end != name + 4 && il >= (long) model.hparams.n_layer()) {
++                        permitted = false;
++                        break;
++                    }
++                }
++            }
++            if (!permitted) {
++                throw std::runtime_error("streamed MoE experts require a nonzero MoE cache size");
++            }
+         }
+         if (cparams.moe_cache_size > 0) {
+             moe_cache = std::make_unique<llama_moe_cache>(model, model.no_alloc(), backend_ptrs, backend_buft, cparams.moe_cache_size, cparams.moe_cache_cpu_share);
+--- a/ggml/src/ggml-vulkan/ggml-vulkan-debug.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan-debug.cpp
+@@ -1,5 +1,6 @@
+ #include "ggml-vulkan-common.h"
++#include <chrono>
+ 
+ #ifdef _WIN32
+ #ifndef NOMINMAX
+ #define NOMINMAX
