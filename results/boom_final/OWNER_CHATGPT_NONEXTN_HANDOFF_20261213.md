@@ -19,7 +19,7 @@ Model: `Qwen4-Boom-denseC-splithead-noNextn.gguf`
 
 Provenance: derived from the verified integrated artifact sha256 `57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471` by removing exactly 29 `blk.40` NextN tensors. Verification artifact sha256 `8e4f16f75a6f58f3409b1aad33bf18e0e19c4f8e6db195c0664099c4b06a165b`: all 843 retained tensor payloads are byte-identical; the stripped artifact loads; deterministic first six output tokens exactly match integrated nospec `[271,760,6511,314,9338,369]`.
 
-Runtime boundary: removing NextN is **not** a runtime speed or memory optimization in nospec mode, because the integrated artifact already skipped `blk.40` when MTP was disabled. The gain is package bytes and a simpler first owner A/B. Important correction: final low-perturbation repeat/paced evidence demotes integrated MTP. It is exact but not owner-recommended: cache3584 is neutral, cache4096 unpaced is positive, and cache4096 paced to 1.4GB/s is slower (`0.942354x` decode, `0.913548x` end-to-end) because bytes/accepted token still increase `1.039317x`. Treat MTP only as an optional low-priority diagnostic after the primary noNextn/fallback comparison; denseC-noNextn nospec remains the primary candidate. Quality position: same denseC trunk as the measured diagnostic; indistinguishable from production q3d6 within the measured downstream noise, but **not BF16-noninferiority proof**.
+Runtime boundary: removing NextN is **not** a runtime speed or memory optimization in nospec mode, because the integrated artifact already skipped `blk.40` when MTP was disabled. The gain is package bytes and a simpler first owner A/B. Important correction: final low-perturbation repeat/paced evidence demotes integrated MTP. It is exact only under exact CPU kernel controls and in narrow paired probes, while broader strongest-controls Vulkan validation is **not bit-exact**; it is also not owner-recommended for speed: cache3584 is neutral, cache4096 unpaced is positive, and cache4096 paced to 1.4GB/s is slower (`0.942354x` decode, `0.913548x` end-to-end) because bytes/accepted token still increase `1.039317x`. Treat MTP only as an optional low-priority diagnostic after the primary noNextn/fallback comparison; denseC-noNextn nospec remains the primary candidate. Quality position: same denseC trunk as the measured diagnostic; indistinguishable from production q3d6 within the measured downstream noise, but **not BF16-noninferiority proof**.
 
 ## Download candidate without touching fallback
 
@@ -168,13 +168,13 @@ KV note from the quality oracle: q8_0K/f16V is quality-neutral in the bounded te
 
 ## Optional low-priority arm: integrated MTP diagnostic (not recommended as a speed candidate)
 
-Final coordinator decision after repeat/paced measurement: **do not use integrated MTP as the default owner candidate**. It is exact in the bounded probes, but not a byte or owner-bandwidth speed lever:
+Final coordinator decision after repeat/paced measurement: **do not use integrated MTP as the default owner candidate**. It is bit-exact only under exact CPU kernel controls and in narrow bounded probes; broader strongest-controls Vulkan validation is not bit-exact. It is also not a byte or owner-bandwidth speed lever:
 
 - cache3584 unpaced: paired decode ratio `1.000164x` (noise/neutral), end-to-end `0.975995x`, bytes/accepted output `1.043586x`;
 - cache4096 unpaced text-only: paired decode ratio `1.126798x`, end-to-end `1.097137x`, bytes/accepted output `1.039317x`;
-- cache4096 paced to owner-relevant 1.4GB/s: paired decode ratio `0.942354x` (`7.269291 -> 6.850500 tok/s`), end-to-end `0.913548x`, bytes/accepted output still `1.039317x`; exact token/content hashes match.
+- cache4096 paced to owner-relevant 1.4GB/s: paired decode ratio `0.942354x` (`7.269291 -> 6.850500 tok/s`), end-to-end `0.913548x`, bytes/accepted output still `1.039317x`; token/content hashes matched in that narrow paired probe, but this does not generalize to bit-exact Vulkan behavior.
 
-Thus the earlier unpaced cache4096 positive does not survive the disk cap. At 800MB/s expect the same or worse, not better. MTP may be run only as a low-priority exactness/research diagnostic after the primary noNextn/fallback A/B completes. Use the corrected addendum `results/boom_final/qsa_packed_1797112337/OWNER_MTP_AB_HANDOFF_ADDENDUM_DRAFT.md` sha256 `83382370345591fa52c27b4befd504d8d95dbf24a27bb61bbc9fe2cd69361c1e`; do not use the older optimistic inline instructions as a recommendation.
+Thus the earlier unpaced cache4096 positive does not survive the disk cap. At 800MB/s expect the same or worse, not better. MTP may be run only as a low-priority research diagnostic after the primary noNextn/fallback A/B completes; on Vulkan it must be treated as approximate/non-bit-exact, not as exactness proof. Use the corrected addendum `results/boom_final/qsa_packed_1797112337/OWNER_MTP_AB_HANDOFF_ADDENDUM_DRAFT.md` sha256 `83382370345591fa52c27b4befd504d8d95dbf24a27bb61bbc9fe2cd69361c1e`; do not use the older optimistic inline instructions as a recommendation.
 
 ## High-cache noNextn staging (primary candidate)
 
