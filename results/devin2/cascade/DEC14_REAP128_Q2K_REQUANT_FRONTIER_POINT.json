@@ -1,0 +1,27 @@
+{
+ "artifact": "DEC14_REAP128_Q2K_REQUANT_FRONTIER_POINT",
+ "boundary": "PESSIMISTIC LOWER-BOUND: requantized Q3_K_XL->Q2_K via stock llama-quantize --allow-requantize type conversion, NOT native Q2 quantization from full precision. Do not overclaim as best achievable Q2 quality.",
+ "input": {
+  "file": "TableFree-REAP128-noNextn.gguf",
+  "sha256": "17b26a7b9fa62d7ca475e8c95fd14db9532849801f3eda1173537a2ce2440e19",
+  "bytes": 8801749184,
+  "tensor_types": "mixed Q3_K/Q8_0/BF16 from TableFree Q3_K_XL surgery"
+ },
+ "output": {
+  "file": "TableFree-REAP128-noNextn-Q2_K.gguf",
+  "sha256": "4a819057f3284e1832c5557af9933f28acb2bda5e08c176109d91d6988c9cb21",
+  "bytes": 7275770048,
+  "size_ratio_vs_q3": 0.827
+ },
+ "measurements": {
+  "ppl_val_screen_seed42": 5.2795,
+  "generation": "coherent non-degenerate: math correct with reasoning, json exact, ru structurally coherent with translation confusion",
+  "comparison": {
+   "reap128_q3_ppl": 3.7598,
+   "reap66_q3_ppl": 4.8213,
+   "tablefree_unpruned": 2.5151
+  }
+ },
+ "verdict": "strictly dominated frontier point: worse PPL than REAP66-Q3 (5.28 vs 4.82) at LARGER byte size (7.28e9 vs 5.74e9). Requantized Q2 closes the aggressive-quant axis pessimistically for quality-first use; even a perfect native Q2 from full precision would need to overcome a 1.52 PPL gap vs Q3 to be competitive, which is implausible for 2-bit. Expert-output quantization at 2bit is not the compression axis.",
+ "quant_command": "llama-quantize --allow-requantize input output Q2_K 14 (stock llama.cpp build 12973)"
+}
