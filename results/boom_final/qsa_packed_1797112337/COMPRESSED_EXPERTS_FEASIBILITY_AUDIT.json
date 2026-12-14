@@ -23,9 +23,10 @@
   "unfolded_path": "800+ lines: kernel/graph surgery in mul_mat_id fused path, aggregation ops, stream scheduler coupling, new tensor metadata, cache payload format change - high risk, negative economics, REJECTED"
  },
  "go_no_go": {
-  "exact_official_method": "NO-GO for this runtime: structural conflict with fused-gate_up streaming economics on a memory-wall-bound target; cost is kernel surgery plus traffic multiplication plus serial router dependency, all in the wrong direction for the byte constraint. this holds independent of quality oracle outcome",
-  "approximation_path": "the ONLY survivable variant is the explicitly-non-exact frozen/static-rescaling approximation (conversion-foldable, zero runtime cost) - but it is no longer the official method, its quality is unproven, and it must be re-evaluated by the oracle as a distinct technique. recommend oracle explicitly test the frozen-approximation variant if the lane continues at all",
-  "prior_conditional_go_withdrawn": true
+  "exact_official_unfused_A": "NO LONGER unconditional NO-GO - revised to CONDITIONAL: feasible at moderate complexity, no kernel surgery required, economics oracle/measurement-dependent; recommend cheap oracle-first gating then a bounded variant-A prototype measurement only if compression ratio is large",
+  "custom_kernel_B": "rejected as first step; only after A proves economics",
+  "static_approximation_C": "distinct non-exact method, separate oracle question",
+  "prior_verdicts_superseded": "both the original folding claim AND the unconditional NO-GO are superseded by this comparison"
  },
  "key_uncertainty": "exact compression representation in He et al (shared-base/low-rank vs pure bitwidth) determines whether folding is shape-preserving; if compression is structural (rank/truncation) rather than bitwidth, tensor shapes change and cache slot/layout arithmetic must be redone - but the folding principle still eliminates all runtime ce machinery",
  "critical_correction": {
@@ -54,5 +55,33 @@
   ],
   "package_memory_arithmetic": "unchanged: unfolded ce vectors ~94-189MB package (fp16/fp32); bank-of-matrices folding would multiply expert weight storage by mixture width - catastrophic, rejected"
  },
- "overall": "AMENDED: exact official compressed experts is NO-GO for the canonical streamed runtime independent of oracle (structural kernel/traffic/scheduling conflict on memory-wall target). conversion-time folding as originally claimed is INVALID for token-dependent mixtures. only a explicitly-non-exact frozen-static-rescaling approximation survives as a conversion-only cheap variant, requiring separate oracle validation as a distinct method"
+ "overall": "PRESSURE-TESTED FINAL: exact compressed experts via offline-unfused graph (variant A) is feasible at moderate complexity - real costs are conversion/unfuse, doubled dispatch, aggregation ops, serial router-chain increment, fused-kernel efficiency loss; NOT impossible and not 800+ lines. lane viability reduces entirely to oracle-side compression ratio and post-requantization quality. custom fused kernel premature. static approximation is a different non-exact method",
+ "pressure_test_amendment": {
+  "coordinator_corrections_accepted": [
+   "cache build_lookup explicitly handles separate up/gate/down tensors as well as fused gate_up - offline unfusing avoids dual-input kernel surgery entirely",
+   "input scaling x.ce(t) is per-token but IDENTICAL across the remaining main experts (mixture is over auxiliary experts, token-dependent not main-expert-dependent) - does NOT multiply input traffic by topk; prior traffic-multiplication claim corrected",
+   "router dependency for expert ids/prefetch already exists - incremental cost is vector gather/weighted-sum plus extra graph ops, not a new structural serialization class",
+   "ce2 intermediate rescaling is also token-dependent-but-expert-independent across main experts, so it is a broadcast elementwise op on the expert dim - cheap, no dynamic down-matrix weighting needed"
+  ],
+  "three_way_comparison": {
+   "A_exact_unfused_graph": {
+    "complexity": "moderate, est. 200-400 lines: offline unfuse conversion (split fused gate_up into separate tensors - cache already supports), input-scale ops for x.ce1/x.ce3 (one scaled input per token per type, tiny vs expert traffic), elementwise ce2 broadcast on intermediates, auxiliary router evaluation + vector aggregation chain per layer",
+    "perf_risks": "doubled matmul dispatch count (gate/up separate), loss of fused-kernel efficiency (marginal on this backend), extra small graph ops per layer, incremental serial dependency router->aux-mixture->scaling before expert matmul which can delay cache-miss read scheduling overlap",
+    "expert_weight_traffic": "UNCHANGED - dominant streaming bytes per miss identical; benefit exists ONLY if compression actually shrinks expert slice bytes",
+    "verdict": "FEASIBLE-BUT-UNPROVEN - no impossible kernel surgery; economics depend on compression ratio vs added latency/dispatch. my earlier unconditional NO-GO was too strong for this variant"
+   },
+   "B_custom_fused_dual_input_kernel": {
+    "complexity": "high, 500+ lines Vulkan mul_mat_id hot-path surgery with per-token scaled inputs, batch-invariance constraints, all quantize paths",
+    "perf_risks": "highest potential performance but highest implementation/maintenance risk; regression surface on the exact owner-critical kernel",
+    "verdict": "not justified before A-variant measurement proves the economics"
+   },
+   "C_static_approximation": {
+    "complexity": "lowest - conversion-only",
+    "cost": "explicitly non-exact distinct method, token dependence frozen away, requires separate oracle validation",
+    "verdict": "cheapest screen but answers a different question than the official method"
+   }
+  },
+  "decisive_economic_logic": "the ONLY runtime benefit of the entire lane is reduced expert bytes per streamed miss. everything else is cost. therefore the go/no-go hinges on two oracle-side facts: (1) compressed expert byte reduction ratio at equal quality, (2) quality survival post-requantization. if compression is large (e.g. ~2x), even variant A added latency may be net-positive on the memory-wall target since expert reads dominate the token critical path; if small, whole lane dead regardless of implementation variant",
+  "residual_uncertainty": "exact role/storage of auxiliary compressed experts in package (are they separate weight banks adding package bytes, or derived?) is method-specific and oracle/paper-side - affects package arithmetic materially; flagged not resolved"
+ }
 }
