@@ -1,0 +1,100 @@
+{
+ "artifact": "DEC14_SPRINT_FINAL_WEIGHTS_QUALITY",
+ "created_utc": "2026-12-14T10:24:21.438639Z",
+ "lane": "sprint final consolidation — weights/quality role (devin2), deadline 16:45 CET",
+ "executive_summary": {
+  "strict_gates": "UNREACHABLE by any known mechanism — but the impossibility is now precisely localized: TRAFFIC HALF SOLVED (REAP66-class cache-fitting pruning eliminates streaming: cold 1.51MB/token passes 14MB budget, warm 0.0), QUALITY HALF OPEN (prune-only degenerate; foreign adapter neutral-ish; trained recovery unproven but mechanism-real)",
+  "best_practical_diagnostic": "denseC-noNextn remains primary owner diagnostic (decode ~7tps/80MB-token coordinator control). TableFree quality-equal but 2-6x worse runtime economics. REAP66 traffic-perfect but quality-degenerate — not shippable",
+  "deliverable_status": "no strict solution exists; best working models preserved with exact hashes; every claim measured"
+ },
+ "key_measured_results": {
+  "tablefree_reproduction": {
+   "ppl": "2.5151 vs fallback 2.5198 — statistically identical",
+   "vision": "6/6",
+   "generation": "all domains correct",
+   "trivia": "8/8 easy + 14/14 hard — NO measurable factual regression at smoke level, publisher TriviaQA claim not reproduced at this difficulty",
+   "artifact": "DEC14_TABLEFREE_REPRODUCTION_VERDICT.json"
+  },
+  "ownershape_econ": {
+   "tablefree": "0.44tps / 2526-2680MB per token under 3GiB pressure — catastrophic",
+   "fallback_same_shape": "0.89tps / 1244MB",
+   "denseC_control": "~7tps / 80.4MB",
+   "artifact": "DEC14_TABLEFREE_OWNERSHAPE_ECON.json"
+  },
+  "reap66_surgery": {
+   "output": "5,737,056,448B sha256 661a855598b4135bd009ae67f482b12ae9105bea92efd048e02dd6170ef602e2",
+   "release": "boom-reap66-experimental-20261214 parts uploaded+manifest",
+   "ordering": "independently validated by coordinator (cosine 0.9998+, identity match) — degeneration is real not surgery bug",
+   "artifact": "DEC14_REAP66_SURGERY_REPRO.json"
+  },
+  "reap66_traffic": {
+   "cold": "4.151tps / 1.514MB per token — PASSES SSD budget",
+   "warm": "3.828tps / 0.0MB — zero steady streaming",
+   "note": "only artifact class satisfying memory+SSD simultaneously; 100tps still fails ~24x compute-bound at 2 cloud threads"
+  },
+  "adapter_scale_sweep": {
+   "method": "llama-perplexity --lora-scaled adapter:SCALE, val_screen 3x2048 chunks, seed42, exact controls, v13 build-vk (scales 0.25/2.0) + cpu capture build (0.5)",
+   "curve": {
+    "0": 4.8213,
+    "0.25": 4.7695,
+    "0.5": 4.7407,
+    "1": 4.8363,
+    "2": 6.0847
+   },
+   "interpretation": "NON-FLAT with optimum ~0.5 — weak genuine partial transfer of anik directions, NOT neutral noise; but magnitude tiny (0.08 PPL of 2.3 gap) — directionally-aligned but base-mismatched"
+  },
+  "proof_of_fit_oracle": {
+   "setup": "layer10, 768 captured tokens doc001-en, teacher=unpruned TableFree forward CPU-computed from dequantized q3 weights, pruned routing recomputed by masking logits to kept66+renorm, rank-8 LoRA all three matrices Adam few-step",
+   "baseline_relL2": 1.2122,
+   "best_step100": {
+    "train": 0.1464,
+    "heldout": 0.9124
+   },
+   "step200_overfit": {
+    "train": 0.0753,
+    "heldout": 1.0731
+   },
+   "step300": {
+    "train": 0.057,
+    "heldout": 1.1907
+   },
+   "verdict": "MECHANISM REAL BUT DATA-HUNGRY: 25% heldout error reduction achievable then overfit. 768 tokens/layer insufficient. Extrapolation: 6-10x more multilingual tokens + early stopping + anik-prior init plausibly reaches substantially lower error, but even 0.91 relL2 is far from non-degenerate — quality recovery remains UNPROVEN, not impossible",
+   "lora_params_saved": "/home/ubuntu/work/devin2/prooffit_L10_lora.pt (layer10 only)"
+  }
+ },
+ "sprint_facts_for_gate_matrix": {
+  "package": {
+   "tablefree": "16.42e9 PASS",
+   "reap66": "6.64e9 PASS 3x headroom",
+   "denseC-noNextn": "19.51e9 PASS marginal"
+  },
+  "throughput_100tps": "FAILS all candidates by 25-225x at owner shape; compute-bound for pruned, IO-bound for unpruned",
+  "ssd_14mb_per_token": "FAILS unpruned by >100x; PASSES pruned-cache-fitting class (cold 1.5MB, warm 0)",
+  "memory": "pruned class fits (VmHWM 4.5GB incl cache, reducible); unpruned fails",
+  "quality_bf16": "no candidate statistically noninferior; best measured quality-per-byte: TableFree=fallback at package 16.4e9"
+ },
+ "unfalsified_paths_forward": [
+  "trained recovery adapter on ACTUAL TableFree-REAP66 base with 6-10x more multilingual capture tokens + early stopping + anik-prior init (mechanism proven real today, data-bound not concept-bound)",
+  "Sagittarius speculative acceleration validated by coordinator (67.6% draft acceptance) IF quality recovered",
+  "rank reduction / adapter quantization for package discipline (FP32 rank8 = 619MB anik scale)"
+ ],
+ "closed_doors": [
+  "frequency-tiered mixed precision both directions",
+  "compressed experts IA3-style posthoc",
+  "static diagonal folding",
+  "zero-shot foreign adapter as full solution",
+  "streaming as strict-gate mechanism for unpruned models"
+ ],
+ "exact_commands_key": {
+  "ppl": "llama-perplexity -m MODEL [--lora-scaled A:S] -f val_screen.txt -c 2048 -t 14 --seed 42 with GGML_CPU_DISABLE_* exact controls",
+  "econ": "llama-server -m MODEL -c {1024,4096} -t 2 -b 2 -ub 2 -ngl 17 --cache-type-k q8_0 --cache-type-v f16 in cgroup memory.max 3-4GiB, GGML_VK exact controls",
+  "fit": "python3 fit_oracle.py LAYER STEPS (fit_oracle.py in workdir, torch cuda)"
+ },
+ "limitations": [
+  "T4 cloud not RX570 everywhere",
+  "single seed short prompts",
+  "proof-of-fit single layer english-only 768 tokens",
+  "adapter ordering validated externally not by ablation",
+  "vision memory at owner shape untested with REAP66"
+ ]
+}

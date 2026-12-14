@@ -1,0 +1,78 @@
+// FWHT decode-free attention score kernel for Qwen4 QSA compressed KV.
+// Keys are stored compressed in the ROTATED domain: per 128-element block,
+// 4-bit Lloyd-Max indices + one fp32 RMS scale. The query is rotated once
+// per token outside this kernel (FWHT is orthonormal), so the hot loop never
+// runs FWHT at all: score = dot(q_rot, dequant(key_rot_indices)).
+// Targets Vulkan 1.0 core (GLSL 450): uint32-only storage, no extensions, Polaris/RX570-safe.
+// key_stride is measured in uint32 words (68 bytes per compressed block = 17 words).
+#version 450
+
+layout(local_size_x = 128) in;
+
+// one workgroup per key vector; each invocation handles one element of the 128-block.
+// vector dimension must be a multiple of 128 (Qwen4 attention head dim = 256 -> 2 blocks).
+
+layout(push_constant) uniform Params {
+    int n_keys;        // number of key vectors to score
+    int n_blocks;      // blocks per vector (dim/128)
+    int key_stride;    // bytes between consecutive compressed vectors
+    int out_stride;    // elements between output scores (normally 1)
+};
+
+layout(set = 0, binding = 0) readonly buffer KeysPacked {
+    // per vector, per 128-block: 16 uint32 words of packed 4-bit indices (8 nibbles each,
+    // element i in word i/8 nibble i%8, low nibble first), then 1 uint32 of fp32 scale bits.
+    // block stride = 17 words = 68 bytes.
+    uint keys[];
+};
+
+layout(set = 0, binding = 1) readonly buffer QueryRot {
+    float qrot[];   // rotated query, dim = n_blocks*128
+};
+
+layout(set = 0, binding = 2) writeonly buffer Scores {
+    float scores[];
+};
+
+shared float lm4[16];
+shared float partial[128];
+
+void main() {
+    uint key_idx = gl_WorkGroupID.x;
+    if (key_idx >= uint(n_keys)) return;
+
+    // Lloyd-Max 4-bit Gaussian codebook, centroid-scaled (unit RMS)
+    if (gl_LocalInvocationIndex == 0) {
+        lm4[0]=-2.73257611; lm4[1]=-2.06900201; lm4[2]=-1.61803086; lm4[3]=-1.25621657;
+        lm4[4]=-0.94232780; lm4[5]=-0.65674936; lm4[6]=-0.38804214; lm4[7]=-0.12839293;
+        lm4[8]= 0.12839293; lm4[9]= 0.38804214; lm4[10]=0.65674936; lm4[11]=0.94232780;
+        lm4[12]=1.25621657; lm4[13]=1.61803086; lm4[14]=2.06900201; lm4[15]=2.73257611;
+    }
+    barrier();
+
+    float acc = 0.0;
+    uint elem = gl_LocalInvocationIndex; // 0..127 within each block
+
+    for (int blk = 0; blk < n_blocks; blk++) {
+        // compressed block: 17 uint32 words per block (key_stride counted in words here)
+        uint base = uint(key_idx) * uint(key_stride) + uint(blk) * 17u;
+        uint word = keys[base + (elem >> 3)];
+        uint nib = (word >> ((elem & 7u) * 4u)) & 0xFu;
+        float scale = uintBitsToFloat(keys[base + 16u]);
+        float val = lm4[nib] * scale;
+        acc += val * qrot[blk * 128 + int(elem)];
+    }
+
+    // workgroup reduction over 128 lanes
+    partial[gl_LocalInvocationIndex] = acc;
+    barrier();
+    for (int stride = 64; stride > 0; stride >>= 1) {
+        if (gl_LocalInvocationIndex < uint(stride)) {
+            partial[gl_LocalInvocationIndex] += partial[gl_LocalInvocationIndex + uint(stride)];
+        }
+        barrier();
+    }
+    if (gl_LocalInvocationIndex == 0) {
+        scores[key_idx * uint(out_stride)] = partial[0];
+    }
+}
