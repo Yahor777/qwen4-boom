@@ -1,0 +1,68 @@
+{
+ "artifact": "DEC14_SPRINT2_WEIGHTS_QUALITY_FRONTIER",
+ "timestamp_cet": "2026-12-14T14:35",
+ "author": "devin2-quality session 658de5e8a9964c75a1c86004c276bc61",
+ "frontier_summary": {
+  "reap66_foreign": {
+   "ppl": 4.8213,
+   "gen": "degenerate loops",
+   "warm_traffic_mb_per_tok": 0.0,
+   "decode_tps_warm": 3.8,
+   "verdict": "traffic-passing quality-degenerate"
+  },
+  "reap66_fitted_adapter_s025": {
+   "ppl": 4.3646,
+   "gen": "still degenerate, content partially correct",
+   "verdict": "best adapter but insufficient"
+  },
+  "reap128_foreign": {
+   "ppl": 3.7598,
+   "gen": "coherent but multilingual/factual damaged",
+   "warm_traffic_mb_per_tok": "22-33 falling",
+   "decode_tps_warm": 13.76,
+   "verdict": "quality-coherent traffic-failing"
+  },
+  "unpruned_tablefree": {
+   "ppl": 2.5151,
+   "verdict": "quality target, traffic catastrophic 2526MB/tok under pressure"
+  }
+ },
+ "fitted_adapter": {
+  "scale_curve": {
+   "0": 4.8213,
+   "0.1": 4.4824,
+   "0.25": 4.3646,
+   "0.5": 4.3946,
+   "0.75": 4.487,
+   "1.0": 4.6946,
+   "2.0": 9.8231
+  },
+  "optimum": 0.25,
+  "layerwise_mean_improvement_pct": 23.4,
+  "scalar_control": "frozen anik directions + fitted per-matrix scales: mean improvement only 5.46%, scales not clustered at 0.5 (gate mean 2.06, range 0.8-3.33) \u2014 direction error dominates; end-to-end sub-1 scale optimum is shrinkage/compounding not layerwise miscalibration"
+ },
+ "native_selection_evidence": {
+  "foreign_vs_native_top128_overlap": "91-104/128 per layer (~75%)",
+  "split_half_spearman_4k": "mean 0.667 min 0.493",
+  "top128_half_overlap_4k": "76% \u2014 unstable, insufficient at 4608 tokens",
+  "bigcapture": "16384 tokens/layer 6-domain document-disjoint, scoring in progress"
+ },
+ "artifacts": {
+  "fitted-adapter-f32.gguf": {
+   "sha256": "7a5e50c5381b935a5f34e98167df17515a3aa9e30fa53ad5937c0796a931766f",
+   "bytes": 648826336,
+   "release": "boom-reap66-experimental-20261214"
+  },
+  "fitted-adapter-f16.gguf": {
+   "sha256": "c480323b11148e0b914becc320783c8eac28d347cff76d6fe633fea26cbcfed9",
+   "bytes": 324423136,
+   "release": "same"
+  },
+  "TableFree-REAP128-noNextn.gguf": {
+   "sha256": "17b26a7b9fa62d7ca475e8c95fd14db9532849801f3eda1173537a2ce2440e19",
+   "bytes": 8801749184,
+   "release": "same, 6 parts"
+  }
+ },
+ "open_blocker": "expert importance ranking is base-mismatched for distilled TableFree; native ranking unstable at 4.6k tokens; 16k-token rescoring in progress \u2014 the single highest-value open experiment"
+}
