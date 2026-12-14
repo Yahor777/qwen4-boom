@@ -1,0 +1,29 @@
+{
+ "artifact": "DMTP_FEASIBILITY_REVIEW.json",
+ "scope": "implementation feasibility of draft-dmtp driver for Qwen4-35B-A3B-DMTP GGUF in pinned v13; metadata from Piggy12 config.json + xsxun README (artifact not yet local)",
+ "architecture_facts": {
+  "pipeline": "native MTP proposes T1 -> parallel DFlash2-style draft conditioned on [A, T1, MASK x6] block8 -> MTP hidden h_MTP normalized+projected via rank-256 W_up W_down residual added ONLY to T1 embedding -> target verifies combined proposal",
+  "draft_arch": "5 layers hidden 2048 ffn 512, 16q/2kv head_dim 256, 4 sliding-attention (window 2048) + 1 full-attention, HYPER-CONNECTIONS in draft (hc_count 4 lowrank 256 gated_residual_simple + final mixer), attention output gate, qk_layernorm, MRoPE interleaved [11,11,10] partial rotary 0.25, zero-centered gamma norms, clip_mlp_output 1000, selector rank-256 top-16, consecutive mask layout, block_size 8 (nmax7)",
+  "feature_taps": "target layers [0,10,20,30,39] post_next_hc_mix, per-layer width 2048, fc_in 10240; target_hc_count 4 matches qwen4exp hc=4 - extraction semantics plausibly align with existing hc_stream_mean tap but MUST be verified exactly (post-next-hc-mix vs stream-mean timing)",
+  "acceptance_evidence": "meanlen 5.05 greedy math / 4.6 GSM8K / 3.8 HumanEval / 2.6-3.5 open chat / up to ~7 repetitive; per-position accept 0.949/0.846/0.718/0.538/0.410/0.308/0.282 - strong position-0/1 because T1 comes from native MTP"
+ },
+ "v13_gap_analysis": {
+  "missing_in_draft_arch": "hyper-connections in draft, attention output gate, qk_layernorm wiring, MRoPE interleaved in draft, sliding-window attention layers, clip_mlp_output, zero-centered gamma - v13 dflash.cpp has NONE of these (grep-verified); these are qwen4-native architectural features the DMTP draft inherits",
+  "missing_in_driver": "two-stage orchestration (native MTP pass for T1+h_MTP THEN dflash block draft), consecutive mask layout, dual-anchor conditioning, residual injection into T1 embedding, capture of h_MTP hidden state from the blk40 MTP pass - none exist in any speculative impl",
+  "existing_reusable": "draft-dflash2 lattice/selector/block machinery (dmTP draft IS dflash2-derived), extraction framework, integrated blk40 MTP (has BOTH T1 logits and h_nextn hidden rows - the required raw materials exist in-tree), qwen4exp hc machinery as reference implementation for draft hc",
+  "upstream_status": "ggml-org master has ZERO dmtp matches (verified); no public llama.cpp fork with draft-dmtp found in bounded search - xsxun README implies one exists (conversion was validated on SOME build, likely GB10 fork croll83/llama.cpp-dgx lineage or private); recommend direct check of croll83/llama.cpp-dgx and bunn-llama-cpp forks before implementing from scratch"
+ },
+ "patch_surface_estimate": {
+  "draft_arch_extensions": "400-800 lines in dflash.cpp (hc machinery ported from qwen4exp reference, output gate, mrope wiring, swa) - mostly mechanical porting of patterns that exist elsewhere in-tree but real surface",
+  "driver": "300-500 lines new draft-dmtp impl (two-stage orchestration, mask layout, residual injection, h_MTP plumbing through ctx_other)",
+  "extraction_alignment": "small but exactness-critical: verify hc_stream_mean == post_next_hc_mix expectation, layer [0,10,20,30,39] taps",
+  "total": "800-1500 lines + validation - NOT a small patch; 1-2 sessions of careful work with owner-shape validation"
+ },
+ "economics_analysis": {
+  "positive": "acceptance evidence is dramatically better than plain DFlash2 (5.05 vs 4.38 vs 2.94); T1-from-MTP explains position-0 strength; block8 verify = 9 tokens/step = 5 microbatches at ub2 vs 1 nospec",
+  "breakeven_arithmetic": "meanlen 5.05 at width8: ~5 tokens per verify step costing ~5 ub2-microbatches vs 5 nospec steps costing 5 microbatches - KERNEL-TIME roughly breakeven, BUT: draft cost (5-layer 359M model per block) + MTP T1 pass + SSD expert-union bytes for width-9 verification positions. the SSD byte economics are again the decisive term: union across 9 positions per layer per step amortized over ~5 accepted = ~1.8 positions-equivalent per accepted - potentially BETTER than nospec (1.0) by only 1.8x worst-case, or better than 1 if union overlaps. unlike width1-MTP (structurally negative), DMTP at meanlen 5 plausibly turns byte-positive IF acceptance holds on owner-domain traffic. uncertain but this is the first speculative configuration with credible positive economics",
+  "synergy": "T1 reuses integrated blk40 MTP already resident - its cost partially amortizes"
+ },
+ "blockers": "no HARD blocker identified: all raw materials exist in-tree (integrated MTP hidden rows, extraction framework, dflash2 machinery, hc reference). the blocker is patch SIZE and validation burden, plus one exactness-critical unknown (extraction tap semantics) and possible GGUF metadata extensions needing loader support (hc/gate/mrope keys in dflash metadata)",
+ "recommendation": "proceed in stages: (1) obtain/inspect actual GGUF metadata+tensor list once local - final exact gap list; (2) check croll83/bunn forks for existing draft-dmtp before writing from scratch; (3) if implementing, land draft-arch extensions first with a tensor-unit-test, then driver; validate acceptance on math before any owner-shape claims. this is the first speculative lane worth the investment IF the acceptance evidence reproduces on denseC"
+}
