@@ -1,0 +1,104 @@
+# Owner/ChatGPT/KaroX denseC integrated-MTP diagnostic A/B — handoff addendum DRAFT (static, hash-stamped)
+
+Status: DRAFT addendum for coordinator integration, not yet an owner instruction. This is a diagnostic arm AFTER the primary noNextn/fallback A/B, not a replacement baseline. Preserve the immutable fallback release `boom-final-20261212-c` and `E:\Qwen4-Boom-Today.cmd` unchanged. Do not overwrite existing model/runtime files. Linux/T4 evidence is diagnostic only, not RX570 proof.
+
+## Exact artifact
+
+Release: `boom-densec-joint-20261213`
+
+Model: `Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf` assembled from `.part01`..`.part13`
+
+- model sha256: `57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471`
+- model bytes: `19,200,874,912`
+- mmproj: `mmproj-Qwen4-35B-A3B-Q8_0.gguf`, size `614,194,528`, sha256 `c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21`
+- package total with mmproj: `19,815,069,440B` (`184,930,560B` under the 20e9 cap)
+- manifest asset: `manifest.json`, sha256 `15e54802bd01a16a341180ca546536280c017095d7255b8c940f3c90d2b328ac`
+
+Download into a SEPARATE directory (do not reuse/overwrite the noNextn directory):
+
+```powershell
+cd E:\qwen4-boom-assistant\repo
+powershell -ExecutionPolicy Bypass -File .\download.ps1 `
+  -WeightsRoot E:\qwen4-boom-integrated-mtp-models `
+  -ReleaseTag boom-densec-joint-20261213 `
+  -ManifestAssetName manifest.json `
+  -ManifestSha256 15e54802bd01a16a341180ca546536280c017095d7255b8c940f3c90d2b328ac
+```
+
+Expected model path: `E:\qwen4-boom-integrated-mtp-models\Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf`. The script verifies every part and the assembled file; if it reports a missing asset, the release upload is incomplete — do not substitute another model.
+
+## Runtime and environment
+
+Same v13 build as the primary handoff (build instructions unchanged; do not rebuild if already built).
+
+Set in the same PowerShell before benchmark commands (the benchmark script does NOT set these itself):
+
+```powershell
+$env:GGML_VK_BATCH_INVARIANT_MM='1'
+$env:GGML_VK_FORCE_MUL_MAT_VEC_ID='1'
+$env:GGML_VK_FA_FIXED_SPLIT_K='4'
+$env:LLAMA_BOOM_EXPERT_STREAM_PIPELINE='1'
+$env:LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ='1'
+$env:LLAMA_SERVER_SPEC_ADAPTIVE='0'
+$env:LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH='1'
+```
+
+Exact-semantics notes verified against canonical source:
+
+- `LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH=1` is REQUIRED for integrated draft-mtp nmax1 at b2/ub2: verification width 2 per sequence exactly fills microbatch 2, and the strict rollback inequality would otherwise reject the split. The relaxation is exactness-safe (whole trailing run still inside one ubatch). Without this env the server fails to run this shape. It is not needed for pure nospec runs.
+- `LLAMA_SERVER_SPEC_ADAPTIVE='0'` is REQUIRED for fixed-width measurement; adaptive is ON by default and would silently vary width.
+- `LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM` is NOT needed for this arm: it applies only to EXTERNAL sidecar draft models. Integrated blk40 MTP is inside the target model. Setting it is a harmless no-op here.
+- The benchmark script itself sets `LLAMA_BOOM_STREAM_EXPERTS=1`, `LLAMA_BOOM_IO_FAIL_CLOSED=1`, `LLAMA_BOOM_IO_MAX_BPS`, `LLAMA_BOOM_IO_STAGE_BYTES`, `LLAMA_BOOM_IO_RATE_LEDGER` — do not set or override these manually.
+
+## Stage 1 — cache1024 MTP vs nospec baseline (run first, both arms)
+
+Bounded: 3 prompts x 1 repeat x 64 tokens, `--io-max-bps 800000000`, timeout 420s. Run MTP arm and the nospec control on the SAME integrated model back-to-back. Use DISTINCT ports per invocation (stale-server guard: before each run verify no llama-server.exe is still running, e.g. `Get-Process llama-server -ErrorAction SilentlyContinue` must be empty; a leftover server can silently serve the wrong measurement because /health does not identify the model).
+
+MTP arm:
+
+```powershell
+New-Item -ItemType Directory -Force E:\qwen4-boom-assistant\mtp-ab | Out-Null
+python .\runtime\boom_final\tools\windows_server_benchmark.py `
+  --server-exe E:\qwen4-boom-llama.cpp-build-v13\bin\Release\llama-server.exe `
+  --model E:\qwen4-boom-integrated-mtp-models\Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf `
+  --output E:\qwen4-boom-assistant\mtp-ab\mtp_cache1024_800.json `
+  --port 9973 --threads 4 --affinity 0,1,2,3 --context 512 `
+  --max-tokens 64 --repeats 1 --gpu-layers 99 `
+  --moe-cache-mib 1024 --moe-cache-cpu-share 0.0 `
+  --load-mode dio --stream-experts --batch 2 --micro-batch 2 `
+  --cache-type-k q8_0 --cache-type-v f16 `
+  --io-max-bps 800000000 --io-stage-bytes 8388608 `
+  --io-rate-ledger E:\qwen4-boom-assistant\mtp-ab\mtp_cache1024_800.io.json `
+  --request-timeout 420 `
+  --extra-server-arg=--spec-type --extra-server-arg=draft-mtp `
+  --extra-server-arg=--spec-draft-n-max --extra-server-arg=1 `
+  --extra-server-arg=--spec-draft-n-min --extra-server-arg=1 `
+  --extra-server-arg=--spec-draft-p-min --extra-server-arg=0.5
+```
+
+nospec control (same model, same everything, NO spec args, port 9974): identical command minus the five `--extra-server-arg` pairs, `--output ...\nospec_cache1024_800.json`, `--io-rate-ledger ...\nospec_cache1024_800.io.json`, `--port 9974`.
+
+Expectation framing: cache1024 MTP is an exactness/diagnostic control, NOT a reliable speed signal either way - one-repeat Linux/T4 owner-shape probes at pmin0.5 (~0.988x) and pmin0 (~1.061x) are mutually sign-inconsistent with identical process-read byte profiles, i.e. noise-prone. First clearly positive repeated T4 point was cache3072. Do not discard the arm on cache1024 speed alone; DO discard on any inexact output or guard violation.
+
+## Stage 2 — cache2048 (only after stage-1 memory/headroom is measured clean)
+
+Same pair, `--moe-cache-mib 2048`, output filenames `*_cache2048_800.json`, ports 9975/9976. Gate: run only if cache1024 process VRAM measurement leaves clear headroom; projection rule: each MiB of cache adds exactly 1MiB device-resident capacity per model, apply per-model from the measured cache1024 value.
+
+## Stage 3 — cache3584/4096 OPTIONAL diagnostics
+
+Only if measured VRAM headroom permits AND the vision requirement is decided first:
+
+- Text-only cache3584/4096 may proceed if projected VRAM stays comfortably below 6GiB with margin for driver variance.
+- If vision will be used: integrated MTP with normal GPU mmproj offload exceeded the cap at cache4096 on Linux/T4 (6294MiB) but fit cache3072 (5252MiB) and cache3584 (5765MiB). Do not attempt vision-inclusive cache4096 on the owner machine except as a deliberate memory-tradeoff experiment with `--extra-server-arg=--no-mmproj-offload`, which trades VRAM for RAM (VmHWM 1.843GB single-image, 2.574GB repeated six-image on T4 — violates strict 2GiB RAM). Never as first run.
+- 1.4GB/s pacing arm: after the 800MB/s pair at a given cache size completes within guards, the same pair may be repeated with `--io-max-bps 1400000000` and distinct filenames. Do not run unbounded jobs.
+
+## Hard rules
+
+- nmax1 ONLY. nmax2 is impossible at ub2 (verification width exceeds microbatch) and was weaker at ub4. pmin 0.5 only; pmin 0.8 fail-closed, pmin0 is the reference not the candidate.
+- Count only final accepted completion tokens; rejected drafts are not output.
+- Exactness gate: token/content hashes of MTP arm must match nospec control exactly per prompt. Any mismatch = stop and report, do not tune.
+- Stop conditions: guard trip, process VRAM materially above projection, broken generation, physical disk pacing above cap, or any leftover-server suspicion.
+
+## What owner/ChatGPT/KaroX should report per run
+
+From each benchmark JSON + ledger: accepted end-to-end tok/s and server decode tok/s, exact output token/content hash per prompt, RSS/private bytes peak, GPU dedicated bytes peak, process read bytes and physical disk bytes per output token, startup seconds, the exact command line, ports used, confirmation that no stale server was running, and whether the run completed within timeout. Plus the decision inputs: cache size, pacing, MTP vs nospec pairing.
