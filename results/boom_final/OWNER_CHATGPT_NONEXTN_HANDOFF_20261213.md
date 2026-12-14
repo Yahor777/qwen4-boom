@@ -196,7 +196,27 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
   --request-timeout 420
 ```
 
-Important limitation: the command above only measures **mmproj-load memory**. `windows_server_benchmark.py` sends text-only prompts and has no image/mtmd codepath, so it never performs vision encode. Do not interpret a passing run as proof that owner vision fits or works; the `5787MiB` figure came from a separate Linux/T4 probe that actually submitted an image. A separate image-capable owner probe is required before claiming owner vision memory/functionality.
+Important limitation: the command above only measures **mmproj-load memory**. `windows_server_benchmark.py` sends text-only prompts and has no image/mtmd codepath, so it never performs vision encode. Do not interpret a passing run as proof that owner vision fits or works; the `5787MiB` figure came from a separate Linux/T4 probe that actually submitted an image.
+
+For actual bounded vision encode/memory validation, run this separate probe only after the mmproj-load command passes. It uses the tracked blue test image, requires the answer to contain `blue`, and is bounded to one image plus 64 output tokens:
+
+```powershell
+python .\runtime\boom_final\tools\windows_simple_vision_probe.py `
+  --server-exe E:\qwen4-boom-llama.cpp-build-v13\bin\Release\llama-server.exe `
+  --model E:\qwen4-boom-nonextn-models\Qwen4-Boom-denseC-splithead-noNextn.gguf `
+  --mmproj E:\qwen4-boom-nonextn-models\mmproj-Qwen4-35B-A3B-Q8_0.gguf `
+  --image .\results\boom_final\vision-test.png `
+  --expect-substring blue `
+  --output E:\qwen4-boom-assistant\nonextn-ab\candidate_cache3584_visionprobe_800.json `
+  --port 9981 --threads 4 --affinity 0,1,2,3 --context 1024 `
+  --max-tokens 64 --moe-cache-mib 3584 --moe-cache-cpu-share 0.0 `
+  --batch 2 --micro-batch 2 --cache-type-k q8_0 --cache-type-v f16 `
+  --io-max-bps 800000000 --io-stage-bytes 8388608 `
+  --io-rate-ledger E:\qwen4-boom-assistant\nonextn-ab\candidate_cache3584_visionprobe_800.io.json `
+  --request-timeout 300
+```
+
+Linux/T4 validation of this exact harness passed with correct blue-image content and peak process GPU memory `6,068,109,312B` (`5787MiB`), matching the earlier simple vision memory point. This is still not RX570 proof.
 
 2. cache4096 text-only profile: **do not add mmproj**. Linux/T4 cache4096 nospec text used `5644MiB` process VRAM in the repeat probe. Do not use GPU-mmproj cache4096 as a vision profile: even noNextn/nospec measured `6298MiB` with q8 mmproj and `6161MiB` with diagnostic q3 mmproj, both over the6GiB gate.
 
