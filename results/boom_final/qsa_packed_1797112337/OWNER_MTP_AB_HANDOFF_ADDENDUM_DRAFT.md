@@ -81,7 +81,7 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
 
 nospec control (same model, same everything, NO spec args, port 9974): identical command minus the six `--extra-server-arg` pairs, `--output ...\nospec_cache1024_800.json`, `--io-rate-ledger ...\nospec_cache1024_800.io.json`, `--port 9974`.
 
-Expectation framing: cache1024 MTP is an exactness/diagnostic control, NOT a reliable speed signal either way - one-repeat Linux/T4 owner-shape probes at pmin0.5 (~0.988x) and pmin0 (~1.061x) are mutually sign-inconsistent with identical process-read byte profiles, i.e. noise-prone. First clearly positive repeated T4 point was cache3072. Do not discard the arm on cache1024 speed alone; DO discard on any inexact output or guard violation.
+Expectation framing: cache1024 MTP is an exactness/diagnostic control ONLY, not a reliable speed signal either way - one-repeat probes were sign-inconsistent noise. Corrected low-perturbation v13 repeated-measurement evidence (PR65 INTEGRATED_MTP_REPEAT_STABILITY.json sha256 78a7474139137e02dadca5597964ad1253f55bb4cc10bf4ddc018a3be7ab9b2e): cache3584 nmax1/pmin0.5 is noise/NEUTRAL (paired decode ratio 1.000164, end-to-end 0.975995) and must not be presented as an expected speed win; cache4096 is a repeatable UNPACED TEXT-ONLY positive (paired decode ratio 1.126798, end-to-end 1.097137) that still requires paced owner proof. Critical caveat at every cache size: process-read bytes per accepted token INCREASE with MTP (ratio 1.039-1.044, all rows >1) - MTP trades more disk traffic for speed, which matters under the strict byte-per-token contract. Exact token/content hashes matched in all rows. Do not discard the arm on cache1024 speed alone; DO discard on any inexact output or guard violation.
 
 ## Stage 2 — cache2048 (only after stage-1 memory/headroom is measured clean)
 
@@ -91,8 +91,9 @@ Same pair, `--moe-cache-mib 2048`, output filenames `*_cache2048_800.json`, port
 
 Only if measured VRAM headroom permits AND the vision requirement is decided first:
 
+- Evidence expectations per cache size (corrected low-perturbation v13 repeats): cache3584 MTP is noise/neutral on speed - run it only as a memory-scaling data point, not expecting a win. cache4096 MTP is the only repeatable positive so far and it is UNPACED and TEXT-ONLY: owner proof requires the paced (800MB/s then optionally 1.4GB/s) run at owner memory shape, and the byte increase (process-read bytes per accepted token ratio ~1.039-1.044) must be reported, not just speed.
 - Text-only cache3584/4096 may proceed if projected VRAM stays comfortably below 6GiB with margin for driver variance.
-- If vision will be used: integrated MTP with normal GPU mmproj offload exceeded the cap at cache4096 on Linux/T4 (6294MiB) but fit cache3072 (5252MiB) and cache3584 (5765MiB). Do not attempt vision-inclusive cache4096 on the owner machine except as a deliberate memory-tradeoff experiment with `--extra-server-arg=--no-mmproj-offload`, which trades VRAM for RAM (VmHWM 1.843GB single-image, 2.574GB repeated six-image on T4 — violates strict 2GiB RAM). Never as first run.
+- Vision memory classification: stripping NextN does NOT make GPU-mmproj cache4096 vision fit - denseC-noNextn nospec cache4096 simple vision still measured 6298MiB, over cap. Integrated MTP with normal GPU mmproj offload likewise exceeded the cap at cache4096 (6294MiB) but fit cache3072 (5252MiB) and cache3584 (5765MiB). Do not attempt vision-inclusive cache4096 on the owner machine except as a deliberate memory-tradeoff experiment with `--extra-server-arg=--no-mmproj-offload`, which trades VRAM for RAM (VmHWM 1.843GB single-image, 2.574GB repeated six-image on T4 — violates strict 2GiB RAM). Never as first run.
 - 1.4GB/s pacing arm: after the 800MB/s pair at a given cache size completes within guards, the same pair may be repeated with `--io-max-bps 1400000000` and distinct filenames. Do not run unbounded jobs.
 
 ## Warmup semantics
