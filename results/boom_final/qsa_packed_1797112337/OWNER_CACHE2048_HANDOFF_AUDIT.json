@@ -33,5 +33,14 @@
    "severity": "clarification"
   }
  ],
- "overall": "handoff is technically sound and internally consistent EXCEPT one blocking verification item B1 (expert stream stage env) that can make-or-break startup; everything else correct or minor. arithmetic, syntax, manifest, guard design all PASS"
+ "overall": "handoff technically sound and internally consistent. B1 CLOSED as false alarm after source-semantics verification (per-tensor nb[2], not pair total). remaining items nonblocking only: N1 port reuse, N2 affinity enumeration, N3 per-model projection clarification. arithmetic, syntax, manifest, guard design all PASS",
+ "b1_resolution": {
+  "status": "CLOSED - false alarm, coordinator arithmetic verified against source semantics",
+  "verification": "llama-moe-cache.cpp:568-580 confirmed: max_expert_bytes = max over streamed tensors of t->nb[2], i.e. bytes per SINGLE-expert slice within ONE tensor - not a gate/up+down pair total. streaming jobs read per-tensor contiguous expert ranges (bytes = n_experts*expert_size with expert_size = w->nb[2], lines 1292-1300). coordinator per-tensor arithmetic correct for q3_K layout: gate_up slice 901,120B and down slice 450,560B both < 1,048,576B default stage; 1,351,680B pair total irrelevant",
+  "residual_notes": [
+   "margin is thin for gate_up: 901,120/1,048,576 = 86% of stage - any future expert variant exceeding ~4.09bpw at 2048-wide rows (or wider expert rows) would cross 1MiB; the startup fail-closed check makes this a loud startup error rather than silent corruption, so risk is operational not correctness",
+   "exact nb[2] values are artifact-side (artifact absent on audit VM); coordinator arithmetic accepted as artifact-verified. recommend one-line startup log of max_expert_bytes/stage in owner run for the record"
+  ],
+  "audit_conclusion_update": "handoff env list is correct as written; no stage-bytes env needed for current production tensors"
+ }
 }
