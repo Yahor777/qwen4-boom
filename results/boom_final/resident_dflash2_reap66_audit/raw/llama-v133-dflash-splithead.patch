@@ -1,0 +1,19 @@
+--- a/src/models/dflash.cpp
++++ b/src/models/dflash.cpp
+@@ -557,8 +557,14 @@
+ }
+ 
+ ggml_tensor * llama_model_dflash::graph_base::build_logits(ggml_tensor * cur) {
+-    auto * output = get_lm_head(*this, model);
+-    cur = build_lora_mm(output, cur);
++    const auto * model_other = cparams.ctx_other ? llama_get_model(cparams.ctx_other) : nullptr;
++    if (model.output == nullptr && model_other != nullptr && model_other->output == nullptr &&
++            model_other->output_hi != nullptr && model_other->output_lo != nullptr) {
++        cur = ggml_concat(ctx0, build_lora_mm(model_other->output_hi, cur), build_lora_mm(model_other->output_lo, cur), 0);
++    } else {
++        auto * output = get_lm_head(*this, model);
++        cur = build_lora_mm(output, cur);
++    }
+ 
+     // a padded lm head (e.g. shared from the target): drop the rows past the vocabulary
+     if (!model.d2t && cur->ne[0] > (int64_t) model.vocab.n_tokens()) {

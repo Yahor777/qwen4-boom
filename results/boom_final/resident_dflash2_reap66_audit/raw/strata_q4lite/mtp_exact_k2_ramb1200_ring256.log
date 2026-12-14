@@ -1,0 +1,56 @@
+q4lite nv: STRATA_NV_Q4/STRATA_BW_Q4=1 active (EXACT mode) on device 0: NVIDIA Turing RTX 20 / T4 (Tesla T4, sm_75, 40 SMs, 14.6 GiB, L2 4 MiB, pin 0 MiB, tc80=0, wave=80 CTAs)
+strata-q4-lite: note: VRAM reserve 1000 -> 1219 MiB for the MTP drafter (prefill chunk 512, context 8192, 1 slot)
+model Qwen4-35B-A3B-Compact tier compact format strata_v1.2 geometry q4_lite, 894 trunk tensors
+vram cap: the card is held to 6144 MiB (ballast 8396 MiB)
+PLE table IQ4_NL: 160003086 rows
+q4lite: mixers state arena 234.5 MiB for 1 slot(s)
+q4lite tier: slab size classes (bytes: on the card / all): 720896: 75 / 6560; 868352: 897 / 2576; 1392640: 537 / 784; 1654784: 133 / 320;
+q4lite tier: 7752 experts (75.7 %) stay in the model file (RAM budget 1200 MiB): read through a pinned ring of 256 slots when a layer selects them
+q4lite tier: 1718 of 8189 MiB of experts on the card (16.0 % of the experts), the rest in pinned RAM; floor 1122 MiB, 2.3 s
+experts: 1642 in VRAM (1.68 GiB), 8598 in pinned host memory (6.32 GiB), ranked by STRP profile; card free before 2.77 GiB (elastic)
+kv: 0.14 of 0.14 GiB mapped under 50 pools (virtual, grows with the context)
+tier: 859 of 4095 chunks of experts on the card (16.0 % of the experts), 0 chunks given to the KV, 0 taken back; SSD tier: 0 layer calls, 0 ring hits, 0 reads (0.00 GiB), 0.00 s waiting
+q4lite: trunk 2.59 GiB, experts 8.00 GiB, 40 layers, load 1.2 s, packed S8 copies 0.00 GiB
+MTP: weights 203.4 MiB (fp32), experts 254 MiB, scratch + KV 251 MiB, load 0.8 s
+prompt 0 (33 tokens): prefill 0.97 s; plain decode 48 tokens 6.46 s (7.27 tok/s)
+  spec K=2: 48 tokens, 17 rounds (2.76 tok/round), decode 5.04 s (9.33 tok/s; verify 287.9 ms/round, mtp 8.4 ms/round, launch 0.0 ms/round), prefill+mtp 0.94 s -> IDENTICAL
+  acceptance per step: step1 1.000 (17/17) step2 0.824 (14/17)
+prompt 1 (19 tokens): prefill 0.73 s; plain decode 48 tokens 6.52 s (7.21 tok/s)
+  spec K=2: 48 tokens, 20 rounds (2.35 tok/round), decode 5.97 s (7.87 tok/s; verify 290.3 ms/round, mtp 8.2 ms/round, launch 0.0 ms/round), prefill+mtp 0.73 s -> IDENTICAL
+  acceptance per step: step1 0.850 (17/20) step2 0.647 (11/17)
+prompt 2 (12 tokens): prefill 0.73 s; plain decode 48 tokens 5.91 s (7.95 tok/s)
+  spec K=2: 48 tokens, 19 rounds (2.47 tok/round), decode 5.16 s (9.10 tok/s; verify 263.5 ms/round, mtp 8.3 ms/round, launch 0.0 ms/round), prefill+mtp 0.69 s -> IDENTICAL
+  acceptance per step: step1 1.000 (19/19) step2 0.526 (10/19)
+prompt 3 (21 tokens): prefill 0.62 s; plain decode 48 tokens 5.63 s (8.34 tok/s)
+  spec K=2: 48 tokens, 32 rounds (1.47 tok/round), decode 8.56 s (5.49 tok/s; verify 259.5 ms/round, mtp 8.1 ms/round, launch 0.0 ms/round), prefill+mtp 0.62 s -> DIFFERENT (first difference at token 20: plain 151784, spec 188967)
+  acceptance per step: step1 0.406 (13/32) step2 0.231 (3/13)
+prompt 4 (19 tokens): prefill 0.70 s; plain decode 48 tokens 5.44 s (8.63 tok/s)
+  spec K=2: 48 tokens, 20 rounds (2.35 tok/round), decode 5.01 s (9.39 tok/s; verify 242.1 ms/round, mtp 8.2 ms/round, launch 0.0 ms/round), prefill+mtp 0.70 s -> IDENTICAL
+  acceptance per step: step1 0.850 (17/20) step2 0.647 (11/17)
+SUMMARY: 4 / 5 prompts identical; plain 7.84 tok/s, spec K=2 7.90 tok/s (x1.01); 2.18 tokens/round; acceptance per step: step1 0.769 step2 0.590
+usage tracking: 11 rounds, 704 swaps, 35.0 % of the routed experts were on the card (first round 30.8 %, now 45.8 %)
+tier: 859 of 4095 chunks of experts on the card (16.0 % of the experts), 0 chunks given to the KV, 0 taken back; SSD tier: 14120 layer calls, 14564 ring hits, 83132 reads (62.55 GiB), 60.89 s waiting
+Command exited with non-zero status 3
+	Command being timed: "env LD_LIBRARY_PATH=/home/ubuntu/sprint-speed-audit/strata-run/engine/x STRATA_BW_Q4=1 STRATA_BW_Q4_EXACT=1 /home/ubuntu/sprint-speed-audit/strata-run/engine/x/strata-q4-lite --model /home/ubuntu/sprint-speed-audit/strata-run/models/Qwen4-35B-A3B-Compact.strata --ple-gguf /home/ubuntu/sprint-speed-audit/strata-run/models/Qwen4-35B-A3B-PLE-Q4.gguf --vram-cap-mib 6144 --ple-io direct --kv int8 --max-ctx 8192 --usage-profile off --ram-budget-mib 1200 --embed-host off --ring-slots 256 --mtp /home/ubuntu/sprint-speed-audit/strata-run/models/Qwen4-35B-A3B-MTP.strata --spec 2 --prompts /home/ubuntu/sprint-speed-audit/strata-run/prompts.txt --gen 48"
+	User time (seconds): 38.76
+	System time (seconds): 10.78
+	Percent of CPU this job got: 68%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:12.63
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2494616
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 631266
+	Voluntary context switches: 270351
+	Involuntary context switches: 147
+	Swaps: 0
+	File system inputs: 131226208
+	File system outputs: 48
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 3

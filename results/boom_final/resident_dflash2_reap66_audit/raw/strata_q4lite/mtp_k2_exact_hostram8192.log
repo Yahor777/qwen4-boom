@@ -1,0 +1,54 @@
+q4lite nv: STRATA_NV_Q4/STRATA_BW_Q4=1 active (EXACT mode) on device 0: NVIDIA Turing RTX 20 / T4 (Tesla T4, sm_75, 40 SMs, 14.6 GiB, L2 4 MiB, pin 0 MiB, tc80=0, wave=80 CTAs)
+strata-q4-lite: note: VRAM reserve 1000 -> 1219 MiB for the MTP drafter (prefill chunk 512, context 8192, 1 slot)
+model Qwen4-35B-A3B-Compact tier compact format strata_v1.2 geometry q4_lite, 894 trunk tensors
+vram cap: the card is held to 6144 MiB (ballast 8397 MiB)
+PLE table IQ4_NL: 160003086 rows
+q4lite: mixers state arena 234.5 MiB for 1 slot(s)
+q4lite tier: slab size classes (bytes: on the card / all): 720896: 75 / 6560; 868352: 897 / 2576; 1392640: 537 / 784; 1654784: 133 / 320;
+q4lite tier: 1718 of 8189 MiB of experts on the card (16.0 % of the experts), the rest in pinned RAM; floor 1122 MiB, 10.0 s
+experts: 1642 in VRAM (1.68 GiB), 8598 in pinned host memory (6.32 GiB), ranked by STRP profile; card free before 2.77 GiB (elastic)
+kv: 0.14 of 0.14 GiB mapped under 50 pools (virtual, grows with the context)
+tier: 859 of 4095 chunks of experts on the card (16.0 % of the experts), 0 chunks given to the KV, 0 taken back
+q4lite: trunk 2.59 GiB, experts 8.00 GiB, 40 layers, load 1.3 s, packed S8 copies 0.00 GiB
+MTP: weights 203.4 MiB (fp32), experts 254 MiB, scratch + KV 251 MiB, load 0.8 s
+prompt 0 (33 tokens): prefill 0.64 s; plain decode 48 tokens 2.79 s (16.86 tok/s)
+  spec K=2: 48 tokens, 16 rounds (2.94 tok/round), decode 2.47 s (19.00 tok/s; verify 147.7 ms/round, mtp 0.0 ms/round, launch 0.0 ms/round), prefill+mtp 0.58 s -> IDENTICAL
+  acceptance per step: step1 1.000 (16/16) step2 0.812 (13/16)
+prompt 1 (19 tokens): prefill 0.44 s; plain decode 48 tokens 2.75 s (17.08 tok/s)
+  spec K=2: 48 tokens, 19 rounds (2.47 tok/round), decode 2.83 s (16.60 tok/s; verify 143.6 ms/round, mtp 0.0 ms/round, launch 0.0 ms/round), prefill+mtp 0.44 s -> IDENTICAL
+  acceptance per step: step1 0.842 (16/19) step2 0.625 (10/16)
+prompt 2 (12 tokens): prefill 0.51 s; plain decode 48 tokens 2.60 s (18.05 tok/s)
+  spec K=2: 48 tokens, 18 rounds (2.61 tok/round), decode 2.34 s (20.07 tok/s; verify 125.1 ms/round, mtp 0.0 ms/round, launch 0.0 ms/round), prefill+mtp 0.45 s -> IDENTICAL
+  acceptance per step: step1 1.000 (18/18) step2 0.500 (9/18)
+prompt 3 (21 tokens): prefill 0.40 s; plain decode 48 tokens 2.76 s (17.03 tok/s)
+  spec K=2: 48 tokens, 31 rounds (1.52 tok/round), decode 4.10 s (11.46 tok/s; verify 128.3 ms/round, mtp 0.0 ms/round, launch 0.0 ms/round), prefill+mtp 0.40 s -> IDENTICAL
+  acceptance per step: step1 0.355 (11/31) step2 0.273 (3/11)
+prompt 4 (19 tokens): prefill 0.42 s; plain decode 48 tokens 2.48 s (18.94 tok/s)
+  spec K=2: 48 tokens, 19 rounds (2.47 tok/round), decode 2.61 s (17.98 tok/s; verify 132.7 ms/round, mtp 0.0 ms/round, launch 0.0 ms/round), prefill+mtp 0.42 s -> IDENTICAL
+  acceptance per step: step1 0.842 (16/19) step2 0.625 (10/16)
+SUMMARY: 5 / 5 prompts identical; plain 17.56 tok/s, spec K=2 16.36 tok/s (x0.93); 2.28 tokens/round; acceptance per step: step1 0.748 step2 0.584
+usage tracking: 11 rounds, 704 swaps, 40.5 % of the routed experts were on the card (first round 30.8 %, now 45.8 %)
+drive reads of experts: 0 (every expert was in VRAM or pinned RAM)
+	Command being timed: "env LD_LIBRARY_PATH=/home/ubuntu/sprint-speed-audit/strata-run/engine/x STRATA_BW_Q4=1 STRATA_BW_Q4_EXACT=1 /home/ubuntu/sprint-speed-audit/strata-run/engine/x/strata-q4-lite --model /home/ubuntu/sprint-speed-audit/strata-run/models/Qwen4-35B-A3B-Compact.strata --ple-gguf /home/ubuntu/sprint-speed-audit/strata-run/models/Qwen4-35B-A3B-PLE-Q4.gguf --vram-cap-mib 6144 --ple-io direct --kv int8 --max-ctx 8192 --usage-profile off --ram-budget-mib 8192 --embed-host off --mtp /home/ubuntu/sprint-speed-audit/strata-run/models/Qwen4-35B-A3B-MTP.strata --spec 2 --prompts /home/ubuntu/sprint-speed-audit/strata-run/prompts.txt --gen 48"
+	User time (seconds): 35.19
+	System time (seconds): 11.74
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:46.68
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7894420
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1981276
+	Voluntary context switches: 16751
+	Involuntary context switches: 200
+	Swaps: 0
+	File system inputs: 46456
+	File system outputs: 48
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

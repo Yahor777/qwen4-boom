@@ -171,6 +171,9 @@ def run_arm(args, arm, port):
     env.update(CPU_REFERENCE_COMPATIBLE_ENV)
     if args.exact_controls:
         env.update(EXACT_ENV)
+    env["LLAMA_SERVER_SPEC_ADAPTIVE"] = str(args.spec_adaptive)
+    if args.grouped_exact:
+        env["GGML_VK_BATCH_INVARIANT_MM_GROUPED"] = "1"
     cmd = [args.server, "-m", args.model, "--host", "127.0.0.1", "--port", str(port),
            "-c", str(args.context), "-b", str(args.batch), "-ub", str(args.ubatch),
            "-ngl", "all", "-t", str(args.threads), "--lazy-mode", "on", "--load-mode", "dio",
@@ -179,9 +182,11 @@ def run_arm(args, arm, port):
     if arm["nmax"] is not None:
         if args.draft:
             cmd += ["-md", args.draft]
-        cmd += ["--spec-draft-ngl", "all", "--spec-type", "draft-mtp",
+        cmd += ["--spec-draft-ngl", "all", "--spec-type", args.spec_type,
                 "--spec-draft-n-max", str(arm["nmax"]), "--spec-draft-n-min", str(args.nmin),
                 "--spec-draft-p-min", str(arm["pmin"])]
+        if args.spec_draft_sampling:
+            cmd += ["--spec-draft-sampling", args.spec_draft_sampling]
     cmd += list(args.extra_server_arg or [])
     log_path = Path(args.outdir) / f"{arm['label']}.server.log"
     ledger_path = Path(args.outdir) / f"{arm['label']}.ledger.json"
@@ -212,7 +217,7 @@ def run_arm(args, arm, port):
                 m0 = metrics(port)
                 t0 = time.perf_counter()
                 body = post(port, {
-                    "prompt": prompt, "n_predict": args.n_predict, "temperature": 0, "top_k": 1,
+                    "prompt": prompt, "n_predict": args.n_predict, "temperature": args.temperature, "top_k": args.top_k, "top_p": args.top_p,
                     "seed": args.seed + 100 * rep + pi, "cache_prompt": False, "return_tokens": True,
                 }, args.request_timeout)
                 wall = time.perf_counter() - t0
@@ -291,8 +296,14 @@ def main():
     ap.add_argument("--stream-stats", action="store_true", help="enable expert stream stats; set LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH=1 for low-perturbation timing without upload hashing")
     ap.add_argument("--io-trace", action="store_true", help="write binary MoE cache trace; diagnostic only")
     ap.add_argument("--nmin", type=int, default=1)
+    ap.add_argument("--spec-type", default="draft-mtp")
+    ap.add_argument("--widths", default="", help="comma-separated speculative n_max values; overrides arm-mode")
     ap.add_argument("--pmin", type=float, default=0.0)
     ap.add_argument("--seed", type=int, default=1000)
+    ap.add_argument("--temperature", type=float, default=0.0)
+    ap.add_argument("--top-k", type=int, default=1)
+    ap.add_argument("--top-p", type=float, default=1.0)
+    ap.add_argument("--spec-draft-sampling", choices=["greedy", "probabilistic"], default=None)
     ap.add_argument("--startup-timeout", type=float, default=600)
     ap.add_argument("--request-timeout", type=float, default=900)
     ap.add_argument("--quick", action="store_true", help="math-only smoke")
@@ -300,7 +311,10 @@ def main():
     ap.add_argument("--arm-mode", choices=["full", "pair-nmax2", "pair-nmax2-norep", "nmax2-only", "nmax1-only"], default="full", help="bounded arm subsets for sensitivity runs")
     ap.add_argument("--integrated-mtp", action="store_true", help="use draft-mtp against the target model without an external -md draft")
     ap.add_argument("--cases", default="math,code,ru,en", help="comma-separated prompt cases to run")
+    ap.add_argument("--prompt-repeat", type=int, default=1, help="repeat each fixed prompt text N times for long-prompt exactness controls")
     ap.add_argument("--no-exact-controls", dest="exact_controls", action="store_false")
+    ap.add_argument("--spec-adaptive", choices=["0", "1"], default="0", help="override LLAMA_SERVER_SPEC_ADAPTIVE; default preserves fixed-width controls")
+    ap.add_argument("--grouped-exact", action="store_true", help="set GGML_VK_BATCH_INVARIANT_MM_GROUPED=1 with exact controls")
     ap.add_argument("--extra-server-arg", action="append")
     args = ap.parse_args()
     Path(args.outdir).mkdir(parents=True, exist_ok=True)
@@ -311,9 +325,15 @@ def main():
         PROMPTS = PROMPTS[:1]
     wanted_cases = {x.strip() for x in args.cases.split(",") if x.strip()}
     PROMPTS = [x for x in PROMPTS if x[0] in wanted_cases]
+    if args.prompt_repeat != 1:
+        PROMPTS = [(case, "\n\n".join([prompt] * args.prompt_repeat)) for case, prompt in PROMPTS]
     if not PROMPTS:
         ap.error("no prompt cases selected")
-    if args.baseline_only:
+    if args.widths:
+        widths = [int(x) for x in args.widths.split(",") if x.strip()]
+        arms = [{"label": "nospec", "nmax": None, "pmin": 0.0}]
+        arms += [{"label": f"nmax{w}", "nmax": w, "pmin": args.pmin} for w in widths]
+    elif args.baseline_only:
         arms = [{"label": "nospec", "nmax": None, "pmin": 0.0}]
     elif args.arm_mode == "pair-nmax2":
         arms = [
@@ -362,6 +382,7 @@ def main():
             "polarislike": POLARISLIKE_ENV, "streaming": STREAMING_ENV,
             "cpu_reference_compatible": CPU_REFERENCE_COMPATIBLE_ENV,
             "exact_controls": EXACT_ENV if args.exact_controls else {},
+            "grouped_exact": bool(args.grouped_exact),
             "inherited_diagnostic_env": {k: os.environ.get(k) for k in (
                 "LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ", "LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH", "LLAMA_BOOM_EXPERT_STREAM_STAGE_BYTES", "LLAMA_BOOM_MOE_HOST_TIER_MIB", "LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH",
                 "GGML_VK_PERF_LOGGER", "GGML_VK_PERF_LOGGER_CONCURRENT", "GGML_VK_PERF_LOGGER_FREQUENCY", "LLAMA_BOOM_IO_MAX_BPS", "LLAMA_BOOM_READ_BPS",
