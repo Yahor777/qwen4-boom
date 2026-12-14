@@ -46,6 +46,14 @@
       "sha256": "83845ca1760d14ee8e32fa7e12fabc40d99d6168b5281351c595b255382137d1",
       "source": "Qwen/Qwen4-35B-A3B revision c93e56b88723044caa5fb44d752795e41f7a0cc8 sparse MTP extraction/quantization artifact from prior lane",
       "conversion_exact_audit": "/home/ubuntu/models/qwen4-mtp-converted/mtp_sparse_conversion_exact_audit.json"
+    },
+    "v134_grouped_runtime_patch": {
+      "artifact_path": "raw/runtime_patch_v134/llama-pr65-rollup-v134-dflash2attntap-splithead-groupedmm.patch",
+      "sha256": "f232f697561eab2f94d77c2c5983e7fc70e742335fee02a689ab053fc146ad37",
+      "manifest_path": "raw/runtime_patch_v134/runtime-tree-manifest-v134.json",
+      "manifest_sha256": "3c540ee6b781ebc0534b4b38fcfaadd75b42310abc3658bec1fcc430fe94b568",
+      "canonical_base": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+      "source_branch": "origin/devin/boom-final-integration-b65086"
     }
   },
   "reap66_v132_measurement": {
@@ -1567,6 +1575,32 @@
       "nospec_RssAnon": 866627584
     },
     "bytes": "warm repeat process/disk reads0 after first-pass expert coverage",
-    "decision": "best measured single-stream speculative candidate in resident degenerate-target regime; width sweep closed, no width3+; concurrency/memory strict gates remain failed"
+    "decision": "best measured single-stream speculative candidate in resident degenerate-target regime; width sweep closed, no width3+; concurrency/memory strict gates remain failed",
+    "bounded_validation": {
+      "batch_shapes": {
+        "b8_probe_sha256": "cb10afc9e2e7cb26b96d423c98c121747dc9851598211b6047a6f7ac06feb558",
+        "b32_probe_sha256": "0bf2f5682c7406b6e9a09599c9c9b9d6a1512ef5b56d2e1344adc1a10ffeab0c",
+        "exactness": "b8 exact2/2, b32 exact2/2; first48 greedy IDs match b8/b16/b32 for math/code in both nospec and width2",
+        "speed": "cold single-repeat means b8 width2 22.14 vs18.50 nospec; b32 21.62 vs18.77"
+      },
+      "repeated_long_prompt": {
+        "probe_sha256": "90638d3f02120070263f84e786340bc8ed99e027e87a9908e30b55be39eef0fe",
+        "exactness": "2/2 exact",
+        "speed": "decode mean38.84 vs26.01 accepted tok/s; repetitive prompt ideal case, not generalizable; end-to-end wall can still be prompt-dominated",
+        "memory": "process VRAM peak5587MiB, VmHWM1443602432B"
+      },
+      "seed2000": {
+        "probe_sha256": "fe1c4a0ff04efc69ec13e5b9bd8063443bf581fba01e44012bbb333114338b50",
+        "exactness": "4/4 exact math/code/RU/EN",
+        "speed": "cold single-repeat mean25.02 vs21.23; RU23.44 vs21.35, EN31.42 vs25.44",
+        "memory": "process VRAM peak5509MiB, VmHWM1647570944B"
+      },
+      "ctx131072_memory_smoke": {
+        "probe_sha256": "ee5aba2f663655f84613fdb9d5a69f15ebfec44bd861a5ddd5081589074fa3a4",
+        "exactness": "1/1 exact bounded math n8 smoke",
+        "memory": "process VRAM peak8903MiB width2 vs8183MiB nospec; strict <=6144MiB fails decisively before concurrency",
+        "speed": "not a speed result: tiny cold n8 smoke width2 7.64 vs11.61 tok/s, memory gate is the decision"
+      }
+    }
   }
 }
