@@ -37,6 +37,8 @@ REAP128 was uploaded in six verified release parts. Release manifest `manifest-r
 
 MTP download script: `download_mtp.ps1` sha256 `fbf8281a805f371a2b8ab5856b054856d0c493fdc233d558c760df9dea49d498`. Corrected MTP manifest r2 asset `qwen4-mtp-width2-diagnostic-manifest-r2.json` sha256 `796ca90f820b6685f2a561bbc85aad0d8583179be031d0ecc5a48bbea7fb7cd8`; r1 is superseded because it mislabeled decimal GB as GiB.
 
+Owner A/B comparator: `runtime/boom_final/tools/compare_server_benchmark_ab.py` sha256 `70853e9d4569b12b3edc4a94587d92c629953104011bbda5b8ba7c06ec7105d5`; it matches task/repeat rows, requires exact content hashes, and computes accepted-decode plus process/physical bytes-per-output ratios without counting draft tokens.
+
 ## 3. Runtime provenance
 
 - pinned llama.cpp: `59b716523f1ba73be12a9f0f51eb4c072b7fa523`

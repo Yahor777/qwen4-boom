@@ -189,10 +189,19 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
   --request-timeout 420
 ```
 
+After both arms finish, produce the exact-output/traffic comparison automatically:
+
+```powershell
+python .\runtime\boom_final\tools\compare_server_benchmark_ab.py `
+  --a E:\qwen4-boom-assistant\sprint-v134-ab\densec_nospec.json `
+  --b E:\qwen4-boom-assistant\sprint-v134-ab\densec_dflash2_width4.json `
+  --out E:\qwen4-boom-assistant\sprint-v134-ab\compare_ab.json
+```
+
 Decision rule:
 
-1. First compare `content_sha256` for the same task/repeat in both JSON files. They should match under greedy exact verification. If they do not, stop using speculative mode and preserve both logs.
-2. Compare `server_predicted_tps_mean` and physical/process read bytes per output token. Width4 is useful only if speed improves without making owner-bandwidth traffic worse in practice.
+1. Require `exact_content_all_matched=true` in `compare_ab.json`. If false, stop using speculative mode and preserve both benchmark JSON files plus `.server.log` files.
+2. Use the comparator `decode_after_ttft_tps` and physical/process read bytes-per-output ratios. Width4 is useful only if speed improves without making owner-bandwidth traffic worse in practice; `server_predicted_tps` is also reported as a secondary check.
 3. Do not sum parallel requests and do not count `draft_n`; only accepted output tokens count. `draft_n_accepted` is diagnostic acceptance, not output by itself.
 
 Cloud T4/Vulkan reference, not owner proof: denseC exact-control width4 was `7.90` vs `6.73` accepted decode tok/s nospec (+17.4%), exact greedy IDs 6/6, but process-read traffic worsened from about `90.8` to `110.6MB` per output token. Width7 was worse. RU is neutral/negative even with adaptive width. Ponzles Q2_KX, BF16 Radix, and OceanZ are closed.
