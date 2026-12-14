@@ -204,7 +204,7 @@ Quality/traffic boundary:
 
 - PPL `3.7598` vs REAP66 `4.8213` and unpruned `2.5151`
 - generation structurally coherent: math/code/json correct in bounded tests
-- not acceptable quality: English factual hallucination, Polish answered in Spanish/Catalan, Russian failed «Войну и мир»
+- not acceptable quality: English factual hallucination, Polish answered in Spanish/Catalan, Russian failed «Войну и мир»; bounded vision smoke 4/5 with digit7 failure
 - memory-pressure traffic: cold `79.6MB`/accepted, warm `33.3` then `22.6MB`/accepted and still falling; above the strict `14MB` budget
 - warm decode in that control improved to `13.76 tok/s`, much better than REAP66 warm `3.828 tok/s`, but traffic fails
 
@@ -283,7 +283,7 @@ FWHT4 attention K/V compression passed production-tensor e2e validation at ctx40
 
 - Native REAP128 is closed: expert-importance instability is data-scale-invariant, so do not build or test a native artifact.
 - Keep denseC-noNextn nospec as the owner-usable artifact and preserve foreign REAP128/REAP66+MTP only as experimental diagnostics.
-- If time permits, measure only the bounded adapter-transfer and Q2_K foreign-REAP128 frontier controls; neither is expected to create strict GO.
+- Adapter-transfer is closed mechanically negative (66-expert adapter shapes cannot load/transfer to the 128-expert artifact). Foreign REAP128 vision is mostly but not fully intact in a bounded 4/5 smoke. If time permits, measure only the Q2_K foreign-REAP128 frontier control; it is not expected to create strict GO.
 - Do not reopen width3+ MTP, width7 DFlash2, BF16 draft, OceanZ, ponzles, or DFlash2 concurrency. They are measured closed for this sprint.
 
 Strict release remains **NOT_GO**. The correct owner experiment now is denseC v13.4 nospec vs width4 exact-output A/B, while native REAP128 selection/recovery is resolved.

@@ -138,7 +138,7 @@ Results:
 
 - REAP66 traffic: cold decode `4.151tok/s`, read `1.514MB`/accepted; warm decode `3.828tok/s`, read `0.0MB`/accepted; VmHWM4470MB, VRAM2837MiB.
 - REAP66 quality: PPL `4.8213` vs target `2.5151`/fallback `2.5198`; generation degenerate.
-- fitted rank8 adapter scale curve: `0.0→4.8213`, `0.1→4.4824`, `0.25→4.3646` optimum, `0.5→4.3946`, `0.75→4.4870`, `1.0→4.6946`, `2.0→9.8231`. Generation still loops. Adapter explains only about 23% of MoE error; direction/base mismatch dominates.
+- fitted rank8 adapter scale curve: `0.0→4.8213`, `0.1→4.4824`, `0.25→4.3646` optimum, `0.5→4.3946`, `0.75→4.4870`, `1.0→4.6946`, `2.0→9.8231`. Generation still loops. Adapter explains only about 23% of MoE error; direction/base mismatch dominates. The adapter cannot even be evaluated on REAP128 because its 66-expert tensor shapes are incompatible and llama-cli segfaults rather than transferring.
 - foreign REAP128 artifact: PPL `3.7598`; coherent math/code/json but multilingual/factual failures. Traffic cold `79.6MB`/accepted, warm `33.3` then `22.6MB`/accepted, warm decode up to `13.76tok/s` in 4GiB cgroup shape.
 - foreign-vs-native top128 overlap only ~75%; this initially suggested base mismatch between foreign REAP selection and distilled TableFree.
 - native ranking at 4.6k tokens/layer was unstable: split-half Spearman mean `0.667` (min `0.49`), top128 half-overlap ~76%.
@@ -214,7 +214,7 @@ Closed as duplicate/negative for this sprint:
 
 1. Native REAP128 top128 selection is closed as a structural negative under the predeclared stability guard; do not build a native top128 artifact.
 2. Foreign REAP128 + official MTP width2 is measured and rejected because speculation increases expert-union traffic under partial cache residency without robust speed gain.
-3. Remaining bounded quality-lane controls are adapter-transfer to foreign REAP128 and, if time permits, a Q2_K quantization frontier point. Neither is expected to create strict GO.
+3. Adapter transfer to foreign REAP128 is closed mechanically negative: the fitted adapter is shaped for 66-expert tensors and segfaults on the 128-expert base, so no transfer is possible without retraining. Vision on foreign REAP128 with BF16 mmproj passed 4/5 bounded cases (red/blue/cat/circle correct, digit7 failed), indicating vision is mostly but not fully intact. A Q2_K foreign-REAP128 quantization frontier point is running with a 15:45 CET hard stop.
 4. Final owner handoff must update any stale hashes and incorporate these final controls.
 
 ## 10. Coordination/provenance
