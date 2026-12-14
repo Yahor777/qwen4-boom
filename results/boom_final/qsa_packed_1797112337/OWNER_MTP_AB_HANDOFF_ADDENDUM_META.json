@@ -1,55 +1,65 @@
 {
- "artifact": "OWNER_MTP_AB_HANDOFF_ADDENDUM_META.json",
- "status": "DRAFT for coordinator integration - does NOT modify the existing owner handoff",
- "addendum_file": "OWNER_MTP_AB_HANDOFF_ADDENDUM_DRAFT.md",
- "addendum_sha256": "83382370345591fa52c27b4befd504d8d95dbf24a27bb61bbc9fe2cd69361c1e",
- "static_verification": {
-  "flags_verified_against_canonical_source": [
-   "--spec-type draft-mtp (common/arg.cpp:4357 spec-type arg; draft-mtp type registered)",
-   "--spec-draft-n-max (arg.cpp:4223)",
-   "--spec-draft-n-min (arg.cpp:4233)",
-   "--spec-draft-p-min (arg.cpp:4290)",
-   "--no-mmproj-offload present in arg.cpp",
-   "all 22 windows_server_benchmark.py flags verified in prior cache2048 audit"
-  ],
-  "env_semantics": {
-   "LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH": "REQUIRED for integrated draft-mtp nmax1 at b2/ub2 - verification width 2 exactly fills microbatch 2 and strict rollback inequality otherwise rejects the split (llama-batch.cpp:729); exactness-safe per design comment; not needed for nospec",
-   "LLAMA_SERVER_SPEC_ADAPTIVE": "must be 0 - adaptive ON by default (server-context.cpp:614) would silently vary width",
-   "LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM": "NOT needed for integrated arm - applies only to EXTERNAL sidecar draft loading (streamfix patch semantics); harmless no-op here; note: env exists in the separate streamfix patch lineage, not in the v13 rollup patch itself",
-   "GGML_VK_BATCH_INVARIANT_MM/FORCE_MUL_MAT_VEC_ID/FA_FIXED_SPLIT_K": "all present in canonical v13 rollup patch (sha 3d990dee02b592f9... matches handoff prefix)",
-   "script-set envs": "STREAM_EXPERTS/IO_FAIL_CLOSED/IO_MAX_BPS/IO_STAGE_BYTES/IO_RATE_LEDGER set by benchmark script itself - owner must not override"
+  "artifact": "OWNER_MTP_AB_HANDOFF_ADDENDUM_META.json",
+  "status": "DRAFT for coordinator integration - does NOT modify the existing owner handoff",
+  "addendum_file": "OWNER_MTP_AB_HANDOFF_ADDENDUM_DRAFT.md",
+  "addendum_sha256": "cca721e80b4d16efeed4febd102dd604825b2c4102d9a801d6376b5f72107838",
+  "static_verification": {
+    "flags_verified_against_canonical_source": [
+      "--spec-type draft-mtp (common/arg.cpp:4357 spec-type arg; draft-mtp type registered)",
+      "--spec-draft-n-max (arg.cpp:4223)",
+      "--spec-draft-n-min (arg.cpp:4233)",
+      "--spec-draft-p-min (arg.cpp:4290)",
+      "--no-mmproj-offload present in arg.cpp",
+      "all 22 windows_server_benchmark.py flags verified in prior cache2048 audit"
+    ],
+    "env_semantics": {
+      "LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH": "REQUIRED for integrated draft-mtp nmax1 at b2/ub2 - verification width 2 exactly fills microbatch 2 and strict rollback inequality otherwise rejects the split (llama-batch.cpp:729); exactness-safe per design comment; not needed for nospec",
+      "LLAMA_SERVER_SPEC_ADAPTIVE": "must be 0 - adaptive ON by default (server-context.cpp:614) would silently vary width",
+      "LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM": "NOT needed for integrated arm - applies only to EXTERNAL sidecar draft loading (streamfix patch semantics); harmless no-op here; note: env exists in the separate streamfix patch lineage, not in the v13 rollup patch itself",
+      "GGML_VK_BATCH_INVARIANT_MM/FORCE_MUL_MAT_VEC_ID/FA_FIXED_SPLIT_K": "all present in canonical v13 rollup patch (sha 3d990dee02b592f9... matches handoff prefix)",
+      "script-set envs": "STREAM_EXPERTS/IO_FAIL_CLOSED/IO_MAX_BPS/IO_STAGE_BYTES/IO_RATE_LEDGER set by benchmark script itself - owner must not override"
+    },
+    "artifact_hashes": {
+      "integrated_model_sha256": "57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471",
+      "model_bytes": 19200874912,
+      "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+      "package_total_bytes": 19815069440,
+      "manifest_json_sha256": "15e54802bd01a16a341180ca546536280c017095d7255b8c940f3c90d2b328ac"
+    },
+    "incorporated_prior_audit_corrections": [
+      "distinct ports per invocation (N1)",
+      "stale-server guard with explicit Get-Process preflight and explanation that /health does not identify model",
+      "cache2048 gated on measured cache1024 headroom with per-model projection rule",
+      "vision caveats for cache3584/4096 including no-mmproj-offload RAM tradeoff numbers",
+      "nmax1-only and pmin constraints with reasons",
+      "cache1024 framed as exactness control not expected win (0.988x T4)"
+    ]
   },
-  "artifact_hashes": {
-   "integrated_model_sha256": "57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471",
-   "model_bytes": 19200874912,
-   "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
-   "package_total_bytes": 19815069440,
-   "manifest_json_sha256": "15e54802bd01a16a341180ca546536280c017095d7255b8c940f3c90d2b328ac"
+  "not_verified_statically": "actual owner-hardware behavior; WDDM pinned allocation; whether streamfix env is present in owner build (irrelevant for integrated arm)",
+  "provenance_correction": {
+    "spec-draft-ngl all": "added to MTP arm - reference probes pass it and canonical default is auto (-1), not proven identical; verified flag exists arg.cpp:4330",
+    "warmup": "matched-warmup justification documented in addendum - script passes neither --warmup nor --no-warmup, server default enabled applies identically to both arms; --no-warmup verified present arg.cpp:1960, instructed both-arms-only if ever used"
   },
-  "incorporated_prior_audit_corrections": [
-   "distinct ports per invocation (N1)",
-   "stale-server guard with explicit Get-Process preflight and explanation that /health does not identify model",
-   "cache2048 gated on measured cache1024 headroom with per-model projection rule",
-   "vision caveats for cache3584/4096 including no-mmproj-offload RAM tradeoff numbers",
-   "nmax1-only and pmin constraints with reasons",
-   "cache1024 framed as exactness control not expected win (0.988x T4)"
-  ]
- },
- "not_verified_statically": "actual owner-hardware behavior; WDDM pinned allocation; whether streamfix env is present in owner build (irrelevant for integrated arm)",
- "provenance_correction": {
-  "spec-draft-ngl all": "added to MTP arm - reference probes pass it and canonical default is auto (-1), not proven identical; verified flag exists arg.cpp:4330",
-  "warmup": "matched-warmup justification documented in addendum - script passes neither --warmup nor --no-warmup, server default enabled applies identically to both arms; --no-warmup verified present arg.cpp:1960, instructed both-arms-only if ever used"
- },
- "repeat_stability_update": {
-  "source": "PR65 commit c1cbe6bd INTEGRATED_MTP_REPEAT_STABILITY.json sha256 78a7474139137e02dadca5597964ad1253f55bb4cc10bf4ddc018a3be7ab9b2e",
-  "cache3584": "noise/neutral - decode 1.000164 e2e 0.975995 - not an expected win",
-  "cache4096": "repeatable unpaced text-only positive - decode 1.126798 e2e 1.097137 - requires paced owner proof",
-  "bytes_caveat": "process-read bytes per accepted token increase ratio 1.039-1.044 all rows >1 at every cache size",
-  "vision": "stripping NextN does not make GPU-mmproj cache4096 vision fit (denseC-noNextn nospec 6298MiB); classification emphasized in addendum"
- },
- "paced_demotion_update": {
-  "decisive_measurement": "paired v13 cache4096 paced 1.4GB/s 3-repeat: MTP exact but slower - decode ratio mean 0.942354 sd 0.075655, e2e 0.913548, bytes/accepted 1.039317; raw hashes nospec f06b7d756d5915dd35091addaae752eaf8d9427409d2d36069b69e5e33fd7507 nmax1 87a0f21b15f5c4f11871631d3d27c0fe4df62550fac71032cba9e180bb1658e7",
-  "consequence": "integrated MTP demoted to optional low-priority diagnostic only - not recommended owner candidate, not expected cache4096 win; unpaced positive real but does not survive owner-relevant bandwidth cap; at 800MB/s expected worse; primary owner recommendation returns to denseC/noNextn nospec high-cache staging",
-  "mechanism": "MTP reads more bytes per accepted token at every cache size (1.039-1.044x) while pacing caps bandwidth - speculation on a bandwidth-capped streaming target is structurally negative unless acceptance-driven skip savings exceed the byte increase, which they do not at these acceptance rates"
- }
+  "repeat_stability_update": {
+    "source": "PR65 commit c1cbe6bd INTEGRATED_MTP_REPEAT_STABILITY.json sha256 78a7474139137e02dadca5597964ad1253f55bb4cc10bf4ddc018a3be7ab9b2e",
+    "cache3584": "noise/neutral - decode 1.000164 e2e 0.975995 - not an expected win",
+    "cache4096": "repeatable unpaced text-only positive - decode 1.126798 e2e 1.097137 - requires paced owner proof",
+    "bytes_caveat": "process-read bytes per accepted token increase ratio 1.039-1.044 all rows >1 at every cache size",
+    "vision": "stripping NextN does not make GPU-mmproj cache4096 vision fit (denseC-noNextn nospec 6298MiB); classification emphasized in addendum"
+  },
+  "paced_demotion_update": {
+    "decisive_measurement": "paired v13 cache4096 paced 1.4GB/s 3-repeat: MTP exact but slower - decode ratio mean 0.942354 sd 0.075655, e2e 0.913548, bytes/accepted 1.039317; raw hashes nospec f06b7d756d5915dd35091addaae752eaf8d9427409d2d36069b69e5e33fd7507 nmax1 87a0f21b15f5c4f11871631d3d27c0fe4df62550fac71032cba9e180bb1658e7",
+    "consequence": "integrated MTP demoted to optional low-priority diagnostic only - not recommended owner candidate, not expected cache4096 win; unpaced positive real but does not survive owner-relevant bandwidth cap; at 800MB/s expected worse; primary owner recommendation returns to denseC/noNextn nospec high-cache staging",
+    "mechanism": "MTP reads more bytes per accepted token at every cache size (1.039-1.044x) while pacing caps bandwidth - speculation on a bandwidth-capped streaming target is structurally negative unless acceptance-driven skip savings exceed the byte increase, which they do not at these acceptance rates"
+  },
+  "vulkan_exactness_correction": {
+    "source": "quality worker results/devin2/cascade/DEC14_INTEGRATED_MTP_EXACTNESS_VALIDATION.json sha256 40295c2dc3fc23b8316bb50b855f22cf154490b3d9456a84859207994ab9e7f1",
+    "finding": "integrated MTP 5/5 exact under exact CPU kernel controls but only 1/5 exact on Vulkan T4 even with strongest documented VK+CPU controls",
+    "amendments": [
+      "header reframed: arm provides diagnostic/research evidence not exactness evidence on Vulkan",
+      "exactness gate reworded: Vulkan mismatch expected possible, not verification-logic failure, report as data, do not tune; stop only on broken generation or nospec-side mismatch",
+      "paced speed demotion preserved exactly unchanged"
+    ]
+  },
+  "coordinator_exactness_wording_correction": " narrowed the decisive-measurement sentence from integrated MTP exact but slower to outputs matched in that narrow probe but MTP was slower, because broader Vulkan validation is not bit-exact"
 }

@@ -174,7 +174,7 @@ Final coordinator decision after repeat/paced measurement: **do not use integrat
 - cache4096 unpaced text-only: paired decode ratio `1.126798x`, end-to-end `1.097137x`, bytes/accepted output `1.039317x`;
 - cache4096 paced to owner-relevant 1.4GB/s: paired decode ratio `0.942354x` (`7.269291 -> 6.850500 tok/s`), end-to-end `0.913548x`, bytes/accepted output still `1.039317x`; token/content hashes matched in that narrow paired probe, but this does not generalize to bit-exact Vulkan behavior.
 
-Thus the earlier unpaced cache4096 positive does not survive the disk cap. At 800MB/s expect the same or worse, not better. MTP may be run only as a low-priority research diagnostic after the primary noNextn/fallback A/B completes; on Vulkan it must be treated as approximate/non-bit-exact, not as exactness proof. Use the corrected addendum `results/boom_final/qsa_packed_1797112337/OWNER_MTP_AB_HANDOFF_ADDENDUM_DRAFT.md` sha256 `83382370345591fa52c27b4befd504d8d95dbf24a27bb61bbc9fe2cd69361c1e`; do not use the older optimistic inline instructions as a recommendation.
+Thus the earlier unpaced cache4096 positive does not survive the disk cap. At 800MB/s expect the same or worse, not better. MTP may be run only as a low-priority research diagnostic after the primary noNextn/fallback A/B completes; on Vulkan it must be treated as approximate/non-bit-exact, not as exactness proof. Use the corrected addendum `results/boom_final/qsa_packed_1797112337/OWNER_MTP_AB_HANDOFF_ADDENDUM_DRAFT.md` sha256 `cca721e80b4d16efeed4febd102dd604825b2c4102d9a801d6376b5f72107838`; do not use the older optimistic inline instructions as a recommendation.
 
 ## High-cache noNextn staging (primary candidate)
 
