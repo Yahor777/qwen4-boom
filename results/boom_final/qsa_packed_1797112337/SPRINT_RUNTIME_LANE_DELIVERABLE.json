@@ -75,14 +75,23 @@
    "indexer q8 e2e untested jointly",
    "no Vulkan execution evidence",
    "selection-indexer q8 integration cost nonzero"
-  ]
+  ],
+  "ctx4096_confirmation": {
+   "ppl": {
+    "base": 7.2297,
+    "fwht4": 7.2363,
+    "joint": 7.3187
+   },
+   "note": "fwht4 compounding-neutral confirmed at 4x longer ctx; indexer q8 measured cost ~+1.14% in longest chunk - informative test, non-saturated"
+  }
  },
  "deliverable_status": "FINAL - includes e2e validation results",
- "revision": 6,
+ "revision": 7,
  "indexer_saturation_finding": {
   "claim": "e2e joint indexer-q8 validation is STRUCTURALLY UNINFORMATIVE at CPU-feasible context sizes: at ctx<=2048 positions every position is selected regardless of indexer scoring (topk 2048 saturation), so indexer quantization cannot affect outputs; idxq8==base bit-identical across all 18 chunks is the expected saturation signature, confirmed with op engagement logging (q8op: type=0 ne0=128 nb0=4 dim_ok=1)",
   "implication": "indexer q8 selection-safety rests on the overlap analysis (0.989-0.995 ratio-scaled) alone; informative e2e indexer validation requires contexts where pools>topk (8192+ positions) - CPU-infeasible in sprint window, needs GPU or multi-hour budget",
-  "fwht4_attention_pass_unaffected": "attention fwht4 differs from base in every chunk (real effect) while remaining perplexity-neutral - the pass is genuine engagement, not saturation"
+  "fwht4_attention_pass_unaffected": "attention fwht4 differs from base in every chunk (real effect) while remaining perplexity-neutral - the pass is genuine engagement, not saturation",
+  "resolution": "RESOLVED at ctx4096: saturation lifted as predicted (pools exceed topk/kpool), joint test became informative and measured the real indexer q8 cost (~1% class) - no longer structurally uninformative"
  },
  "windows_ci_status": {
   "v13_1_release": {

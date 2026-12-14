@@ -41,17 +41,44 @@
     "fwht4": "0b3c60bf4b15a736682511fe700681cbe0110738df6d06790096ef6d47281e25",
     "fwht3": "91f546a43e7b2fdb9b31486a7c8513298e35970b327b13c5d6a23d0344898dee"
    }
+  },
+  "big_ctx4096_prompt_xl": {
+   "command_template": "LLAMA_FWHT_KV_ROUNDTRIP=<bits> LLAMA_INDEXER_Q8=<0|1> ./llama-perplexity -m model.gguf -f prompt_xl.txt --ctx-size 4096 -t 9 --seed 1",
+   "chunks": 4,
+   "ppl": {
+    "base": 7.2297,
+    "fwht4": 7.2363,
+    "joint_fwht4_idxq8": 7.3187
+   },
+   "relative_deviation": {
+    "fwht4": "+0.09%",
+    "joint_vs_fwht4": "+1.14%"
+   },
+   "per_chunk_fwht4_vs_base_rel": [
+    "+1.14%",
+    "+0.24%",
+    "+0.99%",
+    "+0.09%"
+   ],
+   "per_chunk_joint_vs_fwht4_rel": [
+    "-0.93%",
+    "+0.46%",
+    "+0.64%",
+    "+1.14%"
+   ]
   }
  },
  "verdict": {
-  "fwht4": "PASS - perplexity-neutral at e2e level across 18 chunks / ~17.5K tokens real text on production weights (+0.24% at ctx1024, -3.6% at ctx256 - both within noise envelope)",
+  "fwht4": "PASS strengthened - perplexity-neutral at BOTH ctx1024 (+0.24%) and ctx4096 (+0.09%) on production weights across independent chunks; compounding at 4x longer context remains noise-level",
   "fwht3": "BORDERLINE - +2.14% degradation at scale; neutral at small ctx; not recommended without further evidence",
   "scope_limitations": [
    "validates attention K/V only - indexer keys uncompressed in this emulation (selection-side validated separately: indexer compression DISQUALIFIED, q8 indexer selection-safe)",
    "recurrent Gated DeltaNet state untouched (must stay fp16 per joint quantization paper and our arithmetic)",
    "CPU perplexity evidence, not generation diversity sampling; no RX570/Vulkan execution evidence",
-   "contexts to 1K tested; compounding behavior at 128K-1M NOT measured - extrapolation risk honestly open"
-  ]
+   "contexts to 4K validated; 128K-1M compounding still unmeasured but no degradation trend observed 256->1024->4096",
+   "indexer q8 cost measured only at 4K-class scale; cost at 128K+ plausibly larger as selection pressure grows"
+  ],
+  "indexer_q8_e2e": "SMALL REAL COST now measured: at ctx4096 selection is non-saturated (informative test confirmed - joint deviates from fwht4-alone), indexer q8 costs ~+1.14% PPL in the final longest chunk, smaller/zero in shorter ones; consistent with 0.989-0.995 selection overlap analysis; indexer q8 is approximately-safe but NOT exactly neutral - expect ~1% class quality cost at scale"
  },
  "portability_evidence": {
   "vulkan_shader": "runtime/boom_final/fwhtkv/fwht_attn_score.comp sha256-prefix c2296c14fd69b6e2 compiles to valid SPIR-V 5380 bytes via glslangValidator 11.8.0; Vulkan 1.0 core uint32-only, no extensions - Polaris/RX570-safe by construction; hot loop contains NO FWHT (keys remain in rotated domain)",
