@@ -10,3 +10,9 @@ Results: BOTH BUILT, VERIFIED, UPLOADED to coordinator.
 - Critical gotcha: llama-quantize --tensor-type is regex_search; bare "output.weight" matches blk.40.attn_output.weight (silent iq1_s requantization + imatrix bail). Anchored '^output\.weight$' required.
 - imatrix recomputed locally (same calib file, 14 chunks); blk40 entries absent in any case since production trunk lacks blk40 — controlled for A/B.
 - Full recipe/manifest in results/devin2/cascade/dec14_draft_manifest (copy of DEC14_DRAFT_MANIFEST.md).
+
+## 2026-12-14 01:25 coordinator acceptance probe results — blk40 upgrade FAIL-CLOSED
+
+Paired cache3584 pmin0.5 four-case acceptance probes vs exact q2 baseline:
+q2 baseline agg decode 7.100 / yield 74 per 192 / batches 143; both-q3 6.200 / 75 / 142; asymmetric dnq3+guq2 5.891 / 75 / 142.
+Verdict: FAIL-CLOSED — higher-bit blk40 experts reduce aggregate decode speed (resident memory bandwidth cost) with NO acceptance yield gain (74/75/74 statistically identical). No integrated 19GB rewrite. blk40 quantization lane closed; do not invest further. Quality lanes on hold unless genuinely different critical-path lever emerges.
