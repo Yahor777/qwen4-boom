@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Summarize paired integrated-MTP repeat-stability probes."""
+import argparse, hashlib, json, statistics
+from pathlib import Path
+
+METRICS = [
+    "accepted_decode_tps_server",
+    "accepted_end_to_end_tps",
+    "read_bytes_per_accepted_output",
+]
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def load(path):
+    return json.loads(Path(path).read_text())
+
+
+def arm_rows(doc, label):
+    return doc["summary_by_arm"][label]
+
+
+def stats(xs):
+    return {
+        "mean": statistics.mean(xs),
+        "stdev": statistics.stdev(xs) if len(xs) > 1 else 0.0,
+        "min": min(xs),
+        "max": max(xs),
+        "values": xs,
+    }
+
+
+def summarize_pair(base, cache):
+    nospec_path = base / f"cache{cache}_v13_nostats_r3_nospec" / "streaming_external_mtp_probe.json"
+    mtp_path = base / f"cache{cache}_v13_nostats_r3_nmax1" / "streaming_external_mtp_probe.json"
+    nospec = load(nospec_path)
+    mtp = load(mtp_path)
+    nr = arm_rows(nospec, "nospec")
+    mr = arm_rows(mtp, "nmax1")
+    out = {
+        "raw": {
+            "nospec_path": str(nospec_path),
+            "nospec_sha256": sha256(nospec_path),
+            "nmax1_path": str(mtp_path),
+            "nmax1_sha256": sha256(mtp_path),
+        },
+        "model": nospec["model"],
+        "server_binary": nospec["arms"][0]["server_cmd"][0],
+        "exact_tokens_content_all_rows": all(
+            a.get("tokens_sha256") == b.get("tokens_sha256") and a.get("content_sha256") == b.get("content_sha256")
+            for a, b in zip(nospec["arms"][0]["rows"], mtp["arms"][0]["rows"])
+        ),
+        "memory": {
+            "nospec_max_process_vram_mib": max((x.get("process_memory_mib") or 0) for x in nospec["arms"][0]["gpu_samples"]),
+            "nmax1_max_process_vram_mib": max((x.get("process_memory_mib") or 0) for x in mtp["arms"][0]["gpu_samples"]),
+            "nospec_vmhwm_final_bytes": nospec["arms"][0]["memory_final"].get("VmHWM"),
+            "nmax1_vmhwm_final_bytes": mtp["arms"][0]["memory_final"].get("VmHWM"),
+        },
+        "metrics": {},
+    }
+    out["memory"]["vram_delta_mib"] = out["memory"]["nmax1_max_process_vram_mib"] - out["memory"]["nospec_max_process_vram_mib"]
+    out["memory"]["vmhwm_delta_bytes"] = out["memory"]["nmax1_vmhwm_final_bytes"] - out["memory"]["nospec_vmhwm_final_bytes"]
+    for metric in METRICS:
+        nv = [r[metric] for r in nr]
+        mv = [r[metric] for r in mr]
+        ratios = [b / a for a, b in zip(nv, mv)]
+        out["metrics"][metric] = {
+            "nospec": stats(nv),
+            "nmax1": stats(mv),
+            "paired_ratio": stats(ratios),
+        }
+    return out
+
+
+def summarize_single(base, name, label="nospec"):
+    path = base / name / "streaming_external_mtp_probe.json"
+    doc = load(path)
+    rows = arm_rows(doc, label)
+    arm = doc["arms"][0]
+    out = {
+        "raw_path": str(path),
+        "raw_sha256": sha256(path),
+        "model": doc["model"],
+        "max_process_vram_mib": max((x.get("process_memory_mib") or 0) for x in arm["gpu_samples"]),
+        "vmhwm_final_bytes": arm["memory_final"].get("VmHWM"),
+        "metrics": {},
+    }
+    for metric in METRICS:
+        out["metrics"][metric] = stats([r[metric] for r in rows])
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--base", default="results/boom_final/integrated_mtp_repeat_stability/raw")
+    ap.add_argument("--out", default="results/boom_final/integrated_mtp_repeat_stability/INTEGRATED_MTP_REPEAT_STABILITY.json")
+    args = ap.parse_args()
+    base = Path(args.base)
+    doc = {
+        "schema": "qwen4boom.integrated-mtp-repeat-stability.v1",
+        "status": "CACHE4096_TEXT_UNPACED_REPEAT_POSITIVE__CACHE3584_NEUTRAL__MTP_NOT_A_BYTE_REDUCTION_LEVER",
+        "methodology": {
+            "shape": "Linux/T4 Vulkan v13, integrated denseC MTP model, c1024, strict taskset 2 CPUs, b2/ub2, parallel-read, no-warmup, math+code, 48 accepted output tokens per row, 3 repeats per case",
+            "pairing": "nospec and nmax1/pmin0.5 run in separate cold server processes but identical prompt/repeat sequence; rows paired by case+repeat",
+            "low_perturbation": "stream stats disabled because v13 does not implement LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH; this avoids byte-by-byte expert upload hashing contamination",
+            "exactness": "token/content hashes compared row-by-row",
+            "boundary": "unpaced Linux/T4 diagnostic, not RX570/Windows proof; repeats share cache within each server process, so rows mix cold and warmed-cache behavior; process read bytes are direct-I/O process accounting, not strict physical sector proof",
+        },
+        "cache3584": summarize_pair(base, 3584),
+        "cache4096": summarize_pair(base, 4096),
+        "densec_nonextn_cache4096_nospec_control": summarize_single(base, "densec_nonextn_cache4096_v13_nostats_r3_nospec"),
+        "vision_memory": {},
+        "interpretation": [
+            "At cache3584, paired decode ratio is statistically noise around unity while bytes per accepted token are consistently higher under MTP; do not recommend MTP there as a speed lever.",
+            "At cache4096, all six paired decode ratios exceed 1 and mean +12.7%; this is a repeatable unpaced text-only T4 diagnostic win, despite bytes per accepted token remaining +3.9%.",
+            "MTP is therefore cache-size/headroom conditional and is not a byte-reduction mechanism. Paced <=1.4GB/s owner measurement remains required before claiming benefit under the owner's disk cap.",
+            "Integrated nospec and denseC-noNextn nospec have identical process-read byte sequences in this shape; stripping noNextn reduces package size but does not itself remove the cache4096 vision VRAM problem.",
+        ],
+    }
+    vision_path = base / "densec_nonextn_cache4096_vision_memory.json"
+    if vision_path.exists():
+        vision = load(vision_path)
+        doc["vision_memory"]["densec_nonextn_cache4096_nospec"] = {
+            "raw_path": str(vision_path),
+            "raw_sha256": sha256(vision_path),
+            "status": vision["status"],
+            "content": vision["content"],
+            "max_process_vram_mib": vision["max_process_vram_mib"],
+            "headroom_to_6144_mib": vision["headroom_to_6144_mib"],
+            "interpretation": "cache4096 with GPU mmproj remains above the 6GiB gate even for noNextn/nospec; cache4096 vision is not solved by stripping NextN",
+        }
+    Path(args.out).write_text(json.dumps(doc, indent=2) + "\n")
+    print(json.dumps({"out": args.out, "sha256": sha256(args.out), "status": doc["status"]}))
+
+
+if __name__ == "__main__":
+    main()

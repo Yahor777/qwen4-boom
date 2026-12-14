@@ -1,0 +1,397 @@
+{
+  "schema": "qwen4boom.integrated-mtp-repeat-stability.v1",
+  "status": "CACHE4096_TEXT_UNPACED_REPEAT_POSITIVE__CACHE3584_NEUTRAL__MTP_NOT_A_BYTE_REDUCTION_LEVER",
+  "methodology": {
+    "shape": "Linux/T4 Vulkan v13, integrated denseC MTP model, c1024, strict taskset 2 CPUs, b2/ub2, parallel-read, no-warmup, math+code, 48 accepted output tokens per row, 3 repeats per case",
+    "pairing": "nospec and nmax1/pmin0.5 run in separate cold server processes but identical prompt/repeat sequence; rows paired by case+repeat",
+    "low_perturbation": "stream stats disabled because v13 does not implement LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH; this avoids byte-by-byte expert upload hashing contamination",
+    "exactness": "token/content hashes compared row-by-row",
+    "boundary": "unpaced Linux/T4 diagnostic, not RX570/Windows proof; repeats share cache within each server process, so rows mix cold and warmed-cache behavior; process read bytes are direct-I/O process accounting, not strict physical sector proof"
+  },
+  "cache3584": {
+    "raw": {
+      "nospec_path": "results/boom_final/integrated_mtp_repeat_stability/raw/cache3584_v13_nostats_r3_nospec/streaming_external_mtp_probe.json",
+      "nospec_sha256": "0e216c2c95bcc78bd4be8b01d3ae173217415299d69bf71086b7a7c5c141031c",
+      "nmax1_path": "results/boom_final/integrated_mtp_repeat_stability/raw/cache3584_v13_nostats_r3_nmax1/streaming_external_mtp_probe.json",
+      "nmax1_sha256": "8d41bbc211b05b27e29db003a426aaf0e255173a693886069af424cadcbf1e93"
+    },
+    "model": {
+      "path": "/home/ubuntu/models/Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf",
+      "sha256": "57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471",
+      "bytes": 19200874912
+    },
+    "server_binary": "/tmp/build-v13-vulkan/bin/llama-server",
+    "exact_tokens_content_all_rows": true,
+    "memory": {
+      "nospec_max_process_vram_mib": 5132.0,
+      "nmax1_max_process_vram_mib": 5183.0,
+      "nospec_vmhwm_final_bytes": 1166716928,
+      "nmax1_vmhwm_final_bytes": 1481134080,
+      "vram_delta_mib": 51.0,
+      "vmhwm_delta_bytes": 314417152
+    },
+    "metrics": {
+      "accepted_decode_tps_server": {
+        "nospec": {
+          "mean": 7.344171308197057,
+          "stdev": 0.2620807435597385,
+          "min": 6.912025325660793,
+          "max": 7.6961570041682705,
+          "values": [
+            6.912025325660793,
+            7.465032156403621,
+            7.340399079146935,
+            7.419206005847262,
+            7.232208277955461,
+            7.6961570041682705
+          ]
+        },
+        "nmax1": {
+          "mean": 7.350012874489717,
+          "stdev": 0.6498130565437571,
+          "min": 6.4570701689815255,
+          "max": 8.210137090474515,
+          "values": [
+            6.930290088948829,
+            8.210137090474515,
+            7.032101543546289,
+            7.741994173181635,
+            6.4570701689815255,
+            7.728484181805506
+          ]
+        },
+        "paired_ratio": {
+          "mean": 1.000163993303753,
+          "stdev": 0.07089593994819174,
+          "min": 0.8928213791440937,
+          "max": 1.0998126891431714,
+          "values": [
+            1.0026424618584988,
+            1.0998126891431714,
+            0.9579998945184769,
+            1.0435071040054658,
+            0.8928213791440937,
+            1.0042004311528112
+          ]
+        }
+      },
+      "accepted_end_to_end_tps": {
+        "nospec": {
+          "mean": 5.352198483553668,
+          "stdev": 0.3511655518771366,
+          "min": 4.758129018955757,
+          "max": 5.791832033497661,
+          "values": [
+            4.758129018955757,
+            5.510773881873661,
+            5.277692662060969,
+            5.523794723658219,
+            5.25096858127574,
+            5.791832033497661
+          ]
+        },
+        "nmax1": {
+          "mean": 5.230193258517479,
+          "stdev": 0.5539109643408472,
+          "min": 4.570340112285543,
+          "max": 5.873477621994865,
+          "values": [
+            4.570340112285543,
+            5.873477621994865,
+            5.100013156153291,
+            5.582249905619848,
+            4.616217827611879,
+            5.63886092743945
+          ]
+        },
+        "paired_ratio": {
+          "mean": 0.9759954022834278,
+          "stdev": 0.061624330294673124,
+          "min": 0.8791173963738237,
+          "max": 1.0658172060577968,
+          "values": [
+            0.9605330360059411,
+            1.0658172060577968,
+            0.9663338664668865,
+            1.0105824319848937,
+            0.8791173963738237,
+            0.9735884768112254
+          ]
+        }
+      },
+      "read_bytes_per_accepted_output": {
+        "nospec": {
+          "mean": 91767713.77777778,
+          "stdev": 14173294.07768413,
+          "min": 77470485.33333333,
+          "max": 117741024.0,
+          "values": [
+            117741024.0,
+            91645685.33333333,
+            92744757.33333333,
+            80711338.66666667,
+            90292992.0,
+            77470485.33333333
+          ]
+        },
+        "nmax1": {
+          "mean": 96102906.66666667,
+          "stdev": 18113399.502249815,
+          "min": 80570432.0,
+          "max": 130816928.0,
+          "values": [
+            130816928.0,
+            95224725.33333333,
+            94294741.33333333,
+            82655850.66666667,
+            93054762.66666667,
+            80570432.0
+          ]
+        },
+        "paired_ratio": {
+          "mean": 1.0435858921195382,
+          "stdev": 0.034224993230267904,
+          "min": 1.016712362451165,
+          "max": 1.1110564827430072,
+          "values": [
+            1.1110564827430072,
+            1.0390530114645586,
+            1.016712362451165,
+            1.0240921787709498,
+            1.0305867665418227,
+            1.0400145507457257
+          ]
+        }
+      }
+    }
+  },
+  "cache4096": {
+    "raw": {
+      "nospec_path": "results/boom_final/integrated_mtp_repeat_stability/raw/cache4096_v13_nostats_r3_nospec/streaming_external_mtp_probe.json",
+      "nospec_sha256": "c36f5a1f7e813423ce052fa1d00a237bc5cac8ea65639a5cc3545cdc426a543b",
+      "nmax1_path": "results/boom_final/integrated_mtp_repeat_stability/raw/cache4096_v13_nostats_r3_nmax1/streaming_external_mtp_probe.json",
+      "nmax1_sha256": "f30e141b79e00aa458fc52c950d58d9440fe23eefb3d1954a03ca13f56b1123e"
+    },
+    "model": {
+      "path": "/home/ubuntu/models/Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf",
+      "sha256": "57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471",
+      "bytes": 19200874912
+    },
+    "server_binary": "/tmp/build-v13-vulkan/bin/llama-server",
+    "exact_tokens_content_all_rows": true,
+    "memory": {
+      "nospec_max_process_vram_mib": 5644.0,
+      "nmax1_max_process_vram_mib": 5694.0,
+      "nospec_vmhwm_final_bytes": 1166721024,
+      "nmax1_vmhwm_final_bytes": 1481142272,
+      "vram_delta_mib": 50.0,
+      "vmhwm_delta_bytes": 314421248
+    },
+    "metrics": {
+      "accepted_decode_tps_server": {
+        "nospec": {
+          "mean": 7.390802382061489,
+          "stdev": 0.8273552330085796,
+          "min": 5.979578990300749,
+          "max": 8.270430677508513,
+          "values": [
+            5.979578990300749,
+            6.9908763238243825,
+            7.397852988940673,
+            8.040083837974219,
+            7.665991473820399,
+            8.270430677508513
+          ]
+        },
+        "nmax1": {
+          "mean": 8.342245127517673,
+          "stdev": 1.20500608038025,
+          "min": 6.670576365592056,
+          "max": 9.846081136631605,
+          "values": [
+            6.670576365592056,
+            8.041737960303635,
+            7.692095666593806,
+            9.846081136631605,
+            8.171527164795018,
+            9.631452471189919
+          ]
+        },
+        "paired_ratio": {
+          "mean": 1.12679780835747,
+          "stdev": 0.06775257731701895,
+          "min": 1.039774063920033,
+          "max": 1.2246241873906163,
+          "values": [
+            1.1155595362837665,
+            1.150319014069523,
+            1.039774063920033,
+            1.2246241873906163,
+            1.0659452456607914,
+            1.1645648028200892
+          ]
+        }
+      },
+      "accepted_end_to_end_tps": {
+        "nospec": {
+          "mean": 5.440634620316389,
+          "stdev": 0.73293662872852,
+          "min": 4.1598282196165375,
+          "max": 6.262197317947575,
+          "values": [
+            4.1598282196165375,
+            5.1756523259262295,
+            5.507313234330708,
+            5.969038309537013,
+            5.569778314540269,
+            6.262197317947575
+          ]
+        },
+        "nmax1": {
+          "mean": 5.984333047539795,
+          "stdev": 0.9875727755269497,
+          "min": 4.455234952957252,
+          "max": 7.0715965018009035,
+          "values": [
+            4.455234952957252,
+            5.75850976677159,
+            5.585732134651082,
+            7.0715965018009035,
+            5.979929051348364,
+            7.054995877709577
+          ]
+        },
+        "paired_ratio": {
+          "mean": 1.0971367759488204,
+          "stdev": 0.05811000966690819,
+          "min": 1.0142390485130823,
+          "max": 1.184712869157211,
+          "values": [
+            1.0710141663897712,
+            1.112615261640677,
+            1.0142390485130823,
+            1.184712869157211,
+            1.0736386106673887,
+            1.1266006993247923
+          ]
+        }
+      },
+      "read_bytes_per_accepted_output": {
+        "nospec": {
+          "mean": 80387146.66666667,
+          "stdev": 16988037.745064083,
+          "min": 65155242.666666664,
+          "max": 113006517.33333333,
+          "values": [
+            113006517.33333333,
+            80852234.66666667,
+            77047765.33333333,
+            69241536.0,
+            77019584.0,
+            65155242.666666664
+          ]
+        },
+        "nmax1": {
+          "mean": 84041294.22222222,
+          "stdev": 21418364.671620443,
+          "min": 67156117.33333333,
+          "max": 126110634.66666667,
+          "values": [
+            126110634.66666667,
+            82994026.66666667,
+            78992277.33333333,
+            70622421.33333333,
+            78372288.0,
+            67156117.33333333
+          ]
+        },
+        "paired_ratio": {
+          "mean": 1.039317063436892,
+          "stdev": 0.037840230510302955,
+          "min": 1.017563117453348,
+          "max": 1.1159589521255695,
+          "values": [
+            1.1159589521255695,
+            1.0264902016478588,
+            1.025237746891002,
+            1.01994301994302,
+            1.017563117453348,
+            1.0307093425605536
+          ]
+        }
+      }
+    }
+  },
+  "densec_nonextn_cache4096_nospec_control": {
+    "raw_path": "results/boom_final/integrated_mtp_repeat_stability/raw/densec_nonextn_cache4096_v13_nostats_r3_nospec/streaming_external_mtp_probe.json",
+    "raw_sha256": "46ebfb7d11c53ff7eab44656d3c14cbd04f53a798a22f2767c67437ad2c8cfd0",
+    "model": {
+      "path": "/home/ubuntu/models/Qwen4-Boom-denseC-splithead-noNextn.gguf",
+      "sha256": "2ca8a3056541c30efaf3bc8089b895c48b25a59f90cd842f761c71e8ce9d01ed",
+      "bytes": 18895140416
+    },
+    "max_process_vram_mib": 5644.0,
+    "vmhwm_final_bytes": 1166651392,
+    "metrics": {
+      "accepted_decode_tps_server": {
+        "mean": 7.2640136918821545,
+        "stdev": 0.8972101589347589,
+        "min": 6.389301753144535,
+        "max": 8.350803329882828,
+        "values": [
+          6.449691865971103,
+          6.592375176466209,
+          6.389301753144535,
+          8.177623432707358,
+          7.624286593120892,
+          8.350803329882828
+        ]
+      },
+      "accepted_end_to_end_tps": {
+        "mean": 5.362597301173797,
+        "stdev": 0.7301687277717327,
+        "min": 4.502479647803121,
+        "max": 6.325787919184399,
+        "values": [
+          4.502479647803121,
+          4.942372966024539,
+          4.772803369857756,
+          5.992808526391874,
+          5.639331377781092,
+          6.325787919184399
+        ]
+      },
+      "read_bytes_per_accepted_output": {
+        "mean": 80387146.66666667,
+        "stdev": 16988037.745064083,
+        "min": 65155242.666666664,
+        "max": 113006517.33333333,
+        "values": [
+          113006517.33333333,
+          80852234.66666667,
+          77047765.33333333,
+          69241536.0,
+          77019584.0,
+          65155242.666666664
+        ]
+      }
+    }
+  },
+  "vision_memory": {
+    "densec_nonextn_cache4096_nospec": {
+      "raw_path": "results/boom_final/integrated_mtp_repeat_stability/raw/densec_nonextn_cache4096_vision_memory.json",
+      "raw_sha256": "ae6ef6507ec8ccd39a7147569aa64216a5f098c1b2b9544dd49c51ecf40b9c7b",
+      "status": "PASS",
+      "content": "Answer: blue",
+      "max_process_vram_mib": 6298.0,
+      "headroom_to_6144_mib": -154.0,
+      "interpretation": "cache4096 with GPU mmproj remains above the 6GiB gate even for noNextn/nospec; cache4096 vision is not solved by stripping NextN"
+    }
+  },
+  "interpretation": [
+    "At cache3584, paired decode ratio is statistically noise around unity while bytes per accepted token are consistently higher under MTP; do not recommend MTP there as a speed lever.",
+    "At cache4096, all six paired decode ratios exceed 1 and mean +12.7%; this is a repeatable unpaced text-only T4 diagnostic win, despite bytes per accepted token remaining +3.9%.",
+    "MTP is therefore cache-size/headroom conditional and is not a byte-reduction mechanism. Paced <=1.4GB/s owner measurement remains required before claiming benefit under the owner's disk cap.",
+    "Integrated nospec and denseC-noNextn nospec have identical process-read byte sequences in this shape; stripping noNextn reduces package size but does not itself remove the cache4096 vision VRAM problem."
+  ]
+}
