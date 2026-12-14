@@ -9,7 +9,8 @@
   "ce2 intermediate rescaling is a broadcast elementwise op across the expert dimension - cheap, no dynamic down-matrix weighting",
   "cache build_lookup explicitly supports separate up/gate/down tensors as well as fused gate_up - offline unfusing needs no kernel surgery",
   "auxiliary vectors are separate tiny weight banks per full expert: ~94MB fp16 total for 40x256 experts - real package cost against ~490MB headroom, but not full expert banks",
-  "router dependency for expert ids/prefetch already exists; incremental serial cost is vector gather/weighted-sum plus extra graph ops per layer"
+  "router dependency for expert ids/prefetch already exists; incremental serial cost is vector gather/weighted-sum plus extra graph ops per layer",
+  "weight normalization happens in build_moe_ffn before the cache lookup (weights tensor shape [1, n_expert_used, n_tokens]) - slicing-after-normalization is a narrow graph-level change at that point, compatible with the variant A complexity estimate"
  ],
  "implementation_variants": {
   "A_exact_unfused_graph": {
@@ -33,5 +34,8 @@
   "no claim that per-slice bytes shrink",
   "no quality claim - entirely oracle-side",
   "no measurement yet - feasibility/design only"
+ ],
+ "exact_semantics_constraints": [
+  "normalization-order constraint: Qwen4 uses normalized top-k weights over ALL 8 selected experts. exact CE implementation must compute and normalize weights over the original top8 FIRST, then use only the first km entries for main expert output scaling. reducing n_expert_used to km BEFORE normalization renormalizes over main experts only and materially changes semantics. implementable by slicing after normalization - must be explicit; in build_moe_ffn terms: run selection/normalization at n_expert_used=8 unchanged, then slice weights/selected_experts to the first km entries for the expert matmul and cache lookup path, normalization denominators untouched"
  ]
 }
