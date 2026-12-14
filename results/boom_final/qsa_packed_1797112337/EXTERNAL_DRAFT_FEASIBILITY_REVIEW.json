@@ -1,0 +1,35 @@
+{
+ "artifact": "EXTERNAL_DRAFT_FEASIBILITY_REVIEW.json",
+ "scope": "external small dense GGUF as --model-draft/-md with production denseC target; feasibility audit, no implementation",
+ "q1_runtime_support": {
+  "verdict": "SUPPORTED - mature upstream path exists: --spec-draft-model/-md CLI (arg.cpp:4349), draft-simple impl (speculative.cpp:253) handles generic external draft contexts; per-slot spec machinery is draft-agnostic",
+  "compatibility_constraints": "HARD FAIL-CLOSED checks in common_speculative_are_compatible (speculative.cpp:141): vocab_type match, bos/eos ids+flags, and TOKEN-BY-TOKEN text equality across vocab - mismatch returns false (speculation disabled), NOT silent wrong behavior. consequence: draft must share the exact qwen4 248320-token vocabulary - realistically only qwen4-family derivatives qualify; any dense arch sharing the vocab works since draft-simple needs only token-id alignment",
+  "silent_risks": "none identified in the compat path itself; the draft-quality risk is statistical not correctness - verification is exact regardless of draft quality"
+ },
+ "q2_memory_coexistence": {
+  "weights_bytes_estimate": {
+   "0.5B": {
+    "q4": "~300MB",
+    "q8": "~550MB"
+   },
+   "1B": {
+    "q4": "~600MB",
+    "q8": "~1.1GB"
+   },
+   "2B": {
+    "q4": "~1.2GB",
+    "q8": "~2.2GB"
+   }
+  },
+  "vram_arithmetic": "evidence: cache3072 banks 3071.84MiB left ~1279MiB headroom in c1024 diagnostic against 6GiB cap. fully device-resident draft: 0.5B q4 FITS (~300MB of ~1.2GB headroom), 1B q4 tight-but-plausible, 2B/q8 variants DO NOT fit at cache3072+; at cache3584 banks grow ~+512MiB further shrinking headroom - 1B+ effectively excluded at owner cache sizes. draft KV cache small (few hundred K positions x small dim) - minor",
+  "ram_arithmetic": "if fully device-resident, host cost is mmap-file-backed activation only ~small; partially-offloaded draft lands in the SAME strict 2GiB host budget already analyzed - 300-600MB extra host residency would consume the entire host-tier headroom previously costed",
+  "expert_streaming_coexistence": "no structural conflict: draft is a separate context/device allocation; Vulkan suballoc per context independent; streaming unaffected except PCIe bandwidth sharing during draft uploads (negligible, draft weights loaded once)"
+ },
+ "q3_batch_rollback_constraints": {
+  "target_side": "UNCHANGED by draft type: verification width still bounded by recurrent rollback n_rs_seq+1 rule (server-context.cpp:4971) - at width1/2 the draft+1 batch is small enough to use recurrent snapshots without checkpoint fallback; this constraint is a TARGET property and applies identically to integrated MTP and external draft",
+  "draft_side": "external dense draft has plain attention KV - standard seq_rm rollback, NO recurrent constraint; simpler than the integrated hybrid path if anything",
+  "b2_ub2_fit": "width1: per-slot step = 2 tokens (sample+draft) fitting ub2 exactly as in MTP shape; width2 = 3 tokens exceeds ub2 -> splits into 2 microbatches, adding latency - same arithmetic as MTP width analysis, no new constraint"
+ },
+ "q4_probe_harness": "minimal: CLI-only configuration (-md draft.gguf plus existing spec flags); the committed SPEC_CAPTURE patch is draft-agnostic for verify events (server-context side), and draft-side topk capture would NOT fire for draft-simple (capture hook is in the mtp impl) - but verify records alone suffice for acceptance economics; adding the same 15-line capture to draft-simple is trivial if draft-distribution shape needed. no other harness changes",
+ "overall_verdict": "FEASIBLE with sharp constraints: only qwen4-vocab-identical dense drafts, realistically 0.5B-1B q4 device-resident at cache<=3072; cache3584 squeezes most options out. key open economics question: can a generic small dense draft beat the integrated MTP acceptance (which was already marginal at +3.65% net) - UNCERTAIN and cheaply measurable since no training needed; the blocker is vocabulary: a qwen4-family small dense model must EXIST or be distilled (quality lane decision). recommend configuration-level probe if a vocab-compatible small qwen4 GGUF is available; otherwise fail-closed on artifact availability not runtime"
+}
