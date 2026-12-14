@@ -1,0 +1,62 @@
+{
+ "artifact": "SPRINT_RUNTIME_LANE_DELIVERABLE.json",
+ "created_utc": "2026-12-14T09:07:34Z",
+ "sprint": "owner urgent 8h delivery sprint 2026-12-14, runtime/context-memory lane, deadline 16:45 CET",
+ "lane_scope": "new executable architecture/runtime + context memory; Windows build artifact support",
+ "deliverables": {
+  "source_audits": {
+   "artifact": "SPRINT_SOURCE_AUDIT.json sha-prefix 80096c463abb4f14",
+   "key_facts": [
+    "NInfer: CUDA/RTX-only engine (Volta-Blackwell), Apache-2.0, not portable to Polaris/Vulkan; architectural facts extracted only (bounded 2048-position selection, fixed recurrent state, INT8 KV viability, host-expert streaming cost 15-18%)",
+    "TurboQuant: CUDA kernels but FWHT algorithm fully portable (pure add/subtract); per-128-block fp16 scale + Lloyd-Max indices",
+    "joint KV/recurrent quantization (arxiv 2611.38968): 4-bit KV <=0.03 nats in Gated DeltaNet hybrids; 4-bit recurrent state ~1 nat - state must stay fp16",
+    "HybridKV: eviction-based, conflicts with validated-retrieval contract - not selected",
+    "BasinKV strict audit: FAILS owner gates at long context (cold pinned RAM 6.2GB at 256K fp16 vs 2GiB cap); CUDA/HIP/Metal only; hot-slab concept cross-validates QSA native design"
+   ]
+  },
+  "mechanism_validation_real_production_tensors": {
+   "indexer_selection_keys": {
+    "verdict": "FWHT 3/4-bit DISQUALIFIED - selection overlap 0.81-0.89/0.91-0.95 at 25% ratio (production 1.6% ratio tighter); noise 13-20% of score std",
+    "q8_control": "plain q8 indexer keys selection-SAFE: overlap 0.989-0.995 at half fp16 bytes",
+    "artifact": "FWHT_REAL_CAPTURE_GATE.json 7223076b29d586cc"
+   },
+   "attention_kv": {
+    "verdict": "fwht4 operator-near-neutral on real capture: output cosine 0.9986-0.9991 relL2 4-5%; fwht3 riskier cos 0.994 relL2 ~10%",
+    "artifact": "FWHT_ATTENTION_GATE.json 0a463e264906dc65",
+    "boundary": "operator-level ~1300 positions single content type; no e2e generation validation - integration gate remains open pending e2e"
+   },
+   "validated_architecture": "indexer q8 (1700B) + attention KV fwht4 (5280B) + recurrent fp16 = 6980B/token = 3.4x vs fp16 baseline; artifact FWHT_VALIDATED_ARCHITECTURE_ARITHMETIC.json 3d51ec1f066e2763"
+  },
+  "windows_binary": {
+   "verdict": "free-CI canonical v13.1 Windows binary produced and verified end-to-end",
+   "artifact": "WINDOWS_CI_V131_BINARY_VERIFICATION.json 0830d33824931cae",
+   "zip_sha256": "2666f4f9ff3f011abbf300288ca7793098ae716d920f8fc93a94887116a60916",
+   "owner_path": "download+hash-verify instead of local compile; release-asset copy recommended",
+   "bugs_found_fixed": [
+    "upstream pinned master MSVC chrono compile break (canonical v13.1 fix by coordinator)",
+    "gitattributes JSON CRLF corruption breaking owner-side hash verification"
+   ]
+  }
+ },
+ "strict_gate_matrix_runtime_lane": {
+  "vram_6GiB": "FAIL remains: dense core ~2.5-3GiB + 128K validated-tier KV 0.9GB + vision/mmproj + banks = borderline-to-infeasible jointly; long context impossible in VRAM alone, cold tier mandatory",
+  "ram_2GiB": "FAIL at long context: indexer q8 at 1M = 1.78GB alone nearly exhausts cap; attention KV cold tier must live on SSD not RAM",
+  "ssd_14MB_per_token": "FAIL dominated by expert streaming ~79MB/token (production nospec measurement); validated KV compression does not touch dominant term; worst-case cold-KV streaming 8.2MB/token with zero reuse additional if naive",
+  "speed_100tps": "FAIL unchanged: measured production nospec ~7-13 tok/s class on T4-cloud (not RX570 proof either direction); memory wall arithmetic says bandwidth-capped hardware cannot reach 100/s with 79MB/token traffic (14MB budget)",
+  "context_128K_1M": "128K arithmetically tight-but-not-impossible with validated tiering (0.9GB KV+idx); 1M impossible in memory caps without SSD tier + unproven hierarchical indexing (indexer scan 655MB at 1M fp16)",
+  "concurrency_x10": "FAIL impossible regardless of compression per all arithmetic",
+  "quality": "no e2e validation of any compression in generation; operator evidence only",
+  "package_20GB": "denseC-noNextn package 19.5GB within cap (existing evidence)"
+ },
+ "exact_blockers_not_promises": [
+  "expert streaming traffic 79MB/token vs 14MB budget is THE strict-gate killer at 100tok/s - no mechanism audited this sprint addresses it within contract arithmetic; km-reduction conditional-GO lanes were the only candidates and remain unvalidated e2e",
+  "v13 integration of fwht4 attention KV is designed (rotate-query trick, ~300-500 lines ggml-vulkan) but NOT implemented: quality gate demands e2e measurement first, and strict gates fail regardless due to traffic wall - integration cannot change the sprint verdict",
+  "no RX570/Windows execution evidence exists anywhere; CI binary is compile-verified only",
+  "true 128K-1M real-prompt generation not performed: CPU prefill cost hours-scale on available free hardware, T4 cloud is not target proof anyway"
+ ],
+ "reusable_assets": [
+  "runtime/boom_final/fwhtkv/ - fwht validate harness + extraction + gates (production-reusable, qcap ingestion)",
+  ".github/workflows/windows-v13-build.yml - permanent free-CI binary pipeline, canonical_ref parametric",
+  "capture methodology: canonical v13 + capture-hook CPU build + sha-verified production GGUF - any future compression candidate can be real-gated in <1h"
+ ]
+}
