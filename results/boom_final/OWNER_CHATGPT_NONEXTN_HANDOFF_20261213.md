@@ -178,9 +178,42 @@ Thus the earlier unpaced cache4096 positive does not survive the disk cap. At 80
 
 After cache1024 and cache2048 pass memory/headroom, continue the **nospec noNextn** candidate rather than MTP:
 
-1. cache3584 vision-memory profile: repeat the candidate command with `--moe-cache-mib 3584`, distinct output/ledger filenames and port, and add `--mmproj E:\qwen4-boom-nonextn-models\mmproj-Qwen4-35B-A3B-Q8_0.gguf` if vision capability is required. Linux/T4 simple vision memory for this exact noNextn+q8-mmproj shape was `5787MiB`, leaving `357MiB` under the 6GiB gate. This is not RX570 proof.
-2. cache4096 text-only profile: repeat the candidate command with `--moe-cache-mib 4096`, distinct output/ledger filenames and port, and **do not add mmproj**. Linux/T4 cache4096 nospec text used `5644MiB` process VRAM in the repeat probe. Do not use GPU-mmproj cache4096 as a vision profile: even noNextn/nospec measured `6298MiB` with q8 mmproj and `6161MiB` with diagnostic q3 mmproj, both over the6GiB gate.
-3. Keep `--io-max-bps 800000000` first, then repeat only the useful profile at `--io-max-bps 1400000000`. Stop on guard violations, stale-server suspicion, inexact outputs, or memory above projection.
+1. cache3584 vision-memory profile: Linux/T4 simple vision memory for this exact noNextn+q8-mmproj shape was `5787MiB`, leaving `357MiB` under the 6GiB gate. This is not RX570 proof.
+
+```powershell
+python .\runtime\boom_final\tools\windows_server_benchmark.py `
+  --server-exe E:\qwen4-boom-llama.cpp-build-v13\bin\Release\llama-server.exe `
+  --model E:\qwen4-boom-nonextn-models\Qwen4-Boom-denseC-splithead-noNextn.gguf `
+  --mmproj E:\qwen4-boom-nonextn-models\mmproj-Qwen4-35B-A3B-Q8_0.gguf `
+  --output E:\qwen4-boom-assistant\nonextn-ab\candidate_cache3584_vision_800.json `
+  --port 9975 --threads 4 --affinity 0,1,2,3 --context 512 `
+  --max-tokens 64 --repeats 1 --gpu-layers 99 `
+  --moe-cache-mib 3584 --moe-cache-cpu-share 0.0 `
+  --load-mode dio --stream-experts --batch 2 --micro-batch 2 `
+  --cache-type-k q8_0 --cache-type-v f16 `
+  --io-max-bps 800000000 --io-stage-bytes 8388608 `
+  --io-rate-ledger E:\qwen4-boom-assistant\nonextn-ab\candidate_cache3584_vision_800.io.json `
+  --request-timeout 420
+```
+
+2. cache4096 text-only profile: **do not add mmproj**. Linux/T4 cache4096 nospec text used `5644MiB` process VRAM in the repeat probe. Do not use GPU-mmproj cache4096 as a vision profile: even noNextn/nospec measured `6298MiB` with q8 mmproj and `6161MiB` with diagnostic q3 mmproj, both over the6GiB gate.
+
+```powershell
+python .\runtime\boom_final\tools\windows_server_benchmark.py `
+  --server-exe E:\qwen4-boom-llama.cpp-build-v13\bin\Release\llama-server.exe `
+  --model E:\qwen4-boom-nonextn-models\Qwen4-Boom-denseC-splithead-noNextn.gguf `
+  --output E:\qwen4-boom-assistant\nonextn-ab\candidate_cache4096_text_800.json `
+  --port 9976 --threads 4 --affinity 0,1,2,3 --context 512 `
+  --max-tokens 64 --repeats 1 --gpu-layers 99 `
+  --moe-cache-mib 4096 --moe-cache-cpu-share 0.0 `
+  --load-mode dio --stream-experts --batch 2 --micro-batch 2 `
+  --cache-type-k q8_0 --cache-type-v f16 `
+  --io-max-bps 800000000 --io-stage-bytes 8388608 `
+  --io-rate-ledger E:\qwen4-boom-assistant\nonextn-ab\candidate_cache4096_text_800.io.json `
+  --request-timeout 420
+```
+
+3. Keep `--io-max-bps 800000000` first, then repeat only the useful profile at `--io-max-bps 1400000000` with distinct output/ledger filenames and fresh unused ports. Stop on guard violations, stale-server suspicion, inexact outputs, or memory above projection.
 
 ## Concurrency diagnostic boundary
 

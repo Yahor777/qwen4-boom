@@ -828,6 +828,61 @@
       }
     }
   },
+  "densec_nonextn_cache4096_paced1400_nospec_control": {
+    "raw_path": "results/boom_final/integrated_mtp_repeat_stability/raw/densec_nonextn_cache4096_v13_paced1400_r3_nospec/streaming_external_mtp_probe.json",
+    "raw_sha256": "fec3d57fb7cf7ff9e38d195a2635d72d088033fce29ba0241b21a16950db23f2",
+    "model": {
+      "path": "/home/ubuntu/models/Qwen4-Boom-denseC-splithead-noNextn.gguf",
+      "sha256": "2ca8a3056541c30efaf3bc8089b895c48b25a59f90cd842f761c71e8ce9d01ed",
+      "bytes": 18895140416
+    },
+    "max_process_vram_mib": 5644.0,
+    "vmhwm_final_bytes": 1166770176,
+    "metrics": {
+      "accepted_decode_tps_server": {
+        "mean": 6.999457959260597,
+        "stdev": 0.8384120674883968,
+        "min": 5.683251103793925,
+        "max": 8.06747908422011,
+        "values": [
+          5.683251103793925,
+          6.462279138147372,
+          6.971096382088117,
+          7.50918937049214,
+          7.303452676821914,
+          8.06747908422011
+        ]
+      },
+      "accepted_end_to_end_tps": {
+        "mean": 5.045321114714007,
+        "stdev": 0.7376744549890628,
+        "min": 3.819859400765364,
+        "max": 5.949858622562418,
+        "values": [
+          3.819859400765364,
+          4.725688495479616,
+          4.955850447507424,
+          5.520410768331463,
+          5.300258953637756,
+          5.949858622562418
+        ]
+      },
+      "read_bytes_per_accepted_output": {
+        "mean": 80387146.66666667,
+        "stdev": 16988037.745064083,
+        "min": 65155242.666666664,
+        "max": 113006517.33333333,
+        "values": [
+          113006517.33333333,
+          80852234.66666667,
+          77047765.33333333,
+          69241536.0,
+          77019584.0,
+          65155242.666666664
+        ]
+      }
+    }
+  },
   "vision_memory": {
     "densec_nonextn_cache4096_q8mmproj_nospec": {
       "raw_path": "results/boom_final/integrated_mtp_repeat_stability/raw/densec_nonextn_cache4096_vision_memory.json",
@@ -862,6 +917,6 @@
     "At cache4096 unpaced, all six paired decode ratios exceed 1 and mean +12.7%; this is reproducible within the ordered warmed-cache text-only T4 boundary, despite bytes per accepted token remaining +3.9%. It is not general causal proof because math/code responses differ and arms are not randomized/interleaved.",
     "At cache4096 paced to 1.4GB/s, the win reverses: paired decode ratio mean 0.942 and end-to-end ratio 0.914, because MTP still increases bytes per accepted token. Therefore MTP is not owner-recommendable under the bandwidth cap and should be optional diagnostic-only.",
     "MTP is therefore cache-size/headroom/bandwidth conditional and is not a byte-reduction mechanism.",
-    "Integrated nospec and denseC-noNextn nospec have identical process-read byte sequences in this shape; stripping noNextn reduces package size but does not itself remove the cache4096 vision VRAM problem."
+    "Integrated nospec and denseC-noNextn nospec have identical process-read byte sequences and exact row token/content hashes in both unpaced and paced controls; speed differences between those nospec controls are within high run noise. Stripping noNextn reduces package size but does not itself remove the cache4096 vision VRAM problem."
   ]
 }

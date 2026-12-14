@@ -125,13 +125,14 @@ def main():
         "cache4096": summarize_pair(base, 4096),
         "cache4096_paced1400": summarize_pair(base, 4096, "paced1400"),
         "densec_nonextn_cache4096_nospec_control": summarize_single(base, "densec_nonextn_cache4096_v13_nostats_r3_nospec"),
+        "densec_nonextn_cache4096_paced1400_nospec_control": summarize_single(base, "densec_nonextn_cache4096_v13_paced1400_r3_nospec"),
         "vision_memory": {},
         "interpretation": [
             "At cache3584, paired decode ratio is statistically noise around unity while bytes per accepted token are consistently higher under MTP; do not recommend MTP there as a speed lever.",
             "At cache4096 unpaced, all six paired decode ratios exceed 1 and mean +12.7%; this is reproducible within the ordered warmed-cache text-only T4 boundary, despite bytes per accepted token remaining +3.9%. It is not general causal proof because math/code responses differ and arms are not randomized/interleaved.",
             "At cache4096 paced to 1.4GB/s, the win reverses: paired decode ratio mean 0.942 and end-to-end ratio 0.914, because MTP still increases bytes per accepted token. Therefore MTP is not owner-recommendable under the bandwidth cap and should be optional diagnostic-only.",
             "MTP is therefore cache-size/headroom/bandwidth conditional and is not a byte-reduction mechanism.",
-            "Integrated nospec and denseC-noNextn nospec have identical process-read byte sequences in this shape; stripping noNextn reduces package size but does not itself remove the cache4096 vision VRAM problem.",
+            "Integrated nospec and denseC-noNextn nospec have identical process-read byte sequences and exact row token/content hashes in both unpaced and paced controls; speed differences between those nospec controls are within high run noise. Stripping noNextn reduces package size but does not itself remove the cache4096 vision VRAM problem.",
         ],
     }
     vision_specs = {
