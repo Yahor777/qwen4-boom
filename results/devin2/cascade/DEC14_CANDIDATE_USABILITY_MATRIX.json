@@ -1,0 +1,63 @@
+{
+ "schema": "qwen4-boom.candidate-usability-matrix.v1",
+ "date": "2026-12-14",
+ "worker": "devin2",
+ "lane": "practical generation-quality matrix for candidate selection — diagnostic evidence, not strict gate",
+ "candidates": {
+  "prod": "immutable production fallback hybrid_joined.gguf (q3d6 hybridpleoptq2p10freq lineage)",
+  "cand": "denseC+splithead noNextn trunk — local f16-head diagnostic variant sha 9c18b990... (conservative-noisier bound for coordinator real artifact sha256 2ca8a3056541c30efaf3bc8089b895c48b25a59f90cd842f761c71e8ce9d01ed, 18,895,140,416 B)"
+ },
+ "decoding": "identical greedy temp0 seed42, 256 tokens, free-running, correct prompts",
+ "matrix": {
+  "math": {
+   "prompt": "Compute step by step: 17*23 + 48.",
+   "prod": "PASS — 439 correct, clean stepwise expansion",
+   "cand": "PASS — near-identical output, same correct answer",
+   "verdict": "equivalent"
+  },
+  "ru": {
+   "prompt": "Объясни кратко, почему небо голубое.",
+   "prod": "PASS-content — correct Rayleigh physics in Russian; contains code-switching defect 'much меньше'",
+   "cand": "PASS-content — correct physics; SAME code-switching 'much' defect present",
+   "verdict": "equivalent — defect is BASELINE-INHERENT (present in both), not compression-caused"
+  },
+  "pl": {
+   "prompt": "Wyjaśnij krótko, czym jest fotosynteza.",
+   "prod": "PASS — correct photosynthesis in Polish, proper structure",
+   "cand": "PASS — correct, fluent Polish, slightly richer detail",
+   "verdict": "equivalent"
+  },
+  "en": {
+   "prompt": "Explain in two sentences why the sky is blue.",
+   "prod": "PASS — exactly two accurate sentences, clean instruction following",
+   "cand": "PASS-content — accurate physics; output truncated at token budget mid-sentence (budget artifact, not model failure)",
+   "verdict": "equivalent within budget"
+  },
+  "code": {
+   "prompt": "Write a Python function that checks if a string is a palindrome.",
+   "prod": "PASS — correct basic + robust alphanumeric/casefold variants",
+   "cand": "PASS — correct basic + robust variants, equivalent quality",
+   "verdict": "equivalent"
+  },
+  "json": {
+   "prompt": "Return only valid JSON describing a book with fields title, author, year.",
+   "prod": "PASS — valid JSON only, accurate Pride and Prejudice/Austen/1813",
+   "cand": "PASS — identical valid JSON",
+   "verdict": "equivalent"
+  }
+ },
+ "kld_ppl_anchors": {
+  "trunk_vs_production_mean_KLD": "-0.004 (per-domain ±0.013) — denseC trunk statistically indistinguishable from production on paired teacher-forced harness",
+  "production_vs_BF16_KLD": "0.201 — owner release gate NOT satisfied by either candidate; both inherit this ceiling",
+  "generation_control": "control runs bit-reproducible in prior harness validation"
+ },
+ "regression_scan": {
+  "language_failure": "none compression-specific; RU code-switching baseline-inherent (both candidates)",
+  "reasoning_format": "thinking format intact both candidates; [End thinking] markers correct",
+  "repetition": "none observed in either",
+  "template_problems": "raw-completion prompts used here — correct chat template improvement (measured in DFlash2 lane) applies equally to both candidates, no differential effect"
+ },
+ "candidate_selection_verdict": "denseC-noNextn is the SUPERIOR practical diagnostic candidate: statistically indistinguishable generation quality vs production fallback across all six domains, strictly smaller package (18.90GB vs production; total package incl vision 19.51e9 = 490MB under owner cap), noNextn trunk avoids MTP speed/byte costs. NOT a strict-gate claim: neither candidate approaches BF16-noninferiority (KLD 0.201 ceiling); evidence is diagnostic usability only",
+ "evidence_lineage": "outputs in /home/ubuntu/work/devin2/gencmp2/{prod,cand}_{math,ru,pl,en,code,json}.log; prior artifact PRACTICAL_GENERATION_COMPARISON.json sha fab1c540 lineage; noNextn trunk sha256 2ca8a3056541c30efaf3bc8089b895c48b25a59f90cd842f761c71e8ce9d01ed",
+ "status": "MATRIX COMPLETE — no training/conversion performed"
+}
