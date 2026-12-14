@@ -18,11 +18,12 @@
       "published_candidate_validation": "chat-template greedy validation is usability-equivalent to fallback across six text domains and six vision cases, but this is not BF16 noninferiority or strict owner-target evidence"
     },
     "context_128k_to_1m": {
-      "detail": "attention KV alone exceeds VRAM/RAM system budget at strict long context before weights/runtime/concurrency",
+      "detail": "corrected arithmetic for the 10 full-attention layers in the measured q8_0-K/f16-V shape; attention KV alone leaves no realistic room for weights/runtime/concurrency at strict long context",
       "limit": "128Ki-1Mi real context",
-      "q8k_f16v_kv_bytes_at_128k": 8220835840,
-      "q8k_f16v_kv_bytes_at_1m": 65766686720,
-      "status": "FAIL_ARITHMETIC"
+      "q8k_f16v_kv_bytes_at_128k": 2055208960,
+      "q8k_f16v_kv_bytes_at_1m": 16441671680,
+      "status": "FAIL_ARITHMETIC",
+      "unit_correction": "r20261214-final: prior values incorrectly counted all 40 layers at 62,720B/token; corrected values count 10 full-attention layers at about15,680B/token"
     },
     "offline": {
       "detail": "local GGUF/runtime only",

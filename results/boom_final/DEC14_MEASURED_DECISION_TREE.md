@@ -31,7 +31,7 @@ Status: final measured integration artifact, **not strict RELEASE_GO**. Cloud Li
 
 ## Final decision rules
 
-1. **Strict gate is closed negative for this sprint.** Actual ctx131072 compact REAP66 used `8183MiB` process VRAM nospec and `8903MiB` with MTP width2. Ten-way ctx2048 already used about `5.8-6.2GiB` process VRAM and workload-history-dependent `2.1-4.0GB` VmHWM. Speed is far below `100` accepted tok/s.
+1. **Strict gate is closed negative for this sprint.** Actual ctx131072 compact REAP66 used `8183MiB` process VRAM nospec and `8903MiB` with MTP width2. Ten-way ctx2048 used exact process VRAM `5798-6229MiB` across measured arms. VmHWM is workload-history dependent: the dedicated composition probe measured `2.105GB` decimal nospec (`1.960GiB`) and `2.573GB` decimal MTP width2 (`2.397GiB`), while prior realistic harnesses reached `3.443-3.96GB` decimal. Speed is far below `100` accepted tok/s.
 2. **denseC-noNextn nospec remains the owner-usable practical artifact** because it is the best quality-validated complete package, even though it fails speed and SSD gates.
 3. **Foreign REAP128 is only an experimental fallback.** It is coherent but multilingual/factual-damaged and traffic-failing. Do not attach MTP or DFlash2 to it.
 4. **Native REAP128 is not built.** The expanded capture proves the ranking instability is data-scale-invariant under the predeclared guard; this is not fixed by more of the same capture data.

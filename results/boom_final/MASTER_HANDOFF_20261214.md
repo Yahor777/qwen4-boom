@@ -108,7 +108,7 @@ Hypothesis: a small trained block drafter can increase accepted-token throughput
 
 Results:
 
-- Sagittarius MXFP4 width4 resident REAP66 grouped: exact 8/8, warm `36.96` vs `28.54` accepted tok/s nospec (+29.5%), warm reads 0, VRAM `5419MiB`, VmHWM ~1.75GiB; probe sha256 `fc641e3101e2ce1ce20eb14e46ec8e1f8b57b642dbf098fcc10febf17b82da94`.
+- Sagittarius MXFP4 width4 resident REAP66 grouped: exact 8/8, warm `36.96` vs `28.54` accepted tok/s nospec (+29.5%), warm reads 0, VRAM `5419MiB`, VmHWM `1,748,533,248B` (`~1.628GiB`); probe sha256 `fc641e3101e2ce1ce20eb14e46ec8e1f8b57b642dbf098fcc10febf17b82da94`.
 - denseC width4 exact but often speed/byte-negative. Cloud denseC control about `7.90` vs `6.73` tok/s (+17.4%) in one configuration, but process-read traffic worsened from ~90.8 to ~110.6MB/output. RU neutral/negative.
 - width7 and BF16 helper are closed. OceanZ width7 exact but strongly speed-negative; RU acceptance `26/136`, EN `28/116` and no rescue.
 - DFlash2 true 10-way continuous batching collapses mechanistically. With `pmin0`, full-width drafts are still generated, but truly concurrent acceptance is 0-1 token (~0-0.9%); exactness 10/10 only because target verification protects outputs. Concurrent wall `34.50s` vs `12.65s` nospec; probe `dbd0be81dc96f6c1b98533f57fb1142a7376346fd6666187748ad8066c09790c`.
@@ -187,8 +187,8 @@ Conclusion: rejected. Their measured performance relies on CUDA/HIP, larger VRAM
 | package <=20e9B incl vision | PASS denseC `19,509,334,944B`; smaller REAP artifacts also pass |
 | 100 accepted tok/s single request | FAIL; best quality-valid owner shape remains single-digit, best degenerate-target T4 diagnostic `37.70tok/s` |
 | <=6GiB model VRAM | possible in short-context resident shapes around5.5GiB, but actual ctx131072 measured `8183-8903MiB`, so long-context strict FAIL |
-| <=2GiB attributable RAM | single-stream width2 diagnostic `1.737GiB` VmHWM passes/near passes, but concurrency and workload-history memory fail |
-| SSD <=14MB/accepted | denseC fails badly; foreign REAP128 warm `22-33MB` fails; only REAP66 warm passes but quality fails |
+| <=2GiB attributable RAM | single-stream width2 diagnostic `1.737GiB` VmHWM passes/near passes. Ten-way memory is workload-history dependent: dedicated composition probe `2.105GB` decimal nospec (`1.960GiB`) / `2.573GB` decimal MTP (`2.397GiB`); prior realistic harnesses reached `3.443-3.96GB` decimal. FAIL for MTP/realistic workload histories |
+| SSD <=14MB/accepted | denseC fails badly; foreign REAP128 nospec warm roughly `21-33MB` depending control fails; cache-incomplete MTP width2 rows `18-41MB` (mean `30.60MB`) also fail; only REAP66 warm passes but quality fails |
 | 2 physical CPU cores | harness convention logical `0,1,2,3`; no separate violation identified |
 | 128K-1M true context | FAIL memory; no measured practical path under caps |
 | 10 independent concurrent requests | exactness can be maintained, but memory fails and speculative verification is speed-negative compute-bound |

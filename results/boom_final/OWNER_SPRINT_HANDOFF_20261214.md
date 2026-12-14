@@ -279,8 +279,8 @@ python .\runtime\boom_final\tools\windows_simple_vision_probe.py `
 | complete package <=20e9 B | PASS for denseC-noNextn package `19,509,334,944B` incl vision; REAP66/REAP128 are far below cap |
 | >=100 accepted tok/s single request | FAIL/NOT CLOSE: denseC owner-shape remains single-digit; best degenerate-target T4 diagnostic is `37.70 tok/s`, not RX570 and not quality-valid |
 | model VRAM <=6GiB | short-context compact resident controls around `5.5GiB` are promising; actual ctx131072 compact REAP66 measured `8183MiB` nospec and `8903MiB` MTP width2, so strict long-context FAIL |
-| RAM <=2GiB attributable | single-stream width2 diagnostic VmHWM `1.737GiB` is close/promising; 10-way ctx2048 is workload-history dependent but already `2.1-4.0GB` VmHWM, FAIL |
-| SSD <=14MB/accepted output | FAIL denseC `80-110MB`; FAIL foreign REAP128 warm `22-33MB`; PASS only warm REAP66-class traffic, whose quality fails |
+| RAM <=2GiB attributable | single-stream width2 diagnostic VmHWM `1.737GiB` is close/promising. Ten-way ctx2048 memory is workload-history dependent: dedicated composition probe `2.105GB` decimal nospec (`1.960GiB`) / `2.573GB` decimal MTP width2 (`2.397GiB`); prior realistic harnesses reached `3.443-3.96GB` decimal. FAIL for MTP/realistic workload histories |
+| SSD <=14MB/accepted output | FAIL denseC `80-110MB`; FAIL foreign REAP128 nospec warm roughly `21-33MB` depending control; cache-incomplete MTP width2 rows `18-41MB` (mean `30.60MB`); PASS only warm REAP66-class traffic, whose quality fails |
 | 2 physical CPU cores | owner harness uses logical `0,1,2,3` interpreted as two physical cores plus SMT |
 | true 128K-1M context | NOT GO: memory arithmetic and measured actual128K VRAM fail; 1M is further out of reach |
 | 10 independent concurrent requests | functional exactness can be preserved, but memory fails and speculation is speed-negative in compute-bound continuous batching |
