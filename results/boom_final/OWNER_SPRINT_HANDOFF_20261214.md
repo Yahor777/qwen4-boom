@@ -1,12 +1,20 @@
 # Owner sprint handoff — Qwen4-Boom practical diagnostic, 2026-12-14
 
-Status: **best practical diagnostic handoff, not strict RELEASE_GO**. Strict joint gates remain NOT_GO. Preserve the immutable fallback release `boom-final-20261212-c`, the published denseC release `boom-densec-joint-20261213`, and the immutable v13.1 Windows diagnostic release unchanged.
+Status: **best practical diagnostic handoff, not strict RELEASE_GO**. Strict joint gates remain **NOT_GO**. Preserve the immutable fallback release `boom-final-20261212-c`, the published denseC release `boom-densec-joint-20261213`, and the immutable v13.1/v13.3 Windows diagnostic releases unchanged.
 
-This revision adds the v13.3 runtime and bounded DFlash2 evidence. Cloud/T4 results are **not** RX570/Windows proof; they are mechanism and engineering evidence only.
+Cloud Linux/T4/Vulkan measurements in this handoff are mechanism and engineering evidence only. They are **not** RX570/Windows proof. Accepted output means final completion tokens only; rejected draft tokens never count.
 
-## 1. What to use first
+## 1. Bottom line at this checkpoint
 
-Primary practical candidate remains:
+1. **Best quality-validated practical artifact remains denseC-splithead-noNextn nospec.** It is complete with vision below the 20GB decimal cap and is the safest artifact for the owner to run, but it is slow and streams too many bytes.
+2. **Best measured single-stream speed mechanism is official reduced-vocab MTP width2 on a resident pruned target.** On degenerate REAP66/T4 it was exact 8/8 and improved warm accepted decode from `27.79` to `37.70 tok/s` (+35.7%) with zero warm process reads. This is a research diagnostic, not a usable model yet, because the target quality is bad.
+3. **Foreign-selection REAP128 is coherent but not acceptable quality.** It is a major improvement over degenerate REAP66 and may be useful as a fallback research artifact, but multilingual/factual damage is real and traffic is still `22-33MB`/accepted token warm in a 4GiB memory-pressure control.
+4. **Native TableFree REAP selection is the key remaining quality experiment.** Foreign-vs-native top128 overlap is only about 75%, confirming base mismatch. Expanded native capture/scoring is running; do not treat foreign REAP128 as final until that experiment is resolved.
+5. **Strict release remains impossible in this sprint.** True128K memory, 10-way concurrency memory/compute, 100 tok/s, SSD traffic, and quality do not jointly pass.
+
+## 2. Primary practical model package
+
+Use this first for any owner A/B:
 
 - model `Qwen4-Boom-denseC-splithead-noNextn.gguf`
 - size `18,895,140,416` bytes
@@ -15,39 +23,40 @@ Primary practical candidate remains:
 - complete text+vision package `19,509,334,944` bytes
 - release `boom-densec-joint-20261213`, manifest `manifest-nonextn.json` sha256 `d3dda2d5736f5cbf95c4d77545362f147a781cb216c7efa12db781858d632ffb`
 
-Do **not** replace it with TableFree for owner speed. TableFree passes package and bounded quality screens, but owner-shape memory-pressure traffic was decisively worse. denseC remains the quality-validated practical target.
+Do **not** replace it with TableFree unpruned for owner speed. TableFree passes package and bounded quality screens, but owner-shape memory-pressure traffic is decisively worse.
 
-## 2. Preferred runtime: verified v13.3 Windows diagnostic binary
+## 3. Preferred runtime: verified v13.4 Windows diagnostic binary
 
-Release: https://github.com/Yahor777/qwen4-boom/releases/tag/boom-v133-windows-ci-20261214
+Release: https://github.com/Yahor777/qwen4-boom/releases/tag/boom-v134-windows-ci-20261214
 
 Runtime zip:
 
-- asset `qwen4-boom-v133diag-windows-x64-vulkan-avx2.zip`
-- sha256 `5a4f13d2cfa5755d1c33b5a3f31a7932dbeaf6b057befc0dc8fc12b26834364a`
-- `llama-server.exe` sha256 inside the zip: `35cfff7d779417f42cffa4f9ed8c55262894f89e82ddbbd08e342d0d479fa08f`
-- canonical input: llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` + v13.3 rollup patch sha256 `8efaebbea02654846ef24e4f2e65d9922b66623901a7f79ed52adb55020347cc`
-- CI provenance is attached to the same release
-- the older v13.1 release remains available and untouched as a fallback, but it lacks the DFlash2 feature-tap and splithead fixes
+- asset `qwen4-boom-v134diag-windows-x64-vulkan-avx2.zip`
+- zip sha256 `991411f2d1b7a004ebd6986e5f25f75cb9c6f61123d96e7497d3c61f48942e66`
+- inner `llama-server.exe` sha256 `30728c5ddd7674b7d16a1ff9c933352f8e8bf5acb6f01e79cedd9e8ebf9d803a`
+- canonical input: llama.cpp `59b716523f1ba73be12a9f0f51eb4c072b7fa523` + v13.4 rollup patch sha256 `f232f697561eab2f94d77c2c5983e7fc70e742335fee02a689ab053fc146ad37`
+- runtime tree manifest sha256 `3c540ee6b781ebc0534b4b38fcfaadd75b42310abc3658bec1fcc430fe94b568`
+- CI run `49280922182` succeeded; 17 binaries were byte-verified
+- v13.4 default behavior is v13.3-compatible. Grouped batch-invariant matvec is opt-in with `GGML_VK_BATCH_INVARIANT_MM_GROUPED=1`.
 
 PowerShell download/verify/extract:
 
 ```powershell
-New-Item -ItemType Directory -Force E:\qwen4-boom-v133 | Out-Null
+New-Item -ItemType Directory -Force E:\qwen4-boom-v134 | Out-Null
 Invoke-WebRequest `
-  -Uri https://github.com/Yahor777/qwen4-boom/releases/download/boom-v133-windows-ci-20261214/qwen4-boom-v133diag-windows-x64-vulkan-avx2.zip `
-  -OutFile E:\qwen4-boom-v133\runtime.zip
-$h=(Get-FileHash -Algorithm SHA256 E:\qwen4-boom-v133\runtime.zip).Hash.ToLowerInvariant()
-if ($h -ne '5a4f13d2cfa5755d1c33b5a3f31a7932dbeaf6b057befc0dc8fc12b26834364a') { throw "runtime zip hash mismatch: $h" }
-Expand-Archive -Force E:\qwen4-boom-v133\runtime.zip E:\qwen4-boom-v133\runtime
-(Get-FileHash -Algorithm SHA256 E:\qwen4-boom-v133\runtime\llama-server.exe).Hash.ToLowerInvariant()
+  -Uri https://github.com/Yahor777/qwen4-boom/releases/download/boom-v134-windows-ci-20261214/qwen4-boom-v134diag-windows-x64-vulkan-avx2.zip `
+  -OutFile E:\qwen4-boom-v134\runtime.zip
+$h=(Get-FileHash -Algorithm SHA256 E:\qwen4-boom-v134\runtime.zip).Hash.ToLowerInvariant()
+if ($h -ne '991411f2d1b7a004ebd6986e5f25f75cb9c6f61123d96e7497d3c61f48942e66') { throw "runtime zip hash mismatch: $h" }
+Expand-Archive -Force E:\qwen4-boom-v134\runtime.zip E:\qwen4-boom-v134\runtime
+(Get-FileHash -Algorithm SHA256 E:\qwen4-boom-v134\runtime\llama-server.exe).Hash.ToLowerInvariant()
 ```
 
-Expected last hash: `35cfff7d779417f42cffa4f9ed8c55262894f89e82ddbbd08e342d0d479fa08f`.
+Expected last hash: `30728c5ddd7674b7d16a1ff9c933352f8e8bf5acb6f01e79cedd9e8ebf9d803a`.
 
-Static Polaris/RX570 audit: PASS-with-risks. No static correctness blocker was found; correctness uses Vulkan-1.0-core-class paths with graceful fallback. Performance risks are integer-dot absence on gfx803, partial fp16 compute, and unverified Windows AMD support for `VK_EXT_external_memory_host`. Watch stderr for host-memory-import fallback messages. This is still compile/hash/static evidence, not owner execution proof.
+Static Polaris/RX570 audit: PASS-with-risks. No static correctness blocker was found; correctness uses Vulkan-1.0-core-class paths with graceful fallback. Performance risks are integer-dot absence on gfx803, partial fp16 compute, and unverified Windows AMD support for `VK_EXT_external_memory_host`. Watch stderr for host-memory-import fallback messages. This is compile/hash/static evidence, not owner execution proof.
 
-## 3. Download model and optional Sagittarius draft
+## 4. Download model and optional drafts
 
 denseC model package:
 
@@ -67,16 +76,31 @@ powershell -ExecutionPolicy Bypass -File .\download_dflash2.ps1 `
   -WeightsRoot E:\qwen4-boom-nonextn-models
 ```
 
-Expected draft:
+Expected DFlash2 draft:
 
 - file `Qwen4-35B-A3B-DFlash2-MXFP4.gguf`
 - size `221,253,280` bytes
 - sha256 `98f618f2a6a0483f091bf52c821af20cecca4f6077b85152c9fc5141f96dff68`
 - source `https://huggingface.co/Betelgeuse-AI/sagittarius-a`, revision `94f939c574afbe8c33aee717997969d8315371c0`, Apache-2.0
 
-Draft tokens are proposals only. The target model verifies them; rejected draft tokens are never counted as output.
+Optional official reduced-vocab MTP draft, experimental diagnostic:
 
-## 4. Environment for correctness-first runs
+```powershell
+powershell -ExecutionPolicy Bypass -File .\download_mtp.ps1 `
+  -WeightsRoot E:\qwen4-boom-nonextn-models
+```
+
+Expected MTP draft:
+
+- file `qwen4-mtp-rv64europlus-q2k-outiq1-embq2k-draft.gguf`
+- size `510,283,552` bytes
+- sha256 `83845ca1760d14ee8e32fa7e12fabc40d99d6168b5281351c595b255382137d1`
+- derived from `Qwen/Qwen4-35B-A3B` revision `c93e56b88723044caa5fb44d752795e41f7a0cc8` (`Update MTP weights (1207)`), Apache-2.0
+- release manifest `qwen4-mtp-width2-diagnostic-manifest.json`, sha256 `aa80554f6bf930a742114c1fac8489a7026d6ddac510c23c7355ec120bced72d`
+
+Draft tokens are proposals only. The target model verifies them; rejected draft tokens are never output.
+
+## 5. Environment for correctness-first runs
 
 Set these in the same PowerShell before launching:
 
@@ -89,48 +113,54 @@ $env:LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ='1'
 $env:LLAMA_SERVER_SPEC_ADAPTIVE='0'
 ```
 
-These are correctness-first exact-batch controls. They can cost substantial speculative throughput. Bounded T4 evidence also matched greedy IDs without them, but that is not yet general numeric proof. First compare exact-control nospec and width4. Only after those outputs match should you optionally repeat with the three `GGML_VK_*` variables unset as a diagnostic upper bound.
+For the v13.4 grouped experimental path only, additionally set:
+
+```powershell
+$env:GGML_VK_BATCH_INVARIANT_MM_GROUPED='1'
+```
+
+Do not enable grouped mode blindly for production use. It passed bounded exactness controls, including denseC RU, resident batch shapes, repeated-long-prompt and sampling smoke, but those are still bounded T4 diagnostics.
 
 Before every invocation: `Get-Process llama-server -ErrorAction SilentlyContinue` must be empty. Do not kill an unrelated owner process; stop only a stale benchmark child. `/health` does not identify which model is loaded.
 
-## 5. Minimal owner A/B: denseC nospec vs DFlash2 width4
+## 6. Minimal owner A/B: denseC nospec vs DFlash2 width4
 
 Use `-b 16 -ub 16` for both arms. Width2/ubatch2 can assert during DFlash2 draft initialization; batch width here is a server batching parameter, not an owner CPU-core cap.
 
 Arm A, nospec control:
 
 ```powershell
-New-Item -ItemType Directory -Force E:\qwen4-boom-assistant\sprint-v133-ab | Out-Null
+New-Item -ItemType Directory -Force E:\qwen4-boom-assistant\sprint-v134-ab | Out-Null
 python .\runtime\boom_final\tools\windows_server_benchmark.py `
-  --server-exe E:\qwen4-boom-v133\runtime\llama-server.exe `
+  --server-exe E:\qwen4-boom-v134\runtime\llama-server.exe `
   --model E:\qwen4-boom-nonextn-models\Qwen4-Boom-denseC-splithead-noNextn.gguf `
-  --output E:\qwen4-boom-assistant\sprint-v133-ab\densec_nospec.json `
+  --output E:\qwen4-boom-assistant\sprint-v134-ab\densec_nospec.json `
   --port 9971 --threads 4 --affinity 0,1,2,3 --context 512 `
   --max-tokens 64 --repeats 1 --gpu-layers 99 `
   --moe-cache-mib 1024 --moe-cache-cpu-share 0.0 `
   --load-mode dio --stream-experts --batch 16 --micro-batch 16 `
   --cache-type-k q8_0 --cache-type-v f16 `
   --io-max-bps 800000000 --io-stage-bytes 8388608 `
-  --io-rate-ledger E:\qwen4-boom-assistant\sprint-v133-ab\densec_nospec.io.json `
+  --io-rate-ledger E:\qwen4-boom-assistant\sprint-v134-ab\densec_nospec.io.json `
   --request-timeout 420
 ```
 
-Arm B, DFlash2 width4:
+Arm B, DFlash2 width4 diagnostic:
 
 ```powershell
 python .\runtime\boom_final\tools\windows_server_benchmark.py `
-  --server-exe E:\qwen4-boom-v133\runtime\llama-server.exe `
+  --server-exe E:\qwen4-boom-v134\runtime\llama-server.exe `
   --model E:\qwen4-boom-nonextn-models\Qwen4-Boom-denseC-splithead-noNextn.gguf `
   --draft-model E:\qwen4-boom-nonextn-models\Qwen4-35B-A3B-DFlash2-MXFP4.gguf `
   --spec-type draft-dflash2 --spec-draft-n-max 4 --spec-draft-n-min 1 --spec-draft-ngl all `
-  --output E:\qwen4-boom-assistant\sprint-v133-ab\densec_dflash2_width4.json `
+  --output E:\qwen4-boom-assistant\sprint-v134-ab\densec_dflash2_width4.json `
   --port 9972 --threads 4 --affinity 0,1,2,3 --context 512 `
   --max-tokens 64 --repeats 1 --gpu-layers 99 `
   --moe-cache-mib 1024 --moe-cache-cpu-share 0.0 `
   --load-mode dio --stream-experts --batch 16 --micro-batch 16 `
   --cache-type-k q8_0 --cache-type-v f16 `
   --io-max-bps 800000000 --io-stage-bytes 8388608 `
-  --io-rate-ledger E:\qwen4-boom-assistant\sprint-v133-ab\densec_dflash2_width4.io.json `
+  --io-rate-ledger E:\qwen4-boom-assistant\sprint-v134-ab\densec_dflash2_width4.io.json `
   --request-timeout 420
 ```
 
@@ -140,67 +170,103 @@ Decision rule:
 2. Compare `server_predicted_tps_mean` and physical/process read bytes per output token. Width4 is useful only if speed improves without making owner-bandwidth traffic worse in practice.
 3. Do not sum parallel requests and do not count `draft_n`; only accepted output tokens count. `draft_n_accepted` is diagnostic acceptance, not output by itself.
 
-Cloud T4/Vulkan reference, not owner proof: denseC exact-control width4 was `7.90` vs `6.73` accepted decode tok/s nospec (+17.4%), exact greedy IDs 6/6, but process-read traffic worsened from about `90.8` to `110.6MB` per output token. Width7 was worse. Ponzles Q2_KX was neutral; Sagittarius remains the correct primary draft.
+Cloud T4/Vulkan reference, not owner proof: denseC exact-control width4 was `7.90` vs `6.73` accepted decode tok/s nospec (+17.4%), exact greedy IDs 6/6, but process-read traffic worsened from about `90.8` to `110.6MB` per output token. Width7 was worse. RU is neutral/negative even with adaptive width. Ponzles Q2_KX, BF16 Radix, and OceanZ are closed.
 
-## 6. Vision smoke after text passes
+## 7. REAP66/REAP128 experimental branch
 
-Run vision without speculative draft first. DFlash2+vision is not validated.
+### REAP66
 
-```powershell
-python .\runtime\boom_final\tools\windows_simple_vision_probe.py `
-  --server-exe E:\qwen4-boom-v133\runtime\llama-server.exe `
-  --model E:\qwen4-boom-nonextn-models\Qwen4-Boom-denseC-splithead-noNextn.gguf `
-  --mmproj E:\qwen4-boom-nonextn-models\mmproj-Qwen4-35B-A3B-Q8_0.gguf `
-  --image .\results\boom_final\vision-test.png `
-  --expect-substring blue `
-  --output E:\qwen4-boom-assistant\sprint-v133-ab\densec_visionprobe.json `
-  --port 9981 --threads 4 --affinity 0,1,2,3 --context 1024 `
-  --max-tokens 64 --moe-cache-mib 3584 --moe-cache-cpu-share 0.0 `
-  --batch 2 --micro-batch 2 --cache-type-k q8_0 --cache-type-v f16 `
-  --io-max-bps 8000000 --io-stage-bytes 8388608 `
-  --io-rate-ledger E:\qwen4-boom-assistant\sprint-v133-ab\densec_visionprobe.io.json `
-  --request-timeout 300
-```
-
-Note: this vision command uses batch2 because it is nospec and memory-sensitive; do not treat its speed as directly comparable to the batch16 speculative A/B.
-
-## 7. REAP66 experimental branch — important but not shippable yet
-
-REAP66 artifact:
+Artifact:
 
 - release `boom-reap66-experimental-20261214`
 - file `TableFree-REAP66-noNextn.gguf`
 - size `5,737,056,448` bytes
 - sha256 `661a855598b4135bd009ae67f482b12ae9105bea92efd048e02dd6170ef602e2`
 
-Measured cloud owner-shape-like traffic:
+Measured owner-shape-like traffic:
 
 - cold decode `4.151 tok/s`, process-read `1.514MB` per accepted token
 - warm repeat decode `3.828 tok/s`, process-read `0.0MB` per accepted token
 - this is the only artifact class so far that structurally eliminates steady-state expert streaming
 
-Quality is currently unacceptable: prune-only PPL about `4.82` versus `2.52` unpruned/fallback and generation degenerates. The foreign anik adapter is only weakly aligned. A proof-of-fit oracle showed trained LoRA can reduce layer10 error, so recovery is not impossible, but deployable recovery is not yet proven.
+Quality is unacceptable: prune-only PPL about `4.82` versus `2.52` unpruned/fallback and generation degenerates. The best fitted rank-8 adapter improves PPL only to `4.3646` at end-to-end scale `0.25`; generation still loops. It is not shippable.
 
-DFlash2 on resident REAP66 is a strong future lever: bounded default-batching width4 gave 8/8 greedy exact IDs and about +32% warm speed with zero warm process-read bytes on T4, but the target is still quality-degenerate and numeric exactness is not broadly proven. Do not use REAP66 as the owner quality artifact yet.
+### Foreign-selection REAP128
 
-## 8. Truthful gate matrix at this checkpoint
+Artifact:
+
+- file `TableFree-REAP128-noNextn.gguf`
+- size `8,801,749,184` bytes
+- sha256 `17b26a7b9fa62d7ca475e8c95fd14db9532849801f3eda1173537a2ce2440e19`
+- surgery validation PASS; 128 experts/layer
+
+Quality/traffic boundary:
+
+- PPL `3.7598` vs REAP66 `4.8213` and unpruned `2.5151`
+- generation structurally coherent: math/code/json correct in bounded tests
+- not acceptable quality: English factual hallucination, Polish answered in Spanish/Catalan, Russian failed «Войну и мир»
+- memory-pressure traffic: cold `79.6MB`/accepted, warm `33.3` then `22.6MB`/accepted and still falling; above the strict `14MB` budget
+- warm decode in that control improved to `13.76 tok/s`, much better than REAP66 warm `3.828 tok/s`, but traffic fails
+
+Foreign REAP128 is therefore a fallback research artifact, not the final best-quality candidate. Native selection is required because foreign-vs-native top128 overlap is only about 75%.
+
+### Official MTP width2 on resident REAP66
+
+Measured grouped exact resident diagnostic:
+
+- exact greedy IDs `8/8`
+- warm mean `37.70` vs `27.79` accepted decode tok/s nospec (+35.7%)
+- math `36.79`, code `39.54`, RU `35.50`, EN `38.98`
+- warm process reads exactly `0`
+- process VRAM peak `5509MiB`, VmHWM `1.864GB`
+- probe sha256 `67ee2a6dc07b18db2ee6312673b9f5dcf51a0738a4fa9207329072f7f6a8b6d4`
+
+This is the best measured single-stream speculative diagnostic. It is blocked by target quality, not by draft mechanics. It is not a concurrency solution: width1 remained mechanically correct under 10-way batching, but verification made the compute-bound batch slower and memory failed.
+
+## 8. Vision smoke after text passes
+
+Run vision without speculative draft first. Speculative+vision is not validated.
+
+```powershell
+python .\runtime\boom_final\tools\windows_simple_vision_probe.py `
+  --server-exe E:\qwen4-boom-v134\runtime\llama-server.exe `
+  --model E:\qwen4-boom-nonextn-models\Qwen4-Boom-denseC-splithead-noNextn.gguf `
+  --mmproj E:\qwen4-boom-nonextn-models\mmproj-Qwen4-35B-A3B-Q8_0.gguf `
+  --image .\results\boom_final\vision-test.png `
+  --expect-substring blue `
+  --output E:\qwen4-boom-assistant\sprint-v134-ab\densec_visionprobe.json `
+  --port 9981 --threads 4 --affinity 0,1,2,3 --context 1024 `
+  --max-tokens 64 --moe-cache-mib 3584 --moe-cache-cpu-share 0.0 `
+  --batch 2 --micro-batch 2 --cache-type-k q8_0 --cache-type-v f16 `
+  --io-max-bps 8000000 --io-stage-bytes 8388608 `
+  --io-rate-ledger E:\qwen4-boom-assistant\sprint-v134-ab\densec_visionprobe.io.json `
+  --request-timeout 300
+```
+
+## 9. Truthful gate matrix at this checkpoint
 
 | gate | status |
 |---|---|
-| complete package <=20e9 B | PASS for denseC-noNextn package `19,509,334,944B` incl vision; adding Sagittarius diagnostic draft gives `19,730,588,224B` |
-| >=100 accepted tok/s single request | FAIL/NOT CLOSE: best cloud owner-shape evidence remains single-digit tok/s for denseC; resident REAP66 diagnostics are tens of tok/s on T4 but quality-degenerate and not RX570 |
-| model VRAM <=6GiB | short-context cloud process measurements around `5.4GiB` with draft are promising but not owner proof; long context/vision/concurrency not jointly proven |
-| RAM <=2GiB attributable | short-context cloud process measurements around `1.7GiB` are promising but not strict physical/file-backed accounting; concurrency/context unresolved |
-| SSD <=14MB/accepted output | FAIL for denseC: about `90.8-110.6MB` process-read per output token in latest T4 controls; PASS only for warm/cold REAP66-class traffic, whose quality fails |
+| complete package <=20e9 B | PASS for denseC-noNextn package `19,509,334,944B` incl vision; REAP66/REAP128 are far below cap |
+| >=100 accepted tok/s single request | FAIL/NOT CLOSE: denseC owner-shape remains single-digit; best degenerate-target T4 diagnostic is `37.70 tok/s`, not RX570 and not quality-valid |
+| model VRAM <=6GiB | short-context compact resident controls around `5.5GiB` are promising; actual ctx131072 compact REAP66 measured `8183MiB` nospec and `8903MiB` MTP width2, so strict long-context FAIL |
+| RAM <=2GiB attributable | single-stream resident diagnostics around `1.86GB` VmHWM are close/promising; 10-way ctx2048 already about `3.4-4.0GB`, FAIL |
+| SSD <=14MB/accepted output | FAIL denseC `80-110MB`; FAIL foreign REAP128 warm `22-33MB`; PASS only warm REAP66-class traffic, whose quality fails |
 | 2 physical CPU cores | owner harness uses logical `0,1,2,3` interpreted as two physical cores plus SMT |
-| true 128K-1M context | NOT GO: memory arithmetic fails jointly; FWHT4 attention compression is validated research but not integrated and indexer validation remains incomplete |
-| 10 independent concurrent requests | functional short probes only; performance/RAM far from strict gate |
-| BF16-like quality | denseC/fallback usability-equivalent in bounded screens, but BF16 noninferiority not proven; REAP66 quality fails |
+| true 128K-1M context | NOT GO: memory arithmetic and measured actual128K VRAM fail; 1M is further out of reach |
+| 10 independent concurrent requests | functional exactness can be preserved, but memory fails and speculation is speed-negative in compute-bound continuous batching |
+| BF16-like quality | denseC/fallback usability-equivalent in bounded screens but BF16 noninferiority not proven; REAP66 fails; foreign REAP128 is coherent but multilingual/factual-damaged |
 | vision | real mtmd smoke passed in cloud for denseC/TableFree family; owner RX570 validation pending |
 | offline | PASS for local artifacts |
 
-## 9. Research result that must not be confused with delivery
+## 10. Research result that must not be confused with delivery
 
-FWHT4 attention K/V compression passed production-tensor e2e perplexity-neutral screens and a Vulkan-1.0-core shader compiles. Indexer q8 is selection-safe at operator level, but joint long-context validation is structurally incomplete. FWHT is future context-memory work, not part of v13.3 and not a reason to claim 128K-1M.
+FWHT4 attention K/V compression passed production-tensor e2e validation at ctx4096: base PPL `7.2297`, fwht4 `7.2363` (+0.09%), joint fwht4+indexer-q8 `7.3187`. FWHT4 compounding-neutral is confirmed at tested scale. Indexer q8 is informative but not neutral, with roughly 1% class cost in the longest chunk. This is future context-memory work, not integrated into v13.4 and not a reason to claim 128K-1M.
 
-Strict release remains **NOT_GO**. The correct owner experiment now is denseC v13.3 nospec vs width4 exact-output A/B, while recovery training for REAP66 continues.
+## 11. Immediate decision tree
+
+- If native REAP128 quality is coherent and better than foreign REAP128, measure its traffic and exactly one official-MTP width2 control; it may become the new best practical artifact.
+- If native REAP128 fails stability or quality, keep denseC-noNextn nospec as the owner-usable artifact and preserve foreign REAP128/REAP66+MTP only as experimental diagnostics.
+- Do not reopen width3+ MTP, width7 DFlash2, BF16 draft, OceanZ, ponzles, or DFlash2 concurrency. They are measured closed for this sprint.
+
+Strict release remains **NOT_GO**. The correct owner experiment now is denseC v13.4 nospec vs width4 exact-output A/B, while native REAP128 selection/recovery is resolved.
