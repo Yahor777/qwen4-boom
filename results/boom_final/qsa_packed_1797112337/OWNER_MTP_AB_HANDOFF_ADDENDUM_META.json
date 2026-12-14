@@ -1,0 +1,39 @@
+{
+ "artifact": "OWNER_MTP_AB_HANDOFF_ADDENDUM_META.json",
+ "status": "DRAFT for coordinator integration - does NOT modify the existing owner handoff",
+ "addendum_file": "OWNER_MTP_AB_HANDOFF_ADDENDUM_DRAFT.md",
+ "addendum_sha256": "badc35adc76784c6100fd177e120103346adfebb62793fbec813a79db8b8c4cb",
+ "static_verification": {
+  "flags_verified_against_canonical_source": [
+   "--spec-type draft-mtp (common/arg.cpp:4357 spec-type arg; draft-mtp type registered)",
+   "--spec-draft-n-max (arg.cpp:4223)",
+   "--spec-draft-n-min (arg.cpp:4233)",
+   "--spec-draft-p-min (arg.cpp:4290)",
+   "--no-mmproj-offload present in arg.cpp",
+   "all 22 windows_server_benchmark.py flags verified in prior cache2048 audit"
+  ],
+  "env_semantics": {
+   "LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH": "REQUIRED for integrated draft-mtp nmax1 at b2/ub2 - verification width 2 exactly fills microbatch 2 and strict rollback inequality otherwise rejects the split (llama-batch.cpp:729); exactness-safe per design comment; not needed for nospec",
+   "LLAMA_SERVER_SPEC_ADAPTIVE": "must be 0 - adaptive ON by default (server-context.cpp:614) would silently vary width",
+   "LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM": "NOT needed for integrated arm - applies only to EXTERNAL sidecar draft loading (streamfix patch semantics); harmless no-op here; note: env exists in the separate streamfix patch lineage, not in the v13 rollup patch itself",
+   "GGML_VK_BATCH_INVARIANT_MM/FORCE_MUL_MAT_VEC_ID/FA_FIXED_SPLIT_K": "all present in canonical v13 rollup patch (sha 3d990dee02b592f9... matches handoff prefix)",
+   "script-set envs": "STREAM_EXPERTS/IO_FAIL_CLOSED/IO_MAX_BPS/IO_STAGE_BYTES/IO_RATE_LEDGER set by benchmark script itself - owner must not override"
+  },
+  "artifact_hashes": {
+   "integrated_model_sha256": "57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471",
+   "model_bytes": 19200874912,
+   "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+   "package_total_bytes": 19815069440,
+   "manifest_json_sha256": "15e54802bd01a16a341180ca546536280c017095d7255b8c940f3c90d2b328ac"
+  },
+  "incorporated_prior_audit_corrections": [
+   "distinct ports per invocation (N1)",
+   "stale-server guard with explicit Get-Process preflight and explanation that /health does not identify model",
+   "cache2048 gated on measured cache1024 headroom with per-model projection rule",
+   "vision caveats for cache3584/4096 including no-mmproj-offload RAM tradeoff numbers",
+   "nmax1-only and pmin constraints with reasons",
+   "cache1024 framed as exactness control not expected win (0.988x T4)"
+  ]
+ },
+ "not_verified_statically": "actual owner-hardware behavior; WDDM pinned allocation; whether streamfix env is present in owner build (irrelevant for integrated arm)"
+}
