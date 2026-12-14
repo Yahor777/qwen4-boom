@@ -715,7 +715,7 @@
     "candidate": null,
     "reason": "no measured candidate satisfies simultaneous accepted-token speed, attributable RAM, VRAM, CPU, SSD, context/concurrency and BF16-like quality gates; do not claim release GO"
   },
-  "updated_utc": "2026-12-14T01:56:00Z",
+  "updated_utc": "2026-12-14T02:50:00Z",
   "vision_mmproj_memory_frontier": {
     "artifact": "results/boom_final/VISION_MMPROJ_OFFLOAD_MEMORY_FRONTIER.json",
     "artifact_sha256": "b22fe26d79ec96eedb87bc6f482f41ec578e35c72b72c94b1d95510b5a4610ba",
@@ -723,5 +723,32 @@
     "decision": "candidate memory tradeoff for vision-capable cache4096 diagnostic; no release artifact or mmproj replacement yet",
     "status": "Q8_MMPROJ_CPU_OFFLOAD_CACHE4096_SIMPLE_VISION_FITS_SHORT_VRAM_AND_RAM_GATES_ON_T4__NOT_OWNER_INSTRUCTION",
     "synthetic_quality_suite": "q8/q3 CPU mmproj both passed 6/6 simple synthetic vision cases; repeated six-image suite VmHWM 2.574/2.430GB exceeds strict RAM before long-context/concurrency, so CPU-offload vision is diagnostic-only"
+  },
+  "speculative_acceptance_capture": {
+    "artifact": "results/boom_final/spec_capture_probe/SPEC_CAPTURE_PROBE_SUMMARY.json",
+    "artifact_sha256": "ff3b220b196d6d9a1b58aacefd8df133b89e4d089836c7c7ca3350fa46a9d2ca",
+    "width1_exact_control": "capture-on and capture-off math token sequence identical; schema join draft_round=verify.round-1",
+    "width1_headroom": "15/16 rejected target corrections already in draft top10, 14/16 top5, 8/16 rank2; static oracle output/round +4.49% top2/+7.87% top5/+8.43% top10 before adapter cost",
+    "width1_realism": "quality worker estimates realistic adapter gain only +3-5% because false flips on 81 correct positions dominate; larger hidden-state corpus required before any training",
+    "width2_boundary": "diagnostic ub4 width2 mean output/round 2.325 vs width1 1.835, depth1 conditional acceptance 0.867, but prior end-to-end fixed width2 is slower/byte-heavier than width1",
+    "margin_only_heuristic": "FAIL_CLOSED: every tested p1/margin threshold for deterministic top2 flips has negative net correct-position delta",
+    "status": "CAPTURE_COMPLETE__ADAPTER_LANE_FAIL_CLOSED_ON_ROI__NO_TRAINING_OR_OWNER_INSTRUCTION_CHANGE",
+    "final_decision": "FAIL-CLOSED on economic ROI before training; hidden-state adapter cost/instrumentation/corpus/training not justified by realistic single-digit gain under false-flip constraint and >10x critical-path gap",
+    "final_decision_artifact": "results/devin2/cascade/DEC14_MTP_ADAPTER_FINAL_FAILFAST.json",
+    "final_decision_sha256": "164d57a5bfa21785a8a882a4349ba482741614c2d734680d9175c4a2538ad5fd",
+    "coordinator_caveat": "width1 integrated MTP is net-positive in matched cache3072/3584 T4 diagnostics, though not cache1024; closure is ROI-based, not a universal no-positive-regime claim"
+  },
+  "nonmatmul_critical_path_ceiling": {
+    "artifact": "results/boom_final/nonmatmul_ceiling/nonmatmul_ceiling_summary.json",
+    "artifact_sha256": "befce6d586893853d0c14f7a1a40b9ebaf4740e5fd36684d02ced3a414cb80c7",
+    "decision_sha256": "30e27eb59e7a2afd79568f61dbb17d76031e754ae9d869cbe8987c131fe12c25",
+    "measured": "validated direct fusion categories sum 0.507808ms/token; optimistic diagnostic sum 0.787457ms/token; matmul alone 15.85491ms/token; unphysical zero-elementwise residue 3.195936ms/token",
+    "long_context_qsa_getrows_us_per_token": {
+      "ctx512": 141.984,
+      "ctx4k": 252.608,
+      "ctx16k": 708.448,
+      "ctx32k": 1006.72
+    },
+    "status": "FAIL_CLOSED_FOR_IMPLEMENTATION__NO_SINGLE_MEASURED_MECHANISM_GE_1MS_PER_TOKEN_WITH_ACCEPTABLE_RISK"
   }
 }

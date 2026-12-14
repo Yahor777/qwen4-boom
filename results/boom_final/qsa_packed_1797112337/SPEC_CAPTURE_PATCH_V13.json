@@ -1,0 +1,20 @@
+{
+ "artifact": "SPEC_CAPTURE_PATCH_V13.json",
+ "patch_file": "spec_capture_v13.patch",
+ "scope": "default-off LLAMA_BOOM_SPEC_CAPTURE diagnostic - paired draft-topk + verification outcome capture for acceptance-headroom analysis (quality worker input)",
+ "interface": "LLAMA_BOOM_SPEC_CAPTURE=<path.jsonl>; unset = zero cost noop (single static pointer check per draft position/verify), exactness trivially unaffected when off",
+ "schema": {
+  "draft": "{\"ev\":\"draft\",\"seq\":int,\"round\":int,\"depth\":int,\"pos\":int,\"topk\":[[id,prob],...]} - depth = 0-based draft-chain step, pos = absolute sequence position, topk up to 10 ids+probs (index 0 = greedy pick)",
+  "verify": "{\"ev\":\"verify\",\"seq\":int,\"round\":int,\"n_draft\":int,\"n_accepted\":int,\"draft_ids\":[...],\"accepted_ids\":[...]} - n_accepted excludes the always-present first token; alignment: accepted_ids[0] is the correction/sampled token at first rejection or bonus; accepted_ids[1:] matched draft tokens in order; per-position accept flags derivable by alignment against draft_ids",
+  "join": "round counter pairs draft and verify events of one speculative round per seq; single-threaded server paths make ordering deterministic",
+  "domain_tag": "NOT available inside machinery - quality worker infers from prompt content/token ranges of the request, or runs one domain per capture file (recommended: separate capture file per domain case)"
+ },
+ "headroom_analysis": "per rejected position (depth-aligned): check correction token presence/rank in draft topk -> reranker-vs-retrain bound; per-case/per-depth denominators from verify record totals",
+ "exactness_validation": {
+  "compile": "clean",
+  "smoke_env_on": "fixture server startup+completion PASS with env set, output prefix hash-identical to pre-patch control run (704e242f68723c4e)",
+  "caveat": "fixture has no integrated MTP - draft/verify capture path itself exercised only coordinator-side; smoke proves no regression in non-spec operation"
+ },
+ "production_probe_spec": "coordinator VM: patch apply, build, run integrated denseC cache3584 nmax1/nmin1/pmin0.5 strict t2/b2/ub2 with LLAMA_BOOM_SPEC_CAPTURE=cap_<case>.jsonl per case (math/code/RU/EN separate files = free domain tags), n48 one repeat; ALSO capture token-equality control hash with env unset vs set on same seed to verify exactness-on",
+ "validation": "apply/reverse byte-exact both directions verified"
+}

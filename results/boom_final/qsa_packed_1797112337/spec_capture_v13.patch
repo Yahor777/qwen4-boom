@@ -1,0 +1,90 @@
+--- a/common/speculative.cpp	2026-12-14 00:58:25.152128501 +0000
++++ b/common/speculative.cpp	2026-12-14 00:58:25.146128397 +0000
+@@ -10,7 +10,38 @@
+ #include "ngram-mod.h"
+ #include "sampling.h"
+ 
++// diagnostic capture, default off: LLAMA_BOOM_SPEC_CAPTURE=<path> writes JSON-lines pairing
++// per-position draft top-k candidates with verification outcomes for offline acceptance-headroom
++// analysis. read-only observation - no sampler, state or control-flow surface.
++#include <atomic>
++
++static FILE * spec_capture_file() {
++    static FILE * f = []() {
++        const char * env = getenv("LLAMA_BOOM_SPEC_CAPTURE");
++        return env && *env ? fopen(env, "w") : nullptr;
++    }();
++    return f;
++}
++
++static uint64_t spec_capture_round_cur = 0;
+ 
++void common_speculative_capture_verify(int32_t seq_id, int n_draft, const std::vector<llama_token> & draft_ids, const std::vector<llama_token> & accepted) {
++    FILE * f = spec_capture_file();
++    if (!f) {
++        return;
++    }
++    fprintf(f, "{\"ev\":\"verify\",\"seq\":%d,\"round\":%llu,\"n_draft\":%d,\"n_accepted\":%d,\"draft_ids\":[",
++            seq_id, (unsigned long long) spec_capture_round_cur, n_draft, (int) accepted.size() - 1);
++    for (size_t i = 0; i < draft_ids.size(); ++i) {
++        fprintf(f, "%s%d", i ? "," : "", (int) draft_ids[i]);
++    }
++    fprintf(f, "],\"accepted_ids\":[");
++    for (size_t i = 0; i < accepted.size(); ++i) {
++        fprintf(f, "%s%d", i ? "," : "", (int) accepted[i]);
++    }
++    fprintf(f, "]}\n");
++    fflush(f);
++}
+ 
+ #include <algorithm>
+ #include <cassert>
+@@ -2335,6 +2366,17 @@
+                             common_token_to_piece(ctx_dft, cur_p->data[k].id).c_str());
+                 }
+ 
++                if (FILE * cap = spec_capture_file()) {
++                    const auto & dpc = dparams.at(seq_id);
++                    fprintf(cap, "{\"ev\":\"draft\",\"seq\":%d,\"round\":%llu,\"depth\":%d,\"pos\":%d,\"topk\":[",
++                            (int) seq_id, (unsigned long long) spec_capture_round_cur, (int) i, (int) (dpc.pos0 + i));
++                    for (int k = 0; k < (int) cur_p->size; ++k) {
++                        fprintf(cap, "%s[%d,%.6f]", k ? "," : "", (int) cur_p->data[k].id, (double) cur_p->data[k].p);
++                    }
++                    fprintf(cap, "]}\n");
++                    fflush(cap);
++                }
++
+                 // add drafted token for each sequence
+                 const llama_token id = dparams.at(seq_id).result_q ? id_sampled : cur_p->data[0].id;
+ 
+@@ -2408,6 +2450,8 @@
+                 dp.result->clear();
+             }
+         }
++
++        spec_capture_round_cur++;
+     }
+ 
+     void accept(llama_seq_id seq_id, uint16_t n_accepted, bool /*is_other*/) override {
+--- a/common/speculative.h	2026-12-14 00:58:25.152128501 +0000
++++ b/common/speculative.h	2026-12-14 00:58:25.148128431 +0000
+@@ -83,6 +83,9 @@
+ 
+ common_speculative_draft_params & common_speculative_get_draft_params(common_speculative * spec, llama_seq_id seq_id);
+ 
++// diagnostic capture (LLAMA_BOOM_SPEC_CAPTURE), see speculative.cpp - noop when unset
++void common_speculative_capture_verify(int32_t seq_id, int n_draft, const std::vector<llama_token> & draft_ids, const std::vector<llama_token> & accepted);
++
+ // optionally call once at the beginning of a new generation
+ void common_speculative_begin(common_speculative * spec, llama_seq_id seq_id, const llama_tokens & prompt);
+ 
+--- a/tools/server/server-context.cpp	2026-12-14 00:58:25.153128518 +0000
++++ b/tools/server/server-context.cpp	2026-12-14 00:58:25.150128466 +0000
+@@ -4963,6 +4963,7 @@
+ 
+                 if (!slot.spec_is_replay) {
+                     slot.update_spec_n_max(n_draft, accepted.size() - 1);
++                    common_speculative_capture_verify(slot.id, (int) n_draft, slot.spec_draft, accepted);
+                 }
+ 
+                 const uint32_t n_rollback = slot.spec_draft.size() + 1 - accepted.size();

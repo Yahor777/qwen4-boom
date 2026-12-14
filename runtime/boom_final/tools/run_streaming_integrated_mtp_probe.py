@@ -225,6 +225,7 @@ def main():
     ap.add_argument("--startup-timeout", type=float, default=600)
     ap.add_argument("--request-timeout", type=float, default=900)
     ap.add_argument("--quick", action="store_true", help="math-only smoke")
+    ap.add_argument("--cases", default=None, help="comma-separated prompt cases to run: math,code,ru,en")
     ap.add_argument("--arms", default="nospec,nmax1,nmax2,nmax2_repeat,nmax1_repeat,nospec_repeat", help="comma-separated arm labels from the built-in matrix")
     ap.add_argument("--no-exact-controls", dest="exact_controls", action="store_false")
     ap.add_argument("--no-expert-stream-stats", dest="expert_stream_stats", action="store_false")
@@ -234,6 +235,11 @@ def main():
     if args.quick:
         global PROMPTS
         PROMPTS = PROMPTS[:1]
+    if args.cases:
+        wanted_cases = set(args.cases.split(","))
+        PROMPTS = [x for x in PROMPTS if x[0] in wanted_cases]
+        if not PROMPTS:
+            raise SystemExit("no valid cases selected")
     arms = [
         {"label": "nospec", "nmax": None, "pmin": 0.0},
         {"label": "nmax1", "nmax": 1, "pmin": args.pmin},
