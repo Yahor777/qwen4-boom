@@ -1,0 +1,19 @@
+{
+ "artifact": "DFLASH_SPLITHEAD_PATCH_REVIEW.json",
+ "scope": "review of coordinator concat(output_hi@h, output_lo@h) approach for get_lm_head denseC blocker in dflash.cpp",
+ "verdict": "APPROACH CORRECT - matches the target-side reference semantics exactly",
+ "evidence": {
+  "split_format": "qwen4exp.cpp:650 is the canonical reference: logits = ggml_concat(build_lora_mm(output_hi, cur), build_lora_mm(output_lo, cur), dim 0) - vocab order is hi rows contiguous then lo rows; loader (qwen4exp.cpp:203-225) enforces hi+lo rows sum to n_vocab and output.weight absent",
+  "assert_cause_confirmed": "dflash.cpp:276 GGML_ASSERT(model_other->output != nullptr) - denseC sets output=NULL via split-head so the shared-head fallback path dies exactly as observed",
+  "member_access": "output_hi/output_lo are public llama_model members (llama-model.h:863-864) - accessible from the draft path identically to output",
+  "post_processing_compat": "build_logits applies padding-crop/logit-scale/softcap AFTER the matmul and the DFlash2 selector consumes full-vocab logits in target order - concat preserves exact vocab order so selector semantics unchanged; the existing padded-head crop logic is unaffected",
+  "cross_context_tensors": "sharing target weight tensors in the draft graph is the pre-existing upstream pattern (model_other->output already did this) - extending to hi/lo is the same mechanism, same device-placement behavior via scheduler"
+ },
+ "recommendations": [
+  "fallback hierarchy should be: draft-own output -> target output -> target hi/lo split (in that order) so non-split targets keep the single-matmul path",
+  "optional hardening: assert output_hi->ne[1]+output_lo->ne[1] equals target n_vocab_out before concat, mirroring the loader invariant",
+  "two smaller matmuls + concat vs one big matmul: negligible cost difference at these widths, no fusion interaction expected on Vulkan"
+ ],
+ "economics_note": "measured AL2.19/2.26toks vs nospec3.02 at nmax3 confirms the width-verification cost analysis in DFLASH2_FEASIBILITY_REVIEW - acceptance must rise substantially for viability; patch correctness is independent of that verdict",
+ "implementation": "trivial enough (~15-20 lines in get_lm_head/build_logits) - within the review-only mandate to flag as safe-to-apply"
+}
