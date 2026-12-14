@@ -777,3 +777,26 @@ Results: cache3584 MTP is noise/neutral, paired decode ratio mean `1.000164` (no
 Speedworker independently reached the same byte economics conclusion from existing ledgers: `results/boom_final/integrated_mtp_residual_economics/DECISION.md` sha256 `2d78d53b9b3595fe3f161dc1324556d9182a6d0426e0357ae54171528db1a48c`, JSON sha256 `d0397ccf80d226eb2de7bdca9b3d2fc3894bf807f4d0171530281010ceb05074`, analyzer sha256 `2d47d0cd8db102820106293bedc54600ab3f806b83e08b10163a0ce9dc929fab`. Integrated MTP width1 increases bytes per accepted output even though it reduces decode cycles; strict release remains NOT_GO.
 
 Additional memory correction: denseC-noNextn cache4096 nospec has the same process-read byte sequence as integrated nospec in this shape, mean decode `7.264` vs integrated nospec `7.391` tok/s within high run noise. A new simple vision probe of noNextn/nospec cache4096 passed functionally (`Answer: blue`) but used `6298MiB` process VRAM, `154MiB` over the6GiB gate; stripping NextN does not make GPU-mmproj cache4096 vision fit. cache4096 MTP remains text-only; cache3584 remains the practical GPU-mmproj vision-capable point. Vision probe raw sha256 `ae6ef6507ec8ccd39a7147569aa64216a5f098c1b2b9544dd49c51ecf40b9c7b`; probe tool `runtime/boom_final/tools/run_simple_vision_memory_probe.py`.
+
+## 2026-12-14 05:45 UTC — MTP demoted after paced cache4096; noNextn nospec restored as primary practical candidate
+
+Decisive paired v13 cache4096 probe at `LLAMA_BOOM_IO_MAX_BPS=1400000000`, strict `taskset` 2 CPUs, `c1024`, `b2/ub2`, parallel-read, no stream-stats hashing, no warmup, math+code, 48 accepted output tokens per row, 3 repeats per case:
+
+- exactness: token/content hashes matched on all six paired rows;
+- accepted decode: nospec mean `7.2692909785499005 tok/s` vs integrated MTP nmax1/pmin0.5 mean `6.8504996910691744 tok/s`; paired MTP/nospec ratio mean `0.9423536907550764`, sd `0.07565526367315496`;
+- accepted end-to-end: nospec mean `5.29922868939954 tok/s` vs MTP mean `4.850218759692137 tok/s`; paired ratio mean `0.9135479575587162`;
+- bytes per accepted output remain higher with MTP: paired ratio mean `1.039317063436892`;
+- raw artifact hashes: nospec `f06b7d756d5915dd35091addaae752eaf8d9427409d2d36069b69e5e33fd7507`, nmax1 `87a0f21b15f5c4f11871631d3d27c0fe4df62550fac71032cba9e180bb1658e7`;
+- interpretation: the earlier unpaced cache4096 positive (`1.126798x` decode) is real inside its unpaced Linux/T4 boundary, but does not survive the owner-relevant 1.4GB/s cap. At 800MB/s the same-or-worse direction is expected because extra bytes are more costly. MTP is optional exactness/research diagnostic only, not a recommended speed candidate. This is consistent with the width-family closure: speculation is not a byte-reduction mechanism and acceptance-driven skip savings do not exceed its byte increase at these acceptance rates.
+
+Corrected repeat-stability artifact `results/boom_final/integrated_mtp_repeat_stability/INTEGRATED_MTP_REPEAT_STABILITY.json` now includes both unpaced and paced cache4096 arms; sha256 `e1ab820eb75af0d67fc1c8a57dddbe2339d14d7a3a8c515cba6a23ec8d5f96e0`, status `CACHE4096_UNPACED_TEXT_REPEAT_POSITIVE_BUT_PACED1400_NEGATIVE__CACHE3584_NEUTRAL__MTP_NOT_OWNER_RECOMMENDED`.
+
+Exact vision memory probes using `runtime/boom_final/tools/run_simple_vision_memory_probe.py`:
+
+- noNextn/nospec cache4096 + GPU q8 mmproj: PASS content but `6298MiB` process VRAM, `-154MiB` headroom; raw sha256 `ae6ef6507ec8ccd39a7147569aa64216a5f098c1b2b9544dd49c51ecf40b9c7b`;
+- noNextn/nospec cache4096 + diagnostic GPU q3-requant mmproj: PASS content but `6161MiB`, still `-17MiB` headroom; raw sha256 `45d54c3bafcfd8bb1d63e0e15dc84e8f8e489ef7a157f958a842d4108b0178ce`; do not treat q3 mmproj as solving cache4096 vision;
+- noNextn/nospec cache3584 + GPU q8 mmproj: PASS content, `5787MiB`, `+357MiB` headroom; raw sha256 `46dbfa15d3b922bb8fe04e3681aa6ba6c03a19abddd4131d76a9f3b5f89a0991`; this is the practical complete-candidate memory point, still Linux/T4 diagnostic rather than RX570 proof.
+
+Runtime's corrected owner MTP addendum is integrated as optional diagnostic-only: `results/boom_final/qsa_packed_1797112337/OWNER_MTP_AB_HANDOFF_ADDENDUM_DRAFT.md` sha256 `83382370345591fa52c27b4befd504d8d95dbf24a27bb61bbc9fe2cd69361c1e`, metadata sha256 `845e6742f385b8c4f550d4f6be3c7ae069f44ceae7aede6fe5d3b3b130107c7c`, provenance worker PR67 commit `7a9b598`. Primary owner handoff was corrected in place rather than erasing prior evidence: `results/boom_final/OWNER_CHATGPT_NONEXTN_HANDOFF_20261213.md` sha256 `b6123a01110c1d1c5611d04e340c39c12412fed3c008618522a67fa4e0f1b741`. It now recommends denseC-noNextn nospec high-cache staging, explicitly warns that cache4096 GPU-mmproj vision is over-cap even without NextN, and preserves the immutable fallback unchanged.
+
+Versioned candidate selection artifact `results/boom_final/CANDIDATE_SELECTION_20261214.json` sha256 `2db99a26ab2abc2f4867f91afd38a6fafb49fb918b42bf754606ed8ec5668e34` records the revised primary recommendation. Strict release remains `STRICT_RELEASE_NOT_GO`; these results change only the best-usable diagnostic recommendation, not the strict gate.

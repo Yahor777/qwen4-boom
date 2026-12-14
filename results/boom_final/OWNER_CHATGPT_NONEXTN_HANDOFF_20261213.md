@@ -17,7 +17,7 @@ Model: `Qwen4-Boom-denseC-splithead-noNextn.gguf`
 
 Provenance: derived from the verified integrated artifact sha256 `57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471` by removing exactly 29 `blk.40` NextN tensors. Verification artifact sha256 `8e4f16f75a6f58f3409b1aad33bf18e0e19c4f8e6db195c0664099c4b06a165b`: all 843 retained tensor payloads are byte-identical; the stripped artifact loads; deterministic first six output tokens exactly match integrated nospec `[271,760,6511,314,9338,369]`.
 
-Runtime boundary: removing NextN is **not** a runtime speed or memory optimization in nospec mode, because the integrated artifact already skipped `blk.40` when MTP was disabled. The gain is package bytes and a simpler first owner A/B. Important correction: newer corrected no-hash T4 evidence shows integrated MTP nmax1 can be diagnostically speed-positive (`~1.06x`) rather than speed-negative, but it costs package bytes/RAM/VRAM and more read bytes; treat it as a separate experimental arm after the primary noNextn/fallback comparison, not as a default. Quality position: same denseC trunk as the measured diagnostic; indistinguishable from production q3d6 within the measured downstream noise, but **not BF16-noninferiority proof**.
+Runtime boundary: removing NextN is **not** a runtime speed or memory optimization in nospec mode, because the integrated artifact already skipped `blk.40` when MTP was disabled. The gain is package bytes and a simpler first owner A/B. Important correction: final low-perturbation repeat/paced evidence demotes integrated MTP. It is exact but not owner-recommended: cache3584 is neutral, cache4096 unpaced is positive, and cache4096 paced to 1.4GB/s is slower (`0.942354x` decode, `0.913548x` end-to-end) because bytes/accepted token still increase `1.039317x`. Treat MTP only as an optional low-priority diagnostic after the primary noNextn/fallback comparison; denseC-noNextn nospec remains the primary candidate. Quality position: same denseC trunk as the measured diagnostic; indistinguishable from production q3d6 within the measured downstream noise, but **not BF16-noninferiority proof**.
 
 ## Download candidate without touching fallback
 
@@ -72,7 +72,7 @@ $env:GGML_VK_FA_FIXED_SPLIT_K='4'
 $env:LLAMA_BOOM_EXPERT_STREAM_PIPELINE='1'
 $env:LLAMA_BOOM_EXPERT_STREAM_PARALLEL_READ='1'
 $env:LLAMA_SERVER_SPEC_ADAPTIVE='0'
-$env:LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM='1'
+# LLAMA_BOOM_SPEC_DISABLE_DRAFT_EXPERT_STREAM is not implemented in v13; do not rely on it
 ```
 
 ## Short guarded cache1024 A/B at 800 MB/s
@@ -162,39 +162,23 @@ KV note from the quality oracle: q8_0K/f16V is quality-neutral in the bounded te
 
 
 
-## Optional second arm: integrated MTP diagnostic (run only after primary noNextn/fallback A/B)
+## Optional low-priority arm: integrated MTP diagnostic (not recommended as a speed candidate)
 
-Corrected Linux/T4 stats-nohash diagnostic, not RX570 proof: integrated `draft-mtp` fixed nmax1 was exact vs nospec on the two bounded math/code prompts and improved accepted decode about `1.05-1.06x` across cache1024/3072/3584/4096 in the original cache sweep. A newer direct cache3584 width/pmin study keeps fixed nmax1 as the strongest width and shows `--spec-draft-p-min 0.5` exact with `+3.65%` decode and `-1.34%` process-read bytes versus pmin0 in the same run; do not use pmin0.8. Joint cache4096 is the strongest text-shape T4 diagnostic (`7.820871 -> 8.237277 accepted tok/s`, `1.053243x`). With normal GPU mmproj offload it is not vision-capable under the VRAM gate because a real mmproj vision probe reached `6294MiB` on the v13 binary; however a controlled v13 probe with `--no-mmproj-offload` answered the same simple red image at `5691MiB` VRAM while raising VmHWM to `1.843GB`. That makes cache4096 vision-capable only as a RAM-tight CPU-mmproj memory tradeoff, not as the default owner instruction. Joint cache3584 remains the lower-risk vision-capable diagnostic: exact output, `7.021248 -> 7.355108 accepted tok/s` (`1.047550x`), text VRAM `5183MiB`, vision-inclusive probe `5765MiB` (`379MiB` under6GiB), VmHWM text shape `1.342GB`; process read mean rises `1.094212x` while stream-read ratio is `1.024316x`. This is promising but not strong enough to replace the simpler noNextn/fallback owner baseline before RX570 measurement.
+Final coordinator decision after repeat/paced measurement: **do not use integrated MTP as the default owner candidate**. It is exact in the bounded probes, but not a byte or owner-bandwidth speed lever:
 
-The same release already contains the integrated model parts `Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf.part01` through `.part13` and `manifest.json`. Integrated model sha256 `57d6e31878e4fc82cc179612a75256804d0cf6eb5021e442dcfdb66458a23471`, bytes `19,200,874,912`; with mmproj total `19,815,069,440B` (`184,930,560B` under cap). Do not overwrite the noNextn file.
+- cache3584 unpaced: paired decode ratio `1.000164x` (noise/neutral), end-to-end `0.975995x`, bytes/accepted output `1.043586x`;
+- cache4096 unpaced text-only: paired decode ratio `1.126798x`, end-to-end `1.097137x`, bytes/accepted output `1.039317x`;
+- cache4096 paced to owner-relevant 1.4GB/s: paired decode ratio `0.942354x` (`7.269291 -> 6.850500 tok/s`), end-to-end `0.913548x`, bytes/accepted output still `1.039317x`; exact token/content hashes match.
 
-Download it into a separate directory with the integrated manifest; do not reuse or overwrite the noNextn directory:
+Thus the earlier unpaced cache4096 positive does not survive the disk cap. At 800MB/s expect the same or worse, not better. MTP may be run only as a low-priority exactness/research diagnostic after the primary noNextn/fallback A/B completes. Use the corrected addendum `results/boom_final/qsa_packed_1797112337/OWNER_MTP_AB_HANDOFF_ADDENDUM_DRAFT.md` sha256 `83382370345591fa52c27b4befd504d8d95dbf24a27bb61bbc9fe2cd69361c1e`; do not use the older optimistic inline instructions as a recommendation.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\download.ps1 `
-  -WeightsRoot E:\qwen4-boom-integrated-mtp-models `
-  -ReleaseTag boom-densec-joint-20261213 `
-  -ManifestAssetName manifest.json `
-  -ManifestSha256 15e54802bd01a16a341180ca546536280c017095d7255b8c940f3c90d2b328ac
-```
+## High-cache noNextn staging (primary candidate)
 
-Expected model path: `E:\qwen4-boom-integrated-mtp-models\Qwen4-Boom-denseC-splithead-integrated-mtp-q2nextn.gguf`.
+After cache1024 and cache2048 pass memory/headroom, continue the **nospec noNextn** candidate rather than MTP:
 
-If owner/ChatGPT chooses this second arm, use the same server settings as the primary candidate plus:
-
-```powershell
-$env:LLAMA_BOOM_RS_ALLOW_EQUAL_UBATCH='1'
-# append these exact arguments to the windows_server_benchmark.py command;
-# each flag/value must be a separate --extra-server-arg item:
-#   --extra-server-arg=--spec-type --extra-server-arg=draft-mtp `
-#   --extra-server-arg=--spec-draft-n-max --extra-server-arg=1 `
-#   --extra-server-arg=--spec-draft-n-min --extra-server-arg=1 `
-#   --extra-server-arg=--spec-draft-p-min --extra-server-arg=0.5
-```
-
-If and only if a later cache4096 **vision** diagnostic is attempted after cache1024/2048/3072/3584 headroom is proven, add `--extra-server-arg=--no-mmproj-offload` as a deliberate memory-tradeoff arm. In the controlled Linux/T4 v13 single-image probe this made cache4096 vision fit VRAM (`5691MiB`) but raised VmHWM to `1.843GB`; a repeated six-image diagnostic reached `2.574GB` RAM, so it cannot satisfy strict 2GiB even before long-context/concurrency. Do not use it in the first owner run and do not treat it as a safe default on the RX570 machine.
-
-Keep `b2/ub2` and 800MB/s first. Do **not** assume MTP is a cache1024 speed win: the newest exact T4 owner-shape probe was slightly negative/neutral there (`0.988x` decode, `1.063x` process-read bytes vs nospec), and cache2048 was only neutral (`1.001x` decode, `1.057x` bytes); cache3072 was the first clearly positive direct point (`1.062x` decode, `1.088x` bytes). If owner/ChatGPT still runs the optional MTP arm at cache1024, treat it as an exactness/diagnostic control rather than an expected improvement. The performance-relevant MTP comparison starts only after cache1024 headroom is proven and cache2048 is checked; then step through cache3072/3584 if process VRAM remains comfortably below6GiB **with mmproj/vision included if vision will be used**; do not jump directly to cache4096 on the owner machine. Linux/T4 vision smoke with normal GPU mmproj offload and integrated MTP exceeded the cap at cache4096 (`6294MiB` max process VRAM on v13) but fit at cache3072 (`5252MiB`) and cache3584 (`5765MiB`). A controlled cache4096 `--no-mmproj-offload` single-image probe fit VRAM (`5691MiB`) and answered correctly, but VmHWM rose to `1.843GB` and a repeated six-image diagnostic reached `2.574GB` before long-context/vision concurrency, so use that only as a deliberate memory-tradeoff diagnostic, never as the first owner run. Wider nmax2 is impossible at ub2 because verification width exceeds the microbatch; in ub4 probes it was also weaker than fixed nmax1 and carried higher byte cost, so do not widen it. Higher-bit q3/asymmetric blk40 draft variants were also measured and are fail-closed: exact but slower (`6.20`/`5.89` vs `7.10` external-probe tok/s) with only `+1` accepted draft token across 192 final outputs, so the published q2nextn artifact remains the strongest MTP diagnostic. Count only final accepted completion tokens; rejected drafts are not output. If MTP is not faster on RX570 or read bytes rise too much, discard this arm and keep noNextn/fallback results unchanged.
+1. cache3584 vision-memory profile: repeat the candidate command with `--moe-cache-mib 3584`, distinct output/ledger filenames and port, and add `--mmproj E:\qwen4-boom-nonextn-models\mmproj-Qwen4-35B-A3B-Q8_0.gguf` if vision capability is required. Linux/T4 simple vision memory for this exact noNextn+q8-mmproj shape was `5787MiB`, leaving `357MiB` under the 6GiB gate. This is not RX570 proof.
+2. cache4096 text-only profile: repeat the candidate command with `--moe-cache-mib 4096`, distinct output/ledger filenames and port, and **do not add mmproj**. Linux/T4 cache4096 nospec text used `5644MiB` process VRAM in the repeat probe. Do not use GPU-mmproj cache4096 as a vision profile: even noNextn/nospec measured `6298MiB` with q8 mmproj and `6161MiB` with diagnostic q3 mmproj, both over the6GiB gate.
+3. Keep `--io-max-bps 800000000` first, then repeat only the useful profile at `--io-max-bps 1400000000`. Stop on guard violations, stale-server suspicion, inexact outputs, or memory above projection.
 
 ## Concurrency diagnostic boundary
 

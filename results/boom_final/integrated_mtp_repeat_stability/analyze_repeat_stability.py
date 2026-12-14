@@ -36,9 +36,9 @@ def stats(xs):
     }
 
 
-def summarize_pair(base, cache):
-    nospec_path = base / f"cache{cache}_v13_nostats_r3_nospec" / "streaming_external_mtp_probe.json"
-    mtp_path = base / f"cache{cache}_v13_nostats_r3_nmax1" / "streaming_external_mtp_probe.json"
+def summarize_pair(base, cache, tag="nostats"):
+    nospec_path = base / f"cache{cache}_v13_{tag}_r3_nospec" / "streaming_external_mtp_probe.json"
+    mtp_path = base / f"cache{cache}_v13_{tag}_r3_nmax1" / "streaming_external_mtp_probe.json"
     nospec = load(nospec_path)
     mtp = load(mtp_path)
     nr = arm_rows(nospec, "nospec")
@@ -104,9 +104,9 @@ def main():
     base = Path(args.base)
     doc = {
         "schema": "qwen4boom.integrated-mtp-repeat-stability.v1",
-        "status": "CACHE4096_TEXT_UNPACED_REPEAT_POSITIVE__CACHE3584_NEUTRAL__MTP_NOT_A_BYTE_REDUCTION_LEVER",
+        "status": "CACHE4096_UNPACED_TEXT_REPEAT_POSITIVE_BUT_PACED1400_NEGATIVE__CACHE3584_NEUTRAL__MTP_NOT_OWNER_RECOMMENDED",
         "methodology": {
-            "shape": "Linux/T4 Vulkan v13, integrated denseC MTP model, c1024, strict taskset 2 CPUs, b2/ub2, parallel-read, no-warmup, math+code, 48 accepted output tokens per row, 3 repeats per case",
+            "shape": "Linux/T4 Vulkan v13, integrated denseC MTP model, c1024, strict taskset 2 CPUs, b2/ub2, parallel-read, no-warmup, math+code, 48 accepted output tokens per row, 3 repeats per case; cache4096 has unpaced and 1.4GB/s-paced paired arms",
             "pairing": "nospec and nmax1/pmin0.5 run in separate cold server processes but identical prompt/repeat sequence; rows paired by case+repeat",
             "low_perturbation": "stream stats disabled because v13 does not implement LLAMA_BOOM_EXPERT_STREAM_STATS_NO_HASH; this avoids byte-by-byte expert upload hashing contamination",
             "exactness": "token/content hashes compared row-by-row",
@@ -114,27 +114,44 @@ def main():
         },
         "cache3584": summarize_pair(base, 3584),
         "cache4096": summarize_pair(base, 4096),
+        "cache4096_paced1400": summarize_pair(base, 4096, "paced1400"),
         "densec_nonextn_cache4096_nospec_control": summarize_single(base, "densec_nonextn_cache4096_v13_nostats_r3_nospec"),
         "vision_memory": {},
         "interpretation": [
             "At cache3584, paired decode ratio is statistically noise around unity while bytes per accepted token are consistently higher under MTP; do not recommend MTP there as a speed lever.",
-            "At cache4096, all six paired decode ratios exceed 1 and mean +12.7%; this is a repeatable unpaced text-only T4 diagnostic win, despite bytes per accepted token remaining +3.9%.",
-            "MTP is therefore cache-size/headroom conditional and is not a byte-reduction mechanism. Paced <=1.4GB/s owner measurement remains required before claiming benefit under the owner's disk cap.",
+            "At cache4096 unpaced, all six paired decode ratios exceed 1 and mean +12.7%; this is a repeatable text-only T4 diagnostic win in that boundary, despite bytes per accepted token remaining +3.9%.",
+            "At cache4096 paced to 1.4GB/s, the win reverses: paired decode ratio mean 0.942 and end-to-end ratio 0.914, because MTP still increases bytes per accepted token. Therefore MTP is not owner-recommendable under the bandwidth cap and should be optional diagnostic-only.",
+            "MTP is therefore cache-size/headroom/bandwidth conditional and is not a byte-reduction mechanism.",
             "Integrated nospec and denseC-noNextn nospec have identical process-read byte sequences in this shape; stripping noNextn reduces package size but does not itself remove the cache4096 vision VRAM problem.",
         ],
     }
-    vision_path = base / "densec_nonextn_cache4096_vision_memory.json"
-    if vision_path.exists():
-        vision = load(vision_path)
-        doc["vision_memory"]["densec_nonextn_cache4096_nospec"] = {
-            "raw_path": str(vision_path),
-            "raw_sha256": sha256(vision_path),
-            "status": vision["status"],
-            "content": vision["content"],
-            "max_process_vram_mib": vision["max_process_vram_mib"],
-            "headroom_to_6144_mib": vision["headroom_to_6144_mib"],
-            "interpretation": "cache4096 with GPU mmproj remains above the 6GiB gate even for noNextn/nospec; cache4096 vision is not solved by stripping NextN",
-        }
+    vision_specs = {
+        "densec_nonextn_cache4096_q8mmproj_nospec": (
+            "densec_nonextn_cache4096_vision_memory.json",
+            "cache4096 with GPU q8 mmproj remains above the 6GiB gate even for noNextn/nospec; cache4096 vision is not solved by stripping NextN",
+        ),
+        "densec_nonextn_cache4096_q3mmproj_nospec": (
+            "densec_nonextn_cache4096_mmprojq3_vision_memory.json",
+            "cache4096 with diagnostic GPU q3-requant mmproj is still slightly above the 6GiB gate; do not treat q3 mmproj as solving cache4096 vision",
+        ),
+        "densec_nonextn_cache3584_q8mmproj_nospec": (
+            "densec_nonextn_cache3584_vision_memory.json",
+            "cache3584 with GPU q8 mmproj fits the 6GiB gate in the simple vision probe and is the practical complete-candidate memory point",
+        ),
+    }
+    for name, (filename, interpretation) in vision_specs.items():
+        vision_path = base / filename
+        if vision_path.exists():
+            vision = load(vision_path)
+            doc["vision_memory"][name] = {
+                "raw_path": str(vision_path),
+                "raw_sha256": sha256(vision_path),
+                "status": vision["status"],
+                "content": vision["content"],
+                "max_process_vram_mib": vision["max_process_vram_mib"],
+                "headroom_to_6144_mib": vision["headroom_to_6144_mib"],
+                "interpretation": interpretation,
+            }
     Path(args.out).write_text(json.dumps(doc, indent=2) + "\n")
     print(json.dumps({"out": args.out, "sha256": sha256(args.out), "status": doc["status"]}))
 

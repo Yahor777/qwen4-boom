@@ -1,6 +1,6 @@
 # Owner/ChatGPT/KaroX denseC integrated-MTP diagnostic A/B — handoff addendum DRAFT (static, hash-stamped)
 
-Status: DRAFT addendum for coordinator integration, not yet an owner instruction. This is a diagnostic arm AFTER the primary noNextn/fallback A/B, not a replacement baseline. Preserve the immutable fallback release `boom-final-20261212-c` and `E:\Qwen4-Boom-Today.cmd` unchanged. Do not overwrite existing model/runtime files. Linux/T4 evidence is diagnostic only, not RX570 proof.
+Status: DRAFT addendum for coordinator integration, not yet an owner instruction. **This is an OPTIONAL LOW-PRIORITY diagnostic only, not a recommended owner candidate.** The decisive measurement: paired v13 cache4096 PACED 1.4GB/s 3-repeat probe shows integrated MTP exact but SLOWER (decode nospec 7.269291 vs nmax1 6.850500 tok/s, paired ratio mean 0.942354 sd 0.075655; end-to-end ratio 0.913548; bytes/accepted ratio 1.039317; raw hashes nospec f06b7d756d5915dd35091addaae752eaf8d9427409d2d36069b69e5e33fd7507, nmax1 87a0f21b15f5c4f11871631d3d27c0fe4df62550fac71032cba9e180bb1658e7). The earlier unpaced cache4096 positive is real but does NOT survive the owner-relevant bandwidth cap; at 800MB/s expect worse, not better. **Primary owner recommendation is denseC/noNextn nospec high-cache staging per the main handoff; run this arm only if the primary A/B completes early and exactness evidence is wanted.** Preserve the immutable fallback release `boom-final-20261212-c` and `E:\Qwen4-Boom-Today.cmd` unchanged. Do not overwrite existing model/runtime files. Linux/T4 evidence is diagnostic only, not RX570 proof.
 
 ## Exact artifact
 
@@ -81,7 +81,7 @@ python .\runtime\boom_final\tools\windows_server_benchmark.py `
 
 nospec control (same model, same everything, NO spec args, port 9974): identical command minus the six `--extra-server-arg` pairs, `--output ...\nospec_cache1024_800.json`, `--io-rate-ledger ...\nospec_cache1024_800.io.json`, `--port 9974`.
 
-Expectation framing: cache1024 MTP is an exactness/diagnostic control, NOT a reliable speed signal either way - one-repeat Linux/T4 owner-shape probes at pmin0.5 (~0.988x) and pmin0 (~1.061x) are mutually sign-inconsistent with identical process-read byte profiles, i.e. noise-prone. First clearly positive repeated T4 point was cache3072. Do not discard the arm on cache1024 speed alone; DO discard on any inexact output or guard violation.
+Expectation framing: expect MTP to be NEUTRAL-TO-SLOWER at owner-relevant pacing at every cache size. Evidence summary: cache1024 one-repeat probes were sign-inconsistent noise; cache3584 repeated is noise/neutral (decode 1.000164, e2e 0.975995); cache4096 unpaced text-only repeated positive (decode 1.126798, e2e 1.097137) is REAL but does not survive pacing - the paired cache4096 paced 1.4GB/s 3-repeat probe is negative (decode ratio 0.942354, e2e 0.913548), and at 800MB/s it should be expected worse, not better, because MTP reads more bytes per accepted token at every cache size (ratio 1.039-1.044, all rows >1) while pacing caps the bandwidth those bytes can flow at. The value of this arm is exactness evidence (token/content hashes matched in ALL rows of every probe) and diagnostic completeness, not speed. DO discard on any inexact output or guard violation.
 
 ## Stage 2 — cache2048 (only after stage-1 memory/headroom is measured clean)
 
@@ -91,9 +91,10 @@ Same pair, `--moe-cache-mib 2048`, output filenames `*_cache2048_800.json`, port
 
 Only if measured VRAM headroom permits AND the vision requirement is decided first:
 
+- Evidence expectations per cache size: cache3584 MTP is noise/neutral on speed - run it only as a memory-scaling data point. cache4096 MTP unpaced positive does NOT generalize to paced operation: the decisive paired paced 1.4GB/s probe is negative (0.942354 decode), so even cache4096 is not an expected owner win. Any cache4096 run is diagnostic-only; the byte increase (process-read bytes per accepted token ratio ~1.039-1.044) must be reported, not just speed.
 - Text-only cache3584/4096 may proceed if projected VRAM stays comfortably below 6GiB with margin for driver variance.
-- If vision will be used: integrated MTP with normal GPU mmproj offload exceeded the cap at cache4096 on Linux/T4 (6294MiB) but fit cache3072 (5252MiB) and cache3584 (5765MiB). Do not attempt vision-inclusive cache4096 on the owner machine except as a deliberate memory-tradeoff experiment with `--extra-server-arg=--no-mmproj-offload`, which trades VRAM for RAM (VmHWM 1.843GB single-image, 2.574GB repeated six-image on T4 — violates strict 2GiB RAM). Never as first run.
-- 1.4GB/s pacing arm: after the 800MB/s pair at a given cache size completes within guards, the same pair may be repeated with `--io-max-bps 1400000000` and distinct filenames. Do not run unbounded jobs.
+- Vision memory classification: stripping NextN does NOT make GPU-mmproj cache4096 vision fit - denseC-noNextn nospec cache4096 simple vision still measured 6298MiB, over cap. Integrated MTP with normal GPU mmproj offload likewise exceeded the cap at cache4096 (6294MiB) but fit cache3072 (5252MiB) and cache3584 (5765MiB). Do not attempt vision-inclusive cache4096 on the owner machine except as a deliberate memory-tradeoff experiment with `--extra-server-arg=--no-mmproj-offload`, which trades VRAM for RAM (VmHWM 1.843GB single-image, 2.574GB repeated six-image on T4 — violates strict 2GiB RAM). Never as first run.
+- 1.4GB/s pacing note: the decisive T4 measurement was already taken at 1.4GB/s and is negative (0.942354 decode ratio). Repeating it on the owner machine is optional; if time is short, the 800MB/s pair alone suffices as the owner-relevant stricter point. Do not run unbounded jobs.
 
 ## Warmup semantics
 
