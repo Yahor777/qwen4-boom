@@ -1,0 +1,71 @@
+{
+  "schema_version": "qwen4-boom.final-candidate-profile.v2",
+  "profile_id": "tablefree_q3_xl_bf16vision_public_repro_nospec_diagnostic",
+  "status": "STRONGEST_PRACTICAL_DIAGNOSTIC_CANDIDATE_NOT_RELEASE_GO",
+  "base_model": {
+    "repo": "wolledotai/Qwen4-35B-A3B-TableFree-GGUF",
+    "revision": "eb9b58ebcd470dff29609f9ceb03e8318c58e40d",
+    "license": "apache-2.0",
+    "relation": "public surgically distilled TableFree Qwen4-35B-A3B derivative; PLE ngram table removed, MTP tensors present but disabled by default, quality reproduced at heldout screen level only"
+  },
+  "target_model": "wolle-one-checkpoint-Q3_K_XL.gguf",
+  "target_sha256": "840186e806863f2d87a79c09ab6dba44976e35d8f3bc1677cb15e3a72d4b3be6",
+  "target_size_bytes": 15521959520,
+  "mmproj": "mmproj-BF16.gguf",
+  "mmproj_sha256": "fe319402da98329567669f17b6dc097055f31ead969c7f66b284faba17e0d71f",
+  "mmproj_size_bytes": 902822112,
+  "mmproj_source": "same public Hugging Face revision as target model; BF16 projector retained because vision evidence used it",
+  "model_payload_bytes": 16424781632,
+  "strict_decimal_model_cap_bytes": 20000000000,
+  "size_headroom_bytes": 3575218368,
+  "release": {
+    "download_script": "download_tablefree.ps1",
+    "download_manifest": "runtime/boom_final/manifests/tablefree_q3_download_manifest.json",
+    "manifest_sha256": "db6eb86cfc1af53c53732629b8c391f6d6750f7bad7f74fc1411068f17a52073",
+    "status": "public source direct download with exact revision/size/sha256 verification; no upstream scripts executed"
+  },
+  "server_defaults": {
+    "parallel": 1,
+    "context_per_slot": 512,
+    "port": 9950,
+    "threads": 2,
+    "gpu_layers": "99",
+    "lazy_mode": "on",
+    "reasoning": "off",
+    "cpu_moe": false,
+    "moe_cache_mib": 1024,
+    "moe_cache_cpu_share": 0.0,
+    "load_mode": "dio",
+    "stream_experts": true,
+    "batch": 2,
+    "micro_batch": 2,
+    "guarded_by_default": true,
+    "io_max_bps": 800000000,
+    "io_stage_bytes": 8388608,
+    "max_gpu_dedicated_usage_bytes": 8053063680,
+    "note": "owner diagnostic shape mirrors denseC measurements but uses port9950 to avoid collision; cache1024/c512/b2/ub2/q8K-f16V is the first bounded test, not a strict pass claim"
+  },
+  "mtp": {
+    "mode": "none",
+    "disabled_reason": "MTP tensors exist in the public artifact, but measured integrated/wide speculative economics were break-even or negative under streaming and Vulkan bit-exactness is unproven; nospec is the default reproducible diagnostic."
+  },
+  "runtime": {
+    "kind": "pinned llama.cpp plus canonical Qwen4-Boom runtime patch chain",
+    "pinned_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+    "combined_patch_sha256": "783f5c1c6b755c6f8a3ccdfeb07497c02d198091ee2f260934b8173b9f851e71",
+    "additional_patch_sha256": "4d100112a991fe241a36df7cc2c4a36124dea939c782b22b6af9e760cecfe529",
+    "additional_patch_name": "llama-pr65-io-vkalloc-expertpipe-qd2-splithead-vulkanexact-mtpub-parout-mtpres-rollup-v131-msvcfix.patch",
+    "windows_backend": "Vulkan for Radeon RX570; CPU fallback supported"
+  },
+  "quality_reproduction": {
+    "artifact": "results/devin2/cascade/DEC14_TABLEFREE_REPRODUCTION_VERDICT.json",
+    "artifact_sha256": "339c70362540f0ea5441a68312998fcec7e10826e7b661b2f47a3017d9482834",
+    "heldout_ppl_tablefree": 2.5151,
+    "heldout_ppl_fallback": 2.5198,
+    "vision": "6/6 real mtmd smoke",
+    "trivia_smoke": "8/8 easy facts paired, long-tail unproven",
+    "boundary": "T4/Linux cloud evidence only, not RX570 proof; BF16 noninferiority and long-context/concurrency unproven"
+  },
+  "strict_gate_position": "NOT_RELEASE_GO: package passes, but full residency exceeds RAM/VRAM gates and static all-miss expert traffic remains far above 14MB/accepted output; owner-shape traffic measurements pending at profile creation",
+  "created_utc": "2026-12-14T08:57:19Z"
+}
