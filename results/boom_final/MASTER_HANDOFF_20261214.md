@@ -31,7 +31,7 @@ Cloud Linux/T4/Vulkan measurements are mechanism diagnostics only. They are not 
 | rank8 fitted adapter f32 | 648,826,336 | `7a5e50c5381b935a5f34e98167df17515a3aa9e30fa53ad5937c0796a931766f` | experimental recovery negative/insufficient |
 | rank8 fitted adapter f16 | 324,423,136 | `c480323b11148e0b914becc320783c8eac28d347cff76d6fe633fea26cbcfed9` | experimental recovery negative/insufficient |
 
-REAP128 was uploaded in six verified release parts. Owner reconstruction script: `download_reap128.ps1` sha256 `8784a8c42a90d1dc19d32424f48b2b79fe49904a78986234264b5b5a1b843d0e` at this checkpoint. It downloads six parts, verifies each part hash, concatenates in order, verifies total size/hash, and refuses to overwrite mismatched files.
+REAP128 was uploaded in six verified release parts. Release manifest `manifest-reap128.json` sha256 `23d6770cc72d0b25f709b3e2e1f1d343ee17d54da78ef536f4f039cbc9cc4a09`. Owner reconstruction script: `download_reap128.ps1` sha256 `8784a8c42a90d1dc19d32424f48b2b79fe49904a78986234264b5b5a1b843d0e` at this checkpoint. It downloads six parts, verifies each part hash, concatenates in order, verifies total size/hash, and refuses to overwrite mismatched files.
 
 MTP download script: `download_mtp.ps1` sha256 `fbf8281a805f371a2b8ab5856b054856d0c493fdc233d558c760df9dea49d498`. Corrected MTP manifest r2 asset `qwen4-mtp-width2-diagnostic-manifest-r2.json` sha256 `796ca90f820b6685f2a561bbc85aad0d8583179be031d0ecc5a48bbea7fb7cd8`; r1 is superseded because it mislabeled decimal GB as GiB.
 

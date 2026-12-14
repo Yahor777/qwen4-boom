@@ -199,6 +199,7 @@ Artifact:
 - size `8,801,749,184` bytes
 - sha256 `17b26a7b9fa62d7ca475e8c95fd14db9532849801f3eda1173537a2ce2440e19`
 - surgery validation PASS; 128 experts/layer
+- release manifest `manifest-reap128.json`, sha256 `23d6770cc72d0b25f709b3e2e1f1d343ee17d54da78ef536f4f039cbc9cc4a09`
 
 Quality/traffic boundary:
 
