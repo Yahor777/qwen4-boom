@@ -25,6 +25,8 @@ python squeeze/C/quant.py iq
 
 ## REAP96-IQ2mix
 
+После восстановления блоков и четырёх шагов KL получен `C:/squeeze/C/kd96-Q8_0-00001-of-00002.gguf`, 16 253 280 096 байт, SHA-256 `7b5555335949e58383ca6023f1f35d5bf2c04fb6fdb251a03c78d5d0479bdbf3`. Второй шард с PLE общий с REAP96. [Обучение и команды](../COMPARE.md#kd96-после-сквозного-kl).
+
 | Файл в C:/squeeze/C | Байт | SHA-256 |
 |---|---:|---|
 | reap96-imatrix.gguf | 153225376 | 663932ab40b7c885718d2b896388f374ec3a858b90cf7bcdef01481d27a2c16e |
