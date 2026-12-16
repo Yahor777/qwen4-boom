@@ -58,6 +58,27 @@ foreach ($name in 'tenet-lab','tenet-q4','tmiland','macncrash') {
 python squeeze/B/tenet_mix.py corpus matrix
 ```
 
+## KD64-IQ и задачи, Windows T4 CUDA b13368
+
+Основной GGUF 4,296768 GiB. Команды как у K с заменой `kd64-k` на `kd64-iq`. [Замеры](B/results/kd64-iq-kl.json) и [SHA-256](C/VARIANTS.md).
+
+| Домен | PPL | KLD | p99 KLD | Совпадение top-1 |
+|---|---:|---:|---:|---:|
+| EN | 25,91 | 1,979 | 9,511 | 51,18% |
+| RU | 8,12 | 0,867 | 7,122 | 68,90% |
+| PL | 20,50 | 1,573 | 8,676 | 55,51% |
+| Python | 11,95 | 1,349 | 6,790 | 56,30% |
+
+У IQ ниже KLD по EN, RU и коду, у K по PL. В коротких задачах оба варианта часто зацикливаются и теряют формат ответа. HumanEval/0–2 проверены после просмотра генераций запуском `prompt + output + test + check(entry_point)` через Python 3.13 `-I -S`, лимит 20 секунд на задачу. [Ответы MMLU, GSM8K и типы ошибок HumanEval](B/results/kd64-tasks.json).
+
+| Модель | MMLU | GSM8K | HumanEval |
+|---|---:|---:|---:|
+| KD64 Q8_0 | 1/8 | 0/4 | 0/3 |
+| KD64-K | 1/8 | 0/4 | 0/3 |
+| KD64-IQ | 0/8 | 0/4 | 0/3 |
+
+Падение качества видно уже до переквантования. Для следующей итерации меняю выборку отбора экспертов, добавляю диалоги и длинные статьи.
+
 Температура 0, seed 42. MMLU по 2 первых вопроса из 4 предметов, первая буква ответа за 8 токенов. GSM8K требует точного числа за 32 токена. У tmiland и Nano ответы часто не укладывались в формат. HumanEval 0–2, одно продолжение до 180 токенов на задачу. После просмотра каждого продолжения проверял в Python 3.13 командой `python -I -S -c "<prompt + output + newline + test + newline + check(entry_point)>"`, без исправлений. В скрипте генерация и сохранение, проверка запускалась отдельно.
 
 Для Tenet нашёл только GGUF через `curl -fsSL 'https://huggingface.co/api/models?author=tenet-lab&search=Qwen4&limit=100'`. На Q4_K_M собрал [imatrix](B/results/matrix.json) из 300 × 128 токенов EN/RU/PL/Python, 632 записи. [Состав и SHA](B/results/corpus.json). Для EN и Python использованы train, для Wikipedia смещение 100. Короткие источники повторяются. Этот imatrix привязан к экспертам Tenet.
