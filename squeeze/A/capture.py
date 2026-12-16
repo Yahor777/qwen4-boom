@@ -48,7 +48,7 @@ def bind(lib, name, result, *args):
 
 
 class Engine:
-    def __init__(self, model, teacher, length):
+    def __init__(self, model, teacher, length, *, cpu_only=False):
         self.directory = os.add_dll_directory(str(BIN))
         self.cuda = c.CDLL(str(BIN / "ggml-cuda.dll"))
         base = c.CDLL(str(BIN / "ggml-base.dll"))
@@ -64,6 +64,8 @@ class Engine:
         self.callback = c.CFUNCTYPE(c.c_bool, P, c.c_bool, P)(self.observe)
         params = bind(lib, "llama_model_default_params", ModelParams)()
         params.layers = 11 if teacher else 99
+        if cpu_only:
+            params.layers = 0
         cpu = bind(ggml, "ggml_backend_dev_by_type", P, I)(0)
         if not cpu:
             raise RuntimeError("CPU backend missing")
