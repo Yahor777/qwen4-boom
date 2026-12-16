@@ -3,11 +3,12 @@ import argparse
 import concurrent.futures
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
-ROOT = Path("/data/squeeze/A")
+ROOT = Path(os.getenv("SQUEEZE_A", "C:/squeeze/A" if os.name == "nt" else "/data/squeeze/A"))
 MODEL = ROOT / "model"
 REPO = "Qwen/Qwen4-35B-A3B"
 REV = "c93e56b88723044caa5fb44d752795e41f7a0cc8"

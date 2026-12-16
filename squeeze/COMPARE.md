@@ -61,3 +61,28 @@ python squeeze/B/tenet_mix.py corpus matrix
 Температура 0, seed 42. MMLU по 2 первых вопроса из 4 предметов, первая буква ответа за 8 токенов. GSM8K требует точного числа за 32 токена. У tmiland и Nano ответы часто не укладывались в формат. HumanEval 0–2, одно продолжение до 180 токенов на задачу. После просмотра каждого продолжения проверял в Python 3.13 командой `python -I -S -c "<prompt + output + newline + test + newline + check(entry_point)>"`, без исправлений. В скрипте генерация и сохранение, проверка запускалась отдельно.
 
 Для Tenet нашёл только GGUF через `curl -fsSL 'https://huggingface.co/api/models?author=tenet-lab&search=Qwen4&limit=100'`. На Q4_K_M собрал [imatrix](B/results/matrix.json) из 300 × 128 токенов EN/RU/PL/Python, 632 записи. [Состав и SHA](B/results/corpus.json). Для EN и Python использованы train, для Wikipedia смещение 100. Короткие источники повторяются. Этот imatrix привязан к экспертам Tenet.
+
+## Пилот REAP64 из оригинала Q8_0, Windows T4 CUDA b13368
+
+На подвыборке A из пяти доменов сняты 20 блоков × 256 позиций, для каждой сохранены 64 максимальных логита и их индексы. На тех же токенах проверено совпадение ID при захвате активаций ученика. Первые 3 блока каждого домена (3840 позиций) определяют выбор экспертов. Четвёртый блок каждого домена оставлен для подбора эпохи. Для EN/RU/PL это соседние отрывки, возможна общая статья. Это пилот на части A.
+
+В каждом из 40 слоёв суммировал L2-нормы уже взвешенных выходов 8 активных экспертов, нормировал на сумму по экспертам внутри домена и слоя. Веса RU/PL/код по 2, EN и математика по 1. Сохранил 64 эксперта и соответствующие строки роутера в исходном порядке, top-8 и shared. Для отключённого MTP оставил первые 64. PLE Q8_0 читает CPU из второго шарда оригинала. [Индексы, SHA и замеры](B/results/reap64.json).
+
+| Домен | PPL | KLD | p99 KLD | Совпадение top-1 |
+|---|---:|---:|---:|---:|
+| EN | 26,68 | 2,040 | 11,865 | 50,79% |
+| RU | 8,63 | 0,836 | 8,520 | 71,26% |
+| PL | 16,75 | 1,306 | 9,181 | 61,81% |
+| Python | 10,56 | 1,253 | 6,177 | 64,17% |
+
+На тех же фрагментах RU и PL существенно лучше Tenet, EN и Python хуже. MMLU 1/8, GSM8K 0/4, HumanEval 0/3 (NameError, два AssertionError). Основной шард 11 857 387 360 байт до повторного квантования.
+
+```powershell
+$src = 'C:/squeeze/B/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf'
+$student = 'C:/squeeze/C/reap64-Q8_0-00001-of-00002.gguf'
+python squeeze/A/capture.py teacher $src --blocks 4
+python squeeze/C/prune_gguf.py --keep 64 --blocks 3
+python squeeze/A/capture.py student $student --blocks 4
+python squeeze/B/quick_eval.py reap64 kl --model $student
+python squeeze/B/quick_eval.py reap64 tasks --model $student
+```

@@ -209,21 +209,31 @@ def perplexity(args, common):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("name", choices=[*MODELS, "tenet-mix"])
+    parser.add_argument("name")
+    parser.add_argument("--model", type=Path)
     parser.add_argument("mode", choices=["tasks", "reference", "kl", "ppl"])
     parser.add_argument("--port", type=int, default=18301)
     parser.add_argument("--attach", action="store_true")
     parser.add_argument("--backend", default="cuda")
     args = parser.parse_args()
-    if args.name == "tenet-mix":
+    if not re.fullmatch(r"[\w.-]+", args.name):
+        parser.error("Invalid run name")
+    if args.model:
+        if args.name in MODELS:
+            parser.error("Choose a new name for a custom model")
+        model = args.model.resolve(strict=True)
+    elif args.name == "tenet-mix":
         model = ROOT.parent / "C" / "tenet-mix-00001-of-00002.gguf"
-    else:
+    elif args.name in MODELS:
         first = next(f for f in INVENTORY[args.name]["files"] if MODELS[args.name] in f["path"])
         model = ROOT / Path(first["path"]).name
+    else:
+        parser.error("Custom models require --model")
     layers = "11" if args.name == "unsloth" else "99"
     common = ["-m", str(model), "-ot", "per_layer_token_embd=CPU", "-ngl", layers, "-t", "12",
-              "-fa", "on", "--no-warmup"]
+              "-fa", "on"]
     if args.mode == "tasks":
+        common.append("--no-warmup")
         task_run(args, common)
     else:
         perplexity(args, common)

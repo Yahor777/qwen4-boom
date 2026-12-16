@@ -97,8 +97,8 @@ def load(name):
     if not path.exists():
         data = list(rows(name))
         print(name, len(data), flush=True)
-        path.write_text(json.dumps(data, ensure_ascii=False))
-    return name, json.loads(path.read_text())
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return name, json.loads(path.read_bytes())
 
 
 def sample(name, pool, tokenizer):
