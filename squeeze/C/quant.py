@@ -111,9 +111,9 @@ def layout(reader, variant, targets=None):
         offset += size + (-size % reader.alignment)
     file_type = reader.fields["general.file_type"].parts[-1]
     # llama_ftype (b13368) differs from ggml_type for IQ3_XXS.
-    ftype = {"k": 10, "iq": 23, "iq2mix": 19}[variant]
+    ftype = {"k": 10, "iq": 23, "iq2mix": 19, "iq2flat": 19}[variant]
     struct.pack_into("<I", header, file_type.ctypes.data - reader.data.ctypes.data, ftype)
-    if variant == "iq2mix":
+    if variant in ("iq2mix", "iq2flat"):
         header = without_mtp(reader, header)
     plan = [(tensor, typ, size, len(header) + at) for tensor, typ, size, at in plan]
     total = len(header) + offset
@@ -189,13 +189,17 @@ def quant_kernel():
 
 
 def quantize(variant, dry):
-    prefix = "reap96" if variant == "iq2mix" else "kd64"
+    prefix = "reap96" if variant in ("iq2mix", "iq2flat") else "kd64"
     source = OUT / f"{prefix}-Q8_0-00001-of-00002.gguf"
     reader = gguf.GGUFReader(str(source))
     targets = None
-    if variant == "iq2mix":
+    if prefix == "reap96":
         selection = json.loads((OUT / "reap96.json").read_bytes())
         targets = mix_types(reader, np.array(selection["scores"]))
+        if variant == "iq2flat":
+            for name in targets:
+                if "_exps.weight" in name:
+                    targets[name] = Q.IQ2_XXS
     header, plan = layout(reader, variant, targets)
     if dry:
         return
@@ -240,7 +244,7 @@ def quantize(variant, dry):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("variant", choices=["k", "iq", "iq2mix"])
+    parser.add_argument("variant", choices=["k", "iq", "iq2mix", "iq2flat"])
     parser.add_argument("--dry", action="store_true")
     args = parser.parse_args()
     quantize(args.variant, args.dry)

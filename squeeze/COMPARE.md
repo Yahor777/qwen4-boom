@@ -58,6 +58,17 @@ foreach ($name in 'tenet-lab','tenet-q4','tmiland','macncrash') {
 python squeeze/B/tenet_mix.py corpus matrix
 ```
 
+## Контроль разрядности банков REAP96
+
+Для IQ2flat все 120 банков используют IQ2_XXS. От IQ2mix отличаются девять назначений типов, те же 96 экспертов и imatrix. Размер 4,28953 GiB. На коротком стенде T4 CUDA средний KLD 1,3386 против 1,3441 у смеси. Выигрыш 0,0055 мал на фоне разброса. PPL на PL снизилась с 24,04 до 21,98, на RU выросла с 7,91 до 8,21. Результаты MMLU 1/8, GSM8K 0/4 и HumanEval 1/3. Прошла задача HumanEval/2. [Метрики](B/results/reap96-iq2flat-kl.json), [ответы](B/results/reap96-iq2flat-tasks.json).
+
+```powershell
+python squeeze/C/quant.py iq2flat
+$m = 'C:/squeeze/C/reap96-iq2flat-00001-of-00002.gguf'
+python squeeze/B/quick_eval.py reap96-iq2flat kl --model $m
+python squeeze/B/quick_eval.py reap96-iq2flat tasks --model $m
+```
+
 ## Послойная дистилляция 40 MoE-блоков
 
 На T4 с PyTorch 2.8.0+cu126 провёл один обратный проход от финальных логитов llama.cpp b13368. Учитель Q8_0, перенормированный top-64, у ученика softmax по всему словарю. 3840 обучающих и 1280 отложенных позиций A, поровну EN, RU, PL, код и математика. В каждом из 40 блоков обновлены роутер, норма hc_ffn и LoRA ранга 8 в выходной проекции shared-эксперта. Веса слиты и округлены в исходный тип. Шаг 0,00015 по RMS градиента, для нормы вчетверо больше. Пик аллокатора PyTorch 2 104 463 872 байта, отдельно память процесса llama.cpp.

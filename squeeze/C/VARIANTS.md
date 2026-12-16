@@ -42,3 +42,7 @@ python squeeze/C/quant.py iq
 | reap96-iq2mix-kd40-00001-of-00002.gguf | 4608990144 | 0f8c6db5051ab58d82cf65a4e66123edee6c9a3dcfb92c244a1300a700797d20 |
 
 Вторые шарды ссылаются на ту же PLE. [Методика, команды и результаты](../COMPARE.md#послойная-дистилляция-40-moe-блоков).
+
+## Равномерный IQ2_XXS
+
+`C:/squeeze/C/reap96-iq2flat-00001-of-00002.gguf`, 4605844416 байт, SHA-256 `0494c33b14131c91bb7bf00e51cd89cbcb60f6a192f0ac06c566f2ae5bfc8847`. Второй шард — та же PLE. Та же калибровка и исходник, что у IQ2mix. Команда на Xeon Platinum 8259CL с b13368 — `python squeeze/C/quant.py iq2flat`.
