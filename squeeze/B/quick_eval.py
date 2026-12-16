@@ -215,6 +215,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=18301)
     parser.add_argument("--attach", action="store_true")
     parser.add_argument("--backend", default="cuda")
+    parser.add_argument("--gpu-layers", type=int, help="Override offload for partially resident GGUFs")
     args = parser.parse_args()
     if not re.fullmatch(r"[\w.-]+", args.name):
         parser.error("Invalid run name")
@@ -230,6 +231,8 @@ if __name__ == "__main__":
     else:
         parser.error("Custom models require --model")
     layers = "11" if args.name == "unsloth" else "99"
+    if args.gpu_layers is not None:
+        layers = str(args.gpu_layers)
     common = ["-m", str(model), "-ot", "per_layer_token_embd=CPU", "-ngl", layers, "-t", "12",
               "-fa", "on"]
     if args.mode == "tasks":

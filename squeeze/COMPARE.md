@@ -119,6 +119,21 @@ python squeeze/B/quick_eval.py reap96-iq2mix kl --model $m
 python squeeze/B/quick_eval.py reap96-iq2mix tasks --model $m
 ```
 
+## Контроль REAP96 до переквантования
+
+Для тех же 96 экспертов на Xeon Platinum 8259CL и T4 CUDA b13368 с восемью слоями на GPU получен средний KLD 0,9914. После IQ2mix он вырос до 1,3441. Самая большая прибавка на PL (+0,5032) и RU (+0,4638). До переквантования REAP96 на PL опережал KD64-K и по PPL, и по KLD. В сравнении с IQ2mix меняется точность нескольких групп тензоров сразу. [Логи и команды](B/results/reap96-q8-kl.json).
+
+| Домен | PPL REAP96 Q8_0 | KLD | p99 | Совпадение top-1 |
+|---|---:|---:|---:|---:|
+| EN | 14,07 | 1,346 | 11,641 | 63,78% |
+| RU | 6,30 | 0,444 | 5,856 | 81,89% |
+| PL | 16,18 | 1,289 | 9,033 | 61,02% |
+| Python | 7,66 | 0,888 | 5,248 | 72,44% |
+
+```powershell
+python squeeze/B/quick_eval.py reap96-q8 kl --model C:/squeeze/C/reap96-Q8_0-00001-of-00002.gguf --gpu-layers 8
+```
+
 ## KD64-IQ и задачи, Windows T4 CUDA b13368
 
 Основной GGUF 4,296768 GiB. Команды как у K с заменой `kd64-k` на `kd64-iq`. [Замеры](B/results/kd64-iq-kl.json) и [SHA-256](C/VARIANTS.md).
