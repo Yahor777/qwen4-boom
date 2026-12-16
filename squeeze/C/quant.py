@@ -38,7 +38,7 @@ def kind(tensor, variant):
 def without_mtp(reader, header):
     # b13368 expects per-layer arrays to match block_count, including nextn layers.
     active = [t for t in reader.tensors if not t.name.startswith("blk.40.")]
-    if len(active) != 881 or reader.tensors[len(active)].field.offset <= active[-1].field.offset:
+    if len(active) != 881 or len(active) == len(reader.tensors):
         raise ValueError("Unexpected Qwen4 MTP layout")
     if any(not t.name.startswith("blk.40.") for t in reader.tensors[len(active):]):
         raise ValueError("MTP must be the last block")
@@ -161,6 +161,33 @@ def convert(pool, kernel, stream, tensor, target, matrix):
         write(stream, output)
 
 
+def check_calibration(matrix, plan, tokens):
+    for tensor, *_ in plan:
+        if "_exps.weight" not in tensor.name:
+            continue
+        counts = matrix[tensor.name + ".counts"].ravel()
+        if len(counts) != tensor.shape[2] or (counts <= 0).any() or counts.sum() != 8 * tokens:
+            raise ValueError("Incomplete routing data for " + tensor.name)
+
+
+def check_layout(path, header, plan):
+    result = gguf.GGUFReader(str(path))
+    if bytes(result.data[:result.data_offset]) != header:
+        raise ValueError("Unexpected GGUF header")
+    for actual, (tensor, typ, size, at) in zip(result.tensors, plan, strict=True):
+        if (actual.name, actual.tensor_type, actual.n_bytes, actual.data_offset) != (tensor.name, typ, size, at):
+            raise ValueError("Invalid layout for " + tensor.name)
+    if result.tensors[-1].data_offset + result.tensors[-1].n_bytes != len(result.data):
+        raise ValueError("Unexpected file length")
+
+
+def quant_kernel():
+    kernel = c.CDLL(str(ROOT / "B/cuda/ggml-base.dll")).ggml_quantize_chunk
+    kernel.argtypes = [c.c_int, c.c_void_p, c.c_void_p, c.c_int64, c.c_int64, c.c_int64, c.c_void_p]
+    kernel.restype = c.c_size_t
+    return kernel
+
+
 def quantize(variant, dry):
     prefix = "reap96" if variant == "iq2mix" else "kd64"
     source = OUT / f"{prefix}-Q8_0-00001-of-00002.gguf"
@@ -177,9 +204,9 @@ def quantize(variant, dry):
     if calibration.fields["imatrix.chunk_count"].contents() != 300:
         raise ValueError("Incomplete imatrix")
     matrix = {t.name: t.data for t in calibration.tensors}
-    kernel = c.CDLL(str(ROOT / "B/cuda/ggml-base.dll")).ggml_quantize_chunk
-    kernel.argtypes = [c.c_int, c.c_void_p, c.c_void_p, c.c_int64, c.c_int64, c.c_int64, c.c_void_p]
-    kernel.restype = c.c_size_t
+    if targets:
+        check_calibration(matrix, plan, 300 * calibration.fields["imatrix.chunk_size"].contents())
+    kernel = quant_kernel()
     target = OUT / f"{prefix}-{variant}-00001-of-00002.gguf"
     tmp = target.with_suffix(".partial")
     with tmp.open("wb") as stream, ThreadPoolExecutor(14) as pool:
@@ -194,6 +221,7 @@ def quantize(variant, dry):
                 raise ValueError(tensor.name)
             if i % 20 == 0:
                 print(i, tensor.name, stream.tell(), flush=True)
+    check_layout(tmp, header, plan)
     ple = source.with_name(source.name.replace("00001-of", "00002-of"))
     link = target.with_name(target.name.replace("00001-of", "00002-of"))
     if not link.exists():
