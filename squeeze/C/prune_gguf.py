@@ -29,6 +29,22 @@ def write(stream, data):
         stream.write(data[start:start + 262144])
 
 
+def route_selection(path, keep):
+    with np.load(path) as sample:
+        tokens = sample["tokens"]
+        mass = sample["stats"][:, :, 2]
+        domains = sample["domains"].tolist()
+    if not (tokens > 0).all() or not np.isfinite(mass).all() or mass.min() < 0:
+        raise ValueError("Incomplete routing scores")
+    weights = {**WEIGHTS, "chat": 2, "long": 1}
+    normalized = mass / mass.sum(axis=2, keepdims=True)
+    combined = np.average(normalized, axis=0, weights=[weights[d] for d in domains])
+    indices = np.argsort(-combined, axis=1, kind="stable")[:, :keep]
+    selection = np.sort(indices, axis=1)
+    return selection, dict(tokens=dict(zip(domains, tokens.tolist())), weights=weights,
+                           scores=np.take_along_axis(combined, selection, axis=1).tolist())
+
+
 def prune(source, target, indices):
     reader = gguf.GGUFReader(str(source))
     header = bytearray(reader.data[:reader.data_offset])
@@ -78,14 +94,19 @@ def prune(source, target, indices):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--keep", type=int, default=64, choices=range(64, 97))
+    parser.add_argument("--keep", type=int, default=64, choices=range(64, 129))
+    parser.add_argument("--routes", type=Path)
     parser.add_argument("--blocks", type=int, default=3)
     args = parser.parse_args()
-    chosen = selection(args.keep, args.blocks)
+    if args.routes:
+        chosen, stats = route_selection(args.routes, args.keep)
+    else:
+        chosen = selection(args.keep, args.blocks)
+        stats = dict(blocks=args.blocks, weights=WEIGHTS)
     name = f"reap{args.keep}"
     source = ROOT / "B/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf"
     target = OUT / f"{name}-Q8_0-00001-of-00002.gguf"
     report = prune(source, target, chosen)
     print(report)
-    report.update(experts=chosen.tolist(), blocks=args.blocks, weights=WEIGHTS)
+    report.update(experts=chosen.tolist(), **stats)
     (OUT / f"{name}.json").write_text(json.dumps(report, indent=2) + "\n")

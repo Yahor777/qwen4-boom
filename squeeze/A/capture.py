@@ -48,7 +48,7 @@ def bind(lib, name, result, *args):
 
 
 class Engine:
-    def __init__(self, model, teacher, length, *, cpu_only=False):
+    def __init__(self, model, teacher, length, *, cpu_only=False, context=None):
         self.directory = os.add_dll_directory(str(BIN))
         self.cuda = c.CDLL(str(BIN / "ggml-cuda.dll"))
         base = c.CDLL(str(BIN / "ggml-base.dll"))
@@ -83,7 +83,8 @@ class Engine:
         if bind(lib, "llama_vocab_n_tokens", I, P)(vocab) != VOCAB:
             raise ValueError("Vocabulary mismatch")
         ctx = bind(lib, "llama_context_default_params", ContextParams)()
-        ctx.ctx = ctx.batch = ctx.ubatch = length
+        ctx.ctx = context or length
+        ctx.batch = ctx.ubatch = length
         ctx.seq = ctx.flash = 1
         ctx.threads = ctx.threads_batch = 12
         ctx.callback = c.cast(self.callback, P)
@@ -109,9 +110,10 @@ class Engine:
         self.tensors[name] = view.squeeze()
         return True
 
-    def forward(self, ids):
+    def forward(self, ids, *, reset=True):
         self.tensors.clear()
-        self.clear(self.memory, True)
+        if reset:
+            self.clear(self.memory, True)
         out = np.ones(len(ids), np.int8)
         batch = Batch(len(ids), ids.ctypes.data, None, None, None, None, out.ctypes.data)
         if self.decode(self.ctx, batch):

@@ -35,22 +35,87 @@ def kind(tensor, variant):
     return Q.Q4_K
 
 
-def layout(reader, variant):
+def without_mtp(reader, header):
+    # b13368 expects per-layer arrays to match block_count, including nextn layers.
+    active = [t for t in reader.tensors if not t.name.startswith("blk.40.")]
+    if len(active) != 881 or reader.tensors[len(active)].field.offset <= active[-1].field.offset:
+        raise ValueError("Unexpected Qwen4 MTP layout")
+    if any(not t.name.startswith("blk.40.") for t in reader.tensors[len(active):]):
+        raise ValueError("MTP must be the last block")
+    del header[reader.tensors[len(active)].field.offset:]
+    for key, fmt, value in [("GGUF.tensor_count", "<Q", len(active)),
+                            ("split.tensors.count", "<i", len(active) + 1),
+                            ("qwen4exp.block_count", "<I", 40),
+                            ("qwen4exp.nextn_predict_layers", "<I", 0)]:
+        part = reader.fields[key].parts[-1]
+        struct.pack_into(fmt, header, part.ctypes.data - reader.data.ctypes.data, value)
+    fields = [reader.fields["qwen4exp.attention." + key] for key in ("recurrent_layers", "compress_ratios")]
+    for field in sorted(fields, key=lambda f: f.offset, reverse=True):
+        if len(field.contents()) != 41:
+            raise ValueError(field.name)
+        count = field.parts[4]
+        struct.pack_into("<Q", header, count.ctypes.data - reader.data.ctypes.data, 40)
+        end = field.parts[-1]
+        at = end.ctypes.data - reader.data.ctypes.data
+        del header[at:at + end.nbytes]
+    header.extend(bytes(-len(header) % reader.alignment))
+    return header
+
+
+def mix_types(reader, scores):
+    if scores.shape != (40, 96) or reader.fields["qwen4exp.expert_count"].contents() != 96:
+        raise ValueError("IQ2mix requires the REAP96 selection")
+    # A single GGUF expert bank has one type. Protect down projections where
+    # the retained experts account for the most domain-normalized REAP mass.
+    order = np.argsort(-scores.sum(1), kind="stable")
+    overrides = {}
+    for i, layer in enumerate(order[:5]):
+        overrides[f"blk.{layer}.ffn_down_exps.weight"] = [Q.IQ3_XXS, Q.IQ2_S, Q.IQ2_XS, Q.IQ2_XS, Q.IQ2_XS][i]
+    for layer in order[-4:]:
+        overrides[f"blk.{layer}.ffn_gate_exps.weight"] = Q.IQ1_S
+    targets = {}
+    for tensor in reader.tensors:
+        name = tensor.name
+        if name.startswith("blk.40."):
+            continue
+        if "_exps.weight" in name:
+            typ = overrides.get(name, Q.IQ2_XXS)
+        elif name.endswith(".ffn_gate_inp.weight"):
+            typ = Q.Q6_K
+        elif tensor.tensor_type != Q.Q8_0 or tensor.shape[0] % 256:
+            typ = tensor.tensor_type
+        elif name == "token_embd.weight":
+            typ = Q.Q3_K
+        elif ".hc_" in name:
+            typ = Q.IQ3_XXS
+        else:
+            typ = Q.Q4_K
+        targets[name] = typ
+    return targets
+
+
+def layout(reader, variant, targets=None):
     header = bytearray(reader.data[:reader.data_offset])
     offset = 0
     plan = []
     for tensor in reader.tensors:
-        target = kind(tensor, variant)
+        if targets is not None and tensor.name not in targets:
+            continue
+        target = targets[tensor.name] if targets is not None else kind(tensor, variant)
         block, width = gguf.GGML_QUANT_SIZES[target]
         size = tensor.n_elements // block * width
         dtype, pos = tensor.field.parts[-2:]
         struct.pack_into("<I", header, dtype.ctypes.data - reader.data.ctypes.data, int(target))
         struct.pack_into("<Q", header, pos.ctypes.data - reader.data.ctypes.data, offset)
-        plan.append((tensor, target, size, len(header) + offset))
+        plan.append((tensor, target, size, offset))
         offset += size + (-size % reader.alignment)
     file_type = reader.fields["general.file_type"].parts[-1]
     # llama_ftype (b13368) differs from ggml_type for IQ3_XXS.
-    struct.pack_into("<I", header, file_type.ctypes.data - reader.data.ctypes.data, 23 if variant == "iq" else 10)
+    ftype = {"k": 10, "iq": 23, "iq2mix": 19}[variant]
+    struct.pack_into("<I", header, file_type.ctypes.data - reader.data.ctypes.data, ftype)
+    if variant == "iq2mix":
+        header = without_mtp(reader, header)
+    plan = [(tensor, typ, size, len(header) + at) for tensor, typ, size, at in plan]
     total = len(header) + offset
     print(variant, total, total / 2**30, flush=True)
     if total > LIMIT:
@@ -83,7 +148,7 @@ def convert(pool, kernel, stream, tensor, target, matrix):
     def chunk(location):
         group, start = location
         data = groups[group, start:start + 256]
-        values = np.ascontiguousarray(gguf.dequantize(data, Q.Q8_0), dtype=np.float32)
+        values = np.ascontiguousarray(gguf.dequantize(data, tensor.tensor_type), dtype=np.float32)
         output = np.empty((len(data), width // block * byte_size), np.uint8)
         ptr = None if weights is None else weights[group].ctypes.data
         written = kernel(int(target), values.ctypes.data, output.ctypes.data, 0, len(data), width, ptr)
@@ -97,17 +162,25 @@ def convert(pool, kernel, stream, tensor, target, matrix):
 
 
 def quantize(variant, dry):
-    source = OUT / "kd64-Q8_0-00001-of-00002.gguf"
+    prefix = "reap96" if variant == "iq2mix" else "kd64"
+    source = OUT / f"{prefix}-Q8_0-00001-of-00002.gguf"
     reader = gguf.GGUFReader(str(source))
-    header, plan = layout(reader, variant)
+    targets = None
+    if variant == "iq2mix":
+        selection = json.loads((OUT / "reap96.json").read_bytes())
+        targets = mix_types(reader, np.array(selection["scores"]))
+    header, plan = layout(reader, variant, targets)
     if dry:
         return
-    matrix_path = OUT / "kd64-imatrix.gguf"
-    matrix = {t.name: t.data for t in gguf.GGUFReader(str(matrix_path)).tensors}
+    matrix_path = OUT / f"{prefix}-imatrix.gguf"
+    calibration = gguf.GGUFReader(str(matrix_path))
+    if calibration.fields["imatrix.chunk_count"].contents() != 300:
+        raise ValueError("Incomplete imatrix")
+    matrix = {t.name: t.data for t in calibration.tensors}
     kernel = c.CDLL(str(ROOT / "B/cuda/ggml-base.dll")).ggml_quantize_chunk
     kernel.argtypes = [c.c_int, c.c_void_p, c.c_void_p, c.c_int64, c.c_int64, c.c_int64, c.c_void_p]
     kernel.restype = c.c_size_t
-    target = OUT / f"kd64-{variant}-00001-of-00002.gguf"
+    target = OUT / f"{prefix}-{variant}-00001-of-00002.gguf"
     tmp = target.with_suffix(".partial")
     with tmp.open("wb") as stream, ThreadPoolExecutor(14) as pool:
         write(stream, header)
@@ -129,15 +202,17 @@ def quantize(variant, dry):
         raise ValueError("Wrong PLE")
     tmp.replace(target)
     report = {}
+    if targets:
+        report["types"] = {name: typ.name for name, typ in targets.items() if "_exps." in name}
     for path in (matrix_path, source, target):
         with path.open("rb") as stream:
             report[path.name] = dict(bytes=path.stat().st_size, sha256=hashlib.file_digest(stream, "sha256").hexdigest())
-    (OUT / f"kd64-{variant}.json").write_text(json.dumps(report, indent=2) + "\n")
+    (OUT / f"{prefix}-{variant}.json").write_text(json.dumps(report, indent=2) + "\n")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("variant", choices=["k", "iq"])
+    parser.add_argument("variant", choices=["k", "iq", "iq2mix"])
     parser.add_argument("--dry", action="store_true")
     args = parser.parse_args()
     quantize(args.variant, args.dry)

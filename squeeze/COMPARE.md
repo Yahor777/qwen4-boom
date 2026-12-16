@@ -58,6 +58,34 @@ foreach ($name in 'tenet-lab','tenet-q4','tmiland','macncrash') {
 python squeeze/B/tenet_mix.py corpus matrix
 ```
 
+## Бюджет REAP96, REAP112 и REAP128
+
+Расчёт по размерам блоков ggml, заголовку GGUF и выравниванию 32 байта на CPU Windows через `python squeeze/C/budget.py`. Для 96 экспертов получается 12 079 595 520 routed-параметров. IQ2_XXS хранит 66 байт на 256 значений, то есть 2,0625 бита на вес или 3 114 270 720 байт (2,9004 GiB) на все активные блоки экспертов. Таблица даёт размер всего основного GGUF в GiB без MTP. Здесь совместимые Q8_0 матрицы вне экспертов переведены в Q4_K, исходные FP32 роутеры и нормы, BF16 индексатор сохранены. [Байты с MTP и без него](C/budget.json).
+
+| Экспертов | IQ2_XXS | IQ2_XS | IQ2_S |
+|---:|---:|---:|---:|
+| 96 | 4,4323 | 4,7839 | 5,1354 |
+| 112 | 4,9206 | 5,3307 | 5,7409 |
+| 128 | 5,4089 | 5,8776 | 6,3464 |
+
+Для REAP96-IQ2mix расчётный размер 4 608 990 144 байт (4,29246 GiB). Входной словарь Q3_K, матрицы hc_attn и hc_ffn IQ3_XXS, роутеры Q6_K. Внимание, DeltaNet, shared и выходная голова Q4_K для исходных Q8_0 матриц. Из GGUF убраны 30 тензоров блока 40, длина массивов метаданных приведена к 40, MTP отключён.
+
+Отбор по оригиналу Q8_0 на первых 20 480 позициях расширенного пилота A, по 2048 для EN, RU, PL, кода, математики и чата, 8192 для длинной статьи. В каждом слое сумма норм взвешенных выходов нормирована внутри домена, затем усреднена с весом 2 для RU, PL, кода и чата, 1 для остальных. [Исходные ID, вклады, размер и SHA-256](C/reap96.json). Корпус Wikipedia может пересекаться с коротким тестом RU и PL.
+
+У ggml один тип на трёхмерный тензор. Поэтому применил ранжирование по доле сохранённой значимости слоя. Для пяти наибольших долей повысил точность down, для четырёх наименьших снизил точность gate. Из 120 банков 111 имеют тип IQ2_XXS, 3 — IQ2_XS, 1 — IQ2_S, 1 — IQ3_XXS, 4 — IQ1_S. Выбор битов для отдельных экспертов внутри одного банка требует изменения представления или графа.
+
+```powershell
+# Снимок routes-quick.npz после строки «12 chat 20480», до следующего сохранения
+Copy-Item C:/squeeze/A/routes-quick.npz C:/squeeze/A/routes-pilot96.npz
+python squeeze/C/prune_gguf.py --keep 96 --routes C:/squeeze/A/routes-pilot96.npz
+python squeeze/C/budget.py
+$d = 'C:/squeeze/C'
+C:/squeeze/B/cuda/llama-imatrix.exe -m "$d/reap96-Q8_0-00001-of-00002.gguf" -f "$d/tenet-calib.txt" -o "$d/reap96-imatrix.gguf" -ngl 30 --no-op-offload -ot per_layer_token_embd=CPU -t 12 -fa on -c 128 -b 128 -ub 128 --chunks 300 --no-ppl --output-frequency 50
+python squeeze/C/quant.py iq2mix
+```
+
+При частичном переносе на T4 без `--no-op-offload` imatrix b13368 завершился ошибкой `inconsistent size for CUDA0 (196608 vs 49152)`. С этим флагом начался сбор калибровки.
+
 ## KD64-IQ и задачи, Windows T4 CUDA b13368
 
 Основной GGUF 4,296768 GiB. Команды как у K с заменой `kd64-k` на `kd64-iq`. [Замеры](B/results/kd64-iq-kl.json) и [SHA-256](C/VARIANTS.md).
