@@ -197,11 +197,13 @@ def quant_kernel():
     return kernel
 
 
-def quantize(variant, dry, distilled=False):
+def quantize(variant, dry, distilled=False, long_run=False):
     prefix = "kd64"
     if variant in IQ2_VARIANTS:
         prefix = "kd96" if distilled else "reap96"
-    elif distilled:
+        if long_run:
+            prefix = "long96"
+    elif distilled or long_run:
         raise ValueError("KD96 requires an IQ2 layout")
     source = OUT / f"{prefix}-Q8_0-00001-of-00002.gguf"
     reader = gguf.GGUFReader(str(source))
@@ -270,6 +272,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("variant", choices=["k", "iq", *IQ2_VARIANTS])
     parser.add_argument("--dry", action="store_true")
-    parser.add_argument("--distilled", action="store_true", help="Use KD96 and its imatrix")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--distilled", action="store_true", help="Use KD96 and its imatrix")
+    source.add_argument("--long-run", action="store_true", help="Use long96 and its imatrix")
     args = parser.parse_args()
-    quantize(args.variant, args.dry, args.distilled)
+    quantize(args.variant, args.dry, args.distilled, args.long_run)

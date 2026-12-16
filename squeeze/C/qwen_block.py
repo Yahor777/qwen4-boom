@@ -21,10 +21,14 @@ def unpack(tensor):
             raise ValueError(tensor.name)
         return gpu(tensor.data).float()
     # Q8_0 stores an fp16 multiplier followed by 32 signed integers.
-    blocks = gpu(tensor.data).view(-1, 34)
+    return decode_q8(gpu(tensor.data))
+
+
+def decode_q8(data):
+    blocks = data.view(-1, 34)
     scales = blocks[:, :2].view(torch.float16)
     values = blocks[:, 2:].view(torch.int8).half() * scales
-    return values.view(*tensor.data.shape[:-1], int(tensor.shape[0]))
+    return values.view(*data.shape[:-1], data.shape[-1] // 34 * 32)
 
 
 def causal_convolution(x, weight, dilation=1):
@@ -53,7 +57,7 @@ def delta_rule(q, k, v, decay, beta):
 
 
 class Block(Tail):
-    def __init__(self, tensors, layer, rank=16):
+    def __init__(self, tensors, layer, rank=16, *, adapt_up=False):
         nn.Module.__init__(self)
         self.layer = layer
         prefix = f"blk.{layer}."
@@ -69,7 +73,10 @@ class Block(Tail):
         })
         self.left = nn.ParameterDict()
         self.right = nn.ParameterDict()
-        for name in (self.projection, "ffn_down_exps"):
+        projections = [self.projection, "ffn_down_exps"]
+        if adapt_up:
+            projections.append("ffn_up_exps")
+        for name in projections:
             *batch, rows, cols = self.weights[name].shape
             self.left[name] = nn.Parameter(torch.zeros(*batch, rows, rank, device="cuda"))
             self.right[name] = nn.Parameter(torch.randn(*batch, rank, cols, device="cuda") / math.sqrt(cols))
@@ -132,6 +139,9 @@ class Block(Tail):
         inputs = packed.view(experts, stride, 2048)
         gate = inputs @ self.weights["ffn_gate_exps"].mT
         up = inputs @ self.weights["ffn_up_exps"].mT
+        if "ffn_up_exps" in self.left:
+            low = inputs.float() @ self.right["ffn_up_exps"].mT
+            up = up + (low @ self.left["ffn_up_exps"].mT).half()
         inner = F.silu(gate) * up
         key = "ffn_down_exps"
         result = inner @ self.weights[key].mT

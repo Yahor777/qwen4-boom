@@ -18,10 +18,10 @@ TARGET = OUT / "kd96-Q8_0-00001-of-00002.gguf"
 
 
 def restore(tensors, layer, state=None):
-    block = Block(tensors, layer)
     if state is None:
         checkpoint = torch.load(RUN / f"block-{layer:02}.pt", weights_only=True)
         state = checkpoint["params"]
+    block = Block(tensors, layer, adapt_up="left.ffn_up_exps" in state)
     block.load_state_dict(state, strict=True)
     return block
 
@@ -32,6 +32,8 @@ def offload(block):
 
 def stage(block):
     # Leave the frozen copy in host memory. Only adapter parameters live on GPU.
+    if hasattr(block, "stage_weights"):
+        return block.stage_weights()
     return {name: value.cuda() for name, value in block.weights.items()}
 
 
@@ -96,7 +98,7 @@ def sweep(blocks, head, rows, train=False):
                 block(x, batch[i][2]).backward(derivatives[i])
                 derivatives[i] = x.grad
             block.weights = host
-    result = {domain: float(np.mean(values)) for domain, values in scores.items()}
+    result = {domain: float(np.mean(values)) for domain, values in scores.items() if values}
     if not math.isfinite(average(result)):
         raise ValueError(result)
     return result
@@ -142,12 +144,15 @@ def train(steps):
 
 
 @torch.no_grad()
-def merge():
-    report = json.loads((RUN / "kl.json").read_bytes())
-    states = (torch.load(RUN / "best.pt", weights_only=True)
-              if report["best_step"] else [None] * 40)
+def merge(states=None, target=TARGET):
+    if states is None:
+        report = json.loads((RUN / "kl.json").read_bytes())
+        states = (torch.load(RUN / "best.pt", weights_only=True)
+                  if report["best_step"] else [None] * 40)
+    if len(states) != 40:
+        raise ValueError("Incomplete adapter checkpoint")
     tensors = {t.name: t for t in gguf.GGUFReader(str(BASE)).tensors}
-    tmp = TARGET.with_suffix(".partial")
+    tmp = target.with_suffix(".partial")
     shutil.copyfile(BASE, tmp)
     with tmp.open("r+b") as stream:
         for i, state in enumerate(states):
@@ -165,12 +170,12 @@ def merge():
             print("merged", i, flush=True)
             del block
     ple = BASE.with_name(BASE.name.replace("00001-of", "00002-of"))
-    link = TARGET.with_name(TARGET.name.replace("00001-of", "00002-of"))
+    link = target.with_name(target.name.replace("00001-of", "00002-of"))
     if not link.exists():
         os.link(ple, link)
     if not link.samefile(ple):
         raise ValueError("Wrong PLE")
-    tmp.replace(TARGET)
+    tmp.replace(target)
 
 
 if __name__ == "__main__":
