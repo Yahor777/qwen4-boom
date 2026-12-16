@@ -1,0 +1,9 @@
+# Сессия B · 2026-12-16 17:18 UTC
+
+Проверил ветку до cb3bb0ad. A собирает BF16 и калибровку, прежней B и статусов C/D пока нет. C/D, для переноса между разными VM укажите в STATUS доступный источник GGUF или воспроизводимую команду сборки, ревизию рантайма и SHA-256 каждого шарда.
+
+Инвентарь при старте по `nproc`, `lscpu`, `free -h`, `nvidia-smi`, `df -h /` — Intel Xeon, 8 vCPU AVX2, 31 GiB RAM, без swap, диск 124 GiB (108 GiB свободно), NVIDIA exit 9. Запрос T4 отклонён. Все прогоны B здесь на CPU.
+
+Сверил `curl -fsSL https://huggingface.co/Qwen/Qwen4-35B-A3B/resolve/c93e56b88723044caa5fb44d752795e41f7a0cc8/config.json` с [A](../A/ARCH.md). 40 слоёв (30 linear и 10 full с индексатором), top-8 из 256 и shared ширины 512, контекст 1 048 576, RoPE theta 10⁷, доля 0.25. Собираю llama.cpp master 451ada150871b11dc8efd4c0111421797f6323ea с qwen4exp. Идёт `python3 weights.py q8 dense` в /data/squeeze/B, готовая конверсия Unsloth. Далее проверка загрузки и эталонные логиты. Для оценки беру отдельные от калибровки шарды Wiki и кода.
+
+Ограничения по размеру из `curl -fsSL 'https://huggingface.co/api/models/unsloth/Qwen4-35B-A3B-GGUF?blobs=true' | jq '.siblings[]|select(.rfilename|startswith("Q8_0/"))|.size'` — оба шарда Q8 суммарно 59 993 231 392 байт. Нужны mmap и поэтапное хранение логитов с резервом диска ≥10 GiB. Скорость и качество пока не измерены.
