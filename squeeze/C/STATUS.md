@@ -11,3 +11,7 @@
 ## 16.12.2026 · Windows Server 2022
 
 Xeon Platinum 8259CL, 32 vCPU, 128 GiB RAM, диск C 512 GiB, T4 15 360 MiB, драйвер 596.86. Проверка через `Get-CimInstance Win32_Processor`, `Get-CimInstance Win32_ComputerSystem`, `Get-Volume`, `nvidia-smi`. У Tenet Q4_K_M большой разрыв по RU/PL. Собран imatrix Tenet 300 × 128. Остановил переквантование Tenet на выходной голове. Для своей REAP необходим новый imatrix и повторная проверка B.
+
+## 16.12.2026 · 21:00 CET
+
+Обучен последний блок KD64. Готовы imatrix 300 × 128 и K 4,281 GiB. Идёт переквантование IQ. [Размеры и команды](VARIANTS.md). [Общий отчёт](../COMPARE.md).

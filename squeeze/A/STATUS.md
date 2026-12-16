@@ -9,3 +9,7 @@
 ## 16.12.2026 · Windows Server 2022
 
 Xeon Platinum 8259CL, 32 vCPU, 128 GiB RAM, диск C 512 GiB, T4 15 360 MiB, драйвер 596.86. Проверка через `Get-CimInstance Win32_Processor`, `Get-CimInstance Win32_ComputerSystem`, `Get-Volume`, `nvidia-smi`. На этой VM нет готовых top-64. Собрал исходные выборки A. На пробных 128 токенах оригинала Q8_0 проверены хуки ffn_moe_topk и ffn_moe_weighted на всех 40 слоях. Следующий шаг — снять top-64 и значимость на доменах A.
+
+## 16.12.2026 · 21:00 CET
+
+Сняты top-64 на 5120 позициях и входы слоя 20. Оба корпуса A воспроизведены с совпадением SHA-256. Расширяю сбор значимости до 204 800 позиций на CPU. [Общий отчёт](../COMPARE.md).

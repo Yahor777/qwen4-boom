@@ -1,0 +1,22 @@
+# Варианты на Windows, 16.12.2026
+
+Файлы находятся в `C:/squeeze/C/`. Для запуска каждого первого шарда нужен второй с тем же префиксом и суффиксом `-00002-of-00002.gguf`. Это жёсткие ссылки на одну исходную Q8_0 PLE. SHA-256 и размер REAP64 до обучения есть в [журнале обрезки](../B/results/reap64.json).
+
+| Файл | Байт | SHA-256 |
+|---|---:|---|
+| kd64-Q8_0-00001-of-00002.gguf | 11857387360 | 33b221e75743a1e5c7a6df249241b51d0dd48c35035539d6751c5a6701e933ef |
+| kd64-imatrix.gguf | 106024096 | d321b9b3c4df3e57f9034d5121e259beea0fc875a874f3d724a431987e5d8dc4 |
+| kd64-k-00001-of-00002.gguf | 4596318048 | 1d06af23dd46d3d9bc512c28b790933e705d6b6541710edfaa9f69ec3f4a44f5 |
+| kd64-k-00002-of-00002.gguf | 21760487616 | 537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e |
+
+Калибровка CUDA T4 b13368 на [смеси EN, RU, PL, Python](../B/results/corpus.json) и переквантование CPU Xeon Platinum 8259CL. Скрипт вызывает ggml_quantize_chunk из b13368, проверяет наличие калибровки для каждого активного тензора экспертов и создаёт второй шард на том же томе. Для входов с нулевым счётчиком используется единичная важность.
+
+```powershell
+python squeeze/B/tenet_mix.py corpus
+$d = 'C:/squeeze/C'
+C:/squeeze/B/cuda/llama-imatrix.exe -m "$d/kd64-Q8_0-00001-of-00002.gguf" -f "$d/tenet-calib.txt" -o "$d/kd64-imatrix.gguf" -ngl 99 -ot per_layer_token_embd=CPU -t 12 -fa on -c 128 -b 128 -ub 128 --chunks 300 --no-ppl --output-frequency 300
+python squeeze/C/quant.py k
+python squeeze/C/quant.py iq
+```
+
+Смесь K использует Q2_K для gate и up, Q3_K для down. В IQ используются IQ3_XXS для down и up, кроме up блока 0, gate остаётся в Q2_K. В обоих случаях для подходящих по размеру Q8_0 матриц shared выбран Q5_K, входного словаря Q3_K, внимания и выходной головы Q4_K. Неиспользуемые эксперты MTP хранятся в Q2_K.

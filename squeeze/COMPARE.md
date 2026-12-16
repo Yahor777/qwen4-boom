@@ -121,3 +121,20 @@ python squeeze/B/quick_eval.py kd64 kl --model $kd
 - `token_ids`, `domain_id`, `domains`, `block_size`, `layer`, `model` задают разметку. Чтение через `numpy.load(..., allow_pickle=False)`.
 
 До округления входа в FP16 максимальное абсолютное отклонение произведения на транспонированную матрицу роутера от его логитов — 5.722e-6. На всех позициях сверены выбранные логиты с top-8, веса с softmax и суммы весов с единицей.
+
+## KD64-K после калибровки 300 × 128, Windows T4 CUDA b13368
+
+Основной GGUF 4,280655 GiB. [Состав, команды и SHA-256](C/VARIANTS.md). На коротком стенде до квантования KD64 Q8_0 получил 1/8 MMLU, 0/4 GSM8K и 0/3 HumanEval (NameError, два SyntaxError). После квантования вырос KLD во всех доменах, в том числе на RU при улучшении PPL. [Полные команды и числа](B/results/kd64-k-kl.json).
+
+| Домен | PPL | KLD | p99 KLD | Совпадение top-1 |
+|---|---:|---:|---:|---:|
+| EN | 26,65 | 1,995 | 9,886 | 50,39% |
+| RU | 7,96 | 0,892 | 5,420 | 67,32% |
+| PL | 17,79 | 1,467 | 8,816 | 54,72% |
+| Python | 13,61 | 1,440 | 7,189 | 56,69% |
+
+```powershell
+$k = 'C:/squeeze/C/kd64-k-00001-of-00002.gguf'
+python squeeze/B/quick_eval.py kd64-k kl --model $k
+python squeeze/B/quick_eval.py kd64-k tasks --model $k
+```

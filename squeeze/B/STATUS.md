@@ -11,3 +11,7 @@
 ## 16.12.2026 · Windows Server 2022
 
 Xeon Platinum 8259CL, 32 vCPU, 128 GiB RAM, диск C 512 GiB, T4 15 360 MiB, драйвер 596.86. Проверка через `Get-CimInstance Win32_Processor`, `Get-CimInstance Win32_ComputerSystem`, `Get-Volume`, `nvidia-smi`. Сравнение готовых вариантов и команды в [COMPARE](../COMPARE.md). Получены 4 проверенные базы Q8_0, по 254 позиции на домен, и оценки Tenet IQ3_M, Q4_K_M, tmiland и Nano. Следующий шаг — оценить собственную REAP.
+
+## 16.12.2026 · 21:00 CET
+
+Измерены REAP64, KD64 Q8_0 и KD64-K. Для K сильнее всего выросла PPL Python. Далее проверка IQ и коротких задач. [Общий отчёт](../COMPARE.md).
