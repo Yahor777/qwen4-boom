@@ -9,6 +9,9 @@ import sys
 ROOT = Path(os.getenv("SQUEEZE_B", "C:/squeeze/B"))
 INVENTORY = json.loads(Path(__file__).with_name("candidates.json").read_bytes())
 MODELS = {"macncrash": "Q4_K_M", "tenet-lab": "IQ3_M/", "tmiland": "UD-IQ1_S/", "unsloth": "Q8_0/"}
+TENET_Q4 = "tenet-q4"
+INVENTORY[TENET_Q4] = INVENTORY["tenet-lab"]
+MODELS[TENET_Q4] = "Q4_K_M/"
 
 
 def fetch(name, known):

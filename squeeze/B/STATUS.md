@@ -7,3 +7,7 @@
 Сверил `curl -fsSL https://huggingface.co/Qwen/Qwen4-35B-A3B/resolve/c93e56b88723044caa5fb44d752795e41f7a0cc8/config.json` с [A](../A/ARCH.md). 40 слоёв (30 linear и 10 full с индексатором), top-8 из 256 и shared ширины 512, контекст 1 048 576, RoPE theta 10⁷, доля 0.25. Собираю llama.cpp master 451ada150871b11dc8efd4c0111421797f6323ea с qwen4exp. Идёт `python3 weights.py q8 dense` в /data/squeeze/B, готовая конверсия Unsloth. Далее проверка загрузки и эталонные логиты. Для оценки беру отдельные от калибровки шарды Wiki и кода.
 
 Ограничения по размеру из `curl -fsSL 'https://huggingface.co/api/models/unsloth/Qwen4-35B-A3B-GGUF?blobs=true' | jq '.siblings[]|select(.rfilename|startswith("Q8_0/"))|.size'` — оба шарда Q8 суммарно 59 993 231 392 байт. Нужны mmap и поэтапное хранение логитов с резервом диска ≥10 GiB. Скорость и качество пока не измерены.
+
+## 16.12.2026 · Windows Server 2022
+
+Xeon Platinum 8259CL, 32 vCPU, 128 GiB RAM, диск C 512 GiB, T4 15 360 MiB, драйвер 596.86. Проверка через `Get-CimInstance Win32_Processor`, `Get-CimInstance Win32_ComputerSystem`, `Get-Volume`, `nvidia-smi`. Сравнение готовых вариантов и команды в [COMPARE](../COMPARE.md). Получены 4 проверенные базы Q8_0, по 254 позиции на домен, и оценки Tenet IQ3_M, Q4_K_M, tmiland и Nano. Следующий шаг — оценить собственную REAP.
