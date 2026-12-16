@@ -14,6 +14,7 @@ from prune_gguf import OUT, ROOT, write
 
 Q = gguf.GGMLQuantizationType
 LIMIT = int(4.3 * 2**30)
+IQ2_VARIANTS = ("iq2mix", "iq2flat", "iq2f16", "iq2rupl")
 
 
 def kind(tensor, variant):
@@ -62,7 +63,15 @@ def without_mtp(reader, header):
     return header
 
 
-def mix_types(reader, scores):
+def rupl_scores(selection):
+    with np.load(ROOT / "A/routes-pilot96.npz") as routes:
+        domains = routes["domains"].tolist()
+        mass = routes["stats"][[domains.index(d) for d in ("ru", "pl")], :, 2, :]
+    normalized = mass / mass.sum(2, keepdims=True)
+    return np.take_along_axis(normalized.mean(0), np.array(selection["experts"]), axis=1)
+
+
+def mix_types(reader, scores, variant="iq2mix"):
     if scores.shape != (40, 96) or reader.fields["qwen4exp.expert_count"].contents() != 96:
         raise ValueError("IQ2mix requires the REAP96 selection")
     # A single GGUF expert bank has one type. Protect down projections where
@@ -79,9 +88,9 @@ def mix_types(reader, scores):
         if name.startswith("blk.40."):
             continue
         if "_exps.weight" in name:
-            typ = overrides.get(name, Q.IQ2_XXS)
+            typ = overrides.get(name, Q.IQ2_XXS) if variant in ("iq2mix", "iq2rupl") else Q.IQ2_XXS
         elif name.endswith(".ffn_gate_inp.weight"):
-            typ = Q.Q6_K
+            typ = Q.F16 if variant == "iq2f16" else Q.Q6_K
         elif tensor.tensor_type != Q.Q8_0 or tensor.shape[0] % 256:
             typ = tensor.tensor_type
         elif name == "token_embd.weight":
@@ -111,9 +120,9 @@ def layout(reader, variant, targets=None):
         offset += size + (-size % reader.alignment)
     file_type = reader.fields["general.file_type"].parts[-1]
     # llama_ftype (b13368) differs from ggml_type for IQ3_XXS.
-    ftype = {"k": 10, "iq": 23, "iq2mix": 19, "iq2flat": 19}[variant]
+    ftype = 19 if variant in IQ2_VARIANTS else {"k": 10, "iq": 23}[variant]
     struct.pack_into("<I", header, file_type.ctypes.data - reader.data.ctypes.data, ftype)
-    if variant in ("iq2mix", "iq2flat"):
+    if variant in IQ2_VARIANTS:
         header = without_mtp(reader, header)
     plan = [(tensor, typ, size, len(header) + at) for tensor, typ, size, at in plan]
     total = len(header) + offset
@@ -188,18 +197,19 @@ def quant_kernel():
     return kernel
 
 
-def quantize(variant, dry):
-    prefix = "reap96" if variant in ("iq2mix", "iq2flat") else "kd64"
+def quantize(variant, dry, distilled=False):
+    prefix = "kd64"
+    if variant in IQ2_VARIANTS:
+        prefix = "kd96" if distilled else "reap96"
+    elif distilled:
+        raise ValueError("KD96 requires an IQ2 layout")
     source = OUT / f"{prefix}-Q8_0-00001-of-00002.gguf"
     reader = gguf.GGUFReader(str(source))
     targets = None
-    if prefix == "reap96":
+    if variant in IQ2_VARIANTS:
         selection = json.loads((OUT / "reap96.json").read_bytes())
-        targets = mix_types(reader, np.array(selection["scores"]))
-        if variant == "iq2flat":
-            for name in targets:
-                if "_exps.weight" in name:
-                    targets[name] = Q.IQ2_XXS
+        scores = rupl_scores(selection) if variant == "iq2rupl" else np.array(selection["scores"])
+        targets = mix_types(reader, scores, variant)
     header, plan = layout(reader, variant, targets)
     if dry:
         return
@@ -211,6 +221,16 @@ def quantize(variant, dry):
     if targets:
         check_calibration(matrix, plan, 300 * calibration.fields["imatrix.chunk_size"].contents())
     kernel = quant_kernel()
+    reuse = {}
+    if variant == "iq2rupl":
+        # Reuse the matching banks only after checking both source files.
+        metadata = json.loads((OUT / f"{prefix}-iq2mix.json").read_bytes())
+        previous = OUT / f"{prefix}-iq2mix-00001-of-00002.gguf"
+        for path in (matrix_path, source, previous):
+            with path.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != metadata[path.name]["sha256"]:
+                    raise ValueError(path)
+        reuse = {t.name: t for t in gguf.GGUFReader(str(previous)).tensors}
     target = OUT / f"{prefix}-{variant}-00001-of-00002.gguf"
     tmp = target.with_suffix(".partial")
     with tmp.open("wb") as stream, ThreadPoolExecutor(14) as pool:
@@ -219,6 +239,10 @@ def quantize(variant, dry):
             stream.write(bytes(at - stream.tell()))
             if typ == tensor.tensor_type:
                 write(stream, tensor.data)
+            elif tensor.name in reuse and reuse[tensor.name].tensor_type == typ:
+                write(stream, reuse[tensor.name].data)
+            elif typ == Q.F16 and tensor.tensor_type == Q.F32:
+                write(stream, tensor.data.astype(np.float16))
             else:
                 convert(pool, kernel, stream, tensor, typ, matrix)
             if stream.tell() != at + size:
@@ -244,7 +268,8 @@ def quantize(variant, dry):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("variant", choices=["k", "iq", "iq2mix", "iq2flat"])
+    parser.add_argument("variant", choices=["k", "iq", *IQ2_VARIANTS])
     parser.add_argument("--dry", action="store_true")
+    parser.add_argument("--distilled", action="store_true", help="Use KD96 and its imatrix")
     args = parser.parse_args()
-    quantize(args.variant, args.dry)
+    quantize(args.variant, args.dry, args.distilled)
