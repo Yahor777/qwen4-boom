@@ -66,13 +66,18 @@ class Tail(nn.Module):
         mixed = (x * gate.sigmoid()).view_as(residual).mean(1)
         return mixed, 2 * lo[:, 256:].sigmoid().unsqueeze(-1)
 
-    def ffn(self, x):
+    def ffn(self, x, routes=None):
         def linear(kind):
             return F.linear(x, self.weights["ffn_" + kind + "_shexp"].float())
 
-        shared = F.linear(F.silu(linear("gate")) * linear("up"), self.weights["ffn_down_shexp"].float())
+        shared = F.linear(F.silu(linear("gate")) * linear("up"), self.matrix("ffn_down_shexp").float())
         shared = shared * linear("gate_inp").sigmoid().view(-1, 1)
-        logits, ids = F.linear(x, self.tuned["ffn_gate_inp"]).topk(8)
+        all_logits = F.linear(x, self.tuned["ffn_gate_inp"])
+        if routes is None:
+            logits, ids = all_logits.topk(8)
+        else:
+            ids = routes
+            logits = all_logits.gather(1, ids)
         # Dense batched products avoid materializing a separate weight copy per token.
         weights = torch.zeros(len(x), len(self.weights["ffn_down_exps"]), device=x.device)
         weights = weights.scatter(1, ids, logits.softmax(-1)).T.unsqueeze(-1)

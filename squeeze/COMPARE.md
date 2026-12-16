@@ -58,6 +58,35 @@ foreach ($name in 'tenet-lab','tenet-q4','tmiland','macncrash') {
 python squeeze/B/tenet_mix.py corpus matrix
 ```
 
+## Послойная дистилляция 40 MoE-блоков
+
+На T4 с PyTorch 2.8.0+cu126 провёл один обратный проход от финальных логитов llama.cpp b13368. Учитель Q8_0, перенормированный top-64, у ученика softmax по всему словарю. 3840 обучающих и 1280 отложенных позиций A, поровну EN, RU, PL, код и математика. В каждом из 40 блоков обновлены роутер, норма hc_ffn и LoRA ранга 8 в выходной проекции shared-эксперта. Веса слиты и округлены в исходный тип. Шаг 0,00015 по RMS градиента, для нормы вчетверо больше. Пик аллокатора PyTorch 2 104 463 872 байта, отдельно память процесса llama.cpp.
+
+Градиент приближённый. Из штатного прямого прохода взяты входы FFN и ID top-8, сохранены исходные вклады внимания, DeltaNet и PLE. При обратном проходе эти ветви передают градиент только по остаточному пути. Внутри MoE дифференцируется softmax выбранных экспертов. У REAP96 минимальный по 40 слоям средний косинус реконструкции выхода FFN на первом блоке EN составил 0,999795. Для KD64-K эта проверка добавлена после прогона. Повторное квантование также влияет на результат.
+
+| База | KL top-64 на A до → после | Полный средний KLD B до → после | MMLU до → после |
+|---|---:|---:|---:|
+| KD64-K | 0,9489 → 0,9772 | 1,4485 → 1,4386 | 1/8 → 0/8 |
+| REAP96-IQ2mix | 0,9250 → 0,9476 | 1,3441 → 1,3473 | 2/8 → 0/8 |
+
+| После шага | EN PPL / KLD | RU | PL | Python |
+|---|---:|---:|---:|---:|
+| KD64-K | 26,54 / 1,996 | 8,21 / 0,899 | 16,89 / 1,407 | 13,74 / 1,452 |
+| REAP96-IQ2mix | 18,10 / 1,570 | 8,67 / 0,940 | 22,95 / 1,763 | 8,84 / 1,117 |
+
+В обоих случаях после шага GSM8K 0/4, HumanEval 0/3. По отложенному KL обе исходные модели предпочтительнее. Результат относится к одному шагу с приближённым градиентом. [KD64-K обучение](B/results/kd64-k-kd40.json), [KLD](B/results/kd64-k-kd40-kl.json), [ответы](B/results/kd64-k-kd40-tasks.json). [REAP96 обучение](B/results/reap96-iq2mix-kd40.json), [KLD](B/results/reap96-iq2mix-kd40-kl.json), [ответы](B/results/reap96-iq2mix-kd40-tasks.json).
+
+```powershell
+python squeeze/C/layer_kd.py --source kd64-k --imatrix kd64-imatrix.gguf
+python squeeze/C/layer_kd.py --source kd64-k --imatrix kd64-imatrix.gguf --validate
+python squeeze/C/layer_kd.py
+python squeeze/C/layer_kd.py --validate
+foreach ($n in 'kd64-k-kd40','reap96-iq2mix-kd40') {
+    python squeeze/B/quick_eval.py $n kl --model "C:/squeeze/C/$n-00001-of-00002.gguf"
+    python squeeze/B/quick_eval.py $n tasks --model "C:/squeeze/C/$n-00001-of-00002.gguf"
+}
+```
+
 ## Память и скорость KD64-K на T4
 
 В Vulkan без FP16 сумма буферов при 128K составила 5943,17 MiB с Q8_0 KV и 5143,17 MiB с Q4_0 KV. PLE 20 752,42 MiB отображена на CPU с lazy read. На T4 llama-bench tg128 показал 43,03 ток/с Vulkan и 54,37 ток/с CUDA. При переносе KV в RAM даже короткий запрос при ёмкости 400K Q8_0 дал 0,86 ток/с. [Измерения и расчёт для RX 570](D/MEMORY.md).
