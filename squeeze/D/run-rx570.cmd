@@ -10,5 +10,11 @@ if not exist "%MODEL%" (
 )
 set "CONTEXT=%~2"
 if not defined CONTEXT set "CONTEXT=32768"
-llama-server.exe -m "%MODEL%" -dev Vulkan0 -ngl 99 -fit off -ot per_layer_token_embd=CPU -lm mmap -lzm on -t 2 -np 1 -c %CONTEXT% -b 128 -ub 128 -ctk q8_0 -ctv q8_0 -fa on --host 127.0.0.1 --port 8080
+set "CACHE=%~3"
+if not defined CACHE set "CACHE=q8_0"
+if /i not "%CACHE%"=="q8_0" if /i not "%CACHE%"=="q4_0" (
+    echo Expected q8_0 or q4_0 as the third argument.
+    exit /b 2
+)
+llama-server.exe -m "%MODEL%" -dev Vulkan0 -ngl 99 -fit off -ot per_layer_token_embd=CPU -lm mmap -lzm on -t 2 -np 1 -c "%CONTEXT%" -b 128 -ub 128 -ctk "%CACHE%" -ctv "%CACHE%" -fa on --host 127.0.0.1 --port 8080
 exit /b %errorlevel%
