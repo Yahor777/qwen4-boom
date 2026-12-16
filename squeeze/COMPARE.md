@@ -107,3 +107,7 @@ python squeeze/C/distill.py --epochs 4 --rank 8
 $kd = 'C:/squeeze/C/kd64-Q8_0-00001-of-00002.gguf'
 python squeeze/B/quick_eval.py kd64 kl --model $kd
 ```
+
+## Vulkan BK32, Windows x64
+
+[Пакет D и сборка](D/PACKAGE.md). В тестах b13368 на Tesla T4 с выключенным FP16 прошли 292 случая Lightning Indexer и 216 MUL_MAT_ID, включая Q2_K, Q3_K и IQ3_XXS. Пропущены 25 и 13 неподдерживаемых случаев соответственно. Вариант BK32 требует 21 088 байт общей памяти на рабочую группу в FP32. Физический лимит T4 — 49 152 байта. На RX 570 остаётся проверить совместимость, скорость и пиковую VRAM.

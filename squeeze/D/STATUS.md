@@ -11,3 +11,5 @@
 ## 16.12.2026 · Windows Server 2022
 
 Xeon Platinum 8259CL, 32 vCPU, 128 GiB RAM, диск C 512 GiB, T4 15 360 MiB, драйвер 596.86. Проверка через `Get-CimInstance Win32_Processor`, `Get-CimInstance Win32_ComputerSystem`, `Get-Volume`, `nvidia-smi`. На Windows T4 проверена загрузка b13368 Vulkan и CUDA. В b13368 Lightning Indexer FP32 BK64 требует 37 984 байт, ggml_vk_lightning_indexer_shmem_support отклоняет его на 32 KiB. Вопрос сборки BK32 остаётся открытым. Цель 50–70 ток/с требует замера на RX 570.
+
+Сборка BK32 завершена, архив и результаты test-backend-ops на T4 описаны в [PACKAGE.md](PACKAGE.md).
