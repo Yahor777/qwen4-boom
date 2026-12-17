@@ -1,0 +1,172 @@
+--- a/runtime/boom_final/tools/windows_resource_guard.py
++++ b/runtime/boom_final/tools/windows_resource_guard.py
+@@ -12,6 +12,7 @@
+ import csv
+ import ctypes
+ import json
++import math
+ import os
+ import shutil
+ import subprocess
+@@ -360,7 +361,9 @@
+                 if status != 0:
+                     raise OSError(f"PdhAddEnglishCounterW {path} status 0x{status:08x}")
+                 self.counters[key] = counter
+-            self.pdh.PdhCollectQueryData(self.query)
++            status = self.pdh.PdhCollectQueryData(self.query)
++            if status != 0:
++                raise OSError(f"PDH initial collection failed: 0x{status:08x}")
+         except Exception as exc:
+             self.error = str(exc)
+             self.close()
+@@ -368,16 +371,34 @@
+ 
+     def sample(self) -> dict:
+         if not self.supported or not self.query:
+-            return {"read_bps": 0.0, "write_bps": 0.0, "total_bps": 0.0}
+-        self.pdh.PdhCollectQueryData(self.query)
++            raise OSError(self.error or "no live physical-disk query")
++        status = self.pdh.PdhCollectQueryData(self.query)
++        if status != 0:
++            raise OSError(f"PDH collection failed: 0x{status:08x}")
++        if set(self.counters) != {"read", "write"}:
++            raise OSError("PDH requires both read and write counters")
+         out = {}
+         for key, counter in self.counters.items():
+             value = self._value_type()
+             ctype = ctypes.c_ulong()
+             status = self.pdh.PdhGetFormattedCounterValue(counter, self.PDH_FMT_LARGE, ctypes.byref(ctype), ctypes.byref(value))
+-            out[key + "_bps"] = float(value.value.largeValue) if status == 0 and value.CStatus == 0 else 0.0
+-        out["total_bps"] = out.get("read_bps", 0.0) + out.get("write_bps", 0.0)
++            # PDH_CSTATUS_VALID_DATA (0) and PDH_CSTATUS_NEW_DATA (1) are valid.
++            if status != 0 or value.CStatus not in (0, 1) or value.value.largeValue < 0:
++                raise OSError(f"PDH invalid {key} value: status=0x{status:08x}, CStatus=0x{value.CStatus:08x}")
++            out[key + "_bps"] = float(value.value.largeValue)
++        out["total_bps"] = out["read_bps"] + out["write_bps"]
+         return out
++
++    def prime(self, drive: str) -> dict:
++        # Never assume a fixed disk index from a previous boot. Require a live,
++        # valid pair of PDH counters on the explicitly named output drive.
++        if not self.supported or not self.query:
++            raise OSError(self.error or "missing/unsupported physical-disk counters")
++        parts = self.instance.upper().split()
++        if not drive or len(parts) < 2 or not parts[0].isdigit() or drive.upper() not in parts[1:]:
++            raise OSError("PDH instance does not identify output drive")
++        time.sleep(0.10)
++        return self.sample()
+ 
+     def close(self) -> None:
+         if self.query and self.pdh:
+@@ -469,6 +490,18 @@
+         result["status"] = "BLOCKED_PREFLIGHT_SYSTEM_MEMORY"
+     if args.min_disk_free_bytes and free_disk < args.min_disk_free_bytes:
+         result["status"] = "BLOCKED_PREFLIGHT_DISK_FREE"
++    if any(not math.isfinite(x) or x < 0 for x in
++           (args.max_physical_disk_bps, args.max_read_bps, args.wall_limit_s)):
++        result["status"] = "BLOCKED_PREFLIGHT_INVALID_RATE"
++    if min(args.min_disk_free_bytes, args.min_system_available_bytes,
++           args.estimated_disk_write_bytes, args.estimated_rss_bytes, args.max_rss_bytes, args.max_private_bytes) < 0:
++        result["status"] = "BLOCKED_PREFLIGHT_NEGATIVE_LIMIT"
++    if args.max_rss_bytes and args.estimated_rss_bytes > args.max_rss_bytes:
++        result["status"] = "BLOCKED_PREFLIGHT_ESTIMATE_OVER_RSS_CAP"
++    if args.min_system_available_bytes and mem_avail - args.estimated_rss_bytes <= args.min_system_available_bytes:
++        result["status"] = "BLOCKED_PREFLIGHT_NO_RAM_HEADROOM"
++    if free_disk - (11 * args.estimated_disk_write_bytes + 9) // 10 < args.min_disk_free_bytes:
++        result["status"] = "BLOCKED_PREFLIGHT_NO_DISK_HEADROOM"
+     if result["status"].startswith("BLOCKED"):
+         (outdir / f"{args.label}_guard.json").write_text(json.dumps(result, indent=2) + "\n")
+         print(json.dumps(result, indent=2))
+@@ -480,6 +513,19 @@
+     job_memory_limit = args.windows_job_memory_bytes or args.max_private_bytes or args.max_rss_bytes
+     physdisk = WinPdhDisk(args.physical_disk_instance)
+     result["physical_disk"] = {"instance": args.physical_disk_instance, "status": "active_english_pdh" if physdisk.supported else f"unavailable: {physdisk.error or 'not requested'}", "attribution": "system-wide physical disk, not per-process"}
++    physical_active = bool(args.physical_disk_instance.strip() or args.max_physical_disk_bps)
++    physical_samples = 0
++    if physical_active:
++        try:
++            result["physical_disk"]["preflight"] = physdisk.prime(outdir.drive)
++            if args.max_physical_disk_bps and result["physical_disk"]["preflight"]["total_bps"] > args.max_physical_disk_bps:
++                raise OSError("preflight disk already over rate limit")
++        except Exception as exc:
++            result["status"] = "BLOCKED_PHYSICAL_DISK_UNVERIFIED"
++            result["physical_disk"].update(status="invalid_preflight", error=str(exc))
++            physdisk.close()
++            (outdir / f"{args.label}_guard.json").write_text(json.dumps(result, indent=2) + "\n")
++            return 2
+     job = WinJob(job_memory_limit) if args.use_windows_job else None
+     result["guard_enforcement"]["windows_job_memory_limit_bytes"] = job_memory_limit
+     if job is not None:
+@@ -511,6 +557,18 @@
+             result["affinity_logical_processors"] = cpus
+         except Exception as exc:
+             result["affinity_error"] = str(exc)
++    if args.affinity.strip() and "affinity_error" in result:
++        if use_suspended:
++            child.terminate()
++            child.wait()
++            child.close_handles()
++        else:
++            terminate_tree(child.pid)
++            child.wait()
++        result["status"] = "BLOCKED_AFFINITY_UNVERIFIED"
++        physdisk.close()
++        (outdir / f"{args.label}_guard.json").write_text(json.dumps(result, indent=2) + "\n")
++        return 2
+     if job is not None and job.handle:
+         assigned = job.assign_handle(child._process_handle) if hasattr(child, "_process_handle") else job.assign(child.pid)
+         result["guard_enforcement"]["windows_job_process_memory"] = "assigned" if assigned else f"assignment_failed: {job.error}"
+@@ -551,7 +609,22 @@
+         peak["rss_bytes"] = max(peak["rss_bytes"], rss)
+         peak["private_bytes"] = max(peak["private_bytes"], private)
+         peak["read_bps"] = max(peak["read_bps"], read_bps)
+-        phys = physdisk.sample()
++        if physical_active:
++            try:
++                phys = physdisk.sample()
++                physical_samples += 1
++            except Exception as exc:
++                result["physical_disk"].update(status="invalid_live_sample", error=str(exc))
++                stop_reason = "physical_disk_telemetry_lost"
++                # Do not silently integrate this interval as zero.
++                if job is not None and job.handle and result["guard_enforcement"].get("windows_job_process_memory") == "assigned" and job.terminate():
++                    result["guard_enforcement"]["tree_termination_method"] = "TerminateJobObject_only_processes_in_own_job"
++                else:
++                    terminate_tree(child.pid)
++                    result["guard_enforcement"]["tree_termination_method"] = "psutil_descendant_tree_fallback_no_job_or_job_termination_failed"
++                break
++        else:
++            phys = dict(read_bps=0., write_bps=0., total_bps=0.)
+         dt = max(0.0, now - last_t)
+         physical_integrated["read_bytes"] += phys["read_bps"] * dt
+         physical_integrated["write_bytes"] += phys["write_bps"] * dt
+@@ -562,7 +635,11 @@
+         system_available = int(psutil.virtual_memory().available)
+         disk_free = int(shutil.disk_usage(outdir).free)
+         rows.append({"elapsed_s": now - t0, "rss_bytes": rss, "private_bytes": private, "read_bps": read_bps, "read_bytes": int(io.read_bytes) if io else 0, "system_available_bytes": system_available, "disk_free_bytes": disk_free, "system_cache_bytes": system_cache_bytes(), "physical_read_bps": phys["read_bps"], "physical_write_bps": phys["write_bps"], "physical_total_bps": phys["total_bps"], "physical_read_bytes_integral": physical_integrated["read_bytes"], "physical_write_bytes_integral": physical_integrated["write_bytes"], "physical_total_bytes_integral": physical_integrated["total_bytes"]})
+-        if args.max_rss_bytes and rss > args.max_rss_bytes:
++        if args.max_rss_bytes and rss <= 0 and child.poll() is None:
++            stop_reason = "rss_telemetry_lost"
++        elif args.max_read_bps and (io is None or last_io is None) and child.poll() is None:
++            stop_reason = "read_counter_lost"
++        elif args.max_rss_bytes and rss > args.max_rss_bytes:
+             stop_reason = "rss_exceeded"
+         elif args.max_private_bytes and private > args.max_private_bytes:
+             stop_reason = "private_exceeded"
+@@ -609,9 +686,16 @@
+         "child_cwd_created_by_guard": str(created_dir),
+         "physical_disk_integrated_bytes_approx": {k: int(v) for k, v in physical_integrated.items()},
+     })
++    result["physical_disk"]["valid_live_samples"] = physical_samples
++    if not physical_active or not physical_samples or result["physical_disk"]["status"] != "active_english_pdh":
++        result["physical_disk_integrated_bytes_approx"] = None
++        for key in ("physical_read_bps", "physical_write_bps", "physical_total_bps"):
++            result["peak"][key] = None
+     if stop_reason:
+         result["status"] = "STOPPED_BY_GUARD"
+         result["stop_reason"] = stop_reason
++    elif rc == 0 and physical_active and not physical_samples:
++        result["status"] = "INCONCLUSIVE_PHYSICAL_DISK_NO_LIVE_SAMPLE"
+     elif rc == 0:
+         result["status"] = "PASS_PROCESS_EXITED"
+     else:

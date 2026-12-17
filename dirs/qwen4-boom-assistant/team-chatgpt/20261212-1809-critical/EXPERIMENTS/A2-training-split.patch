@@ -1,0 +1,178 @@
+--- a/runtime/boom_final/tools/devin2_pilot_build_errors.py
++++ b/runtime/boom_final/tools/devin2_pilot_build_errors.py
+@@ -16,10 +16,60 @@
+ PILOT = f'{WORK}/pilot'
+ TOOL = f'{WORK}/quant_roundtrip_tool'
+ 
++
++def _check_capture(X, I, L):
++    n = len(X)
++    if n == 0 or X.shape != (n,2048) or I.shape != (n,8) or L.shape != (n,256):
++        raise ValueError("unpaired capture shape/count")
++    if not np.isfinite(X).all() or not np.isfinite(L).all():
++        raise ValueError("nonfinite capture")
++    if I.dtype.kind not in 'iu' or (I<0).any() or (I>=256).any() or (np.diff(np.sort(I,axis=1),axis=1)==0).any():
++        raise ValueError("bad route indices")
++    # Ties within top-8 need not use the same order. Require no omitted larger logit.
++    chosen = np.take_along_axis(L,I,axis=1)
++    if np.any(np.sort(chosen,axis=1) != np.sort(L,axis=1)[:,-8:]):
++        raise ValueError("route/logits mismatch")
++    return n
++
++def _verify_cache(D, inp, tool, kind, typ, array, packed, deq):
++    # Fail closed on unmanaged legacy files or interrupted writes; use a NEW isolated cache root.
++    import hashlib
++    def digest(path):
++        with open(path,'rb') as f: return hashlib.file_digest(f,'sha256').hexdigest()
++    a = np.ascontiguousarray(array, dtype=np.float32)
++    ah = hashlib.sha256(memoryview(a).cast('B')).hexdigest()
++    sizes = {'q2_K':84,'q3_K':110,'q4_K':144}
++    packed_n = a.size//256*sizes[typ]
++    marker = packed+'.proof-v1.json'
++    if os.path.exists(inp):
++        if digest(inp) != ah: raise RuntimeError("stale source weights")
++    else:
++        with open(inp,'xb') as f: a.tofile(f)
++    if not any(os.path.exists(t) for t in (marker,packed,deq)): return False
++    if not all(os.path.isfile(t) for t in (marker,packed,deq)):
++        raise RuntimeError("legacy or partial cache; supply a fresh workspace")
++    if os.path.getsize(packed)!=packed_n or os.path.getsize(deq)!=a.nbytes:
++        raise RuntimeError("wrong quantized size")
++    with open(marker) as f: proof=json.load(f)
++    if proof != dict(kind=kind,typ=typ,shape=list(a.shape),source=ah,tool=digest(tool),packed=digest(packed),deq=digest(deq)):
++        raise RuntimeError("stale/mismatched quantized cache")
++    return True
++
++def _seal_cache(j):
++    import hashlib
++    typ,kind,nr,nc,inp,packed,deq = j
++    nbytes = nr*nc//256*{'q2_K':84,'q3_K':110,'q4_K':144}[typ]
++    if os.path.getsize(packed)!=nbytes or os.path.getsize(deq)!=nr*nc*4:
++        raise RuntimeError("wrong materialized size")
++    def digest(path):
++        with open(path,'rb') as f: return hashlib.file_digest(f,'sha256').hexdigest()
++    proof = dict(kind=kind,typ=typ,shape=[256,nr//256,nc],source=digest(inp),tool=digest(TOOL),packed=digest(packed),deq=digest(deq))
++    with open(packed+'.proof-v1.json','x') as f: json.dump(proof,f,sort_keys=True)
++
+ def load_layer_rows(layer):
+     """aggregate capture rows across docs: returns x[N,2048] f32, ids[N,8], logits[N,256], docidx[N], doclist"""
+     Xs, Is, Ls, Ds, docs = [], [], [], [], []
+-    for di, ddir in enumerate(sorted(os.listdir(CAP))):
++    for ddir in sorted(os.listdir(CAP)):
+         p = f'{CAP}/{ddir}'
+         if not os.path.exists(f'{p}/done'): continue
+         xf = f'{p}/x_blk_{layer}_ffn_gate_exps_weight.bin'
+@@ -29,9 +79,9 @@
+         I = np.concatenate([np.array(r[1], dtype=np.int32) for r in recs], 0)
+         lg = parse_tfile(f'{p}/t_ffn_moe_logits-{layer}.bin')
+         L = np.concatenate([np.frombuffer(d, dtype=np.float32).reshape(ne1, ne0) for ne0,ne1,_,d in lg], 0)
+-        n = min(len(X), len(L))
++        n = _check_capture(X,I,L)
+         Xs.append(X[:n]); Is.append(I[:n]); Ls.append(L[:n])
+-        Ds.append(np.full(n, di, dtype=np.int32))
++        Ds.append(np.full(n, len(docs), dtype=np.int32))
+         docs.append(ddir)
+     return (np.concatenate(Xs,0), np.concatenate(Is,0), np.concatenate(Ls,0),
+             np.concatenate(Ds,0), docs)
+@@ -45,13 +95,12 @@
+     jobs = []
+     for kind, sh in shapes.items():
+         inp = f'{D}/{kind}_all.f32'
+-        if not os.path.exists(inp):
+-            w = b[kind].float().numpy().astype(np.float32)
+-            w.tofile(inp)
++        w = b[kind].float().numpy()
++        if w.shape != sh: raise ValueError("wrong teacher shape")
+         for typ in ['q2_K','q3_K','q4_K']:
+             packed = f'{D}/{kind}_{typ}.packed'
+             deq = f'{D}/{kind}_{typ}.dequant.f32'
+-            if os.path.exists(deq) and os.path.getsize(deq) == 256*sh[1]*sh[2]*4: continue
++            if _verify_cache(D,inp,TOOL,kind,typ,w,packed,deq): continue
+             jobs.append((typ, kind, 256*sh[1], sh[2], inp, packed, deq))
+     def run(j):
+         typ, kind, nr, nc, inp, packed, deq = j
+@@ -59,7 +108,8 @@
+         return (typ, kind, r.returncode)
+     with concurrent.futures.ThreadPoolExecutor(max_workers=24) as ex:
+         for z in ex.map(run, jobs):
+-            if z[2] != 0: print('FAIL', z, flush=True)
++            if z[2] != 0: raise RuntimeError(('quant failed', z))
++    for j in jobs: _seal_cache(j)
+     print('quant done', flush=True)
+     out = {}
+     for typ in ['q2_K','q3_K','q4_K']:
+@@ -83,6 +133,7 @@
+     It = torch.from_numpy(I.astype(np.int64))
+     p8 = torch.gather(probs, 1, It)  # [N,8]
+     w8 = p8 / p8.sum(dim=1, keepdim=True)
++    if not torch.isfinite(w8).all(): raise ValueError('bad top-8 mass')
+     # sanity: uniform weights error later
+     Xt = torch.from_numpy(X)
+     nassign = nrows*8
+--- a/runtime/boom_final/tools/devin2_pilot_select.py
++++ b/runtime/boom_final/tools/devin2_pilot_select.py
+@@ -13,17 +13,34 @@
+ import numpy as np, torch
+ torch.set_num_threads(16)
+ 
++
++def _train_mass(ids, w8, train_rows):
++    ar = np.asarray(ids)[train_rows]
++    p = np.asarray(w8)[train_rows]
++    if ar.shape != p.shape or ar.ndim!=2 or ar.shape[1]!=8 or ar.dtype.kind not in 'iu':
++        raise ValueError("inconsistent routes")
++    if not len(ar) or (ar<0).any() or (ar>=256).any() or np.any(np.diff(np.sort(ar,axis=1),axis=1)==0):
++        raise ValueError("bad training routes")
++    if not np.isfinite(p).all() or (p<0).any() or not np.allclose(p.sum(1),1.,atol=2e-6):
++        raise ValueError("bad route mass")
++    return dict(enumerate(np.bincount(ar.ravel(),weights=p.ravel(),minlength=256)))
++
++def _split(cdocs, docidx, manifest):
++    tm = {d['id']:d['split'] for d in manifest}
++    if len(tm)!=len(manifest) or set(tm)!=set(cdocs) or len(cdocs)!=len(tm):
++        raise ValueError("missing or duplicate captures")
++    if set(tm.values())!={'train','val','test'} or set(map(int,docidx))!=set(range(len(cdocs))):
++        raise ValueError("invalid split mapping")
++    return np.array([tm[cdocs[i]] for i in docidx],dtype=object)
++
+ def run(layer):
+     t0 = time.time()
+     D = f'/home/ubuntu/work/devin2/pilot/l{layer}'
+     c = torch.load(f'{D}/core_cache.pt', map_location='cpu', weights_only=False)
+     meta = json.load(open(f'{D}/errorcache_meta.json'))
+-    tm = {d['id']: d for d in json.load(open('/home/ubuntu/work/devin2/corpus/TRUNC_MANIFEST.json'))}
++    manifest = json.load(open('/home/ubuntu/work/devin2/corpus/TRUNC_MANIFEST.json'))
+     docs = c['docs']; docidx = c['docidx'] if isinstance(c['docidx'], np.ndarray) else c['docidx'].numpy()
+-    split_of = {}
+-    for i, d in enumerate(docs):
+-        split_of[i] = tm[d]['split']
+-    sarr = np.array([split_of[i] for i in docidx], dtype=object)
++    sarr = _split(docs, docidx, manifest)
+     train_rows = np.where(sarr == 'train')[0]
+     val_rows = np.where(sarr == 'val')[0]
+     test_rows = np.where(sarr == 'test')[0]
+@@ -63,6 +80,7 @@
+         acount[e] = int(np.isin(rr, train_rows).sum())
+     MINASSIGN = 32
+     eligible = {e for e in range(256) if acount[e] >= MINASSIGN}
++    if errq or len(eligible)<nup+ndown: raise ValueError('infeasible exact quota')
+     print('eligible experts', len(eligible), flush=True)
+ 
+     Atrain = torch.zeros(nrows, 2048)
+@@ -110,6 +128,7 @@
+         return selected
+ 
+     def eval_selection(up, down, label):
++        if len(set(up)|set(down))!=nup+ndown or len(up)!=nup or len(down)!=ndown or not (set(up)|set(down)) <= eligible: raise ValueError('invalid allocation')
+         S = torch.zeros(nrows, 2048)
+         for e in up:
+             rows, d = delta_rows(e, 'q4_K'); S.index_add_(0, rows, d)
+@@ -154,7 +173,7 @@
+     forbid_after_up = set(up_ind)
+     down_ind = sorted([e for e in pool if e not in forbid_after_up], key=lambda e: ind_loss[e]['down_cost'])[:ndown]
+     # method 2: frequency control
+-    mass = {s['e']: s.get('mass', 0.0) for s in stats}
++    mass = _train_mass(c['ids'],c['w8'],train_rows)
+     up_freq = sorted(pool, key=lambda e: -mass.get(e, 0))[:nup]
+     down_freq = sorted([e for e in pool if e not in set(up_freq)], key=lambda e: mass.get(e, 0))[:ndown]
+     # method 3: exact greedy mrca fixed

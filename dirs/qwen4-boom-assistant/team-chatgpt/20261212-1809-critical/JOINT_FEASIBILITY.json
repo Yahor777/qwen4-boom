@@ -1,0 +1,76 @@
+{
+  "schema": "qwen4-boom.joint-feasibility.v1",
+  "candidate": "boom-final-20261212-c weights + 28491259 Windows lazy-streamed runtime (diagnostic configuration)",
+  "binding": null,
+  "synthetic_fixture": false,
+  "latest_pinned_source": "28491259aaa3458ad971a28ba68bc31093b8cccc",
+  "scope": "One candidate; no strict release claim; contextual prior measurements not added as passes.",
+  "evidence": [
+    {
+      "gate": "identity",
+      "scope": "repository_and_model_manifest",
+      "observation": "Подтверждена идентичность заявленной исходной Qwen4-35B-A3B в релизном манифесте; контроль на полном запуске не закрыт."
+    },
+    {
+      "gate": "package",
+      "scope": "local_file_stat",
+      "observation": "Модель 19,147,716,088 B + projector 614,194,528 B =19,761,910,616 B; запас 238,089,384 B по двум файлам. Полный состав runtime не измерен."
+    },
+    {
+      "gate": "ram",
+      "scope": "measured_development",
+      "observation": "927,596,544 B process RSS (против 4,024,573,952 B в предыдущем zero-token профиле); private commit 4,469,227,520 B; file-backed/cache/driver не атрибутированы."
+    },
+    {
+      "gate": "vram",
+      "scope": "measured_development",
+      "observation": "2,932,597,604 B (2.731 GiB) из сумм model/context/compute в отдельном tiny lazy запуске; полная атрибуция отсутствует."
+    },
+    {
+      "gate": "cpu",
+      "scope": "measured_development",
+      "observation": "Affinity 0–3, топология соответствует двум физическим ядрам с SMT, не подтверждено на всех фазах."
+    },
+    {
+      "gate": "ssd",
+      "scope": "measured_development",
+      "observation": "PDH агрегат read+write 345.813/378.727 MB/s в двух коротких разных запросах (device-wide). Оба выше 100; не строгая атрибуция процесса."
+    },
+    {
+      "gate": "speed",
+      "scope": "measured_development",
+      "observation": "Пул двух коротких запросов 2.277 tok/s decode, 1.896 e2e; ~44× до цели 100. Guard child rc15; eager parity не проверено."
+    },
+    {
+      "gate": "context_128ki",
+      "scope": "analytical_layout",
+      "observation": "7200 B/token/sequence до прочего; 10 ×128Ki =8.789 GiB только q4_0 K/V+indexer, реальной приёмки нет."
+    },
+    {
+      "gate": "context_1mi",
+      "scope": "analytical_layout",
+      "observation": "7200 B/token/sequence ×1Mi ≈7.031 GiB одной последовательности; реальной приёмки нет."
+    },
+    {
+      "gate": "parallel10",
+      "scope": "unknown_joint",
+      "observation": "Текущий зафиксированный профиль parallel=1. Отдельная более свежая конфигурация parallel=2 дала 48 токенов за 24.28 c (1.977 tok/s); не десять запросов и не strict совместная приёмка."
+    },
+    {
+      "gate": "vision",
+      "scope": "unknown_joint",
+      "observation": "Размер projector известен; качество vision на данном streamed бинарнике и режиме не измерено."
+    },
+    {
+      "gate": "quality",
+      "scope": "reported_separate_ppl",
+      "observation": "В каноническом short heldout hybrid PPL 5.8641 vs BF16 5.4098; KL 0.217780 на 2 chunks. Строгий paired multidomain и eager vs streamed не доказаны."
+    },
+    {
+      "gate": "offline",
+      "scope": "unknown_joint",
+      "observation": "Офлайн gguf и локальный localhost подтверждены диагностически, инвентаризация/реальный network-denied полный продукт не измерены."
+    }
+  ],
+  "non_joint_followup_pinned": "f537f7d5652b855ed51a46813afa5d3b4443acd9"
+}

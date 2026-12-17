@@ -1,0 +1,278 @@
+diff --git a/build.ps1 b/build.ps1
+index 3abedb8..3aa0c14 100644
+--- a/build.ps1
++++ b/build.ps1
+@@ -1,6 +1,6 @@
+ param(
+-    [string]$LlamaCppDir = "$env:USERPROFILE\qwen4-boom-llama.cpp",
+-    [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
++    [string]$LlamaCppDir = "E:\qwen4-boom-llama.cpp",
++    [string]$BuildDir = "E:\qwen4-boom-llama.cpp-build",
+     [string]$PatchPath = "$PSScriptRoot/runtime/boom_final/patches/llama-qwen4exp-boom-runtime.patch",
+     [int]$Jobs = 6,
+     [switch]$CpuOnly,
+@@ -68,8 +68,8 @@ if (-not $patchApplied -and -not $StockRuntime) {
+ }
+ 
+ $vulkanSetting = if ($CpuOnly) { 'OFF' } else { 'ON' }
+-Invoke-Checked cmake @('-S', $LlamaCppDir, '-B', $BuildDir, "-DGGML_VULKAN=$vulkanSetting", '-DCMAKE_BUILD_TYPE=Release')
+-Invoke-Checked cmake @('--build', $BuildDir, '--config', 'Release', '--parallel', "$Jobs", '--target', 'llama-cli', 'llama-server', 'llama-quantize', 'llama-speculative-simple')
++Invoke-Checked cmake @('-S', $LlamaCppDir, '-B', $BuildDir, "-DGGML_VULKAN=$vulkanSetting", '-DCMAKE_BUILD_TYPE=Release', '-DGGML_NATIVE=OFF', '-DGGML_AVX2=ON', '-DGGML_BMI2=ON')
++Invoke-Checked cmake @('--build', $BuildDir, '--config', 'Release', '--parallel', "$Jobs", '--target', 'llama-cli', 'llama-server', 'llama-quantize', 'llama-speculative-simple', 'llama-mtmd-cli')
+ 
+ function Find-BuiltExe {
+     param([string]$Name)
+diff --git a/download.ps1 b/download.ps1
+index b6e0727..77fefac 100644
+--- a/download.ps1
++++ b/download.ps1
+@@ -1,7 +1,7 @@
+ param(
+     [string]$WeightsRoot = 'E:\qwen4-boom-models',
+-    [string]$ReleaseTag = 'boom-final-20261212-a',
+-    [string]$ManifestSha256 = '5ae661bf8ec5075ab382d28c687f7c4b5cc6d13f29d391e5058870568c5e12db',
++    [string]$ReleaseTag = 'boom-final-20261212-c',
++    [string]$ManifestSha256 = '62f99d00682bdc89ab34dac8c4332d2d86bc1704e975778941b2e0ae7d0a309a',
+     [string]$Repo = 'Yahor777/qwen4-boom',
+     [switch]$VerifyOnly,
+     [switch]$SkipHashCheck
+diff --git a/runtime/boom_final/ready_profile.json b/runtime/boom_final/ready_profile.json
+index 82bdade..c3da4de 100644
+--- a/runtime/boom_final/ready_profile.json
++++ b/runtime/boom_final/ready_profile.json
+@@ -1,27 +1,27 @@
+ {
+   "schema_version": "qwen4-boom.final-candidate-profile.v2",
+-  "profile_id": "boom_final_q3d6_pleq1_bfimatrix_noNextn_q8vision",
++  "profile_id": "boom_final_q3d6_hybridpleoptq2p10_bfimatrix_noNextn_q8vision",
+   "status": "BEST_PARTIAL_CANDIDATE_NOT_RELEASE_GO",
+   "base_model": {
+     "repo": "Qwen/Qwen4-35B-A3B",
+-    "relation": "same architecture/tokenizer/chat template; locally converted fused BF16 trunk, quantized with a custom sensitivity-aware tensor allocation and q1_0 PLE table; blk.40/NextN removed after measured MTP rejection"
++    "relation": "same architecture/tokenizer/chat template; locally converted fused BF16 trunk, q3_K experts/dense-q6 sensitivity-aware BF16-imatrix allocation, real packed hybrid optimized-Q2/Q1 PLE table; blk.40/NextN removed after measured MTP rejection"
+   },
+-  "target_model": "Qwen4-Boom-q3d6-pleq1-bfimatrix-noNextn-finalcandidate.gguf",
+-  "target_sha256": "803e227f5ac35e9620f2483f6a886228639cf92df237b81da57fa65a46a713b2",
+-  "target_size_bytes": 18795708096,
++  "target_model": "Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf",
++  "target_sha256": "1eeb047f7adc29e99b0aa609996904bfe68800c837455e2fa9290c3f5c6e60e1",
++  "target_size_bytes": 19147716088,
+   "mmproj": "mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+   "mmproj_sha256": "c9fef59704ee06d4dfdc462515f7553377c2e49a8ff771b0a6f5d63d3b6ffb21",
+   "mmproj_size_bytes": 614194528,
+   "mmproj_source_sha256": "1beaf1fe78ba5a6adfbcf3dd58e40997562f015bb1c126253d55fd11f4d186ab",
+   "mmproj_source": "mmproj-Qwen4-35B-A3B-BF16.gguf quantized locally to mostly Q8_0 with stock llama-quantize at llama.cpp 59b716523f1ba73be12a9f0f51eb4c072b7fa523; 27 ffn_down tensors fall back to F16 because ncols=4304 is not divisible by 32",
+-  "model_payload_bytes": 19409902624,
++  "model_payload_bytes": 19761910616,
+   "strict_decimal_model_cap_bytes": 20000000000,
+-  "size_headroom_bytes": 590097376,
++  "size_headroom_bytes": 238089384,
+   "release": {
+-    "tag": "boom-final-20261212-a",
+-    "manifest_sha256": "5ae661bf8ec5075ab382d28c687f7c4b5cc6d13f29d391e5058870568c5e12db",
++    "tag": "boom-final-20261212-c",
++    "manifest_sha256": "62f99d00682bdc89ab34dac8c4332d2d86bc1704e975778941b2e0ae7d0a309a",
+     "download_script": "download.ps1",
+-    "status": "fallback candidate package; unfused quality experiments may supersede it"
++    "status": "selected best compact practical candidate package; BEST_PARTIAL not RELEASE_GO"
+   },
+   "server_defaults": {
+     "parallel": 10,
+@@ -41,47 +41,48 @@
+     "disabled_reason": "Controlled cold 256-token x3 benchmarks: integrated fixed MTP decode 6.609 tok/s, server-adaptive 5.610, external full-vocab draft 5.772, versus 7.298 without speculation on q3d4; all MTP variants had different content hashes from the deterministic target on all task types, so exact token-sequence identity fails. NextN tensors are therefore removed and no draft is shipped."
+   },
+   "runtime": {
+-    "kind": "pinned llama.cpp; local Qwen4-Boom patch is optional for experiments and not required by this no-NextN standard-quant target",
++    "kind": "pinned llama.cpp plus required local Qwen4-Boom hybrid-PLE runtime patch",
+     "pinned_commit": "59b716523f1ba73be12a9f0f51eb4c072b7fa523",
+-    "required_targets": ["llama-server", "llama-cli", "llama-quantize"],
+-    "windows_backend": "Vulkan for Radeon RX570; CPU fallback supported"
++    "required_targets": [
++      "llama-server",
++      "llama-cli",
++      "llama-quantize"
++    ],
++    "windows_backend": "Vulkan for Radeon RX570; CPU fallback supported",
++    "required_patch": "runtime/boom_final/patches/llama-qwen4exp-boom-runtime.patch"
+   },
+   "measured_quality_linux_cpu": {
+-    "heldout_ppl": 5.9156,
+-    "heldout_ppl_stderr": 0.29765,
++    "heldout_ppl": 5.8641,
++    "heldout_ppl_stderr": 0.29344,
+     "bf16_teacher_heldout_ppl": 5.4098,
+     "karlex_heldout_ppl": 5.6884,
+-    "teacher_kld_mean_2chunk": 0.215371,
+-    "teacher_same_top_percent_2chunk": 83.529,
+-    "honesty_boundary": "compressed model remains worse than BF16 teacher; KarLex has lower heldout PPL while this candidate has better paired BF16-teacher KL in the 2-chunk control"
++    "teacher_kld_mean_2chunk": 0.21778,
++    "teacher_same_top_percent_2chunk": 85.098,
++    "honesty_boundary": "compressed model remains worse than BF16 teacher PPL 5.4098 and worse than KarLex heldout PPL 5.6884; it has much better paired BF16-teacher KL than KarLex 0.303424 and improves q3d6 baseline PPL 5.9156 while staying smaller than KarLex"
+   },
+   "measured_speed_linux_cpu": {
+-    "method": "llama-server CPU, threads4, cold posix_fadvise cache, 3 task types x3 repeats x256 generated tokens, temperature0/top_k1",
+-    "decode_after_ttft_tps_mean": 6.287561376664943,
+-    "end_to_end_tps_mean": 5.67841010451471,
+-    "ttft_seconds_mean": 4.429778416443797,
+-    "server_prompt_tps_mean": 15.959167046398253,
+-    "first_request_process_read_bytes": 8154759168,
+-    "steady_request_process_read_bytes_mean": 30605824,
+-    "boundary": "Linux coordinator evidence only, not Windows/RX570 and not strict RAM/SSD/CPU joint cap evidence"
++    "status": "PENDING_FINAL_WINDOWS_RX570_VALIDATION",
++    "prior_q3d6_linux_decode_after_ttft_tps_mean": 6.287561376664943,
++    "boundary": "hybrid smoke passed; final controlled speed is measured on Windows/RX570, not inferred from Linux"
+   },
+   "acceptance_independent_status": {
+     "RUNNABLE_OFFLINE_FULL": "LINUX_CPU_SMOKE_PASS_17X23_AND_PPL; WINDOWS_RX570_FINAL_VALIDATION_PENDING",
+-    "MODEL_SIZE20": "MEASURED_PASS_19409902624_OF_20000000000_BYTES",
++    "MODEL_SIZE20": "MEASURED_PASS_19761910616_OF_20000000000_BYTES",
+     "RAM2": "MEASURED_FAIL_OR_STRICT_UNVERIFIED; ACTIVE WEIGHT BYTES ESTIMATE ABOUT 2067MiB_PER_TOKEN AND LINUX STRICT-CAP KarLex COLLAPSED TO 0.06 TOK/S",
+     "VRAM3": "UNVERIFIED_FOR_FINAL_ON_WINDOWS_RX570; PRIOR KarLex cache0 PASSED PROCESS DEDICATED TELEMETRY",
+     "CPU2": "LINUX_BENCH_THREADS4_ONLY; WINDOWS STRICT AFFINITY FINAL VALIDATION_PENDING",
+     "SSD100": "UNVERIFIED_ON_WINDOWS; COLD FIRST REQUEST READ ABOUT 8.15GB AND STRICT-CAP SPEED IS EXPECTED TO COLLAPSE",
+     "QUALITY_ORIGINAL_NONINFERIOR": "MEASURED_FAIL_OR_UNPROVEN: PPL 5.9156 VS BF16 TEACHER 5.4098",
+     "QUALITY_ORIGINAL_SUPERIOR": "MEASURED_FAIL",
+-    "VISION": "PENDING_FINAL_WINDOWS_RX570_VALIDATION; Q8 MMPROJ WAS PREVIOUSLY FUNCTIONAL WITH OWN q3 CANDIDATE",
+-    "SPEED100_RX570_SINGLE": "MEASURED_FAIL_BY_LINUX_CPU_ORDER_OF_MAGNITUDE; FINAL RX570 MEASUREMENT_PENDING",
++    "VISION": "PENDING_FINAL_WINDOWS_RX570_VALIDATION; SAME Q8 MMPROJ REUSED",
++    "SPEED100_RX570_SINGLE": "MEASURED_FAIL_BY_TARGET-CLASS ORDER OF_MAGNITUDE; FINAL HYBRID RX570 MEASUREMENT_PENDING",
+     "PARALLEL10_ACTIVE": "UNVERIFIED",
+     "CONTEXT128K": "UNVERIFIED",
+     "CONTEXT1M": "UNVERIFIED",
+     "SPEC_EXACT": "MEASURED_FAIL_MTP_DISABLED",
+     "JOINT_PROFILE": "MEASURED_FAIL_OR_UNVERIFIED",
+-    "COMPETITOR_PARETO": "PARTIAL: SMALLER_THAN KarLex WITH BETTER 2CHUNK TEACHER_KL BUT WORSE FULL_HELDOUT_PPL"
++    "COMPETITOR_PARETO": "PARTIAL: SMALLER_THAN KarLex WITH BETTER TEACHER_KL/SAME_TOP AND EXPECTED q3_RUNTIME_SPEED, BUT WORSE FULL_HELDOUT_PPL"
+   },
+-  "created_utc": "2026-12-12T03:52:00Z"
++  "created_utc": "2026-12-12T03:52:00Z",
++  "updated_utc": "2026-12-12T06:34:10Z"
+ }
+diff --git a/runtime/boom_final/tools/windows_server_benchmark.py b/runtime/boom_final/tools/windows_server_benchmark.py
+index 5d01781..590228c 100644
+--- a/runtime/boom_final/tools/windows_server_benchmark.py
++++ b/runtime/boom_final/tools/windows_server_benchmark.py
+@@ -32,6 +32,23 @@ def proc_state(proc):
+         return {}
+ 
+ 
++def physical_disk_read_bytes(model_path):
++    try:
++        counters=psutil.disk_io_counters(perdisk=True)
++        drive=Path(model_path).drive.rstrip('\\:')
++        disk_no=None
++        if drive:
++            cmd=['powershell.exe','-NoProfile','-Command',f"(Get-Partition -DriveLetter {drive} | Get-Disk).Number"]
++            out=subprocess.check_output(cmd,stderr=subprocess.DEVNULL,timeout=5).decode('utf-8','replace').strip()
++            disk_no=int(out)
++        key=f'PhysicalDrive{disk_no}' if disk_no is not None else None
++        if key in counters:
++            return {'key':key,'read_bytes':int(counters[key].read_bytes)}
++        return {'key':'all_physical_drives','read_bytes':sum(int(x.read_bytes) for x in counters.values())}
++    except Exception:
++        return {'key':'unavailable','read_bytes':0}
++
++
+ def wait_health(base,proc,timeout):
+     t0=time.perf_counter()
+     while time.perf_counter()-t0<timeout:
+@@ -106,6 +123,7 @@ def main():
+     ap.add_argument('--moe-cache-mib',type=int,default=0)
+     ap.add_argument('--moe-cache-cpu-share',type=float,default=0.0)
+     ap.add_argument('--cpu-only',action='store_true')
++    ap.add_argument('--load-mode',default='mmap',choices=['mmap','dio','direct_io'])
+     ap.add_argument('--startup-timeout',type=float,default=900)
+     ap.add_argument('--request-timeout',type=float,default=1800)
+     ap.add_argument('--extra-server-arg',action='append',default=[])
+@@ -118,7 +136,7 @@ def main():
+     ]
+     cmd=[args.server_exe,'-m',args.model,'-c',str(args.context),'--host','127.0.0.1','--port',str(args.port),
+          '--parallel',str(args.parallel),'--cont-batching','--jinja','-t',str(args.threads),'-ngl','0' if args.cpu_only else args.gpu_layers,
+-         '--lazy-mode','on','--load-mode','mmap','--reasoning','off']
++         '--lazy-mode','on','--load-mode','dio' if args.load_mode=='direct_io' else args.load_mode,'--reasoning','off']
+     if args.mmproj: cmd += ['--mmproj',args.mmproj]
+     if not args.cpu_only:
+         cmd += ['-cmoe']
+@@ -135,23 +153,30 @@ def main():
+     try:
+         startup=wait_health(base,proc,args.startup_timeout)
+         initial=proc_state(psproc)
++        disk_initial=physical_disk_read_bytes(args.model)
+         peak={'rss_bytes':initial.get('rss_bytes',0),'private_bytes':initial.get('private_bytes',0),'gpu_dedicated_bytes':initial.get('gpu_dedicated_bytes',0)}
+         measurements=[]
+         for task in tasks:
+             for rep in range(args.repeats):
+                 before=proc_state(psproc)
++                disk_before=physical_disk_read_bytes(args.model)
+                 r=stream_completion(base,task['prompt'],args.max_tokens,args.request_timeout)
+                 after=proc_state(psproc)
++                disk_after=physical_disk_read_bytes(args.model)
+                 for k in peak:
+                     peak[k]=max(peak[k],after.get(k,0))
+                 r.update({'task':task['name'],'repeat':rep,
+                           'process_io_read_bytes_delta':after.get('io_read_bytes',0)-before.get('io_read_bytes',0),
++                          'physical_disk_read_bytes_delta':disk_after['read_bytes']-disk_before['read_bytes'],
++                          'physical_disk_counter':disk_after['key'],
+                           'process_rss_after_bytes':after.get('rss_bytes',0),
+                           'process_gpu_dedicated_after_bytes':after.get('gpu_dedicated_bytes',0)})
+                 measurements.append(r)
+         final=proc_state(psproc)
++        disk_final=physical_disk_read_bytes(args.model)
+         valid=[m for m in measurements if m['completion_tokens']>=args.max_tokens]
+         reads=[m['process_io_read_bytes_delta'] for m in valid]
++        disk_reads=[m['physical_disk_read_bytes_delta'] for m in valid]
+         out={
+             'schema':'qwen4boom.windows-server-speed-benchmark.v1',
+             'status':'PASS' if len(valid)==len(measurements) else 'INCOMPLETE',
+@@ -159,6 +184,7 @@ def main():
+             'affinity_logical_processors':args.affinity,'context':args.context,'parallel':args.parallel,
+             'max_tokens':args.max_tokens,'repeats':args.repeats,
+             'process_initial':initial,'process_final':final,'process_peak_observed':peak,
++            'physical_disk_initial':disk_initial,'physical_disk_final':disk_final,
+             'summary':{
+                 'requests':len(measurements),'valid_256plus':len(valid),
+                 'end_to_end_tps_mean':mean(m['accepted_output_tokens_per_second'] for m in valid),
+@@ -169,9 +195,12 @@ def main():
+                 'ttft_seconds_mean':mean(m['ttft_seconds'] for m in valid),
+                 'process_io_read_bytes_mean_per_request':mean(reads),
+                 'process_io_read_bytes_max_per_request':max(reads) if reads else None,
++                'physical_disk_read_bytes_mean_per_request':mean(disk_reads),
++                'physical_disk_read_bytes_max_per_request':max(disk_reads) if disk_reads else None,
++                'physical_disk_read_bytes_total_delta':disk_final['read_bytes']-disk_initial['read_bytes'],
+             },
+             'measurements':measurements,
+-            'boundary':'Windows RX570 target evidence when run on the target. psutil IO is process-attributed IO, not proof of physical SSD bytes; Windows page cache/system-cache attribution is not fully observable. Accepted output tokens count final completion tokens only.'
++            'boundary':'Windows RX570 target evidence when run on the target. Process IO is process-attributed and misses mmap/page-cache traffic. Physical-disk counters measure whole-device reads on the model disk, including unrelated background traffic, so they are an upper-bound workload signal rather than exact process attribution. Accepted output tokens count final completion tokens only.'
+         }
+         Path(args.output).write_text(json.dumps(out,indent=2,ensure_ascii=False)+'\n')
+         print(json.dumps(out['summary'],indent=2))
+diff --git a/smoke.ps1 b/smoke.ps1
+index f19a398..22dd81e 100644
+--- a/smoke.ps1
++++ b/smoke.ps1
+@@ -1,8 +1,8 @@
+ param(
+     [string]$ProfilePath = "$PSScriptRoot/runtime/boom_final/ready_profile.json",
+     [string]$LlamaServer,
+-    [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
+-    [string]$WeightsRoot = "$env:USERPROFILE\qwen4-boom-models",
++    [string]$BuildDir = "E:\qwen4-boom-llama.cpp-build",
++    [string]$WeightsRoot = "E:\qwen4-boom-models",
+     [string]$OutputDir = ".\qwen4-boom-final-smoke",
+     [string]$Image = "$PSScriptRoot/research/phase13/integration/raw/vision-test.png",
+     [int]$Port = 9940,
+diff --git a/start.ps1 b/start.ps1
+index 17a9221..bd72d9d 100644
+--- a/start.ps1
++++ b/start.ps1
+@@ -1,8 +1,8 @@
+ param(
+     [string]$ProfilePath = "$PSScriptRoot/runtime/boom_final/ready_profile.json",
+     [string]$LlamaServer,
+-    [string]$BuildDir = "$env:USERPROFILE\qwen4-boom-llama.cpp-build",
+-    [string]$WeightsRoot = "$env:USERPROFILE\qwen4-boom-models",
++    [string]$BuildDir = "E:\qwen4-boom-llama.cpp-build",
++    [string]$WeightsRoot = "E:\qwen4-boom-models",
+     [int]$Port = 9940,
+     [int]$Parallel = 10,
+     [int]$ContextPerSlot = 2048,

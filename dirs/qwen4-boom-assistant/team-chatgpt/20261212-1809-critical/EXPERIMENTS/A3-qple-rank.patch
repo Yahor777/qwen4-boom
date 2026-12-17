@@ -1,0 +1,239 @@
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -6,6 +6,7 @@
+ #include "llama-hparams.h"
+ #include "llama-memory.h"
+ #include "llama-vocab.h"
++#include "llama-qple-rank.h"
+ 
+ #include <map>
+ #include <memory>
+@@ -923,12 +924,8 @@
+ 
+     // optional row-hybrid packed PLE blob used by qwen4exp
+     struct ggml_tensor * per_layer_tok_embd_packed = nullptr;
+-    mutable bool per_layer_tok_embd_packed_ready = false;
+-    mutable uint64_t per_layer_tok_embd_packed_rows = 0;
+-    mutable uint64_t per_layer_tok_embd_packed_q2 = 0;
+-    mutable uint64_t per_layer_tok_embd_packed_q1_off = 0;
+-    mutable uint64_t per_layer_tok_embd_packed_q2_off = 0;
+-    mutable std::vector<uint32_t> per_layer_tok_embd_packed_q2_ids;
++    mutable std::once_flag per_layer_tok_embd_rank_once;
++    mutable std::unique_ptr<const llama_qple_rank> per_layer_tok_embd_rank;
+ 
+     // limite value embeddings
+     struct ggml_tensor * value_embd = nullptr;
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -1333,54 +1333,18 @@
+     return cur;
+ }
+ 
+-static uint64_t qwen4exp_u64le(const uint8_t * p) {
+-    uint64_t v;
+-    std::memcpy(&v, p, sizeof(v));
+-    return v;
+-}
+-
+-static uint32_t qwen4exp_u32le(const uint8_t * p) {
+-    uint32_t v;
+-    std::memcpy(&v, p, sizeof(v));
+-    return v;
+-}
+-
+ static bool qwen4exp_init_packed_ple(const llama_model & model) {
+-    if (model.per_layer_tok_embd_packed_ready) {
+-        return true;
+-    }
+-
+     ggml_tensor * packed = model.per_layer_tok_embd_packed;
+     if (packed == nullptr || packed->type != GGML_TYPE_I8 || ggml_nbytes(packed) < 128) {
+         return false;
+     }
+-
+-    uint8_t header[128];
+-    ggml_backend_tensor_get(packed, header, 0, sizeof(header));
+-    if (std::memcmp(header, "QPLEH01\0", 8) != 0 || qwen4exp_u32le(header + 8) != 1 || qwen4exp_u32le(header + 12) != 128) {
+-        throw std::runtime_error("per_layer_token_embd.packed has an unsupported header");
+-    }
+-
+-    const uint64_t rows    = qwen4exp_u64le(header + 16);
+-    const uint64_t n_q2    = qwen4exp_u64le(header + 24);
+-    const uint64_t ids_off = qwen4exp_u64le(header + 32);
+-    const uint64_t q1_off  = qwen4exp_u64le(header + 40);
+-    const uint64_t q2_off  = qwen4exp_u64le(header + 48);
+-    const uint64_t total   = qwen4exp_u64le(header + 56);
+-    if (rows == 0 || n_q2 > rows || total != ggml_nbytes(packed) || ids_off + n_q2*4 > q1_off ||
+-            q1_off + (rows - n_q2)*18 > q2_off || q2_off + n_q2*36 > total) {
+-        throw std::runtime_error("per_layer_token_embd.packed has inconsistent offsets");
+-    }
+-
+-    model.per_layer_tok_embd_packed_q2_ids.resize(n_q2);
+-    if (n_q2 > 0) {
+-        ggml_backend_tensor_get(packed, model.per_layer_tok_embd_packed_q2_ids.data(), ids_off, n_q2*4);
+-    }
+-    model.per_layer_tok_embd_packed_rows   = rows;
+-    model.per_layer_tok_embd_packed_q2     = n_q2;
+-    model.per_layer_tok_embd_packed_q1_off = q1_off;
+-    model.per_layer_tok_embd_packed_q2_off = q2_off;
+-    model.per_layer_tok_embd_packed_ready  = true;
++    std::call_once(model.per_layer_tok_embd_rank_once, [&]() {
++        auto get = [packed](size_t off, void * dst, size_t size) {
++            ggml_backend_tensor_get(packed, dst, off, size);
++        };
++        // A throwing constructor publishes nothing; call_once then permits retry.
++        model.per_layer_tok_embd_rank.reset(new llama_qple_rank(ggml_nbytes(packed), get));
++    });
+     return true;
+ }
+ 
+@@ -1414,13 +1378,9 @@
+ 
+ static inline void qwen4exp_read_packed_row(const llama_model & model, uint32_t row, float * dst) {
+     ggml_tensor * packed = model.per_layer_tok_embd_packed;
+-    const auto & ids = model.per_layer_tok_embd_packed_q2_ids;
+-    const auto it = std::lower_bound(ids.begin(), ids.end(), row);
+-    const bool is_q2 = it != ids.end() && *it == row;
+-    const uint64_t rankq2 = (uint64_t) (it - ids.begin());
+-    const uint64_t off = is_q2
+-        ? model.per_layer_tok_embd_packed_q2_off + rankq2*36
+-        : model.per_layer_tok_embd_packed_q1_off + ((uint64_t) row - rankq2)*18;
++    const auto hit = model.per_layer_tok_embd_rank->lookup(row);
++    const bool is_q2 = hit.is_q2;
++    const uint64_t off = hit.off;
+     const size_t size = is_q2 ? 36 : 18;
+ 
+     uint8_t buf[36];
+@@ -1530,15 +1490,28 @@
+         if (!qwen4exp_init_packed_ple(model)) {
+             throw std::runtime_error("failed to initialize per_layer_token_embd.packed");
+         }
+-        if ((uint64_t) model.per_layer_tok_embd_packed_rows <= (uint64_t) *std::max_element(idx.begin(), idx.end())) {
+-            throw std::runtime_error("PLE row index outside per_layer_token_embd.packed");
++        if (idx.empty()) {
++            return; // no rows and nothing to copy
+         }
+-
+-        std::vector<float> values((size_t) idx.size() * 128);
+-        for (size_t i = 0; i < idx.size(); ++i) {
+-            qwen4exp_read_packed_row(model, (uint32_t) idx[i], values.data() + i*128);
++        const size_t row_bytes = 128u*sizeof(float);
++        if (!embd || ggml_nbytes(embd)%row_bytes || ggml_nbytes(embd)/row_bytes != idx.size()) {
++            throw std::runtime_error("PLE rows differ from destination tensor");
+         }
+-        ggml_backend_tensor_set(embd, values.data(), 0, values.size()*sizeof(float));
++        for (const int32_t row : idx) {
++            if (row < 0 || uint32_t(row) >= model.per_layer_tok_embd_rank->rows()) {
++                throw std::runtime_error("PLE row outside packed tensor");
++            }
++        }
++        // Fixed decoded staging. Existing ggml_backend_tensor_set is synchronous.
++        std::array<float, 32*128> values;
++        for (size_t base = 0; base < idx.size();) {
++            const size_t n = idx.size()-base < 32 ? idx.size()-base : 32;
++            for (size_t i = 0; i < n; ++i) {
++                qwen4exp_read_packed_row(model, uint32_t(idx[base+i]), values.data() + i*128);
++            }
++            ggml_backend_tensor_set(embd, values.data(), base*row_bytes, n*row_bytes);
++            base += n;
++        }
+         return;
+     }
+ 
+diff --git a/src/llama-qple-rank.h b/src/llama-qple-rank.h
+new file mode 100644
+--- /dev/null
++++ b/src/llama-qple-rank.h
+@@ -0,0 +1,92 @@
++// Read-only GGUF QPLEH01 adapter. Never changes the packed source.
++// Input must be an immutable tensor; load is single-publisher via call_once.
++#pragma once
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
++#include <limits>
++#include <memory>
++#include <mutex>
++#include <stdexcept>
++
++class llama_qple_rank {
++    std::uint32_t n_=0, count_=0;
++    std::uint64_t q1_=0, q2_=0;
++    std::size_t n_words_=0, n_blocks_=0;
++    std::unique_ptr<std::uint64_t[]> words_;
++    std::unique_ptr<std::uint32_t[]> prefix_;
++
++    static std::uint32_t pop(std::uint64_t x) {
++        x-=(x>>1)&0x5555555555555555ULL;
++        x=(x&0x3333333333333333ULL)+((x>>2)&0x3333333333333333ULL);
++        x=(x+(x>>4))&0x0f0f0f0f0f0f0f0fULL;
++        return std::uint32_t((x*0x0101010101010101ULL)>>56);
++    }
++    static std::uint32_t u32(const std::uint8_t *p) {
++        return std::uint32_t(p[0]) | (std::uint32_t(p[1])<<8) |
++               (std::uint32_t(p[2])<<16) | (std::uint32_t(p[3])<<24);
++    }
++    static std::uint64_t u64(const std::uint8_t *p) {
++        return std::uint64_t(u32(p)) | (std::uint64_t(u32(p+4))<<32);
++    }
++    static bool fits(std::uint64_t off, std::uint64_t n, unsigned stride, std::uint64_t end) {
++        return off<=end && n<=(end-off)/stride; // fail closed; no unchecked addition
++    }
++public:
++    struct hit { std::uint64_t off; bool is_q2; };
++    static std::uint64_t bytes(std::uint32_t n) {
++        return ((std::uint64_t(n)+63)/64)*8+((std::uint64_t(n)+511)/512)*4;
++    }
++    std::uint32_t rows() const { return n_; }
++    std::uint32_t q2_count() const { return count_; }
++    // read(offset,dst,count) must fill exactly or throw. 16KiB stack staging.
++    template<class Read>
++    llama_qple_rank(std::size_t total, Read read, std::size_t budget=24u*1024u*1024u) {
++        if(total<128) throw std::invalid_argument("QPLEH01: short header");
++        std::array<std::uint8_t,128> h{};
++        read(0,h.data(),h.size());
++        const auto n=u64(h.data()+16), count=u64(h.data()+24), ids=u64(h.data()+32);
++        q1_=u64(h.data()+40);q2_=u64(h.data()+48);
++        if(std::memcmp(h.data(),"QPLEH01\0",8) || u32(h.data()+8)!=1 ||
++           u32(h.data()+12)!=128 || n==0 || n>0x7fffffffULL || count>n ||
++           u64(h.data()+56)!=total || ids<128 ||
++           !fits(ids,count,4,q1_) || !fits(q1_,n-count,18,q2_) || !fits(q2_,count,36,total))
++            throw std::invalid_argument("QPLEH01: invalid header, offsets or row count");
++        n_=std::uint32_t(n);count_=std::uint32_t(count);
++        if(bytes(n_)>budget) throw std::length_error("QPLEH01: index budget");
++        n_words_=std::size_t((n+63)/64); n_blocks_=std::size_t((n+511)/512);
++        words_.reset(new std::uint64_t[n_words_]());
++        prefix_.reset(new std::uint32_t[n_blocks_]);
++        std::array<std::uint8_t,16384> buf;
++        std::uint32_t prev=0;
++        for(std::uint64_t base=0;base<count;) {
++            const std::uint64_t len=(count-base<buf.size()/4 ? count-base : buf.size()/4);
++            read(std::size_t(ids+base*4),buf.data(),std::size_t(len*4));
++            for(std::uint64_t j=0;j<len;j++){
++                const auto x=u32(buf.data()+4*j);
++                if(x>=n_ || ((base+j) && x<=prev))
++                    throw std::invalid_argument("QPLEH01: invalid Q2 ID or ordering");
++                words_[x>>6]|=std::uint64_t(1)<<(x&63);
++                prev=x;
++            }
++            base+=len;
++        }
++        std::uint32_t seen=0;
++        for(std::size_t w=0;w<n_words_;w++){
++            if(!(w&7)) prefix_[w>>3]=seen;
++            seen+=pop(words_[w]);
++        }
++        if(seen!=count_) throw std::logic_error("QPLEH01: ID population mismatch");
++    }
++    hit lookup(std::uint32_t row) const {
++        if(row>=n_) throw std::out_of_range("QPLEH01: invalid row");
++        const auto w=row>>6;
++        std::uint32_t before=prefix_[row>>9];
++        for(auto j=w&~7u;j<w;j++) before+=pop(words_[j]);
++        const auto bit=std::uint64_t(1)<<(row&63);
++        before+=pop(words_[w]&(bit-1));
++        const bool q2=(words_[w]&bit)!=0;
++        return {q2 ? q2_+36ULL*before : q1_+18ULL*(row-before),q2};
++    }
++};

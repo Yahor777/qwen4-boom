@@ -1,0 +1,210 @@
+--- a/runtime/boom_final/tools/windows_file_backed_attribution.py
++++ b/runtime/boom_final/tools/windows_file_backed_attribution.py
+@@ -3,8 +3,8 @@
+ 
+ This module is intentionally not executed in Linux CI. It uses documented Windows
+ APIs and exposes the same attribution boundary as the Linux control: MEM_PRIVATE
+-bytes are private process memory, MEM_MAPPED/MEM_IMAGE resident bytes are
+-file-backed candidate bytes, and unmapped system cache bytes are not per-process
++bytes are private process memory, shareable MEM_MAPPED/MEM_IMAGE resident bytes are
++file-backed candidates; unshared resident views are treated as private, and unmapped system cache bytes are not per-process
+ attributable. Share-count decoding of QueryWorkingSetEx is marked uncertain and
+ must be validated on Windows before use as a strict gate.
+ """
+@@ -55,7 +55,7 @@
+             "K32QueryWorkingSetEx/PSAPI_WORKING_SET_EX_INFORMATION detects resident valid pages in the process working set",
+             "K32GetMappedFileNameW can associate MEM_MAPPED regions with a file object when access and naming permit",
+         ],
+-        "attribution_boundary": "resident MEM_PRIVATE is private process memory; resident MEM_MAPPED/MEM_IMAGE is file-backed candidate memory; nonresident system cache remains global/non-attributable",
++        "attribution_boundary": "resident MEM_PRIVATE is private process memory; shareable resident MEM_MAPPED/MEM_IMAGE is a file-backed candidate, COW/unshared counts as private; nonresident system cache remains global/non-attributable",
+         "uncertainties_requiring_windows_validation": [
+             "exact bit layout and share-count semantics of PSAPI_WORKING_SET_EX_INFORMATION on the target Windows version",
+             "GetMappedFileNameW device-path normalization and access failure modes",
+@@ -64,55 +64,142 @@
+     }
+ 
+ 
+-def scan_process_memory(pid: int, *, max_regions: int = 4096) -> dict:
+-    if sys.platform != "win32":
+-        raise WindowsAttributionError("Windows attribution prototype is implementable but cannot execute on this platform")
++class SYSTEM_INFO(ctypes.Structure):
++    _fields_ = [
++        ("processor_architecture_and_reserved", wintypes.DWORD),
++        ("dwPageSize", wintypes.DWORD),
++        ("lpMinimumApplicationAddress", ctypes.c_void_p),
++        ("lpMaximumApplicationAddress", ctypes.c_void_p),
++        ("dwActiveProcessorMask", ctypes.c_size_t),
++        ("dwNumberOfProcessors", wintypes.DWORD),
++        ("dwProcessorType", wintypes.DWORD),
++        ("dwAllocationGranularity", wintypes.DWORD),
++        ("wProcessorLevel", wintypes.WORD), ("wProcessorRevision", wintypes.WORD),
++    ]
++
++
++def _bind_working_set_api(kernel32, load_psapi):
++    # PSAPI_VERSION>=2: K32* in kernel32. Older PSAPI wrapper has no K32 prefix.
++    fn = getattr(kernel32, "K32QueryWorkingSetEx", None)
++    if fn is None:
++        fn = load_psapi().QueryWorkingSetEx
++    fn.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
++    fn.restype = wintypes.BOOL
++    return fn
++
++
++def _walk_attribution(*, region_query, pages_query, low, high, page_size,
++                      max_regions, max_pages, batch=256):
++    # high is exclusive. No touching, locking or faulting in sampled target pages.
++    if not (0 <= low < high and page_size > 0 and low % page_size == high % page_size == 0):
++        raise WindowsAttributionError("invalid application range")
++    if min(max_regions, max_pages, batch) <= 0 or batch > 4096:
++        raise WindowsAttributionError("invalid scan budget")
++    totals = implementation_contract()
++    totals.update(private_committed_bytes=0, mapped_committed_bytes=0,
++                  image_committed_bytes=0, resident_mapped_or_image_bytes=0,
++                  resident_private_bytes=0, resident_cow_or_unshared_bytes=0,
++                  query_errors=0, regions=0, pages=0, unknown_resident_bytes=0,
++                  coverage_complete=False, strict_ram_gate="UNKNOWN",
++                  coverage_stop="incomplete", page_size=page_size)
++    # A complete walk is still a non-atomic process snapshot, NOT page-cache, job or
++    # driver attribution. Never infer a zero contribution from a partial response.
++    def stop(reason):
++        totals["coverage_stop"] = reason
++        if reason in ("region_query_failed", "page_query_failed", "malformed_region"):
++            totals["query_errors"] += 1
++        return totals
++    address = low
++    while address < high:
++        if totals["regions"] >= max_regions:
++            return stop("region_limit")
++        row = region_query(address)
++        if row is None:
++            return stop("region_query_failed")
++        base, length, state, typ = row
++        if base > address or length <= 0 or base % page_size or length % page_size or base + length <= address:
++            return stop("malformed_region")
++        end = min(high, base + length)
++        totals["regions"] += 1
++        if state == MEM_COMMIT:
++            field = {MEM_PRIVATE: "private_committed_bytes", MEM_MAPPED: "mapped_committed_bytes",
++                     MEM_IMAGE: "image_committed_bytes"}.get(typ)
++            if field is None:
++                return stop("unknown_region_type")
++            totals[field] += end - address
++            while address < end:
++                budget = max_pages - totals["pages"]
++                if budget <= 0:
++                    return stop("page_limit")
++                count = min(batch, budget, (end - address) // page_size)
++                pages = range(address, address + count * page_size, page_size)
++                flags = pages_query(pages)
++                if flags is None or len(flags) != count:
++                    return stop("page_query_failed")
++                totals["pages"] += count
++                for attr in flags:
++                    if not attr & 1:
++                        # Invalid only means not reported in the process WS, not
++                        # necessarily absent from the kernel's standby/page cache.
++                        continue
++                    if attr & (1 << 23):
++                        totals["unknown_resident_bytes"] += page_size
++                        return stop("large_page_unvalidated")
++                    if typ == MEM_PRIVATE:
++                        totals["resident_private_bytes"] += page_size
++                    elif attr & (1 << 15):
++                        # Shared = shareable; not the number of cooperating users.
++                        totals["resident_mapped_or_image_bytes"] += page_size
++                    else:
++                        # MEM_MAPPED / MEM_IMAGE can describe a process-private COW page.
++                        totals["resident_cow_or_unshared_bytes"] += page_size
++                        totals["resident_private_bytes"] += page_size
++                address += count * page_size
++        else:
++            address = end
++    totals.update(coverage_stop="end_of_address_space", coverage_complete=True)
++    return totals
++
++
++def scan_process_memory(pid: int, *, max_regions: int = 4096, max_pages: int = 2097152) -> dict:
++    if sys.platform != "win32" or ctypes.sizeof(ctypes.c_void_p) != 8:
++        raise WindowsAttributionError("requires validated Windows x64 API layout")
++    if ctypes.sizeof(MEMORY_BASIC_INFORMATION) != 48 or ctypes.sizeof(PSAPI_WORKING_SET_EX_INFORMATION) != 16:
++        raise WindowsAttributionError("unsupported x64 structure layout")
+     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+-    psapi = ctypes.WinDLL("psapi", use_last_error=True)
++    query_ws = _bind_working_set_api(kernel32, lambda: ctypes.WinDLL("psapi", use_last_error=True))
++    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
++    kernel32.OpenProcess.restype = wintypes.HANDLE
++    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
++    kernel32.CloseHandle.restype = wintypes.BOOL
++    kernel32.GetSystemInfo.argtypes = [ctypes.POINTER(SYSTEM_INFO)]
++    kernel32.GetSystemInfo.restype = None
++    kernel32.VirtualQueryEx.argtypes = [wintypes.HANDLE, ctypes.c_void_p,
++                                      ctypes.POINTER(MEMORY_BASIC_INFORMATION), ctypes.c_size_t]
++    kernel32.VirtualQueryEx.restype = ctypes.c_size_t
++    info = SYSTEM_INFO()
++    kernel32.GetSystemInfo(ctypes.byref(info))
+     handle = kernel32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid)
+     if not handle:
+         raise WindowsAttributionError(f"OpenProcess failed: {ctypes.get_last_error()}")
+     try:
+-        totals = {
+-            "private_committed_bytes": 0,
+-            "mapped_committed_bytes": 0,
+-            "image_committed_bytes": 0,
+-            "resident_mapped_or_image_bytes": 0,
+-            "resident_private_bytes": 0,
+-            "query_errors": 0,
+-        }
+-        address = 0
+-        regions = 0
+-        mbi = MEMORY_BASIC_INFORMATION()
+-        page_size = 4096
+-        while regions < max_regions:
+-            got = kernel32.VirtualQueryEx(handle, ctypes.c_void_p(address), ctypes.byref(mbi), ctypes.sizeof(mbi))
+-            if not got:
+-                break
+-            if mbi.State == MEM_COMMIT:
+-                if mbi.Type == MEM_PRIVATE:
+-                    totals["private_committed_bytes"] += int(mbi.RegionSize)
+-                elif mbi.Type == MEM_MAPPED:
+-                    totals["mapped_committed_bytes"] += int(mbi.RegionSize)
+-                elif mbi.Type == MEM_IMAGE:
+-                    totals["image_committed_bytes"] += int(mbi.RegionSize)
+-                for page in range(int(mbi.BaseAddress or 0), int(mbi.BaseAddress or 0) + int(mbi.RegionSize), page_size):
+-                    ws = PSAPI_WORKING_SET_EX_INFORMATION(VirtualAddress=page)
+-                    ok = psapi.K32QueryWorkingSetEx(handle, ctypes.byref(ws), ctypes.sizeof(ws))
+-                    if not ok:
+-                        totals["query_errors"] += 1
+-                        continue
+-                    valid = bool(ws.VirtualAttributes & 1)
+-                    if valid:
+-                        if mbi.Type == MEM_PRIVATE:
+-                            totals["resident_private_bytes"] += page_size
+-                        elif mbi.Type in (MEM_MAPPED, MEM_IMAGE):
+-                            totals["resident_mapped_or_image_bytes"] += page_size
+-            address = int(mbi.BaseAddress or 0) + int(mbi.RegionSize)
+-            regions += 1
+-            if address <= 0:
+-                break
+-        totals.update(implementation_contract())
+-        return totals
++        def region_query(address):
++            mbi = MEMORY_BASIC_INFORMATION()
++            got = kernel32.VirtualQueryEx(handle, address, ctypes.byref(mbi), ctypes.sizeof(mbi))
++            if got != ctypes.sizeof(mbi):
++                return None
++            return int(mbi.BaseAddress or 0), int(mbi.RegionSize), mbi.State, mbi.Type
++        def pages_query(pages):
++            arr = (PSAPI_WORKING_SET_EX_INFORMATION * len(pages))()
++            for item, ptr in zip(arr, pages):
++                item.VirtualAddress = ptr
++            if not query_ws(handle, ctypes.byref(arr), ctypes.sizeof(arr)):
++                return None
++            return [item.VirtualAttributes for item in arr]
++        return _walk_attribution(region_query=region_query, pages_query=pages_query,
++                                 low=int(info.lpMinimumApplicationAddress or 0),
++                                 high=int(info.lpMaximumApplicationAddress or 0) + 1,
++                                 page_size=info.dwPageSize, max_regions=max_regions,
++                                 max_pages=max_pages)
+     finally:
+         kernel32.CloseHandle(handle)

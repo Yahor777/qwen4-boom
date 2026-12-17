@@ -1,0 +1,91 @@
+--- a/src/llama-mmap.cpp
++++ b/src/llama-mmap.cpp
+@@ -34,6 +34,7 @@
+     #include <malloc.h>
+     #include <windows.h>
+     #include <io.h>
++    #include "boom_read_pacer.h"
+ #endif
+ 
+ #if defined(__APPLE__)
+@@ -50,6 +51,50 @@
+ 
+ // TODO: consider moving to llama-impl.h if needed in more places
+ #if defined(_WIN32)
++// Local diagnostic opt-in. Covers llama_file Win32 synchronous reads only.
++static uint64_t llama_boom_read_bps() {
++    static const uint64_t rate = []() -> uint64_t {
++        const char * s = std::getenv("LLAMA_BOOM_READ_BPS");
++        if (!s || !*s) return 0;
++        for (const char * p = s; *p; ++p) {
++            if (*p < '0' || *p > '9') throw std::invalid_argument("invalid LLAMA_BOOM_READ_BPS");
++        }
++        char * end = nullptr;
++        errno = 0;
++        const auto v = std::strtoull(s, &end, 10);
++        if (errno || *end || v > 1400000000ULL || (v && v < 1000000ULL)) {
++            throw std::invalid_argument("LLAMA_BOOM_READ_BPS out of range");
++        }
++        return v;
++    }();
++    return rate;
++}
++
++static size_t llama_boom_read_chunk(size_t n, size_t alignment = 1) {
++    if (!llama_boom_read_bps()) return n;
++    if (!alignment || alignment > BoomReadPacer::chunk_max || n % alignment)
++        throw std::invalid_argument("invalid paced read alignment");
++    return std::min<size_t>(n, BoomReadPacer::chunk_max / alignment * alignment);
++}
++
++static BOOL llama_boom_read_file(HANDLE file, void * ptr, DWORD count, DWORD * got) {
++    if (!llama_boom_read_bps()) return ReadFile(file, ptr, count, got, NULL);
++    static BoomReadPacer pacer(llama_boom_read_bps());
++    static std::mutex issue_mutex;
++    // Serialize synchronous calls to preserve actual issue ordering, including when
++    // a worker is descheduled after reserving a slot. No catch-up after slow reads.
++    BOOL result;
++    DWORD error;
++    {
++        std::lock_guard<std::mutex> guard(issue_mutex);
++        pacer.before_read(count);
++        result = ReadFile(file, ptr, count, got, NULL);
++        error = GetLastError();
++    }
++    SetLastError(error);
++    return result;
++}
++
+ static std::string llama_format_win_err(DWORD err) {
+     LPSTR buf;
+     size_t size = FormatMessageA(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+@@ -314,10 +359,10 @@
+             const size_t read_size = std::min(len, size - read_offset);
+             size_t bytes_read = 0;
+             while (bytes_read < read_size) {
+-                const DWORD to_read = (DWORD) std::min<size_t>(read_size - bytes_read, MAXDWORD);
++                const DWORD to_read = (DWORD) llama_boom_read_chunk(std::min<size_t>(read_size - bytes_read, MAXDWORD));
+                 DWORD chunk_read = 0;
+-                BOOL result = ReadFile(fp_win32, reinterpret_cast<char *>(ptr) + bytes_read,
+-                                       to_read, &chunk_read, NULL);
++                BOOL result = llama_boom_read_file(fp_win32, reinterpret_cast<char *>(ptr) + bytes_read,
++                                       to_read, &chunk_read);
+                 stats.account_syscall(to_read, chunk_read, false);
+                 if (!result) {
+                     throw std::runtime_error(format("read error: %s", GetErrorMessageWin32(GetLastError()).c_str()));
+@@ -345,12 +390,12 @@
+         }
+ 
+         size_t bytes_read = 0;
+-        const size_t max_read_size = (size_t) MAXDWORD & ~(alignment - 1);
++        const size_t max_read_size = llama_boom_read_chunk((size_t) MAXDWORD & ~(alignment - 1), alignment);
+         while (error == ERROR_SUCCESS && bytes_read < len) {
+             const DWORD to_read = (DWORD) std::min(len - bytes_read, max_read_size);
+             DWORD chunk_read = 0;
+-            BOOL result = ReadFile(fp_win32_direct, reinterpret_cast<char *>(ptr) + bytes_read,
+-                                   to_read, &chunk_read, NULL);
++            BOOL result = llama_boom_read_file(fp_win32_direct, reinterpret_cast<char *>(ptr) + bytes_read,
++                                   to_read, &chunk_read);
+             stats.account_syscall(to_read, chunk_read, true);
+             if (!result) {
+                 error = GetLastError();

@@ -1,0 +1,77 @@
+--- a/runtime/boom_final/tools/eval_candidate_9x256.py
++++ b/runtime/boom_final/tools/eval_candidate_9x256.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-import argparse,hashlib,json,os,subprocess,sys,time,urllib.request
++import argparse,hashlib,json,math,os,subprocess,sys,time,urllib.request
+ 
+ PROMPTS=[
+  {'id':'math_multiply','lang':'en','kind':'math','prompt':'What is 17 times 23? Answer with only the final number.'},
+@@ -31,6 +31,26 @@
+   except Exception:time.sleep(1)
+  raise RuntimeError('server not ready')
+ 
++def verified_tokens(body, token_limit):
++ if type(body) is not dict or not isinstance(body.get('timings'),dict):
++  raise ValueError('missing completion metadata')
++ ids=body.get('tokens')
++ if type(ids) is not list or not 1<=len(ids)<=token_limit or any(type(i) is not int or i<0 for i in ids):
++  raise ValueError('invalid token ids')
++ n=body['timings'].get('predicted_n')
++ if type(n) is not int or n!=len(ids):
++  raise ValueError('mismatched predicted_n')
++ if body.get('truncated') is not False or body.get('error'):
++  raise ValueError('truncated or failed completion')
++ if body.get('stop') is not True or body.get('stop_type') not in ('eos','limit','word'):
++  raise ValueError('unknown stop reason')
++ if len(ids)<token_limit and body.get('stop_type')=='limit':
++  raise ValueError('unexpected short response at token limit')
++ ms=body['timings'].get('predicted_ms')
++ if type(ms) not in (int,float) or not math.isfinite(ms) or ms<0 or (len(ids)>1 and ms<=0):
++  raise ValueError('invalid timing')
++ return ids
++
+ def main():
+  ap=argparse.ArgumentParser()
+  ap.add_argument('--model',required=True)
+@@ -43,6 +63,18 @@
+  ap.add_argument('--threads',type=int,default=8)
+  ap.add_argument('--extra',nargs=argparse.REMAINDER,default=[])
+  args=ap.parse_args()
++ if os.path.exists(args.out):
++  raise ValueError('output already exists: use a fresh path')
++ if not args.model_sha256 or len(args.model_sha256)!=64 or any(c not in "0123456789abcdefABCDEF" for c in args.model_sha256):
++  raise ValueError('expected preflight hash required')
++ if any(x.split('=',1)[0] in ('-m','--model','--host','--port','-hf','--hf-repo','--model-url') for x in args.extra):
++  raise ValueError('extra args cannot override the verified model or endpoint')
++ # Diagnostic only. Do not autonomously hash a 19 GB file on the target PC.
++ if sys.platform=="win32":
++  raise RuntimeError('cloud-only verifier: Windows needs a separately guarded hash pass')
++ actual_sha=sha256_file(args.model)
++ if args.model_sha256.lower()!=actual_sha:
++  raise ValueError('model_sha256 mismatch')
+  env=dict(os.environ)
+  cmd=[args.bin,'-m',args.model,'--host','127.0.0.1','--port',str(args.port),'-c',str(args.ctx),'-t',str(args.threads),'-ngl','0','--parallel','1','--no-webui','--log-disable']+args.extra
+  log_path=args.out+'.server.log'
+@@ -54,8 +86,8 @@
+   for rep in (0,1):
+    for i,spec in enumerate(PROMPTS):
+     payload={'prompt':spec['prompt'],'n_predict':256,'temperature':0,'top_k':1,'seed':3000+i,'cache_prompt':False,'return_tokens':True}
+-    t0=time.time();body=post(args.port,'/completion',payload);wall=time.time()-t0
+-    toks=body.get('tokens')
++    t0=time.perf_counter();body=post(args.port,'/completion',payload);wall=time.perf_counter()-t0
++    toks=verified_tokens(body,payload['n_predict'])
+     rows.append({'repeat':rep,**{k:spec[k] for k in ('id','lang','kind')},'wall_seconds':wall,'completion_tokens':len(toks or []),'token_ids':toks,'token_sha256':hashlib.sha256(json.dumps(toks,separators=(',',':')).encode()).hexdigest(),'content':body.get('content'),'timings':body.get('timings')})
+  finally:
+   proc.terminate()
+@@ -66,8 +98,8 @@
+  for name in ['libggml-cpu.so','libggml.so','libllama.so','libllama-common.so','libllama-server-impl.so']:
+   path=os.path.join(os.path.dirname(args.bin),name)
+   if os.path.exists(path):components.append({'path':path,'sha256':sha256_file(path),'size_bytes':os.path.getsize(path)})
+- res={'schema':'qwen4boom.candidate-9x256-eval.v1','status':'MEASURED_SINGLE_REQUEST_CLOUD_OR_HOST_NOT_RX570_UNLESS_HOST_IS_RX570','model':args.model,'model_sha256':args.model_sha256,'binary':args.bin,'binary_sha256':sha256_file(args.bin),'binary_components':components,'server_cmd':cmd,'env_controls':{k:env.get(k) for k in sorted(env) if k.startswith('GGML_CPU_')},'tag':args.tag,'rows':rows,'server_log':log_path}
+- json.dump(res,open(args.out,'w'),indent=2)
++ res={'schema':'qwen4boom.candidate-9x256-eval.v1','status':'DIAGNOSTIC_NONEMPTY_TOKEN_ROWS_ONLY','boundaries':['no proof of model actually loaded by an independent server, provenance of shared libraries, task correctness, eager parity, device attribution or benchmark suitability'],'model':args.model,'model_sha256':actual_sha,'binary':args.bin,'binary_sha256':sha256_file(args.bin),'binary_components':components,'server_cmd':cmd,'env_controls':{k:env.get(k) for k in sorted(env) if k.startswith('GGML_CPU_')},'tag':args.tag,'rows':rows,'server_log':log_path}
++ with open(args.out,'x') as out: json.dump(res,out,indent=2,allow_nan=False)
+  print(json.dumps({'tag':args.tag,'rows':len(rows),'token_hashes':{r['id']+':r'+str(r['repeat']):r['token_sha256'] for r in rows}},indent=2))
+ 
+ if __name__=='__main__':main()

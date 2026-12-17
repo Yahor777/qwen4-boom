@@ -1,0 +1,22 @@
+diff --git a/research/phase10/dflash_integration/LOCAL_MICROBENCH.ps1 b/research/phase10/dflash_integration/LOCAL_MICROBENCH.ps1
+index 72a07f2..18f6e46 100644
+--- a/research/phase10/dflash_integration/LOCAL_MICROBENCH.ps1
++++ b/research/phase10/dflash_integration/LOCAL_MICROBENCH.ps1
+@@ -22,9 +22,9 @@ function Require-Command([string]$Name) {
+   if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) { throw "Required dependency '$Name' is missing. Install it or use -SkipBuild only if binaries already exist." }
+ }
+ function Invoke-Native {
+-  param([string]$File, [string[]]$Args)
+-  & $File @Args
+-  if ($LASTEXITCODE -ne 0) { throw "Command failed with exit code ${LASTEXITCODE}: $File $($Args -join ' ')" }
++  param([string]$File, [string[]]$NativeArgs)
++  & $File @NativeArgs
++  if ($LASTEXITCODE -ne 0) { throw "Command failed with exit code ${LASTEXITCODE}: $File $($NativeArgs -join ' ')" }
+ }
+ 
+ if (-not $SkipBuild) {
+@@ -98,3 +98,4 @@ foreach ($nkv in @(2048,8192,32768)) {
+ }
+ Write-Host "Vulkan CSV: $vkCsv"
+ Write-Host "Any unsupported feature or validation failure is recorded as BLOCKED in $blockedLog; do not substitute CPU numbers."
++

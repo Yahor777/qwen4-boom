@@ -1,0 +1,30 @@
+import os, subprocess, sys
+outdir=r'E:\qwen4-boom-assistant\stream_smoke18_lazy_verbose'
+label='smoke_stream_lazy_verbose_b2_cache1024'
+env=os.environ.copy()
+env.update({
+ 'LLAMA_BOOM_STREAM_EXPERTS':'1',
+ 'LLAMA_BOOM_IO_LEDGER':outdir+'/io_ledger.json',
+ 'LLAMA_BOOM_STREAM_STATS':'1',
+ 'LLAMA_BOOM_STREAM_EXPERT_STAGE_MIB':'64',
+ 'GGML_CPU_REPACK_BATCH_INVARIANT':'1',
+ 'GGML_CPU_DISABLE_TILED_MM':'1',
+ 'GGML_CPU_DISABLE_TILED_MMID':'1',
+ 'GGML_CPU_DISABLE_LLAMAFILE':'1',
+ 'GGML_CPU_FA_FIXED_SPLIT':'1',
+})
+cmd=[r'E:\qwen4-boom-assistant\windows_resource_guard.py',
+ '--output-dir',outdir,
+ '--label',label,
+ '--estimated-rss-bytes',str(5*1024**3),'--max-rss-bytes',str(6*1024**3),
+ '--use-windows-job','--windows-job-memory-bytes',str(8*1024**3),
+ '--min-system-available-bytes',str(5*1024**3),'--min-disk-free-bytes',str(40*1024**3),
+ '--physical-disk-instance','2 E:','--max-physical-disk-bps',str(3*1024**3),
+ '--wall-limit-s','120','--affinity','0,1,2,3',
+ '--',
+ 'E:/qwen4-boom-llama.cpp-build-stream-avx2/bin/Release/llama-cli.exe',
+ '-m','E:/qwen4-boom-models/Qwen4-Boom-q3d6-hybridpleoptq2p10freq-bfimatrix-noNextn.gguf',
+ '-p','2+2=','-n','4','-c','512','-b','2','-ub','2','-t','4','-ngl','all','--fit','off',
+ '--load-mode','dio','--lazy-mode','on','--moe-cache-mib','1024','--temp','0','--top-k','1','-v']
+r=subprocess.run([sys.executable]+cmd,env=env)
+print('rc',r.returncode)
